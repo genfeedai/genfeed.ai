@@ -59,6 +59,16 @@ describe('IngredientCompletionService', () => {
     status,
   });
 
+  it('reads a processing ingredient immediately without waiting for completion', async () => {
+    ingredientsService.findOne.mockResolvedValue(
+      ingredient(ingredientA, IngredientStatus.PROCESSING),
+    );
+    expect(await service.readCurrentIngredient(ingredientA, [])).toMatchObject({
+      id: ingredientA,
+      status: IngredientStatus.PROCESSING,
+    });
+  });
+
   describe('waitForIngredientCompletion()', () => {
     it('resolves once the ingredient reaches a terminal status', async () => {
       ingredientsService.findOne

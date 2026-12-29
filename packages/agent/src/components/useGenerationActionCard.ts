@@ -56,6 +56,7 @@ import {
   type ModelChoiceSelection,
   resolveGenerationChoice,
 } from '@genfeedai/contracts/constants';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { resolveGenerationModelControls } from '@helpers/generation-controls.helper';
 import {
   resolveOrgAllowlistedModels,
@@ -282,10 +283,10 @@ export function useGenerationActionCard({
         if (controller.signal.aborted) {
           return;
         }
-        const message =
-          loadError instanceof Error
-            ? loadError.message
-            : 'Failed to load generation models';
+        const message = getJsonApiErrorMessage(
+          loadError,
+          'Failed to load generation models',
+        );
         setModelsError(message);
       })
       .finally(() => {
@@ -548,6 +549,7 @@ export function useGenerationActionCard({
     draftDuration,
     draftResolution,
     estimatedCredits,
+    maximumCredits,
     isDraftRun,
     isEstimateAvailable,
     isEstimatePending,
@@ -743,8 +745,7 @@ export function useGenerationActionCard({
           dispatchCard({ type: 'generation_aborted' });
           return;
         }
-        const rawMessage =
-          err instanceof Error ? err.message : 'Generation failed';
+        const rawMessage = getJsonApiErrorMessage(err, 'Generation failed');
         dispatchCard({
           message: formatGenerationError(rawMessage, { isAutoMode }),
           type: 'generation_failed',
@@ -1084,14 +1085,14 @@ export function useGenerationActionCard({
         setGenerationSetupField(
           setupScope,
           'prioritize',
-          DEFAULT_AGENT_GENERATION_PRIORITY,
+          actionPriority ?? DEFAULT_AGENT_GENERATION_PRIORITY,
           setupDefaults,
         );
-        setPrioritize(DEFAULT_AGENT_GENERATION_PRIORITY);
+        setPrioritize(actionPriority ?? DEFAULT_AGENT_GENERATION_PRIORITY);
       }
       pickModelChoice(selection);
     },
-    [pickModelChoice, setupScope, setupDefaults],
+    [actionPriority, pickModelChoice, setupScope, setupDefaults],
   );
 
   const handleAspectRatioChange = useCallback(
@@ -1191,6 +1192,7 @@ export function useGenerationActionCard({
     showDuration,
     durationOptions,
     estimatedCredits,
+    maximumCredits,
     isEstimateAvailable,
     isEstimatePending,
     estimateUnavailableReason,

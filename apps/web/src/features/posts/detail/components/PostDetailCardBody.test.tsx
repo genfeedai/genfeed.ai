@@ -118,7 +118,16 @@ describe('PostDetailCardBody', () => {
     render(<PostDetailCardBody {...buildProps()} />);
 
     expect(plainLength).toBeLessThan(storedHtml.length);
-    expect(screen.getByText(`${plainLength} / 280`)).toBeInTheDocument();
+    expect(screen.getByText(`${plainLength}`)).toBeInTheDocument();
+  });
+
+  it('shows a neutral count for a stand-alone X post past 280 characters', () => {
+    const long = 'x'.repeat(281);
+    render(<PostDetailCardBody {...buildProps({ descriptionValue: long })} />);
+
+    expect(screen.getByText('281')).toBeInTheDocument();
+    expect(screen.queryByText(/281 \//)).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('records editor changes for autosave', () => {

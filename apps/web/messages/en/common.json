@@ -1,4 +1,18 @@
 {
+  "connectionPicker": {
+    "account": "{platform} account",
+    "adAccount": "Ad account",
+    "advanced": "Advanced",
+    "connect": "Connect a {platform} account in brand settings.",
+    "credential": "{platform} credential ID",
+    "loading": "Loading accounts…",
+    "login": "Connected account",
+    "noAccounts": "No ad accounts found. Check the connection or use Advanced.",
+    "noLogin": "Connect an advertising account for this brand.",
+    "none": "No account selected",
+    "retry": "Retry loading accounts",
+    "saved": "Saved account unavailable"
+  },
   "avatarScenes": {
     "change": "Change scene",
     "title": "Presenter scenes",
@@ -36,6 +50,7 @@
     "revoke": "Revoke"
   },
   "organicSearch": {
+    "period": "Search report period",
     "aiSearch": "Google AI Overviews and AI Mode",
     "archive": "Download daily history (CSV)",
     "noArchive": "History will appear after the first daily sync with data.",
@@ -417,339 +432,6 @@
   "desktopAuth": {
     "pasteCodeHint": "If Genfeed did not open, copy the code from the browser tab and paste it here."
   },
-  "oauth": {
-    "platformCallback": {
-      "actions": {
-        "back": "Go back",
-        "restart": "Restart authorization",
-        "retry": "Try again",
-        "signIn": "Sign In"
-      },
-      "auth": {
-        "description": "Sign in to finish connecting your {platform} account.",
-        "title": "Sign in required"
-      },
-      "connecting": "Connecting your {platform} account…",
-      "connectingAccount": "Connecting your account…",
-      "error": {
-        "denied": "Authorization was denied. You can try connecting again.",
-        "description": "Failed to verify your account. Please try again.",
-        "failed": "The provider rejected this authorization. Please try again.",
-        "googleBusinessNotReadyTitle": "Google Business is not ready",
-        "instagramMissingScopes": "Meta did not grant access to your Instagram professional account. Restart authorization and allow access to the account you want to connect.",
-        "instagramMissingScopesTitle": "Instagram permission missing",
-        "restartFailed": "Could not restart the connection. Go back and connect again.",
-        "title": "Connection Failed",
-        "youtubeAuthorizationFailed": "YouTube could not finish this connection. Restart authorization and try again.",
-        "youtubeChannelMissing": "No YouTube channel was found for the Google account you selected. Restart authorization and choose the YouTube channel or Brand Account, not only the Google identity.",
-        "youtubeChannelMissingTitle": "No YouTube channel found",
-        "youtubeMissingScopes": "YouTube did not grant the permissions this connection needs. Restart authorization and accept the requested access.",
-        "youtubeProviderFailure": "YouTube could not verify this account. Restart the connection and try again.",
-        "youtubeStateInvalid": "This YouTube connection session is no longer valid. Restart authorization to try again.",
-        "youtubeTokenExchange": "YouTube could not exchange this authorization. Restart the connection and try again."
-      },
-      "success": {
-        "description": "Redirecting you back…",
-        "title": "{platform} Connected"
-      },
-      "selectAccount": {
-        "alreadyConnected": "Already connected",
-        "back": "Go back",
-        "cancel": "Cancel",
-        "confirm": "{count, plural, =0 {Connect accounts} one {Connect # account} other {Connect # accounts}}",
-        "confirmError": "Failed to connect these accounts. Please try again.",
-        "confirming": "Connecting…",
-        "continue": "Continue",
-        "description": "Meta shared more than one account with Genfeed. Tick every account this brand should use. Each one connects as its own account.",
-        "empty": "No eligible accounts were found.",
-        "error": "Failed to load accounts. Please try again.",
-        "loading": "Loading accounts…",
-        "partial": "Connected {connected} of {selected} accounts. Not connected: {missing}. Run connect again to add them.",
-        "retry": "Try again",
-        "title": "Choose accounts"
-      },
-      "searchProperty": {
-        "title": "Choose a Search Console property",
-        "description": "Select the website this brand can read. Genfeed cannot change your Google settings.",
-        "connect": "Connect property",
-        "empty": "No accessible properties found.",
-        "error": "Could not load or connect this property."
-      },
-      "selectAdsAccount": {
-        "alreadyConnected": "Already connected",
-        "back": "Go back",
-        "cancel": "Cancel",
-        "confirm": "Connect account",
-        "confirmError": "Failed to connect this account. Please try again.",
-        "confirming": "Connecting…",
-        "description": "Google shared more than one Google Ads account with Genfeed. Pick the account this brand should read campaigns from. Manager accounts group other accounts and have no campaigns of their own, so their client accounts are listed instead.",
-        "empty": "No Google Ads accounts were found for this Google login.",
-        "error": "Failed to load accounts. Please try again.",
-        "loading": "Loading accounts…",
-        "managerBadge": "Manager",
-        "ownAccounts": "Your accounts",
-        "retry": "Try again",
-        "title": "Choose an ads account"
-      },
-      "selectLocation": {
-        "alreadyConnected": "Already connected",
-        "back": "Go back",
-        "cancel": "Cancel",
-        "confirm": "{count, plural, =0 {Connect locations} one {Connect # location} other {Connect # locations}}",
-        "confirmError": "Failed to connect these locations. Please try again.",
-        "confirming": "Connecting…",
-        "continue": "Continue",
-        "description": "Google shared more than one business location with Genfeed. Tick every location this brand should post to. Each one connects as its own channel.",
-        "empty": "No locations were found.",
-        "error": "Failed to load locations. Please try again.",
-        "limit": "Connect up to {max} locations at a time.",
-        "limitReached": "{max} locations selected, the most one connect can add. Untick one to choose another.",
-        "loading": "Loading locations…",
-        "partial": "Connected {connected} of {selected} locations. Not connected: {missing}. Run connect again to add them.",
-        "retry": "Try again",
-        "title": "Choose locations"
-      },
-      "selectPage": {
-        "alreadyConnected": "Already connected",
-        "back": "Go back",
-        "cancel": "Cancel",
-        "confirm": "{count, plural, =0 {Connect Pages} one {Connect # Page} other {Connect # Pages}}",
-        "confirmError": "Failed to connect these Pages. Please try again.",
-        "confirming": "Connecting…",
-        "continue": "Continue",
-        "description": "Facebook shared more than one Page with Genfeed. Tick every Page this brand should post to. Each one connects as its own channel.",
-        "empty": "No Pages were found.",
-        "error": "Failed to load Pages. Please try again.",
-        "limit": "Connect up to {max} Pages at a time.",
-        "limitReached": "{max} Pages selected, the most one connect can add. Untick one to choose another.",
-        "loading": "Loading Pages…",
-        "partial": "Connected {connected} of {selected} Pages. Not connected: {missing}. Run connect again to add them.",
-        "retry": "Try again",
-        "title": "Choose Pages"
-      }
-    },
-    "consent": {
-      "brand": {
-        "allBrands": "All brands",
-        "allBrandsDescription": "{organization}, all brands",
-        "label": "Brand",
-        "onlyBrandDescription": "{organization}, {brand} only"
-      },
-      "organization": {
-        "empty": "You need an active organization membership to authorize access.",
-        "error": "Organizations could not be loaded. Reload this page to try again.",
-        "label": "Organization",
-        "loading": "Loading organizations…",
-        "placeholder": "Choose an organization",
-        "all": {
-          "description": "{count} organizations, starts in {organization}",
-          "label": "All organizations"
-        }
-      },
-      "callbackHost": {
-        "unknownClient": "the requesting client"
-      },
-      "clientName": {
-        "fallback": "An MCP client"
-      },
-      "description": "Review what this client can access before continuing.",
-      "errors": {
-        "decisionFailed": "The authorization request could not be completed.",
-        "sessionExpired": "Your session expired. Sign in and try again."
-      },
-      "footer": "Access is limited to the Genfeed MCP resource and can be revoked from API key settings.",
-      "invalid": {
-        "description": "Required OAuth parameters are missing. Restart the connection from your MCP client.",
-        "title": "Invalid authorization request"
-      },
-      "request": {
-        "actions": {
-          "authorize": "Authorize",
-          "authorizing": "Authorizing…",
-          "deny": "Deny"
-        },
-        "clientLabel": "Requesting client",
-        "codexHandoff": "After you authorize, expect a localhost tab at {host}. Return to Codex and ask it to list your Genfeed brands to verify the connection.",
-        "returnsTo": "Returns to {host}",
-        "adminNotice": "This is the Genfeed staff admin connection. This client can also perform administrative actions in this organization and approve its own queued actions.",
-        "scopesLabel": "{clientName} can",
-        "addHint": "{clientName} did not ask for the unticked permissions. Tick any you want to add.",
-        "mediaInvite": "Need images, video or audio?",
-        "mediaInviteAction": "Connect all tools",
-        "tiles": {
-          "ads": "Ads",
-          "analytics": "Analytics",
-          "articles": "Articles",
-          "brandKit": "Brand kit",
-          "brands": "Brands",
-          "chat": "Agent chat",
-          "clips": "Clips",
-          "credits": "Credits",
-          "drafts": "Drafts",
-          "images": "Images",
-          "inbox": "Inbox",
-          "knowledge": "Knowledge",
-          "motion": "Motion",
-          "prompts": "Prompts",
-          "publishing": "Publishing",
-          "scheduling": "Scheduling",
-          "settings": "Settings",
-          "skills": "Skills",
-          "trends": "Trends",
-          "videos": "Videos",
-          "workflows": "Workflows"
-        }
-      },
-      "result": {
-        "approvedTitle": "Authorization sent",
-        "deniedTitle": "Access denied",
-        "description": "Return to {clientName} to continue. You can close this tab.",
-        "returnAction": "Return"
-      },
-      "signIn": {
-        "description": "Sign in or create a free account. You will review access next.",
-        "title": "Connect {clientName} to Genfeed"
-      },
-      "title": "Authorize Genfeed access",
-      "access": {
-        "label": "Access level",
-        "levels": {
-          "full": "Everything requested",
-          "drafts": "Drafts only, no scheduling or publishing",
-          "read": "Read only"
-        }
-      }
-    },
-    "cli": {
-      "actions": {
-        "copied": "Copied",
-        "copy": "Copy",
-        "openMobile": "Open Genfeed",
-        "tryAgain": "Try again"
-      },
-      "awaiting": {
-        "description": "Genfeed Desktop should be open and finishing sign-in. If it did not open, copy the code below and paste it in the app.",
-        "title": "Check the desktop app"
-      },
-      "client": {
-        "cli": "Genfeed CLI",
-        "desktop": "Genfeed Desktop",
-        "label": "Requesting app",
-        "returnsTo": "Returns to {host}"
-      },
-      "error": {
-        "title": "Authentication failed",
-        "unknown": "An unknown error occurred."
-      },
-      "fallback": {
-        "codeLabel": "Sign-in code",
-        "hint": {
-          "cli": "If the CLI does not receive it automatically, copy and paste the code:",
-          "desktop": "Copy this code and paste it in the desktop app:"
-        }
-      },
-      "footer": {
-        "cli": "This page redirects credentials to 127.0.0.1 (localhost) only.",
-        "desktop": "Installed desktop builds open automatically. Source checkouts cannot — copy the code and paste it in the app.",
-        "noExternal": "No data is sent to external servers."
-      },
-      "initializing": {
-        "description": "Setting up authentication…",
-        "title": "Initializing"
-      },
-      "redirecting": {
-        "description": {
-          "cli": "Sending credentials back to the CLI. You can close this tab shortly.",
-          "desktop": "Sending credentials back to the desktop app. You can close this tab shortly."
-        },
-        "title": {
-          "cli": "Redirecting to CLI",
-          "desktop": "Redirecting to Desktop"
-        }
-      },
-      "requesting": {
-        "description": {
-          "cli": "Creating a secure API key for the CLI…",
-          "desktop": "Creating a secure API key for the desktop app…"
-        },
-        "signedInAs": "Signed in as {email}",
-        "title": "Generating API key"
-      },
-      "signIn": {
-        "action": {
-          "login": "Sign In",
-          "signup": "Create Account"
-        },
-        "description": {
-          "login": "Sign in to authorize this device.",
-          "signup": "Create an account to authorize this device."
-        },
-        "title": {
-          "login": "Sign in required",
-          "signup": "Create an account"
-        }
-      },
-      "subtitle": {
-        "cli": "Authorize the Genfeed CLI to access your account",
-        "desktop": "Authorize the Genfeed desktop app to access your account"
-      },
-      "success": {
-        "desktopTitle": "Desktop connected",
-        "description": {
-          "cli": "You can close this browser tab and return to the CLI.",
-          "desktop": "You can close this browser tab and return to the desktop app."
-        },
-        "title": "Authentication complete"
-      },
-      "title": {
-        "cli": "CLI Authentication",
-        "desktop": "Desktop Authentication"
-      }
-    },
-    "chat": {
-      "title": "Connect chat account",
-      "subtitle": "Let this chat account work with your Genfeed account",
-      "client": {
-        "label": "Chat account",
-        "unknownAccount": "Not known yet",
-        "unknownApp": "Chat app"
-      },
-      "signedInAs": "Signed in as {email}",
-      "tryAgain": "Try again",
-      "loading": {
-        "title": "Checking the link",
-        "description": "This takes a moment."
-      },
-      "signIn": {
-        "title": "Sign in required",
-        "description": "Sign in to see which chat account wants to connect.",
-        "action": "Sign in"
-      },
-      "expired": {
-        "title": "This link no longer works",
-        "description": "Links work once and for a short time. Send /link in your private chat with Genfeed to get a new one."
-      },
-      "loadError": {
-        "title": "The link did not load",
-        "description": "Check your connection and try again."
-      },
-      "confirm": {
-        "title": "Is this your chat account?",
-        "description": "Messages from this {platform} account will act for you in {organization}. Connect it only if you opened this link from your own chat.",
-        "action": "Connect account",
-        "notMember": "You are not an active member of this workspace.",
-        "error": "The account was not connected. Try again."
-      },
-      "taken": {
-        "title": "Already connected elsewhere",
-        "description": "{account} is connected to another Genfeed account or workspace. Send /unlink in the chat first."
-      },
-      "connected": {
-        "title": "Account connected",
-        "description": "Go back to {platform} and write to Genfeed. You can disconnect it in your personal settings."
-      }
-    }
-  },
   "onboarding": {
     "current": "Current",
     "error": {
@@ -838,6 +520,16 @@
       "title": "Start from a template"
     }
   },
+  "settingsPageRefused": {
+    "billingDescription": "Affiliate codes belong to this organization's billing account, and you are not on it.",
+    "billingTitle": "This page is for the billing account",
+    "managersDescription": "An owner or admin of this organization can do this.",
+    "managersTitle": "This page is for owners and admins"
+  },
+  "noAssignedBrand": {
+    "description": "Ask an owner or admin of this organization to give you access to one.",
+    "title": "No brand is assigned to you"
+  },
   "brandRequired": {
     "description": "Pick one in the top bar to continue.",
     "loading": "Loading the selected brand…",
@@ -852,7 +544,6 @@
   },
   "sidebar": {
     "newPost": "New post",
-    "clearBrandSelection": "Clear brand selection",
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
     "search": "Search",
@@ -863,255 +554,21 @@
     "onThisPage": "On this page"
   },
   "settings": {
+    "adminOnly": "Only owners and admins can change these settings.",
     "creditsBalance": {
+      "marketplaceLabel": "Members can buy on the marketplace",
+      "marketplaceDescription": "Members spend this workspace's credits without asking. When off, they send you a request.",
+      "marketplaceFailed": "Could not save this setting. Try again.",
       "unavailableTitle": "Usage unavailable",
       "unavailableDescription": "Usage is unavailable for the current runtime.",
       "usage": "Usage",
       "loadError": "Your usage could not be loaded.",
       "retryUsage": "Retry",
       "leftNote": "This is what is left of the credits added to your account. It does not reset.",
-      "extraNote": "Extra usage comes from credits you added. It is used after your plan and does not reset.",
+      "extraNote": "You have extra usage from credits you added. It is used after your plan and does not reset.",
       "referralDescription": "Share your affiliate link and earn on referred customers' credit purchases.",
       "referralTitle": "Earn 10% in credits",
       "viewReferrals": "View affiliates"
-    },
-    "members": {
-      "allBrands": "All brands",
-      "columnBrands": "Brands",
-      "columnMember": "Member",
-      "inlineEdit": {
-        "editMember": "Edit member",
-        "email": "Email",
-        "role": "Role",
-        "selectRole": "Select role",
-        "loadingRoles": "Loading roles…",
-        "retryRoles": "Retry loading roles",
-        "brands": "Brands",
-        "status": "Status",
-        "activeMember": "Active member",
-        "active": "Active",
-        "inactive": "Inactive",
-        "joined": "Joined",
-        "save": "Save",
-        "cancel": "Cancel",
-        "saved": "Member saved",
-        "saveFailed": "Could not save member. Please try again.",
-        "loadRolesFailed": "Could not load roles. Please try again.",
-        "allBrands": "All brands",
-        "allBrandsHint": "Owners and admins can access all brands. Assignments are kept for future role changes.",
-        "brandSelectionHint": "No selection gives access to all brands.",
-        "membersTitle": "Members",
-        "inviteMember": "Invite Member"
-      },
-      "search": "Search members"
-    },
-    "organizationIdentity": {
-      "editHandle": "Edit organization handle",
-      "editName": "Edit organization name",
-      "generateLogo": "Generate logo",
-      "generateLogoFailed": "Could not generate a logo. Try again.",
-      "handleHint": "Used in your organization URL. Changing it updates the URL for everyone in this organization.",
-      "handleInvalid": "Use 2–48 lowercase letters, numbers or hyphens. Start and end with a letter or number.",
-      "logoAlt": "{label} logo",
-      "nameRequired": "Enter an organization name.",
-      "ownerOnly": "Only the organization owner can edit its name and handle.",
-      "saveFailed": "Could not save the organization. Try again.",
-      "saved": "Organization updated.",
-      "savedRefreshFailed": "Organization saved. Reload the page to refresh the organization switcher.",
-      "title": "Organization",
-      "uploadLogo": "Upload logo"
-    },
-    "apiKeys": {
-      "actions": {
-        "back": "Back",
-        "cancel": "Cancel",
-        "cleanUp": "Clean up",
-        "cleanUpCount": "Clean up ({count})",
-        "continue": "Continue",
-        "copy": "Copy",
-        "create": "Create key",
-        "done": "Done",
-        "revoke": "Revoke",
-        "rotate": "Rotate",
-        "search": "Search keys"
-      },
-      "cleanup": {
-        "description": "Keys that expired, were never used, or have been idle for 30 days. A revoked key stops working at once and cannot come back.",
-        "expired": "Expired {date}",
-        "idle": "Not used for {days} days",
-        "neverUsed": "Never used, created {days} days ago",
-        "nothing": "Every key is in use. Nothing to clean up.",
-        "revoke": "Revoke {count, plural, one {# key} other {# keys}}",
-        "title": "Clean up keys"
-      },
-      "columns": {
-        "access": "Access",
-        "key": "Key",
-        "lastUsed": "Last used",
-        "name": "Name",
-        "status": "Status"
-      },
-      "create": {
-        "description": "For an agent or app that calls Genfeed.",
-        "steps": {
-          "content": "Content",
-          "name": "Name",
-          "publishing": "Publishing",
-          "scope": "Scope"
-        },
-        "title": "Create Genfeed key"
-      },
-      "empty": {
-        "description": "A key lets an agent or app call Genfeed.",
-        "noMatch": "No keys match",
-        "title": "No keys yet"
-      },
-      "errors": {
-        "copy": "Failed to copy API key",
-        "create": "Failed to create API key",
-        "load": "Failed to load API keys",
-        "noPermission": "A key needs at least one permission. Revoke it instead.",
-        "revoke": "Failed to revoke API key",
-        "revokeSome": "{failed, plural, one {# key} other {# keys}} could not be revoked",
-        "rotate": "Failed to rotate API key",
-        "update": "Failed to save the permissions"
-      },
-      "fields": {
-        "allBrands": "All brands",
-        "allowedIps": "Allowed IPs",
-        "allowedIpsPlaceholder": "203.0.113.10, 203.0.113.11",
-        "brandAccess": "Brand access",
-        "description": "Description",
-        "descriptionPlaceholder": "Used by local MCP server",
-        "expires": "Expires",
-        "keyName": "Key name",
-        "keyNamePlaceholder": "MCP Server",
-        "onlyBrand": "Only {brand}",
-        "rateLimit": "Rate limit",
-        "rateLimitPlaceholder": "60",
-        "scopePreset": "Scope preset"
-      },
-      "list": {
-        "count": "{count} of {max} keys",
-        "countFull": "{count} of {max} keys. Revoke one to create another.",
-        "never": "Never",
-        "untitled": "Untitled key"
-      },
-      "panel": {
-        "brands": "Brands",
-        "created": "Created",
-        "key": "Key",
-        "noTail": "Made before Genfeed kept the last 4 characters. Rotate it to see them.",
-        "perMinute": "{count} / min",
-        "permissions": "Permissions",
-        "shownOnce": "The full key is shown once, when it is created or rotated."
-      },
-      "permissions": {
-        "groups": {
-          "brands": "Brands",
-          "content": "Content",
-          "insights": "Insights",
-          "models3d": "3D models",
-          "publishing": "Publishing"
-        },
-        "levels": {
-          "none": "None",
-          "read": "Read",
-          "write": "Write"
-        },
-        "resources": {
-          "ads": "Ad accounts",
-          "analytics": "Analytics",
-          "articles": "Articles",
-          "brands": "Brands and brand context",
-          "connected-accounts": "Connected accounts",
-          "credits": "Credits",
-          "direct-publishing": "Direct publishing",
-          "images": "Images",
-          "models3d": "3D model renders",
-          "post-drafts": "Post drafts",
-          "post-scheduling": "Post scheduling",
-          "posts": "Posts",
-          "prompts": "Prompts",
-          "publish-approvals": "Publish approvals",
-          "videos": "Videos"
-        }
-      },
-      "presets": {
-        "content": "Content",
-        "contentHint": "Create and draft",
-        "custom": "Custom · {count}",
-        "customFilter": "Custom",
-        "mcp": "MCP",
-        "mcpHint": "For AI agents",
-        "read": "Read only",
-        "readHint": "Look, never change"
-      },
-      "reveal": {
-        "created": "Key created",
-        "notice": "This is the only time the full key is shown. After you close this, Genfeed shows only its last 4 characters.",
-        "rotated": "Key rotated"
-      },
-      "revoke": {
-        "message": "Anything using this key stops working at once. This cannot be undone.",
-        "title": "Revoke {label}?"
-      },
-      "rotate": {
-        "confirm": "Rotate key",
-        "description": "The key ending {lastFour} stops working at once. You get a new key with the same name, permissions and limits, shown once.",
-        "descriptionNoTail": "This key stops working at once. You get a new key with the same name, permissions and limits, shown once.",
-        "expired": "This key expired on {date} and a rotated key keeps that date, so the new one would be expired too. Revoke it and create a new key instead.",
-        "title": "Rotate {label}?"
-      },
-      "status": {
-        "active": "Active",
-        "expired": "Expired",
-        "expiring": "Expiring"
-      },
-      "success": {
-        "copied": "API key copied",
-        "created": "API key created",
-        "revoked": "API key revoked",
-        "revokedMany": "{count, plural, one {# key} other {# keys}} revoked",
-        "rotated": "API key rotated"
-      },
-      "title": "Genfeed API keys"
-    },
-    "brandMove": {
-      "cancel": "Cancel",
-      "close": "Close",
-      "description": "Each brand takes its content, connected accounts, and workflows with it. Members who only have access through this organization lose access. This cannot be easily undone.",
-      "destinationLabel": "Destination organization",
-      "destinationPlaceholder": "Choose an organization",
-      "batchAllFailed": "{count, plural, one {Couldn't move # brand.} other {Couldn't move # brands.}}",
-      "batchMoved": "{count, plural, one {Moved # brand.} other {Moved # brands.}}",
-      "batchPartial": "{moved, plural, one {Moved # brand} other {Moved # brands}}; {failed} couldn't be moved.",
-      "checkFailed": "Couldn't check this brand.",
-      "membersLost": "{count, plural, one {# member lost access.} other {# members lost access.}}",
-      "membersWillLose": "{count, plural, one {# member will lose access.} other {# members will lose access.}}",
-      "moveFailed": "Couldn't move this brand.",
-      "moveMany": "Move {count} brands",
-      "moveNone": "Move",
-      "moveOne": "Move 1 brand",
-      "moveSelected": "Move {count} selected",
-      "onlyBrand": "An organization keeps at least one brand, so its last brand can't be moved.",
-      "personasWillReset": "{count, plural, one {# shared character will be limited to this brand only.} other {# shared characters will be limited to this brand only.}}",
-      "rowAction": "Move Brand",
-      "schedulesWillPause": "{count, plural, one {# schedule will pause until someone saves it again.} other {# schedules will pause until someone saves them again.}}",
-      "setupFailed": "Couldn't start the move. Please try again.",
-      "status": {
-        "blocked": "Blocked",
-        "checking": "Checking",
-        "failed": "Failed",
-        "moved": "Moved",
-        "moving": "Processing",
-        "ready": "Ready"
-      },
-      "titleMany": "Move {count} brands to another organization",
-      "titleOne": "Move 1 brand to another organization",
-      "workflowsMove": "{count, plural, one {# dedicated workflow moves with it.} other {# dedicated workflows move with it.}}",
-      "processing": "The move is processing in the background. You can close this dialog.",
-      "reconnecting": "Checking progress. The move continues while the connection recovers."
     },
     "characters": {
       "availability": {
@@ -1140,6 +597,9 @@
         "owner": "{brand} (owner)",
         "save": "Save availability",
         "sharedBadge": "Shared · {brand} · {count, plural, one {# brand} other {# brands}}",
+        "sharedBadgeAllBrands": "Shared by {brand} with all brands",
+        "sharedBadgeAllBrandsUnnamed": "Shared with all brands",
+        "sharedBadgeUnnamed": "Shared · {count, plural, one {# brand} other {# brands}}",
         "success": "Availability updated.",
         "title": "Character availability"
       },
@@ -1190,15 +650,11 @@
         "description": "Describe your character, generate and approve its reference sheet, then choose a name and @handle to save it.",
         "title": "New character"
       },
-      "empty": "Create a character here, then reuse it with @handle in Studio or the agent.",
-      "emptyTitle": "No characters yet",
-      "noMatches": "No characters match",
       "errors": {
         "approveFailed": "Could not create the character from this sheet.",
         "brandUnavailable": "The selected brand is unavailable for this settings route.",
         "generateFailed": "Could not generate a character sheet.",
         "invalidHandle": "Handle must be 2–32 characters of lowercase letters, numbers, hyphens, or underscores.",
-        "loadFailed": "Could not load characters.",
         "missingName": "Name and handle are required to save a character."
       },
       "fields": {
@@ -1213,34 +669,37 @@
       },
       "list": {
         "libraryColumn": "Library",
-        "title": "Characters",
         "viewInLibrary": "View in Library",
-        "viewInLibraryFor": "View assets made with {name} in Library"
+        "viewInLibraryFor": "View assets made with {name} in Library",
+        "actionsFor": "More actions for {name}"
       },
       "subtitle": "Named characters for Studio and Agent @-mentions",
       "success": "Character created.",
       "title": "Characters",
       "references": {
         "add": "Add from Library",
-        "addFailed": "Could not add the selected images. Try again.",
-        "column": "References",
-        "count": "{count} of {max} images",
-        "description": "Generation sends these images to the model in this order, so the first one is the primary reference.",
-        "empty": "No reference images yet.",
-        "galleryTitle": "Add reference images",
-        "imageAlt": "Reference {position} of {name}",
-        "limit": "A character can have up to {max} reference images. Remove one to add another.",
-        "manage": "Manage references",
-        "manageFor": "Manage references for {name}",
-        "moveDown": "Move reference {position} down",
-        "moveUp": "Move reference {position} up",
+        "addFailed": "Could not add the pictures. Try again.",
+        "column": "Pictures",
+        "count": "{count} of {max} pictures",
+        "description": "One person, several pictures. Generation uses them in this order, the main one first.",
+        "empty": "No pictures yet.",
+        "galleryTitle": "Add pictures",
+        "imageAlt": "Picture {position} of {name}",
+        "limit": "A character can have up to {max} pictures. Remove one to add another.",
+        "manageFor": "Manage pictures of {name}",
+        "moveDown": "Move picture {position} later",
+        "moveUp": "Move picture {position} earlier",
         "more": "+{count}",
-        "primary": "Primary",
-        "remove": "Remove reference {position}",
-        "removeFailed": "Could not remove the reference. Try again.",
-        "removeLast": "A character needs at least one reference image.",
+        "primary": "Main",
+        "remove": "Remove picture {position}",
+        "removeFailed": "Could not remove the picture. Try again.",
+        "removeLast": "A character needs at least one picture.",
         "reorderFailed": "Could not save the new order. Try again.",
-        "title": "Reference images for {name}"
+        "manageShort": "Manage",
+        "title": "Pictures of {name}",
+        "addFor": "Add pictures of {name}",
+        "addPictures": "Add pictures",
+        "upload": "Upload"
       },
       "saveExisting": {
         "action": "Save as character",
@@ -1263,506 +722,68 @@
         "intro": "This asset is a reference image for:",
         "item": "Reference for {name}",
         "outro": "Deleting it removes it from these characters."
-      }
-    },
-    "integrations": {
-      "byokUpgrade": {
-        "action": "Get Pro",
-        "description": "Upgrade to Pro to run generations on your own provider keys with no credit charge and no usage fee.",
-        "title": "Bring your own keys is included from Pro"
-      }
-    },
-    "memory": {
-      "actions": {
-        "archive": "Archive",
-        "edit": "Edit",
-        "history": "History",
-        "promote": "Promote Skill",
-        "reject": "Reject promotion",
-        "viewSubscription": "View subscription"
       },
-      "billedDescription": "Shared org memory listing, archive, and skill promotion are available on Cloud and Enterprise.",
-      "billedTitle": "Organization memory is a billed feature",
-      "columns": {
-        "author": "Author",
-        "created": "Created",
-        "memory": "Memory",
-        "scope": "Scope",
-        "status": "Status"
-      },
-      "description": "Brand and organization memory the agent was taught. Personal entries stay private until promoted.",
-      "edit": {
+      "merge": {
+        "action": "Merge into another character…",
+        "title": "Merge into another character",
+        "description": "{name} becomes part of the character you keep.",
+        "keep": "Character to keep",
+        "choose": "Choose a character",
+        "noTargets": "There is no other character you can merge this one into.",
+        "pictures": "Pictures after the merge",
+        "pictureAlt": "Picture {position} of {name} after the merge",
+        "moves": "{media, plural, one {# image or video} other {# images and videos}} and {posts, plural, one {# post} other {# posts}} move to {name}.",
+        "handle": "@{handle} keeps working in saved prompts and uses {name}.",
+        "leftOut": "{count, plural, one {# picture does not fit and only stays} other {# pictures do not fit and only stay}} in the Library.",
+        "allBrands": "{name} becomes available to every brand.",
+        "addedBrands": "{name} becomes available to {brands}.",
+        "gainingOrganizations": "{organizations} will see the added pictures too.",
+        "voice": "The voice moves to {name}.",
+        "autopilot": "The autopilot of {duplicate} stops.",
+        "otherBrands": "{name} is also used in brands you can't open. An owner or admin has to merge it.",
+        "permanent": "{name} is then deleted. This cannot be undone.",
         "cancel": "Cancel",
-        "contentLabel": "Memory",
-        "currentBadge": "Current",
-        "description": "Saving adds a new revision. Earlier revisions stay in the history.",
-        "historyEmpty": "No earlier revisions",
-        "historyLoadFailed": "Could not load the revision history",
-        "historyTitle": "Revision history",
-        "kind": {
-          "correction": "Correction",
-          "legacy_snapshot": "Before revisions",
-          "original": "Original"
-        },
-        "loadMore": "Show older revisions",
-        "reasonLabel": "Why is this changing?",
-        "reasonPlaceholder": "The launch date moved to the 14th",
-        "revisionLine": "Revision {revision}",
-        "save": "Save correction",
-        "title": "Edit memory"
+        "confirm": "Merge",
+        "confirmInto": "Merge into {name}",
+        "success": "{duplicate} is now part of {name}."
       },
-      "empty": "No shared memory yet",
-      "error": {
-        "conflict": "This memory changed since you opened it. Reload and try again.",
-        "correct": "Could not save the correction",
-        "load": "Could not load organization memory",
-        "update": "Could not update that memory entry"
-      },
-      "notifications": {
-        "archived": "Memory archived",
-        "corrected": "Memory corrected",
-        "loadFailed": "Failed to load organization memory",
-        "promoted": "Memory promoted to a skill",
-        "rejected": "Promotion rejected"
-      },
-      "scope": {
-        "brand": "Brand",
-        "org": "Organization",
-        "unknown": "Unknown"
-      },
-      "status": {
-        "active": "Active",
-        "promoted": "Promoted"
-      },
-      "table": "Shared memory",
-      "unknownAuthor": "Unknown"
-    },
-    "policy": {
-      "advancedRouting": {
-        "autoOption": "Auto",
-        "cardLabel": "Advanced Routing",
-        "exposeDescription": "Enable explicit planner, generation, and review model routing controls for advanced operators.",
-        "exposeLabel": "Expose Raw Model Overrides",
-        "generationModelDescription": "Image and video fallback when the generate card does not pick one.",
-        "generationModelLabel": "Generation Model",
-        "offHint": "Keep this off for most teams. Budget / Balanced / High Quality is the default control surface.",
-        "reviewModelDescription": "Text review pass for generated copy.",
-        "reviewModelLabel": "Review Model",
-        "thinkingModelDescription": "Chat and planner LLM. Auto uses the Admin text default.",
-        "thinkingModelLabel": "Thinking Model",
-        "unresolvedModelNotice": "Saved model \"{model}\" isn't showing in the list right now. Choose a replacement, or Auto to clear it.",
-        "unresolvedModelOption": "Unavailable model ({model})"
-      }
-    },
-    "publishingCaps": {
-      "cardLabel": "Daily publishing caps",
-      "helpText": "Max published posts per connected account per UTC day. A thread counts as one post.",
-      "hint": {
-        "credits": "Up to {max} with credits. A plan raises it to {planMax}.",
-        "plan": "Up to {max} on your plan.",
-        "trial": "Locked until your first payment",
-        "unmetered": "Set how many posts each account may publish per day. 0 = no cap."
-      },
-      "locked": "Locked",
-      "noCap": "No cap",
-      "notice": {
-        "choosePlan": "Choose a plan",
-        "creditsBody": "Credits cover every post, X included. A plan raises how high these sliders go.",
-        "creditsTitle": "Want to post more?",
-        "trial": "Publishing and scheduling start with your first payment. A plan or a credit pack unlocks these sliders; your drafts stay saved."
-      },
-      "perDay": "{count} / day",
-      "platforms": {
-        "instagram": "Instagram",
-        "tiktok": "TikTok",
-        "twitter": "X",
-        "youtube": "YouTube"
-      },
-      "saveFailed": "Failed to save publishing caps",
-      "saved": "Publishing caps saved",
-      "saving": "Saving…"
-    },
-    "profile": {
-      "appearanceAriaLabel": "Appearance",
-      "fields": {
-        "email": "Email",
-        "name": "Name",
-        "notSet": "Not set",
-        "nameRequired": "Enter a name.",
-        "nameSaveError": "Could not save your name.",
-        "nameSaved": "Name saved."
-      },
-      "videoEmail": {
-        "description": "Send an email when a video generation completes or fails.",
-        "label": "Video Emails"
-      },
-      "agentEmail": {
-        "description": "Send an email when an agent run fails.",
-        "label": "Agent Emails",
-        "loadError": "Agent email preference could not be loaded.",
-        "saveError": "Failed to save your agent email preference."
-      },
-      "homeApp": {
-        "fieldAriaLabel": "Home app",
-        "label": "Home app"
-      },
-      "rail": {
-        "label": "Rail",
-        "reset": "Reset rail to default"
-      },
-      "defaultModels": {
-        "title": "Default models",
-        "description": "Only for you. Each task starts on the model you pick here, in every brand. Work that runs on a schedule keeps the brand’s models.",
-        "picker": "Choose models myself",
-        "pickerDescription": "Shows the model picker and detailed settings when you ask for something. Off: Genfeed picks the best model.",
-        "inherit": "Use the brand or organization default",
-        "retired": "Retired",
-        "retiredHelp": "This model is no longer available. Pick another one.",
-        "saveError": "Could not save the model",
-        "copywriting": "Copywriting",
-        "copywritingDescription": "Posts, captions, articles, scripts, threads and hooks.",
-        "rewriting": "Rewriting and edits",
-        "rewritingDescription": "Shortens, fixes or changes existing text.",
-        "image": "Image",
-        "imageEdit": "Image edits",
-        "video": "Video",
-        "imageToVideo": "Image-to-Video",
-        "voice": "Voice",
-        "music": "Music"
-      },
-      "mcpApproval": {
-        "cardTitle": "MCP approvals",
-        "label": "Require approval for MCP requests",
-        "switchDescription": "On: image, video and other credit-spending MCP requests wait for approval. Off: they run straight away. Credit checks and quotes still apply. Publishing and scheduling never wait here: your agent asks you to confirm in the conversation. Sending messages and replies always waits.",
-        "organizationRequired": "Your organization requires approval, so this stays on. An owner or admin can change that in organization settings.",
-        "confirm": "Lets your own credit-spending MCP requests run without approval",
-        "saveError": "Could not save your MCP approval setting."
-      },
-      "agentMode": {
-        "fieldAriaLabel": "Default agent mode",
-        "label": "Agent Mode",
-        "placeholder": "Select a default agent mode"
-      },
-      "workflowEmail": {
-        "cardTitle": "Email Notifications",
-        "description": "Send an email when a workflow completes or fails.",
-        "label": "Workflow Emails",
-        "loadError": "Workflow email preference could not be loaded.",
-        "saveError": "Failed to save your workflow email preference."
-      },
-      "sections": {
-        "profile": "Profile",
-        "preferences": "Preferences",
-        "agent": "Agent"
-      },
-      "language": {
-        "label": "Language",
-        "placeholder": "Select a language",
-        "saved": "Language saved.",
-        "saveError": "Could not save your language."
-      },
-      "appearance": {
-        "label": "Appearance",
-        "placeholder": "Select an appearance"
-      },
-      "theme": {
-        "dark": "Dark",
-        "light": "Light",
-        "system": "System"
-      },
-      "agentModeOption": {
-        "auto": "Auto",
-        "manual": "Manual",
-        "plan": "Plan"
-      },
-      "agentModeHelp": {
-        "auto": "Auto — the Agent generates, writes brand context, and runs gated actions without asking. Sending to people or publishing still confirms.",
-        "manual": "Manual — the Agent asks before spending credits, writing brand context, or running a gated action.",
-        "plan": "Plan — the Agent drafts a plan with a credit estimate and runs it only after you approve."
-      },
-      "chatApps": {
-        "title": "Chat apps",
-        "description": "Write to Genfeed from the chat apps you already use. Only accounts you connect here can act for you.",
-        "accounts": "Connected accounts",
-        "loadError": "Your chat accounts did not load.",
-        "tryAgain": "Try again",
-        "connectDescription": "Scan a code with your phone, or open the chat on this device.",
-        "connectAccount": "Connect {account}",
-        "connectXDescription": "Mention @GenfeedAI in a post or reply on X to start a private thread in {organization}. Anyone who can post from this account can start one.",
-        "connect": "Connect",
-        "newCode": "Get a new code",
-        "scanDescription": "Scan the code with your phone, or open {platform} on this device, then press Start in the chat or send the message that is already written there.",
-        "qr": "QR code that opens Genfeed in {platform}",
-        "open": "Open {platform}",
-        "waiting": "Waiting for {platform}. The code works until {time}.",
-        "confirmDescription": "{account} answered. Connect this account to {organization}?",
-        "confirm": "Connect account",
+      "remove": {
+        "action": "Delete character",
+        "title": "Delete {name}?",
+        "description": "You can no longer mention @{handle}. Saved prompts and workflows that use it stop finding this character.",
+        "descriptionWithoutHandle": "Saved work that uses this character stops finding it.",
+        "usedBy": "Still used by",
+        "unused": "Nothing else uses this character.",
+        "scheduledPosts": "{count, plural, one {# scheduled post} other {# scheduled posts}}",
+        "autopilot": "Its autopilot, which stops",
+        "organizations": "Other organizations, which lose it: {names}",
+        "accounts": "{count, plural, one {# connected account} other {# connected accounts}}",
+        "trainings": "{count, plural, one {# training} other {# trainings}}",
+        "media": "{count, plural, one {# image or video} other {# images and videos}} in the Library",
+        "otherBrands": "Brands you can't open",
+        "kept": "Its pictures and everything made with it stay in the Library.",
+        "usageFailed": "Could not check what uses this character. Close this and try again.",
         "cancel": "Cancel",
-        "connectedDescription": "{platform}, works in {organization}",
-        "disconnect": "Disconnect",
-        "disconnectAccount": "Disconnect {account}",
-        "disconnectError": "The account was not disconnected. Try again.",
-        "startError": "The code could not be created. Try again.",
-        "expired": "This code has expired.",
-        "taken": "This chat account is connected to another Genfeed account or workspace. Send /unlink in the chat first.",
-        "takenX": "This X account is connected to another Genfeed account or workspace. Disconnect it there first.",
-        "confirmError": "The account was not connected. Try again."
-      }
-    },
-    "skills": {
-      "versions": {
-        "title": "Versions",
-        "load": "Load versions",
-        "loading": "Loading versions…",
-        "older": "Load older",
-        "view": "View instructions for version {versionNumber}",
-        "version": "Version {versionNumber}",
-        "instructions": "Version instructions",
-        "emptyInstructions": "This version has empty instructions.",
-        "empty": "No readable versions.",
-        "unavailable": "Skill versions are unavailable."
+        "mergeInstead": "Merge instead",
+        "confirm": "Delete character",
+        "success": "{name} deleted."
       },
-      "import": {
-        "action": "Import package",
-        "title": "Import a skill",
-        "description": "Import a personal, private skill from Markdown files or a ZIP package.",
-        "files": "Package files",
-        "slug": "Skill slug",
-        "sourceUrl": "Source URL",
-        "checksum": "Package checksum",
-        "submit": "Import skill",
-        "submitting": "Importing…",
-        "selectedFiles": "Selected files",
-        "packageHint": "Choose root SKILL.md and Markdown references, or one ZIP.",
-        "nestedHint": "Use ZIP for nested folders.",
-        "reset": "Refresh imported skills",
-        "failed": "The import could not be confirmed. Refresh the catalog before importing again.",
-        "detailsUnavailable": "The skill was imported, but its details could not be loaded. Refresh the catalog.",
-        "rejected": {
-          "validation": "The package was rejected. Correct the skill package and try again.",
-          "authentication": "Sign in again before importing a skill.",
-          "forbidden": "You do not have permission to import this package.",
-          "rateLimit": "Too many imports. Wait before trying again.",
-          "duplicate": "A personal skill already uses this slug. Choose another slug."
-        },
-        "errors": {
-          "SLUG": "Use a slug containing letters, numbers and hyphens, up to 160 characters.",
-          "SOURCE_URL": "Use an HTTP or HTTPS source URL without sign-in information.",
-          "CHECKSUM": "Enter a SHA-256 package checksum.",
-          "COUNT": "Choose no more than 128 files.",
-          "PATH": "Choose Markdown files with safe, unique filenames.",
-          "DIRECTORY": "Use a ZIP package for nested folders.",
-          "ROOT": "Choose one root SKILL.md, or one ZIP package.",
-          "SIZE": "The package exceeds the size limit or its archive is empty.",
-          "UTF8": "Markdown files must use UTF-8 text.",
-          "READ": "The package files could not be read. Select them again."
-        }
-      },
-      "actions": {
-        "archive": "Uninstall",
-        "customize": "Customize",
-        "customizing": "Customizing…",
-        "export": "Export",
-        "openAgent": "Open Agent",
-        "refresh": "Refresh",
-        "saveVariant": "Save variant",
-        "saving": "Saving…",
-        "testWithAgent": "Test",
-        "fork": "Fork",
-        "forking": "Forking…",
-        "saveSkill": "Save skill",
-        "openSamplePrompt": "Open sample prompt",
-        "getDesktop": "Get Desktop",
-        "runInTerminal": "Run In Terminal"
-      },
-      "catalog": {
-        "description": "Browse built-in, imported, and organization-owned content skills.",
-        "empty": "No skills yet. Create one or import one to get started.",
-        "emptyFiltered": "No skills match the current filters.",
-        "enableSkill": "Enable {name}",
-        "loading": "Loading skill catalog…",
-        "title": "Catalog",
-        "useDefaults": "Use default skills",
-        "useDefaultsDescription": "On: the agent runs the built-in default set. Off: only the skills you toggle below are active."
-      },
-      "detail": {
-        "coverage": "Coverage",
-        "coverageDescription": "{modalities} across {channels}.",
-        "definition": "Skill definition",
-        "definitionDescription": "Edit skills you can manage, or fork a permitted skill into your personal library.",
-        "empty": "Select a skill from the catalog to inspect its detail.",
-        "generalChannels": "general channels",
-        "stage": "Stage",
-        "stageDescription": "Designed for the {stage} step of the content workflow.",
-        "version": "v{version}",
-        "runsOn": {
-          "label": "Runs on",
-          "web": "Runs in the Agent, on web and in Desktop.",
-          "desktopOnWeb": "This skill renders on your computer with tools a browser tab cannot reach, such as Chrome and ffmpeg. Run it in Genfeed Desktop.",
-          "desktopInDesktop": "Runs in the Desktop terminal, in a Claude Code session on your computer. Claude Code asks before it runs a command or writes a file."
-        }
-      },
-      "errors": {
-        "authenticationUnavailable": "Authentication token unavailable",
-        "brandUnavailable": "The selected brand is unavailable for this settings route.",
-        "archiveFailed": "Failed to uninstall the selected skill.",
-        "customizeFailed": "Failed to create an organization-owned skill variant.",
-        "exportFailed": "Failed to export the selected skill.",
-        "loadFailed": "Failed to load the agent skill catalog.",
-        "updateFailed": "Failed to update the selected skill.",
-        "forkFailed": "Failed to fork the selected skill.",
-        "forkDetailsFailed": "The fork was created, but its details could not be loaded. Refresh the catalog.",
-        "fieldTooLong": "{field} must contain no more than {maximum} characters."
-      },
-      "fields": {
-        "defaultInstructions": "Default instructions",
-        "description": "Description",
-        "name": "Name",
-        "systemPromptHelp": "The exact text injected into the agent system prompt at runtime. Falls back to Default instructions if empty.",
-        "systemPromptPlaceholder": "Leave empty to use Default instructions above",
-        "systemPromptTemplate": "Advanced: System Prompt Template"
-      },
-      "filters": {
-        "menu": "Filters",
-        "clear": "Clear filters",
-        "all": "All",
-        "activeCount": "{count, plural, one {# active filter} other {# active filters}}",
-        "modality": {
-          "menuLabel": "Modality",
-          "all": "All",
-          "audio": "Audio",
-          "image": "Image",
-          "text": "Text",
-          "video": "Video"
-        },
-        "source": {
-          "menuLabel": "Source",
-          "all": "All",
-          "builtIn": "Built-in",
-          "custom": "Custom",
-          "customized": "Customized",
-          "imported": "Imported"
-        },
-        "stage": {
-          "menuLabel": "Stage",
-          "all": "All",
-          "analysis": "Analysis",
-          "creation": "Creation",
-          "planning": "Planning",
-          "publishing": "Publishing",
-          "research": "Research",
-          "review": "Review"
-        },
-        "search": {
-          "label": "Search skills",
-          "placeholder": "Search skills"
-        },
-        "runsOn": {
-          "menuLabel": "Runs on",
-          "all": "All",
-          "web": "Web",
-          "desktop": "Desktop"
-        }
-      },
-      "heading": "Skills",
-      "testPrompt": "Use my {name} setup to create a small sample for {channel}. Explain how the skill affects the output.",
-      "thisBrand": "this brand",
-      "thisChannel": "this channel",
-      "title": "Brand content behavior for {brand}",
-      "table": {
-        "enabled": "Enabled",
-        "modality": "Modality",
-        "name": "Name",
-        "source": "Source",
-        "stage": "Stage",
-        "runsOn": "Runs on"
-      },
-      "samplePrompt": "Help me explore a small {channel} example for the skill named {name}.",
-      "runsOn": {
-        "web": "Web",
-        "desktop": "Desktop"
-      },
-      "terminal": {
-        "title": "Run {name} in the terminal",
-        "description": "A Claude Code session on this computer, opened on the skill. Closing this window ends the session.",
-        "missingTitle": "{count, plural, one {A program this skill needs is missing} other {Programs this skill needs are missing}}",
-        "missingBody": "Nothing has started. Install {count, plural, one {it} other {them}} with the command below, then check again.",
-        "notInstalled": "Not installed",
-        "tooOld": "Too old: {version} found, {minimum} or newer needed",
-        "copyCommand": "Copy the install command for {label}",
-        "checkAgain": "Check again"
-      }
-    },
-    "organizationAutomation": {
-      "title": "Breakouts and brand checks",
-      "adminOnly": "Only owners and admins can change these settings.",
-      "loading": "Loading settings…",
-      "saving": "Saving…",
-      "saved": "Setting saved.",
-      "saveFailed": "Could not save the setting. Try again.",
-      "breakoutResponses": {
-        "label": "Breakout responses",
-        "description": "When one of your posts takes off, draft responses while it is still hot. Spends credits within your strategy budgets. Drafts wait for review.",
-        "confirm": "Spends credits to draft responses when a post takes off"
-      },
-      "breakoutAutoPublish": {
-        "label": "Breakout auto-publish",
-        "description": "Let a response that passes every check schedule itself. That includes your brand rules, the quality gate and the fact check. Off keeps every response as a draft for review.",
-        "confirm": "Lets a response schedule itself without your review",
-        "requiresResponses": "Turn on breakout responses first."
-      },
-      "breakoutDrafts": {
-        "label": "Breakout drafts",
-        "description": "When one of your posts takes off, save it as a draft for each of your other connected channels. Spends no credits. Drafts are never scheduled or published.",
-        "confirm": "Saves a draft for every other connected channel when a post takes off"
-      },
-      "brandVision": {
-        "label": "Brand vision checks",
-        "description": "Read your images and videos for required text, logos and products before they can be approved.",
-        "confirm": "Spends credits on every image and video check",
-        "cost": "Costs about $0.005 per image, charged in credits."
-      }
-    },
-    "organizationMcpApproval": {
-      "title": "MCP approvals",
-      "label": "Require approval for MCP requests",
-      "switchDescription": "On: image, video and other credit-spending MCP requests wait for approval. Off: members who also turn it off for themselves run them straight away. Credit checks and quotes still apply. Publishing and scheduling never wait here: your agent asks you to confirm in the conversation. Sending messages and replies always waits.",
-      "risk": "Members who also turn this off for themselves can spend your organization's credits from an MCP client without anyone approving first.",
-      "confirm": "Changes whether members' credit-spending MCP requests wait for approval",
-      "adminOnly": "Only owners and admins can change this setting.",
-      "loading": "Loading settings…",
-      "saving": "Saving…",
-      "saved": "Setting saved.",
-      "saveFailed": "Could not save the setting. Try again."
-    },
-    "organizationCustomModels": {
-      "title": "Custom Models",
-      "controlsHeading": "Custom models are connected",
-      "nsfw": {
-        "label": "Reveal NSFW assets from custom models",
-        "description": "When enabled, sensitive assets from your custom models can be revealed in brand library views. When off, they stay blurred.",
-        "adminOnly": "Only owners and admins can change this setting."
-      },
-      "saveFailed": "Could not save this setting. Try again.",
-      "loading": "Loading custom model settings…",
-      "cta": {
-        "title": "A custom model, trained for you",
-        "points": {
-          "consistent": "One character, style or product that stays the same across every asset.",
-          "trained": "Trained by our team on your reference material.",
-          "managed": "Hosted and managed for you. Nothing to install or maintain."
-        },
-        "action": "Book Call"
+      "madeWith": {
+        "title": "Made With {name}",
+        "viewAll": "View all {count}",
+        "loading": "Loading assets",
+        "empty": "Nothing has been made with this character yet.",
+        "loadFailed": "These assets could not be loaded.",
+        "retry": "Retry"
       }
     },
     "organizationModules": {
-      "adminOnly": "Only owners and admins can change module settings.",
-      "manageApps": "Manage apps",
       "paidPlan": "Paid plan",
       "subscriptionRequired": "Needs a monthly subscription. It stays out of the sidebar until you subscribe.",
       "subscriptionAction": "Subscribe",
-      "shown": "Shown",
-      "hidden": "Hidden",
+      "availableToMembers": "Available to members",
+      "hiddenFromMembers": "Hidden from members",
+      "availabilityToggle": "{app} available to members",
       "loading": "Loading module settings…",
       "saving": "Saving module settings…",
       "saveFailed": "Could not save module settings. Try again.",
@@ -1821,18 +842,31 @@
         }
       },
       "disabledTitle": "{module} is hidden for your organization",
-      "disabledHelp": "An owner or admin can show it again in organization settings. Existing projects remain readable and exportable.",
-      "manageModules": "Organization modules",
+      "disabledHelp": "An owner or admin can show it again on the Apps page. Existing projects remain readable and exportable.",
+      "manageModules": "Organization apps",
       "subscriptionTitle": "{module} requires an active paid subscription",
       "subscriptionHelp": "Existing data remains readable and exportable. A paid plan is required to start new work.",
       "manageSubscription": "Manage subscription",
       "unreleasedTitle": "{module} is not released yet",
       "unreleasedHelp": "Existing projects remain readable and exportable. New work opens when the module is released."
     },
-    "organizationLanguage": {
-      "title": "Language",
-      "label": "Default language",
-      "placeholder": "Select a language"
+    "leave": {
+      "title": "Leave without saving?",
+      "message": "Your changes on this page are not saved. They will be lost.",
+      "stay": "Keep editing",
+      "discard": "Leave without saving",
+      "live": {
+        "title": "Leave this live video?",
+        "message": "You will lose its stream key and can no longer end it from here. It stays live on Facebook until you end it there.",
+        "stay": "Stay",
+        "discard": "Leave"
+      }
+    },
+    "scope": {
+      "switchOrganization": "Switch organization, {name}",
+      "switchBrand": "Switch brand, {name}",
+      "searchOrganizations": "Search organizations",
+      "searchBrands": "Search brands"
     },
     "multiOrg": {
       "allOrganizationsLabel": "All organizations ({count})",
@@ -1867,14 +901,11 @@
       "techniques": "Techniques",
       "title": "What do you want to make?",
       "trendPrompt": "Make a post about the trend \"{topic}\"."
-    },
-    "hideOutputs": "Hide outputs",
-    "showOutputs": "Show outputs"
+    }
   },
   "agentOutput": {
     "agent": "Agent",
     "collapseOutput": "Show agent",
-    "context": "Context",
     "expandOutput": "Full size",
     "newThread": "New thread",
     "openFullPage": "Open full page",
@@ -1883,31 +914,25 @@
     "threads": "Threads"
   },
   "agentDock": {
-    "close": "Close agent",
-    "description": "Chat with the agent without leaving this page.",
-    "label": "Agent",
-    "newThread": "New thread",
     "noThreads": "No threads yet",
-    "open": "Open agent",
-    "openFullPage": "Open full page",
     "orchestratorThread": "Orchestrator",
     "threadOpenFailed": "Failed to open thread. Please try again.",
-    "threads": "Threads",
     "threadsLoading": "Loading threads",
-    "untitledThread": "Untitled",
-    "title": "Agent"
+    "untitledThread": "Untitled"
   },
   "agentThreads": {
     "actions": "Actions for {title}",
     "empty": "No active threads",
     "filters": {
+      "rowSize": "Row size",
+      "large": "Large",
+      "compact": "Compact",
       "owner": "Owner",
       "ownerAll": "All",
       "ownerMine": "Mine",
       "ownerShared": "Shared with me"
     },
     "groups": {
-      "earlier": "Earlier",
       "needsYou": "Needs you",
       "readyForReview": "Ready for review",
       "resolved": "Resolved",
@@ -1932,7 +957,6 @@
     "loadMoreResolved": "Load more resolved",
     "loading": "Loading threads",
     "noMatches": "No threads match.",
-    "nothingNeedsYou": "Nothing needs you.",
     "reopen": "Reopen",
     "resolve": "Resolve",
     "resolved": "Resolved",
@@ -1945,6 +969,7 @@
       "count": "{count, plural, one {# selected} other {# selected}}",
       "select": "Select {title}",
       "selectGroup": "Select all in {group}",
+      "start": "Select",
       "toolbar": "Selected threads"
     },
     "share": {
@@ -1989,39 +1014,83 @@
       "whoCanOpen": "Who can open this thread"
     },
     "statusDone": "Done",
+    "statusFailed": "Failed",
     "statusIdle": "Idle",
+    "statusNeedsApproval": "Needs approval",
+    "statusNeedsInput": "Needs input",
     "unsnooze": "Unsnooze",
     "waitForGeneration": "Wait for generation",
     "untitled": "Untitled",
     "assistant": "Assistant",
-    "assistantHint": "Runs all your threads"
+    "assistantHint": "Runs all your threads",
+    "title": "Threads"
   },
   "contextSidebar": {
-    "close": "Close details",
+    "copyStepId": "Copy step ID for {name}",
+    "removedStep": "No longer in this workflow",
+    "stepNumber": "Step {number}",
     "collapse": "Collapse details",
-    "drawerDescription": "Details for the selected item.",
     "empty": "Select an item to see details",
-    "label": "Selection details",
-    "resize": "Resize details",
     "runWorkflow": "Run workflow",
     "workflow": "Workflow",
     "workflowRun": "Workflow run"
   },
   "sidePanel": {
-    "agent": "Agent",
-    "backToChat": "Back to chat",
-    "closeContext": "Close context",
+    "label": "Side Panel",
+    "description": "Details, chat and other tabs that stay open while you move between pages.",
+    "tabList": "Open Tabs",
+    "openTab": "Open a Tab",
+    "closeTab": "Close {name}",
+    "open": "Open Side Panel",
+    "openUnread": "Open Side Panel, {count, plural, one {# unread notification} other {# unread notifications}}",
+    "close": "Close Side Panel",
+    "unavailable": "Nothing to Open on This Page",
+    "fullWidth": "Full Width",
+    "exitFullWidth": "Exit Full Width",
+    "resize": "Resize Side Panel",
+    "newest": "Newest",
+    "loading": "Loading",
+    "loadFailed": "This list could not be loaded.",
+    "retry": "Retry",
+    "openPost": "Open Post",
+    "untitledPost": "Untitled Post",
+    "backToPosts": "All Posts",
+    "backToReferences": "All References",
     "details": "Details",
-    "label": "Side panel",
-    "newThread": "New thread",
-    "contextUnavailable": "No sidebar available on this page.",
-    "openContext": "Open context",
-    "openFullPage": "Open full page",
-    "chat": "Chat",
-    "context": "Context",
     "history": "History",
-    "selection": "Selection",
-    "noSelection": "Select a record on the page to include it in the conversation."
+    "backToChat": "Back to Chat",
+    "newThread": "New Thread",
+    "openFullPage": "Open Full Page",
+    "tabs": {
+      "chat": "Chat",
+      "assets": "Assets",
+      "references": "References",
+      "post": "Post",
+      "storyboard": "Storyboard",
+      "workflow-runs": "Workflow Runs",
+      "notifications": "Notifications"
+    },
+    "blocked": {
+      "loading": "Loading",
+      "needsBrand": "Choose a brand first",
+      "noPermission": "You do not have access",
+      "onThisPage": "The conversation is already on this page",
+      "switchedOff": "Turned off for this organization"
+    },
+    "empty": {
+      "assets": "No assets yet",
+      "references": "No references yet",
+      "post": "No posts yet",
+      "storyboard": "No storyboards yet",
+      "workflow-runs": "No workflow runs yet"
+    },
+    "viewAll": {
+      "library": "Open Library",
+      "posts": "Open Posts",
+      "references": "Open References",
+      "runs": "Open Runs",
+      "storyboard": "Open Storyboard"
+    }
   },
   "desktop": {
     "server": {
@@ -2076,29 +1145,13 @@
     "updateFailed": "Failed to update. Please try again."
   },
   "home": {
-    "activity": {
-      "empty": "No recent activity yet.",
-      "open": "View activity",
-      "title": "Recent activity",
-      "unavailable": "Recent activity is temporarily unavailable. Approval, publishing, and credential summaries remain available.",
-      "modulesLabel": "Activity modules",
-      "fullHistory": "Full history",
-      "openObject": "Open {title}",
-      "modules": {
-        "all": "All activity",
-        "library": "Library",
-        "publishing": "Publishing",
-        "automation": "Automation",
-        "discovery": "Discovery"
-      }
-    },
     "approvals": {
       "empty": "Nothing is waiting for review.",
       "open": "Open queue",
       "openItem": "Open",
       "overflow": "{count} more waiting",
       "count": "{count, plural, one {# item needs attention} other {# items need attention}}",
-      "readyToReview": "Ready to review",
+      "readyToReview": "{count, plural, one {# post is ready to review} other {# posts are ready to review}}",
       "viewAll": "View all",
       "title": "Attention queue",
       "unavailable": "Approval state is temporarily unavailable. Publishing and credential checks remain available.",
@@ -2106,50 +1159,25 @@
       "approve": "Approve",
       "approveError": "Failed to approve the item",
       "approvePost": "Approve post",
-      "pastRun": "Past run",
-      "markResolved": "Mark resolved",
-      "resolveError": "Could not mark this run as resolved.",
+      "markResolved": "{count, plural, one {Mark resolved} other {Mark all resolved}}",
+      "resolveError": "Could not mark every run as resolved.",
       "showMore": "Show {count} more",
       "showLess": "Show less",
-      "allReviews": "View all reviews",
       "saveFailed": "The result could not be saved. Check the library for missing output.",
       "checkConnection": "Check the provider connection and its permissions.",
       "checkCredits": "Check the workspace credit balance.",
       "modelUnavailable": "The model is not available. Pick another model in the workflow.",
       "providerBusy": "The provider did not respond in time. Try again later.",
-      "workflowFailed": "Check the workflow inputs and settings."
+      "workflowFailed": "Check the workflow inputs and settings.",
+      "review": "Review",
+      "openLatest": "{count, plural, one {Open run} other {Open last run}}",
+      "showRuns": "Show runs",
+      "hideRuns": "Hide runs",
+      "workflowFailedCount": "{count, plural, one {{workflow} failed} other {{workflow} failed # times}}",
+      "accountNeedsReconnect": "{account} needs reconnecting"
     },
     "credentials": {
-      "addBrand": "Add a brand",
-      "empty": "No accounts are connected yet.",
-      "loading": "Loading credential health…",
-      "manage": "Manage accounts",
-      "reconnect": "Reconnect",
-      "title": "Accounts",
-      "unavailable": "Credential health is temporarily unavailable. Approval, publishing, and activity summaries remain available.",
-      "attentionAbove": "Account problems are listed in the attention queue above."
-    },
-    "publishing": {
-      "empty": "No posts yet. Create a post to start publishing.",
-      "open": "Open publishing",
-      "title": "Publishing",
-      "unavailable": "Publishing state could not be loaded. Credential health and activity remain available.",
-      "addBrand": "Add a brand before opening brand-scoped publishing."
-    },
-    "schedule": {
-      "empty": "Nothing is scheduled for the next 7 days.",
-      "open": "Open calendar",
-      "title": "Next 7 days",
-      "unavailable": "The upcoming schedule is temporarily unavailable. Approval, publishing, and credential summaries remain available.",
-      "retry": "Retry upcoming schedule",
-      "scheduled": "scheduled"
-    },
-    "metrics": {
-      "readyToReview": "Ready to review",
-      "pendingPosts": "Pending posts",
-      "active": "Active",
-      "failedToday": "Failed today",
-      "needAttention": "Need attention"
+      "reconnect": "Reconnect"
     },
     "timeUnavailable": "Time unavailable"
   },
@@ -2176,715 +1204,6 @@
       "sendNow": "Send now (stops the current run)",
       "sendNowHint": "Enter to send now",
       "sending": "Sending"
-    }
-  },
-  "automation": {
-    "cadence": {
-      "help": "Targets guide generation within your credit and quality limits. The ceiling limits content groups per calendar week in the agent’s timezone. Reserve drafts stay in review. Existing agents keep their legacy limits until a ceiling or reserve is configured.",
-      "invalid": "Use a target of 1–100, a ceiling at least as high as the target (up to 1000), and a reserve of 0–100. Replace configured values instead of leaving them blank; use a reserve of 0 to stop maintaining spare drafts.",
-      "title": "Posting and draft supply",
-      "scheduled": "Scheduled or published this week",
-      "ready": "Quality-approved drafts",
-      "pending": "Pending generation",
-      "unavailable": "Cadence status could not be loaded. Posting limits remain enforced."
-    },
-    "agentCreation": {
-      "activate": "Activate",
-      "activating": "Activating",
-      "all": "All",
-      "allAgents": "All agents",
-      "category": "Team",
-      "creditsPerDay": "{credits} credits / day",
-      "description": "Activate a marketplace agent in one click, or describe a custom agent in chat.",
-      "emptySearch": "No agents match this search.",
-      "featured": "Featured",
-      "moreAgents": "More agents",
-      "search": "Search agents",
-      "title": "Add agent",
-      "hireFromChat": "Hire from chat",
-      "hireFromChatDescription": "Need something custom? Describe it and the agent sets it up with you."
-    },
-    "agentHub": {
-      "activate": "Activate",
-      "browseMarketplace": "Marketplace",
-      "loadError": "Agents couldn't load.",
-      "pause": "Pause",
-      "retry": "Retry",
-      "runNow": "Run now",
-      "runNowTooltip": "Queue a run with this agent's current schedule and skills",
-      "runWorkflow": "Run workflow",
-      "edit": "Edit agent",
-      "card": {
-        "brand": "Brand: {brand}",
-        "dailyLimit": "{percent}% of today's limit used",
-        "lastRun": "Ran {time}",
-        "workflow": "Workflow: {workflow}"
-      },
-      "empty": {
-        "description": "Hire a content agent to fill workflow prompts and run production graphs",
-        "title": "No agents yet"
-      },
-      "sections": {
-        "all": "All",
-        "needsYou": "Needs you",
-        "yours": "Your agents"
-      },
-      "status": {
-        "lastRunFailed": "Last run failed",
-        "paused": "Paused",
-        "pausedAfterFailures": "Paused after {count, plural, one {# failed run} other {# failed runs}}",
-        "pausedLowCredits": "Paused: usage running low"
-      },
-      "topUp": "Top up"
-    },
-    "scheduled": {
-      "title": "Scheduled",
-      "search": "Search schedules",
-      "columns": {
-        "schedule": "Schedule",
-        "cadence": "Cadence",
-        "status": "Status",
-        "nextRun": "Next run"
-      },
-      "filters": {
-        "type": "Type",
-        "status": "Status"
-      },
-      "kind": {
-        "conversation": "Conversation",
-        "agent": "Agent",
-        "workflow": "Workflow"
-      },
-      "status": {
-        "active": "Active",
-        "paused": "Paused",
-        "failed": "Last run failed"
-      },
-      "frequency": {
-        "daily": "Every day",
-        "every6Hours": "Every 6 hours",
-        "twiceDaily": "Twice a day"
-      },
-      "lastRun": "Last run {time}",
-      "neverRun": "Not run yet",
-      "runNow": "Run now",
-      "pause": "Pause",
-      "resume": "Resume",
-      "editSchedule": "Edit schedule",
-      "open": {
-        "conversation": "Open conversation",
-        "agent": "Open agent",
-        "workflow": "Open workflow"
-      },
-      "detail": {
-        "runs": "Runs",
-        "nextRun": "Next run",
-        "lastRun": "Last run"
-      },
-      "empty": {
-        "title": "Nothing is scheduled",
-        "description": "Schedule a conversation, a workflow or an agent and it shows up here with its next run.",
-        "action": "Schedule a conversation"
-      },
-      "emptyFiltered": "No schedules match these filters",
-      "loadError": "Schedules couldn't load.",
-      "paginationLabel": "schedules",
-      "errors": {
-        "run": "Couldn't start the run.",
-        "update": "Couldn't update the schedule."
-      },
-      "conversation": {
-        "titleCreate": "Schedule a conversation",
-        "titleEdit": "Edit scheduled conversation",
-        "description": "An agent starts a new conversation with this message on the schedule you choose.",
-        "label": {
-          "label": "Name",
-          "placeholder": "Weekly content plan"
-        },
-        "agent": {
-          "label": "Agent"
-        },
-        "prompt": {
-          "label": "Message",
-          "placeholder": "Plan this week's content for the brand",
-          "description": "Sent to the agent on every run."
-        },
-        "enabled": {
-          "title": "Run on schedule",
-          "description": "Turn off to save it paused."
-        },
-        "actions": {
-          "cancel": "Cancel",
-          "save": "Save",
-          "saving": "Saving…"
-        },
-        "errors": {
-          "labelRequired": "Give the conversation a name.",
-          "promptRequired": "Write the message the agent should receive.",
-          "cadenceRequired": "Pick a cadence before saving.",
-          "save": "Couldn't save the conversation."
-        }
-      },
-      "panel": {
-        "tab": "Details",
-        "runsTab": "Recent runs",
-        "tabs": "Schedule sections",
-        "noRuns": "No runs yet",
-        "runsFailed": "Recent runs could not be loaded.",
-        "conversationRuns": "Each run opens a conversation. The latest one is linked from this panel.",
-        "schedule": "Schedule"
-      }
-    },
-    "agentDetail": {
-      "dailyVideos": {
-        "budget": "Daily budget",
-        "count": "Videos per day",
-        "countOff": "Off",
-        "off": "Turn on daily videos to get new ones to approve every day, based on your brand, news and trends.",
-        "on": "Every video waits for your approval. The budget covers everything this agent makes, so a small one means fewer videos that day.",
-        "saveError": "Could not save the daily video plan",
-        "saved": "Daily video plan saved",
-        "style": "Style",
-        "styles": {
-          "cinematic": "Cinematic",
-          "news_explainer": "News explainer",
-          "none": "Agent decides",
-          "product_demo": "Product demo",
-          "ugc": "User-generated (UGC)"
-        },
-        "title": "Daily videos"
-      },
-      "activate": "Activate",
-      "activityDailyReport": "Daily report",
-      "activityExecution": "Execution — {status}",
-      "activityRunBudgetExhausted": "Run stopped — budget exhausted",
-      "activityRunCompleted": "Run completed",
-      "activityRunFailed": "Run failed",
-      "activityRunGenerated": "{count} generated",
-      "activityRunPosts": "{count, plural, one {# post} other {# posts}}: {titles}{more, plural, =0 {} other { and # more}}",
-      "activityWeeklyReport": "Weekly report",
-      "attributed": "Attributed to content from this agent.",
-      "backToAgents": "Back to agents",
-      "deactivate": "Deactivate",
-      "factAutonomy": "Autonomy",
-      "factBrand": "Brand",
-      "factLastRun": "Last run",
-      "factNextRun": "Next run",
-      "factStatus": "Status",
-      "factType": "Type",
-      "contentError": "Could not load agent content.",
-      "contentLabel": "Agent content",
-      "contentTitle": "Content",
-      "counts": "{generated} generated · {published} published",
-      "weeklyLimitUsed": "Weekly limit used",
-      "dailyLimitUsed": "Daily limit used",
-      "engagement": "{impressions} impressions · {clicks} clicks · {visits} visits",
-      "execution": "Execution {id}",
-      "executionsError": "Could not load agent executions.",
-      "failures": "Failures",
-      "latestReport": "Latest report",
-      "loadError": "Could not load this agent.",
-      "loadingContent": "Loading agent content…",
-      "loadingReport": "Loading the latest report…",
-      "needsYouFailures": "{count, plural, one {# consecutive run failed} other {# consecutive runs failed}}.",
-      "needsYouLowCredits": "Paused because your usage is running low. The agent restarts by itself at its next run after you top up.",
-      "pausedLowCredits": "Paused: usage running low",
-      "statusActive": "Active",
-      "statusInactive": "Inactive",
-      "topUp": "Top up",
-      "needsYouPendingReview": "{count, plural, one {# post is} other {# posts are}} awaiting review.",
-      "needsYouTitle": "Needs you",
-      "noRecommendations": "No allocation recommendations yet.",
-      "noReport": "No report yet. The agent writes one after each run.",
-      "notFound": "Agent not found.",
-      "partialSample": "Partial sample: {postsSampled} of {matchedPosts} posts and {measurementsSampled} of {matchedMeasurements} measurements.",
-      "performanceError": "Could not load agent performance.",
-      "performanceLabel": "Agent performance",
-      "platformNotSet": "Platform not set",
-      "postMeta": "{platform} · {state}",
-      "postMetaPending": "{platform} · {state} · Pending review",
-      "recentExecutions": "Recent executions",
-      "recommendations": "Recommendations",
-      "reportError": "Could not load daily report.",
-      "reviewContent": "Review content",
-      "runWorkflow": "Run workflow",
-      "title": "Agent Detail",
-      "topHooks": "Top hooks: {hooks}",
-      "topTopics": "Top topics: {topics}",
-      "viewRuns": "View runs",
-      "unavailable": "Unavailable",
-      "untitledPost": "Untitled post",
-      "usage": "Usage",
-      "publishing": {
-        "title": "Earned auto-publish",
-        "enable": "Earn auto-publish per platform",
-        "confirm": "Lets this agent publish on a platform without your review once it earns it",
-        "threshold": "Approvals to graduate",
-        "progressTitle": "Platform progress",
-        "choosePlatform": "Add a platform to this agent to track its progress.",
-        "approvalStreak": "{count}/{requiredApprovals} approvals in a row",
-        "approvalStreakLabel": "{platform} progress toward auto-publish",
-        "graduated": "Publishes on its own",
-        "reviewRequired": "Review required",
-        "graduationRequirements": "A graduated platform still needs the brand's auto-publish setting, a connected account and every publishing check to pass. Editing or rejecting a draft sends that platform back to review.",
-        "off": "Auto-publish is off, so every draft waits for review.",
-        "saved": "Auto-publish settings saved",
-        "saveError": "Could not save auto-publish settings"
-      },
-      "opportunityPanel": {
-        "expectedTraffic": "Expected traffic",
-        "loading": "Loading",
-        "loadingOpportunities": "Loading opportunities…",
-        "loadingOpportunity": "Loading opportunity…",
-        "noOpenOpportunities": "No open opportunities on this page.",
-        "notRecorded": "Not recorded",
-        "openOpportunities": "Open opportunities",
-        "opportunity": "Opportunity",
-        "opportunityMeta": "{source} · priority {priority}",
-        "reason": "Reason",
-        "reviewContext": "Review context",
-        "reviewContextDescription": "Opened from the publishing inbox with agent opportunity context.",
-        "status": "Status",
-        "unavailable": "Unavailable"
-      }
-    },
-    "organizationOverview": {
-      "brandsTitle": "Brands",
-      "emptyAction": "Open Brands",
-      "emptyDescription": "Automation runs against a brand. Create your first brand, then open Automation to build workflows and agents for it.",
-      "emptyTitle": "Automation needs a brand",
-      "loadingBrand": "Loading brand",
-      "moreActions": "More automation for {brand}",
-      "openAutomation": "Open Automation",
-      "platformCount": "{count, plural, one {# platform} other {# platforms}}",
-      "surfaces": {
-        "agents": "Agents",
-        "analytics": "Analytics",
-        "runs": "Runs",
-        "workflows": "Workflows"
-      }
-    },
-    "contentPlans": {
-      "badgeColdStart": "Cold-start",
-      "badgeGrounded": "Grounded",
-      "columnItems": "Items",
-      "columnName": "Name",
-      "columnPeriod": "Period",
-      "columnStatus": "Status",
-      "dialogAdditionalTopics": "Topics (optional)",
-      "dialogColdStartHint": "This plan will be seeded from competitor ads, creative patterns and followed creators until this brand has more history.",
-      "dialogDescription": "The plan is grounded in this brand’s own performance where there is enough of it, otherwise it starts from a cold-start brief.",
-      "dialogItemCount": "Items",
-      "dialogPeriodEnd": "Period end",
-      "dialogPeriodStart": "Period start",
-      "dialogSubmit": "Generate plan",
-      "dialogTitle": "Generate plan now",
-      "dialogTopicsPlaceholder": "e.g. launches, tutorials, behind the scenes",
-      "emptyDescription": "Generate a plan to see it listed here.",
-      "emptyTitle": "No plans yet",
-      "generateCta": "Generate plan now",
-      "generateError": "Failed to generate plan",
-      "generateSuccess": "Plan generation started",
-      "pausedNoUsage": "Paused: no usage left. Add more or wait for your usage to reset.",
-      "seedAdvertiserAdCount": "{name} · {platform} · {count, plural, one {# ad} other {# ads}}",
-      "seedAdvertisersEmpty": "No watched advertisers yet",
-      "seedAdvertisersEmptyCta": "Browse Discovery",
-      "seedAdvertisersTitle": "Competitor ads",
-      "seedIncludeOwnHistory": "Include this brand's own history ({count, plural, one {# imported post} other {# imported posts}})",
-      "seedIncludePatterns": "Include creative patterns ({count})",
-      "seedSectionTitle": "Seed this plan from",
-      "seedSourceHandlePlatform": "@{handle} · {platform} · {count, plural, one {# recent post} other {# recent posts}}",
-      "seedSourcesEmpty": "No followed creators yet",
-      "seedSourcesEmptyCta": "Browse Discovery",
-      "seedSourcesTitle": "Followed creators",
-      "seedSummaryAdvertisers": "{count, plural, one {# advertiser} other {# advertisers}}",
-      "seedSummaryCreators": "{count, plural, one {# creator} other {# creators}}",
-      "seedSummaryOwnHistory": "own history",
-      "seedSummaryPatterns": "patterns",
-      "title": "Recent plans",
-      "dialogCancel": "Cancel"
-    },
-    "contentRuns": {
-      "statusFilter": "Status",
-      "emptyFilteredTitle": "No content runs match this status",
-      "clearFilter": "Clear status filter",
-      "allStatuses": "All statuses",
-      "emptyDescription": "Save a brief from Discovery to start a content run. It will appear here with its variants, publish events, and analytics.",
-      "emptyTitle": "No content runs yet",
-      "goToDiscovery": "Go to Discovery",
-      "loadError": "Content runs could not be loaded.",
-      "search": "Search content runs",
-      "emptySearchTitle": "No content runs match your search"
-    },
-    "replies": {
-      "actions": {
-        "draft": "Draft",
-        "refresh": "Refresh inbox",
-        "send": "Send reply"
-      },
-      "selectBrand": "Select a brand to view replies.",
-      "loadingReply": "Loading reply",
-      "description": "Choose how to respond — warm thanks, clear answers, or a light touch on trolls. Skip spam. Recent comments only.",
-      "platform": {
-        "label": "Platform",
-        "twitter": "X (Twitter)",
-        "youtube": "YouTube"
-      },
-      "status": {
-        "off": "Auto-replies off",
-        "on": "Auto-replies on",
-        "skipAuto": "skip auto"
-      },
-      "composer": {
-        "intentLabel": "Intent",
-        "placeholder": "Your reply…",
-        "intents": {
-          "thanks": "Thanks",
-          "question": "Question",
-          "troll": "Troll",
-          "default": "Default",
-          "spam": "Spam (skip auto)"
-        }
-      },
-      "queue": {
-        "title": "Warm-up replies",
-        "usage": "{posted} of {cap} posted in the last 24 hours",
-        "nextAllowed": "Next reply allowed after {time}",
-        "empty": "No drafts waiting. New drafts appear when the account monitor finds a post to answer.",
-        "replyLabel": "Reply to @{author}",
-        "characters": "{count} / {max}",
-        "openInX": "Open in X",
-        "markPosted": "I posted it",
-        "dismiss": "Dismiss",
-        "opened": "Opened in X. Post it there, then confirm here.",
-        "posted": "Counted. Nice one.",
-        "dismissed": "Draft dismissed",
-        "loadFailed": "Could not load the warm-up queue",
-        "actionFailed": "That did not go through"
-      },
-      "targets": {
-        "title": "Find accounts to reply to",
-        "queryLabel": "Your niche",
-        "queryPlaceholder": "indie hackers shipping SaaS",
-        "search": "Find accounts",
-        "searching": "Searching X",
-        "empty": "No matching accounts yet. Try a broader niche.",
-        "followers": "{count} followers",
-        "matchedPosts": "{count} matching posts",
-        "monitor": "Monitor",
-        "monitoring": "Monitoring",
-        "added": "Now monitoring @{username}",
-        "searchFailed": "Could not search X right now",
-        "addFailed": "Could not monitor that account",
-        "monitoredTitle": "Accounts you monitor ({count} of {limit})",
-        "monitoredEmpty": "You are not monitoring any accounts yet.",
-        "loadFailed": "Could not load the accounts you monitor",
-        "remove": "Remove",
-        "removeLabel": "Stop monitoring @{username}",
-        "removed": "Stopped monitoring @{username}",
-        "removeFailed": "Could not stop monitoring that account"
-      },
-      "search": "Search replies",
-      "emptySearchTitle": "No replies match your search",
-      "inbox": {
-        "unavailable": "Inbox unavailable",
-        "clear": "Inbox clear",
-        "clearX": "No unreplied comments in the last 24 hours. Connect X and post, or check back after people reply.",
-        "clearYouTube": "No unreplied YouTube comments in the last 48 hours. Connect YouTube for this brand, or check back after people comment.",
-        "connect": "Connect {platform}",
-        "connecting": "Connecting…",
-        "loadFailed": "Could not load the replies inbox",
-        "retry": "Try again",
-        "enable": "Enable auto-replies",
-        "enabling": "Enabling…",
-        "onPost": "On: {preview}",
-        "onYourPost": "On your post"
-      }
-    },
-    "workflowBinding": {
-      "description": "Deterministic Run workflow uses this graph. Hire presets seed a template when empty; pick a workflow to pin one permanently.",
-      "errors": {
-        "load": "Could not load workflows",
-        "save": "Could not save binding"
-      },
-      "notifications": {
-        "cleared": "Binding cleared; overrides saved",
-        "saved": "Workflow binding and overrides saved"
-      },
-      "overrides": {
-        "description": "Applied on every Run workflow for exact workflow slot keys (topic, prompt, customHook, …).",
-        "title": "Saved input overrides"
-      },
-      "templateDefault": "Template default:",
-      "title": "Bound workflow",
-      "unbound": "Use template default / unbound"
-    },
-    "workflowExecutions": {
-      "cancel": "Cancel",
-      "columnDuration": "Duration",
-      "columnStarted": "Started",
-      "columnStatus": "Status",
-      "empty": "No runs yet.",
-      "unavailableWorkflow": "Workflow unavailable",
-      "recentRuns": "Recent runs",
-      "emptyFiltered": "No runs match your search.",
-      "refreshFailed": "Runs could not be refreshed.",
-      "loadFailed": "Runs could not be loaded.",
-      "searchPlaceholder": "Search runs",
-      "columnRun": "Run",
-      "statusCancelled": "Cancelled",
-      "statusCompleted": "Completed",
-      "statusFailed": "Failed",
-      "statusPending": "Pending",
-      "statusAwaitingApproval": "Waiting for approval",
-      "statusRunning": "Running",
-      "justNow": "just now",
-      "minutesAgo": "{minutes}m ago",
-      "hoursAgo": "{hours}h ago",
-      "daysAgo": "{days}d ago",
-      "statsTotal": "Total",
-      "statsActive": "Active",
-      "statsCompleted": "Completed",
-      "statsCancelled": "Cancelled",
-      "statsFailed": "Failed",
-      "statsDegraded": "Statistics may be outdated; retrying.",
-      "paginationLabel": "runs"
-    },
-    "workflowRun": {
-      "bindingPreview": "Binding preview still lists: {slots} — form values will fill them on submit.",
-      "defaultWorkflow": "Default content workflow",
-      "fields": {
-        "additionalSlots": "Additional workflow slots",
-        "cta": "CTA (optional)",
-        "noImages": "No library images found — paste a URL below or upload in Library first.",
-        "noLibraryImage": "None (use URL)",
-        "prompt": "Prompt / script / angle",
-        "referenceLibrary": "Reference image from library",
-        "referenceUrl": "Reference image URL (optional fallback)",
-        "slotPreview": "Slot preview",
-        "topic": "Topic"
-      },
-      "loading": "Loading workflow binding…",
-      "requiredMissing": "Fill required slots before run: {slots}",
-      "requiredReady": "Required slots can be filled from this form + agent defaults.",
-      "title": "Run workflow"
-    },
-    "workflows": {
-      "actions": {
-        "archive": "Archive",
-        "delete": "Delete",
-        "disableSchedule": "Disable schedule",
-        "duplicate": "Duplicate",
-        "export": "Export",
-        "import": "Import",
-        "importFailed": "This file could not be imported. Choose a workflow file exported from Genfeed.",
-        "menu": "Workflow actions",
-        "open": "Open",
-        "publish": "Publish",
-        "publishAlreadyPublished": "This workflow is already published.",
-        "publishArchived": "Archived workflows cannot be published.",
-        "publishRequiresNodes": "Add at least one node before publishing.",
-        "rename": "Rename",
-        "renameCancel": "Cancel",
-        "renameLabel": "Workflow name",
-        "renameSave": "Save",
-        "renameTitle": "Rename workflow",
-        "retry": "Retry",
-        "run": "Run",
-        "runRequiresNodes": "Add at least one node before running.",
-        "running": "Running…",
-        "schedule": "Schedule",
-        "scheduleTooltip": "Set a recurring schedule",
-        "shortcuts": "Keyboard shortcuts"
-      },
-      "detail": {
-        "loadingEditor": "Loading editor…"
-      },
-      "executions": {
-        "viewDetails": "View Details"
-      },
-      "library": {
-        "autopilot": "Agent",
-        "description": "Use workflows for fixed, reusable automation graphs and scheduled pipelines.",
-        "info": "are explicit automation graphs. Schedule a workflow when the steps should be predictable and repeatable. For adaptive agent behavior, use",
-        "local": "local",
-        "newWorkflow": "New Workflow",
-        "nextRun": "Next run",
-        "paused": "Paused",
-        "clearSelection": "Clear",
-        "disableSelected": "Disable schedules",
-        "selectWorkflow": "Select {name}",
-        "selectedCount": "{count} selected",
-        "emptyActionCreate": "Create Workflow",
-        "emptyActionTemplates": "Browse Templates",
-        "emptyDescription": "Create your first workflow for a fixed, repeatable automation pipeline.",
-        "emptyTitle": "No workflows yet",
-        "noMatching": "No workflows matching “{search}”",
-        "searchPlaceholder": "Search workflows",
-        "synced": "synced",
-        "system": "System",
-        "templates": "Templates",
-        "title": "Workflows",
-        "updated": "Updated",
-        "next": "Next",
-        "pageStatus": "Page {page} of {pages}",
-        "previous": "Previous",
-        "disableScheduleFor": "Disable schedule for {name}",
-        "enableScheduleFor": "Enable schedule for {name}",
-        "openWorkflow": "Open {name}",
-        "sectionAll": "All workflows",
-        "sectionsLabel": "Workflow sections",
-        "sectionRecent": "Recent",
-        "sectionFavorites": "Favorites",
-        "sectionMostUsed": "Most used by your team",
-        "runsCount": "{count, plural, one {# run} other {# runs}}",
-        "addFavorite": "Add to favorites",
-        "removeFavorite": "Remove from favorites",
-        "favoriteLimit": "You can save up to 50 favorite workflows.",
-        "favoriteSaveError": "Could not update favorites. Try again.",
-        "sectionError": "Could not load this section. Try again."
-      },
-      "schedule": {
-        "actions": {
-          "cancel": "Cancel",
-          "remove": "Remove schedule",
-          "save": "Save schedule",
-          "saving": "Saving…"
-        },
-        "cadence": {
-          "custom": "Custom…",
-          "label": "Cadence",
-          "placeholder": "Choose when to run"
-        },
-        "custom": {
-          "description": "Advanced cron format. Prefer a preset unless you need something specific.",
-          "placeholder": "e.g. weekdays at 9am → 0 9 * * 1-5",
-          "title": "Custom schedule"
-        },
-        "description": "Run this workflow automatically on a recurring cadence.",
-        "descriptionNamed": "Run “{workflow}” automatically on a recurring cadence.",
-        "errors": {
-          "cadenceRequired": "Pick a cadence before saving the schedule.",
-          "load": "Failed to load the workflow",
-          "remove": "Failed to remove the schedule",
-          "save": "Failed to save the schedule"
-        },
-        "loading": "Loading schedule…",
-        "nextRun": "Next run",
-        "paused": "Paused",
-        "recurring": {
-          "description": "Run this workflow automatically on the cadence and timezone below.",
-          "title": "Recurring schedule"
-        },
-        "runs": "Runs",
-        "timezone": {
-          "label": "Timezone",
-          "placeholder": "Select timezone"
-        },
-        "title": "Schedule workflow"
-      },
-      "runDetail": {
-        "viewWorkflow": "View workflow",
-        "resume": "Resume run",
-        "resumeFailed": "This run could not be resumed. Try again.",
-        "downloadJson": "Download JSON",
-        "loading": "Loading run",
-        "failedToLoad": "This run could not be loaded",
-        "notFound": "Run not found",
-        "notFoundDescription": "This run does not exist or was removed.",
-        "steps": "Steps",
-        "noSteps": "No steps recorded yet",
-        "stoppedAt": "This run stopped at {step}",
-        "failed": "This run failed",
-        "stepsFinished": "{count, plural, one {# step finished.} other {# steps finished.}}",
-        "stepsFinishedResumable": "{count, plural, one {# step finished.} other {# steps finished.}} Resuming continues from the step that failed.",
-        "stepsVerifiable": "{count, plural, one {# step finished.} other {# steps finished.}} Resuming checks the saved results and does not run any step again.",
-        "started": "Started",
-        "duration": "Duration",
-        "trigger": "Trigger",
-        "creditsUsed": "Credits used",
-        "currentStep": "Current step",
-        "timeLeft": "Time left",
-        "stepDetails": "Details",
-        "output": "Output",
-        "model": "Model",
-        "provider": "Provider",
-        "retries": "{count, plural, one {# retry} other {# retries}}",
-        "statusSkipped": "Skipped",
-        "cancel": "Cancel run",
-        "cancelFailed": "This run could not be cancelled. Try again.",
-        "runAgain": "Run again",
-        "runAgainFailed": "The workflow could not be started. Try again.",
-        "runAgainStarted": "Run started",
-        "openRun": "Open full page",
-        "outputs": "Outputs",
-        "outputsFailed": "The outputs could not be loaded.",
-        "noOutputs": "This run saved no media.",
-        "noOutputsYet": "Media appears here as steps finish.",
-        "summary": "Summary",
-        "details": "Details",
-        "awaitingApproval": "This run is waiting for approval",
-        "approve": "Approve",
-        "reject": "Reject",
-        "approvalFailed": "Your decision could not be saved. Try again.",
-        "panelTabs": "Run sections"
-      },
-      "runConfirm": {
-        "title": "Run now?",
-        "insufficient": "Not enough usage left to run {name}.",
-        "confirm": "Run",
-        "ordinary": "Running {name} counts toward your usage.",
-        "large": "Running {name} uses about {percent}% of your remaining usage.",
-        "free": "Running {name} is free."
-      },
-      "creation": {
-        "allWorkflows": "All workflows",
-        "browseTemplates": "Browse all templates",
-        "customDescription": "Need something custom? Start from scratch, or describe it and the agent builds it with you.",
-        "describeInChat": "Describe in chat",
-        "description": "Start from a ready-made workflow in one click, or build your own.",
-        "moreWorkflows": "More workflows",
-        "startFromScratch": "Start from scratch",
-        "title": "New workflow"
-      }
-    },
-    "runsPage": {
-      "title": "Runs",
-      "views": {
-        "day": "Day",
-        "week": "Week",
-        "month": "Month",
-        "runs": "Run history",
-        "schedules": "Schedules"
-      },
-      "new": {
-        "label": "New",
-        "workflow": "Run or schedule a workflow",
-        "conversation": "Schedule a conversation",
-        "agent": "Add an agent"
-      },
-      "states": {
-        "cancelled": "Cancelled",
-        "completed": "Completed",
-        "failed": "Failed",
-        "running": "Running",
-        "upcoming": "Upcoming",
-        "waiting": "Waiting for approval"
-      },
-      "counts": {
-        "cancelled": "{count} cancelled",
-        "completed": "{count} completed",
-        "failed": "{count} failed",
-        "running": "{count} running",
-        "upcoming": "{count} upcoming",
-        "waiting": "{count} waiting for approval"
-      },
-      "notices": {
-        "paused": "{count, plural, one {# paused schedule is} other {# paused schedules are}} not on the calendar.",
-        "showPaused": "Show paused",
-        "truncated": "This period has too many runs to show them all. The oldest are missing.",
-        "schedulesFailed": "Some schedules could not be loaded, so upcoming runs may be missing."
-      }
     }
   },
   "following": {
@@ -2997,7 +1316,12 @@
       "review": "Review",
       "openExternal": "Open",
       "readSynced": "Read synced",
-      "replyingToPost": "Replying to post"
+      "replyingToPost": "Replying to post",
+      "avatarAlt": "{name} profile picture",
+      "comment": "Comment",
+      "noPreview": "No message preview available",
+      "openAria": "Open social conversation with {name}",
+      "unknownSender": "Unknown sender"
     },
     "dmReconnect": {
       "action": "Reconnect X",
@@ -3063,7 +1387,50 @@
       "syncIssuesAria": "View sync issues",
       "syncIssuesTooltip": "Channel sync issues",
       "syncStatusAria": "View channel sync status",
-      "syncStatusTooltip": "Channel sync status"
+      "syncStatusTooltip": "Channel sync status",
+      "automationStates": {
+        "all": "All automation",
+        "automated": "Automated",
+        "drafted": "Drafted",
+        "failed": "Failed",
+        "manual": "Manual",
+        "pending_approval": "Pending approval"
+      },
+      "empty": {
+        "brandCommentsBody": "No comments for this brand yet. Sync or switch brands.",
+        "commentsBody": "Sync your connected accounts to pull comments into this inbox.",
+        "commentsTitle": "No comments yet",
+        "connectBody": "Bring comments and direct messages from every connected channel into one place.",
+        "connectTitle": "Connect your social accounts",
+        "dmsBody": "Direct messages are pulled in by sync. Sync now to fill this conversation list.",
+        "dmsTitle": "No direct messages yet",
+        "inboxBody": "Your accounts are connected. Sync now to collect the latest comments and direct messages.",
+        "inboxTitle": "No conversations yet",
+        "unsupportedBody": "Your connected accounts do not support syncing this conversation type. Conversations will appear here when available.",
+        "views": {
+          "archived": {
+            "body": "Conversations you archive appear here.",
+            "title": "No archived conversations"
+          },
+          "resolved": {
+            "body": "Conversations you resolve appear here.",
+            "title": "No resolved conversations"
+          },
+          "review": {
+            "body": "Conversations that need your review appear here.",
+            "title": "Nothing to review"
+          },
+          "unread": {
+            "body": "New messages appear here until you read them.",
+            "title": "No unread conversations"
+          }
+        }
+      },
+      "sync": {
+        "comments": "Sync comments",
+        "dms": "Sync direct messages",
+        "inbox": "Sync inbox"
+      }
     },
     "title": "Messages",
     "unreadBadge": "{count, plural, one {# unread conversation} other {# unread conversations}}",
@@ -3224,311 +1591,6 @@
       "title": "Thread replies"
     }
   },
-  "trends": {
-    "card": {
-      "actions": {
-        "copyPrompt": "Copy prompt",
-        "disclosureOnly": "Disclosure-only ad — cannot be remixed",
-        "inspectAd": "Inspect {title}",
-        "openSource": "Open source",
-        "remix": "Remix",
-        "remixUnavailable": "Remix unavailable",
-        "saveAd": "Save ad",
-        "saveBrief": "Save brief",
-        "savingBrief": "Saving brief…",
-        "selectedAsContext": "Selected for context",
-        "sendToAgent": "Ask Agent",
-        "unsaveAd": "Remove saved ad",
-        "useAsContext": "Use as context"
-      },
-      "notifications": {
-        "briefSaved": "Brief saved to Content Runs",
-        "copyPromptFailed": "Failed to copy prompt",
-        "promptCopied": "Prompt copied",
-        "saveBriefFailed": "Failed to save brief",
-        "selectBrand": "Select a brand before saving a brief"
-      },
-      "select": "Select {title}",
-      "sourceStatus": {
-        "fallback": "Saved fallback",
-        "live": "Live source"
-      },
-      "untitled": "Untitled",
-      "metrics": {
-        "comments": "comments",
-        "likes": "likes",
-        "mentions": "{count} mentions",
-        "shares": "shares",
-        "views": "views"
-      },
-      "rank": "Rank #{rank}",
-      "velocityPerHour": "{value}/h",
-      "paidBadge": "Paid",
-      "provenBadge": "Proven",
-      "readOn": "Read",
-      "versions": "{count} versions",
-      "videoBadge": "Video",
-      "reelBadge": "Reel",
-      "carousel": "Images in {title}",
-      "previousSlide": "Previous image",
-      "nextSlide": "Next image",
-      "followingReason": "From a source you follow",
-      "savedReason": "Saved reference",
-      "topicReason": "Brand topic: {topic}",
-      "brandReason": "Brand-relevant research",
-      "published": "Published",
-      "observed": "Observed"
-    },
-    "desk": {
-      "filters": {
-        "origin": "Paid / Organic",
-        "origins": {
-          "all": "All",
-          "organic": "Organic",
-          "paid": "Paid"
-        },
-        "proven": "Proven",
-        "provenOptions": {
-          "all": "All",
-          "proven": "Proven ({days}d+ or {versions}+ versions)"
-        },
-        "source": "Source",
-        "menu": "Filters",
-        "clear": "Clear filters",
-        "all": "All",
-        "activeCount": "{count, plural, one {# active filter} other {# active filters}}",
-        "platforms": "Platforms",
-        "contentType": "Content type",
-        "sort": "Sort",
-        "types": {
-          "all": "All types",
-          "video": "Video",
-          "image": "Image",
-          "post": "Post"
-        },
-        "sortOptions": {
-          "velocity": "Velocity",
-          "virality": "Virality",
-          "recency": "Recency",
-          "engagement": "Engagement",
-          "days_running": "Days running"
-        }
-      },
-      "title": "Discovery",
-      "searchPlaceholder": "Search signals",
-      "signalsLoading": "Loading",
-      "signalsCount": "{count} signals",
-      "viewToggle": {
-        "desk": "Desk",
-        "lightTable": "Light table"
-      },
-      "errors": {
-        "loadTitle": "A discovery source is unavailable",
-        "loadDescription": "Available signals stay visible. Retry to read the latest results.",
-        "retry": "Retry",
-        "remixUnavailable": "Remix is not available for this item."
-      },
-      "loading": "Loading the Desk…",
-      "emptyState": {
-        "connectAccounts": "Connect accounts",
-        "followCreators": "Follow creators",
-        "checkSourceHealth": "Check source health",
-        "filteredTitle": "No matching signals",
-        "filteredDescription": "No loaded signals match these filters. Clear filters to return to the collected feed.",
-        "clearFilters": "Clear filters",
-        "collectedTitle": "No collected brand signals yet",
-        "setupTitle": "Personalize your discovery feed",
-        "collectedDescription": "No matching observations from configured sources. Check source health and last sync before scanning again.",
-        "setupDescription": "Follow a source or set brand topics. Refresh reads existing results without running a scan."
-      },
-      "selectionBar": {
-        "count": "{count} selected",
-        "remix": "Remix {count}",
-        "clear": "Clear",
-        "skippedRemix": "{count} items skipped — remix is not available for them.",
-        "hints": {
-          "keyJ": "J",
-          "keyK": "K",
-          "moveLabel": "move",
-          "keyX": "X",
-          "selectLabel": "select",
-          "keyR": "R",
-          "remixLabel": "remix",
-          "keyEsc": "Esc",
-          "clearLabel": "clear"
-        }
-      },
-      "streamers": {
-        "title": "Watch streamers",
-        "description": "Follow four YouTube channels hourly. Compare uploads from the last 72 hours with older videos on the same channel.",
-        "follow": "Follow and sync channels",
-        "loading": "Loading recent uploads…",
-        "failed": "Some channels could not refresh. Check Manage sources.",
-        "empty": "No uploads with views in the last 72 hours.",
-        "views": "{count, number} views",
-        "median": "{ratio}× median",
-        "review": "Review",
-        "start": "Start (seconds)",
-        "end": "End (seconds)",
-        "search": "Find recent posts on X",
-        "quote": "X post URL or ID (optional)",
-        "local": "Supply the source footage locally and check audio rights before publishing. This downloads a brief only.",
-        "approve": "Approve and download Blender brief",
-        "range": "Enter a valid time range and check any X link."
-      },
-      "sourcesMenu": {
-        "imported": "Imported",
-        "followSource": "Follow source",
-        "manageSources": "Manage sources",
-        "syncAll": "Sync all",
-        "watchCompetitors": "Watch competitors",
-        "manageSourcesDescription": "{count, plural, one {# source followed for this brand.} other {# sources followed for this brand.}}",
-        "noSourcesFollowed": "No sources followed yet.",
-        "list": "List",
-        "search": "Search"
-      },
-      "tableHeaders": {
-        "select": "Select",
-        "author": "Author",
-        "content": "Content",
-        "source": "Source",
-        "velocity": "Velocity",
-        "virality": "Virality",
-        "engagement": "Engagement",
-        "published": "Published",
-        "actions": "Actions"
-      },
-      "following": {
-        "title": "Following",
-        "subtitle": "One column per platform — every post from the creators you follow, newest first",
-        "emptyTitle": "Follow creators to build your deck",
-        "emptyDescription": "Each platform you follow becomes its own column, like a TweetDeck for every social network.",
-        "openSource": "Open original",
-        "remix": "Remix",
-        "imported": "Imported",
-        "video": "Video"
-      },
-      "sourcesLabel": "Discovery sources",
-      "sourceTabs": {
-        "all": "All",
-        "trends": "Public trends",
-        "imported": "Imported",
-        "ads": "Competitor ads",
-        "outliers": "Outliers"
-      },
-      "forYou": "For you",
-      "overviewDescription": "Brand topics, followed sources and saved references. Ranked by available counts since publication, not measured growth.",
-      "browseMarket": "Browse market trends",
-      "editContext": "Edit brand context",
-      "sourceFailureTitle": "{count, plural, one {# followed source couldn’t sync} other {# followed sources couldn’t sync}}",
-      "sourceFailureDescription": "{sources}. Their earlier posts stay in the feed; reconnect them from Sources.",
-      "readiness": {
-        "coverage": "Source coverage",
-        "locked": "Locked sources",
-        "state": "Feed state",
-        "ready": "Ready",
-        "waiting": "Waiting"
-      },
-      "refresh": "Refresh"
-    },
-    "hookRemix": {
-      "brand": "Brand",
-      "cancel": "Cancel",
-      "create": "Create Remix",
-      "createFailed": "Failed to create hook remix",
-      "ctaClip": "CTA Clip",
-      "description": "Extract the viral hook from this video and combine it with your CTA clip to create a new remix.",
-      "hookDuration": "Hook Duration: {seconds}s",
-      "loadingClips": "Loading clips...",
-      "seconds": "{seconds}s",
-      "selectBrand": "Select a brand",
-      "selectBrandFirst": "Select a brand first",
-      "selectCtaClip": "Select a CTA clip",
-      "source": "Source",
-      "sourceValue": "{title} by @{handle}",
-      "title": "Hook Remix",
-      "untitled": "Untitled",
-      "views": "Views"
-    },
-    "outliers": {
-      "empty": "No outliers match these filters",
-      "filters": {
-        "group": "Group by",
-        "niche": "Niche",
-        "platform": "Platform",
-        "size": "Account size",
-        "tier": "Size of the win",
-        "type": "Type"
-      },
-      "footnote": "Multiple is a post's views divided by its creator's typical post: the median of their last 20 posts older than 48 hours (the number in brackets). Genfeed calculates it from the platform's public counts. YouTube joins once its policy step is done.",
-      "groups": {
-        "creator": "Creator",
-        "none": "No grouping"
-      },
-      "intro": "Recent posts that beat their own creator's typical post. Click a row to open it.",
-      "loadError": "The outlier list could not be loaded",
-      "openOriginal": "Open original",
-      "platforms": {
-        "instagram": "Instagram",
-        "tiktok": "TikTok",
-        "youtube": "YouTube",
-        "twitter": "X"
-      },
-      "player": {
-        "summary": "{multiple} their usual: {views} views against a typical {median}",
-        "terms": "Plays in {platform}'s own player, with its branding and the creator's name. Genfeed keeps the link and the numbers, never the video file. Numbers read on {date}.",
-        "textTerms": "{platform} posts open on {platform}, under the creator's name. Genfeed keeps the link, the start of the text and the numbers. Numbers read on {date}."
-      },
-      "columns": {
-        "multiple": "Multiple",
-        "niche": "Niche",
-        "platform": "Platform",
-        "posted": "Posted",
-        "tier": "Tier",
-        "typical": "Typical post",
-        "post": "Post",
-        "views": "Views"
-      },
-      "remix": "Remix for my brand",
-      "searchLabel": "Search outliers",
-      "searchPlaceholder": "Search outliers",
-      "tableLabel": "Outlier posts",
-      "tiers": {
-        "breakout": "Breakout, 10x or more",
-        "outlier": "Outlier, 3x or more"
-      },
-      "postBy": "Post by {handle}",
-      "niches": {
-        "ai": "AI",
-        "beauty": "Beauty",
-        "business": "Business",
-        "education": "Education",
-        "entertainment": "Entertainment",
-        "fashion": "Fashion",
-        "finance": "Finance",
-        "fitness": "Fitness",
-        "food": "Food",
-        "gaming": "Gaming",
-        "health": "Health",
-        "home": "Home",
-        "lifestyle": "Lifestyle",
-        "parenting": "Parenting",
-        "pets": "Pets",
-        "travel": "Travel"
-      },
-      "types": {
-        "post": "Post",
-        "reel": "Reel",
-        "video": "Video"
-      },
-      "sizes": {
-        "macro": "1M followers or more",
-        "micro": "10k to 100k followers",
-        "mid": "100k to 1M followers",
-        "nano": "Under 10k followers"
-      }
-    }
-  },
   "referrals": {
     "adminLoadErrorDescription": "Financial reward records could not be loaded. No empty audit result is shown until the request succeeds.",
     "codes": {
@@ -3684,6 +1746,25 @@
     "mediaAlt": "Post media"
   },
   "notificationInbox": {
+    "marketplace": {
+      "asked": "{name} wants to buy “{title}”",
+      "cost": "Takes {credits} credits from this workspace. {name} is told either way.",
+      "buy": "Buy for {credits} credits",
+      "decline": "Decline",
+      "check": "Check payment",
+      "bought": "Purchase complete",
+      "declined": "Request declined",
+      "refunded": "Credits returned",
+      "changed": "The listing or price changed. A new request is needed.",
+      "pending": "No payment was taken. You can try again.",
+      "install": "Open “{title}” to add it to this workspace at no extra charge.",
+      "noCharge": "No credits were spent on “{title}”.",
+      "short": "This workspace has too few credits. Nothing was charged.",
+      "access": "You or the requester no longer have access to this purchase.",
+      "direct": "This member can now buy directly.",
+      "handled": "Someone else is handling this request or has already answered it.",
+      "retry": "Could not confirm the decision. Check again in a minute."
+    },
     "descriptions": {
       "generation": "Ready in your Library.",
       "completed": "The run finished and its results are ready to review.",
@@ -3693,11 +1774,6 @@
       "publishing": "There is an update to your publishing activity."
     },
     "title": "Notifications",
-    "description": "Alerts about your runs, publishing, credits and replies to your posts.",
-    "open": "Open notifications",
-    "openCount": "Open notifications, {count} unread",
-    "close": "Close notifications",
-    "closeCount": "Close notifications, {count} unread",
     "showRead": "Show read notifications",
     "hideRead": "Hide read notifications",
     "readAll": "Mark all read",
@@ -3794,78 +1870,6 @@
       "publish": "Research what works and keep up with your audience.",
       "automate": "Run workflows and programs on your content."
     },
-    "catalog": {
-      "ads": {
-        "description": "Manage ad campaigns.",
-        "summary": "Check performance across connected ad accounts and update campaigns when you have permission.",
-        "highlightOne": "Review campaign performance",
-        "highlightTwo": "Inspect ad sets and ads",
-        "highlightThree": "Edit or pause campaigns"
-      },
-      "playground": {
-        "description": "Generate images, video, audio and text from a prompt.",
-        "summary": "Your open canvas for one-off generation. Write a prompt, pick a model and refine the result until it fits. Everything you make is saved to your Library.",
-        "highlightOne": "Generate images, videos, audio and text",
-        "highlightTwo": "Iterate on a result with follow-up prompts",
-        "highlightThree": "Every asset is saved to your Library"
-      },
-      "storyboard": {
-        "description": "Plan a story scene by scene, then generate it.",
-        "summary": "Break an idea into scenes and shots, review the plan, then generate the frames and clips for each one. Good for ads, explainers and short stories.",
-        "highlightOne": "Turn a brief into scenes and shots",
-        "highlightTwo": "Edit the plan before you spend credits",
-        "highlightThree": "Generate each scene from the plan"
-      },
-      "turbo": {
-        "description": "Create content in bulk from one brief.",
-        "summary": "Queue a batch of images and videos at once instead of generating them one by one. Built for filling a content calendar quickly.",
-        "highlightOne": "Run many generations from one brief",
-        "highlightTwo": "Review the batch and keep what works",
-        "highlightThree": "Send the winners to your Library"
-      },
-      "motion": {
-        "description": "Build animated visuals and render them to video.",
-        "summary": "Create motion projects such as animated titles, captions and branded graphics, then render them to video you can publish.",
-        "highlightOne": "Compose animated visuals",
-        "highlightTwo": "Preview before you render",
-        "highlightThree": "Render to video"
-      },
-      "clipper": {
-        "description": "Turn long videos and audio into short clips.",
-        "summary": "Bring in a long video or recording and cut the best moments into short clips that are ready for social.",
-        "highlightOne": "Import a long video or audio file",
-        "highlightTwo": "Pick the highlights to cut",
-        "highlightThree": "Export clips ready to publish"
-      },
-      "editor": {
-        "description": "Assemble and finish video on a timeline.",
-        "summary": "Combine clips, images and audio on a timeline, trim and arrange them, then export the finished video.",
-        "highlightOne": "Arrange clips on a timeline",
-        "highlightTwo": "Trim and layer audio",
-        "highlightThree": "Export the finished video"
-      },
-      "messages": {
-        "description": "Read and reply to your audience in one inbox.",
-        "summary": "See comments and messages from your connected channels in one place and reply without leaving Genfeed.",
-        "highlightOne": "One inbox across your channels",
-        "highlightTwo": "Reply in place",
-        "highlightThree": "Keep up with your audience"
-      },
-      "automation": {
-        "description": "Run workflows and recurring tasks.",
-        "summary": "Build or install workflows that generate, schedule and publish content on their own, so recurring work happens without you starting it.",
-        "highlightOne": "Browse and install ready-made workflows",
-        "highlightTwo": "Run on a schedule",
-        "highlightThree": "Combine generation and publishing steps"
-      },
-      "newsletter": {
-        "description": "Write issues, manage subscribers and track email delivery.",
-        "summary": "Write and save issues, manage your brand’s subscribers, then preview and send approved issues. Track delivery, clicks and estimated opens in one place.",
-        "highlightOne": "Compose, save and reopen newsletter issues",
-        "highlightTwo": "Manage subscribers and sender settings",
-        "highlightThree": "Schedule sends and measure delivery"
-      }
-    },
     "noMatches": "No apps match your search.",
     "showAll": "Show all apps",
     "workflowsTitle": "Workflows",
@@ -3879,10 +1883,17 @@
     "loadFailed": "Couldn't load your apps. Reload the page to try again.",
     "loadingApp": "Loading app",
     "organizationDisabled": "Hidden by your organization.",
-    "manageModules": "Organization settings",
+    "manageModules": "Organization apps",
     "subscriptionRequired": "Needs a paid plan.",
     "viewPlans": "View plans",
-    "unavailable": "Unavailable right now."
+    "unavailable": "Unavailable right now.",
+    "tabs": {
+      "label": "Apps sections",
+      "mine": "My apps",
+      "organization": "Organization"
+    },
+    "mineHint": "Choose which apps show in your own sidebar.",
+    "organizationHint": "Turning an app off hides it for everyone in {organization}."
   },
   "appsMenu": {
     "trigger": "CLI and MCP connector",
@@ -3913,13 +1924,15 @@
   },
   "appSidebar": {
     "navigation": "Main navigation",
-    "newThread": "New thread",
     "calendar": "Calendar",
     "more": "More",
     "pinPage": "Pin {page} to sidebar",
     "unpinPage": "Unpin {page} from sidebar",
     "back": "Back",
-    "needYou": "{count, plural, one {# thread needs you} other {# threads need you}}"
+    "customize": "Customize sidebar",
+    "done": "Done",
+    "reorderPage": "Reorder {page}",
+    "approvalsBadge": "{count, plural, one {# piece waiting for your decision} other {# pieces waiting for your decision}}"
   },
   "appRail": {
     "apps": "Apps",
@@ -3941,10 +1954,8 @@
     "reordered": "{app} moved to position {position} of {total}.",
     "navigation": "App navigation",
     "goTo": "Go to {app}",
-    "connectors": "Connectors",
     "help": "Help",
     "settings": "Settings",
-    "searchConnectors": "Search connectors",
     "searchSettings": "Search settings",
     "noSettingsMatch": "No settings match “{query}”.",
     "organizationSettings": "Organization settings",
@@ -4088,7 +2099,8 @@
           "working": "Working",
           "readyForReview": "Ready for review",
           "recent": "Recent"
-        }
+        },
+        "scheduledTitle": "Scheduled"
       },
       "messages": {
         "empty": "No conversations yet.",
@@ -4127,6 +2139,10 @@
     "newsletter": {
       "label": "Newsletter",
       "description": "Write issues, manage subscribers and track email delivery."
+    },
+    "approvals": {
+      "label": "Approvals",
+      "description": "Approve or refuse what was made."
     }
   },
   "navigationProgress": {
@@ -4237,8 +2253,16 @@
     "approvals": "Approvals",
     "calendar": "Calendar",
     "campaigns": "Campaigns",
+    "creatives": "Creatives",
+    "recommendations": "Recommendations",
     "affiliates": "Affiliates",
-    "agentSettings": "Agent settings",
+    "contentRules": "Content rules",
+    "context": "Context",
+    "defaults": "Defaults",
+    "generations": "Generations",
+    "learning": "Learning",
+    "receipts": "Receipts",
+    "workflowRuns": "Workflow runs",
     "brandKit": "Brand Kit",
     "credits": "Credits",
     "earnings": "Earnings",
@@ -4248,14 +2272,11 @@
     "members": "Members",
     "memory": "Memory",
     "models": "Models",
-    "modules": "Modules",
+    "apps": "Apps",
     "postingSets": "Posting sets",
     "profile": "Profile",
     "publishing": "Publishing",
-    "readiness": "Readiness",
-    "rssSources": "RSS sources",
     "skills": "Skills",
-    "socials": "Socials",
     "subscription": "Subscription",
     "usage": "Usage",
     "automation": "Automation",
@@ -4274,11 +2295,13 @@
     "library": "Library",
     "messages": "Messages",
     "workspace": "Workspace",
-    "connectors": "Connectors",
     "issues": "Issues",
     "write": "Write",
     "subscribers": "Subscribers",
-    "forYou": "For you"
+    "forYou": "For you",
+    "ai": "AI",
+    "channels": "Channels",
+    "connections": "Connections"
   },
   "forgotPasswordForm": {
     "requestFailed": "Failed to request a reset link. Please try again.",
@@ -4325,50 +2348,53 @@
   },
   "signedOutStart": {
     "pageTitle": "Start",
-    "pageDescription": "See Genfeed before you sign in: start a thread, look around with sample content, and get the Mac app.",
-    "navLabel": "Genfeed",
-    "newThread": "New thread",
-    "library": "Library",
-    "calendar": "Calendar",
-    "analytics": "Analytics",
-    "menu": "Menu",
-    "threadsEmpty": "Your threads show up here.",
+    "pageDescription": "See Genfeed before you sign in: start a thread, pick an example, and get the Mac app.",
+    "locked": "{page}: sign in to open",
     "signIn": "Sign in",
     "createAccount": "Create account",
     "getMacApp": "Get the Mac app",
-    "title": "What do you want to make?",
-    "suggestions": {
-      "reel": "Make a reel for my next launch",
-      "clips": "Cut my podcast into shorts",
-      "trends": "What's trending in my niche?",
-      "weekly": "Every Monday, turn my podcast into clips"
-    },
-    "macTitle": "Genfeed is better on your Mac",
-    "macDescription": "Work with the files already on your computer.",
-    "download": "Download",
-    "messageLabel": "Message",
-    "messagePlaceholder": "Describe what you want to make",
-    "send": "Send",
     "notSignedIn": "I can't run this yet: you're not signed in and have no credits.",
     "signInAndBuy": "Sign in and buy credits",
     "messageKept": "Your message is kept.",
-    "sample": "Sample content. Sign in to see yours.",
-    "librarySamples": {
-      "reel": "Sample reel",
-      "portrait": "Sample portrait",
-      "clip": "Sample clip",
-      "cover": "Sample cover",
-      "voice": "Sample voiceover",
-      "post": "Sample post"
-    },
-    "days": {
-      "mon": "Mon",
-      "tue": "Tue",
-      "wed": "Wed",
-      "thu": "Thu",
-      "fri": "Fri"
-    },
-    "free": "Free",
-    "analyticsTitle": "Views by post"
+    "examples": {
+      "video": "Video",
+      "image": "Image",
+      "views": "Views",
+      "engagements": "Engagements",
+      "followers": "Followers",
+      "posts": "Posts",
+      "likes": "Likes",
+      "comments": "Comments",
+      "topPosts": "Top posts",
+      "emptyTitle": "No examples to show right now",
+      "emptyDescription": "We couldn't load Genfeed's public posts. Try again in a minute, or sign in to start your own.",
+      "library": {
+        "title": "From Genfeed's own library",
+        "description": "Made and published with Genfeed. Sign in to see your own library.",
+        "ideas": {
+          "first": "Make a product video ad",
+          "second": "Turn one idea into a carousel",
+          "third": "Animate a still photo"
+        }
+      },
+      "publishing": {
+        "title": "Genfeed's own calendar",
+        "description": "What Genfeed published on its own channels. Sign in to plan yours.",
+        "ideas": {
+          "first": "Plan a week of posts",
+          "second": "Schedule a launch",
+          "third": "Write three posts for X"
+        }
+      },
+      "analytics": {
+        "title": "Genfeed's own results",
+        "description": "Real numbers from the posts Genfeed published. Sign in to see yours.",
+        "ideas": {
+          "first": "Which of my posts worked best?",
+          "second": "Write more posts like my best one",
+          "third": "When should I post?"
+        }
+      }
+    }
   }
 }

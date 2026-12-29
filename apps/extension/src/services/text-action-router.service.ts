@@ -18,6 +18,7 @@ import type {
   ActionRouting,
   CloudFallbackReason,
 } from '@genfeedai/contracts/interfaces/extension/extension-action-routing.interface';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { AgentToolsService } from '~services/agent-tools.service';
 import { authService } from '~services/auth.service';
 import {
@@ -134,10 +135,6 @@ async function writePending(
 
 async function clearPending(requestKey: string): Promise<void> {
   await chrome.storage.session.remove(`${PENDING_KEY_PREFIX}${requestKey}`);
-}
-
-function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function describeVoice(voice: LocalVoice): string {
@@ -278,7 +275,7 @@ async function routeAction<TRequest extends { requestKey: string }, TResult>(
           retryTarget: 'cloud',
         });
       }
-      await wait(RECONCILE_DELAY_MS);
+      await sleep(RECONCILE_DELAY_MS);
     }
   }
 }

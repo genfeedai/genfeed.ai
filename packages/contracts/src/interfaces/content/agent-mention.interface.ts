@@ -1,3 +1,5 @@
+import type { PersonaAvailabilityMode } from '../../enums/persona.enum';
+
 export interface AgentBrandMentionItem {
   brandName: string;
   brandSlug: string;
@@ -21,7 +23,10 @@ export interface AgentContentMentionItem {
 }
 
 export interface AgentCharacterMentionItem {
+  availabilityMode?: PersonaAvailabilityMode;
   availableBrandCount?: number;
+  /** Duplicates merged into this character; their mentions mean it. */
+  mergedFrom?: { handle: string | null; id: string }[];
   /** Primary reference image (position 0 of `referenceIngredientIds`). */
   avatarIngredientId?: string | null;
   /** Owning organization of a character granted to this one (#6037). */
@@ -42,7 +47,15 @@ export interface AgentCharacterMentionsResponse {
   mentions: AgentCharacterMentionItem[];
 }
 
+export interface CharacterHandlePictures {
+  handle: string;
+  /** Every live reference image of the character, primary first. */
+  ingredientIds: readonly string[];
+}
+
 export interface CharacterHandleResolution {
+  /** Each resolved handle with its own pictures, in request order. */
+  characters: readonly CharacterHandlePictures[];
   /**
    * Every reference image of every resolved handle, flat: handles in request
    * order, each handle's references in position order, first occurrence kept.

@@ -1,22 +1,33 @@
-import { queryClientWrapper } from '@app-tests/query-client.harness';
+import {
+  queryClientWrapper,
+  TEST_VIEWER,
+} from '@app-tests/query-client.harness';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { resolveOAuthConnectPlatformCatalog } from '@genfeedai/helpers/oauth/oauth-connect-platforms';
 import {
   act,
   fireEvent,
-  render,
+  render as renderBare,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import userEvent from '@testing-library/user-event';
+import { DialogWindow } from '@ui/primitives/dialog';
+import { type ReactElement, type ReactNode, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BrandDetailSocialMediaCard from '@/features/brands/components/sidebar/BrandDetailSocialMediaCard';
+import { SettingsModalTrailProvider } from '@/features/settings/modal/settings-modal-trail.context';
 
 const warmupConnection = vi.hoisted(() => ({ isConnected: true }));
 const useOAuthConnectPlatforms = vi.hoisted(() => vi.fn());
 const refreshBrands = vi.hoisted(() => vi.fn(async () => undefined));
 const scheduleHistoryImport = vi.fn();
+const viewer = vi.hoisted(() => ({ role: 'owner' }));
+
+vi.mock('@/hooks/auth/use-user-role/use-user-role', () => ({
+  useUserRole: () => viewer.role,
+}));
 
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
@@ -24,7 +35,10 @@ vi.mock('next/navigation', async (importOriginal) => ({
 }));
 
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
-  useAuthedService: () => async () => ({ scheduleHistoryImport }),
+  useAuthedService: () => async () => ({
+    getPublishingContext: () => new Promise(() => {}),
+    scheduleHistoryImport,
+  }),
 }));
 
 vi.mock(
@@ -47,6 +61,7 @@ vi.mock(
 );
 
 const getToken = vi.fn(async () => 'token-123');
+const postConnectWithApiKey = vi.fn(async () => {});
 const postConnect = vi.fn(async () => ({
   url: 'https://oauth.example/connect',
 }));
@@ -87,6 +102,7 @@ vi.mock('@helpers/auth/auth.helper', () => ({
 
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
   useAuthIdentity: () => ({
+    ...TEST_VIEWER,
     getToken,
   }),
 }));
@@ -98,6 +114,7 @@ vi.mock('@services/external/services.service', () => ({
     }
 
     postConnect = postConnect;
+    postConnectWithApiKey = postConnectWithApiKey;
   },
 }));
 
@@ -203,6 +220,42 @@ vi.mock('@ui/card/Card', () => ({
 }));
 
 const openSpy = vi.fn();
+const render = (ui: ReactElement) =>
+  renderBare(ui, { wrapper: queryClientWrapper() });
+
+/** Opens Connect account, in place of the empty table. */
+const openConnect = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Connect account' }));
+
+/** Like the chat's dialog host: closing the list removes everything. */
+function ConnectHost() {
+  const [isOpen, setIsOpen] = useState(true);
+  return isOpen ? (
+    <BrandDetailSocialMediaCard
+      brandId="brand-1"
+      connections={[]}
+      isConnectAccountModalOpen
+      onConnectAccountModalOpenChange={setIsOpen}
+      variant="dialog"
+    />
+  ) : null;
+}
+
+/** Opens a row of the accounts table. */
+const openRow = (name: string) =>
+  fireEvent.click(screen.getByRole('button', { name: `Details for ${name}` }));
+
+/** Opens an account's own page, in place of the table. */
+const openAccountSettings = (name: string) => {
+  openRow(name);
+  fireEvent.click(screen.getByRole('button', { name: 'Account settings' }));
+};
+
+/** Asks to disconnect the account whose page is open. */
+const requestDisconnect = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(screen.getByRole('button', { name: 'More actions' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Disconnect' }));
+};
 Object.defineProperty(window, 'open', {
   value: openSpy,
   writable: true,
@@ -211,6 +264,7 @@ Object.defineProperty(window, 'open', {
 describe('BrandDetailSocialMediaCard', () => {
   beforeEach(() => {
     warmupConnection.isConnected = true;
+    viewer.role = 'owner';
     vi.clearAllMocks();
     window.history.replaceState(null, '', '/');
     scheduleHistoryImport.mockResolvedValue({ status: 'scheduled' });
@@ -225,35 +279,23 @@ describe('BrandDetailSocialMediaCard', () => {
       useOAuthConnectPlatforms.mockReturnValue(
         resolveOAuthConnectPlatformCatalog({ threads: readiness }),
       );
-      render(
-        <BrandDetailSocialMediaCard
-          brandId="brand-1"
-          connections={[]}
-          connectedPlatformsCount={0}
-        />,
-      );
+      render(<BrandDetailSocialMediaCard brandId="brand-1" connections={[]} />);
 
-      fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+      openConnect();
 
       expect(
-        screen.queryByRole('button', { name: 'Threads' }),
+        screen.queryByRole('button', { name: /^Threads/ }),
       ).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'X' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^X/ })).toBeInTheDocument();
       expect(postConnect).not.toHaveBeenCalled();
     },
   );
 
   it('starts one available Threads action through the canonical service path', async () => {
-    render(
-      <BrandDetailSocialMediaCard
-        brandId="brand-1"
-        connections={[]}
-        connectedPlatformsCount={0}
-      />,
-    );
+    render(<BrandDetailSocialMediaCard brandId="brand-1" connections={[]} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Threads' }));
+    openConnect();
+    fireEvent.click(screen.getByRole('button', { name: /^Threads/ }));
 
     await waitFor(() => {
       expect(servicesPlatform).toHaveBeenCalledWith('threads');
@@ -262,37 +304,10 @@ describe('BrandDetailSocialMediaCard', () => {
     });
   });
 
-  it('renders the social media card shell', () => {
-    render(
-      <BrandDetailSocialMediaCard
-        brandId="brand-1"
-        connections={[]}
-        connectedPlatformsCount={0}
-      />,
-    );
+  it('groups connect platforms by category', () => {
+    render(<BrandDetailSocialMediaCard brandId="brand-1" connections={[]} />);
 
-    expect(
-      screen.getByRole('heading', { name: 'Accounts' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/connect accounts to display them here/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('No social accounts connected yet.'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Connect' })).toBeInTheDocument();
-  });
-
-  it('groups connect platforms by category in the dialog', () => {
-    render(
-      <BrandDetailSocialMediaCard
-        brandId="brand-1"
-        connections={[]}
-        connectedPlatformsCount={0}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    openConnect();
 
     expect(screen.getByText('Social networks')).toBeInTheDocument();
     expect(screen.getByText('Video')).toBeInTheDocument();
@@ -303,15 +318,8 @@ describe('BrandDetailSocialMediaCard', () => {
     ).toBeGreaterThan(0);
   });
 
-  it('renders the accounts table on the page variant with a Connect account action', () => {
-    render(
-      <BrandDetailSocialMediaCard
-        brandId="brand-1"
-        connections={[]}
-        connectedPlatformsCount={0}
-        variant="page"
-      />,
-    );
+  it('renders the accounts table with a Connect account action', () => {
+    render(<BrandDetailSocialMediaCard brandId="brand-1" connections={[]} />);
 
     expect(
       screen.queryByRole('button', { name: 'Connect' }),
@@ -325,45 +333,7 @@ describe('BrandDetailSocialMediaCard', () => {
     expect(screen.getByText('No accounts connected yet')).toBeInTheDocument();
   });
 
-  it('gates the compact card Manage/Connect label and empty state on connected count, not visible rows', () => {
-    // Regression for `hasConnectedAccounts` vs `hasVisibleConnections`: a
-    // lapsed-but-identified credential is a visible row (so the Manage
-    // dialog can still show it for reconnect/disconnect) but is not a
-    // connected account — the at-a-glance button and empty-state copy must
-    // read "Connect" / "No social accounts connected yet." exactly as if
-    // nothing were connected, not "Manage" with an empty grid.
-    render(
-      <BrandDetailSocialMediaCard
-        brandId="brand-1"
-        connections={[
-          {
-            // THREADS has no warm-up blueprint, so this connection can't
-            // become the card's default `selectedConnection` and pull its
-            // name into the (unrelated) warm-up program panel — that panel
-            // is independent of hasConnectedAccounts and would otherwise
-            // make the "not rendered" assertion below a false negative.
-            credentialId: 'credential-lapsed',
-            externalId: 'ext-1',
-            isConnected: false,
-            name: 'Lapsed Account',
-            platform: CredentialPlatform.THREADS,
-          },
-        ]}
-        connectedPlatformsCount={0}
-      />,
-    );
-
-    expect(screen.getByRole('button', { name: 'Connect' })).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Manage' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByText('No social accounts connected yet.'),
-    ).toBeInTheDocument();
-    expect(screen.queryByText('Lapsed Account')).not.toBeInTheDocument();
-  });
-
-  it('derives account status on the page variant: Needs reconnect vs Connected', () => {
+  it('says which account needs reconnecting on the page variant', () => {
     render(
       <BrandDetailSocialMediaCard
         brandId="brand-1"
@@ -383,47 +353,53 @@ describe('BrandDetailSocialMediaCard', () => {
             platform: CredentialPlatform.TIKTOK,
           },
         ]}
-        connectedPlatformsCount={1}
-        variant="page"
       />,
     );
 
-    expect(screen.getByRole('img', { name: 'Connected' })).toBeInTheDocument();
-    // The broken account's warning icon is a Reconnect button.
+    expect(
+      screen.getByText('2 accounts, 1 needs attention'),
+    ).toBeInTheDocument();
     const brokenRow = screen
       .getAllByRole('row')
       .find((row) => row.textContent?.includes('Broken TikTok'));
     expect(
-      within(brokenRow as HTMLElement).getByRole('button', {
-        name: 'Reconnect',
-      }),
-    ).toBeEnabled();
+      within(brokenRow as HTMLElement).getByText('Reconnect'),
+    ).toBeInTheDocument();
+    openRow('Broken TikTok');
+    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeEnabled();
   });
 
-  it('passes fetched account health down to the accounts table on the page variant', async () => {
-    render(
+  it('clears the old permission warning when the same account reconnects', async () => {
+    const limited = {
+      ...warmingAccountHealth,
+      reconnect: {
+        credentialId: 'credential-1',
+        isAvailable: true,
+        reason: 'partial_scopes' as const,
+      },
+    };
+    listBrandAccountHealth.mockResolvedValueOnce([limited]);
+    const page = (accessTokenExpiry: string) => (
       <BrandDetailSocialMediaCard
         brandId="brand-1"
         connections={[
           {
+            accessTokenExpiry,
             credentialId: 'credential-1',
             externalId: 'ext-1',
             isConnected: true,
             platform: CredentialPlatform.TWITTER,
           },
         ]}
-        connectedPlatformsCount={1}
-        variant="page"
-      />,
+      />
     );
 
-    // `listBrandAccountHealth` (mocked above) returns a "warming" summary
-    // for credential-1 — the accounts table must show that live health next
-    // to the account's "Connected" badge.
-    expect(
-      await screen.findByRole('img', { name: 'Warming' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Connected' })).toBeInTheDocument();
+    const { rerender } = render(page('2098-01-01T00:00:00.000Z'));
+    expect(await screen.findByText('Reconnect')).toBeInTheDocument();
+
+    rerender(page('2099-01-01T00:00:00.000Z'));
+    expect(await screen.findByText('Checking')).toBeInTheDocument();
+    expect(screen.queryByText('Reconnect')).not.toBeInTheDocument();
   });
 
   it('still fetches account health when the only connection is connected but needs reconnecting', async () => {
@@ -445,8 +421,6 @@ describe('BrandDetailSocialMediaCard', () => {
             platform: CredentialPlatform.TWITTER,
           },
         ]}
-        connectedPlatformsCount={0}
-        variant="page"
       />,
     );
 
@@ -467,11 +441,10 @@ describe('BrandDetailSocialMediaCard', () => {
             platform: CredentialPlatform.TWITTER,
           },
         ]}
-        connectedPlatformsCount={0}
-        variant="page"
       />,
     );
 
+    openRow('Genfeed');
     fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
 
     await waitFor(() => {
@@ -483,7 +456,7 @@ describe('BrandDetailSocialMediaCard', () => {
     });
   });
 
-  it('targets the selected credential from the warm-up reconnect action', async () => {
+  it('reconnects the open account from its health section', async () => {
     warmupConnection.isConnected = false;
     render(
       <BrandDetailSocialMediaCard
@@ -496,13 +469,15 @@ describe('BrandDetailSocialMediaCard', () => {
             platform: CredentialPlatform.TWITTER,
           },
         ]}
-        connectedPlatformsCount={0}
-        variant="compact"
       />,
     );
 
+    openAccountSettings('Genfeed');
     fireEvent.click(
-      (await screen.findAllByRole('button', { name: 'Reconnect' }))[0],
+      within(screen.getByRole('region', { name: 'Health' })).getByRole(
+        'button',
+        { name: 'Reconnect' },
+      ),
     );
 
     await waitFor(() => {
@@ -528,13 +503,10 @@ describe('BrandDetailSocialMediaCard', () => {
             platform: CredentialPlatform.INSTAGRAM,
           },
         ]}
-        connectedPlatformsCount={1}
-        variant="page"
       />,
-      { wrapper: queryClientWrapper() },
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    openAccountSettings('Genfeed');
 
     // The account opens as a page in place of the table, not a dialog.
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -542,43 +514,39 @@ describe('BrandDetailSocialMediaCard', () => {
     expect(screen.getByTestId('posting-times-editor')).toHaveTextContent(
       'credential-1',
     );
-    expect(screen.getByRole('radio', { name: 'Import' })).toBeInTheDocument();
+    // Every section shows at once, on one page.
+    for (const name of ['Posting times', 'Import', 'Health']) {
+      expect(screen.getByRole('region', { name })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('radio')).toBeNull();
   });
 
-  it('shows no section tabs for an account with posting times only', () => {
+  it('shows no channel settings for an ads-only login that needs reconnecting', () => {
     render(
       <BrandDetailSocialMediaCard
         brandId="brand-1"
         connections={[
           {
             credentialId: 'credential-1',
-            externalId: 'ext-1',
-            isConnected: true,
-            name: 'Genfeed',
+            externalId: null,
+            isConnected: false,
+            name: 'Sample Person',
             platform: CredentialPlatform.FACEBOOK,
           },
         ]}
-        connectedPlatformsCount={1}
-        variant="page"
       />,
-      { wrapper: queryClientWrapper() },
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    openAccountSettings('Sample Person');
 
-    expect(screen.getByTestId('posting-times-editor')).toBeInTheDocument();
-    expect(screen.queryByRole('radio', { name: 'Import' })).toBeNull();
+    const page = within(screen.getByTestId('account-settings-page'));
+    expect(page.getByText(/shared no Page with this login/)).toBeVisible();
+    expect(page.getByRole('button', { name: 'Reconnect' })).toBeEnabled();
+    expect(page.queryByTestId('posting-times-editor')).toBeNull();
   });
 
   it('starts authorization as soon as a platform is chosen', async () => {
-    render(
-      <BrandDetailSocialMediaCard
-        brandId="brand-1"
-        connections={[]}
-        connectedPlatformsCount={0}
-        variant="page"
-      />,
-    );
+    render(<BrandDetailSocialMediaCard brandId="brand-1" connections={[]} />);
 
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Connect account' })[0],
@@ -627,14 +595,19 @@ describe('BrandDetailSocialMediaCard', () => {
               platform: CredentialPlatform.YOUTUBE,
             },
           ]}
-          connectedPlatformsCount={1}
-          variant="page"
         />,
-        { wrapper: queryClientWrapper() },
       );
 
-      expect(screen.getByText(/posts from Genfeed Studio/)).toBeVisible();
-      expect(screen.getByRole('button', { name: 'Settings' })).toBeEnabled();
+      const offer = screen.getByText(/posts from Genfeed Studio/);
+      expect(offer).toBeVisible();
+      // The offer and the accounts table share a stack with a gap, so they
+      // never touch.
+      const stack = screen.getByRole('table').closest('.gap-4');
+      expect(stack).toContainElement(offer);
+      openRow('Genfeed Studio');
+      expect(
+        screen.getByRole('button', { name: 'Account settings' }),
+      ).toBeEnabled();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(scheduleHistoryImport).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: choice }));
@@ -644,36 +617,81 @@ describe('BrandDetailSocialMediaCard', () => {
     },
   );
 
-  it('shows Connect account in place of the table when the page header opens it', () => {
-    const onConnectAccountModalOpenChange = vi.fn();
+  it('goes from the table to the platforms, to a key form, and back one at a time', async () => {
     render(
-      <BrandDetailSocialMediaCard
-        brandId="brand-1"
-        connections={[]}
-        connectedPlatformsCount={0}
-        isConnectAccountModalOpen
-        onConnectAccountModalOpenChange={onConnectAccountModalOpenChange}
-        variant="page"
-      />,
+      <DialogWindow backLabel="Back">
+        <BrandDetailSocialMediaCard brandId="brand-1" connections={[]} />
+      </DialogWindow>,
     );
 
-    expect(screen.getByText('Instagram')).toBeInTheDocument();
-    expect(screen.getByTestId('connect-account-page')).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    openConnect();
     expect(
-      screen.queryByRole('table', { name: 'Connected accounts' }),
-    ).not.toBeInTheDocument();
+      screen.getByRole('region', { name: 'Connect account' }),
+    ).toBeVisible();
+    expect(screen.getByTestId('dialog-window-page')).toHaveAttribute('inert');
+
+    fireEvent.click(screen.getByText('Ghost'));
+    expect(screen.getByRole('region', { name: 'Connect Ghost' })).toBeVisible();
+    expect(postConnect).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.queryByRole('region', { name: 'Connect Ghost' })).toBeNull();
+    expect(
+      screen.getByRole('region', { name: 'Connect account' }),
+    ).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.getByTestId('dialog-window-page')).not.toHaveAttribute(
+      'inert',
+    );
+  });
+
+  it('keeps the key form open when Connect account runs on its own', () => {
+    render(<ConnectHost />);
+
+    fireEvent.click(screen.getByText('Ghost'));
+
+    expect(
+      screen.getByRole('dialog', { name: 'Connect Ghost' }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['closes once the account is connected', false],
+    ['stays open when a key form left earlier connects', true],
+  ])('%s, run on its own', async (_name, hasMovedOn) => {
+    const user = userEvent.setup();
+    let connect = () => {};
+    postConnectWithApiKey.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          connect = resolve;
+        }),
+    );
+    render(<ConnectHost />);
+    await user.click(screen.getByText('Ghost'));
+    await user.type(screen.getByLabelText(/Site URL/), 'https://blog.test');
+    await user.type(screen.getByLabelText(/Admin API key/), 'abc:def');
+    await user.click(screen.getByRole('button', { name: 'Connect Ghost' }));
+    await waitFor(() => expect(postConnectWithApiKey).toHaveBeenCalledOnce());
+
+    if (hasMovedOn) {
+      await user.keyboard('{Escape}');
+      await user.click(await screen.findByText('dev.to'));
+    }
+    await act(async () => connect());
+
+    if (hasMovedOn) {
+      expect(screen.getByRole('dialog', { name: /dev\.to/i })).toBeVisible();
+    } else {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    }
   });
 
   it('offers Fanvue under Creator in the connect modal and omits unavailable X Ads', () => {
-    render(
-      <BrandDetailSocialMediaCard
-        brandId="brand-1"
-        connections={[]}
-        connectedPlatformsCount={0}
-        variant="page"
-      />,
-    );
+    render(<BrandDetailSocialMediaCard brandId="brand-1" connections={[]} />);
 
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Connect account' })[0],
@@ -685,14 +703,7 @@ describe('BrandDetailSocialMediaCard', () => {
   });
 
   it('opens the Ghost key form instead of an OAuth redirect when Ghost is chosen', () => {
-    render(
-      <BrandDetailSocialMediaCard
-        brandId="brand-1"
-        connections={[]}
-        connectedPlatformsCount={0}
-        variant="page"
-      />,
-    );
+    render(<BrandDetailSocialMediaCard brandId="brand-1" connections={[]} />);
 
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Connect account' })[0],
@@ -701,115 +712,22 @@ describe('BrandDetailSocialMediaCard', () => {
 
     expect(postConnect).not.toHaveBeenCalled();
     expect(
-      screen.getByRole('region', { name: 'Connect Ghost' }),
+      screen.getByRole('dialog', { name: 'Connect Ghost' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Site URL/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Admin API key/)).toBeInTheDocument();
   });
 
-  it('renders connected social links', async () => {
-    render(
-      <BrandDetailSocialMediaCard
-        brandId="brand-1"
-        connections={[
-          {
-            avatarUrl: 'https://cdn.example.com/genfeed.jpg',
-            credentialId: 'credential-1',
-            externalId: 'ext-1',
-            handle: 'genfeed',
-            name: 'Genfeed',
-            platform: CredentialPlatform.TWITTER,
-            url: 'https://x.com/genfeed',
-          },
-        ]}
-        connectedPlatformsCount={1}
-      />,
-    );
-
-    expect(
-      screen.getByRole('link', { name: 'Open Genfeed on twitter' }),
-    ).toHaveAttribute('href', 'https://x.com/genfeed');
-    // The avatar renders in both the account row and the platform card.
-    await screen.findAllByAltText('Genfeed profile picture');
-    for (const avatar of screen.getAllByAltText('Genfeed profile picture')) {
-      expect(avatar).toHaveAttribute(
-        'src',
-        'https://cdn.example.com/genfeed.jpg',
-      );
-    }
-    expect(screen.getAllByText('@genfeed').length).toBeGreaterThan(0);
-  });
-
-  it('renders an initials fallback when an account has no avatar or profile url', () => {
-    render(
-      <BrandDetailSocialMediaCard
-        brandId="brand-1"
-        connections={[
-          {
-            credentialId: 'credential-1',
-            externalId: 'ext-1',
-            name: 'Acme Studio',
-            platform: CredentialPlatform.THREADS,
-          },
-        ]}
-        connectedPlatformsCount={1}
-      />,
-    );
-
-    expect(screen.getByText('Acme Studio')).toBeInTheDocument();
-    expect(screen.getByText('AS')).toBeInTheDocument();
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
-  });
-
-  it('renders multiple accounts from the same platform independently', () => {
-    render(
-      <BrandDetailSocialMediaCard
-        brandId="brand-1"
-        connections={[
-          {
-            credentialId: 'credential-1',
-            externalId: 'ext-1',
-            handle: 'genfeed',
-            name: 'Genfeed',
-            platform: CredentialPlatform.TWITTER,
-            url: 'https://x.com/genfeed',
-          },
-          {
-            credentialId: 'credential-2',
-            externalId: 'ext-2',
-            handle: 'genfeedlabs',
-            name: 'Genfeed Labs',
-            platform: CredentialPlatform.TWITTER,
-            url: 'https://x.com/genfeedlabs',
-          },
-        ]}
-        connectedPlatformsCount={2}
-      />,
-    );
-
-    // Each account name appears in its row and again on the platform card.
-    expect(screen.getAllByText('Genfeed').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Genfeed Labs').length).toBeGreaterThan(0);
-    expect(
-      screen.getByRole('link', { name: 'Open Genfeed on twitter' }),
-    ).toHaveAttribute('href', 'https://x.com/genfeed');
-    expect(
-      screen.getByRole('link', { name: 'Open Genfeed Labs on twitter' }),
-    ).toHaveAttribute('href', 'https://x.com/genfeedlabs');
-  });
-
-  it('starts oauth directly from the sidebar and returns to the brand profile', async () => {
+  it('starts oauth directly from the sidebar and returns to the given page', async () => {
     render(
       <BrandDetailSocialMediaCard
         brandId="brand-1"
         connections={[]}
-        connectedPlatformsCount={0}
-        historyImportReturnTo="/org/brand/settings/profile"
+        historyImportReturnTo="/org/brand/agent?settings=brand%2Faccounts"
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /connect/i }));
+    openConnect();
     fireEvent.click(screen.getByRole('button', { name: /instagram/i }));
 
     await waitFor(() => {
@@ -823,21 +741,15 @@ describe('BrandDetailSocialMediaCard', () => {
         '_self',
       );
       expect(window.sessionStorage.getItem('oauth_return_to')).toBe(
-        '/org/brand/settings/profile',
+        '/org/brand/agent?settings=brand%2Faccounts',
       );
     });
   });
 
   it('exposes the Google Ads integration with its API route key', async () => {
-    render(
-      <BrandDetailSocialMediaCard
-        brandId="brand-1"
-        connections={[]}
-        connectedPlatformsCount={0}
-      />,
-    );
+    render(<BrandDetailSocialMediaCard brandId="brand-1" connections={[]} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /connect/i }));
+    openConnect();
     fireEvent.click(screen.getByRole('button', { name: /google ads/i }));
 
     await waitFor(() => {
@@ -847,16 +759,10 @@ describe('BrandDetailSocialMediaCard', () => {
   });
 
   it('starts Fanvue OAuth through the existing brand-scoped service route', async () => {
-    render(
-      <BrandDetailSocialMediaCard
-        brandId="brand-1"
-        connections={[]}
-        connectedPlatformsCount={0}
-      />,
-    );
+    render(<BrandDetailSocialMediaCard brandId="brand-1" connections={[]} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /connect/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Fanvue' }));
+    openConnect();
+    fireEvent.click(screen.getByRole('button', { name: /^Fanvue/ }));
 
     await waitFor(() => {
       expect(servicesPlatform).toHaveBeenCalledWith('fanvue');
@@ -864,32 +770,32 @@ describe('BrandDetailSocialMediaCard', () => {
     });
   });
 
-  it('shows connected links in the compact card and exposes management in a dialog', () => {
+  it('keeps the health of an account on a platform without a warm-up plan', () => {
+    listBrandAccountHealth.mockResolvedValueOnce([]);
     render(
       <BrandDetailSocialMediaCard
         brandId="brand-1"
         connections={[
           {
+            accountHealth: {
+              ...warmingAccountHealth,
+              platform: CredentialPlatform.THREADS,
+            },
             credentialId: 'credential-1',
             externalId: 'ext-1',
-            handle: 'genfeed',
-            platform: CredentialPlatform.TWITTER,
-            url: 'https://x.com/genfeed',
+            isConnected: true,
+            name: 'Genfeed',
+            platform: CredentialPlatform.THREADS,
           },
         ]}
-        connectedPlatformsCount={1}
       />,
     );
 
-    expect(
-      screen.getByRole('link', { name: 'Open genfeed on twitter' }),
-    ).toBeInTheDocument();
+    openAccountSettings('Genfeed');
 
-    fireEvent.click(screen.getByRole('button', { name: /manage/i }));
-
-    expect(
-      screen.getByText(/connect channels for this brand/i),
-    ).toBeInTheDocument();
+    const health = within(screen.getByRole('region', { name: 'Health' }));
+    expect(health.getByText('Score 56')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Import' })).toBeNull();
   });
 
   it('renders account health without offering a publishing override', async () => {
@@ -907,13 +813,13 @@ describe('BrandDetailSocialMediaCard', () => {
             url: 'https://x.com/genfeed',
           },
         ]}
-        connectedPlatformsCount={1}
       />,
     );
 
-    expect(await screen.findByText('Account health')).toBeInTheDocument();
-    expect(await screen.findByText('Warming')).toBeInTheDocument();
-    expect(await screen.findByText(/score 56/i)).toBeInTheDocument();
+    openAccountSettings('genfeed');
+    const health = within(screen.getByRole('region', { name: 'Health' }));
+    expect(health.getByText('Warming')).toBeInTheDocument();
+    expect(health.getByText('Score 56')).toBeInTheDocument();
 
     expect(
       screen.queryByRole('button', { name: /override/i }),
@@ -922,6 +828,7 @@ describe('BrandDetailSocialMediaCard', () => {
   });
 
   it('disconnects a single account and leaves its platform siblings alone', async () => {
+    const user = userEvent.setup();
     const onRefresh = vi.fn();
 
     render(
@@ -941,21 +848,12 @@ describe('BrandDetailSocialMediaCard', () => {
             platform: CredentialPlatform.TWITTER,
           },
         ]}
-        connectedPlatformsCount={2}
         onRefresh={onRefresh}
-        variant="page"
       />,
-      { wrapper: queryClientWrapper() },
     );
 
-    fireEvent.click(
-      within(screen.getByRole('row', { name: /Genfeed Labs/ })).getByRole(
-        'button',
-        {
-          name: 'Disconnect',
-        },
-      ),
-    );
+    openAccountSettings('Genfeed Labs');
+    await requestDisconnect(user);
 
     // The confirmation has to say the other account survives — that is the
     // whole difference from the old one-account-per-platform behaviour.
@@ -975,6 +873,8 @@ describe('BrandDetailSocialMediaCard', () => {
   });
 
   it("keeps another account's page open when an earlier disconnect finishes", async () => {
+    const user = userEvent.setup();
+    const trail = document.body.appendChild(document.createElement('div'));
     let finishDelete: () => void = () => undefined;
     deleteCredential.mockImplementationOnce(
       () =>
@@ -984,47 +884,37 @@ describe('BrandDetailSocialMediaCard', () => {
     );
 
     render(
-      <BrandDetailSocialMediaCard
-        brandId="brand-1"
-        connections={[
-          {
-            credentialId: 'credential-1',
-            handle: 'genfeed',
-            name: 'Genfeed',
-            platform: CredentialPlatform.TWITTER,
-          },
-          {
-            credentialId: 'credential-2',
-            handle: 'genfeedlabs',
-            name: 'Genfeed Labs',
-            platform: CredentialPlatform.TWITTER,
-          },
-        ]}
-        connectedPlatformsCount={2}
-        variant="page"
-      />,
-      { wrapper: queryClientWrapper() },
+      <SettingsModalTrailProvider element={trail} sectionLabel="Accounts">
+        <BrandDetailSocialMediaCard
+          brandId="brand-1"
+          connections={[
+            {
+              credentialId: 'credential-1',
+              handle: 'genfeed',
+              name: 'Genfeed',
+              platform: CredentialPlatform.TWITTER,
+            },
+            {
+              credentialId: 'credential-2',
+              handle: 'genfeedlabs',
+              name: 'Genfeed Labs',
+              platform: CredentialPlatform.TWITTER,
+            },
+          ]}
+        />
+      </SettingsModalTrailProvider>,
     );
 
-    fireEvent.click(
-      within(screen.getByRole('row', { name: /Genfeed Labs/ })).getByRole(
-        'button',
-        { name: 'Disconnect' },
-      ),
-    );
+    openAccountSettings('Genfeed Labs');
+    await requestDisconnect(user);
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
     await waitFor(() =>
       expect(deleteCredential).toHaveBeenCalledWith('credential-2'),
     );
 
     // Back to the table while the request runs, then into the other account.
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(
-      within(screen.getByRole('row', { name: /Genfeed(?! Labs)/ })).getByRole(
-        'button',
-        { name: 'Settings' },
-      ),
-    );
+    fireEvent.click(within(trail).getByRole('button', { name: 'Accounts' }));
+    openAccountSettings('Genfeed');
     expect(screen.getByTestId('posting-times-editor')).toHaveTextContent(
       'credential-1',
     );
@@ -1037,5 +927,116 @@ describe('BrandDetailSocialMediaCard', () => {
     expect(screen.getByTestId('posting-times-editor')).toHaveTextContent(
       'credential-1',
     );
+    trail.remove();
+  });
+
+  it('asks before disconnecting from the account header menu', async () => {
+    const user = userEvent.setup();
+    render(
+      <BrandDetailSocialMediaCard
+        brandId="brand-1"
+        connections={[
+          {
+            credentialId: 'credential-1',
+            externalId: 'external-1',
+            isConnected: true,
+            name: 'Genfeed',
+            platform: CredentialPlatform.FACEBOOK,
+          },
+        ]}
+      />,
+    );
+    openAccountSettings('Genfeed');
+
+    // A healthy account shows neither action until the menu opens.
+    expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Disconnect' })).toBeNull();
+
+    screen.getByRole('button', { name: 'More actions' }).focus();
+    await user.keyboard('{Enter}');
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Disconnect' }),
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /stops publishing for this brand/,
+    );
+    expect(deleteCredential).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    for (const name of ['Reconnect', 'Disconnect']) {
+      expect(await screen.findByRole('menuitem', { name })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+    }
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(deleteCredential).not.toHaveBeenCalled();
+  });
+
+  it('shows Reconnect in the header when the account needs reconnecting', async () => {
+    const user = userEvent.setup();
+    render(
+      <BrandDetailSocialMediaCard
+        brandId="brand-1"
+        connections={[
+          {
+            credentialId: 'credential-1',
+            externalId: 'external-1',
+            isConnected: false,
+            name: 'Genfeed',
+            platform: CredentialPlatform.FACEBOOK,
+          },
+        ]}
+      />,
+    );
+    openAccountSettings('Genfeed');
+
+    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Disconnect' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Reconnect' })).toBeNull();
+  });
+
+  it.each([
+    ['owner', true],
+    ['admin', true],
+    ['editor', false],
+    ['creator', false],
+    ['analytics', false],
+    ['user', false],
+  ])('offers disconnect to %s: %s', async (role, isOffered) => {
+    const user = userEvent.setup();
+    viewer.role = role;
+    const connections = [
+      {
+        credentialId: 'credential-1',
+        externalId: 'external-1',
+        handle: 'genfeed',
+        isConnected: true,
+        name: 'Genfeed',
+        platform: CredentialPlatform.TWITTER,
+      },
+    ];
+    render(
+      <BrandDetailSocialMediaCard
+        brandId="brand-1"
+        connections={connections}
+      />,
+    );
+    openAccountSettings('Genfeed');
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Reconnect' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('menuitem', { name: 'Disconnect' }) !== null,
+    ).toBe(isOffered);
   });
 });

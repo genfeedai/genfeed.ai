@@ -28,6 +28,7 @@ const card: BotChatPendingCard = {
 function setup(isCacheUp = true) {
   const entries = new Map<string, unknown>();
   const cache = {
+    get: async (key: string) => entries.get(key) ?? null,
     getdel: async (key: string) => {
       const value = entries.get(key) ?? null;
       entries.delete(key);
@@ -66,6 +67,16 @@ describe('BotChatButtonsService', () => {
 
     await service.restore(token, card);
     expect(await service.take(token)).toEqual(card);
+  });
+
+  it('lets a card be read without using it', async () => {
+    const service = setup();
+    const [button] = await service.save(card);
+    const token = service.read(button?.data ?? '')?.token ?? '';
+
+    expect(await service.peek(token)).toEqual(card);
+    expect(await service.take(token)).toEqual(card);
+    expect(await service.peek(token)).toBeNull();
   });
 
   it('shows no button that could not be kept', async () => {

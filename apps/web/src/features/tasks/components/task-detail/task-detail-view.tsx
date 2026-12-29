@@ -87,14 +87,16 @@ export default function TaskDetailView({ layout, model }: TaskDetailViewProps) {
             priority={task.priority}
           />
           <div className="min-w-0 flex-1">
-            {isModal ? null : (
+            {isModal ? (
+              <h2 className="text-xl font-semibold leading-snug tracking-tight text-foreground">
+                {task.title}
+              </h2>
+            ) : (
+              // The page header already shows the task's title.
               <span className="block font-mono text-xs text-muted-foreground">
                 {task.identifier}
               </span>
             )}
-            <h2 className="text-xl font-semibold leading-snug tracking-tight text-foreground">
-              {task.title}
-            </h2>
           </div>
         </div>
         <div className="pl-8">

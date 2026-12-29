@@ -24,7 +24,7 @@ import SearchField from '@ui/content/search-field/SearchField';
 import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
-import ListRow from '@ui/lists/list-row/ListRow';
+import { ListRow } from '@ui/lists/list-row/ListRow';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Alert, AlertActions, AlertDescription } from '@ui/primitives/alert';

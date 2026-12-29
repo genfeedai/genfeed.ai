@@ -60,6 +60,7 @@ function setup(
   options: {
     asset?: Record<string, unknown> | null;
     brand?: Record<string, unknown> | null;
+    detectLog?: string | Error;
     duration?: number;
     stored?: IMediaPerception | null;
     answer?: unknown;
@@ -102,6 +103,10 @@ function setup(
         durationSeconds: options.duration ?? 14.2,
         sizeBytes: 1_000_000,
       })),
+      inspectVideoQa: vi.fn(async () => {
+        if (options.detectLog instanceof Error) throw options.detectLog;
+        return { detectLog: options.detectLog ?? '' };
+      }),
       generateThumbnail: vi.fn(
         async (_url: string, id: string, seconds: number) => {
           thumbnails.push(seconds);
@@ -115,7 +120,7 @@ function setup(
       ),
     } as never,
     llm as never,
-    { error: vi.fn() } as never,
+    { error: vi.fn(), warn: vi.fn() } as never,
   );
   const user = () => calls[0].messages[1].content as Part[];
   const system = () => calls[0].messages[0].content as string;
@@ -123,7 +128,7 @@ function setup(
 }
 
 describe('StoryboardReferenceAnalysisService', () => {
-  it('shows the model the stored frames, text on screen and transcript, and samples nothing', async () => {
+  it('keeps the stored text and transcript but looks at more than the stored frames', async () => {
     const { service, user, thumbnails } = setup({ stored: perception() });
     const result = await service.analyse(request);
     expect(result).toEqual({
@@ -132,31 +137,67 @@ describe('StoryboardReferenceAnalysisService', () => {
       runtimeBudgetSeconds: 30,
       analysis: videoAnalysis,
     });
-    expect(thumbnails).toEqual([]);
+    expect(thumbnails).toHaveLength(29);
     const [context, ...frames] = user();
     expect(JSON.parse(context.text ?? '')).toEqual({
       durationSeconds: 14.2,
       kind: 'video',
+      measuredCutSeconds: [],
       onScreenText: [{ atSeconds: 5, text: 'Day 1' }],
       summary: 'A woman on a reformer.',
       transcript: 'Breathe in and slide.',
     });
     expect(
-      frames
-        .filter((part) => part.type === 'image_url')
-        .map((part) => part.image_url?.url),
-    ).toEqual(['https://cdn/f0.jpg', 'https://cdn/f1.jpg']);
+      frames.some((part) => part.image_url?.url === 'https://cdn/f0.jpg'),
+    ).toBe(false);
   });
 
-  it('samples eight frames evenly when the video was not perceived', async () => {
-    const { service, user, thumbnails } = setup({ stored: null });
+  it('shows a frame of every take of a fast reel, in order', async () => {
+    // Take starts of a real 23 s reel; the shortest take runs 0.7 s.
+    const takes = [
+      0, 1.54, 2.4, 3.54, 4.58, 5.3, 7.5, 10.71, 13, 15.83, 16.83, 18.2, 21, 23,
+    ];
+    const { service, user } = setup({ stored: perception(), duration: 23 });
     await service.analyse(request);
-    expect(thumbnails).toEqual([
-      0.89, 2.66, 4.44, 6.21, 7.99, 9.76, 11.54, 13.31,
+    const times = user().flatMap((part) => {
+      const match = part.text?.match(/^Frame sampled at ([\d.]+) seconds/);
+      return match ? [Number(match[1])] : [];
+    });
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+    for (const [index, start] of takes.slice(0, -1).entries())
+      expect(
+        times.some((time) => time >= start && time < takes[index + 1]),
+        `take at ${start} s`,
+      ).toBe(true);
+  });
+
+  it.each([
+    [2, 8],
+    [60, 48],
+  ])('reads a %s s video in %s frames', async (duration, count) => {
+    const { service, thumbnails } = setup({ duration });
+    await service.analyse(request);
+    expect(thumbnails).toHaveLength(count);
+    expect(Math.max(...thumbnails)).toBeLessThan(duration);
+  });
+
+  it('gives the model the cuts measured on every frame', async () => {
+    const { service, user } = setup({
+      detectLog:
+        'n: 0 pts: 37 pts_time:1.541667\nn: 1 pts: 85 pts_time:3.541667',
+    });
+    await service.analyse(request);
+    expect(JSON.parse(user()[0].text ?? '').measuredCutSeconds).toEqual([
+      1.541667, 3.541667,
     ]);
-    const [context] = user();
-    expect(JSON.parse(context.text ?? '').onScreenText).toEqual([]);
-    expect(user().filter((part) => part.type === 'image_url')).toHaveLength(8);
+  });
+
+  it('still analyses the frames when the cuts cannot be measured', async () => {
+    const { service, user } = setup({ detectLog: new Error('ffmpeg') });
+    await expect(service.analyse(request)).resolves.toMatchObject({
+      kind: 'video',
+    });
+    expect(JSON.parse(user()[0].text ?? '').measuredCutSeconds).toEqual([]);
   });
 
   it('tells the model how many shots fit the runtime', async () => {
@@ -164,6 +205,16 @@ describe('StoryboardReferenceAnalysisService', () => {
     await service.analyse({ ...request, planBudgetSeconds: 20 });
     expect(system()).toContain('Return 2-5 shots in playback order');
     expect(system()).toContain('at most 20 seconds');
+  });
+
+  it('asks for every take of a reel with more takes than shots, at the measured cut times', async () => {
+    const { service, system } = setup({ stored: null });
+    await service.analyse({ ...request, planBudgetSeconds: 20 });
+    const prompt = system();
+    expect(prompt).toContain('When the reference has more takes than 5');
+    expect(prompt).toContain('never drop a take');
+    expect(prompt).toMatch(/measuredCutSeconds are hard cuts .* exact times/);
+    expect(prompt).toMatch(/camera move such as [^;]*\broll\b/);
   });
 
   it('lets a longer reference set the runtime', async () => {

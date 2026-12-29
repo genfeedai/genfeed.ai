@@ -58,7 +58,7 @@ export default function ApiKeyCreateDialog({
   onClose,
   onCreate,
 }: ApiKeyCreateDialogProps) {
-  const translate = useTranslations('common.settings.apiKeys');
+  const translate = useTranslations('pages.settings.apiKeys');
   const [form, setForm] = useState<ProductApiKeyForm>(createInitialForm);
   const [step, setStep] = useState(0);
   const lastStep = STEP_IDS.length - 1;

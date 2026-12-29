@@ -2,6 +2,7 @@ import { waitForReplicatePrediction } from '@api/collections/images/services/pro
 import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
 import { ManagedInferenceProvider } from '@api/endpoints/v1/managed-inference/dto/managed-inference-request.dto';
 import { ManagedInferenceClientService } from '@api/endpoints/v1/managed-inference/managed-inference-client.service';
+import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
 import { ByokProviderFactoryService } from '@api/services/byok/byok-provider-factory.service';
 import { runImageGenerationBrief } from '@api/services/generation-brief';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
@@ -15,17 +16,21 @@ import type {
   SkillRunContext,
 } from '@api/services/skill-executor/interfaces/skill-executor.interfaces';
 import { SkillChargeService } from '@api/services/skill-executor/skill-charge.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { ByokProvider, ImageTaskModel } from '@genfeedai/contracts';
 import {
+  ASPECT_RATIOS,
   isFlux2KleinAspectRatio,
+  isRetiredGenerationModel,
   MODEL_KEYS,
+  NANO_BANANA_DEFAULT_RESOLUTION,
 } from '@genfeedai/contracts/constants';
 import type { ByokResolutionResult } from '@genfeedai/contracts/interfaces';
 import { calculateAspectRatio } from '@genfeedai/helpers';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
-const FAL_IMAGE_MODEL = 'fal-ai/flux/dev';
+const FAL_IMAGE_MODEL = MODEL_KEYS.FAL_FLUX_DEV;
 
 const REPLICATE_IMAGE_TIMEOUT_MS = 180_000;
 
@@ -72,6 +77,7 @@ function isProviderCapacityError(error: unknown): boolean {
 @Injectable()
 export class ImageGenerationHandler implements SkillHandler {
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly leonardoAIService: LeonardoAIService,
     private readonly replicateService: ReplicateService,
     private readonly falService: FalService,
@@ -89,17 +95,30 @@ export class ImageGenerationHandler implements SkillHandler {
     if (!prompt) {
       throw new Error('image-generation requires a prompt');
     }
+    await this.generationKinds.assertGenerationKindAllowed(
+      context.organizationId,
+      'image',
+    );
 
+    if (
+      typeof params.model === 'string' &&
+      isRetiredGenerationModel(params.model)
+    )
+      throw new RetiredModelException(params.model);
     const model =
       typeof params.model === 'string'
         ? (params.model as ImageTaskModel)
-        : ImageTaskModel.FAL;
+        : ImageTaskModel.FLUX_2_KLEIN;
 
     const width = typeof params.width === 'number' ? params.width : 1024;
     const height = typeof params.height === 'number' ? params.height : 1024;
+    const modelKey =
+      model === ImageTaskModel.FLUX_2_KLEIN
+        ? MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B
+        : model;
     const compiled = runImageGenerationBrief({
       height,
-      model,
+      model: modelKey,
       objective: prompt,
       surface: 'agent_skill',
       width,
@@ -114,18 +133,49 @@ export class ImageGenerationHandler implements SkillHandler {
     let fallbackUsed = false;
     let resolvedProvider = model;
 
-    if (model === ImageTaskModel.LEONARDO) {
+    if (modelKey === MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B) {
+      const aspectRatio = calculateAspectRatio(width, height);
+      const input = buildFlux2KleinInput(compiledPrompt, [], aspectRatio);
+      await this.modelRegistrationService.assertNotRetired(
+        modelKey,
+        context.organizationId,
+      );
+      imageUrl = await this.generateImage(
+        context,
+        this.replicateImage(modelKey, size, input),
+      );
+      resolvedProvider = ImageTaskModel.REPLICATE;
+    } else if (model === ImageTaskModel.LEONARDO) {
       imageUrl = await this.generateImage(
         context,
         this.leonardoImage(compiledPrompt, size),
       );
+    } else if (model === ImageTaskModel.NANO_BANANA_2_1) {
+      const key = MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_1;
+      await this.modelRegistrationService.assertNotRetired(
+        key,
+        context.organizationId,
+      );
+      const ratio = ASPECT_RATIOS.NANO_BANANA_2.find((value) => {
+        const [x, y] = value.split(':').map(Number);
+        return width > 0 && height > 0 && width * y === height * x;
+      });
+      if (!ratio) throw new Error('Unsupported image aspect ratio');
+      imageUrl = await this.generateImage(
+        context,
+        this.replicateImage(key, size, {
+          prompt: compiledPrompt,
+          aspect_ratio: ratio,
+          resolution: NANO_BANANA_DEFAULT_RESOLUTION[key],
+        }),
+      );
     } else if (
       model === ImageTaskModel.SDXL ||
-      model === ImageTaskModel.REPLICATE ||
-      model === ImageTaskModel.IMAGEN4
+      model === ImageTaskModel.REPLICATE
     ) {
-      const modelId = await this.resolveReplicateModelId(
-        model,
+      const modelId = 'stability-ai/sdxl:latest';
+      await this.modelRegistrationService.assertNotRetired(
+        modelId,
         context.organizationId,
       );
       imageUrl = await this.generateImage(
@@ -186,26 +236,6 @@ export class ImageGenerationHandler implements SkillHandler {
       skillSlug: 'image-generation',
       type: 'image',
     };
-  }
-
-  /**
-   * The Replicate model a task runs. A retired catalog model has no successor:
-   * it stops here, before the provider call and before the capacity fallback
-   * can swap in another model.
-   */
-  private async resolveReplicateModelId(
-    model: ImageTaskModel,
-    organizationId: string,
-  ): Promise<string> {
-    const modelId =
-      model === ImageTaskModel.IMAGEN4
-        ? 'google/imagen-4'
-        : 'stability-ai/sdxl:latest';
-    await this.modelRegistrationService.assertNotRetired(
-      modelId,
-      organizationId,
-    );
-    return modelId;
   }
 
   private leonardoImage(prompt: string, size: ImageSize): SkillImageRequest {

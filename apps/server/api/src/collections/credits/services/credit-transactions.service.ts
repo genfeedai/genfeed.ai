@@ -7,6 +7,7 @@ import { CreditBalanceService } from '@api/collections/credits/services/credit-b
 import {
   CREDIT_USAGE_AMOUNT_SQL,
   CREDIT_USAGE_FILTER_SQL,
+  creditBrandLimitWhere,
 } from '@api/collections/credits/services/credit-usage.util';
 import { paidCreditGrantWhere } from '@api/collections/credits/services/never-paid-state.util';
 import { strategyBudgetMetadata } from '@api/collections/credits/services/strategy-budget-attribution.context';
@@ -313,6 +314,7 @@ export class CreditTransactionsService extends BaseService<
               ],
             }
           : {}),
+        ...creditBrandLimitWhere(),
       };
       const results = await this.delegate.findMany({
         orderBy: { createdAt: 'desc' },
@@ -441,6 +443,15 @@ export class CreditTransactionsService extends BaseService<
       data: { isDeleted: true },
       where: { id },
     });
+  }
+
+  /** The usage metrics without any figure computed from the ledger. */
+  async getBalanceMetrics(
+    organizationId: string,
+  ): Promise<{ currentBalance: number }> {
+    const balance =
+      await this.creditBalanceService.getOrCreateBalance(organizationId);
+    return { currentBalance: this.readBalanceValue(balance) };
   }
 
   async getUsageMetrics(organizationId: string): Promise<{
@@ -643,30 +654,39 @@ export class CreditTransactionsService extends BaseService<
    * the wallet this organization spends from, or null when nothing was ever
    * paid. A shared billing account pays for every organization linked to it,
    * so its grants count wherever they were recorded, the same way the trial
-   * exemption counts them. Sizes the paid low-credit alert.
+   * exemption counts them. Pass the open transaction client to decide on the
+   * wallet that transaction debits.
    */
   async getLatestPaidGrantCredits(
     organizationId: string,
+    client: PrismaTransactionClient = this.prisma,
   ): Promise<number | null> {
     const scope = await resolveWalletBillingAccountScope(
-      this.prisma,
+      client,
       organizationId,
     );
-    const latest = await this.delegate.findFirst({
+    const latestFirst = {
       orderBy: { createdAt: 'desc' },
-      select: { amount: true },
-      where: {
-        AND: [
-          paidCreditGrantWhere(),
-          {
-            OR: [
-              scopedWhere(organizationId),
-              ...(scope ? [billingAccountScopedWhere(scope)] : []),
-            ],
-          },
-        ],
-      },
+      select: { amount: true, createdAt: true },
+    } as const;
+    // One read per scope, one after the other: a transaction client has a
+    // single connection.
+    const ownGrant = await client.creditTransaction.findFirst({
+      ...latestFirst,
+      where: scopedWhere(organizationId, paidCreditGrantWhere()),
     });
+    const accountGrant = scope
+      ? await client.creditTransaction.findFirst({
+          ...latestFirst,
+          where: billingAccountScopedWhere(scope, paidCreditGrantWhere()),
+        })
+      : null;
+    const latest =
+      ownGrant && accountGrant
+        ? ownGrant.createdAt > accountGrant.createdAt
+          ? ownGrant
+          : accountGrant
+        : (ownGrant ?? accountGrant);
     return latest && Number.isFinite(latest.amount) ? latest.amount : null;
   }
 

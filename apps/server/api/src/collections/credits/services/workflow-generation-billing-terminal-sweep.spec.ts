@@ -104,6 +104,7 @@ describe('WorkflowGenerationBillingService.reconcileTerminalExecutions', () => {
             take: number;
             where: {
               createdAt: { lte: Date };
+              id?: { gt: string };
               isDeleted: boolean;
               status: string;
               workloadType: string;
@@ -113,6 +114,7 @@ describe('WorkflowGenerationBillingService.reconcileTerminalExecutions', () => {
               .filter(
                 (row) =>
                   row.createdAt <= where.createdAt.lte &&
+                  (!where.id || row.id > where.id.gt) &&
                   row.isDeleted === where.isDeleted &&
                   row.status === where.status &&
                   row.workloadId !== null &&
@@ -294,6 +296,24 @@ describe('WorkflowGenerationBillingService.reconcileTerminalExecutions', () => {
 
     expect(statusOf('h100')).toBe(CreditReservationStatus.SETTLED);
     expect(statusOf('h000')).toBe(CreditReservationStatus.RESERVED);
+  });
+
+  it('reaches every hold while more than one sweep can read stay open', async () => {
+    const id = (index: number) => String(index).padStart(4, '0');
+    holds = Array.from({ length: 1000 }, (_, index) =>
+      hold(`h${id(index)}`, `running-${id(index)}`),
+    );
+    holds.push(hold('h1000', 'ended-1'));
+    executions = [execution('ended-1', 'COMPLETED')];
+
+    await expect(service.reconcileTerminalExecutions(now)).resolves.toBe(0);
+    await expect(service.reconcileTerminalExecutions(now)).resolves.toBe(1);
+    expect(statusOf('h1000')).toBe(CreditReservationStatus.SETTLED);
+
+    // The end was reached, so the next sweep starts from the oldest again.
+    executions.push(execution('running-0000', 'FAILED'));
+    await expect(service.reconcileTerminalExecutions(now)).resolves.toBe(1);
+    expect(statusOf('h0000')).toBe(CreditReservationStatus.SETTLED);
   });
 
   it('stops once the close limit is reached', async () => {

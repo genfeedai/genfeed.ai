@@ -12,7 +12,7 @@ import {
   createBrandAppRoute,
   createOrganizationAppRoute,
 } from '@genfeedai/contracts/constants';
-import ErrorBoundary from '@ui/display/error-boundary/ErrorBoundary';
+import { ErrorBoundary } from '@ui/display/error-boundary/ErrorBoundary';
 import { notFound, redirect } from 'next/navigation';
 import BrandRequiredState from '@/components/states/BrandRequiredState';
 import EditorWorkspace from '@/features/studio/editor/EditorWorkspace';

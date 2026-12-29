@@ -1,8 +1,16 @@
+import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import { projectModelBillablePricingProfile } from '@api/collections/models/utils/model-billable-pricing-profile.util';
+import { modelBillableQuoteSnapshotSchema } from '@api/helpers/utils/credits/model-billable-quote.schema';
+import {
+  MEDIA_OFFER_REGISTRATIONS,
+  seedProviderOfferAssociations,
+  seedProviderOfferRegistrations,
+} from '@api/seeds/model-provider-offers.seed';
 import {
   RATE_SHEET_REVIEWER,
   seedReviewedProviderRates,
 } from '@api/seeds/reviewed-provider-rates-seed';
+import { buildFlux2KleinInput } from '@api/services/prompt-builder/builders/replicate/flux-2-klein.builder';
 import {
   applyMargin,
   classifyModelPricingAttention,
@@ -684,6 +692,133 @@ describe('direct-provider (HeyGen, ElevenLabs) rate sheet entries', () => {
     return { create, prisma, profile };
   }
 
+  it('ships the native Lyria audio contract for a fresh catalog', async () => {
+    const { create, profile } = await seededProfile('fal-ai/lyria3/pro');
+    expect(create.outputSchema.properties.audio.properties.url.format).toBe(
+      'uri',
+    );
+    expect(profile.reviewedPricing?.rates[0]).toMatchObject({
+      unit: 'output',
+      unitPriceUsd: 0.08,
+    });
+  });
+
+  it.each(MEDIA_OFFER_REGISTRATIONS)(
+    'ships a reviewed contract for $endpoint',
+    async ({ endpoint, schema, provider }) => {
+      const { create, profile } = await seededProfile(endpoint);
+      expect(create.provider).toBe(provider);
+      expect(create.inputSchema.properties).toEqual(schema.properties);
+      expect(profile.reviewedPricing?.rates.length).toBeGreaterThan(0);
+    },
+  );
+
+  it('prices a fresh Klein installation without a previous provider observation', async () => {
+    const { create, profile } = await seededProfile(
+      'black-forest-labs/flux-2-klein-4b',
+    );
+    expect(create.inputSchema.properties.images.maxItems).toBe(5);
+    expect(create.inputSchema.properties.output_megapixels.enum).toEqual([
+      '0.25',
+      '0.5',
+      '1',
+      '2',
+      '4',
+    ]);
+    expect(create.outputSchema).toMatchObject({
+      type: 'array',
+      items: { format: 'uri' },
+    });
+    expect(
+      quoteModelBillablePricing(
+        profile,
+        {
+          modelKey: profile.key,
+          provider: 'replicate',
+          inputMegapixels: 16,
+          selectors: { output_megapixels: '1' },
+          requests: 1,
+          outputs: 1,
+        },
+        1.5,
+        '2026-12-27T00:00:00Z',
+      ),
+    ).toMatchObject({
+      status: 'priced',
+      snapshot: { credits: 3, providerCostUsd: 0.017 },
+    });
+  });
+
+  it('quotes the same original in Studio and at admission with the seeded Klein contract', async () => {
+    const { profile } = await seededProfile(
+      'black-forest-labs/flux-2-klein-4b',
+    );
+    const quotes = new ModelCreditQuoteService(
+      {
+        findBillablePricingProfile: async () => profile,
+        prisma: {
+          ingredient: {
+            findFirst: async () => ({
+              mediaProbe: { kind: 'image', width: 6000, height: 4000 },
+            }),
+          },
+        },
+      } as never,
+      {} as never,
+      { cdnUrl: 'https://cdn.example' } as never,
+    );
+    const quote = (picture: string) =>
+      quotes.quoteSnapshotByKey(profile.key, {
+        organizationId: 'org',
+        outputs: 1,
+        requests: 1,
+        width: 576,
+        height: 1024,
+        providerInput: buildFlux2KleinInput('Product photo', [picture], '9:16'),
+      });
+    const preview = await quote('https://cdn.example/ingredients/images/phone');
+    const admitted = await quote(
+      'https://cdn.example/ingredients/images/phone?sig=new',
+    );
+    expect(preview.credits).toBe(4);
+    expect(modelBillableQuoteSnapshotSchema.parse(admitted)).toMatchObject({
+      credits: preview.credits,
+      providerCostUsd: 0.025,
+      quantities: {
+        inputMegapixels: 24,
+        selectors: { output_megapixels: '1' },
+        referenceEvidenceHash: preview.quantities.referenceEvidenceHash,
+      },
+    });
+  });
+
+  it('reviews a fresh Schnell installation before its first guest image', async () => {
+    const { create, profile } = await seededProfile(
+      'black-forest-labs/flux-schnell',
+    );
+    expect(create.inputSchema.properties.disable_safety_checker.default).toBe(
+      false,
+    );
+    expect(create.outputSchema).toMatchObject({
+      type: 'array',
+      items: { format: 'uri' },
+    });
+    expect(profile.reviewedPricing?.rates).toMatchObject([
+      { unit: 'output', unitPriceUsd: 0.003 },
+    ]);
+  });
+
+  it('registers the priced HeyGen Video 1 contract for first frames and dialogue', async () => {
+    const fal = await seededProfile('heygen/heygen-video/text-to-video');
+    expect(fal.create.inputSchema.properties.image_url.format).toBe('uri');
+    const { create, profile } = await seededProfile('heygen/heygen-video-1');
+    expect(create.schemaFamily).toBe('heygen-video-v3');
+    expect(create.inputSchema.properties.image.format).toBe('uri');
+    expect(
+      profile.reviewedPricing?.rates.map((rate) => rate.unitPriceUsd),
+    ).toEqual([0.02, 0.035, 0.075, 0.075]);
+  });
+
   it('seeds HeyGen from the shipped schema fixtures without an observed contract', async () => {
     const { create, prisma } = await seededProfile('heygen/heygen-voice-1');
 
@@ -1091,4 +1226,181 @@ describe('rate sheet entries without a schema-observing scanner', () => {
       }),
     ).toEqual([]);
   });
+});
+
+it('seeds a priced Kling 4.5 execution variant without a prior discovery or a second public model', async () => {
+  const key = 'kwaivgi/kling-v4.5-preview';
+  const entry = REVIEWED_RATE_SHEET_ENTRIES.find(
+    (rate) => rate.endpoint === key,
+  );
+  if (!entry) throw new Error('Replicate Kling 4.5 needs reviewed rates');
+  const existing = harness(
+    modelRow({ key, endpoint: key, reviewedProviderContractVersion: 'manual' }),
+    { reviewedBy: 'admin', reviewedAt: new Date('2026-12-24') },
+  );
+  expect(await seedReviewedProviderRates(existing as never, [entry])).toBe(0);
+  expect(existing.model.updateMany).not.toHaveBeenCalled();
+  const prisma = harness(
+    modelRow({ key, endpoint: key, providerInputSchema: null }),
+    null,
+    [],
+  );
+  expect(await seedReviewedProviderRates(prisma as never, [entry])).toBe(1);
+  expect(
+    prisma.modelProviderContract.upsert.mock.calls[0][0].create,
+  ).toMatchObject({
+    inputSchema: {
+      properties: {
+        start_image: { type: 'string' },
+        end_image: { type: 'string' },
+      },
+    },
+    outputSchema: { type: 'string', format: 'uri' },
+    pricing: {
+      rates: [
+        { unitPriceUsd: 0.049, when: { resolution: '480p' } },
+        { unitPriceUsd: 0.197, when: { resolution: '1080p' } },
+      ],
+    },
+  });
+});
+
+it('associates both Kling offers on a fresh install and reuses an existing approved row without resetting it', async () => {
+  const key = 'kwaivgi/kling-v4.5-preview';
+  const logical = { id: 'fal', key: 'fal/kling/v4.5-preview/text-to-video' };
+  const rows = new Map<string, Record<string, unknown>>([
+    [logical.key, logical],
+  ]);
+  const offers = new Map<string, string>();
+  const prisma = {
+    providerRoutingSetting: { findUnique: async () => ({}) },
+    model: {
+      findUnique: async ({ where }: { where: { key: string } }) =>
+        rows.get(where.key) ?? (where.key === key ? null : {}),
+      create: async ({ data }: { data: { key: string } }) =>
+        rows.set(data.key, { id: 'replicate', ...data }),
+      findFirst: async ({ where }: { where: { key: string } }) =>
+        rows.get(where.key),
+      update: async ({ data }: { data: Record<string, unknown> }) =>
+        rows.set(key, { ...rows.get(key), ...data }),
+    },
+    modelProviderOffer: {
+      findUnique: async ({
+        where,
+      }: {
+        where: { modelId_executionModelId: { executionModelId: string } };
+      }) => offers.get(where.modelId_executionModelId.executionModelId),
+      create: async ({
+        data,
+      }: {
+        data: { executionModelId: string; modelId: string };
+      }) => offers.set(data.executionModelId, data.modelId),
+    },
+    $executeRaw: vi.fn(),
+    $transaction: async (run: (tx: unknown) => Promise<number>) => run(prisma),
+  };
+  await seedProviderOfferRegistrations(prisma as never);
+  expect(rows.get(key)).toMatchObject({
+    isPublic: false,
+    isProviderVariant: true,
+    provider: 'replicate',
+    endpoint: key,
+    hasSpeech: true,
+    hasAudioToggle: false,
+  });
+  rows.set(key, {
+    ...rows.get(key),
+    isProviderVariant: false,
+    reviewedProviderContractVersion: 'operator',
+    isActive: false,
+  });
+  await seedProviderOfferRegistrations(prisma as never);
+  await seedProviderOfferAssociations(prisma as never);
+  expect(rows.get(key)).toMatchObject({
+    isProviderVariant: true,
+    reviewedProviderContractVersion: 'operator',
+    isActive: false,
+  });
+  expect([...offers]).toEqual([
+    ['fal', 'fal'],
+    ['replicate', 'fal'],
+  ]);
+  expect(await seedProviderOfferAssociations(prisma as never)).toBe(0);
+});
+
+it('activates only a pristine reviewed HeyGen placeholder when first associating it', async () => {
+  const logical = {
+    id: 'public',
+    key: 'fal/heygen/heygen-video/text-to-video',
+  };
+  const direct = {
+    id: 'hidden',
+    key: 'heygen/heygen-video-1',
+    isActive: false,
+    isProviderVariant: false,
+    reviewedProviderContractVersion: 'reviewed',
+  };
+  const prisma = {
+    model: {
+      findFirst: async ({ where }: { where: { key: string } }) =>
+        [logical, direct].find((row) => row.key === where.key),
+      update: async ({ data }: { data: { isProviderVariant: boolean } }) =>
+        Object.assign(direct, data),
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: Record<string, unknown>;
+        data: { isActive: boolean };
+      }) => {
+        expect(where).toMatchObject({
+          id: direct.id,
+          isActive: false,
+          isProviderVariant: false,
+          isPublic: false,
+          isDeleted: false,
+          organizationId: null,
+          reviewedBy: null,
+          reviewedAt: null,
+          lifecycle: 'AVAILABLE',
+          operatorOverriddenFields: { isEmpty: true },
+          reviewedProviderContractVersion: 'reviewed',
+        });
+        Object.assign(direct, data);
+      },
+    },
+    modelProviderOffer: { findUnique: async () => ({}) },
+    $executeRaw: vi.fn(),
+    $transaction: async (run: (tx: unknown) => Promise<number>) => run(prisma),
+  };
+  await seedProviderOfferAssociations(prisma as never);
+  expect(direct).toMatchObject({ isActive: true, isProviderVariant: true });
+  direct.isActive = false;
+  await seedProviderOfferAssociations(prisma as never);
+  expect(direct.isActive).toBe(false);
+});
+
+it('does not reattach an execution model retired by an operator', async () => {
+  const tx = {
+    model: {
+      findFirst: vi
+        .fn()
+        .mockResolvedValueOnce({ id: 'logical' })
+        .mockResolvedValueOnce({
+          id: 'previous',
+          lifecycle: 'RETIRED',
+          isProviderVariant: true,
+        })
+        .mockResolvedValue(null),
+    },
+    modelProviderOffer: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      create: vi.fn(),
+    },
+  };
+  const seed = {
+    $transaction: async (run: (client: typeof tx) => Promise<number>) =>
+      run(tx),
+  };
+  expect(await seedProviderOfferAssociations(seed as never)).toBe(0);
 });

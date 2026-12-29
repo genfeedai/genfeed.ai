@@ -18,7 +18,7 @@ export default function SkillVersionsPanel({
   onLoadOlder,
   onView,
 }: SkillVersionsPanelProps) {
-  const translate = useTranslations('common.settings.skills');
+  const translate = useTranslations('pages.settings.skills');
   const blocked = isLoading || isDisabled;
   return (
     <InsetSurface density="compact">

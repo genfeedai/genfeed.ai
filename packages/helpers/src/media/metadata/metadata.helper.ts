@@ -1,10 +1,21 @@
 const WEBSITE_URL = 'https://genfeed.ai';
 
+/**
+ * Social apps cache a preview by its image URL. Change this value when the
+ * website card artwork changes, so every card gets a new address.
+ */
+export const SOCIAL_CARD_VERSION = 'giants-1';
+
+/** A card the website composes at `/og` (the default) or `/og/<id>`. */
+export function getSocialCardUrl(id?: string): string {
+  return `${WEBSITE_URL}/og${id ? `/${id}` : ''}?v=${SOCIAL_CARD_VERSION}`;
+}
+
 export const metadata = {
   cards: {
     // The website composes the headline over versioned CDN artwork.
     // Keep this absolute: consumers may have a different metadataBase.
-    default: `${WEBSITE_URL}/og`,
+    default: getSocialCardUrl(),
   },
   // Shared product description for marketing metadata, copy and agent discovery.
   description:

@@ -11,9 +11,8 @@ describe('static surface primitives', () => {
     expect(staticSurfaceCss).toContain('.gf-info-card');
   });
 
-  it('drives every surface from the single sharp-radius knob', () => {
-    // Sharp borders: one knob for every HTML-only surface.
-    expect(staticSurfaceCss).toContain('--gf-surface-radius: 0px');
+  it('drives every surface from the single radius knob', () => {
+    expect(staticSurfaceCss).toContain('--gf-surface-radius: 6px');
     expect(staticSurfaceCss).toContain(
       'border-radius: var(--gf-surface-radius)',
     );

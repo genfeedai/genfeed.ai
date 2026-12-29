@@ -6,6 +6,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
@@ -96,11 +97,7 @@ export default function ClipperIngredientImport({
           return;
         }
         logger.error('Failed to create clip project', error);
-        setRefusal(
-          error instanceof Error && error.message
-            ? error.message
-            : createFailedMessage,
-        );
+        setRefusal(getJsonApiErrorMessage(error, createFailedMessage));
       });
 
     return () => {

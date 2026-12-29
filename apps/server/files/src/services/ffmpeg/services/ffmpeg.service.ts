@@ -41,6 +41,13 @@ export class FFmpegService {
     return this.core.hasAudioStream(inputPath);
   }
 
+  async measureAudioSeconds(
+    inputPath: string,
+    limitSeconds: number,
+  ): Promise<number> {
+    return this.core.measureAudioSeconds(inputPath, limitSeconds);
+  }
+
   async getVideoMetadata(videoPath: string): Promise<FFprobeData> {
     return this.core.getVideoMetadata(videoPath);
   }
@@ -241,8 +248,16 @@ export class FFmpegService {
     inputPath: string,
     outputPath: string,
     duration: number,
+    startTime?: number,
+    onProgress?: (progress: FFmpegProgress) => void,
   ): Promise<void> {
-    return this.transform.trimVideoToDuration(inputPath, outputPath, duration);
+    return this.transform.trimVideoToDuration(
+      inputPath,
+      outputPath,
+      duration,
+      startTime,
+      onProgress,
+    );
   }
 
   async trimVideo(
@@ -581,6 +596,30 @@ export class FFmpegService {
       outputPath,
       options,
     );
+  }
+
+  /** Encodes numbered still frames as a silent H.264 video. */
+  async encodeFrames(
+    framePattern: string,
+    fps: number,
+    outputPath: string,
+  ): Promise<void> {
+    return this.core.executeFFmpeg([
+      '-y',
+      '-framerate',
+      String(fps),
+      '-i',
+      framePattern,
+      '-c:v',
+      'libx264',
+      '-crf',
+      '18',
+      '-pix_fmt',
+      'yuv420p',
+      '-movflags',
+      '+faststart',
+      outputPath,
+    ]);
   }
 
   async stackVideos(

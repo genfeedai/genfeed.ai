@@ -1,3 +1,4 @@
+import { AgentThreadForkNotice } from '@genfeedai/agent/components/AgentThreadForkNotice';
 import { AgentThreadUpdateNotice } from '@genfeedai/agent/components/AgentThreadUpdateNotice';
 import type { AgentThread } from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
@@ -51,6 +52,8 @@ export function AgentThreadList({
     authError,
     loadError,
     updateFailure,
+    forkError,
+    clearForkError,
     viewStatus,
     openMenuThreadId,
     renamingThreadId,
@@ -204,6 +207,7 @@ export function AgentThreadList({
       data-testid="agent-thread-list"
     >
       <AgentThreadUpdateNotice failure={updateFailure} />
+      <AgentThreadForkNotice error={forkError} onClose={clearForkError} />
       <AgentThreadListErrorBanner
         authError={authError}
         loadError={loadError}
@@ -219,7 +223,7 @@ export function AgentThreadList({
 
       <div
         data-testid="agent-thread-list-scroll"
-        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-thin"
+        className="scroll-fade-y min-h-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-thin"
       >
         {showEmptyOrLoadStates ? (
           shouldShowEmptyState ? (
@@ -252,7 +256,7 @@ export function AgentThreadList({
         ) : (
           <div
             data-testid="agent-thread-list-content"
-            className="flex flex-col gap-1 px-0.5 pb-3"
+            className="flex flex-col gap-1 px-0.5"
           >
             {isArchivedView ? (
               <ConversationSidebarSection

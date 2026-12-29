@@ -1,3 +1,4 @@
+import { readStoredBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import {
   WorkflowExecutionQueueService,
   workflowSchedulerId,
@@ -7,10 +8,12 @@ import type {
   TriggerEvent,
 } from '@api/collections/workflows/services/workflow-executor.service';
 import { buildSystemWorkflowMetadata } from '@api/collections/workflows/system-workflow.contract';
+import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import {
   getOrganizationModuleExecutionContext,
   runWithOrganizationModule,
 } from '@api/common/organization-modules/organization-module-execution.context';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { runWithActionOrigin } from '@api/index';
 import {
   ActionOrigin,
@@ -25,6 +28,7 @@ import {
   WORKFLOW_BACKGROUND_QUEUE,
 } from '@genfeedai/contracts/queue';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { HttpException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -102,6 +106,46 @@ describe('WorkflowExecutionQueueService', () => {
       mockLogger,
       mockModuleAccess,
     );
+  });
+
+  describe('the brands of whoever queues a system run', () => {
+    const queueRun = (canStandInForOwner?: boolean) =>
+      service.queueSystemWorkflow(
+        {
+          canStandInForOwner,
+          actionType: 'test',
+          canonicalId: 'test',
+          organizationId: 'org-1',
+          source: 'web',
+        },
+        'brand-job',
+        { dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE },
+      );
+
+    it('travel with the job', async () => {
+      await runWithBrandLimit(['brand-1'], () => queueRun(), 'org-1');
+
+      expect(readStoredBrandLimit(mockQueue.add.mock.calls[0]?.[1])).toEqual({
+        brandIds: ['brand-1'],
+        sharedCharactersIn: 'org-1',
+      });
+    });
+
+    it('are left out of upkeep that covers the organization', async () => {
+      await runWithBrandLimit(['brand-1'], () => queueRun(true));
+
+      expect(
+        readStoredBrandLimit(mockQueue.add.mock.calls[0]?.[1]),
+      ).toBeUndefined();
+    });
+
+    it('are left out when the caller has every brand', async () => {
+      await queueRun();
+
+      expect(
+        readStoredBrandLimit(mockQueue.add.mock.calls[0]?.[1]),
+      ).toBeUndefined();
+    });
   });
 
   describe('trusted module queue admission', () => {
@@ -230,26 +274,51 @@ describe('WorkflowExecutionQueueService', () => {
       );
     });
 
-    it.each(['disabled', 'subscription-required'])(
-      'completes an optional %s trigger without matching or creating workflows',
-      async (reason) => {
-        mockModuleAccess.assertAccess.mockRejectedValueOnce(
-          new HttpException({ reason }, 403),
+    it('skips a trigger for good while Automation is switched off', async () => {
+      const flags = { automation: false };
+      const access = new OrganizationModuleAccessService(
+        {
+          organization: {
+            findFirst: async () => ({ id: 'org-1', settings: { id: 's-1' } }),
+          },
+        } as never,
+        {} as never,
+        {
+          getFeatureSettingsState: async () => ({
+            isResolved: true,
+            settings: { flags },
+          }),
+        } as never,
+      );
+      mockModuleAccess.assertAccess.mockImplementation(
+        access.assertAccess.bind(access),
+      );
+      const ran: string[] = [];
+      const deliver = (event: string) =>
+        service.runWithQueuedOrganizationModule(
+          { type: 'trigger', triggerEvent: createTriggerEvent() },
+          async () => ran.push(event),
         );
-        const work = vi.fn(async () => 'executed');
-        expect(
-          await service.runWithQueuedOrganizationModule(
-            { type: 'trigger', triggerEvent: createTriggerEvent() },
-            work,
-          ),
-        ).toBeUndefined();
-        expect(work).not.toHaveBeenCalled();
-        expect(mockLogger.debug).toHaveBeenCalledWith(
-          expect.stringContaining('skipped'),
-          expect.objectContaining({ organizationId: 'org-1' }),
-        );
-      },
-    );
+
+      expect(await deliver('while off')).toBeUndefined();
+      flags.automation = true;
+      await deliver('back on');
+
+      expect(ran).toEqual(['back on']);
+    });
+
+    it('still fails a trigger when something else is missing', async () => {
+      mockModuleAccess.assertAccess.mockRejectedValueOnce(
+        new NotFoundException('Organization', 'org-1'),
+      );
+
+      await expect(
+        service.runWithQueuedOrganizationModule(
+          { type: 'trigger', triggerEvent: createTriggerEvent() },
+          async () => 'executed',
+        ),
+      ).rejects.toThrow("Organization with identifier 'org-1' not found");
+    });
 
     it('does not silently discard a trigger when access policy is unavailable', async () => {
       mockModuleAccess.assertAccess.mockRejectedValueOnce(
@@ -905,6 +974,24 @@ describe('WorkflowExecutionQueueService', () => {
       );
       expect(mockQueue.add).not.toHaveBeenCalled();
     });
+
+    it.each(['active', 'completed', 'delayed', 'failed', 'waiting'])(
+      'leaves the first resume job of a delay alone while it is %s, whichever queue holds it (#14345)',
+      async (state) => {
+        const remove = vi.fn();
+        mockBackgroundQueue.getJob.mockResolvedValue({
+          getState: async () => state,
+          remove,
+        });
+
+        await service.queueDelayedResume(createDelayResumeData(), 5000);
+
+        expect(mockQueue.add).not.toHaveBeenCalled();
+        expect(mockBackgroundQueue.add).not.toHaveBeenCalled();
+        expect(remove).not.toHaveBeenCalled();
+      },
+    );
+
     it('should add a delayed resume job with correct delay', async () => {
       const data = createDelayResumeData();
       const delayMs = 1800000; // 30 minutes
@@ -950,6 +1037,54 @@ describe('WorkflowExecutionQueueService', () => {
           workflowId: 'wf-1',
         }),
       );
+    });
+  });
+
+  describe('queueWaitingNodeWakeUp', () => {
+    const wakeUp = {
+      executionId: 'exec-1',
+      nodeId: 'agent-run',
+      organizationId: 'org-1',
+      triggerEvent: createTriggerEvent(),
+      userId: 'user-1',
+      workflowId: 'wf-1',
+    };
+
+    it('resumes the run at once, with no output for the waiting step', async () => {
+      await service.queueWaitingNodeWakeUp(wakeUp);
+
+      expect(mockQueue.add).toHaveBeenCalledWith(
+        'delay-resume',
+        expect.objectContaining({
+          delayResumeData: expect.objectContaining({
+            delayNodeId: 'agent-run',
+            executionId: 'exec-1',
+            nodeOutputCache: {},
+          }),
+        }),
+        expect.objectContaining({ delay: 0 }),
+      );
+    });
+
+    it('adds nothing while an earlier wake-up is still queued', async () => {
+      mockQueue.getJob.mockResolvedValue({ getState: async () => 'waiting' });
+
+      await service.queueWaitingNodeWakeUp(wakeUp);
+
+      expect(mockQueue.add).not.toHaveBeenCalled();
+    });
+
+    it('can wake the same step again once its last wake-up is done', async () => {
+      const remove = vi.fn().mockResolvedValue(undefined);
+      mockQueue.getJob.mockResolvedValue({
+        getState: async () => 'completed',
+        remove,
+      });
+
+      await service.queueWaitingNodeWakeUp(wakeUp);
+
+      expect(remove).toHaveBeenCalled();
+      expect(mockQueue.add).toHaveBeenCalled();
     });
   });
 

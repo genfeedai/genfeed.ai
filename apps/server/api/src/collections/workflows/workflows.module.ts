@@ -1,6 +1,7 @@
 import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
 import { AgentStrategiesCoreModule } from '@api/collections/agent-strategies/agent-strategies-core.module';
 import { AgentStrategyPerformanceModule } from '@api/collections/agent-strategies/agent-strategy-performance.module';
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { ModelsModule } from '@api/collections/models/models.module';
 import { PersonasCoreModule } from '@api/collections/personas/personas-core.module';
 import { DailyPublishingService } from '@api/collections/workflows/services/daily-publishing.service';
@@ -16,6 +17,7 @@ import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { WebhooksMediaModule } from '@api/endpoints/webhooks/webhooks-media.module';
 import { ActivityRecordingModule } from '@api/services/activity-recording/activity-recording.module';
 import { AgentEventRunService } from '@api/services/agent-event-run/agent-event-run.service';
+import { AgentEventWaitService } from '@api/services/agent-event-run/agent-event-wait.service';
 import { AgentRuntimeService } from '@api/services/agent-runtime/agent-runtime.service';
 import { AgentThreadingCoreModule } from '@api/services/agent-threading/agent-threading-core.module';
 import { BrandPublishPolicyModule } from '@api/services/brand-publish-policy/brand-publish-policy.module';
@@ -30,9 +32,6 @@ import { MediaUrlsModule } from '@api/services/media-urls/media-urls.module';
 dependency management, and workflow execution tracking.
  */
 
-import { AdOptimizationAuditLogsModule } from '@api/collections/ad-optimization-audit-logs/ad-optimization-audit-logs.module';
-import { AdOptimizationConfigsModule } from '@api/collections/ad-optimization-configs/ad-optimization-configs.module';
-import { AdOptimizationRecommendationsModule } from '@api/collections/ad-optimization-recommendations/ad-optimization-recommendations.module';
 import { AdPerformanceModule } from '@api/collections/ad-performance/ad-performance.module';
 import { AgentGoalsModule } from '@api/collections/agent-goals/agent-goals.module';
 import { AgentThreadsModule } from '@api/collections/agent-threads/agent-threads.module';
@@ -64,7 +63,6 @@ import { WorkflowExecutionController } from '@api/collections/workflows/controll
 import { WorkflowMarketplaceController } from '@api/collections/workflows/controllers/workflow-marketplace.controller';
 import { WorkflowWebhookManagementController } from '@api/collections/workflows/controllers/workflow-webhook-management.controller';
 import { FeaturedWorkflowsModule } from '@api/collections/workflows/featured-workflows.module';
-import { ConnectedChannelWorkflowsListener } from '@api/collections/workflows/listeners/connected-channel-workflows.listener';
 import { AdAutomationWorkflowService } from '@api/collections/workflows/services/ad-automation-workflow.service';
 import { InstagramSocialAdapter } from '@api/collections/workflows/services/adapters/instagram-social.adapter';
 import { SocialAdapterFactory } from '@api/collections/workflows/services/adapters/social-adapter.factory';
@@ -79,6 +77,7 @@ import { ContentProductionWorkflowService } from '@api/collections/workflows/ser
 import { LivestreamBotWorkflowService } from '@api/collections/workflows/services/livestream-bot-workflow.service';
 import { OutreachCampaignDispatchWorkflowService } from '@api/collections/workflows/services/outreach-campaign-dispatch-workflow.service';
 import { PaidCreativeResearchWorkflowService } from '@api/collections/workflows/services/paid-creative-research-workflow.service';
+import { PublicToolUploadService } from '@api/collections/workflows/services/public-tool-upload.service';
 import { ReplyPollingWorkflowService } from '@api/collections/workflows/services/reply-polling-workflow.service';
 import { ReviewGateNotificationService } from '@api/collections/workflows/services/review-gate-notification.service';
 import { SystemWorkflowCatalogService } from '@api/collections/workflows/services/system-workflow-catalog.service';
@@ -90,6 +89,7 @@ import { WorkflowArtifactLifecycleService } from '@api/collections/workflows/ser
 import { WorkflowAutomationExecutorRegistrarService } from '@api/collections/workflows/services/workflow-automation-executor-registrar.service';
 import { WorkflowContentExecutorRegistrarService } from '@api/collections/workflows/services/workflow-content-executor-registrar.service';
 import { WorkflowCoreExecutorRegistrarService } from '@api/collections/workflows/services/workflow-core-executor-registrar.service';
+import { WorkflowDelayRecoveryService } from '@api/collections/workflows/services/workflow-delay-recovery.service';
 import { WorkflowEngineAdapterService } from '@api/collections/workflows/services/workflow-engine-adapter.service';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowEngineExecutorRegistryService } from '@api/collections/workflows/services/workflow-engine-executor-registry.service';
@@ -118,6 +118,7 @@ import { WorkflowTemplateSeederService } from '@api/collections/workflows/servic
 import { WorkflowTemplateSummaryService } from '@api/collections/workflows/services/workflow-template-summary.service';
 import { WorkflowTrendPublishExecutorRegistrarService } from '@api/collections/workflows/services/workflow-trend-publish-executor-registrar.service';
 import { WorkflowUpscaleFundingService } from '@api/collections/workflows/services/workflow-upscale-funding.service';
+import { WorkflowVideoDispatchService } from '@api/collections/workflows/services/workflow-video-dispatch.service';
 import { WorkflowVideoEffectExecutorRegistrarService } from '@api/collections/workflows/services/workflow-video-effect-executor-registrar.service';
 import { WorkflowWebhookService } from '@api/collections/workflows/services/workflow-webhook.service';
 import { YoutubeLongFormWorkflowService } from '@api/collections/workflows/services/youtube-long-form-workflow.service';
@@ -130,6 +131,7 @@ import {
 } from '@api/collections/workflows/workflows.tokens';
 import { WorkflowsCoreModule } from '@api/collections/workflows/workflows-core.module';
 import { MarketplaceIntegrationModule } from '@api/marketplace-integration/marketplace-integration.module';
+import { QueuesModule } from '@api/queues/core/queues.module';
 import { HeygenPollQueueService } from '@api/queues/heygen-poll/heygen-poll-queue.service';
 import { AutonomousPublishingModule } from '@api/services/autonomous-publishing/autonomous-publishing.module';
 import { ContentEngineModule } from '@api/services/content-engine/content-engine.module';
@@ -178,6 +180,7 @@ import { Module } from '@nestjs/common';
   ],
   exports: [
     AgentEventRunService,
+    AgentEventWaitService,
     BatchWorkflowExecutionService,
     WorkflowRunVariationsService,
     SYSTEM_WORKFLOW_CATALOG,
@@ -197,7 +200,9 @@ import { Module } from '@nestjs/common';
     WorkflowWebhookService,
     WorkflowEngineAdapterService,
     WorkflowExecutionAuthorizationService,
+    WorkflowDelayRecoveryService,
     WorkflowExecutorService,
+    PublicToolUploadService,
     WorkflowArtifactLifecycleService,
     WorkflowExecutionPurgeService,
     WorkflowNodeContinuationCoordinatorService,
@@ -222,9 +227,6 @@ import { Module } from '@nestjs/common';
     ByokModule,
     FalModule,
     ModelsModule,
-    AdOptimizationAuditLogsModule,
-    AdOptimizationConfigsModule,
-    AdOptimizationRecommendationsModule,
     AdPerformanceModule,
     AgentGoalsModule,
     AgentThreadsModule,
@@ -260,6 +262,7 @@ import { Module } from '@nestjs/common';
     LlmDispatcherModule,
     PostsModule,
     PromptBuilderModule,
+    QueuesModule,
     ReplicateModule,
     ReplyBotConfigsModule,
     ReplyBotModule,
@@ -283,6 +286,7 @@ import { Module } from '@nestjs/common';
   ],
   providers: [
     WorkflowFalOutputFinalizationService,
+    WorkflowVideoDispatchService,
     DailyPublishingService,
     AdAutomationWorkflowService,
     TwitterSocialAdapter,
@@ -315,7 +319,9 @@ import { Module } from '@nestjs/common';
     // A hired agent's runs started by trigger events (#10897). AgentRuntimeModule
     // imports this module, so the facade is provided here rather than imported.
     AgentRuntimeService,
+    AgentStrategySpendService,
     AgentEventRunService,
+    AgentEventWaitService,
     WorkflowPostGenerationService,
     WorkflowReviewGateFeedbackService,
     WorkflowAutomationExecutorRegistrarService,
@@ -324,8 +330,10 @@ import { Module } from '@nestjs/common';
     WorkflowEngineExecutorRegistryService,
     WorkflowEngineAdapterService,
     WorkflowExecutionAuthorizationService,
+    WorkflowDelayRecoveryService,
     WorkflowExecutorService,
     HeygenPollQueueService,
+    PublicToolUploadService,
     WorkflowArtifactLifecycleService,
     WorkflowExecutionPurgeService,
     WorkflowNodeClaimService,
@@ -367,7 +375,6 @@ import { Module } from '@nestjs/common';
     },
     SystemWorkflowDefinitionRegistrarService,
     WorkflowTemplateSeederService,
-    ConnectedChannelWorkflowsListener,
     WorkflowWebhookService,
     PaidCreativeResearchWorkflowService,
     VideoQaContinuityResolverService,

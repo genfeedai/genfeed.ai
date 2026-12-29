@@ -40,6 +40,33 @@ describe('hand-authored action definitions', () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
+  it('advertises recurring caption openings through the existing trends operation', () => {
+    const insights = SOURCE_TOOLS.find((tool) => tool.name === 'get_insights');
+    const trends = SOURCE_TOOLS.find((tool) => tool.name === 'get_trends');
+    expect(insights?.description).toContain('caption openings');
+    expect(trends?.description).toContain('captionOpenings');
+    expect(trends?.description).toContain('untrusted');
+  });
+
+  it('lets get_trends narrow outliers to one watched format and marks guesses', () => {
+    const trends = SOURCE_TOOLS.find((tool) => tool.name === 'get_trends');
+    expect(trends?.parameters.properties.outlierFormat).toMatchObject({
+      enum: expect.arrayContaining(['demo', 'talking_head', 'other']),
+      type: 'string',
+    });
+    expect(trends?.description).toContain('Never present a guess as a fact');
+  });
+
+  it('lets get_trends narrow outliers to creators or brands', () => {
+    const tool = SOURCE_TOOLS.find(
+      (candidate) => candidate.name === 'get_trends',
+    );
+    expect(tool?.parameters.properties.outlierPostedBy).toMatchObject({
+      enum: ['creator', 'brand'],
+      type: 'string',
+    });
+  });
+
   it('concatenates every definition shard in order', () => {
     const authored = [
       ...VISUAL_CODE_TOOLS,

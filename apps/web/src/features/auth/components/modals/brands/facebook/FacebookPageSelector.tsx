@@ -39,7 +39,7 @@ export default function FacebookPageSelector({
   onConnected,
   onError,
 }: FacebookPageSelectorProps) {
-  const translate = useTranslations('common.oauth.platformCallback.selectPage');
+  const translate = useTranslations('pages.oauth.platformCallback.selectPage');
   const getServicesService = useAuthedService(
     (token: string) => new ServicesService('facebook', token),
   );

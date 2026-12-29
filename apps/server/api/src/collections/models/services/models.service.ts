@@ -15,6 +15,7 @@ import {
   findModelBillablePricingProfile,
   parseContractReviewedPricing,
 } from '@api/collections/models/utils/model-billable-pricing-profile.util';
+import { isTrainedModelVersion } from '@api/collections/models/utils/model-key.util';
 import { mergeOperatorOverriddenFields } from '@api/collections/models/utils/model-operator-overrides.util';
 import { withoutUnpriceableModels } from '@api/collections/models/utils/model-pricing-attention.util';
 import {
@@ -28,9 +29,14 @@ import {
 } from '@api/collections/models/utils/model-reviewed-pricing.util';
 import { isOpenRouterTokenRateContract } from '@api/collections/models/utils/openrouter-token-rate.util';
 import { toPublicModelCatalogDocument } from '@api/collections/models/utils/public-model-catalog-document.util';
+import {
+  buildTrainedModelCreateInput,
+  type RegistryCreateInput,
+} from '@api/collections/models/utils/trained-model-registration.util';
 import type { TrainingDocument } from '@api/collections/trainings/schemas/training.schema';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
+import { ByokService } from '@api/services/byok/byok.service';
 import { inlineOpenapiInputSchema } from '@api/services/integrations/provider-schema/openapi-property.util';
 import {
   deriveUnsetCapabilityColumns,
@@ -60,7 +66,7 @@ import {
 } from '@libs/prisma/platform-scope';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 
 const NON_ALPHANUMERIC_RUNS_PATTERN = /[^a-z0-9]+/g;
 const REPEATED_HYPHENS_PATTERN = /-{2,}/g;
@@ -98,13 +104,13 @@ type RegistryReviewPatch = Omit<Partial<UpdateModelDto>, 'providerCostUsd'> & {
   pendingProviderContractVersion?: null;
   providerInputSchema?: Prisma.InputJsonValue;
   providerSchemaFamily?: string;
+  providerPricingSyncedAt?: Date;
   providerSyncStatus?: string;
   pricingType?: string;
   providerCostUsd?: number | null;
   aspectRatios?: string[];
   defaultAspectRatio?: string;
   maxOutputs?: number;
-  maxReferences?: number;
   isBatchSupported?: boolean;
   hasResolutionOptions?: boolean;
 };
@@ -124,6 +130,7 @@ export class ModelsService extends BaseService<
   constructor(
     public readonly prisma: PrismaService,
     public readonly logger: LoggerService,
+    @Inject(ByokService) private readonly byok?: ByokService,
   ) {
     super(prisma, 'model', logger);
   }
@@ -397,6 +404,7 @@ export class ModelsService extends BaseService<
         key,
         organizationId,
         input,
+        this.byok,
       );
       if (routed) return routed;
     }
@@ -432,7 +440,7 @@ export class ModelsService extends BaseService<
   }
 
   override async create(
-    createDto: CreateModelDto,
+    createDto: RegistryCreateInput,
     populate: Parameters<BaseService<ModelDocument>['create']>[1] = [],
   ): Promise<ModelDocument> {
     void populate;
@@ -474,7 +482,7 @@ export class ModelsService extends BaseService<
     // An operator edit to a platform model outlives the next catalog sync.
     if (existing && existing.organizationId === null) {
       data.operatorOverriddenFields = mergeOperatorOverriddenFields(
-        existing.operatorOverriddenFields,
+        existing,
         data,
       );
     }
@@ -542,14 +550,11 @@ export class ModelsService extends BaseService<
   }
 
   /**
-   * Prisma treats an *absent* `organizationId` key as "every value", so a bulk
-   * filter that simply omits it widens the write across every tenant plus the
-   * global registry. Require the key to be **present**, not truthy:
-   * `organizationId: null` is the global model registry this service is built to
-   * maintain (see `touchDiscoveredModels`), so a truthiness check would reject
-   * legitimate registry writes. Presence alone is not enough either:
-   * `normalizeWhere` drops `undefined`, so `{ organizationId: undefined }`
-   * passes an `in` check and still widens the write.
+   * Bulk writes require an explicit organization. The platform registry uses
+   * `organizationId: null` (see `touchDiscoveredModels`), so checking truthiness
+   * would reject legitimate registry writes. An absent key widens the write to
+   * every tenant. Reject `undefined` too because `normalizeWhere` drops it even
+   * when the key is present.
    */
   override async patchAll(
     filter: Parameters<BaseService<ModelDocument>['patchAll']>[0],
@@ -807,29 +812,29 @@ export class ModelsService extends BaseService<
                 pendingContract.openapi,
               )
             : pendingContract.inputSchema) as Prisma.InputJsonValue);
-      if (!crunContract)
-        // The prompt-bar controls the provider schema implies, for every
-        // column the row and the operator's edit leave empty.
+      if (!crunContract) {
+        const pricing = parseContractReviewedPricing(existing, pendingContract);
+        // Keep the actual observation date when a pending rate is approved.
+        if (pricing && existing.provider === ModelProvider.REPLICATE)
+          patch.providerPricingSyncedAt = pendingContract.lastSeenAt;
+        // The schema fills only controls the row and the operator leave unset.
         Object.assign(
           patch,
           deriveUnsetCapabilityColumns(
             { ...existing, ...updateDto },
             pendingContract.inputSchema,
             isRecord(pendingContract.openapi) ? pendingContract.openapi : {},
-            pricedResolutionValues(
-              parseContractReviewedPricing(existing, pendingContract)?.rates,
-            ),
+            pricedResolutionValues(pricing?.rates),
           ),
         );
+      }
       patch.providerSchemaFamily = pendingContract.schemaFamily as string;
       patch.providerSyncStatus = 'fresh';
       patch.pricingType = pendingContract.pricingType as string;
       patch.reviewedProviderContractVersion = pendingContract.version;
     }
 
-    if (!existing.lastSyncedAt) {
-      patch.lastSyncedAt = now;
-    }
+    if (!existing.lastSyncedAt) patch.lastSyncedAt = now;
 
     if (!pendingContract) {
       return this.patch(modelId, patch);
@@ -840,7 +845,7 @@ export class ModelsService extends BaseService<
       getModelProviderConfig(existing),
     );
     data.operatorOverriddenFields = mergeOperatorOverriddenFields(
-      existing.operatorOverriddenFields,
+      existing,
       updateDto as Record<string, unknown>,
     );
     const updated = await this.prisma.$transaction(async (transaction) => {
@@ -899,6 +904,13 @@ export class ModelsService extends BaseService<
     }
 
     const config = this.getTrainingConfig(training);
+    // Replicate runs a trained model by its version, not the trainer or an id.
+    const version =
+      this.readString(config.trainedModelVersion) ??
+      this.readString(config.model);
+    if (!isTrainedModelVersion(version)) {
+      throw new Error(`Training ${trainingId} has no runnable version`);
+    }
     const trainingLabel = this.readString(training.label) ?? trainingId;
     const organizationSlug = await this.resolveOrganizationSlug(organizationId);
     const trainingSlug = this.slugify(trainingLabel) || trainingId;
@@ -906,38 +918,25 @@ export class ModelsService extends BaseService<
     const parentModel = parentModelKey
       ? await this.findOne({ key: parentModelKey })
       : null;
-    const parentFeatures = this.readStringArray(parentModel?.supportsFeatures);
-    const supportsFeatures = Array.from(
-      new Set([...parentFeatures, 'lora-weights', 'trigger-word']),
-    );
-    const trainedModelVersion =
-      this.readString(config.trainedModelVersion) ??
-      this.readString(config.model) ??
-      this.readString(training.model) ??
-      this.readString(training.externalId);
-    const triggerWord =
-      this.readString(config.trigger) ?? this.readString(training.trigger);
 
-    return this.create({
-      category:
-        this.readModelCategory(parentModel?.category) ??
-        this.readModelCategory(config.category) ??
-        ModelCategory.IMAGE,
-      cost: typeof parentModel?.cost === 'number' ? parentModel.cost : 1,
-      externalId: trainedModelVersion,
-      isActive: true,
-      isDefault: false,
-      isPublic: false,
-      key: `genfeedai/${organizationSlug}/${trainingSlug}`,
-      label: trainingLabel,
-      organizationId,
-      parentModelId: parentModel?.id,
-      provider: ModelProvider.GENFEED_AI,
-      supportsFeatures,
-      trainingId,
-      trigger: triggerWord,
-      triggerWord,
-    });
+    return this.create(
+      buildTrainedModelCreateInput({
+        category:
+          this.readModelCategory(parentModel?.category) ??
+          this.readModelCategory(config.category) ??
+          ModelCategory.IMAGE,
+        label: trainingLabel,
+        organizationId,
+        organizationSlug,
+        parentFeatures: this.readStringArray(parentModel?.supportsFeatures),
+        parentModelId: parentModel?.id,
+        trainingId,
+        trainingSlug,
+        triggerWord:
+          this.readString(config.trigger) ?? this.readString(training.trigger),
+        version,
+      }),
+    );
   }
 
   /**

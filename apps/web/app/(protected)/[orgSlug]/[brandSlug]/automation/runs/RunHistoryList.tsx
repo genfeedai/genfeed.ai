@@ -37,7 +37,7 @@ export default function RunHistoryList({
   sortDirection,
   sortKey,
 }: RunHistoryListProps) {
-  const translate = useTranslations('common.automation.workflowExecutions');
+  const translate = useTranslations('pages.automation.workflowExecutions');
   const translateCommon = useTranslations('common');
   const { href } = useOrgUrl();
   const getRunLabel = useCallback(
@@ -125,6 +125,7 @@ export default function RunHistoryList({
         rowSidebar={{
           getId: (execution) => execution.id,
           getTitle: getRunLabel,
+          hasOwnTitle: true,
           kind: 'run',
           render: (execution) => (
             <RunInspector label={getRunLabel(execution)} runId={execution.id} />

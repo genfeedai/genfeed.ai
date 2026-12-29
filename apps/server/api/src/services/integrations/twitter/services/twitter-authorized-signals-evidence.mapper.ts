@@ -59,6 +59,7 @@ const PROFILE_FIELDS = {
   profileImageUrl: USERS_READ_SCOPE,
   url: USERS_READ_SCOPE,
   username: USERS_READ_SCOPE,
+  subscriptionType: USERS_READ_SCOPE,
   verifiedType: USERS_READ_SCOPE,
 } as const;
 
@@ -299,6 +300,7 @@ export function buildProfileEvidence(
     location: readRawString(result.value.location),
     name: readRawString(result.value.name),
     profileImageUrl: readHttpUrl(result.value.profile_image_url),
+    subscriptionType: readRawString(result.value.subscription_type),
     url: readHttpUrl(result.value.url),
     username: readRawString(result.value.username),
     verifiedType: readRawString(result.value.verified_type),

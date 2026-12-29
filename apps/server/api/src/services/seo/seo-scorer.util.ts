@@ -1,4 +1,4 @@
-import * as cheerio from 'cheerio';
+import { loadMarkup } from '@api/shared/utils/load-markup/load-markup.util';
 
 import {
   SEO_DIMENSION_MAX,
@@ -125,7 +125,7 @@ interface ParsedSeoHtml {
 
 /** Parse HTML body into the structured signals the scorer needs. */
 export function parseSeoHtml(html?: string | null): ParsedSeoHtml {
-  const $ = cheerio.load(html ?? '');
+  const $ = loadMarkup(html ?? '');
 
   const headings: Array<{ level: number; text: string }> = [];
   $('h1, h2, h3, h4, h5, h6').each((_i, el) => {

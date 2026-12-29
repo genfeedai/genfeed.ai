@@ -27,11 +27,11 @@ export interface CreditsConfig {
   modelKey?: string;
   description: string;
   /**
-   * The request body's `model` names the content's target model (for example
-   * the generation model a prompt is written for), not what this route bills.
-   * Pricing then comes from `amount` / `modelKey` alone.
+   * A declared `amount` or `modelKey` is the price, whatever model the request
+   * body names. Set this only when the route runs the requested model and
+   * `modelKey` is just its default.
    */
-  isBodyModelIgnored?: boolean;
+  isBodyModelPriced?: boolean;
   /** Boolean request-body attribute that makes this route non-billable. */
   skipWhenBodyAttribute?: string;
   source?: ActivitySource;

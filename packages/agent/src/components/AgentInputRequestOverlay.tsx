@@ -1,4 +1,5 @@
 import type { AgentInputRequestOverlayProps } from '@genfeedai/agent/components/agent-input-request-overlay.types';
+import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import {
   buildPendingInputSubmission,
   derivePendingInputProgress,
@@ -89,10 +90,15 @@ export function AgentInputRequestOverlay({
 
   const answers = isControlled ? controlledAnswers : localAnswers;
   const questionIndex = controlledQuestionIndex ?? localQuestionIndex;
+  // Sending an answer unmounts its question, so a refusal is read from the
+  // store: the local error belongs to the instance that is gone.
+  const isRefused = useAgentChatStore(
+    (state) => state.refusedInputRequestId === request.inputRequestId,
+  );
   const submissionError =
-    controlledSubmissionError !== undefined
-      ? controlledSubmissionError
-      : localSubmissionError;
+    controlledSubmissionError ??
+    localSubmissionError ??
+    (isRefused ? translate('failed') : null);
 
   const progress = useMemo(
     () => derivePendingInputProgress(questions, answers, questionIndex),
@@ -464,110 +470,106 @@ export function AgentInputRequestOverlay({
       <div
         ref={attachShortcutListener}
         data-testid="agent-input-request-drawer"
-        className="relative z-0 mx-auto -mb-3 w-[calc(100%-1rem)]"
       >
-        {/* Layered 1-step surface contrast: bg-card sits visibly tucked behind the bg-accent prompt bar. */}
-        <div className="overflow-hidden rounded-t-2xl border border-b-0 border-border bg-card pb-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2 px-4 pt-2 pb-1">
-            <button
-              type="button"
-              aria-expanded={!isCollapsed}
-              data-testid="agent-input-request-toggle"
+        <div className="flex items-center justify-between gap-2 px-3 pt-2 pb-1">
+          <button
+            type="button"
+            aria-expanded={!isCollapsed}
+            data-testid="agent-input-request-toggle"
+            onClick={() =>
+              setCollapsedQuestionId((current) =>
+                current === activeQuestion.id ? null : activeQuestion.id,
+              )
+            }
+            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-0.5 text-left transition-colors hover:text-foreground"
+          >
+            <span
+              role="heading"
+              aria-level={3}
+              className={cn(
+                'min-w-0 text-xs font-medium text-muted-foreground',
+                isCollapsed ? 'max-w-[45%] truncate' : 'break-words',
+              )}
+            >
+              {headerLabel}
+            </span>
+            {isCollapsed ? (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="shrink-0 text-muted-foreground/50"
+                >
+                  {/* ui-guard-allow:meta-line-separator -- the dot sits between two flex cells that truncate on their own */}
+                  ·
+                </span>
+                <span className="min-w-0 flex-1 truncate text-xs text-foreground/80">
+                  {activeQuestion.prompt}
+                </span>
+              </>
+            ) : null}
+          </button>
+
+          <div className="flex shrink-0 items-center gap-0.5">
+            {isMultiQuestion ? (
+              <span
+                data-testid="agent-input-request-counter"
+                className="px-1 text-xs font-medium tabular-nums text-muted-foreground"
+              >
+                {progress.activeIndex + 1}/{progress.totalQuestions}
+              </span>
+            ) : null}
+
+            <Button
+              ariaLabel={
+                isCollapsed ? translate('expand') : translate('collapse')
+              }
+              icon={
+                <ChevronDown
+                  aria-hidden="true"
+                  className={cn(
+                    'size-3.5 transition-transform duration-150',
+                    isCollapsed && 'rotate-180',
+                  )}
+                />
+              }
               onClick={() =>
                 setCollapsedQuestionId((current) =>
                   current === activeQuestion.id ? null : activeQuestion.id,
                 )
               }
-              className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-0.5 text-left transition-colors hover:text-foreground"
-            >
-              <span
-                role="heading"
-                aria-level={3}
-                className={cn(
-                  'min-w-0 text-xs font-medium text-muted-foreground',
-                  isCollapsed ? 'max-w-[45%] truncate' : 'break-words',
-                )}
-              >
-                {headerLabel}
-              </span>
-              {isCollapsed ? (
-                <>
-                  <span
-                    aria-hidden="true"
-                    className="shrink-0 text-muted-foreground/50"
-                  >
-                    {/* ui-guard-allow:meta-line-separator -- the dot sits between two flex cells that truncate on their own */}
-                    ·
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-xs text-foreground/80">
-                    {activeQuestion.prompt}
-                  </span>
-                </>
-              ) : null}
-            </button>
+              size={ButtonSize.MICRO}
+              tooltip={
+                isCollapsed ? translate('expand') : translate('collapse')
+              }
+              variant={ButtonVariant.GHOST}
+              withWrapper={false}
+            />
 
-            <div className="flex shrink-0 items-center gap-0.5">
-              {isMultiQuestion ? (
-                <span
-                  data-testid="agent-input-request-counter"
-                  className="px-1 text-xs font-medium tabular-nums text-muted-foreground"
-                >
-                  {progress.activeIndex + 1}/{progress.totalQuestions}
-                </span>
-              ) : null}
-
+            {request.dismissible && onDismiss ? (
               <Button
-                ariaLabel={
-                  isCollapsed ? translate('expand') : translate('collapse')
-                }
-                icon={
-                  <ChevronDown
-                    aria-hidden="true"
-                    className={cn(
-                      'size-3.5 transition-transform duration-150',
-                      isCollapsed && 'rotate-180',
-                    )}
-                  />
-                }
-                onClick={() =>
-                  setCollapsedQuestionId((current) =>
-                    current === activeQuestion.id ? null : activeQuestion.id,
-                  )
-                }
+                ariaLabel={translate('dismiss')}
+                icon={<X aria-hidden="true" className="size-3.5" />}
+                isDisabled={isSubmitting}
+                onClick={() => onDismiss(request.inputRequestId)}
                 size={ButtonSize.MICRO}
-                tooltip={
-                  isCollapsed ? translate('expand') : translate('collapse')
-                }
+                tooltip={translate('dismiss')}
                 variant={ButtonVariant.GHOST}
                 withWrapper={false}
               />
-
-              {request.dismissible && onDismiss ? (
-                <Button
-                  ariaLabel={translate('dismiss')}
-                  icon={<X aria-hidden="true" className="size-3.5" />}
-                  isDisabled={isSubmitting}
-                  onClick={() => onDismiss(request.inputRequestId)}
-                  size={ButtonSize.MICRO}
-                  tooltip={translate('dismiss')}
-                  variant={ButtonVariant.GHOST}
-                  withWrapper={false}
-                />
-              ) : null}
-            </div>
+            ) : null}
           </div>
-
-          {!isCollapsed ? (
-            <div className="max-h-[min(40dvh,22rem)] overflow-y-auto overscroll-contain px-4 pb-1">
-              <p className="pt-0.5 pb-2 text-sm leading-5 text-foreground/90">
-                {activeQuestion.prompt}
-              </p>
-              {activeQuestion.options.length > 0 ? optionRows : null}
-              {errorBlock}
-              {inlineFooter}
-            </div>
-          ) : null}
         </div>
+
+        {!isCollapsed ? (
+          <div className="max-h-[min(40dvh,22rem)] overflow-y-auto overscroll-contain px-3 pb-1">
+            <p className="pt-0.5 pb-2 text-sm leading-5 text-foreground/90">
+              {activeQuestion.prompt}
+            </p>
+            {activeQuestion.options.length > 0 ? optionRows : null}
+            {errorBlock}
+            {inlineFooter}
+          </div>
+        ) : null}
       </div>
     );
   }

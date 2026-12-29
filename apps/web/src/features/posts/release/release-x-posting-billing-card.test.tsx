@@ -21,11 +21,11 @@ describe('ReleaseXPostingBillingCard', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Buy credits' })).toHaveAttribute(
       'href',
-      '/acme/~/settings/credits',
+      expect.stringContaining('settings=organization%2Fcredits'),
     );
     expect(screen.getByRole('link', { name: 'See plans' })).toHaveAttribute(
       'href',
-      '/acme/~/settings/subscription',
+      expect.stringContaining('settings=organization%2Fsubscription'),
     );
   });
 });

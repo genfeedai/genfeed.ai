@@ -1,0 +1,1493 @@
+{
+  "key": "ugc-hook-test",
+  "label": "UGC Hook Test",
+  "category": "generation",
+  "icon": "video",
+  "version": 1,
+  "changeSummary": "Test up to five openings on one finished ad.",
+  "description": "Test new openings on an ad you already have. Give a finished vertical ad and it writes five hooks, each a different pattern, then stops once for you to edit the hooks and check the start frame. It films each hook with the same person, place and product, and joins it to the rest of your ad, which stays exactly as it was. Only the hook changes, so the results tell you which opening works. Set variations to make fewer than five. The new openings get captions. Voices are matched by description only, so listen across the cut before publishing, and label the post as AI-generated where the platform asks.",
+  "inputVariables": [
+    {
+      "key": "video",
+      "label": "Finished ad",
+      "type": "video",
+      "required": true,
+      "description": "The vertical ad to test, up to 60 seconds. It opens with the hook, one person talking to the camera. Use a video you own."
+    },
+    {
+      "key": "hookSeconds",
+      "label": "Hook length in seconds",
+      "type": "number",
+      "required": false,
+      "description": "Where the current hook ends. Everything after it stays exactly as it is. A UGC Video Demo has a hook of 5 seconds.",
+      "defaultValue": 5
+    },
+    {
+      "key": "currentHook",
+      "label": "Current hook",
+      "type": "text",
+      "required": false,
+      "description": "What the person says in the opening now, so the new hooks differ from it.",
+      "defaultValue": "not given"
+    },
+    {
+      "key": "product",
+      "label": "Product",
+      "type": "text",
+      "required": true,
+      "description": "The product and the one thing it does, in one sentence."
+    },
+    {
+      "key": "angle",
+      "label": "Angle and audience",
+      "type": "text",
+      "required": true,
+      "description": "One specific person and the problem in their own words, copied from real reviews or comments."
+    },
+    {
+      "key": "productImage",
+      "label": "Product photo",
+      "type": "image",
+      "required": false,
+      "description": "A clear photo of the real product with a readable label, so the label stays right in the new openings."
+    },
+    {
+      "key": "voiceDirection",
+      "label": "Voice direction",
+      "type": "text",
+      "required": false,
+      "description": "How the person speaks. Describe the voice in the ad, so the new hook sounds like the rest.",
+      "defaultValue": "light accent, moderate pace, warm tone, pauses slightly before important words, sentences trail off naturally"
+    },
+    {
+      "key": "avoid",
+      "label": "Claims to avoid",
+      "type": "text",
+      "required": false,
+      "description": "Claims you cannot substantiate and words your audience dislikes.",
+      "defaultValue": "health or income promises, before and after results, personal experience stories"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "input-video",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Finished ad",
+        "config": {
+          "inputName": "video",
+          "inputType": "video",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-hookSeconds",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 220
+      },
+      "data": {
+        "label": "Hook length in seconds",
+        "config": {
+          "inputName": "hookSeconds",
+          "inputType": "number",
+          "required": false,
+          "defaultValue": 5
+        }
+      }
+    },
+    {
+      "id": "input-currentHook",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 440
+      },
+      "data": {
+        "label": "Current hook",
+        "config": {
+          "inputName": "currentHook",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "not given"
+        }
+      }
+    },
+    {
+      "id": "input-product",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 660
+      },
+      "data": {
+        "label": "Product",
+        "config": {
+          "inputName": "product",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-angle",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 880
+      },
+      "data": {
+        "label": "Angle and audience",
+        "config": {
+          "inputName": "angle",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-productImage",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 1100
+      },
+      "data": {
+        "label": "Product photo",
+        "config": {
+          "inputName": "productImage",
+          "inputType": "image",
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "input-voiceDirection",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 1320
+      },
+      "data": {
+        "label": "Voice direction",
+        "config": {
+          "inputName": "voiceDirection",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "light accent, moderate pace, warm tone, pauses slightly before important words, sentences trail off naturally"
+        }
+      }
+    },
+    {
+      "id": "input-avoid",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 1540
+      },
+      "data": {
+        "label": "Claims to avoid",
+        "config": {
+          "inputName": "avoid",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "health or income promises, before and after results, personal experience stories"
+        }
+      }
+    },
+    {
+      "id": "prompt-hooks",
+      "type": "genfeedAction",
+      "position": {
+        "x": 320,
+        "y": 0
+      },
+      "data": {
+        "label": "Hooks Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Write five new opening lines for a short vertical ad. Only the opening changes. The rest of the ad stays as it is, so every line must lead into the same product demo.\n\nProduct: {{product}}\nAngle and audience: {{angle}}\nCurrent opening line: {{currentHook}}\nClaims to avoid: {{claimsToAvoid}}\n\nReply with exactly five lines and nothing else, starting with HOOK 1:, HOOK 2:, HOOK 3:, HOOK 4:, HOOK 5:. Put only the spoken words after the label, without quotes.\n\nEach line uses a different pattern, in this order: call out the exact person, name a common mistake, explain how it works, compare with what they do now, give a specific number that the product description supports. If it supports no number, ask a question instead.\n\nEach line has 10 to 14 words, is written for the mouth with contractions, names or clearly implies the problem, and leaves a question open. None repeats the current opening line. Never write a first-person experience line such as 'I tried it for a month'. Check every claim against the product description and drop any it does not back. No promises about views, followers or reach.",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "llm-hooks",
+      "type": "genfeedAction",
+      "position": {
+        "x": 640,
+        "y": 0
+      },
+      "data": {
+        "label": "Five Hooks",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 600,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0.8
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "opening-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 320,
+        "y": 440
+      },
+      "data": {
+        "label": "Opening Frame Of The Ad",
+        "config": {
+          "actionId": "videoFrameExtract",
+          "parameters": {
+            "selectionMode": "timestamp",
+            "timestampSeconds": 0
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "still",
+      "type": "genfeedAction",
+      "position": {
+        "x": 640,
+        "y": 440
+      },
+      "data": {
+        "label": "Clean Start Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "prompt": "Edit image 1, the opening frame of a phone video. Remove any captions, stickers, logos or interface elements that sit on top of it. If there is an image 2, it shows the real product: when the product is visible in image 1, give it the exact shape, size, colors and label text from image 2. Change nothing else: keep the person, face, hair, clothes, pose, hands, place, light, framing and camera distance exactly as in image 1. A candid phone photo with natural skin texture and everyday light.",
+            "width": 1080,
+            "height": 1920,
+            "quality": "high",
+            "negativePrompt": "retouched or smoothed skin, beauty filter, studio lighting, 3d render, extra fingers, warped label or logo, captions, generated text on screen, watermark"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "review-hooks",
+      "type": "reviewGate",
+      "position": {
+        "x": 960,
+        "y": 220
+      },
+      "data": {
+        "label": "Approve Hooks And Start Frame Before Any Clip",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        }
+      }
+    },
+    {
+      "id": "body",
+      "type": "genfeedAction",
+      "position": {
+        "x": 960,
+        "y": 880
+      },
+      "data": {
+        "label": "The Ad Without Its Hook",
+        "config": {
+          "actionId": "process-trim",
+          "parameters": {}
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-1-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1280,
+        "y": 0
+      },
+      "data": {
+        "label": "Hook 1 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below are five numbered opening lines. Return only the spoken words of HOOK 1, exactly as written, without its label, without quotes and without any change.\n\n{{hookList}}",
+            "variables": {}
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-1-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1600,
+        "y": 0
+      },
+      "data": {
+        "label": "Hook 1 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 120,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-1-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1920,
+        "y": 0
+      },
+      "data": {
+        "label": "Hook 1 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 5-second vertical phone video that starts from the supplied first frame. Handheld front camera with a slight natural wobble, no zoom, no pan, no cuts.\n\nThe person in the frame looks into the lens and says exactly this, once, nothing added: \"{{hook}}\"\n\nVoice: {{voiceDirection}}. They start speaking at once, make one small natural gesture, and end on half a second of stillness with the mouth closed. Keep the face, hair, clothes, the product, its label and the background identical to the first frame. Avoid jitter. No background music, only the voice and quiet room sound. No captions, titles, logos or other words on screen.",
+            "variables": {}
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-1-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2240,
+        "y": 0
+      },
+      "data": {
+        "label": "Hook 1 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4-flash",
+            "aspectRatio": "9:16",
+            "duration": 5,
+            "generate_audio": true,
+            "negativePrompt": "ring light, studio lighting, retouched or smoothed skin, beauty filter, model pose, stock-photo look, cinematic color grade, ultra-sharp polish, 3d render, extra fingers, warped label or logo, generated text on screen, watermark"
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-1-captions",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 0
+      },
+      "data": {
+        "label": "Hook 1 Captions",
+        "config": {
+          "actionId": "effect-captions",
+          "parameters": {
+            "fontSize": 56,
+            "position": "bottom",
+            "style": "dynamic"
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-1-join",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2880,
+        "y": 0
+      },
+      "data": {
+        "label": "Hook 1 Join The Ad",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "outputQuality": "full",
+            "audioCodec": "aac",
+            "isEndCardEnabled": false
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-1-output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3200,
+        "y": 0
+      },
+      "data": {
+        "label": "Hook 1",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "hook1"
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-2-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1280,
+        "y": 440
+      },
+      "data": {
+        "label": "Hook 2 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below are five numbered opening lines. Return only the spoken words of HOOK 2, exactly as written, without its label, without quotes and without any change.\n\n{{hookList}}",
+            "variables": {}
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-2-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1600,
+        "y": 440
+      },
+      "data": {
+        "label": "Hook 2 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 120,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-2-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1920,
+        "y": 440
+      },
+      "data": {
+        "label": "Hook 2 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 5-second vertical phone video that starts from the supplied first frame. Handheld front camera with a slight natural wobble, no zoom, no pan, no cuts.\n\nThe person in the frame looks into the lens and says exactly this, once, nothing added: \"{{hook}}\"\n\nVoice: {{voiceDirection}}. They start speaking at once, make one small natural gesture, and end on half a second of stillness with the mouth closed. Keep the face, hair, clothes, the product, its label and the background identical to the first frame. Avoid jitter. No background music, only the voice and quiet room sound. No captions, titles, logos or other words on screen.",
+            "variables": {}
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-2-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2240,
+        "y": 440
+      },
+      "data": {
+        "label": "Hook 2 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4-flash",
+            "aspectRatio": "9:16",
+            "duration": 5,
+            "generate_audio": true,
+            "negativePrompt": "ring light, studio lighting, retouched or smoothed skin, beauty filter, model pose, stock-photo look, cinematic color grade, ultra-sharp polish, 3d render, extra fingers, warped label or logo, generated text on screen, watermark"
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-2-captions",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 440
+      },
+      "data": {
+        "label": "Hook 2 Captions",
+        "config": {
+          "actionId": "effect-captions",
+          "parameters": {
+            "fontSize": 56,
+            "position": "bottom",
+            "style": "dynamic"
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-2-join",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2880,
+        "y": 440
+      },
+      "data": {
+        "label": "Hook 2 Join The Ad",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "outputQuality": "full",
+            "audioCodec": "aac",
+            "isEndCardEnabled": false
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-2-output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3200,
+        "y": 440
+      },
+      "data": {
+        "label": "Hook 2",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "hook2"
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-3-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1280,
+        "y": 880
+      },
+      "data": {
+        "label": "Hook 3 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below are five numbered opening lines. Return only the spoken words of HOOK 3, exactly as written, without its label, without quotes and without any change.\n\n{{hookList}}",
+            "variables": {}
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-3-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1600,
+        "y": 880
+      },
+      "data": {
+        "label": "Hook 3 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 120,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-3-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1920,
+        "y": 880
+      },
+      "data": {
+        "label": "Hook 3 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 5-second vertical phone video that starts from the supplied first frame. Handheld front camera with a slight natural wobble, no zoom, no pan, no cuts.\n\nThe person in the frame looks into the lens and says exactly this, once, nothing added: \"{{hook}}\"\n\nVoice: {{voiceDirection}}. They start speaking at once, make one small natural gesture, and end on half a second of stillness with the mouth closed. Keep the face, hair, clothes, the product, its label and the background identical to the first frame. Avoid jitter. No background music, only the voice and quiet room sound. No captions, titles, logos or other words on screen.",
+            "variables": {}
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-3-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2240,
+        "y": 880
+      },
+      "data": {
+        "label": "Hook 3 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4-flash",
+            "aspectRatio": "9:16",
+            "duration": 5,
+            "generate_audio": true,
+            "negativePrompt": "ring light, studio lighting, retouched or smoothed skin, beauty filter, model pose, stock-photo look, cinematic color grade, ultra-sharp polish, 3d render, extra fingers, warped label or logo, generated text on screen, watermark"
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-3-captions",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 880
+      },
+      "data": {
+        "label": "Hook 3 Captions",
+        "config": {
+          "actionId": "effect-captions",
+          "parameters": {
+            "fontSize": 56,
+            "position": "bottom",
+            "style": "dynamic"
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-3-join",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2880,
+        "y": 880
+      },
+      "data": {
+        "label": "Hook 3 Join The Ad",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "outputQuality": "full",
+            "audioCodec": "aac",
+            "isEndCardEnabled": false
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-3-output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3200,
+        "y": 880
+      },
+      "data": {
+        "label": "Hook 3",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "hook3"
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-4-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1280,
+        "y": 1320
+      },
+      "data": {
+        "label": "Hook 4 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below are five numbered opening lines. Return only the spoken words of HOOK 4, exactly as written, without its label, without quotes and without any change.\n\n{{hookList}}",
+            "variables": {}
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-4-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1600,
+        "y": 1320
+      },
+      "data": {
+        "label": "Hook 4 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 120,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-4-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1920,
+        "y": 1320
+      },
+      "data": {
+        "label": "Hook 4 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 5-second vertical phone video that starts from the supplied first frame. Handheld front camera with a slight natural wobble, no zoom, no pan, no cuts.\n\nThe person in the frame looks into the lens and says exactly this, once, nothing added: \"{{hook}}\"\n\nVoice: {{voiceDirection}}. They start speaking at once, make one small natural gesture, and end on half a second of stillness with the mouth closed. Keep the face, hair, clothes, the product, its label and the background identical to the first frame. Avoid jitter. No background music, only the voice and quiet room sound. No captions, titles, logos or other words on screen.",
+            "variables": {}
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-4-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2240,
+        "y": 1320
+      },
+      "data": {
+        "label": "Hook 4 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4-flash",
+            "aspectRatio": "9:16",
+            "duration": 5,
+            "generate_audio": true,
+            "negativePrompt": "ring light, studio lighting, retouched or smoothed skin, beauty filter, model pose, stock-photo look, cinematic color grade, ultra-sharp polish, 3d render, extra fingers, warped label or logo, generated text on screen, watermark"
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-4-captions",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 1320
+      },
+      "data": {
+        "label": "Hook 4 Captions",
+        "config": {
+          "actionId": "effect-captions",
+          "parameters": {
+            "fontSize": 56,
+            "position": "bottom",
+            "style": "dynamic"
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-4-join",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2880,
+        "y": 1320
+      },
+      "data": {
+        "label": "Hook 4 Join The Ad",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "outputQuality": "full",
+            "audioCodec": "aac",
+            "isEndCardEnabled": false
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-4-output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3200,
+        "y": 1320
+      },
+      "data": {
+        "label": "Hook 4",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "hook4"
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-5-extract",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1280,
+        "y": 1760
+      },
+      "data": {
+        "label": "Hook 5 Extract",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below are five numbered opening lines. Return only the spoken words of HOOK 5, exactly as written, without its label, without quotes and without any change.\n\n{{hookList}}",
+            "variables": {}
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-5-text",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1600,
+        "y": 1760
+      },
+      "data": {
+        "label": "Hook 5 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 120,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-5-clip-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1920,
+        "y": 1760
+      },
+      "data": {
+        "label": "Hook 5 Clip Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 5-second vertical phone video that starts from the supplied first frame. Handheld front camera with a slight natural wobble, no zoom, no pan, no cuts.\n\nThe person in the frame looks into the lens and says exactly this, once, nothing added: \"{{hook}}\"\n\nVoice: {{voiceDirection}}. They start speaking at once, make one small natural gesture, and end on half a second of stillness with the mouth closed. Keep the face, hair, clothes, the product, its label and the background identical to the first frame. Avoid jitter. No background music, only the voice and quiet room sound. No captions, titles, logos or other words on screen.",
+            "variables": {}
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-5-clip",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2240,
+        "y": 1760
+      },
+      "data": {
+        "label": "Hook 5 Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4-flash",
+            "aspectRatio": "9:16",
+            "duration": 5,
+            "generate_audio": true,
+            "negativePrompt": "ring light, studio lighting, retouched or smoothed skin, beauty filter, model pose, stock-photo look, cinematic color grade, ultra-sharp polish, 3d render, extra fingers, warped label or logo, generated text on screen, watermark"
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-5-captions",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 1760
+      },
+      "data": {
+        "label": "Hook 5 Captions",
+        "config": {
+          "actionId": "effect-captions",
+          "parameters": {
+            "fontSize": 56,
+            "position": "bottom",
+            "style": "dynamic"
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-5-join",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2880,
+        "y": 1760
+      },
+      "data": {
+        "label": "Hook 5 Join The Ad",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "outputQuality": "full",
+            "audioCodec": "aac",
+            "isEndCardEnabled": false
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "hook-5-output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3200,
+        "y": 1760
+      },
+      "data": {
+        "label": "Hook 5",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "hook5"
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-input-product-prompt-hooks-product",
+      "source": "input-product",
+      "target": "prompt-hooks",
+      "sourceHandle": "value",
+      "targetHandle": "product"
+    },
+    {
+      "id": "e-input-angle-prompt-hooks-angle",
+      "source": "input-angle",
+      "target": "prompt-hooks",
+      "sourceHandle": "value",
+      "targetHandle": "angle"
+    },
+    {
+      "id": "e-input-currentHook-prompt-hooks-currentHook",
+      "source": "input-currentHook",
+      "target": "prompt-hooks",
+      "sourceHandle": "value",
+      "targetHandle": "currentHook"
+    },
+    {
+      "id": "e-input-avoid-prompt-hooks-claimsToAvoid",
+      "source": "input-avoid",
+      "target": "prompt-hooks",
+      "sourceHandle": "value",
+      "targetHandle": "claimsToAvoid"
+    },
+    {
+      "id": "e-prompt-hooks-llm-hooks-prompt",
+      "source": "prompt-hooks",
+      "target": "llm-hooks",
+      "sourceHandle": "prompt",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-input-video-opening-frame-video",
+      "source": "input-video",
+      "target": "opening-frame",
+      "sourceHandle": "value",
+      "targetHandle": "video"
+    },
+    {
+      "id": "e-opening-frame-still-references",
+      "source": "opening-frame",
+      "target": "still",
+      "sourceHandle": "image",
+      "targetHandle": "references"
+    },
+    {
+      "id": "e-input-productImage-still-references",
+      "source": "input-productImage",
+      "target": "still",
+      "sourceHandle": "value",
+      "targetHandle": "references"
+    },
+    {
+      "id": "e-still-review-hooks-media",
+      "source": "still",
+      "target": "review-hooks",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "media"
+    },
+    {
+      "id": "e-llm-hooks-review-hooks-caption",
+      "source": "llm-hooks",
+      "target": "review-hooks",
+      "sourceHandle": "text",
+      "targetHandle": "caption"
+    },
+    {
+      "id": "e-input-video-body-video",
+      "source": "input-video",
+      "target": "body",
+      "sourceHandle": "value",
+      "targetHandle": "video"
+    },
+    {
+      "id": "e-input-hookSeconds-body-startTime",
+      "source": "input-hookSeconds",
+      "target": "body",
+      "sourceHandle": "value",
+      "targetHandle": "startTime"
+    },
+    {
+      "id": "e-review-hooks-hook-1-extract-hookList",
+      "source": "review-hooks",
+      "target": "hook-1-extract",
+      "sourceHandle": "caption",
+      "targetHandle": "hookList"
+    },
+    {
+      "id": "e-hook-1-extract-hook-1-text-prompt",
+      "source": "hook-1-extract",
+      "target": "hook-1-text",
+      "sourceHandle": "prompt",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-hook-1-text-hook-1-clip-prompt-hook",
+      "source": "hook-1-text",
+      "target": "hook-1-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "hook"
+    },
+    {
+      "id": "e-input-voiceDirection-hook-1-clip-prompt-voiceDirection",
+      "source": "input-voiceDirection",
+      "target": "hook-1-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "voiceDirection"
+    },
+    {
+      "id": "e-hook-1-clip-prompt-hook-1-clip-prompt",
+      "source": "hook-1-clip-prompt",
+      "target": "hook-1-clip",
+      "sourceHandle": "prompt",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-review-hooks-hook-1-clip-image",
+      "source": "review-hooks",
+      "target": "hook-1-clip",
+      "sourceHandle": "media",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-hook-1-clip-hook-1-captions-video",
+      "source": "hook-1-clip",
+      "target": "hook-1-captions",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "e-hook-1-captions-hook-1-join-videos",
+      "source": "hook-1-captions",
+      "target": "hook-1-join",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "e-body-hook-1-join-videos",
+      "source": "body",
+      "target": "hook-1-join",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "e-hook-1-join-hook-1-output-value",
+      "source": "hook-1-join",
+      "target": "hook-1-output",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "value"
+    },
+    {
+      "id": "e-review-hooks-hook-2-extract-hookList",
+      "source": "review-hooks",
+      "target": "hook-2-extract",
+      "sourceHandle": "caption",
+      "targetHandle": "hookList"
+    },
+    {
+      "id": "e-hook-2-extract-hook-2-text-prompt",
+      "source": "hook-2-extract",
+      "target": "hook-2-text",
+      "sourceHandle": "prompt",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-hook-2-text-hook-2-clip-prompt-hook",
+      "source": "hook-2-text",
+      "target": "hook-2-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "hook"
+    },
+    {
+      "id": "e-input-voiceDirection-hook-2-clip-prompt-voiceDirection",
+      "source": "input-voiceDirection",
+      "target": "hook-2-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "voiceDirection"
+    },
+    {
+      "id": "e-hook-2-clip-prompt-hook-2-clip-prompt",
+      "source": "hook-2-clip-prompt",
+      "target": "hook-2-clip",
+      "sourceHandle": "prompt",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-review-hooks-hook-2-clip-image",
+      "source": "review-hooks",
+      "target": "hook-2-clip",
+      "sourceHandle": "media",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-hook-2-clip-hook-2-captions-video",
+      "source": "hook-2-clip",
+      "target": "hook-2-captions",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "e-hook-2-captions-hook-2-join-videos",
+      "source": "hook-2-captions",
+      "target": "hook-2-join",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "e-body-hook-2-join-videos",
+      "source": "body",
+      "target": "hook-2-join",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "e-hook-2-join-hook-2-output-value",
+      "source": "hook-2-join",
+      "target": "hook-2-output",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "value"
+    },
+    {
+      "id": "e-review-hooks-hook-3-extract-hookList",
+      "source": "review-hooks",
+      "target": "hook-3-extract",
+      "sourceHandle": "caption",
+      "targetHandle": "hookList"
+    },
+    {
+      "id": "e-hook-3-extract-hook-3-text-prompt",
+      "source": "hook-3-extract",
+      "target": "hook-3-text",
+      "sourceHandle": "prompt",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-hook-3-text-hook-3-clip-prompt-hook",
+      "source": "hook-3-text",
+      "target": "hook-3-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "hook"
+    },
+    {
+      "id": "e-input-voiceDirection-hook-3-clip-prompt-voiceDirection",
+      "source": "input-voiceDirection",
+      "target": "hook-3-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "voiceDirection"
+    },
+    {
+      "id": "e-hook-3-clip-prompt-hook-3-clip-prompt",
+      "source": "hook-3-clip-prompt",
+      "target": "hook-3-clip",
+      "sourceHandle": "prompt",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-review-hooks-hook-3-clip-image",
+      "source": "review-hooks",
+      "target": "hook-3-clip",
+      "sourceHandle": "media",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-hook-3-clip-hook-3-captions-video",
+      "source": "hook-3-clip",
+      "target": "hook-3-captions",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "e-hook-3-captions-hook-3-join-videos",
+      "source": "hook-3-captions",
+      "target": "hook-3-join",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "e-body-hook-3-join-videos",
+      "source": "body",
+      "target": "hook-3-join",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "e-hook-3-join-hook-3-output-value",
+      "source": "hook-3-join",
+      "target": "hook-3-output",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "value"
+    },
+    {
+      "id": "e-review-hooks-hook-4-extract-hookList",
+      "source": "review-hooks",
+      "target": "hook-4-extract",
+      "sourceHandle": "caption",
+      "targetHandle": "hookList"
+    },
+    {
+      "id": "e-hook-4-extract-hook-4-text-prompt",
+      "source": "hook-4-extract",
+      "target": "hook-4-text",
+      "sourceHandle": "prompt",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-hook-4-text-hook-4-clip-prompt-hook",
+      "source": "hook-4-text",
+      "target": "hook-4-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "hook"
+    },
+    {
+      "id": "e-input-voiceDirection-hook-4-clip-prompt-voiceDirection",
+      "source": "input-voiceDirection",
+      "target": "hook-4-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "voiceDirection"
+    },
+    {
+      "id": "e-hook-4-clip-prompt-hook-4-clip-prompt",
+      "source": "hook-4-clip-prompt",
+      "target": "hook-4-clip",
+      "sourceHandle": "prompt",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-review-hooks-hook-4-clip-image",
+      "source": "review-hooks",
+      "target": "hook-4-clip",
+      "sourceHandle": "media",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-hook-4-clip-hook-4-captions-video",
+      "source": "hook-4-clip",
+      "target": "hook-4-captions",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "e-hook-4-captions-hook-4-join-videos",
+      "source": "hook-4-captions",
+      "target": "hook-4-join",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "e-body-hook-4-join-videos",
+      "source": "body",
+      "target": "hook-4-join",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "e-hook-4-join-hook-4-output-value",
+      "source": "hook-4-join",
+      "target": "hook-4-output",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "value"
+    },
+    {
+      "id": "e-review-hooks-hook-5-extract-hookList",
+      "source": "review-hooks",
+      "target": "hook-5-extract",
+      "sourceHandle": "caption",
+      "targetHandle": "hookList"
+    },
+    {
+      "id": "e-hook-5-extract-hook-5-text-prompt",
+      "source": "hook-5-extract",
+      "target": "hook-5-text",
+      "sourceHandle": "prompt",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-hook-5-text-hook-5-clip-prompt-hook",
+      "source": "hook-5-text",
+      "target": "hook-5-clip-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "hook"
+    },
+    {
+      "id": "e-input-voiceDirection-hook-5-clip-prompt-voiceDirection",
+      "source": "input-voiceDirection",
+      "target": "hook-5-clip-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "voiceDirection"
+    },
+    {
+      "id": "e-hook-5-clip-prompt-hook-5-clip-prompt",
+      "source": "hook-5-clip-prompt",
+      "target": "hook-5-clip",
+      "sourceHandle": "prompt",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-review-hooks-hook-5-clip-image",
+      "source": "review-hooks",
+      "target": "hook-5-clip",
+      "sourceHandle": "media",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-hook-5-clip-hook-5-captions-video",
+      "source": "hook-5-clip",
+      "target": "hook-5-captions",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "e-hook-5-captions-hook-5-join-videos",
+      "source": "hook-5-captions",
+      "target": "hook-5-join",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "e-body-hook-5-join-videos",
+      "source": "body",
+      "target": "hook-5-join",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "e-hook-5-join-hook-5-output-value",
+      "source": "hook-5-join",
+      "target": "hook-5-output",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "value"
+    }
+  ]
+}

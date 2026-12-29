@@ -6,6 +6,12 @@ import {
 } from './workflow-preview-layout';
 
 describe('workflow preview layout', () => {
+  it('falls back to the step type for a blank editor label', () => {
+    const preview = buildWorkflowPreview({
+      nodes: [{ id: 'generated-35', type: 'Input', data: { label: '  ' } }],
+    });
+    expect(preview.nodes[0]?.label).toBe('Input');
+  });
   it('shows real branching topology without mutating stored positions', () => {
     const nodes = ['source', 'left', 'right'].map((id) => ({
       id,

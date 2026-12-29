@@ -278,20 +278,20 @@ export const PLATFORM_MEDIA_SPECS: readonly PlatformMediaSpec[] = [
     sourcedAt: '2026-09-19',
     videoCodecs: [],
   },
-  // X (Twitter) videos.
-  // https://developer.x.com/en/docs/x-api/v1/media/upload-media/uploading-media/media-best-practices
-  // MP4 with H.264 High Profile video and AAC LC audio, 512 MB ceiling,
-  // 0.5–140 s, 32×32 up to 1280×1024, 60 FPS maximum.
+  // X post video, not direct messages. No verified Premium entitlement is
+  // available on the destination credential, so use the default post limits.
   {
-    aspectRatios: [RATIO_LANDSCAPE_16_9, RATIO_SQUARE, RATIO_VERTICAL_9_16],
-    aspectRatioTolerance: 0.1,
+    aspectRatioRange: { min: 1 / 3, max: 3, label: '1:3 to 3:1' },
+    aspectRatios: [],
+    aspectRatioTolerance: 0,
     audioCodecs: ['aac'],
     containers: ['mp4'],
     defaultSeverity: 'error',
     documentationUrl:
-      'https://developer.x.com/en/docs/x-api/v1/media/upload-media/uploading-media/media-best-practices',
+      'https://docs.x.com/x-api/media/quickstart/best-practices',
+    isConversionEnabled: true,
     kind: 'video',
-    maxDurationSeconds: 140,
+    maxDurationSeconds: 20 * 60,
     maxFileSizeBytes: 512 * MEGABYTE,
     maxFrameRate: 60,
     maxHeight: 1024,
@@ -300,8 +300,8 @@ export const PLATFORM_MEDIA_SPECS: readonly PlatformMediaSpec[] = [
     minHeight: 32,
     minWidth: 32,
     platform: CredentialPlatform.TWITTER,
-    severities: { aspectRatio: 'warning', probe: 'warning' },
-    sourcedAt: '2026-09-19',
+    severities: { probe: 'warning' },
+    sourcedAt: '2026-12-27',
     videoCodecs: ['h264'],
   },
   // LinkedIn images.
@@ -365,6 +365,23 @@ export const PLATFORM_MEDIA_SPECS: readonly PlatformMediaSpec[] = [
     videoCodecs: ['h264', 'hevc'],
   },
 ];
+
+/**
+ * X recommends both 1280×720 and 720×1280. Its bounds describe the
+ * long and short edges. Other specs keep their documented axes.
+ */
+export function orientVideoSpec(
+  spec: PlatformMediaSpec,
+  probe: { width: number | null; height: number | null },
+): PlatformMediaSpec {
+  return spec.platform === CredentialPlatform.TWITTER &&
+    spec.kind === 'video' &&
+    probe.height !== null &&
+    probe.width !== null &&
+    probe.height > probe.width
+    ? { ...spec, maxWidth: spec.maxHeight, maxHeight: spec.maxWidth }
+    : spec;
+}
 
 /** Platforms with at least one seeded media spec. */
 export const MEDIA_SPEC_PLATFORMS: readonly CredentialPlatform[] = Array.from(

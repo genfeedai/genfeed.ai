@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CreateContentPerformanceDto } from '@api/collections/content-performance/dto/create-content-performance.dto';
 import { ImportCsvDto } from '@api/collections/content-performance/dto/import-csv.dto';
@@ -232,6 +233,7 @@ export class ContentPerformanceController {
       return returnNotFound(this.constructorName, id);
     }
 
+    assertPlatformAvailable(record.platform);
     return serializeSingle(req, ContentPerformanceSerializer, record);
   }
 
@@ -245,13 +247,14 @@ export class ContentPerformanceController {
   async delete(@Param('id') id: string, @CurrentUser() user: User) {
     const record = await this.contentPerformanceService.findOneSelect(
       { id: id, organizationId: user.organizationId },
-      { id: true },
+      { id: true, platform: true },
     );
 
     if (!record) {
       return returnNotFound(this.constructorName, id);
     }
 
+    assertPlatformAvailable(record.platform);
     await this.contentPerformanceService.patch(id, { isDeleted: true });
 
     return { success: true };

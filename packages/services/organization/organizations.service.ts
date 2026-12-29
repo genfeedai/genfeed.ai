@@ -21,6 +21,7 @@ import type {
   IQueryParams,
   ISubscription,
   IWebhookDeliveryStatus,
+  OrganizationOptionListedBrand,
   UpdateMemberData,
 } from '@genfeedai/contracts/interfaces';
 import type { IHttpRequestOptions } from '@genfeedai/contracts/interfaces/utils/http-request-options.interface';
@@ -72,6 +73,7 @@ type MyOrganizationSummary = {
   isOwner: boolean;
   logoUrl?: string | null;
   brand: { id: string; label: string } | null;
+  brands?: OrganizationOptionListedBrand[];
 };
 
 type MyOrganizationsReadOptions = {
@@ -429,9 +431,9 @@ export class OrganizationsService extends BaseService<Organization> {
   public getMyOrganizations(
     options?: MyOrganizationsReadOptions,
   ): Promise<MyOrganizationSummary[]> {
-    // Coalesce concurrent callers onto a single request. The protected sidebar
-    // mounts OrganizationSwitcher twice at once (desktop + CSS-hidden mobile),
-    // so a naive fetch fires GET ?mine=true ×2 on every shell mount. BaseService
+    // Coalesce concurrent callers onto a single request. Several parts
+    // of the shell ask for this list as it mounts, so a naive fetch fires GET
+    // ?mine=true once for each. BaseService
     // pools this service per auth token (getDataServiceInstance), so this
     // in-flight promise is shared across both mounts and is automatically
     // identity-scoped: a different token resolves to a different pooled

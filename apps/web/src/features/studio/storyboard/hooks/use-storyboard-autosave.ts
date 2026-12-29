@@ -2,6 +2,7 @@
 
 import type { StoryboardRun } from '@genfeedai/contracts/api-types/contracts/storyboard-run.contract';
 import type { StoryboardSourceSelector } from '@genfeedai/contracts/api-types/contracts/storyboard-source.contract';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   StoryboardAutosaveBinding,
@@ -94,9 +95,7 @@ export function useStoryboardAutosave<T>({
           if (current === session.current && !activeController.signal.aborted)
             publish(
               'failed',
-              error instanceof Error
-                ? error.message
-                : 'Could not save storyboard.',
+              getJsonApiErrorMessage(error, 'Could not save storyboard.'),
             );
           throw error;
         }

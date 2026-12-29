@@ -35,6 +35,11 @@ export class BotChatButtonsService {
     return token && index ? { index: Number(index), token } : null;
   }
 
+  /** Reads the card and leaves it, so a press that is not the owner's keeps it. */
+  peek(token: string): Promise<BotChatPendingCard | null> {
+    return this.cacheService.get<BotChatPendingCard>(this.key(token));
+  }
+
   /** Hands the card out once, so two quick presses cannot act twice. */
   take(token: string): Promise<BotChatPendingCard | null> {
     return this.cacheService.getdel<BotChatPendingCard>(this.key(token));

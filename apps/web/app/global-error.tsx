@@ -2,6 +2,7 @@
 
 import { ButtonVariant } from '@genfeedai/contracts';
 import * as Sentry from '@sentry/nextjs';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { Button } from '@ui/primitives/button';
 import { ThemeDocumentBootstrapScript } from '@ui/theme/ThemeBootstrapScript';
 import ThemeDocumentSync from '@ui/theme/ThemeDocumentSync';
@@ -38,7 +39,7 @@ export default function GlobalError({
               Something went wrong
             </h1>
             <p className="text-base text-foreground/70 mb-6 text-center">
-              {error.message || 'An unexpected error occurred'}
+              {getJsonApiErrorMessage(error, 'An unexpected error occurred')}
             </p>
             <Button
               variant={ButtonVariant.DEFAULT}

@@ -633,6 +633,41 @@ describe('LoginPage', () => {
     },
   );
 
+  it.each(['chooser', 'magic-link', 'password'] as const)(
+    'returns to the pending permission after %s sign-in',
+    async (mode) => {
+      const callbackUrl =
+        '/acme/studio/agent/thread-1?permissionRequest=perm_1';
+      window.history.replaceState(
+        {},
+        '',
+        `/login?${new URLSearchParams({ callbackUrl })}`,
+      );
+      render(<LoginBetterAuth mode={mode} />);
+      if (mode !== 'chooser')
+        fireEvent.change(getEmailInput(), {
+          target: { value: 'member@example.com' },
+        });
+      if (mode === 'password')
+        fireEvent.change(screen.getByLabelText(/^Password/), {
+          target: { value: 'password for test' },
+        });
+      const method = {
+        chooser: { name: 'Google', signIn: authClientMocks.social },
+        'magic-link': { name: 'Send link', signIn: authClientMocks.magicLink },
+        password: { name: 'Sign in', signIn: authClientMocks.email },
+      }[mode];
+      fireEvent.click(screen.getByRole('button', { name: method.name }));
+      await waitFor(() =>
+        expect(method.signIn).toHaveBeenCalledWith(
+          expect.objectContaining({
+            callbackURL: absoluteCallback(callbackUrl),
+          }),
+        ),
+      );
+    },
+  );
+
   it('preserves callbackUrl across chooser links', () => {
     window.history.replaceState(
       {},

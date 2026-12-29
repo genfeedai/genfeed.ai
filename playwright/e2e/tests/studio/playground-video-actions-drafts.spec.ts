@@ -274,13 +274,22 @@ test.describe('Studio Generate — video results and composer drafts', () => {
     return submenu;
   }
 
+  /**
+   * Selects a video card with the pointer, away from its middle. Hovering can
+   * show the play button there, and a click on it plays the clip instead.
+   */
+  async function selectVideoCard(card: Locator): Promise<void> {
+    await card.click({ position: { x: 40, y: 60 } });
+    await expect(card).toHaveAttribute('data-selected', 'true');
+  }
+
   async function expectLinkedToSource(
     page: Page,
     childId: string,
   ): Promise<void> {
     const childCard = page.getByTestId(`studio-asset-${childId}`);
     await expect(childCard).toBeVisible();
-    await childCard.click();
+    await selectVideoCard(childCard);
     const sourceLink = page
       .getByTestId('studio-playground-inspector')
       .getByRole('button', {
@@ -391,7 +400,9 @@ test.describe('Studio Generate — video results and composer drafts', () => {
     await mockVideoModels(authenticatedPage);
     const { extendBodies } = await mockVideoGallery(authenticatedPage);
     await openGenerate(authenticatedPage);
-    await authenticatedPage.getByTestId(`studio-asset-${SOURCE_ID}`).click();
+    await selectVideoCard(
+      authenticatedPage.getByTestId(`studio-asset-${SOURCE_ID}`),
+    );
     const inspector = authenticatedPage.getByTestId(
       'studio-playground-inspector',
     );

@@ -4,8 +4,10 @@ import { OnboardingDraftsQueryDto } from '@api/endpoints/admin/onboarding-funnel
 import { OnboardingFunnelQueryDto } from '@api/endpoints/admin/onboarding-funnel/dto/onboarding-funnel-query.dto';
 import { OnboardingDraftsReviewService } from '@api/endpoints/admin/onboarding-funnel/onboarding-drafts-review.service';
 import { OnboardingFunnelService } from '@api/endpoints/admin/onboarding-funnel/onboarding-funnel.service';
+import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import { ApiKeyScope } from '@genfeedai/contracts';
 import {
   OnboardingDraftsReviewSerializer,
   OnboardingFunnelSerializer,
@@ -24,6 +26,7 @@ export class OnboardingFunnelController {
   ) {}
 
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   @ApiOperation({
     summary:
@@ -41,6 +44,7 @@ export class OnboardingFunnelController {
   }
 
   @Get('drafts')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   @ApiOperation({
     summary:

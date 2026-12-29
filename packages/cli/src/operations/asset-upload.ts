@@ -2,6 +2,10 @@ import { openAsBlob } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { basename, extname, resolve } from 'node:path';
 import {
+  buildSelfHostedUploadBody,
+  isSelfHostedUploadUrl,
+} from '@genfeedai/helpers/media/signed-upload.helper';
+import {
   type Asset,
   confirmUpload,
   getAsset,
@@ -59,11 +63,6 @@ export function resolveContentType(path: string): string {
   return CONTENT_TYPE_BY_EXTENSION[extname(path).toLowerCase()] ?? 'application/octet-stream';
 }
 
-/** Self-hosted servers take the bytes as JSON on the Files service, not a signed PUT. */
-function isLocalUploadUrl(uploadUrl: string): boolean {
-  return uploadUrl.includes('/v1/files/upload') && !uploadUrl.includes('s3.amazonaws.com');
-}
-
 async function failTransfer(response: Response): Promise<never> {
   const detail = (await response.text().catch(() => '')).slice(0, 200);
   throw new GenfeedError(
@@ -73,16 +72,20 @@ async function failTransfer(response: Response): Promise<never> {
 
 /** Sends the bytes to the slot's URL. The API key never goes to the storage host. */
 async function transferFile(slot: UploadSlot, path: string, contentType: string): Promise<void> {
-  if (isLocalUploadUrl(slot.uploadUrl)) {
+  // Self-hosted servers take JSON on the Files service, not a signed PUT.
+  if (isSelfHostedUploadUrl(slot.uploadUrl)) {
     // The key is `ingredients/<type>/<id>`; the Files service wants the type.
     const type = slot.s3Key.split('/')[1];
     const data = (await readFile(path)).toString('base64');
     const response = await fetch(slot.uploadUrl, {
-      body: JSON.stringify({
-        key: slot.id,
-        source: { contentType, data: `data:${contentType};base64,${data}`, type: 'base64' },
-        type,
-      }),
+      body: JSON.stringify(
+        buildSelfHostedUploadBody({
+          contentType,
+          dataUrl: `data:${contentType};base64,${data}`,
+          key: slot.id,
+          type,
+        })
+      ),
       headers: { 'Content-Type': 'application/json' },
       method: 'POST',
       signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS),

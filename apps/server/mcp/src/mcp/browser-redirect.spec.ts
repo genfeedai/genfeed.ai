@@ -14,6 +14,7 @@ describe('resolveBrowserRedirect', () => {
     ['/mcp', 'https://genfeed.ai/mcp'],
     ['/mcp/', 'https://genfeed.ai/mcp'],
     ['/mcp/claude', 'https://genfeed.ai/claude'],
+    ['/mcp/chatgpt', 'https://genfeed.ai/mcp'],
   ])('sends a browser opening %s to %s', (path, expected) => {
     expect(
       resolveBrowserRedirect(

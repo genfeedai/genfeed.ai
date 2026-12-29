@@ -116,7 +116,6 @@ export class IngredientGenerationCancellationService {
         organizationId: input.organizationId,
         userId: input.userId,
         websocketMessage: GENERATION_CANCELLED_BY_USER,
-        websocketMethod: 'publishMediaFailed',
         websocketUrl: this.websocketPathFor(ingredient),
       });
     }

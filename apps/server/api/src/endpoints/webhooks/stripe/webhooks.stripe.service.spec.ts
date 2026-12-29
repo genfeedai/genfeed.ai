@@ -60,6 +60,7 @@ describe('StripeWebhookService', () => {
         'handleCustomerUpdated',
       ]),
       handler<StripePaymentWebhookHandler>('payment', [
+        'applyEarlierReversals',
         'handleChargeRefunded',
         'handleDisputeClosed',
         'handleDisputeCreated',
@@ -83,7 +84,6 @@ describe('StripeWebhookService', () => {
     ['customer.subscription.updated', 'subscription.handleSubscriptionUpdated'],
     ['customer.subscription.deleted', 'subscription.handleSubscriptionDeleted'],
     ['checkout.session.completed', 'checkout.handleCheckoutCompleted'],
-    ['invoice.paid', 'invoice.handleInvoicePaid'],
     ['invoice.payment_failed', 'invoice.handleInvoicePaymentFailed'],
     ['customer.created', 'customer.handleCustomerCreated'],
     ['customer.updated', 'customer.handleCustomerUpdated'],
@@ -103,6 +103,57 @@ describe('StripeWebhookService', () => {
     expect(routed).toEqual([{ args: [{ id: 'obj_1' }], route }]);
   });
 
+  it.each([
+    ['a payment intent id', 'pi_1'],
+    ['an expanded payment intent', { id: 'pi_1' }],
+  ])(
+    'applies refunds and disputes that came before a paid checkout once it is recorded (%s)',
+    async (_label, paymentIntent) => {
+      const session = {
+        id: 'cs_1',
+        mode: 'payment',
+        payment_intent: paymentIntent,
+      };
+
+      await service.handleWebhookEvent(
+        eventOf('checkout.session.completed', session),
+        'test',
+      );
+
+      expect(routed).toEqual([
+        { args: [session, 'test'], route: 'checkout.handleCheckoutCompleted' },
+        {
+          args: [{ paymentIntentId: 'pi_1' }],
+          route: 'payment.applyEarlierReversals',
+        },
+      ]);
+    },
+  );
+
+  it('applies refunds and disputes that came before a paid invoice once it is recorded', async () => {
+    const invoice = { id: 'in_1' };
+
+    await service.handleWebhookEvent(eventOf('invoice.paid', invoice), 'test');
+
+    expect(routed).toEqual([
+      { args: [invoice, 'test'], route: 'invoice.handleInvoicePaid' },
+      { args: [{ invoiceId: 'in_1' }], route: 'payment.applyEarlierReversals' },
+    ]);
+  });
+
+  it('leaves a subscription checkout to its invoice', async () => {
+    const session = { id: 'cs_1', mode: 'subscription', payment_intent: null };
+
+    await service.handleWebhookEvent(
+      eventOf('checkout.session.completed', session),
+      'test',
+    );
+
+    expect(routed).toEqual([
+      { args: [session, 'test'], route: 'checkout.handleCheckoutCompleted' },
+    ]);
+  });
+
   it('fulfils an event page checkout outside the billing handler', async () => {
     const session = {
       id: 'cs_event',
@@ -119,21 +170,24 @@ describe('StripeWebhookService', () => {
     ]);
   });
 
-  it('fulfils a film order when its delayed payment settles', async () => {
-    const session = {
-      id: 'cs_film',
-      metadata: { orderId: 'order_1', product: 'film', type: 'event-pack' },
-    };
+  it.each([
+    ['film', { orderId: 'order_1', product: 'film', type: 'event-pack' }],
+    ['photo', { orderId: 'order_1', type: 'event-pack' }],
+  ])(
+    'fulfils a %s order when its delayed payment settles',
+    async (_, metadata) => {
+      const session = { id: 'cs_event', metadata };
 
-    await service.handleWebhookEvent(
-      eventOf('checkout.session.async_payment_succeeded', session),
-      'test',
-    );
+      await service.handleWebhookEvent(
+        eventOf('checkout.session.async_payment_succeeded', session),
+        'test',
+      );
 
-    expect(routed).toEqual([
-      { args: [session], route: 'events.handleCheckoutCompleted' },
-    ]);
-  });
+      expect(routed).toEqual([
+        { args: [session], route: 'events.handleCheckoutCompleted' },
+      ]);
+    },
+  );
 
   describe('completed and delayed-payment events for one credit checkout', () => {
     const COMPLETED = 'checkout.session.completed';

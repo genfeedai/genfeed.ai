@@ -1,15 +1,14 @@
-import type { McpAccessMode } from '@genfeedai/mcp-kit';
+import type { McpEndpoint } from '@genfeedai/mcp-kit';
 import type { McpRequest } from '@mcp/shared/interfaces/mcp-request.interface';
 import type { NextFunction, Response } from 'express';
 
 const TRAILING_SLASHES_PATTERN = /\/+$/;
 
-function resolveRouteAccessMode(route: string): McpAccessMode {
-  if (route === '/mcp/claude') {
-    return 'claude';
-  }
-  return route === '/mcp/admin' ? 'admin' : 'standard';
-}
+const ROUTE_ENDPOINTS: Readonly<Record<string, McpEndpoint>> = {
+  '/mcp/admin': 'admin',
+  '/mcp/chatgpt': 'chatgpt',
+  '/mcp/claude': 'claude',
+};
 
 export function mcpAccessModeMiddleware(
   req: McpRequest,
@@ -17,6 +16,6 @@ export function mcpAccessModeMiddleware(
   next: NextFunction,
 ): void {
   const route = req.path.replace(TRAILING_SLASHES_PATTERN, '').toLowerCase();
-  req.routeAccessMode = resolveRouteAccessMode(route);
+  req.routeEndpoint = ROUTE_ENDPOINTS[route] ?? 'standard';
   next();
 }

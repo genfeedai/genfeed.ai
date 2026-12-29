@@ -18,6 +18,7 @@ import { withNextRunAt } from '@api/collections/workflows/utils/workflow-next-ru
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
@@ -64,6 +65,7 @@ export class WorkflowMarketplaceController {
     readonly _loggerService: LoggerService,
   ) {}
 
+  @WithoutBrandLimit('shared-catalog')
   @Get('templates')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getTemplates(): Promise<{ data: WorkflowTemplates }> {
@@ -76,6 +78,7 @@ export class WorkflowMarketplaceController {
    * What an agent reads before a run: each catalog workflow's inputs, outputs
    * and the price of one run, without the graph.
    */
+  @WithoutBrandLimit('shared-catalog')
   @TenantReadPolicy('selected')
   @Get('template-summaries')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -92,6 +95,7 @@ export class WorkflowMarketplaceController {
   }
 
   /** One catalog workflow by its key, without creating a copy. */
+  @WithoutBrandLimit('shared-catalog')
   @TenantReadPolicy('selected')
   @Get('template-summaries/:templateKey')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -116,6 +120,7 @@ export class WorkflowMarketplaceController {
    * Empty when nothing is pinned, and the page then hides Featured. "Use" is
    * `POST /workflows { sourceType: 'featured-workflow', sourceWorkflowId }`.
    */
+  @WithoutBrandLimit('shared-catalog')
   @Get('featured')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getFeatured(): Promise<{ data: FeaturedWorkflowDocument[] }> {
@@ -147,6 +152,7 @@ export class WorkflowMarketplaceController {
     });
   }
 
+  @WithoutBrandLimit('shared-catalog')
   @Get('marketplace')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getMarketplace(

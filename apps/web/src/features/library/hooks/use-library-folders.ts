@@ -11,6 +11,7 @@ import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-serv
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { FoldersService } from '@services/content/folders.service';
 import { useQuery } from '@tanstack/react-query';
+import { useCanReadBrandData } from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 
 /** Read again by anything that creates or removes Library folders. */
 export const LIBRARY_FOLDERS_QUERY_KEY = 'library-sidebar-folders';
@@ -26,6 +27,7 @@ export function useLibraryFolders({
   isEnabled?: boolean;
 } = {}) {
   const { brandId, organizationId } = useCollectionScope();
+  const canReadBrandData = useCanReadBrandData();
   const folderScope: PageScope = getLibraryFolderScope(brandId);
   const folderOwnerId = getLibraryFolderOwnerId(
     folderScope,
@@ -37,7 +39,7 @@ export function useLibraryFolders({
   );
 
   const { data: folders = [], ...query } = useQuery<IFolder[]>({
-    enabled: isEnabled && Boolean(folderOwnerId),
+    enabled: canReadBrandData && isEnabled && Boolean(folderOwnerId),
     queryFn: async () => {
       const service = await getFoldersService();
       const params: IQueryParams = createLibraryFolderQuery(

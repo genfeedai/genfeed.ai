@@ -1,3 +1,4 @@
+import { hiddenYoutubeSql } from '@api/action-origin/youtube-app-only.policy';
 import type {
   ReleaseGroupListQuery,
   ReleaseGroupListSort,
@@ -9,6 +10,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 
 /**
  * SQL for the release list (Calendar, Publish list, home, publishing overview).
@@ -128,11 +130,19 @@ const TARGET_ROLLUP_STATE_SQL = Prisma.sql`(CASE WHEN ${TARGET_IS_PROVIDER_DRAFT
   THEN ${text(TargetExecutionState.DRAFT)}
   ELSE p."targetExecutionState" END)`;
 
-/** A target the list can show: it has a channel identity and is not a thread child. */
-const TARGET_IS_LISTABLE_SQL = Prisma.sql`p."isDeleted" = FALSE
+/**
+ * A target the list can show: it has a channel identity and is not a thread
+ * child. A caller outside the Genfeed app never lists a YouTube target, so a
+ * release that is only YouTube leaves the list and a mixed one rolls up
+ * without it. Built per query because the caller decides.
+ */
+function targetIsListable(): Prisma.Sql {
+  return Prisma.sql`p."isDeleted" = FALSE
   AND p."parentId" IS NULL
   AND btrim(p."credentialId") <> ''
-  AND btrim(p."platform") <> ''`;
+  AND btrim(p."platform") <> ''
+  ${hiddenYoutubeSql('p."platform"')}`;
+}
 
 /**
  * Whether one target satisfies every target-scoped filter at once. Absent
@@ -265,8 +275,9 @@ function releaseRowsCte(query: ReleaseGroupListQuery): Prisma.Sql {
     FROM "posts" p
     WHERE p."organizationId" = ${query.organizationId}
       AND p."groupId" IS NOT NULL
-      AND ${TARGET_IS_LISTABLE_SQL}
+      AND ${targetIsListable()}
       ${brandOnPost}
+      ${brandLimitSql('p."brandId"')}
   ),
   group_rollup AS (
     SELECT
@@ -311,6 +322,7 @@ function releaseRowsCte(query: ReleaseGroupListQuery): Prisma.Sql {
     WHERE g."organizationId" = ${query.organizationId}
       AND g."isDeleted" = FALSE
       ${brandOnGroup}
+      ${brandLimitSql('g."brandId"')}
       ${campaignOnGroup}
     UNION ALL
     SELECT
@@ -330,8 +342,9 @@ function releaseRowsCte(query: ReleaseGroupListQuery): Prisma.Sql {
     ) f
     WHERE p."organizationId" = ${query.organizationId}
       AND p."groupId" IS NULL
-      AND ${TARGET_IS_LISTABLE_SQL}
+      AND ${targetIsListable()}
       ${brandOnPost}
+      ${brandLimitSql('p."brandId"')}
       ${campaignOnPost}
   )`;
 }

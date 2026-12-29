@@ -41,8 +41,9 @@ describe('XPostingBillingGate', () => {
       code: 'x_posting_insufficient_credits',
       cost: 30,
       message:
-        'Not enough credits to post to X. Posts with a link cost more than posts without one. Buy credits to publish: https://app.genfeed.ai/settings/credits',
-      upgradeUrl: 'https://app.genfeed.ai/settings/credits',
+        'Not enough credits to post to X. Posts with a link cost more than posts without one. Buy credits to publish: https://app.genfeed.ai/agent?settings=organization%2Fcredits',
+      upgradeUrl:
+        'https://app.genfeed.ai/agent?settings=organization%2Fcredits',
     });
     expect(credits.checkOrganizationCreditsAvailable).toHaveBeenCalledWith(
       'org-1',

@@ -1,3 +1,6 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import { CampaignsService } from '@api/collections/campaigns/services/campaigns.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -527,4 +530,36 @@ describe('CampaignsService', () => {
       where: { id: CAMPAIGN_ID, isDeleted: false, organizationId: ORG_ID },
     });
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'never adds a YouTube post to a campaign for %s',
+    async (_name, caller) => {
+      asMock(prisma.campaign.findFirst).mockResolvedValue(campaignRow());
+      asMock(prisma.post.findMany).mockImplementation(async ({ where }) =>
+        rowsMatchingPlatformWhere(
+          [
+            { groupId: 'x-group', id: 'tweet', platform: 'twitter' },
+            { groupId: 'yt-group', id: 'video', platform: 'youtube' },
+          ],
+          where,
+        ),
+      );
+      asMock(prisma.post.updateMany).mockResolvedValue({ count: 1 });
+      asMock(prisma.postGroup.updateMany).mockResolvedValue({ count: 1 });
+
+      const result = await runWithActionOrigin(caller, () =>
+        service.assignPosts(ORG_ID, CAMPAIGN_ID, {
+          postIds: ['tweet', 'video'],
+        }),
+      );
+
+      expect(result.items.map(({ id, status }) => [id, status])).toEqual([
+        ['tweet', ContentCampaignItemOutcomeStatus.SUCCEEDED],
+        ['video', ContentCampaignItemOutcomeStatus.INELIGIBLE],
+      ]);
+      expect(
+        JSON.stringify(asMock(prisma.post.updateMany).mock.calls),
+      ).not.toContain('yt-group');
+    },
+  );
 });

@@ -17,7 +17,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdsCampaignsPage from '@/features/ads/AdsCampaignsPage';
 
 const state = vi.hoisted(() => ({
-  brand: {} as Record<string, unknown>,
+  brand: {} as Record<string, unknown> & {
+    selectedBrand: { credentials: unknown[] };
+  },
   connect: vi.fn(),
   gateway: {
     listAccounts: vi.fn(),
@@ -66,8 +68,8 @@ vi.mock(
   () => ({ usePlatformOAuthConnect: () => state.connect }),
 );
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (tab: string) => `/connectors/${tab}`,
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsModalHref: () => (tab: string) => `/settings-modal/${tab}`,
 }));
 
 vi.mock('@/hooks/auth/use-user-role/use-user-role', () => ({
@@ -88,14 +90,17 @@ vi.mock('@ui/layout/container/Container', () => ({
     children,
     leading,
     refresh,
+    right,
   }: {
     children: ReactNode;
     leading?: ReactNode;
     refresh?: ReactNode;
+    right?: ReactNode;
   }) => (
     <main>
       {leading}
       {refresh}
+      {right}
       {children}
     </main>
   ),
@@ -164,12 +169,12 @@ describe('AdsCampaignsPage', () => {
     state.role = 'admin';
     state.connect.mockResolvedValue(undefined);
     state.brand = {
-      credentials: [login],
       credentialsError: null,
       credentialsLoading: false,
       isBrandScopeResolved: true,
       isReady: true,
       refreshBrands: vi.fn(),
+      selectedBrand: { credentials: [login] },
     };
     state.gateway.listAccounts.mockResolvedValue([
       {
@@ -212,6 +217,45 @@ describe('AdsCampaignsPage', () => {
     expect(winter.getAllByText('—').length).toBeGreaterThan(0);
   });
 
+  it('offers a Facebook login that has no Page and only reads ads', async () => {
+    // The brand context keeps such a login out of its list of channels.
+    state.brand.credentials = [];
+    state.brand.selectedBrand.credentials = [
+      {
+        ...login,
+        externalId: null,
+        externalName: 'Sample Person',
+        id: 'login-ads-only',
+      },
+    ];
+    show();
+    expect(await rowNamed('Summer')).toBeDefined();
+  });
+
+  it('shows the reach Meta sent per campaign, never a zero or a total', async () => {
+    state.gateway.listResults.mockResolvedValue([
+      { entityId: 'c1', insights: { ...delivered, reach: 640 } },
+      { entityId: 'c2', insights: delivered },
+    ]);
+    show();
+    const reachOf = async (name: string) => {
+      await rowNamed(name);
+      const column = screen
+        .getAllByRole('columnheader')
+        .findIndex((header) => header.textContent?.includes('Reach'));
+      return screen.getByText(name).closest('tr')?.cells[column]?.textContent;
+    };
+    expect(await screen.findByText('640')).toBeInTheDocument();
+    expect(await reachOf('Summer')).toBe('640');
+    expect(await reachOf('Winter')).toBe('—');
+    // Only the column is named Reach: people can be in several campaigns.
+    expect(screen.getAllByText('Reach')).toHaveLength(1);
+
+    fireEvent.click((await rowNamed('Winter')).getByText('Paused'));
+    const label = (await screen.findAllByText('Reach')).at(-1);
+    expect(label?.parentElement?.textContent).toBe('Reach—');
+  });
+
   it('reads the ads of the ad set in the URL and names where it sits', async () => {
     show('campaign=c1&adset=s1');
     expect(await screen.findByText('Beach video')).toBeInTheDocument();
@@ -240,16 +284,18 @@ describe('AdsCampaignsPage', () => {
   });
 
   it('offers to connect an ad platform when there is no login', async () => {
-    state.brand.credentials = [{ ...login, platform: 'twitter' }];
+    state.brand.selectedBrand.credentials = [{ ...login, platform: 'twitter' }];
     show();
     fireEvent.click(
       await screen.findByRole('button', { name: 'Connect an ad account' }),
     );
-    expect(state.push).toHaveBeenCalledWith('/connectors/socials');
+    expect(state.push).toHaveBeenCalledWith('/settings-modal/brand/accounts');
   });
 
   it('reads nothing from a login without ads access and reconnects that login', async () => {
-    state.brand.credentials = [{ ...login, adsCapability: 'reconnect' }];
+    state.brand.selectedBrand.credentials = [
+      { ...login, adsCapability: 'reconnect' },
+    ];
     show();
     expect(
       await screen.findByText('Facebook is connected, but without ads access'),
@@ -262,7 +308,7 @@ describe('AdsCampaignsPage', () => {
   });
 
   it('still shows ads when the login is too old to say what it may do', async () => {
-    state.brand.credentials = [
+    state.brand.selectedBrand.credentials = [
       { ...login, adsCapability: 'unknown', adsEditCapability: 'unknown' },
     ];
     show();
@@ -361,7 +407,9 @@ describe('AdsCampaignsPage', () => {
   });
 
   it('explains a login that may read ads but not change them', async () => {
-    state.brand.credentials = [{ ...login, adsEditCapability: 'reconnect' }];
+    state.brand.selectedBrand.credentials = [
+      { ...login, adsEditCapability: 'reconnect' },
+    ];
     show();
     expect(
       await screen.findByText('Facebook is connected, but can’t change ads'),
@@ -479,7 +527,7 @@ describe('AdsCampaignsPage', () => {
   });
 
   it('edits and pauses a Google Ads campaign with loginCustomerId and keeps ad groups read-only', async () => {
-    state.brand.credentials = [
+    state.brand.selectedBrand.credentials = [
       {
         id: 'cred-google',
         isConnected: true,
@@ -604,7 +652,7 @@ describe('AdsCampaignsPage', () => {
       gatewayPlatform,
       statusText,
     }) => {
-      state.brand.credentials = [
+      state.brand.selectedBrand.credentials = [
         {
           id: `cred-${gatewayPlatform}`,
           isConnected: true,
@@ -651,7 +699,7 @@ describe('AdsCampaignsPage', () => {
   );
 
   it('allows editing a LinkedIn draft without offering Pause', async () => {
-    state.brand.credentials = [
+    state.brand.selectedBrand.credentials = [
       {
         id: 'cred-linkedin',
         isConnected: true,
@@ -681,5 +729,32 @@ describe('AdsCampaignsPage', () => {
     expect(
       screen.queryByRole('button', { name: 'Pause' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('starts a new ad in the account on screen', async () => {
+    show();
+    expect(await screen.findByRole('link', { name: 'New ad' })).toHaveAttribute(
+      'href',
+      '/acme/demo/ads/create?account=act_1&credential=login-1',
+    );
+  });
+
+  it('offers no new ad to someone who may only read', async () => {
+    state.role = 'analytics';
+    show();
+    await screen.findByText('Summer');
+    expect(screen.queryByRole('link', { name: 'New ad' })).toBeNull();
+  });
+
+  it('reads no ads through a login that has lapsed', async () => {
+    state.brand = {
+      ...state.brand,
+      selectedBrand: { credentials: [{ ...login, isConnected: false }] },
+    };
+    show();
+    expect(
+      await screen.findByRole('button', { name: 'Connect an ad account' }),
+    ).toBeInTheDocument();
+    expect(state.gateway.listAccounts).not.toHaveBeenCalled();
   });
 });

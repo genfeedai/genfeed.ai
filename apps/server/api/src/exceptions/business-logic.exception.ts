@@ -12,6 +12,8 @@ type PlanLimitResource = 'brands' | 'channels' | 'organizations' | 'seats';
 
 interface PlanLimitExceededOptions {
   currentCount: number;
+  /** Genfeed set this limit for one organization, so no plan lifts it. */
+  isException?: boolean;
   limit: number;
   resource: PlanLimitResource;
   upgradeTier: string | null;
@@ -95,12 +97,8 @@ export class UnsettleableReservationException extends BusinessLogicException {
  * not funded, or it expired. Retrying the same run cannot change the answer.
  */
 export class WorkflowFundingAdmissionClosedException extends BusinessLogicException {
-  constructor() {
-    super(
-      'Workflow funding admission is closed',
-      undefined,
-      'WORKFLOW_FUNDING_ADMISSION_CLOSED',
-    );
+  constructor(detail = 'Workflow funding admission is closed') {
+    super(detail, undefined, 'WORKFLOW_FUNDING_ADMISSION_CLOSED');
   }
 }
 
@@ -137,7 +135,9 @@ export class PlanLimitExceededException extends HttpException {
     super(
       {
         code: 'PLAN_LIMIT_EXCEEDED',
-        detail: `Your current plan includes ${options.limit} ${label}. Upgrade to ${tierLabel} to add more.`,
+        detail: options.isException
+          ? `This organization is limited to ${options.limit} ${label}. Contact support to raise the limit.`
+          : `Your current plan includes ${options.limit} ${label}. Upgrade to ${tierLabel} to add more.`,
         meta: {
           currentCount: options.currentCount,
           limit: options.limit,
@@ -162,6 +162,7 @@ export class PlanLimitExceededException extends HttpException {
  */
 export class XPostingBillingException extends HttpException {
   constructor(refusal: {
+    available?: number;
     code: typeof X_POSTING_INSUFFICIENT_CREDITS_CODE;
     cost?: number;
     message: string;
@@ -172,6 +173,9 @@ export class XPostingBillingException extends HttpException {
         code: refusal.code,
         detail: refusal.message,
         meta: {
+          ...(refusal.available !== undefined && {
+            availableCredits: refusal.available,
+          }),
           ...(refusal.cost !== undefined && { requiredCredits: refusal.cost }),
           upgradeUrl: refusal.upgradeUrl,
         },

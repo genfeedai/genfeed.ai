@@ -1,6 +1,6 @@
 ### Genfeed API - Pinterest Integration Endpoints
-### Manage Pinterest publishing and boards
-### Handles: OAuth, pinning, boards
+### Manage Pinterest boards
+### Handles: OAuth, boards
 
 ########################################
 # Authentication
@@ -17,24 +17,6 @@ GET {{apiBaseUrl}}/integrations/pinterest/callback?code={{authCode}}
 ### Get Pinterest Boards
 GET {{apiBaseUrl}}/integrations/pinterest/boards
 Authorization: Bearer {{bearerToken}}
-
-
-########################################
-# Pins
-########################################
-
-### Create Pin
-POST {{apiBaseUrl}}/integrations/pinterest/pins
-Authorization: Bearer {{bearerToken}}
-Content-Type: application/json
-
-{
-  "boardId": "{{pinterestBoardId}}",
-  "title": "Amazing Content",
-  "description": "Check this out!",
-  "imageUrl": "{{testImageUrl}}",
-  "link": "https://example.com"
-}
 
 
 ########################################

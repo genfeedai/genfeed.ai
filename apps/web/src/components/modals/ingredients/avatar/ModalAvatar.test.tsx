@@ -56,9 +56,9 @@ vi.mock('@ui/primitives/field', () => ({
   ),
 }));
 
-vi.mock('@ui/primitives/textarea', () => ({
+vi.mock('@ui/primitives/textarea.form', () => ({
   __esModule: true,
-  Textarea: () => <textarea data-testid="form-textarea" />,
+  FormTextarea: () => <textarea data-testid="form-textarea" />,
 }));
 
 vi.mock('@genfeedai/hooks/auth/use-authed-service/use-authed-service', () => ({

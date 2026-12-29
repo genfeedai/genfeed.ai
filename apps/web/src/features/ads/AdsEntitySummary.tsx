@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { AdsPlatform } from '@genfeedai/contracts/interfaces';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import { formatFullNumber } from '@genfeedai/helpers/formatting/format/format.helper';
 import TableRowSummary from '@ui/display/table/TableRowSummary';
@@ -85,6 +86,14 @@ export default function AdsEntitySummary({
           id: 'impressions',
           label: translate('columns.impressions'),
           value: count(insights?.impressions),
+        },
+        {
+          id: 'reach',
+          label: translate('columns.reach'),
+          value:
+            account.platform === AdsPlatform.META
+              ? (count(insights?.reach) ?? '—')
+              : undefined,
         },
         {
           id: 'clicks',

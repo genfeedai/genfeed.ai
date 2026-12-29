@@ -1,8 +1,16 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { InvalidChannelTargetScheduleException } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
+import type { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
+import { paidOrganization } from '@api/shared/testing/paid-organization.fixture';
 import {
   CredentialPlatform,
   PostCategory,
@@ -48,7 +56,7 @@ describe('PostsService batchSchedule', () => {
   };
   const logger = createMockLogger();
 
-  function makeService() {
+  function makeService(lifecycle?: PostLifecycleService) {
     const campaign = {
       findFirst: vi.fn().mockResolvedValue({ id: 'campaign-1' }),
     };
@@ -126,6 +134,7 @@ describe('PostsService batchSchedule', () => {
               post,
               credential,
               ingredient,
+              organization: paidOrganization,
               persona,
               tag,
             })
@@ -163,6 +172,7 @@ describe('PostsService batchSchedule', () => {
           contentRun,
           credential,
           ingredient,
+          organization: paidOrganization,
           persona,
           post,
           tag,
@@ -173,6 +183,7 @@ describe('PostsService batchSchedule', () => {
         undefined,
         publishApprovalsService as unknown as PublishApprovalsService,
         postPublishQueueService as never,
+        lifecycle,
       ),
     };
   }
@@ -596,6 +607,93 @@ describe('PostsService batchSchedule', () => {
     expect(post.create).not.toHaveBeenCalled();
   });
 
+  describe('Instagram Reel scheduling', () => {
+    const reel = {
+      brandId: 'brand-1',
+      category: PostCategory.REEL,
+      credentialId: 'credential-1',
+      description: 'Reel',
+      label: 'Reel',
+      organizationId: 'org-1',
+      platform: CredentialPlatform.INSTAGRAM,
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+      targetSettings: { placement: 'reel' },
+      userId: 'user-1',
+      visibility: PostVisibility.PUBLIC,
+    };
+    const photo = { id: 'photo', category: 'IMAGE' };
+
+    it('checks the attached file even if the post category says Reel', async () => {
+      const { ingredient, service } = makeService();
+      ingredient.findMany.mockReturnValue([photo]);
+      const error = await captureChannelTargetError(
+        service.create({ ...reel, ingredients: [photo.id] }, []),
+      );
+      expect(error.getResponse()).toMatchObject({
+        detail: expect.stringContaining('Add a video'),
+      });
+    });
+
+    it.each([{ ingredients: ['photo'] }, { description: 'New caption' }])(
+      'checks new and existing photos on a scheduled Reel edit %j',
+      async (edit) => {
+        const { ingredient, post, service } = makeService();
+        ingredient.findMany.mockReturnValue([photo]);
+        post.findFirst.mockResolvedValue({
+          ...reel,
+          id: 'post-1',
+          isDeleted: false,
+          parentId: null,
+          publishApprovalId: null,
+          _count: { children: 0, ingredientLinks: 1 },
+          ingredientLinks: [
+            {
+              ingredient: edit.ingredients
+                ? { id: 'clip', category: 'VIDEO' }
+                : photo,
+            },
+          ],
+        });
+        const error = await captureChannelTargetError(
+          service.patch('post-1', edit, []),
+        );
+        expect(error.getResponse()).toMatchObject({
+          detail: expect.stringContaining('Add a video'),
+        });
+      },
+    );
+
+    it('reports the reason for an image-only Reel skipped in a batch', async () => {
+      const { ingredient, post, service } = makeService();
+      ingredient.findMany.mockReturnValue([photo]);
+      post.findMany.mockResolvedValue([
+        { ...reel, id: 'post-1', parentId: null },
+      ]);
+      const result = await service.batchSchedule(
+        [
+          {
+            ingredientIds: [photo.id],
+            postId: 'post-1',
+            scheduledDate: '2027-01-01T10:00:00Z',
+            text: 'Reel',
+          },
+        ],
+        reel.organizationId,
+        reel,
+        reel.userId,
+      );
+      expect(result).toMatchObject({
+        posts: [],
+        refusedTargets: [
+          {
+            targetId: 'post-1',
+            reason: expect.stringContaining('Add a video'),
+          },
+        ],
+      });
+    });
+  });
+
   describe('channel target validation choke point on create (#5193)', () => {
     it('rejects scheduling a text-only post to a video-only platform', async () => {
       const { post, service } = makeService();
@@ -624,7 +722,7 @@ describe('PostsService batchSchedule', () => {
       expect(post.create).not.toHaveBeenCalled();
     });
 
-    it('rejects an image on a video-only platform, not just missing media', async () => {
+    it('rejects an image on a link-only platform, not just missing media', async () => {
       const { post, service } = makeService();
 
       const error = await captureChannelTargetError(
@@ -633,11 +731,11 @@ describe('PostsService batchSchedule', () => {
             brandId: 'brand-1',
             category: PostCategory.IMAGE,
             credentialId: 'credential-1',
-            description: 'An image, not a video',
+            description: 'An image, not a link',
             ingredients: ['ingredient-1'],
-            label: 'Image on YouTube',
+            label: 'Image on Beehiiv',
             organizationId: 'org-1',
-            platform: CredentialPlatform.YOUTUBE,
+            platform: CredentialPlatform.BEEHIIV,
             targetExecutionState: TargetExecutionState.SCHEDULED,
             userId: 'user-1',
           },
@@ -962,11 +1060,11 @@ describe('PostsService batchSchedule', () => {
         visibility: PostVisibility.PUBLIC,
       });
       credential.findFirst.mockResolvedValue({
-        platform: CredentialPlatform.YOUTUBE,
+        platform: CredentialPlatform.BEEHIIV,
       });
 
       const error = await captureChannelTargetError(
-        service.patch('post-1', { credentialId: 'credential-youtube' }, []),
+        service.patch('post-1', { credentialId: 'credential-beehiiv' }, []),
       );
 
       expect(error.validation.errors[0]?.code).toBe(
@@ -1059,6 +1157,118 @@ describe('PostsService batchSchedule', () => {
     });
   });
 
+  describe('YouTube stays in the Genfeed app', () => {
+    const readPost = (platform: string | null) => {
+      const made = makeService();
+      made.post.findFirst.mockResolvedValue({
+        id: 'post-1',
+        organizationId: 'org-1',
+        platform,
+      });
+      return made;
+    };
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses a YouTube post named by id for %s',
+      async (_name, origin) => {
+        const { service } = readPost('youtube');
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.findOne({ id: 'post-1', organizationId: 'org-1' }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'still opens a post on another platform for %s',
+      async (_name, origin) => {
+        const { service } = readPost('twitter');
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.findOne({ id: 'post-1', organizationId: 'org-1' }),
+          ),
+        ).resolves.toMatchObject({ id: 'post-1', platform: 'twitter' });
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'still opens a post with no platform for %s',
+      async (_name, origin) => {
+        const { service } = readPost(null);
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.findOne({ id: 'post-1', organizationId: 'org-1' }),
+          ),
+        ).resolves.toMatchObject({ id: 'post-1' });
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still opens a YouTube post for %s',
+      async (_name, origin) => {
+        const { service } = readPost('youtube');
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.findOne({ id: 'post-1', organizationId: 'org-1' }),
+          ),
+        ).resolves.toMatchObject({ id: 'post-1', platform: 'youtube' });
+      },
+    );
+  });
+
+  it('routes a refused batch schedule through the lifecycle that alerts the owner', async () => {
+    const stopped: unknown[] = [];
+    const { service, post, publishApprovalsService, $transaction } =
+      makeService({
+        transition: async (input: unknown) => {
+          stopped.push(input);
+          return { kind: 'transitioned' };
+        },
+      } as unknown as PostLifecycleService);
+    const scheduledDate = '2099-11-27T14:30:00Z';
+    post.findMany.mockResolvedValue([
+      { id: 'root-1', parentId: null, publishApprovalId: null },
+    ]);
+    $transaction.mockImplementationOnce(async (writes) =>
+      (writes as Array<{ kind: string }>).map((write) =>
+        write.kind === 'update'
+          ? {
+              ...publishTarget,
+              id: 'root-1',
+              organizationId: 'org-1',
+              scheduledDate,
+              targetExecutionState: TargetExecutionState.SCHEDULED,
+            }
+          : write,
+      ),
+    );
+    publishApprovalsService.createForCurrentPost.mockRejectedValueOnce(
+      new BadRequestException('Video too long'),
+    );
+    await expect(
+      service.batchSchedule(
+        [{ postId: 'root-1', scheduledDate, text: 'First' }],
+        'org-1',
+        publishTarget,
+        'user-1',
+      ),
+    ).rejects.toThrow('Video too long');
+    expect(stopped).toEqual([
+      expect.objectContaining({
+        postId: 'root-1',
+        organizationId: 'org-1',
+        notifyFailure: true,
+        nextState: TargetExecutionState.PAUSED,
+        error: expect.objectContaining({ message: 'Video too long' }),
+      }),
+    ]);
+  });
+
   it('skips the database entirely for an empty batch', async () => {
     const { $transaction, post, service } = makeService();
 
@@ -1070,7 +1280,7 @@ describe('PostsService batchSchedule', () => {
     );
 
     expect(result).toEqual({
-      invalidTargetPostIds: [],
+      refusedTargets: [],
       missingPostIds: [],
       posts: [],
     });
@@ -1184,7 +1394,7 @@ describe('PostsService batchSchedule', () => {
     expect($transaction).not.toHaveBeenCalled();
     expect(cacheService.invalidateByTags).not.toHaveBeenCalled();
     expect(result).toEqual({
-      invalidTargetPostIds: [],
+      refusedTargets: [],
       missingPostIds: ['post-foreign'],
       posts: [],
     });
@@ -1498,6 +1708,54 @@ describe('PostsService batchSchedule', () => {
     );
   });
 
+  describe('generation placeholders', () => {
+    const placeholder = {
+      _count: { children: 0, ingredientLinks: 0 },
+      description: 'Generating...',
+      id: 'post-1',
+      ingredientLinks: [],
+      isDeleted: false,
+      organizationId: 'org-1',
+      targetExecutionState: TargetExecutionState.PUBLISHING,
+      userId: 'user-1',
+    };
+    const text = {
+      description: 'Generated text',
+      targetExecutionState: TargetExecutionState.DRAFT,
+    } as const;
+
+    it('stores the generated text as a draft', async () => {
+      const { post, service } = makeService();
+      post.findFirst.mockResolvedValue(placeholder);
+      post.update.mockImplementation(
+        ({ data }: { data?: Record<string, unknown> }) =>
+          ({ ...placeholder, ...data }) as never,
+      );
+
+      const saved = await service.finishGenerationPlaceholder(
+        'post-1',
+        'org-1',
+        text,
+      );
+
+      expect(saved).toMatchObject(text);
+    });
+
+    it('answers null and writes nothing once the row is no placeholder', async () => {
+      const { post, service } = makeService();
+      // Only the placeholder condition names a state.
+      post.findFirst.mockImplementation(
+        async ({ where }: { where: Record<string, unknown> }) =>
+          'targetExecutionState' in where ? null : placeholder,
+      );
+
+      expect(
+        await service.finishGenerationPlaceholder('post-1', 'org-1', text),
+      ).toBeNull();
+      expect(post.update).not.toHaveBeenCalled();
+    });
+  });
+
   it('enqueues due-now scheduled creates immediately', async () => {
     const { postPublishQueueService, publishApprovalsService, service } =
       makeService();
@@ -1626,6 +1884,10 @@ describe('post owner learning mutation protocol', () => {
           )
         : current;
     };
+    const release: { id: string; statusTransitions: unknown[] } = {
+      id: 'release',
+      statusTransitions: [],
+    };
     const tx = {
       $queryRaw: vi.fn(async (sql) => {
         order.push(Array.isArray(sql) ? sql.join(' ') : sql.sql);
@@ -1646,6 +1908,15 @@ describe('post owner learning mutation protocol', () => {
           const selected = rows.filter((row) => matches(row, where));
           for (const row of selected) Object.assign(row, data);
           return { count: selected.length };
+        }),
+      },
+      postGroup: {
+        findFirst: vi.fn(async ({ where }) =>
+          where.id === release.id ? release : null,
+        ),
+        updateMany: vi.fn(async ({ data }) => {
+          Object.assign(release, data);
+          return { count: 1 };
         }),
       },
       publishApproval: {
@@ -1745,6 +2016,7 @@ describe('post owner learning mutation protocol', () => {
     };
     return {
       patchPostWithLearning,
+      release,
       removePostWithLearning,
       rows,
       tx,
@@ -1774,7 +2046,10 @@ describe('post owner learning mutation protocol', () => {
     'holds the scheduled root after a reply %s',
     async (action) => {
       const value = await fixture();
-      value.rows[0].targetExecutionState = TargetExecutionState.SCHEDULED;
+      Object.assign(value.rows[0], {
+        groupId: 'release',
+        targetExecutionState: TargetExecutionState.SCHEDULED,
+      });
       value.rows.push({
         ...value.rows[0],
         id: 'reply',
@@ -1801,6 +2076,14 @@ describe('post owner learning mutation protocol', () => {
         publishApprovalId: null,
         targetExecutionState: TargetExecutionState.PAUSED,
       });
+      expect(value.release.statusTransitions).toMatchObject([
+        {
+          reason:
+            'A comment or reply of this post changed, so it needs approval again',
+          targetId: 'post',
+          to: 'paused',
+        },
+      ]);
     },
   );
 
@@ -1808,13 +2091,19 @@ describe('post owner learning mutation protocol', () => {
     const value = await fixture();
     const scheduledDate = new Date('2099-01-01T10:00:00Z');
     Object.assign(value.rows[0], {
+      groupId: 'release',
       scheduledDate,
       targetExecutionState: TargetExecutionState.SCHEDULED,
     });
     const result = await value.patchPostWithLearning(
       value.tx as never,
       value.context as never,
-      { id: 'post', dto: { description: 'Edited X post' }, populate: [] },
+      {
+        actorUserId: 'editor',
+        id: 'post',
+        dto: { description: 'Edited X post' },
+        populate: [],
+      },
       'organization',
     );
     expect(result.updatedPost).toMatchObject({
@@ -1825,6 +2114,15 @@ describe('post owner learning mutation protocol', () => {
       targetError: { code: 'publish_reapproval_required', isRetryable: false },
     });
     expect(value.rows[0]).toMatchObject(result.updatedPost);
+    expect(value.release.statusTransitions).toMatchObject([
+      {
+        actorId: 'editor',
+        from: 'scheduled',
+        reason: 'The scheduled post was edited, so it needs approval again',
+        targetId: 'post',
+        to: 'paused',
+      },
+    ]);
   });
 
   it('same-count ingredient replacement invalidates already-published evidence and clears markers inside the one transaction', async () => {
@@ -2151,6 +2449,11 @@ describe('PostsService child creation authority', () => {
           if (!row) throw new Error('stale post');
           return Object.assign(row, data);
         }),
+        updateMany: vi.fn(async ({ where, data }) => {
+          const selected = rows.filter((row) => matches(row, where));
+          for (const row of selected) Object.assign(row, data);
+          return { count: selected.length };
+        }),
         create: vi.fn(async ({ data, include }) => {
           order.push('insert');
           const row = {
@@ -2304,11 +2607,20 @@ describe('PostsService child creation authority', () => {
   it('pauses a scheduled parent when adding a reply invalidates its approval', async () => {
     const value = fixture();
     value.parent.targetExecutionState = TargetExecutionState.SCHEDULED;
+    const sibling = {
+      ...value.parent,
+      id: 'sibling',
+      parentId: 'parent',
+    };
+    value.rows.push(sibling);
     await value.service.create(value.dto, []);
     expect(value.parent).toMatchObject({
       publishApprovalId: null,
       targetExecutionState: TargetExecutionState.PAUSED,
       targetError: { code: 'publish_reapproval_required' },
+    });
+    expect(sibling).toMatchObject({
+      targetExecutionState: TargetExecutionState.PAUSED,
     });
   });
   it('direct child create fences first and locks parent/prospective accounts before sources, revising only the factual changed parent once', async () => {

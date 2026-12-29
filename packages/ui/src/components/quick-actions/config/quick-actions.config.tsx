@@ -21,6 +21,7 @@ import {
   Clapperboard,
   Clipboard,
   Copy,
+  CopyPlus,
   Download,
   ExternalLink,
   Film,
@@ -33,10 +34,10 @@ import {
   RectangleHorizontal,
   RectangleVertical,
   RefreshCw,
+  Repeat2,
   Scaling,
   Scissors,
   Share2,
-  Sparkles,
   Square,
   Star,
   Terminal,
@@ -44,7 +45,6 @@ import {
   Trash2,
   Upload,
   Video,
-  WandSparkles,
   X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -82,6 +82,7 @@ export const ACTION_SECTION_BY_ID: Partial<Record<string, QuickActionSection>> =
     'mark-rejected': 'Review',
     'mark-validated': 'Review',
     mirror: 'Transform',
+    multiply: 'Transform',
     'open-in-editor': 'Library',
     portrait: 'Transform',
     publish: 'Library',
@@ -620,7 +621,7 @@ export function buildGeneratedQuickActions({
         ingredient,
         handlers.onUseAsVideoReference,
         {
-          icon: renderIcon(Sparkles),
+          icon: renderIcon(Clapperboard),
           id: 'use-as-video-reference',
           label: 'Add to Storyboard',
         },
@@ -704,7 +705,7 @@ export function buildGeneratedQuickActions({
       : null,
     isVideo && copy?.repostVariant
       ? createStandardAction(ingredient, handlers.onRepostVariant, {
-          icon: renderIcon(WandSparkles),
+          icon: renderIcon(Repeat2),
           id: 'repost-variant',
           label: copy.repostVariant.label,
           tooltip: copy.repostVariant.tooltip,
@@ -718,6 +719,16 @@ export function buildGeneratedQuickActions({
           id: 'translate',
           label: copy.translate.label,
           tooltip: copy.translate.tooltip,
+        })
+      : null,
+    isVideo &&
+      copy?.multiply &&
+      INGREDIENT_READY_STATUSES.includes(ingredient.status)
+      ? createStandardAction(ingredient, handlers.onMultiply, {
+          icon: renderIcon(CopyPlus),
+          id: 'multiply',
+          label: copy.multiply.label,
+          tooltip: copy.multiply.tooltip,
         })
       : null,
     isVideo

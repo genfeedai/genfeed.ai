@@ -1,3 +1,5 @@
+import { stripHtmlTags } from '@genfeedai/contracts/constants';
+
 /**
  * One post usually goes out to several networks from the same composer
  * submit, and each channel is its own post row. A creator's profile shows the
@@ -7,7 +9,6 @@
  * days, on different channels.
  */
 
-const HTML_TAG_PATTERN = /<[^>]+>/g;
 const HTML_ENTITY_PATTERN = /&(?:nbsp|amp|lt|gt|quot|#39);/g;
 const WHITESPACE_PATTERN = /\s+/g;
 const HTML_ENTITIES: Record<string, string> = {
@@ -44,8 +45,7 @@ const CROSS_POST_SCAN_LENGTH = 240;
 const LONGEST_ENTITY_LENGTH = 6;
 
 function normaliseCaption(description: string): string {
-  return description
-    .replace(HTML_TAG_PATTERN, ' ')
+  return stripHtmlTags(description, ' ')
     .replace(HTML_ENTITY_PATTERN, (entity) => HTML_ENTITIES[entity] ?? ' ')
     .replace(WHITESPACE_PATTERN, ' ')
     .trim()

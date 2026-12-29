@@ -231,6 +231,7 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
   useRouter: () => ({ replace: mocks.replace }),
   useSearchParams: () => mocks.searchParams,
 }));
@@ -268,8 +269,8 @@ const CATALOG_CATEGORIES = [
   'video',
 ];
 
-function allSection() {
-  return screen.getByRole('region', { name: 'All templates' });
+function allSection(name = 'All templates') {
+  return screen.getByRole('region', { name });
 }
 
 function featuredSection() {
@@ -733,9 +734,12 @@ describe('WorkflowTemplatesPage', () => {
     expect(
       screen.getByTestId('workflow-template-result-count'),
     ).toHaveTextContent('1 template');
-    const all = allSection();
-    expect(within(all).getByText('Social blast')).toBeInTheDocument();
-    expect(within(all).queryByText('Daily digest')).not.toBeInTheDocument();
+    const social = allSection('Social Media');
+    expect(within(social).getByText('Social blast')).toBeInTheDocument();
+    expect(within(social).queryByText('Daily digest')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'All templates' }),
+    ).not.toBeInTheDocument();
     expect(activeCategory()).toEqual(['Social Media']);
 
     await user.click(
@@ -744,7 +748,7 @@ describe('WorkflowTemplatesPage', () => {
     expect(
       screen.getByTestId('workflow-template-result-count'),
     ).toHaveTextContent('3 templates');
-    expect(within(all).getByText('Daily digest')).toBeInTheDocument();
+    expect(within(allSection()).getByText('Daily digest')).toBeInTheDocument();
     expect(activeCategory()).toEqual(['All categories']);
   });
 
@@ -766,10 +770,9 @@ describe('WorkflowTemplatesPage', () => {
     await user.keyboard('{Enter}');
 
     expect(activeCategory()).toEqual(['Content']);
-    expect(within(allSection()).getByText('Daily digest')).toBeInTheDocument();
-    expect(
-      within(allSection()).queryByText('Social blast'),
-    ).not.toBeInTheDocument();
+    const content = allSection('Content');
+    expect(within(content).getByText('Daily digest')).toBeInTheDocument();
+    expect(within(content).queryByText('Social blast')).not.toBeInTheDocument();
   });
 
   it('keeps preview separate from the primary install action', async () => {
@@ -1182,7 +1185,10 @@ describe('WorkflowTemplatesPage', () => {
       await renderLoadedPage();
       expect(
         await screen.findByRole('link', { name: 'Manage subscription' }),
-      ).toHaveAttribute('href', '/demo/~/settings/subscription');
+      ).toHaveAttribute(
+        'href',
+        expect.stringContaining('settings=organization%2Fsubscription'),
+      );
       expect(
         screen.queryByRole('button', { name: /try again/i }),
       ).not.toBeInTheDocument();
@@ -1264,12 +1270,15 @@ describe('WorkflowTemplatesPage', () => {
       ).not.toBeInTheDocument();
     });
 
-    it('shows actionable API detail for a transient failure and keeps retry available', async () => {
+    it('shows the plain message for a transient failure and keeps retry available', async () => {
       mocks.create.mockRejectedValueOnce({
         errors: [{ status: '503', detail: 'Please try later.' }],
       });
       await renderLoadedPage();
-      expect(await screen.findByText('Please try later.')).toBeVisible();
+      expect(
+        await screen.findByText('Failed to install workflow template'),
+      ).toBeVisible();
+      expect(screen.queryByText('Please try later.')).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: /try again/i })).toBeVisible();
     });
 

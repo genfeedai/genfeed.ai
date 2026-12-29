@@ -31,9 +31,9 @@ const assetTarget = {
   entryId: { ...id, description: 'stage assets only: the entry id from get.' },
   assetAction: {
     type: 'string',
-    enum: ['variants', 'angles', 'costume', 'edit'],
+    enum: ['variants', 'angles', 'sheet', 'costume', 'edit'],
     description:
-      'stage assets only. variants: new candidates. angles: the chosen image from other angles. costume: the real person dressed in the chosen costume. edit: change the chosen place (instruction).',
+      'stage assets only. variants: new candidates. angles: the chosen image from other angles. sheet: one image of a prop or product from four sides, from its photos. costume: the real person dressed in the chosen costume. edit: change the chosen place (instruction).',
   },
   count: {
     type: 'integer',
@@ -54,7 +54,7 @@ export const MCP_STORYBOARD_VIDEO_TOOLS: SourceTool[] = [
   {
     name: 'storyboard_video',
     description:
-      "Work on a realistic shot-by-shot video (up to 12 shots, under a minute). Follow the video-realism skill when it is installed. create starts one from an idea, script or shot list (brief) with optional format, runtimeBudgetSeconds, styleReferenceAssetIds and cast reference images; get reads the run, every shot with its still, draft and final render and QA, and the asset bible; draft_plan drafts or revises the shots (instruction); reverse reads a Library video (up to 60 s) or image (assetId) and turns it into original shots: a video replaces the shots with its takes, timed cuts, sounds and one prompt per shot, an image adds its look as the style label and one shot, and the text on screen goes into each shot's notes; edit_shots changes shots by id (action, dialogue, durationSeconds, timed cuts, sfx, referenceRoles, or an exact videoPrompt; an empty one restores the compiled prompt); assets adds, changes or removes asset bible entries (faces, bodies and costumes, props, places) and picks each one's chosenAssetId; approve_plan locks the shots; quote prices one paid stage and returns its inputHash (assets: entryId with assetAction variants, angles, costume or edit; stills, draft or final: shotIds, or omit for every shot that needs it); estimate prices the stills, drafts and finals still left without holding credits; reconcile picks up finished images and renders and checks new finals; assemble opens the checked finals as an Editor project. Never charges credits, schedules or publishes.",
+      "Work on a realistic shot-by-shot video (up to 12 shots, under a minute). Follow the video-realism skill when it is installed. create starts one from an idea, script or shot list (brief) with optional format, runtimeBudgetSeconds, styleReferenceAssetIds and cast reference images; get reads the run, every shot with its still, draft and final render and QA, and the asset bible; draft_plan drafts or revises the shots (instruction); reverse reads a Library video (up to 60 s) or image (assetId) and turns it into original shots: a video replaces the shots with its takes, timed cuts, sounds and one prompt per shot, an image adds its look as the style label and one shot, and the text on screen goes into each shot's notes; edit_shots changes shots by id (action, dialogue, durationSeconds, timed cuts, sfx, referenceRoles, or an exact videoPrompt; an empty one restores the compiled prompt); assets adds, changes or removes asset bible entries (faces, bodies and costumes, props, places) and picks each one's chosenAssetId; approve_plan locks the shots; quote prices one paid stage and returns its inputHash (assets: entryId with assetAction variants, angles, sheet, costume or edit; stills, draft or final: shotIds, or omit for every shot that needs it); estimate prices the stills, drafts and finals still left without holding credits; reconcile picks up finished images and renders and checks new finals; assemble opens the checked finals as an Editor project. Never charges credits, schedules or publishes.",
     parameters: {
       type: 'object',
       additionalProperties: false,

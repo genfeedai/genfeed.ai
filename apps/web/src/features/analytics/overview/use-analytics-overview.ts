@@ -8,6 +8,7 @@ import {
 } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { DashboardScopePreferences } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { getDateRangeWithDefaults } from '@helpers/utils/date-range.util';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
@@ -24,7 +25,6 @@ import type {
   AnalyticsOverviewHeroContent,
 } from '@/features/analytics/props/analytics-overview-hero.props';
 import { buildAnalyticsPerformanceQuery } from '@/features/analytics/reporting-selection';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import { useAnalytics } from '@/hooks/data/analytics/use-analytics/use-analytics';
 import { useLeaderboards } from '@/hooks/data/analytics/use-leaderboards/use-leaderboards';
 import { useTopPosts } from '@/hooks/data/analytics/use-top-posts/use-top-posts';
@@ -48,7 +48,7 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
     UsersService.getInstance(token),
   );
   const { href } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const { brandId } = useCollectionScope();
   const { dateRange, refreshTrigger, filters } = useAnalyticsContext();
   const hasReportingSelection = Boolean(
@@ -225,11 +225,12 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
             ? analytics.viewsGrowth
             : undefined,
         trendLabel: 'vs prev',
-        value:
+        value: analytics?.totalViews || 0,
+        unavailableLabel:
           analytics?.viewDestinations === 0 &&
           (analytics?.eligibleDestinations ?? 0) > 0
             ? reporting('unavailable')
-            : analytics?.totalViews || 0,
+            : undefined,
       },
       {
         analyticsMetric: 'engagement' as const,
@@ -244,10 +245,11 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
       {
         analyticsMetric: 'engagementRate' as const,
         label: reporting('engagementRatio'),
-        value:
+        value: `${(analytics?.avgEngagementRate || 0).toFixed(2)}%`,
+        unavailableLabel:
           analytics?.viewDestinations === analytics?.eligibleDestinations &&
           (analytics?.totalViews ?? 0) > 0
-            ? `${(analytics?.avgEngagementRate || 0).toFixed(2)}%`
+            ? undefined
             : reporting('unavailable'),
       },
       {
@@ -311,8 +313,8 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
 
   const connectAccountsHref =
     scope === PageScope.SUPERADMIN
-      ? connectorsHref('providers')
-      : connectorsHref('socials');
+      ? settingsModalHref('organization/integrations')
+      : settingsModalHref('brand/accounts');
 
   const heroContent = useMemo<AnalyticsOverviewHeroContent | null>(() => {
     // Active dashboards need no status strip — metrics and charts carry the page.
@@ -375,7 +377,12 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
     : dashboardState;
 
   const primaryKpiItems = useMemo(() => {
-    if (scope === PageScope.SUPERADMIN || hasReportingSelection) {
+    // The six admin totals fill one grid of two rows of three.
+    if (scope === PageScope.SUPERADMIN) {
+      return kpiItems;
+    }
+
+    if (hasReportingSelection) {
       return kpiItems.slice(0, 4);
     }
 
@@ -385,10 +392,7 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
   }, [kpiItems, layoutState, scope, hasReportingSelection]);
 
   const secondaryKpiItems = useMemo(() => {
-    if (hasReportingSelection) return [];
-    if (scope === PageScope.SUPERADMIN) {
-      return kpiItems.slice(4);
-    }
+    if (scope === PageScope.SUPERADMIN || hasReportingSelection) return [];
 
     return layoutState === 'active' ? [kpiItems[0], kpiItems[5]] : [];
   }, [kpiItems, layoutState, scope, hasReportingSelection]);

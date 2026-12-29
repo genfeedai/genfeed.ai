@@ -1,0 +1,34 @@
+id: ts-no-backtracking-tag-regex
+language: Tsx
+severity: error
+message: This tag pattern rescans the whole text from every unclosed `<`. Keep `<` out of the class, or use stripHtmlTags / findHtmlBlocks.
+note: |-
+  In `<[^>]*>` the class may run across the next `<`, so a few thousand stray
+  `<` in a user document cost quadratic time and stall the thread. To drop tags
+  call stripHtmlTags, and for `<tag>…</tag>` blocks call findHtmlBlocks or
+  replaceHtmlBlocks (all from @genfeedai/contracts/constants). Where the pattern
+  reads attributes, exclude both brackets: `[^<>]*`.
+# A `<`, then before any other `<` a negated class that excludes `>` but not
+# `<`, repeated. `(?<name>` and `(?<=` are not tags.
+rule:
+  kind: regex_pattern
+  regex: (^|[^?])<[^<]*\[\^(?:[^\]<\\]|\\.)*>(?:[^\]<\\]|\\.)*\][*+{]
+files:
+  - apps/**/*.ts
+  - apps/**/*.tsx
+  - packages/**/*.ts
+  - packages/**/*.tsx
+ignores:
+  - "**/node_modules/**"
+  - "**/dist/**"
+  - "**/.next/**"
+  - "**/*.d.ts"
+  - "**/*.spec.ts"
+  - "**/*.spec.tsx"
+  - "**/*.test.ts"
+  - "**/*.test.tsx"
+  - "**/*.testing.ts"
+  - "**/__tests__/**"
+  - "**/__mocks__/**"
+  - "**/fixtures/**"
+  - "**/test/**"

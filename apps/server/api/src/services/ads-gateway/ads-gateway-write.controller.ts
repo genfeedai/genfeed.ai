@@ -1,18 +1,24 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { RequestTimeout } from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import {
   INVALID_CAMPAIGN_STATUS_MESSAGE,
   isAcceptedCampaignStatus,
 } from '@api/services/ads-gateway/ads-campaign-status.util';
 import { AdsGatewayService } from '@api/services/ads-gateway/ads-gateway.service';
 import { AdsGatewayRequestContextService } from '@api/services/ads-gateway/ads-gateway-request-context.service';
-import { isReviewedEditSaved } from '@api/services/ads-gateway/ads-reviewed-edit.util';
+import { assertAdAccount } from '@api/services/ads-gateway/ads-read-query.util';
+import {
+  isReviewedEditSaved,
+  savedUpdate,
+} from '@api/services/ads-gateway/ads-reviewed-edit.util';
 import {
   AdsGatewayCreateAdDto,
   AdsGatewayCreateAdSetDto,
@@ -23,17 +29,18 @@ import {
 } from '@api/services/ads-gateway/dto/ads-gateway-write.dto';
 import { MetaLibraryDraftService } from '@api/services/integrations/meta-ads/services/meta-library-draft.service';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
-import type { AdsUpdateResult } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   NotImplementedException,
   Param,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
@@ -42,21 +49,14 @@ import { MetaLibraryDraftDto } from './dto/meta-library-draft.dto';
 const ADS_WRITE_ROLES = [MemberRole.OWNER, MemberRole.ADMIN] as const;
 const ADS_WRITE_SCOPES = [ApiKeyScope.ADMIN] as const;
 
-function savedUpdate<TEntity, TChanges>(
-  id: string,
-  applied: TChanges,
-  record: TEntity | null,
-): AdsUpdateResult<TEntity, TChanges> {
-  return { id, applied, record };
-}
+const unsupported = (action: string) =>
+  new NotImplementedException(`This platform does not support ${action}.`);
 
 @AutoSwagger()
 @OrganizationModule('ads')
 @Controller('ads')
 @UseGuards(RolesGuard)
 export class AdsGatewayWriteController {
-  private readonly constructorName = 'AdsGatewayController';
-
   constructor(
     private readonly adsGatewayService: AdsGatewayService,
     private readonly requestContextService: AdsGatewayRequestContextService,
@@ -76,9 +76,7 @@ export class AdsGatewayWriteController {
     @Param('platform') platform: string,
     @Body() body: AdsGatewayCreateCampaignDto,
   ) {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.logger.log(`${caller} started for ${platform}`);
-
+    this.logStart(platform);
     const validPlatform = this.requestContextService.validatePlatform(platform);
     this.assertPausedOnlyStatus(body.status);
     const adapter = this.adsGatewayService.getAdapter(validPlatform);
@@ -106,9 +104,7 @@ export class AdsGatewayWriteController {
     @Param('campaignId') campaignId: string,
     @Body() body: AdsGatewayUpdateCampaignDto,
   ) {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.logger.log(`${caller} started for ${platform}`);
-
+    this.logStart(platform);
     const validPlatform = this.requestContextService.validatePlatform(platform);
     this.assertPausedOnlyStatus(body.status);
     const adapter = this.adsGatewayService.getAdapter(validPlatform);
@@ -144,9 +140,7 @@ export class AdsGatewayWriteController {
     @Param('platform') platform: string,
     @Body() body: AdsGatewayCreateAdSetDto,
   ) {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.logger.log(`${caller} started for ${platform}`);
-
+    this.logStart(platform);
     const validPlatform = this.requestContextService.validatePlatform(platform);
     const adapter = this.adsGatewayService.getAdapter(validPlatform);
     const { credentialId, adAccountId, loginCustomerId, ...input } = body;
@@ -172,9 +166,7 @@ export class AdsGatewayWriteController {
     @Param('platform') platform: string,
     @Body() body: AdsGatewayCreateAdDto,
   ) {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.logger.log(`${caller} started for ${platform}`);
-
+    this.logStart(platform);
     const validPlatform = this.requestContextService.validatePlatform(platform);
     const adapter = this.adsGatewayService.getAdapter(validPlatform);
     const { credentialId, adAccountId, loginCustomerId, ...input } = body;
@@ -204,10 +196,7 @@ export class AdsGatewayWriteController {
     const validPlatform = this.requestContextService.validatePlatform(platform);
     this.assertPausedOnlyStatus(body.status);
     const adapter = this.adsGatewayService.getAdapter(validPlatform);
-    if (!adapter.updateAdSet)
-      throw new NotImplementedException(
-        'This platform does not support updateAdSet.',
-      );
+    if (!adapter.updateAdSet) throw unsupported('updateAdSet');
     const { credentialId, adAccountId, loginCustomerId, ...input } = body;
     const ctx = await this.requestContextService.createAdapterContext(
       user,
@@ -236,10 +225,7 @@ export class AdsGatewayWriteController {
     const validPlatform = this.requestContextService.validatePlatform(platform);
     this.assertPausedOnlyStatus(body.status);
     const adapter = this.adsGatewayService.getAdapter(validPlatform);
-    if (!adapter.updateAd)
-      throw new NotImplementedException(
-        'This platform does not support updateAd.',
-      );
+    if (!adapter.updateAd) throw unsupported('updateAd');
     const { credentialId, adAccountId, loginCustomerId, ...input } = body;
     const ctx = await this.requestContextService.createAdapterContext(
       user,
@@ -252,6 +238,29 @@ export class AdsGatewayWriteController {
     return savedUpdate(adId, applied, record);
   }
 
+  /** Needs the write roles: only someone who can create an ad starts one. */
+  @TenantReadPolicy('owner')
+  @Get('meta/library-drafts/defaults')
+  @RolesDecorator(...ADS_WRITE_ROLES)
+  @RequiredScopes(...ADS_WRITE_SCOPES)
+  @ApiOperation({
+    operationId: 'AdsGatewayController.getMetaDraftDefaults',
+    summary: 'getMetaDraftDefaults',
+  })
+  async getMetaDraftDefaults(
+    @CurrentUser() user: User,
+    @Query('credentialId') credentialId: string,
+    @Query('adAccountId') adAccountId: string,
+  ) {
+    assertAdAccount(credentialId, adAccountId);
+    const ctx = await this.requestContextService.metaDraftContext(
+      user,
+      credentialId,
+    );
+    return this.drafts.defaults(ctx, adAccountId);
+  }
+
+  @RequestTimeout(MetaLibraryDraftService.REQUEST_TIMEOUT_MS)
   @Post('meta/library-drafts')
   @RolesDecorator(...ADS_WRITE_ROLES)
   @RequiredScopes(...ADS_WRITE_SCOPES)
@@ -268,6 +277,11 @@ export class AdsGatewayWriteController {
       body.credentialId,
     );
     return this.drafts.create(ctx, body);
+  }
+
+  private logStart(platform: string): void {
+    const handler = CallerUtil.getCallerName(1);
+    this.logger.log(`AdsGatewayController ${handler} started for ${platform}`);
   }
 
   private assertPausedOnlyStatus(status: unknown): void {

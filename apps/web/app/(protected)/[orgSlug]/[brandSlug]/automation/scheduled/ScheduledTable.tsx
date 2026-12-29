@@ -30,7 +30,7 @@ const KIND_ICONS = {
 
 function ScheduledRowActions(props: ScheduledItemActionsProps) {
   const { item, onRunNow } = props;
-  const translate = useTranslations('common.automation.scheduled');
+  const translate = useTranslations('pages.automation.scheduled');
 
   return (
     <CollectionItemActions
@@ -57,7 +57,7 @@ export default function ScheduledTable({
   onRunNow,
   onToggle,
 }: ScheduledTableProps) {
-  const translate = useTranslations('common.automation.scheduled');
+  const translate = useTranslations('pages.automation.scheduled');
 
   const columns = useMemo<TableColumn<ScheduledItem>[]>(
     () => [
@@ -144,6 +144,7 @@ export default function ScheduledTable({
       rowSidebar={{
         getId: (item) => `${item.kind}-${item.id}`,
         getTitle: (item) => item.name,
+        hasOwnTitle: true,
         kind: 'task',
         render: (item) => (
           <ScheduledInspector

@@ -25,8 +25,8 @@ import RunStatsStrip from './RunStatsStrip';
 const RUN_SORT_KEYS = ['status', 'durationMs', 'createdAt'];
 
 export default function MissionControl({ controls }: RunsViewProps) {
-  const translatePage = useTranslations('common.automation.runsPage');
-  const translate = useTranslations('common.automation.workflowExecutions');
+  const translatePage = useTranslations('pages.automation.runsPage');
+  const translate = useTranslations('pages.automation.workflowExecutions');
   const collectionScope = useCollectionScope();
   const isReady = isCollectionFetchReady(collectionScope);
   const brandParams = toBrandListParams(collectionScope);

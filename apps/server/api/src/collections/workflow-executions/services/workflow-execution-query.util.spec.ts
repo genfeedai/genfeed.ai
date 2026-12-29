@@ -1,13 +1,17 @@
+import { WorkflowExecutionQueryDto } from '@api/collections/workflow-executions/dto/create-workflow-execution.dto';
+import { buildLimitedCallerRunWhere } from '@api/collections/workflow-executions/services/limited-caller-runs.util';
 import {
   buildCancellableExecutionWhere,
   buildCustomerExecutionWhere,
   buildReadableExecutionWhere,
   resolveCustomerExecutionWorkflowIds,
 } from '@api/collections/workflow-executions/services/workflow-execution-query.util';
+import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { BATCH_WORKFLOW_EXECUTION_ID } from '@api/collections/workflows/services/batch-workflow-execution.definition';
 import { SYSTEM_WORKFLOW_PRINCIPAL_ID } from '@api/collections/workflows/system-workflow.contract';
 import { EXCLUDE_SYSTEM_WORKFLOW } from '@api/collections/workflows/utils/workflow-list-where.util';
 import { Prisma } from '@genfeedai/prisma';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 
 const authored = {
   workflow: {
@@ -270,6 +274,100 @@ function isReadable(execution: FakeExecution): boolean {
     ) as unknown as Record<string, unknown>,
   );
 }
+
+describe('which runs a caller limited to some brands may be told about', () => {
+  const toolRun = (userId: string) =>
+    chatTurnExecution({
+      canonicalId: 'agent.tool.get_review_queue',
+      threadId: null,
+      userId,
+      workflow: {
+        organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
+        isDeleted: false,
+        systemWorkflowCanonicalId: 'agent.tool.get_review_queue',
+      },
+    });
+  const agentRun = (brandId: string) =>
+    chatTurnExecution({
+      result: { metadata: { brandId } },
+      source: 'proactive',
+      strategyId: 'strategy-1',
+      userId: 'user-2',
+    });
+  const isTold = (execution: FakeExecution) =>
+    evaluateFilter(
+      execution as unknown as Record<string, unknown>,
+      buildLimitedCallerRunWhere('org-1', 'user-1') as Record<string, unknown>,
+    );
+
+  it.each([
+    ['their own tool call', toolRun('user-1'), true],
+    [
+      'a batch run they started',
+      batchParentExecution({ userId: 'user-1' }),
+      true,
+    ],
+    [
+      "a teammate's batch run, which records no brand",
+      batchParentExecution({ userId: 'user-2' }),
+      false,
+    ],
+    ['an agent run for their brand', agentRun('brand-1'), true],
+    ['an agent run for another brand', agentRun('brand-2'), false],
+    ["a teammate's tool call", toolRun('user-2'), false],
+  ])('%s', (_label, execution, expected) => {
+    expect(runWithBrandLimit(['brand-1'], () => isTold(execution))).toBe(
+      expected,
+    );
+  });
+
+  it('holds what they may read by id to the same runs', () => {
+    const teammates = batchParentExecution({ id: 'run-1', userId: 'user-2' });
+    expect(isReadable(teammates)).toBe(true);
+    runWithBrandLimit(['brand-1'], () => {
+      expect(isReadable(teammates)).toBe(false);
+      expect(isReadable(agentRun('brand-1'))).toBe(true);
+      expect(isReadable(agentRun('brand-2'))).toBe(false);
+    });
+  });
+
+  it('lists the batch runs of a limited caller, not those of others', async () => {
+    const service = new WorkflowExecutionsService(
+      {
+        workflow: {
+          findMany: async ({ where }: { where: Record<string, unknown> }) =>
+            where.systemWorkflowCanonicalId === BATCH_WORKFLOW_EXECUTION_ID
+              ? [{ id: 'batch' }]
+              : [],
+        },
+      } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    const where = await runWithBrandLimit(['brand-1'], () =>
+      service.buildCustomerListWhere(
+        'org-1',
+        new WorkflowExecutionQueryDto(),
+        'user-1',
+      ),
+    );
+    const isListed = (userId: string) =>
+      evaluateFilter(
+        { ...batchParentExecution({ userId }), workflowId: 'batch' },
+        where as Record<string, unknown>,
+      );
+
+    expect(isListed('user-1')).toBe(true);
+    expect(isListed('user-2')).toBe(false);
+  });
+
+  it('leaves a caller who sees every brand unfiltered', () => {
+    expect(isTold(toolRun('user-2'))).toBe(true);
+  });
+});
 
 describe('who may read one run (behavioral)', () => {
   it.each([

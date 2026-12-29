@@ -67,10 +67,8 @@ export class StripeWebhookService {
 
       case 'checkout.session.async_payment_succeeded': {
         const session = event.data.object as StripeCheckoutSession;
-        if (
-          session.metadata?.type === 'event-pack' &&
-          session.metadata.product === 'film'
-        )
+        // Any event order, photos or film, waits here for a delayed payment.
+        if (session.metadata?.type === 'event-pack')
           await this.eventFulfilment.handleCheckoutCompleted(session);
         break;
       }
@@ -83,14 +81,22 @@ export class StripeWebhookService {
           break;
         }
         await this.checkoutHandler.handleCheckoutCompleted(session, url);
+        const paymentIntentId =
+          typeof session.payment_intent === 'string'
+            ? session.payment_intent
+            : session.payment_intent?.id;
+        if (session.mode === 'payment' && paymentIntentId) {
+          await this.paymentHandler.applyEarlierReversals({ paymentIntentId });
+        }
         break;
       }
 
       case 'invoice.paid': {
-        await this.invoiceHandler.handleInvoicePaid(
-          event.data.object as StripeInvoice,
-          url,
-        );
+        const invoice = event.data.object as StripeInvoice;
+        await this.invoiceHandler.handleInvoicePaid(invoice, url);
+        await this.paymentHandler.applyEarlierReversals({
+          invoiceId: invoice.id,
+        });
         break;
       }
 

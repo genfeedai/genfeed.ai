@@ -94,11 +94,8 @@ export default function CredentialPostingTimesEditor({
   }, [credentialId, getToken]);
 
   return (
-    <div className="space-y-2" data-testid="posting-times-editor">
-      <p className="text-xs font-medium text-foreground">
-        {translate('title')}
-      </p>
-      <p className="text-2xs leading-4 text-muted-foreground">
+    <div className="space-y-4" data-testid="posting-times-editor">
+      <p className="max-w-prose text-xs text-muted-foreground">
         {translate('help')}
       </p>
       {times.length > 0 ? (
@@ -136,13 +133,13 @@ export default function CredentialPostingTimesEditor({
           })}
         </ul>
       ) : (
-        <p className="text-2xs text-muted-foreground">{translate('empty')}</p>
+        <p className="text-xs text-muted-foreground">{translate('empty')}</p>
       )}
-      <div className="flex items-end gap-2">
+      <div className="flex items-center gap-2">
         <Input
           aria-label={translate('newPostingTime')}
+          className="w-36"
           isDisabled={isSaving}
-          label={translate('addTime')}
           onChange={(event) => setDraft(event.target.value)}
           type="time"
           value={draft}
@@ -161,7 +158,7 @@ export default function CredentialPostingTimesEditor({
           size={ButtonSize.SM}
           variant={ButtonVariant.SECONDARY}
         >
-          {translate('add')}
+          {translate('addTime')}
         </Button>
       </div>
     </div>

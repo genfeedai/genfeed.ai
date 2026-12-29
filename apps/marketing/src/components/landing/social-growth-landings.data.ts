@@ -22,6 +22,8 @@ import {
  * One growth page per social platform, each built to be the link in that
  * platform's bio. Solo founders connect the agent they already use and
  * review its work in Genfeed before publishing.
+ * YouTube is the exception: it is available only in the Genfeed app, so its
+ * page describes work done there and never an outside agent.
  * Only list a platform here once Genfeed can publish to it.
  */
 
@@ -523,9 +525,8 @@ export const socialGrowthLandingConfigs: ServiceLandingConfig[] = [
     title: 'TikTok growth with your agent',
   },
   {
-    isAgentFirst: true,
     closingDescription:
-      'Connect your agent and turn your next product update into content for YouTube. Review the drafts in Genfeed, then publish when you are ready.',
+      'Turn your next recording into Shorts, titles and descriptions in the Genfeed app. Review the drafts, then publish when you are ready.',
     closingTitle: 'Build The Channel Without Becoming An Editor',
     deliverableBuckets: [
       {
@@ -557,17 +558,45 @@ export const socialGrowthLandingConfigs: ServiceLandingConfig[] = [
       },
     ],
     deliverablesDescription:
-      'The full YouTube growth loop inside your Genfeed workspace. Ask your connected agent to create and schedule approved content. You keep the channel, the assets, and the data.',
+      'The full YouTube growth loop inside your Genfeed workspace. Create content in the Genfeed app and schedule what you approve. You keep the channel, the assets, and the data.',
     deliverablesTitle: 'What you get',
-    faqDescription: SOCIAL_GROWTH_FAQ_DESCRIPTION,
-    faqs: socialGrowthFaqs({
-      audience:
-        'Founders, experts, and brands with things worth watching, where YouTube search could bring buyers for years, and the channel stalls because editing and packaging take longer than recording.',
-      platform: 'YouTube',
-      refusedTactics: 'buy views or subscribers, or run sub-for-sub schemes',
-      selfServe:
-        'topic research, Shorts clipping, titles and descriptions, scheduling, and analytics',
-    }),
+    faqDescription: 'What to know before connecting your channel.',
+    faqs: [
+      {
+        answer:
+          'Founders, experts, and brands with things worth watching, where YouTube search could bring buyers for years, and the channel stalls because editing and packaging take longer than recording.',
+        question: 'Who is this for?',
+      },
+      {
+        answer:
+          'In the Genfeed app. Connect your YouTube channel there, then use it for topic research, Shorts clipping, titles and descriptions, scheduling, and analytics. YouTube is available only in the Genfeed app, not to outside agents.',
+        question: 'Where do I work on my channel?',
+      },
+      {
+        answer:
+          'Yes. Give Genfeed your past videos, notes, and brand context. It uses that context to draft in your voice. You review and approve the content before publishing.',
+        question: 'Will it sound like me?',
+      },
+      {
+        answer:
+          'No. You choose what publishes and send your own replies. Genfeed helps prepare drafts and schedule approved videos. We do not buy views or subscribers, or run sub-for-sub schemes.',
+        question: 'Is this bots and fake engagement?',
+      },
+      {
+        answer:
+          'It depends on your niche, your starting point, and the content you publish. Genfeed does not promise subscriber counts. Use a steady cadence and review your channel analytics each week.',
+        question: 'How fast will the channel grow?',
+      },
+      {
+        answer:
+          'Add your brand context once, then create drafts in the app and review the results. You choose the cadence and when to publish.',
+        question: 'How much of my time does it take?',
+      },
+      {
+        answer: `${SIGN_UP_OFFER} Generating and publishing run on credits or a plan. No sales call is required.`,
+        question: 'How does pricing work?',
+      },
+    ],
     faqTitle: 'Common questions',
     fitLabel: SOCIAL_GROWTH_FIT_LABEL,
     fitSignals: [
@@ -577,7 +606,7 @@ export const socialGrowthLandingConfigs: ServiceLandingConfig[] = [
     ],
     heroAccent: 'YouTube channel',
     heroDescription:
-      'Turn your recordings into YouTube Shorts, scripts, titles, and descriptions with your existing agent. Genfeed gives you a place to review, schedule approved uploads, and track performance.',
+      'Turn your recordings into YouTube Shorts, scripts, titles, and descriptions in the Genfeed app. Review each draft, schedule approved uploads, and track performance in one place.',
     heroTitle: 'Grow your',
     includes: [
       'YouTube strategy and content pillars',
@@ -590,10 +619,10 @@ export const socialGrowthLandingConfigs: ServiceLandingConfig[] = [
       'Monthly performance review',
     ],
     intro:
-      'YouTube rewards channels that pick searchable topics, package them well, and feed the channel with Shorts between long-form uploads. The recording is the easy part; the editing and packaging are what stall most channels. Genfeed handles topic research, clipping, titles and descriptions, scheduling, and analytics. Ask your connected agent for the next batch from your product updates, notes, or customer insights. Review the drafts in Genfeed before publishing.',
+      'YouTube rewards channels that pick searchable topics, package them well, and feed the channel with Shorts between long-form uploads. The recording is the easy part; the editing and packaging are what stall most channels. Genfeed handles topic research, clipping, titles and descriptions, scheduling, and analytics. Start the next batch in the app from your recordings, notes, or customer insights, and review the drafts before publishing.',
     metaDescription:
-      'Create YouTube Shorts, scripts, and descriptions with your existing AI agent. Review in Genfeed, schedule approved uploads, and track results.',
-    metaTitle: 'YouTube Growth With Your Agent | Genfeed.ai',
+      'Create YouTube Shorts, scripts, and descriptions in the Genfeed app. Review each draft, schedule approved uploads, and track results in one place.',
+    metaTitle: 'YouTube Growth in the Genfeed App | Genfeed.ai',
     outcomes: [
       {
         description:
@@ -617,13 +646,35 @@ export const socialGrowthLandingConfigs: ServiceLandingConfig[] = [
     outcomesDescription:
       'Growth on YouTube comes from searchable topics, packaging, and a steady upload rhythm. Those are the first three things to break when you are busy.',
     outcomesTitle: 'What this solves',
-    process: agentLandingProcess(
-      'Ask your agent to turn your source footage into Shorts and draft titles, descriptions, and scripts.',
-    ),
-    processDescription: SOCIAL_GROWTH_PROCESS_DESCRIPTION,
+    priceCtaHint: 'Approve before publishing',
+    priceLabel: 'Work in the Genfeed app',
+    process: [
+      {
+        description:
+          'Sign in to the Genfeed app and connect your YouTube channel.',
+        step: 'Connect',
+      },
+      {
+        description:
+          'Turn your source footage into Shorts and draft titles, descriptions, and scripts.',
+        step: 'Draft',
+      },
+      {
+        description:
+          'Review the drafts. Refine the content and approve what you want to publish.',
+        step: 'Review',
+      },
+      {
+        description:
+          'Schedule approved uploads, then check your channel analytics before the next batch.',
+        step: 'Publish and learn',
+      },
+    ],
+    processDescription:
+      'You draft and review in the app. Genfeed schedules approved uploads and tracks the results.',
     processTitle: 'How it works',
     slug: 'youtube',
-    title: 'YouTube growth with your agent',
+    title: 'YouTube growth in the Genfeed app',
   },
   {
     isAgentFirst: true,

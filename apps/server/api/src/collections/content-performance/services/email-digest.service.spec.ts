@@ -5,6 +5,8 @@ import { HarnessProfilesService } from '@api/collections/harness-profiles/servic
 import { SERVER_TOKENS } from '@api/server.dependencies';
 import { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
 import { HarnessWinnerPromotionService } from '@api/services/harness/harness-winner-promotion.service';
+import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
+import { OrganizationCategory } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -116,6 +118,47 @@ describe('EmailDigestService durable delivery', () => {
           'performance-digest/brand-1/2026-08-01T00:00:00.000Z/2026-08-07T23:59:59.999Z',
       }),
     );
+  });
+
+  it('passes an expert digest through every contract that carries it', async () => {
+    prisma.organization.findFirst.mockResolvedValue({
+      accountType: OrganizationCategory.EXPERT,
+      label: 'Test org',
+      slug: 'test-org',
+      userId: 'owner-1',
+    });
+    getWeeklySummary.mockResolvedValue({
+      ...summary,
+      topPerformers: [
+        {
+          comments: 1,
+          description: 'Post',
+          engagementRate: 2,
+          id: 'analytics-1',
+          likes: 3,
+          origin: 'genfeed',
+          platform: 'twitter',
+          postId: 'post-1',
+          saves: 0,
+          shares: 0,
+          title: 'Post',
+          views: 10,
+        },
+      ],
+    });
+    listPromotedWinners.mockResolvedValue([{ content: 'Winning post' }]);
+
+    const prepared = await service.prepareDigest(options);
+    actionContractFor('email-digest.prepare').validateOutput(prepared);
+    const discover = actionContractFor('email-digest.discover-recipients');
+    discover.validateInput({ prepared });
+    const state = await service.discoverDigestRecipients(prepared);
+    discover.validateOutput(state);
+    const render = actionContractFor('email-digest.render');
+    render.validateInput({ state });
+    const rendered = service.renderDigest(state);
+    render.validateOutput(rendered);
+    expect(rendered.deliveries[0]?.html).toContain('Winning post');
   });
 
   it('rejects external recipient overrides before rendering or queueing', async () => {
@@ -250,7 +293,7 @@ describe('EmailDigestService durable delivery', () => {
       expect(html).toContain('Record next');
       expect(html).toContain('authority signals');
       expect(html).toContain(
-        'https://app.genfeed.ai/test-org/test-brand/settings/knowledge',
+        'https://app.genfeed.ai/test-org/test-brand/agent?settings=brand%2Fknowledge',
       );
     });
 
@@ -274,7 +317,7 @@ describe('EmailDigestService durable delivery', () => {
 
       expect(html).toContain('No ideas were promoted this week');
       expect(html).toContain(
-        'https://app.genfeed.ai/test-org/test-brand/settings/knowledge',
+        'https://app.genfeed.ai/test-org/test-brand/agent?settings=brand%2Fknowledge',
       );
     });
 
@@ -312,7 +355,7 @@ describe('EmailDigestService durable delivery', () => {
         'https://app.genfeed.ai/test-org/test-brand/library/assets',
         {
           corpusUrl:
-            'https://app.genfeed.ai/test-org/test-brand/settings/knowledge',
+            'https://app.genfeed.ai/test-org/test-brand/agent?settings=brand%2Fknowledge',
           isExpert: false,
           patternText: null,
           recordNextPrompt: '',
@@ -322,5 +365,21 @@ describe('EmailDigestService durable delivery', () => {
 
       expect(withNonExpertData).toBe(withoutExpertArg);
     });
+  });
+
+  it('never lets a digest without YouTube stand in for the full one', async () => {
+    const keyFor = async (isYoutubeExcluded?: boolean) => {
+      const prepared = await service.prepareDigest({
+        ...options,
+        ...(isYoutubeExcluded ? { isYoutubeExcluded } : {}),
+      });
+      const rendered = service.renderDigest(
+        await service.discoverDigestRecipients(prepared),
+      );
+      await service.deliverDigestRecipient(rendered.deliveries[0]);
+      return queueEmail.mock.calls.at(-1)?.[0].idempotencyKey;
+    };
+    const full = await keyFor();
+    await expect(keyFor(true)).resolves.not.toBe(full);
   });
 });

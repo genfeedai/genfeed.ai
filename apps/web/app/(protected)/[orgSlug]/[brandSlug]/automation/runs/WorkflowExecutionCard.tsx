@@ -24,9 +24,9 @@ export default function WorkflowExecutionCard({
   execution,
   onCancel,
 }: WorkflowExecutionCardProps) {
-  const translate = useTranslations('common.automation.workflowExecutions');
+  const translate = useTranslations('pages.automation.workflowExecutions');
   const translateExecutions = useTranslations(
-    'common.automation.workflows.executions',
+    'pages.automation.workflows.executions',
   );
   const { href } = useOrgUrl();
   const isActive =
@@ -36,8 +36,8 @@ export default function WorkflowExecutionCard({
   const durationMs = getExecutionDurationMs(execution);
 
   return (
-    <div className="gen-card flex flex-col gap-3 p-4">
-      <div className="flex items-center justify-between gap-3">
+    <div className="gen-card @container flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-2 @md:flex-row @md:items-center @md:justify-between @md:gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <RunStatusBadge
             isAwaitingApproval={getPendingApproval(execution) !== null}

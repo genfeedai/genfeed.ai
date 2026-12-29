@@ -1,3 +1,10 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import { analyticsCollectionAuthorizationFixture as baseAuthorizationFixture } from '@api/analytics/analytics-collection-authorization.fixture';
 import { LearningCheckpointService } from '@api/collections/content-learning/services/learning-checkpoint.service';
 import { learningHash } from '@api/collections/content-learning/services/learning-operation.service';
@@ -342,6 +349,48 @@ describe('PostAnalyticsService provider metric mapping', () => {
       }),
     );
   });
+
+  it.each([
+    ['TWITTER', 5],
+    ['YOUTUBE', 40],
+  ])(
+    'divides a %s video rate by the right exposure',
+    async (platform, rate) => {
+      const { service, upsert } = await createHarness(
+        {
+          brandId: 'brand_1',
+          id: 'post_1',
+          organizationId: 'org_1',
+          userId: 'user_1',
+        },
+        platform,
+      );
+      const metrics = { comments: 1, impressions: 80, likes: 3, views: 10 };
+      const context = {
+        organizationId: 'org_1',
+        brandId: 'brand_1',
+        credentialId: 'credential_1',
+      };
+      await (platform === 'TWITTER'
+        ? service.processTwitterAnalytics(
+            'post_1',
+            metrics,
+            context,
+            analyticsCollectionAuthorizationFixture,
+          )
+        : service.processYouTubeAnalytics(
+            'post_1',
+            metrics,
+            context,
+            analyticsCollectionAuthorizationFixture,
+          ));
+
+      expect(upsert.mock.calls[0]?.[0]).toMatchObject({
+        create: { engagementRate: rate, totalViews: 10 },
+        update: { engagementRate: rate },
+      });
+    },
+  );
 
   it('preserves X eligibility flags and bookmarks through persistence', async () => {
     const { service, upsert } = await createHarness({
@@ -707,6 +756,139 @@ describe('active scoped daily analytics reads', () => {
   });
 });
 
+describe('post analytics summary', () => {
+  async function summarize(rows: Record<string, unknown>[]) {
+    const dependencies = await persistenceDependencies();
+    return new PostAnalyticsService(
+      asPrismaService({
+        postAnalytics: { findMany: vi.fn().mockResolvedValue(rows) },
+      }),
+      {} as LoggerService,
+      {} as PostsService,
+      {} as OutliersService,
+      dependencies.checkpoints,
+      dependencies.workflowQueue,
+    ).getPostAnalyticsSummary('post', 'org');
+  }
+  const day = {
+    platform: 'TWITTER',
+    totalComments: 0,
+    totalLikes: 3,
+    totalSaves: 0,
+    totalShares: 0,
+    totalViews: 0,
+  };
+
+  it('reports impressions and the latest engagement rate for an X text post', async () => {
+    const summary = await summarize([
+      { ...day, engagementRate: 20, impressions: 15 },
+      { ...day, engagementRate: 60, impressions: 5 },
+    ]);
+    expect(summary).toMatchObject({
+      avgEngagementRate: 20,
+      totalImpressions: 15,
+      totalViews: 0,
+    });
+    expect(summary.platforms.TWITTER).toMatchObject({
+      engagementRate: 20,
+      totalImpressions: 15,
+    });
+  });
+
+  it('keeps earlier impressions when the latest snapshot has none', async () => {
+    const summary = await summarize([
+      { ...day, engagementRate: 20, impressions: null },
+      { ...day, engagementRate: 20, impressions: 15 },
+    ]);
+    expect(summary.totalImpressions).toBe(15);
+  });
+
+  it('tells unreported impressions apart from a measured zero', async () => {
+    const [unreported, zero] = await Promise.all([
+      summarize([{ ...day, engagementRate: 0, impressions: null }]),
+      summarize([{ ...day, engagementRate: 0, impressions: 0 }]),
+    ]);
+    expect(unreported.totalImpressions).toBeNull();
+    expect(zero.totalImpressions).toBe(0);
+  });
+});
+
+describe('YouTube is available only in the Genfeed app (post analytics)', () => {
+  const rows = [
+    { platform: 'YOUTUBE', totalViews: 900, totalLikes: 0 },
+    { platform: 'TWITTER', totalViews: 100, totalLikes: 0 },
+  ];
+
+  async function serviceOver() {
+    const findMany = vi
+      .fn()
+      .mockImplementation(({ where }) =>
+        Promise.resolve(rowsMatchingPlatformWhere(rows, where)),
+      );
+    const dependencies = await persistenceDependencies();
+    const service = new PostAnalyticsService(
+      asPrismaService({ postAnalytics: { findMany } }),
+      {} as LoggerService,
+      {} as PostsService,
+      {} as OutliersService,
+      dependencies.checkpoints,
+      dependencies.workflowQueue,
+    );
+    return service;
+  }
+
+  it.each(OUTSIDE_CALLERS)(
+    'leaves YouTube out of the summary for %s',
+    async (_caller, context) => {
+      const service = await serviceOver();
+      const summary = await runWithActionOrigin(context, () =>
+        service.getPostAnalyticsSummary('post', 'org'),
+      );
+      expect(Object.keys(summary.platforms)).toEqual(['TWITTER']);
+      expect(summary.totalViews).toBe(100);
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'still counts YouTube in the summary for %s',
+    async (_caller, context) => {
+      const service = await serviceOver();
+      const summary = await runWithActionOrigin(context, () =>
+        service.getPostAnalyticsSummary('post', 'org'),
+      );
+      expect(Object.keys(summary.platforms).sort()).toEqual([
+        'TWITTER',
+        'YOUTUBE',
+      ]);
+      expect(summary.totalViews).toBe(1000);
+    },
+  );
+
+  it('still counts YouTube when no caller is recorded', async () => {
+    const service = await serviceOver();
+    const summary = await service.getPostAnalyticsSummary('post', 'org');
+    expect(summary.totalViews).toBe(1000);
+  });
+
+  it.each(OUTSIDE_CALLERS)(
+    'leaves YouTube out of a date range for %s and refuses an explicit YouTube filter',
+    async (_caller, context) => {
+      const service = await serviceOver();
+      const start = new Date('2026-01-01');
+      const end = new Date('2026-01-31');
+      const results = await runWithActionOrigin(context, () =>
+        service.getAnalyticsByDateRange('post', start, end, 'org'),
+      );
+      expect(results.map((entry) => entry.platform)).toEqual(['TWITTER']);
+      await expect(
+        runWithActionOrigin(context, () =>
+          service.getAnalyticsByDateRange('post', start, end, 'org', 'YOUTUBE'),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+    },
+  );
+});
+
 function observationSource(): LearningPublicationSourceV1 {
   const association = {
     version: 1 as const,
@@ -934,6 +1116,7 @@ describe('C4 daily upsert, committed physical capture and awaited refresh', () =
         userId: analyticsCollectionAuthorizationFixture.initiatingActor.userId,
         canonicalId: CONTENT_LEARNING_ACTION_IDS.RECONCILE,
         source: 'content-learning-analytics',
+        canStandInForOwner: true,
         inputValues: {
           credentialId: 'credential_1',
           materializationOnly: true,

@@ -13,8 +13,7 @@ import {
   Injectable,
   NestInterceptor,
 } from '@nestjs/common';
-import { from, Observable, throwError } from 'rxjs';
-import { catchError, mergeMap } from 'rxjs/operators';
+import { defer, lastValueFrom, Observable } from 'rxjs';
 
 export type DeferredCreditsConfig = CreditsConfig & {
   deferred?: boolean;
@@ -46,14 +45,27 @@ export class CreditsInterceptor implements NestInterceptor {
       return next.handle(); // No credits to deduct
     }
 
-    return next.handle().pipe(
-      mergeMap((response: unknown) => this.settle(request, response)),
-      catchError((error: unknown) =>
-        from(this.settleOrRelease(request, error)).pipe(
-          mergeMap(() => throwError(() => error)),
-        ),
-      ),
-    );
+    return defer(() => this.runToSettlement(request, next));
+  }
+
+  /**
+   * A promise, so it outlives its subscriber: the request limit answers 408 and
+   * unsubscribes, but the handler keeps running and its credits still have to
+   * be charged or given back when it ends.
+   */
+  private async runToSettlement(
+    request: CreditsInterceptorRequest,
+    next: CallHandler,
+  ): Promise<unknown> {
+    try {
+      const response = await lastValueFrom(next.handle(), {
+        defaultValue: undefined,
+      });
+      return await this.settle(request, response);
+    } catch (error: unknown) {
+      await this.settleOrRelease(request, error);
+      throw error;
+    }
   }
 
   /**

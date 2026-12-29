@@ -1,3 +1,8 @@
+import {
+  AnnotationNode,
+  MotionControlNode,
+  WorkflowInputNode,
+} from '@genfeedai/workflows/ui/nodes';
 import { describe, expect, it } from 'vitest';
 
 import { cloudNodeTypes } from './merged-node-types';
@@ -28,5 +33,11 @@ describe('cloudNodeTypes', () => {
     }
     expect(cloudNodeTypes.analyticsGenericSync).toBeUndefined();
     expect(cloudNodeTypes.socialRead).toBeUndefined();
+  });
+
+  it('renders nodes with their own editor instead of the generic catalog node', () => {
+    expect(cloudNodeTypes.annotation).toBe(AnnotationNode);
+    expect(cloudNodeTypes.motionControl).toBe(MotionControlNode);
+    expect(cloudNodeTypes.workflowInput).toBe(WorkflowInputNode);
   });
 });

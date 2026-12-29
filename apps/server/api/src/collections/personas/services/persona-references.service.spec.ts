@@ -4,9 +4,14 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { PersonaAvailabilityMode } from '@genfeedai/contracts';
 import { MAX_CHARACTER_REFERENCES } from '@genfeedai/contracts/constants';
+import {
+  getBrandLimit,
+  runWithBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 
 const ORG = 'org-1';
 const BRAND = 'brand-a';
+const ORG_BRANDS = [BRAND, 'brand-b'];
 const PERSONA = 'persona-1';
 
 interface StoredRow {
@@ -58,6 +63,15 @@ function setup(
   });
   const client = {
     $queryRaw: vi.fn().mockResolvedValue([]),
+    brand: {
+      findFirst: vi.fn(
+        async (args: { where: { id: string; organizationId: string } }) =>
+          args.where.organizationId === ORG &&
+          ORG_BRANDS.includes(args.where.id)
+            ? { id: args.where.id }
+            : null,
+      ),
+    },
     ingredient: {
       findMany: vi.fn(async (args: { where: { id: { in: string[] } } }) =>
         args.where.id.in
@@ -169,6 +183,31 @@ describe('PersonaReferencesService', () => {
         }),
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(prisma.$transaction).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['add', 'remove', 'reorder'] as const)(
+    'refuses %s in a brand of another organization, even for a character open to all brands',
+    async (operation) => {
+      const { prisma, service } = setup({
+        availabilityMode: PersonaAvailabilityMode.ALL_BRANDS,
+        references: rows('img-1', 'img-2'),
+        validImages: ['img-1', 'img-2'],
+      });
+      const change = {
+        ...scope,
+        ingredientId: 'img-1',
+        ingredientIds: ['img-2', 'img-1'],
+      };
+
+      await expect(
+        service[operation]({ ...change, brandId: 'foreign-brand' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+
+      await expect(
+        service[operation]({ ...change, brandId: 'brand-b' }),
+      ).resolves.toBeDefined();
     },
   );
 
@@ -584,16 +623,30 @@ describe('PersonaReferencesService', () => {
       expect(state.avatarIngredientId).toBe('img-2');
     });
 
-    it('clears the primary when the last reference is removed', async () => {
-      const { service, state } = setup({
+    it('keeps the last picture of a character', async () => {
+      const { service, state, storedOrder } = setup({
         avatarIngredientId: 'img-1',
         references: rows('img-1'),
       });
 
       await expect(
         service.remove({ ...scope, ingredientId: 'img-1' }),
-      ).resolves.toEqual([]);
-      expect(state.avatarIngredientId).toBeNull();
+      ).rejects.toBeInstanceOf(ValidationException);
+      expect(storedOrder()).toEqual(['img-1']);
+      expect(state.avatarIngredientId).toBe('img-1');
+    });
+
+    it('keeps the last live picture when the others are in the trash', async () => {
+      const { service, storedOrder } = setup({
+        avatarIngredientId: 'img-1',
+        deleted: ['img-2'],
+        references: rows('img-1', 'img-2'),
+      });
+
+      await expect(
+        service.remove({ ...scope, ingredientId: 'img-1' }),
+      ).rejects.toBeInstanceOf(ValidationException);
+      expect(storedOrder()).toEqual(['img-1', 'img-2']);
     });
 
     it('is not found for an image that is not a reference', async () => {
@@ -704,6 +757,26 @@ describe('PersonaReferencesService', () => {
           organizationId: ORG,
         },
       });
+      expect(state.avatarIngredientId).toBe('img-2');
+    });
+
+    it('reaches a character of a brand the member does not see', async () => {
+      const { client, service, state } = setup({
+        avatarIngredientId: 'img-1',
+        deleted: ['img-1'],
+        references: rows('img-1', 'img-2'),
+      });
+      const [hidden] = await client.persona.findMany();
+      client.persona.findMany.mockImplementation(async () =>
+        getBrandLimit() ? [] : [hidden],
+      );
+
+      await runWithBrandLimit(
+        ['brand-b'],
+        () => service.resyncForIngredients(ORG, ['img-1']),
+        ORG,
+      );
+
       expect(state.avatarIngredientId).toBe('img-2');
     });
 

@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { type AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
@@ -1239,6 +1240,10 @@ export async function createVisualCodeAcceptanceFixture(
         {
           provide: ScheduledConversationRunnerService,
           useValue: unusedPort('scheduledConversationRunner'),
+        },
+        {
+          provide: AgentStrategySpendService,
+          useValue: unusedPort('strategySpend'),
         },
         { provide: FoldersService, useValue: unusedPort('folders') },
         {

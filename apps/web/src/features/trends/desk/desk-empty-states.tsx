@@ -18,7 +18,7 @@ export function DiscoveryReadinessCards({
 }: {
   summary: TrendsSummary;
 }) {
-  const translate = useTranslations('common.trends.desk.readiness');
+  const translate = useTranslations('pages.discoveryTrends.desk.readiness');
   return (
     <MetricCardGrid className="mb-5" columns={3}>
       <MetricCard
@@ -63,7 +63,7 @@ export function DeskEmptyState({
   sourceHealthHref: string;
   hasSources?: boolean;
 }) {
-  const translateDesk = useTranslations('common.trends.desk');
+  const translateDesk = useTranslations('pages.discoveryTrends.desk');
 
   if (hasSearch) {
     return (

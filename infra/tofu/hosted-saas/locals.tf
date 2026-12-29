@@ -92,7 +92,11 @@ locals {
     name      = "REDIS_PASSWORD"
     valueFrom = aws_ssm_parameter.redis_password.arn
   }]
-  service_task_secrets = concat(local.task_secrets, local.redis_task_secrets)
+  # Only notifications sends to Apple, and it reads its own allowlist below.
+  service_task_secrets = concat(
+    [for secret in local.task_secrets : secret if secret.name != "APNS_CREDENTIALS"],
+    local.redis_task_secrets,
+  )
 
   # Env var name = last path segment, e.g. <path>/HARNESS_SEED_GENFEED_BRAND.
   harness_seed_task_secrets = var.harness_seed_ssm_path == "" ? [] : [
@@ -134,6 +138,7 @@ locals {
     # Do not add it here: ECS forbids the same name in environment and secrets.
     notifications = toset([
       "API_SECRET_KEY",
+      "APNS_CREDENTIALS",
       "CHROME_EXTENSION_ID",
       "DISCORD_BOT_TOKEN",
       "DISCORD_CLIENT_ID",
@@ -171,15 +176,16 @@ locals {
   # runs at 1. Background/stateless services run on FARGATE_SPOT (~65-70% lower
   # compute cost; workers/files have 120s SIGTERM drain matching the 120s Spot
   # interruption notice). Primary public entrypoints (api, mcp) stay on FARGATE
-  # On-Demand. `files` stays at 512 CPU / 2048 MB (still FARGATE_SPOT + ARM64)
-  # because WatermarkExportService (512 MB / 2560x1440 libx264, #8001) and
-  # Remotion headless Chromium OOM-kill under 1024 MB. The Discord, Slack and
-  # Telegram bots are not deployed here; their code stays in the repository and
-  # runs from source or the development compose.
+  # On-Demand. `files` gets 4096 CPU / 8192 MB (still FARGATE_SPOT + ARM64)
+  # because a person waits for its ffmpeg encodes: at 512 CPU one 50 second
+  # vertical clip took almost four minutes. WatermarkExportService (512 MB /
+  # 2560x1440 libx264, #8001) and Remotion headless Chromium also OOM-kill under
+  # 1024 MB. The Discord, Slack and Telegram bots are not deployed here; their
+  # code stays in the repository and runs from source or the development compose.
   services = {
     api           = { filter = "@genfeedai/api", port = 3010, cpu = 1024, mem = 3072, capacity_provider = "FARGATE", alb = true, health_grace = 600, desired = 1 }
     workers       = { filter = "@genfeedai/workers", port = 3013, cpu = 512, mem = 2048, capacity_provider = "FARGATE_SPOT", alb = false, health_grace = 600, desired = 1 }
-    files         = { filter = "@genfeedai/files", port = 3012, cpu = 512, mem = 2048, capacity_provider = "FARGATE_SPOT", alb = false, health_grace = 60, desired = 1 }
+    files         = { filter = "@genfeedai/files", port = 3012, cpu = 4096, mem = 8192, capacity_provider = "FARGATE_SPOT", alb = false, health_grace = 60, desired = 1 }
     mcp           = { filter = "@genfeedai/mcp", port = 3014, cpu = 256, mem = 512, capacity_provider = "FARGATE", alb = true, health_grace = 60, desired = 1 }
     notifications = { filter = "@genfeedai/notifications", port = 3011, cpu = 256, mem = 512, capacity_provider = "FARGATE_SPOT", alb = true, health_grace = 60, desired = 1 }
     # Editor exports only, started by the render backlog and stopped when it is

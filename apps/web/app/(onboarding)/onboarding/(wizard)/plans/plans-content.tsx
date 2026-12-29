@@ -2,10 +2,8 @@
 
 import { resolveOnboardingExitHref } from '@app/(onboarding)/onboarding/(wizard)/_expert/use-complete-onboarding.hook';
 import RoutedOrganizationBoundary from '@app/(protected)/routed-organization-boundary';
-import {
-  BrandProvider,
-  useBrand,
-} from '@contexts/user/brand-context/brand-context';
+import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { BrandProvider } from '@contexts/user/brand-context/brand-provider';
 import {
   RoutedOrganizationProvider,
   useRoutedOrganization,
@@ -22,6 +20,7 @@ import {
 import { EnvironmentService } from '@services/core/environment.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
 import { Text } from '@ui/typography/text';
@@ -29,12 +28,16 @@ import { CreditCard } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import type {
   PlanChoice,
   PlanChoiceScreenProps,
 } from '@/features/onboarding/props/plan-choice.props';
 import { cameraDestination } from '@/lib/onboarding/camera-workflow';
+import {
+  captureOnboardingStep,
+  captureOnboardingStepOnce,
+} from '@/lib/onboarding/onboarding-step-analytics';
 import {
   PlanChoiceTiles,
   readStoredPlanChoice,
@@ -133,6 +136,13 @@ function PlanChoiceScreen({ organization }: PlanChoiceScreenProps) {
   const { options, startCheckout } = usePlanChoice();
   const [choice, setChoice] = useState<PlanChoice>(readStoredPlanChoice);
   const [isStartingCheckout, setIsStartingCheckout] = useState(false);
+  const organizationId = organization?.id ?? '';
+  const reportShown = useCallback(
+    (node: HTMLElement | null) => {
+      if (node) captureOnboardingStepOnce('plans', 'entered', organizationId);
+    },
+    [organizationId],
+  );
 
   const draftsHref =
     cameraDestination(useSearchParams()) ??
@@ -195,13 +205,17 @@ function PlanChoiceScreen({ organization }: PlanChoiceScreenProps) {
       });
     } catch (error) {
       logger.error('Failed to start checkout after onboarding', error);
+      captureOnboardingStep('plans', 'failed');
       NotificationsService.getInstance().error(translate('checkoutFailed'));
       setIsStartingCheckout(false);
     }
   };
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-8 pt-6">
+    <div
+      className="mx-auto flex max-w-2xl flex-col gap-8 pt-6"
+      ref={reportShown}
+    >
       <div className="flex flex-col gap-3">
         <h1 className="text-3xl font-semibold tracking-tight text-foreground md:text-4xl text-balance">
           {translate('title')}
@@ -223,16 +237,18 @@ function PlanChoiceScreen({ organization }: PlanChoiceScreenProps) {
       />
 
       <div className="flex flex-col gap-3">
-        <Button
-          className="w-full sm:w-fit"
-          icon={<CreditCard className="size-4" />}
-          isDisabled={selected.isUnavailable || isStartingCheckout}
-          isLoading={isStartingCheckout}
-          onClick={() => void handleContinue()}
-          variant={ButtonVariant.DEFAULT}
-        >
-          {selected.cta}
-        </Button>
+        <BuyerOnly>
+          <Button
+            className="w-full sm:w-fit"
+            icon={<CreditCard className="size-4" />}
+            isDisabled={selected.isUnavailable || isStartingCheckout}
+            isLoading={isStartingCheckout}
+            onClick={() => void handleContinue()}
+            variant={ButtonVariant.DEFAULT}
+          >
+            {selected.cta}
+          </Button>
+        </BuyerOnly>
         <Text as="p" size="xs" color="muted">
           {translate('stripeNote')}
         </Text>
@@ -244,6 +260,7 @@ function PlanChoiceScreen({ organization }: PlanChoiceScreenProps) {
           <Link
             className="text-foreground underline underline-offset-4"
             href={draftsHref}
+            onClick={() => captureOnboardingStep('plans', 'skipped')}
           >
             {translate('draftsLink')}
           </Link>

@@ -18,14 +18,7 @@ import {
 } from '@ui/primitives/select';
 import Spinner from '@ui/primitives/spinner';
 import { Toggle } from '@ui/primitives/toggle';
-import {
-  Bold,
-  Code,
-  Italic,
-  List,
-  Sparkles,
-  Strikethrough,
-} from 'lucide-react';
+import { Bold, Code, Italic, List, Pencil, Strikethrough } from 'lucide-react';
 import type {
   RichTextEditorAiConfig,
   RichTextEditorFormatToggleProps,
@@ -246,7 +239,7 @@ export default function RichTextEditorToolbar({
                   <Spinner size={ComponentSize.XS} />
                 ) : (
                   <span className="flex items-center gap-1 text-xs">
-                    <Sparkles className="size-3.5" />
+                    <Pencil className="size-3.5" />
                     {AI_ACTION_LABELS[action]}
                   </span>
                 )}

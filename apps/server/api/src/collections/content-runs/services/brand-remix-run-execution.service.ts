@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { omitUndefinedDeep } from '@api/collections/content-runs/services/brand-remix-action-output.util';
 import {
   BRAND_REMIX_DOWNSTREAM_ACTION_IDS,
   BRAND_REMIX_DOWNSTREAM_WORKFLOW_IDS,
@@ -77,7 +78,6 @@ type BrandRemixVariantItem = {
 };
 type BrandRemixGenerateState = {
   avatarByokBypass: boolean;
-  baseInput?: BrandRemixGenerateState;
   brandContext: ResolvedBrandContext;
   brandId: string;
   config: BrandRemixRunConfig;
@@ -109,11 +109,11 @@ export class BrandRemixRunExecutionService implements OnModuleInit {
   onModuleInit(): void {
     const ids = BRAND_REMIX_DOWNSTREAM_ACTION_IDS;
     this.systemWorkflowRunner.registerAction(ids.GENERATE_CLAIM, (request) =>
-      this.claimAction(request),
+      this.claimAction(request).then(omitUndefinedDeep),
     );
     this.systemWorkflowRunner.registerAction(
       ids.GENERATE_ADOPT_ORPHANS,
-      (request) => this.adoptOrphansAction(request),
+      (request) => this.adoptOrphansAction(request).then(omitUndefinedDeep),
     );
     this.systemWorkflowRunner.registerAction(
       ids.GENERATE_RESOLVE_VARIANT_CREDITS,
@@ -121,7 +121,7 @@ export class BrandRemixRunExecutionService implements OnModuleInit {
     );
     this.systemWorkflowRunner.registerAction(
       ids.GENERATE_RESERVE_CREDITS,
-      (request) => this.reserveCreditsAction(request),
+      (request) => this.reserveCreditsAction(request).then(omitUndefinedDeep),
     );
     this.systemWorkflowRunner.registerAction(
       ids.GENERATE_DISPATCH_VARIANT,
@@ -129,11 +129,11 @@ export class BrandRemixRunExecutionService implements OnModuleInit {
     );
     this.systemWorkflowRunner.registerAction(
       ids.GENERATE_RECONCILE,
-      (request) => this.reconcileAction(request),
+      (request) => this.reconcileAction(request).then(omitUndefinedDeep),
     );
     this.systemWorkflowRunner.registerAction(
       ids.GENERATE_CLEAR_CLAIM,
-      (request) => this.clearClaimAction(request),
+      (request) => this.clearClaimAction(request).then(omitUndefinedDeep),
     );
     for (const definition of buildBrandRemixGenerateWorkflowDefinitions()) {
       this.systemWorkflowRunner.registerWorkflow(definition);
@@ -196,16 +196,7 @@ export class BrandRemixRunExecutionService implements OnModuleInit {
     state: BrandRemixGenerateState,
     items: BrandRemixVariantItem[],
   ): BrandRemixGenerateState {
-    const { baseInput: _baseInput, ...rest } = state;
-    const next = {
-      ...rest,
-      hasWork: items.length > 0,
-      items,
-    };
-    return {
-      ...next,
-      baseInput: next,
-    };
+    return { ...state, hasWork: items.length > 0, items };
   }
 
   private async claimAction(

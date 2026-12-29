@@ -59,7 +59,7 @@ export async function readBreakoutMonthlyUsage(
   });
 }
 
-/** Credit windows use the same UTC boundaries as the strategy reset scheduler. */
+/** Weekly and monthly windows are UTC; the day is the strategy's own. */
 export async function readBreakoutCreditUsage(
   tx: Prisma.TransactionClient,
   input: Readonly<BreakoutCreditUsageInput>,

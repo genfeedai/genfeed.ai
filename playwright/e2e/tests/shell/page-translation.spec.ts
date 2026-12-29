@@ -122,12 +122,7 @@ test.describe('Browser page translation', () => {
     await expectDocumentOptedOut(authenticatedPage);
     expect(await translateLikeChrome(authenticatedPage)).toBe(0);
 
-    await settingsPage.settingsNav
-      .getByRole('link', { exact: true, name: 'Notifications' })
-      .click();
-    await expect(authenticatedPage).toHaveURL(
-      new RegExp(`${APP_ROUTES.SETTINGS.NOTIFICATIONS}$`),
-    );
+    await settingsPage.navigateFromMenu('Notifications');
     expect(await translateLikeChrome(authenticatedPage)).toBe(0);
 
     await assertRouteRenders(

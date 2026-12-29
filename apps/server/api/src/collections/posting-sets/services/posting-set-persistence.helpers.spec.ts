@@ -41,6 +41,7 @@ describe('posting-set persistence helpers', () => {
 
     expect(thrown).toBeInstanceOf(BadRequestException);
     expect((thrown as BadRequestException).getResponse()).toMatchObject({
+      detail: expect.stringMatching(/^targets: .+/),
       title: 'Invalid posting set payload',
     });
   });

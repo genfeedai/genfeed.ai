@@ -74,7 +74,6 @@ const PLATFORM_COMPACT_LABELS: Readonly<Record<Platform, string>> = {
   [Platform.TIKTOK_ADS]: 'TTA',
   [Platform.TWITCH]: 'TW',
   [Platform.TWITTER]: 'X',
-  [Platform.UNIPILE]: 'UP',
   [Platform.WHATSAPP]: 'WA',
   [Platform.WORDPRESS]: 'WP',
   [Platform.X_ADS]: 'XA',
@@ -153,6 +152,16 @@ export function formatPlatformLabel(value: unknown): string | null {
 
   // Unknown free text — title-case as a last resort so callers still get a label.
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
+}
+
+/**
+ * Label of the app a person writes to Genfeed in. Facebook's chat app has a
+ * name of its own.
+ */
+export function formatChatAppLabel(value: unknown): string | null {
+  return parsePlatform(value) === Platform.FACEBOOK
+    ? 'Messenger'
+    : formatPlatformLabel(value);
 }
 
 /**

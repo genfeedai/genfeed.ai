@@ -4,14 +4,13 @@ import {
   getCadenceWeek,
   resolveCadencePolicy,
 } from '@api/collections/agent-strategies/services/agent-strategy-cadence.util';
+import { readStrategySpend } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import {
   readBreakoutCreditUsage,
   readBreakoutMonthlyUsage,
 } from '@api/collections/outliers/services/breakout-monthly-usage.util';
-import {
-  getNextDailyReset,
-  getNextWeeklyReset,
-} from '@api/collections/workflows/services/agent-autopilot-time.util';
+import { readAgentPostRoom } from '@api/collections/posts/services/agent-post-limit.util';
+import { currentWorkflowAccountingScope } from '@api/collections/workflow-executions/services/workflow-accounting.context';
 import { resolveBillingAccountAccess } from '@api/tenancy/billing-account-scope';
 import {
   billingAccountScopedWhere,
@@ -42,11 +41,7 @@ const capList = z
   .refine((rows) => new Set(rows.map((row) => row.key)).size === rows.length);
 const policySchema = z.object({
   dailyCreditBudget: credits.default(0),
-  dailyCreditsUsed: credits.default(0),
-  creditsUsedToday: credits.default(0),
   weeklyCreditBudget: credits.optional(),
-  creditsUsedThisWeek: credits.default(0),
-  monthToDateCreditsUsed: credits.default(0),
   postsPerWeek: z.number().int().optional(),
   publishingCeilingPerWeek: z.number().int().optional(),
   readyDraftReserve: z.number().int().optional(),
@@ -139,19 +134,32 @@ export async function readBreakoutLiveCapacity(
         })
       ).map((row) => row.generationKey)
     : [];
+  const now = new Date(input.nowMs);
+  const spend = await readStrategySpend(
+    tx,
+    { id: strategyId, timezone: c.timezone },
+    {
+      organizationId,
+      now,
+      excludeRunId: currentWorkflowAccountingScope()?.workflowExecutionId,
+    },
+  );
   const usage = await readBreakoutMonthlyUsage(tx, {
     ...input,
     ownGenerationKeys,
-    storedMonthlyUsed: c.monthToDateCreditsUsed,
+    storedMonthlyUsed: spend.month.spentCredits,
   });
   if (usage.status === 'held') return usage;
-  const now = new Date(input.nowMs);
   const monthlyCreditBudget = resolveMonthlyCreditBudget(
     c.dailyCreditBudget,
     b.monthlyCreditBudget,
     now,
   );
-  const monthly = Math.max(0, monthlyCreditBudget - usage.usedCredits);
+  const monthly = Math.max(
+    0,
+    monthlyCreditBudget -
+      Math.max(usage.usedCredits, spend.month.committedCredits),
+  );
   const scope = await resolveBillingAccountAccess(organizationId, tx);
   const wallet = await tx.creditBalance.findFirst({
     where: billingAccountScopedWhere(scope),
@@ -164,20 +172,18 @@ export async function readBreakoutLiveCapacity(
     !credits.safeParse(wallet.heldAmount).success
   )
     return { status: 'held', reason: 'wallet_unavailable' };
-  const dailyEnd = getNextDailyReset(now).getTime();
-  const weeklyEnd = getNextWeeklyReset(now).getTime();
   const dailyUsage = await readBreakoutCreditUsage(tx, {
     ...input,
-    periodStartMs: dailyEnd - 24 * 60 * 60_000,
-    periodEndMs: dailyEnd,
-    storedUsed: Math.max(c.dailyCreditsUsed, c.creditsUsedToday),
+    periodStartMs: spend.day.start.getTime(),
+    periodEndMs: spend.day.end.getTime(),
+    storedUsed: spend.day.spentCredits,
   });
   if (dailyUsage.status === 'held') return dailyUsage;
   const weeklyUsage = await readBreakoutCreditUsage(tx, {
     ...input,
-    periodStartMs: weeklyEnd - 7 * 24 * 60 * 60_000,
-    periodEndMs: weeklyEnd,
-    storedUsed: c.creditsUsedThisWeek,
+    periodStartMs: spend.week.start.getTime(),
+    periodEndMs: spend.week.end.getTime(),
+    storedUsed: spend.week.spentCredits,
   });
   if (weeklyUsage.status === 'held') return weeklyUsage;
   const expectedSpend = Number(
@@ -255,6 +261,11 @@ export async function readBreakoutLiveCapacity(
       .map((post) => post.groupId || post.id),
   );
   const truncated = posts.length >= 1001;
+  // A new response is one more post of the agent. At publication it exists
+  // already and was counted when it was written.
+  const room = currentPublication
+    ? null
+    : await readAgentPostRoom(tx, { organizationId, strategyId }, now);
   return {
     status: 'available',
     capturedAt: now.toISOString(),
@@ -266,16 +277,20 @@ export async function readBreakoutLiveCapacity(
     cadenceTruncated: truncated,
     remainingPublicationSlots: truncated
       ? null
-      : Math.max(0, policy.ceiling - groups.size),
+      : Math.min(
+          Math.max(0, policy.ceiling - groups.size),
+          room?.remainingThisWeek ?? Number.POSITIVE_INFINITY,
+        ),
     budget: {
       remainingDailyCredits: Math.max(
         0,
-        c.dailyCreditBudget - dailyUsage.usedCredits,
+        c.dailyCreditBudget -
+          Math.max(dailyUsage.usedCredits, spend.day.committedCredits),
       ),
       remainingWeeklyCredits: Math.max(
         0,
         resolveWeeklyCreditBudget(c.dailyCreditBudget, c.weeklyCreditBudget) -
-          weeklyUsage.usedCredits,
+          Math.max(weeklyUsage.usedCredits, spend.week.committedCredits),
       ),
       remainingMonthlyCredits: monthly,
       availableOrganizationCredits: Math.max(

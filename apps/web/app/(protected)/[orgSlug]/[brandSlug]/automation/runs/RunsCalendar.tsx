@@ -69,9 +69,9 @@ export default function RunsCalendar({
   onOpenDay,
   view,
 }: RunsCalendarProps) {
-  const translate = useTranslations('common.automation.runsPage');
-  const translateRuns = useTranslations('common.automation.workflowExecutions');
-  const translateScheduled = useTranslations('common.automation.scheduled');
+  const translate = useTranslations('pages.automation.runsPage');
+  const translateRuns = useTranslations('pages.automation.workflowExecutions');
+  const translateScheduled = useTranslations('pages.automation.scheduled');
   const collectionScope = useCollectionScope();
   const isReady = isCollectionFetchReady(collectionScope);
   const { brandId } = toBrandListParams(collectionScope);

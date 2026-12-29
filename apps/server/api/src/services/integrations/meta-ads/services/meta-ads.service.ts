@@ -10,6 +10,7 @@ import type {
   MetaAdVideo,
   MetaCampaign,
   MetaCampaignComparison,
+  MetaGraphAd,
   MetaGraphAdCreative,
   MetaGraphAdSet,
   MetaImageUploadResponse,
@@ -24,10 +25,12 @@ import { buildMetaAdCreative } from '@api/services/integrations/meta-ads/utils/m
 import {
   META_AD_CREATIVE_EXPANSION,
   META_AD_CREATIVE_FIELDS,
+  readMetaAd,
   readMetaAdCreative,
 } from '@api/services/integrations/meta-ads/utils/meta-ad-creative-read.util';
 import { readMetaAdImageBytes } from '@api/services/integrations/meta-ads/utils/meta-ad-image.util';
 import {
+  buildMetaAdSet,
   META_AD_SET_FIELDS,
   readMetaAdSet,
 } from '@api/services/integrations/meta-ads/utils/meta-ad-set.util';
@@ -43,12 +46,23 @@ import {
   type MetaGraphCampaign,
   readMetaCampaign,
 } from '@api/services/integrations/meta-ads/utils/meta-campaign.util';
+import { toMetaGraphParams } from '@api/services/integrations/meta-ads/utils/meta-graph-params.util';
 import {
   deliveredMetaResults,
   extractMetaMetricValue,
   metaInsightsQuery,
   normalizeMetaInsights,
 } from '@api/services/integrations/meta-ads/utils/meta-insights.util';
+import {
+  META_PIXEL_FIELDS,
+  type MetaGraphPixel,
+  readMetaPixels,
+} from '@api/services/integrations/meta-ads/utils/meta-pixel.util';
+import type {
+  MetaAdPixel,
+  MetaDraftDefaults,
+} from '@genfeedai/contracts/interfaces';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import {
   getIntegrationProviderDefinition,
   IntegrationHttpClient,
@@ -112,38 +126,13 @@ export class MetaAdsService {
     return `${this.BASE_URL}/${this.API_VERSION}/${path}`;
   }
 
-  private toHttpServiceParams(
-    searchParams: URLSearchParams,
-  ): Record<string, string | number> {
-    return Object.fromEntries(
-      [...searchParams.entries()].map(([key, value]) => {
-        // Meta object IDs (id, campaign_id, adset_id, account_id, …) are opaque
-        // string handles that frequently exceed Number.MAX_SAFE_INTEGER.
-        // Coercing them to numbers silently corrupts large IDs and breaks the
-        // Graph API, so ID-typed keys must always stay strings. Genuinely
-        // numeric fields (budgets, ages, etc.) are still coerced for axios.
-        if (key === 'id' || key.endsWith('_id')) {
-          return [key, value];
-        }
-
-        const numericValue = Number(value);
-        return [
-          key,
-          value.trim() !== '' && Number.isFinite(numericValue)
-            ? numericValue
-            : value,
-        ];
-      }),
-    );
-  }
-
   private async fetchViaHttpService(
     input: RequestInfo | URL,
     init?: RequestInit,
   ): Promise<Response> {
     const parsedUrl = new URL(String(input));
     const url = `${parsedUrl.origin}${parsedUrl.pathname}`;
-    const params = this.toHttpServiceParams(parsedUrl.searchParams);
+    const params = toMetaGraphParams(parsedUrl.searchParams);
     const options = {
       headers: init?.headers as Record<string, string> | undefined,
       params,
@@ -238,7 +227,10 @@ export class MetaAdsService {
     return items;
   }
 
-  async draftDefaults(accessToken: string, adAccountId: string) {
+  async draftDefaults(
+    accessToken: string,
+    adAccountId: string,
+  ): Promise<MetaDraftDefaults> {
     const account = await this.makeRequest<{
       id: string;
       currency: string;
@@ -251,11 +243,31 @@ export class MetaAdsService {
       throw new Error('Meta account unavailable.');
     return {
       country: account.business_country_code,
-      dailyBudget: readMetaBudget(
+      currency: account.currency,
+      minDailyBudget: readMetaBudget(
         String(account.min_daily_budget),
         getMetaBudgetOffset(account.currency),
       ),
     };
+  }
+
+  /** Every pixel this ad account can use for its ads. */
+  async listAdPixels(
+    accessToken: string,
+    adAccountId: string,
+  ): Promise<MetaAdPixel[]> {
+    try {
+      const pixels = await this.listGraphPages<MetaGraphPixel>(
+        accessToken,
+        `${adAccountId}/adspixels`,
+        { fields: META_PIXEL_FIELDS, limit: 100 },
+        true,
+      );
+      return readMetaPixels(pixels);
+    } catch (error: unknown) {
+      this.loggerService.error('Meta pixels could not be read', error);
+      throw error;
+    }
   }
 
   async getAdAccounts(accessToken: string): Promise<MetaAdAccount[]> {
@@ -429,13 +441,7 @@ export class MetaAdsService {
   ): Promise<MetaAd[]> {
     const hasCreatives = Boolean(adSetId) && !options?.name;
     const pageSize = hasCreatives ? 50 : 200;
-    const items = await this.listGraphPages<{
-      adset_id?: string;
-      creative?: MetaGraphAdCreative;
-      id: string;
-      name: string;
-      status: string;
-    }>(
+    const items = await this.listGraphPages<MetaGraphAd>(
       accessToken,
       adSetId ? `${adSetId}/ads` : `${adAccountId}/ads`,
       {
@@ -453,13 +459,26 @@ export class MetaAdsService {
     );
     return items
       .filter((item) => !adSetId || item.adset_id === adSetId)
-      .map(({ adset_id, creative, id, name, status }) => ({
-        adSetId: adset_id,
-        creative: creative && readMetaAdCreative(creative),
-        id,
-        name,
-        status,
-      }));
+      .map(readMetaAd);
+  }
+
+  /** Reading by id also finds archived ads, which the ads list leaves out. */
+  async listAdsByIds(
+    accessToken: string,
+    adAccountId: string,
+    adIds: string[],
+  ): Promise<MetaAd[]> {
+    const ads = await this.makeRequest<Record<string, MetaGraphAd>>(
+      accessToken,
+      '',
+      {
+        fields: `id,name,status,adset_id,account_id,${META_AD_CREATIVE_EXPANSION}`,
+        ids: adIds.join(','),
+      },
+    );
+    return Object.values(ads)
+      .filter((ad) => `act_${ad.account_id}` === adAccountId)
+      .map(readMetaAd);
   }
 
   async listAdVideos(
@@ -481,7 +500,7 @@ export class MetaAdsService {
   ): Promise<string> {
     for (const delayMs of VIDEO_THUMBNAIL_RETRY_DELAYS_MS) {
       if (delayMs > 0) {
-        await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+        await sleep(delayMs);
       }
       const response = await this.makeRequest<
         MetaGraphPage<{ is_preferred?: boolean; uri?: string }>
@@ -558,6 +577,21 @@ export class MetaAdsService {
       parentField,
       parentId,
     );
+  }
+
+  /** The whole account, one row per day it delivered. */
+  async listDailyInsights(
+    accessToken: string,
+    adAccountId: string,
+    params: MetaInsightsParams,
+  ): Promise<MetaInsightsData[]> {
+    const rows = await this.listGraphPages<Record<string, unknown>>(
+      accessToken,
+      `${adAccountId}/insights`,
+      { ...metaInsightsQuery(params), limit: 200, time_increment: 1 },
+      true,
+    );
+    return rows.map(normalizeMetaInsights);
   }
 
   private async getInsights(
@@ -792,18 +826,6 @@ export class MetaAdsService {
     return this.saveEdit(accessToken, campaignId, { status: 'PAUSED' });
   }
 
-  async updateCampaignBudget(
-    accessToken: string,
-    campaignId: string,
-    dailyBudget?: number,
-    lifetimeBudget?: number,
-  ): Promise<void> {
-    await this.updateCampaign(accessToken, campaignId, {
-      dailyBudget,
-      lifetimeBudget,
-    });
-  }
-
   async createAdSet(
     accessToken: string,
     adAccountId: string,
@@ -812,26 +834,10 @@ export class MetaAdsService {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const data: Record<string, unknown> = {
-        billing_event: params.billingEvent,
-        campaign_id: params.campaignId,
-        name: params.name,
-        optimization_goal: params.optimizationGoal,
-        status: 'PAUSED',
-        targeting: buildMetaAdSetTargeting(params.targeting, true),
-      };
-
-      Object.assign(
-        data,
+      const data = buildMetaAdSet(
+        params,
         await this.buildAccountBudget(accessToken, adAccountId, params),
       );
-      if (params.startTime) {
-        data.start_time = params.startTime;
-      }
-      if (params.endTime) {
-        data.end_time = params.endTime;
-      }
-
       const response = await this.makePostRequest<{ id: string }>(
         accessToken,
         `${adAccountId}/adsets`,

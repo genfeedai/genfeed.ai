@@ -55,16 +55,30 @@ describe('ArticlesService article cycle model config', () => {
       hasSettingsService = true,
       runWorkflow,
       savedCopywritingModel,
+      unwritableModel,
     }: {
       hasSettingsService?: boolean;
       runWorkflow?: (request: { inputValues: Record<string, unknown> }) => {
         result: unknown;
       };
       savedCopywritingModel?: string;
+      unwritableModel?: string;
     } = {},
   ) {
     const prisma = asPrismaService({
       article: {},
+      brand: {
+        findFirst: vi.fn(
+          async ({
+            where,
+          }: {
+            where: { id: string; organizationId: string };
+          }) =>
+            where.id === 'brand_1' && where.organizationId === organizationId
+              ? { id: where.id }
+              : null,
+        ),
+      },
     });
 
     const logger = createMockLogger();
@@ -93,6 +107,13 @@ describe('ArticlesService article cycle model config', () => {
       }),
     } as unknown as ModuleRef;
 
+    const textTaskModel = testTextTaskModel(
+      savedCopywritingModel ? { copywriting: savedCopywritingModel } : {},
+    );
+    vi.mocked(textTaskModel.writingModelKey).mockImplementation(async (key) =>
+      key === unwritableModel ? undefined : (key ?? undefined),
+    );
+
     const service = new ArticlesService(
       prisma,
       logger,
@@ -100,9 +121,7 @@ describe('ArticlesService article cycle model config', () => {
       new ArticleVersionService(logger),
       new ArticleInsightsService(logger, configService),
       new ArticleRemixService(logger),
-      testTextTaskModel(
-        savedCopywritingModel ? { copywriting: savedCopywritingModel } : {},
-      ),
+      textTaskModel,
       undefined, // notificationsService
       hasSettingsService ? organizationSettingsService : undefined,
       articlesContentService,
@@ -143,6 +162,19 @@ describe('ArticlesService article cycle model config', () => {
       reviewModel: MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_2_5_FLASH,
       updateModel: MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_2_5_FLASH,
     });
+  });
+
+  it('reviews and updates on the default when the saved model cannot write', async () => {
+    const reader = 'fal-ai/florence-2-large';
+    const { service } = buildService(
+      { defaultModelReview: reader, defaultModelUpdate: reader },
+      { unwritableModel: reader },
+    );
+
+    const config = await service.resolveArticleCycleModelConfig(organizationId);
+
+    expect(config.reviewModel).toBe(DEFAULT_MINI_TEXT_MODEL);
+    expect(config.updateModel).toBe(DEFAULT_MINI_TEXT_MODEL);
   });
 
   it('uses the saved copywriting model when no override is supplied', async () => {
@@ -274,5 +306,17 @@ describe('ArticlesService article cycle model config', () => {
         generationModel: MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_3_PRO,
       }),
     );
+  });
+
+  it('generates only for a brand of the organization of the run', async () => {
+    const { actions, service } = buildService(null);
+    service.onModuleInit();
+
+    await expect(
+      actions.get(ARTICLE_LOAD_GENERATION_ACTION_ID)?.({
+        context: { organizationId, userId: 'user_1' },
+        input: { brandId: 'brand_2', dto: { prompt: 'AI infrastructure' } },
+      }),
+    ).rejects.toThrow('Brand not found');
   });
 });

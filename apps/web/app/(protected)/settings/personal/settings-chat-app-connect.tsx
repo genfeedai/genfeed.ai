@@ -1,6 +1,10 @@
 'use client';
 
-import { ButtonVariant, formatPlatformLabel } from '@genfeedai/contracts';
+import {
+  ButtonVariant,
+  CredentialPlatform,
+  formatChatAppLabel,
+} from '@genfeedai/contracts';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { BotAccountLinksService } from '@services/organization/bot-account-links.service';
@@ -23,10 +27,10 @@ export default function SettingsChatAppConnect({
   onConnected,
   platform,
 }: SettingsChatAppConnectProps) {
-  const translate = useTranslations('common.settings.profile.chatApps');
+  const translate = useTranslations('pages.settings.profile.chatApps');
   const locale = useLocale();
   const { userId } = useAuthIdentity();
-  const label = formatPlatformLabel(platform) ?? platform;
+  const label = formatChatAppLabel(platform) ?? platform;
   const getService = useAuthedService((token: string) =>
     BotAccountLinksService.getInstance(token),
   );
@@ -127,7 +131,15 @@ export default function SettingsChatAppConnect({
 
   return (
     <SettingsRow
-      description={translate('scanDescription', { platform: label })}
+      description={translate(
+        // Discord and Slack ask the person to approve Genfeed instead of
+        // opening a chat.
+        platform === CredentialPlatform.DISCORD ||
+          platform === CredentialPlatform.SLACK
+          ? 'approveDescription'
+          : 'scanDescription',
+        { platform: label },
+      )}
       isStacked
       label={label}
     >

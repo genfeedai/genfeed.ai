@@ -183,7 +183,7 @@ it.each([
     expect(await screen.findByText(reason)).toBeTruthy();
     fireEvent.click(screen.getByText('Open social accounts on the web'));
     expect(Linking.openURL).toHaveBeenCalledWith(
-      'https://app.genfeed.ai/agent?connectors=socials',
+      'https://app.genfeed.ai/agent?settings=brand%2Faccounts',
     );
     expect(push).not.toHaveBeenCalled();
   },

@@ -11,6 +11,7 @@ import {
 } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import type { IModel } from '@genfeedai/contracts/interfaces';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModelsListProps } from '@/features/models/props/models.props';
 import AdminModelsPageContent from './admin-models-page-content';
@@ -541,5 +542,29 @@ describe('copy fix prompt', () => {
     expect(fixture.notifyError).toHaveBeenCalledWith(
       'Could not copy the prompt',
     );
+  });
+});
+
+describe('usage period control', () => {
+  it('goes to the page header period slot, not above the list', () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const withClient = (node: ReactNode) => (
+      <QueryClientProvider client={client}>{node}</QueryClientProvider>
+    );
+    render(withClient(<AdminModelsPageContent type="all" />));
+
+    const header = render(withClient(listProps.current?.dateRange));
+    expect(
+      within(header.container).getByRole('combobox', { name: 'Usage period' }),
+    ).toBeInTheDocument();
+
+    const aboveList = render(withClient(listProps.current?.beforeList));
+    expect(
+      within(aboveList.container).queryByRole('combobox', {
+        name: 'Usage period',
+      }),
+    ).not.toBeInTheDocument();
   });
 });

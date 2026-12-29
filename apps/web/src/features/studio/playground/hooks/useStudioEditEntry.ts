@@ -2,6 +2,7 @@
 
 import { IngredientCategory } from '@genfeedai/contracts';
 import type { PromptEditorDocumentSeed } from '@genfeedai/props/prompt-bars/prompt-editor.props';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef } from 'react';
@@ -178,9 +179,7 @@ export function useStudioEditEntry({
       .catch((error: unknown) => {
         if (isCurrent())
           notificationsService.error(
-            error instanceof Error
-              ? error.message
-              : 'Editing source unavailable.',
+            getJsonApiErrorMessage(error, 'Editing source unavailable.'),
           );
       });
     return () => {

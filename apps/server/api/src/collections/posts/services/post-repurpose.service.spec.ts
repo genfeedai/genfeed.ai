@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { ContentGeneratorService } from '@api/collections/content-intelligence/services/content-generator.service';
 import { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
 import { PostRepurposeService } from '@api/collections/posts/services/post-repurpose.service';
@@ -450,5 +455,47 @@ describe('PostRepurposeService', () => {
       ).rejects.toThrow(BadRequestException);
       expect(contentGeneratorService.generateContent).not.toHaveBeenCalled();
     });
+  });
+
+  describe('YouTube outside the Genfeed app', () => {
+    const repurposeTo = (platform: Platform) =>
+      service.repurpose({
+        mode: PostRepurposeMode.DETERMINISTIC,
+        organizationId,
+        platform,
+        postId,
+        userId,
+      });
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses %s a YouTube source and a YouTube target',
+      async (_name, caller) => {
+        await expect(
+          runWithActionOrigin(caller, () => repurposeTo(Platform.YOUTUBE)),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+        postsService.findOne.mockResolvedValue({
+          ...baseSourcePost,
+          platform: Platform.YOUTUBE,
+        });
+        await expect(
+          runWithActionOrigin(caller, () => repurposeTo(Platform.TWITTER)),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+        expect(postsService.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'lets %s repurpose a YouTube post',
+      async (_name, caller) => {
+        postsService.findOne.mockResolvedValue({
+          ...baseSourcePost,
+          platform: Platform.YOUTUBE,
+        });
+        const result = await runWithActionOrigin(caller, () =>
+          repurposeTo(Platform.TWITTER),
+        );
+        expect(result.draft.id).toBe('draft_1');
+      },
+    );
   });
 });

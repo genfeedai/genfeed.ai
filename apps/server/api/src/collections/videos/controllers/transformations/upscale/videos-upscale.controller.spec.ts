@@ -60,6 +60,7 @@ describe('VideosUpscaleController', () => {
     ).toEqual({
       description: 'Video upscaling',
       settlement: 'completion',
+      isBodyModelPriced: true,
       modelKey: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
       source: ActivitySource.VIDEO_UPSCALE,
     });

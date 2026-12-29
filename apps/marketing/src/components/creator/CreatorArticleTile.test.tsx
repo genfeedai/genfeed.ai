@@ -64,6 +64,6 @@ describe('CreatorArticleTile', () => {
     expect(link.getAttribute('href')).toBe(
       '/@shayla/articles/how-the-grid-works',
     );
-    expect(link.textContent).toContain('@shayla · 4 min read');
+    expect(link.textContent).toContain('@shayla 4 min read');
   });
 });

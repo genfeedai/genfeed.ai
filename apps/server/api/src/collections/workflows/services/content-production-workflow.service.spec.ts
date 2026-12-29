@@ -3,6 +3,7 @@ import {
   AUTOMATION_WORKFLOW_IDS,
 } from '@api/collections/workflows/services/automation-workflow-definitions';
 import { ContentProductionWorkflowService } from '@api/collections/workflows/services/content-production-workflow.service';
+import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
 import { getActionDefinition } from '@genfeedai/actions';
 import { ContentPlanStatus, PersonaContentFormat } from '@genfeedai/contracts';
 import {
@@ -436,6 +437,33 @@ describe('ContentProductionWorkflowService atomic actions', () => {
     },
   );
 
+  it.each([
+    PersonaContentFormat.PHOTO,
+    PersonaContentFormat.AUDIO,
+    PersonaContentFormat.VIDEO,
+  ])(
+    'prepares a %s persona without platforms within the contract',
+    async (format) => {
+      const { service } = buildService();
+      const prepared = await service.prepareContentPipelinePersona({
+        item: photoPersona({
+          config: {
+            contentStrategy: { formats: [format], topics: ['shipping'] },
+            profileImageUrl: 'https://cdn.example.com/persona.png',
+          },
+        }),
+        now: '2026-08-28T00:00:00.000Z',
+      });
+
+      expect(prepared.status).toBe('prepared');
+      expect(() =>
+        actionContractFor(
+          'content.production.autopilot.prepare-persona',
+        ).validateOutput(prepared),
+      ).not.toThrow();
+    },
+  );
+
   it('leaves the audio step model unset so it resolves the saved or registry music default', async () => {
     const { service } = buildService();
     const result = await service.prepareContentPipelinePersona({
@@ -518,6 +546,10 @@ describe('ContentProductionWorkflowService atomic actions', () => {
       };
 
       expect(request).toBeDefined();
+      if (format === PersonaContentFormat.PHOTO)
+        expect(request?.step).toMatchObject({
+          model: 'flux-2-klein-4b',
+        });
       expect(workflow?.definition.nodes).toHaveLength(3);
       for (const node of workflow?.definition.nodes ?? []) {
         const config = node.data.config as Record<string, unknown>;

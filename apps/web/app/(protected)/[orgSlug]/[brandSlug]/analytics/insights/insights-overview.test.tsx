@@ -1,6 +1,6 @@
 import { InsightCategory, InsightImpact } from '@genfeedai/contracts';
 import type { Insight } from '@genfeedai/contracts/interfaces/analytics/insight-summary.interface';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useInsights } from '@/hooks/data/analytics/use-insights/use-insights';
 import InsightsOverview from './insights-overview';
@@ -141,5 +141,25 @@ describe('InsightsOverview', () => {
       screen.getByText('Analytics insights unavailable'),
     ).toBeInTheDocument();
     expect(screen.getByText('Provider unavailable')).toBeInTheDocument();
+  });
+
+  it('reloads the insights when the user retries', () => {
+    const refresh = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useInsights).mockReturnValueOnce({
+      dismissInsight: vi.fn(),
+      error: new Error('Provider unavailable'),
+      insights: [],
+      isLoading: false,
+      isRefreshing: false,
+      markInsightRead: vi.fn(),
+      refresh,
+      status: 'unavailable',
+      unavailableReason: 'Provider data is unavailable right now.',
+    });
+
+    render(<InsightsOverview />);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

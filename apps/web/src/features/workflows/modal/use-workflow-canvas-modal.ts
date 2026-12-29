@@ -2,7 +2,6 @@
 
 import {
   AGENT_RESULT_MODAL_PARAM,
-  CONNECTORS_MODAL_PARAM,
   SETTINGS_MODAL_PARAM,
   WORKFLOW_CANVAS_MODAL_PARAM,
 } from '@genfeedai/contracts/constants';
@@ -22,7 +21,6 @@ function buildWorkflowCanvasModalHref(
   const params = new URLSearchParams(searchString);
   if (workflowId) {
     params.delete(AGENT_RESULT_MODAL_PARAM);
-    params.delete(CONNECTORS_MODAL_PARAM);
     params.delete(SETTINGS_MODAL_PARAM);
     params.set(WORKFLOW_CANVAS_MODAL_PARAM, workflowId);
   } else {

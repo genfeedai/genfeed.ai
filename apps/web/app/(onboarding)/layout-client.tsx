@@ -1,6 +1,6 @@
 'use client';
 
-import { BrandProvider } from '@contexts/user/brand-context/brand-context';
+import { BrandProvider } from '@contexts/user/brand-context/brand-provider';
 import { UserProvider } from '@contexts/user/user-context/user-context';
 import { claimSignedOutMessage } from '@genfeedai/agent/stores/signed-out-message.store';
 import type { LayoutProps } from '@props/layout/layout.props';

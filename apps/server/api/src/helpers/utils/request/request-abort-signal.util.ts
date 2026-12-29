@@ -1,3 +1,4 @@
+import { isShutdownDraining } from '@libs/bootstrap/graceful-drain';
 import type { Request } from 'express';
 
 /**
@@ -11,6 +12,9 @@ import type { Request } from 'express';
  *
  * Listen only to `response.close`. Successful responses also emit `close`;
  * those are ignored because `writableEnded` is already true.
+ *
+ * A connection closed while the process shuts down is not a hangup either: the
+ * provider job keeps running and its webhook finishes it.
  */
 export function createRequestAbortSignal(request: Request): AbortSignal {
   const controller = new AbortController();
@@ -22,7 +26,7 @@ export function createRequestAbortSignal(request: Request): AbortSignal {
   }
 
   const abortFromClientDisconnect = () => {
-    if (controller.signal.aborted) {
+    if (controller.signal.aborted || isShutdownDraining()) {
       return;
     }
     if (response && !response.writableEnded) {

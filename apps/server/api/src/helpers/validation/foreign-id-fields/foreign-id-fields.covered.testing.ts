@@ -12,12 +12,53 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // The original and every picture are looked up inside the caller's
+      // organization and brand: one from another organization has no price, so
+      // no run can start and nothing is stored.
+      fields: [
+        'AdMultiplierAvatarDto.imageId',
+        'AdMultiplierAvatarDto.voiceId',
+        'QuoteAdMultiplierDto.sourceVideoId',
+      ],
+      spec: 'collections/content-runs/services/ad-multiplier-quote.service.spec.ts',
+    },
+    {
+      // Preview and confirmation require both the conversation and its brand
+      // to belong to the organization. An empty audience cannot be stored.
+      fields: [
+        'ReplyAudienceChoiceDto.brandId',
+        'ConfirmedReplyCampaignDto.brandId',
+      ],
+      spec: 'collections/social-inbox/services/social-reply-campaign.service.spec.ts',
+    },
+    {
+      // The thread must be the member's own, in their organization, and run on
+      // the computer that asks: one of another organization is refused and no
+      // request is stored.
+      fields: ['OpenAgentPermissionRequestDto.threadId'],
+      spec: 'collections/agent-threads/services/agent-remote-messages.postgres.spec.ts',
+    },
+    {
       // The session key must be an MCP session of the named member, and the
       // approval is looked up for that member and checked against the
       // organizations the session may act in: another member's key or an
       // approval of another organization is refused and no key is minted.
       fields: ['CreateMcpApprovalCardSessionDto.apiKeyId'],
       spec: 'collections/mcp-approvals/services/mcp-approval-card-sessions.service.spec.ts',
+    },
+    {
+      // The account is looked up inside the caller's organization and the named
+      // brand: a brand or account of another organization is refused and no
+      // cadence or slot is stored.
+      fields: [
+        'BookCalendarSlotDto.brandId',
+        'BookCalendarSlotDto.credentialId',
+        'CreatePostingCadenceDto.brandId',
+        'CreatePostingCadenceDto.credentialId',
+        'UpdatePostingCadenceDto.brandId',
+        'UpdatePostingCadenceDto.credentialId',
+      ],
+      spec: 'collections/posting-cadences/services/posting-cadences.service.spec.ts',
     },
     {
       // The source post and the account that posts the follow-up are looked up
@@ -36,6 +77,40 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       // so the request is refused and no character is stored.
       fields: ['CreatePersonaFromSheetDto.brandId'],
       spec: 'collections/personas/services/personas.service.spec.ts',
+    },
+    {
+      // The brand is looked up inside the caller's organization: one of
+      // another organization makes the character not found, even one open to
+      // all brands, and no picture changes.
+      fields: [
+        'CharacterReferenceBrandDto.brandId',
+        'CharacterReferencesDto.brandId',
+      ],
+      spec: 'collections/personas/services/persona-references.service.spec.ts',
+    },
+    {
+      // Both characters and the brand are looked up inside the caller's
+      // organization: a duplicate or brand of another organization is not
+      // found and nothing merges.
+      fields: ['MergeCharacterDto.brandId', 'MergeCharacterDto.duplicateId'],
+      spec: 'collections/personas/controllers/character-lifecycle.http.postgres.spec.ts',
+    },
+    {
+      // The brand is checked against the ones the caller can access in the
+      // active organization: one of another organization, or one the member is
+      // not assigned to, is refused and no workflow is stored.
+      fields: ['MarketplaceInstallDto.brandId'],
+      spec: 'marketplace-integration/marketplace-install.service.spec.ts',
+    },
+    {
+      // The sending account is looked up inside the caller's organization and
+      // the named brand: a brand or account of another organization is refused,
+      // nothing is stored and nothing is sent.
+      fields: [
+        'CreateDistributionDto.brandId',
+        'CreateDistributionDto.credentialId',
+      ],
+      spec: 'services/distribution/telegram/telegram-distribution.service.spec.ts',
     },
     {
       // An estimate stores nothing. The brand is looked up inside the caller's
@@ -73,13 +148,6 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
         'AgentWorkObjectActionDto.brandId',
       ],
       spec: 'agent-context/agent-scope-context.service.spec.ts',
-    },
-    {
-      // The bulk upload job resolves the credential inside the organization
-      // of the job before any Meta call; one of another organization is
-      // unavailable and nothing is uploaded.
-      fields: ['MetaAdsBulkUploadDto.credentialId'],
-      spec: 'collections/workflows/services/ad-bulk-upload-workflow.service.spec.ts',
     },
     {
       // The credential is looked up inside the caller's organization before

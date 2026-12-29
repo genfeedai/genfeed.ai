@@ -305,7 +305,7 @@ describe('AgentPanel', () => {
     expect(screen.getByText('Cloud')).toBeInTheDocument();
     expect(
       screen.getAllByRole('menuitemradio').map((item) => item.textContent),
-    ).toEqual(['Default', 'Genfeed', 'OpenRouter', 'Replicate']);
+    ).toEqual(['Default', 'Genfeed', 'OpenRouter']);
     expect(screen.queryByText('This computer')).toBeNull();
   });
 
@@ -313,6 +313,7 @@ describe('AgentPanel', () => {
     resetDesktopLocalToolsCache();
     const desktopWindow = window as Window & { genfeedDesktop?: unknown };
     desktopWindow.genfeedDesktop = {
+      agentRuntime: {},
       app: {
         detectLocalTools: vi.fn().mockResolvedValue({
           anyDetected: true,

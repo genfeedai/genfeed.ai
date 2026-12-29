@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { get, patch, post } from '@/api/client';
+import { AGENT_THREAD_EVENTS_MAX_PAGE_SIZE } from '@genfeedai/contracts/constants/agent-thread-events.constant';
+import { get, getPage, patch, post } from '@/api/client';
 import { flattenCollection, flattenSingle, type JsonApiDocument } from '@/api/json-api';
 
 const AGENT_THREADS_ENDPOINT = '/agent/threads';
@@ -174,18 +175,27 @@ export async function getThreadEvents(
   afterSequence?: number,
   signal?: AbortSignal
 ): Promise<AgentThreadEvent[]> {
-  const query = new URLSearchParams();
-  if (typeof afterSequence === 'number' && afterSequence > 0) {
-    query.set('afterSequence', String(afterSequence));
-  }
+  let events: AgentThreadEvent[] = [];
+  let cursor = afterSequence ?? 0;
 
-  const qs = query.toString();
-  const path = qs
-    ? `${AGENT_THREADS_ENDPOINT}/${threadId}/events?${qs}`
-    : `${AGENT_THREADS_ENDPOINT}/${threadId}/events`;
-  return signal
-    ? await get<AgentThreadEvent[]>(path, { signal })
-    : await get<AgentThreadEvent[]>(path);
+  while (true) {
+    const query = new URLSearchParams({ limit: String(AGENT_THREAD_EVENTS_MAX_PAGE_SIZE) });
+    if (cursor > 0) {
+      query.set('afterSequence', String(cursor));
+    }
+
+    const path = `${AGENT_THREADS_ENDPOINT}/${threadId}/events?${query}`;
+    const page = signal
+      ? await getPage<AgentThreadEvent[]>(path, { signal })
+      : await getPage<AgentThreadEvent[]>(path);
+    events = events.concat(page.data);
+
+    const last = page.data.at(-1);
+    if (!page.hasMore || !last) {
+      return events;
+    }
+    cursor = last.sequence;
+  }
 }
 
 export async function respondToInputRequest(

@@ -1,5 +1,5 @@
 import type { ToolMutationPolicy } from '@genfeedai/mcp-kit';
-import { curatedActionNames } from './curated-action-catalog';
+import { curatedActionNames, getCuratedAction } from './curated-action-catalog';
 import {
   getVisualMediaGenerationType,
   type VisualMediaGenerationType,
@@ -93,6 +93,20 @@ export function getAgentActionClass(
   return undefined;
 }
 
+/** A call the catalog lists as only turning something off. */
+function isAutomaticCall(
+  toolName: string,
+  parameters: Record<string, unknown> | undefined,
+): boolean {
+  const action = parameters?.action;
+  return (
+    typeof action === 'string' &&
+    Boolean(
+      getCuratedAction(toolName)?.automaticActions?.includes(action.trim()),
+    )
+  );
+}
+
 /**
  * Effective mutation policy for a tool under the thread's active mode —
  * the #4672 confirmation matrix:
@@ -111,12 +125,19 @@ export function getAgentActionClass(
  * Falls back to the tool's statically declared policy when it is not one of
  * the four classified action classes — mundane writes (e.g. `create_chat`)
  * stay direct in every mode.
+ *
+ * `parameters` lets a call that only turns something off run at once; without
+ * them the tool is treated by its name alone.
  */
 export function resolveEffectiveMutationPolicy(
   toolName: string,
   mode: AgentThreadModeValue | undefined,
   declaredPolicy: ToolMutationPolicy | undefined,
+  parameters?: Record<string, unknown>,
 ): ToolMutationPolicy | undefined {
+  if (isAutomaticCall(toolName, parameters)) {
+    return 'direct';
+  }
   if (declaredPolicy === 'approval-required' || mode === undefined) {
     return declaredPolicy;
   }

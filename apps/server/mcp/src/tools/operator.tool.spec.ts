@@ -28,10 +28,10 @@ function build() {
 
 const previewOf = (result: {
   structuredContent: { data: unknown };
-}): { changes: unknown; effect: string } =>
+}): { brandIds?: string[]; changes: unknown; effect: string } =>
   (
     result.structuredContent.data as {
-      preview: { changes: unknown; effect: string };
+      preview: { brandIds?: string[]; changes: unknown; effect: string };
     }
   ).preview;
 
@@ -202,6 +202,27 @@ describe('manage_operator', () => {
     });
 
     expect(client.addMember).toHaveBeenCalledWith('org-1', {
+      email: 'new@example.com',
+      roleKey: 'member',
+    });
+  });
+
+  it('assigns the chosen brands to the member it adds', async () => {
+    const client = build();
+    const args = {
+      action: 'member_add',
+      brandIds: ['brand-1'],
+      email: 'new@example.com',
+      organizationId: 'org-1',
+      roleKey: 'member',
+    };
+
+    const preview = await run(client, 'manage_operator', args);
+    await run(client, 'manage_operator', { ...args, confirmed: true });
+
+    expect(previewOf(preview).brandIds).toEqual(['brand-1']);
+    expect(client.addMember).toHaveBeenCalledWith('org-1', {
+      brandIds: ['brand-1'],
       email: 'new@example.com',
       roleKey: 'member',
     });

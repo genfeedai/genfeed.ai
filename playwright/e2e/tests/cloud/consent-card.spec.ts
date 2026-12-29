@@ -51,11 +51,7 @@ test.describe('Privacy choice card (Cloud)', () => {
 
       const card = getConsentCard(page);
       await expect(card).toBeVisible();
-      // A phone has the account buttons in its top bar.
-      const account =
-        viewport.width < 768
-          ? page.getByRole('banner')
-          : page.getByTestId('app-sidebar');
+      const account = page.getByTestId('app-protected-topbar-trailing');
       await expectClear(
         card,
         account.getByRole('link', { name: 'Create account' }),
@@ -65,7 +61,7 @@ test.describe('Privacy choice card (Cloud)', () => {
       const messageBox = page.getByRole('textbox');
       await messageBox.fill('Make a reel');
       await messageBox.press('Enter');
-      await expect(page.getByRole('listitem').last()).toBeVisible();
+      await expect(page.locator('[data-message-role=user]')).toBeVisible();
       await expectClear(card, messageBox);
 
       await account.getByRole('link', { name: 'Sign in' }).click();

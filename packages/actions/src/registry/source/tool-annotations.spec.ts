@@ -303,6 +303,8 @@ const FROZEN_MCP_PRESENTATIONS = [
     false,
     false,
   ],
+  ['ad_versions', 'Ad Versions', false, true, false, false],
+  ['start_ad_versions', 'Start Ad Versions', false, true, false, true],
   ['analyze_performance', 'Analyze Performance', true, false, true, false],
   ['answer_approval', 'Answer Approval', false, true, false, true],
   ['approve_social_draft', 'Approve Social Draft', false, true, false, true],
@@ -390,14 +392,6 @@ const FROZEN_MCP_PRESENTATIONS = [
   ['update_article_draft', 'Update Article Draft', false, true, false, false],
   ['create_brand_from_url', 'Create Brand From Url', false, true, false, false],
   ['create_chat', 'Create Chat', false, true, false, false],
-  [
-    'create_clipper_project_from_youtube',
-    'Create Clipper Project From Youtube',
-    false,
-    true,
-    false,
-    false,
-  ],
   [
     'create_instagram_remix_workflow',
     'Create Instagram Remix Workflow',
@@ -1206,6 +1200,7 @@ describe('MCP tool annotations', () => {
       name === 'start_storyboard_long_form' ||
       name === 'start_storyboard_slideshow' ||
       name === 'start_storyboard_video' ||
+      name === 'start_ad_versions' ||
       name === 'update_ads_ad' ||
       name === 'update_ads_adset' ||
       name === 'update_ads_campaign' ||

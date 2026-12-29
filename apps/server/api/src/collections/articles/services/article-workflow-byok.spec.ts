@@ -121,6 +121,7 @@ function createHarness() {
   };
 
   const adapter = {
+    useActionAdmission: vi.fn(),
     getRegisteredActionIds: () => [...executors.keys()],
     registerExecutor: (actionId: string, executor: NodeExecutor) => {
       executors.set(actionId, executor);
@@ -192,6 +193,7 @@ function createHarness() {
   };
   const prisma = {
     article: {},
+    brand: { findFirst: vi.fn().mockResolvedValue({ id: 'brand_1' }) },
   };
   const service = new ArticlesService(
     prisma as never,

@@ -14,6 +14,13 @@ import rootPackage from '../../package.json' with { type: 'json' };
 import config from './next.config';
 import appPackage from './package.json' with { type: 'json' };
 
+// The shared `config` import below is read once, so pin the deployment it is
+// built for: a developer's env file or shell may turn Cloud mode on.
+vi.hoisted(() => {
+  vi.stubEnv('GENFEED_CLOUD', '0');
+  vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', '0');
+});
+
 const appDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appDir, '../..');
 
@@ -24,41 +31,41 @@ const repoRoot = path.resolve(appDir, '../..');
 const GUARDED_ORG_SLUG = ':orgSlug((?!(?:v1|admin)(?:/|$))[^/]+)';
 
 describe('app next.config', () => {
-  it.each([
-    [
-      '/acme/brand/publishing/newsletter?status=active&page=2',
-      '/acme/brand/newsletter/subscribers?status=active&page=2',
-    ],
-    [
-      '/acme/brand/publishing/newsletter/settings?tab=sender',
-      '/acme/brand/newsletter/settings?tab=sender',
-    ],
-    [
-      '/acme/brand/analytics/newsletter?from=2026-12-01',
-      '/acme/brand/newsletter/analytics?from=2026-12-01',
-    ],
-    [
-      '/acme/brand/edit/newsletter/n1?source=desk',
-      '/acme/brand/newsletter/issues/n1?source=desk',
-    ],
-    [
-      '/acme/brand/automation/scheduled?status=paused',
-      '/acme/brand/automation/runs?status=paused&view=schedules',
-    ],
-    ['/acme/~/automation/scheduled', '/acme/~/automation/runs?view=schedules'],
-    [
-      '/acme/brand/agent/scheduled',
-      '/acme/brand/automation/runs?view=schedules',
-    ],
-  ])('preserves moved deep links %s', async (source, destination) => {
+  it('opens the current issue editor from a saved agent preview card', async () => {
     const response = await unstable_getResponseFromNextConfig({
-      url: `https://example.com${source}`,
+      url: 'https://example.com/acme/brand/edit/newsletter/n1?source=desk',
       nextConfig: { redirects: config.redirects },
     });
     expect(response.status).toBe(308);
     expect(response.headers.get('location')).toBe(
-      `https://example.com${destination}`,
+      'https://example.com/acme/brand/newsletter/issues/n1?source=desk',
     );
+  });
+
+  it('sends the retired Modules page to the Organization tab of Apps', async () => {
+    const response = await unstable_getResponseFromNextConfig({
+      url: 'https://example.com/acme/~/settings/modules',
+      nextConfig: { redirects: config.redirects },
+    });
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe(
+      'https://example.com/acme/~/apps/organization',
+    );
+  });
+
+  it.each([
+    '/acme/brand/publishing/newsletter',
+    '/acme/brand/publishing/newsletter/settings',
+    '/acme/brand/analytics/newsletter',
+    '/acme/brand/automation/scheduled',
+    '/acme/~/automation/scheduled',
+    '/acme/brand/agent/scheduled',
+  ])('does not redirect the retired address %s', async (source) => {
+    const response = await unstable_getResponseFromNextConfig({
+      url: `https://example.com${source}`,
+      nextConfig: { redirects: config.redirects },
+    });
+    expect(response.headers.get('location')).toBeNull();
   });
 
   it.each([
@@ -446,7 +453,6 @@ describe('app next.config', () => {
 
   it.each([
     '/overview',
-    '/settings/policy',
     '/library/ingredients',
     '/publishing/outreach-campaigns',
     '/automation/outreach-campaigns',
@@ -462,9 +468,10 @@ describe('app next.config', () => {
     '/automation/agents/new',
     '/automation/orchestrator',
     '/automation/skills',
-    '/settings/links',
-    '/settings/organization/credentials',
-  ])('removes deprecated redirects for %s in every scope', async (route) => {
+    '/settings',
+    '/settings/personal',
+    '/settings/general',
+  ])('keeps no redirect for the retired %s in any scope', async (route) => {
     const redirects = await config.redirects?.();
     const sources = (redirects ?? []).map((redirect) => redirect.source);
     for (const prefix of ['', '/:orgSlug/:brandSlug', '/:orgSlug/~']) {
@@ -495,10 +502,6 @@ describe('app next.config', () => {
     expect(rewrites).toContainEqual({
       destination: '/default/default/agent/:path*',
       source: '/agent/:path*',
-    });
-    expect(rewrites).toContainEqual({
-      destination: '/default/~/settings/:path*',
-      source: '/settings/:path*',
     });
   });
 

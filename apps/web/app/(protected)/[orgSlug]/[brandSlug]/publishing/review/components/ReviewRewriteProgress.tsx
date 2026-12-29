@@ -10,7 +10,7 @@ import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Progress } from '@ui/primitives/progress';
-import { Sparkles, Square } from 'lucide-react';
+import { Pencil, Square } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReviewRewriteProgressProps } from '@/props/publishing/review-rewrite-progress.props';
 
@@ -41,7 +41,7 @@ export default function ReviewRewriteProgress({
           size="xs"
           tone="muted"
         >
-          <Sparkles className="size-3.5" />
+          <Pencil className="size-3.5" />
           {isCancelling
             ? translate('cancelling')
             : isQueued

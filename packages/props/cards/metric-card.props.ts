@@ -1,4 +1,3 @@
-import type { AnalyticsQueryMetric } from '@genfeedai/contracts/interfaces';
 import type { IconComponent } from '@genfeedai/contracts/types/icon';
 import type { AnalyticsMetricVariant } from '@props/analytics/analytics-metric-definition.props';
 import type { ReactNode } from 'react';
@@ -32,7 +31,8 @@ export type MetricCardTone =
   | 'muted';
 
 export type MetricCardProps = {
-  analyticsMetric?: AnalyticsQueryMetric;
+  /** Metric ID to explain next to the label; an unknown one explains nothing. */
+  analyticsMetric?: string;
   analyticsMetricVariant?: AnalyticsMetricVariant;
   /**
    * Align the value and label to the start or the centre of the tile.
@@ -62,6 +62,8 @@ export type MetricCardProps = {
    * Omit the prop to hide the trend entirely — same component either way.
    */
   trend?: number;
+  /** For a number that is neither good nor bad when it rises, like spend. */
+  isTrendNeutral?: boolean;
   /** Optional suffix next to the trend (e.g. "vs last week") */
   trendLabel?: string;
   /**
@@ -69,6 +71,11 @@ export type MetricCardProps = {
    * @default 'default'
    */
   tone?: MetricCardTone;
+  /**
+   * Set when there is no number to show: the tile draws "-" and screen readers
+   * hear this text instead of the value.
+   */
+  unavailableLabel?: string;
   /** Primary metric value, rendered first and largest */
   value: ReactNode;
 };

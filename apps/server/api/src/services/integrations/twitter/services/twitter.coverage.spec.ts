@@ -537,9 +537,10 @@ describe('TwitterService (coverage)', () => {
         expect(activitiesService.record).not.toHaveBeenCalled();
       });
 
-      it('tells the owner by email which account was disconnected and why', async () => {
+      it('tells the owner by email which account was disconnected and keeps the reason on the activity', async () => {
         const loaded = makeCredential({
           externalHandle: '@vincentshipsit',
+          platform: 'TWITTER',
           refreshToken: 'enc-rt-0',
         });
         credentialsService.findOne.mockResolvedValue(loaded);
@@ -553,15 +554,17 @@ describe('TwitterService (coverage)', () => {
           expect.objectContaining({
             alert: {
               payload: {
+                credentialId: loaded.id,
                 event: 'channel_disconnected',
                 kind: 'alert_email',
                 label: '@vincentshipsit',
                 summary:
-                  'X refused to renew the connection (The OAuth refresh token is no longer valid). Posts scheduled on this account will fail until you reconnect it.',
+                  'X ended the connection to Genfeed. Posts scheduled on this account will fail until you reconnect it.',
                 version: 1,
               },
             },
             userId: 'user-id',
+            value: 'X disconnected: The OAuth refresh token is no longer valid',
           }),
         );
       });
@@ -918,7 +921,7 @@ describe('TwitterService (coverage)', () => {
           expansions: 'author_id,attachments.media_keys',
           'media.fields': 'type,url,preview_image_url,variants',
           'tweet.fields':
-            'created_at,public_metrics,author_id,referenced_tweets,in_reply_to_user_id,attachments,lang',
+            'created_at,public_metrics,author_id,referenced_tweets,in_reply_to_user_id,conversation_id,attachments,lang',
         }),
       );
       expect(tweets[0]).not.toHaveProperty('breakoutExposures');

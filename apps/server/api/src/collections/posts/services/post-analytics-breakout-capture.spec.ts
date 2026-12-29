@@ -306,7 +306,10 @@ describe('PostAnalyticsService prospective capture wiring', () => {
       const [input, jobId, options] = h.queueSystemWorkflow.mock.calls[0] as [
         {
           canonicalId: string;
-          inputValues: { request: Record<string, unknown> };
+          inputValues: {
+            initiatingActor: Record<string, unknown>;
+            request: Record<string, unknown>;
+          };
           userId: string;
         },
         string,
@@ -323,11 +326,12 @@ describe('PostAnalyticsService prospective capture wiring', () => {
         platform: Platform.TWITTER,
         responseId: 'response-a',
         strategyId: 'strategy-a',
-        initiatingActor: {
-          organizationId: 'org-a',
-          userId:
-            analyticsCollectionAuthorizationFixture.initiatingActor.userId,
-        },
+      });
+      // The action contract refuses the actor inside the request.
+      expect(input.inputValues.request).not.toHaveProperty('initiatingActor');
+      expect(input.inputValues.initiatingActor).toMatchObject({
+        organizationId: 'org-a',
+        userId: analyticsCollectionAuthorizationFixture.initiatingActor.userId,
       });
       expect(options.attempts).toBe(1);
       expect(h.queueSystemWorkflow.mock.invocationCallOrder[0]).toBeGreaterThan(

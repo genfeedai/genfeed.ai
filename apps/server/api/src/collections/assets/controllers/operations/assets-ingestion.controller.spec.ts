@@ -60,6 +60,7 @@ function buildController() {
       log: record,
       warn: record,
     }),
+    {} as never,
   );
   return { assets, controller, logs };
 }

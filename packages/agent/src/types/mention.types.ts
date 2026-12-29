@@ -1,10 +1,12 @@
 import type { AgentCharacterMentionItem } from '@genfeedai/contracts/interfaces';
-import type { CharacterMentionSubmitResult } from '@genfeedai/helpers/content/character-mention.util';
+import type {
+  CharacterMentionModelLimit,
+  CharacterMentionSubmitResult,
+} from '@genfeedai/helpers/content/character-mention.util';
 import type { AnyExtension } from '@tiptap/core';
 import type { Ref } from 'react';
 
 export type {
-  AgentBrandMentionItem as BrandMentionItem,
   AgentCharacterMentionItem as CharacterMentionItem,
   AgentContentMentionItem as ContentMentionItem,
   AgentTeamMentionItem as TeamMentionItem,
@@ -23,6 +25,7 @@ export interface CharacterMentionListProps {
 export interface StudioCharacterMentionSubmitInput {
   document: unknown;
   existingReferenceIds: readonly string[];
+  modelLimit?: CharacterMentionModelLimit;
   text: string;
 }
 

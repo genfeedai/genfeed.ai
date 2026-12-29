@@ -2,6 +2,7 @@
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { ButtonVariant, CardPadding, Platform } from '@genfeedai/contracts';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import Card from '@ui/card/Card';
 import AccountPicker from '@ui/display/connected-account/AccountPicker';
@@ -48,7 +49,7 @@ export default function LivestreamChatBotPage({
     manualTopic,
     promotionAngle,
     recentDeliveries,
-    restreamCredentials,
+    isUnbrandedBot,
     selectedPlatform,
     sendNowMessage,
     session,
@@ -68,9 +69,7 @@ export default function LivestreamChatBotPage({
     } catch (error) {
       logger.error('Restream OAuth connect failed', error);
       toast.error(
-        error instanceof Error
-          ? error.message
-          : 'Could not start Restream connect',
+        getJsonApiErrorMessage(error, 'Could not start Restream connect'),
       );
       setIsConnectingRestream(false);
     }
@@ -90,7 +89,7 @@ export default function LivestreamChatBotPage({
           form={form}
           isConnectingRestream={isConnectingRestream}
           isSaving={isSaving || isLoading}
-          restreamCredentials={restreamCredentials}
+          allowManual={isUnbrandedBot}
           onConnectRestream={() => void handleConnectRestream()}
           onFormChange={(patch) =>
             setForm((current) => ({ ...current, ...patch }))
@@ -99,6 +98,7 @@ export default function LivestreamChatBotPage({
         />
 
         <LivestreamPlatformTargets
+          allowManual={isUnbrandedBot}
           form={form}
           onFormChange={(patch) =>
             setForm((current) => ({ ...current, ...patch }))

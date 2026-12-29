@@ -87,7 +87,7 @@ function MissingEditingTools({
   onCheckAgain: () => void;
   tools: IDesktopEditingTool[];
 }) {
-  const translate = useTranslations('common.settings.skills');
+  const translate = useTranslations('pages.settings.skills');
 
   return (
     <div className="space-y-3" data-testid="skill-missing-tools">
@@ -241,7 +241,7 @@ export default function SkillTerminalDialog({
   onClose,
   skill,
 }: SkillTerminalDialogProps) {
-  const translate = useTranslations('common.settings.skills');
+  const translate = useTranslations('pages.settings.skills');
 
   return (
     <Dialog

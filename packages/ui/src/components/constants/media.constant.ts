@@ -1,5 +1,8 @@
 import { IngredientCategory, ModelCategory } from '@genfeedai/contracts';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  CLOUD_QUALITY_IMAGE_MODEL_KEY,
+  MODEL_KEYS,
+} from '@genfeedai/contracts/constants';
 import type { MediaConfig } from '@genfeedai/contracts/interfaces/ui/media-config.interface';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
 
@@ -90,8 +93,7 @@ export const MEDIA_TYPE_CONFIGS: Partial<
       tags: false,
       upload: false,
     },
-    defaultModel:
-      MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_3 as MediaConfig['defaultModel'],
+    defaultModel: CLOUD_QUALITY_IMAGE_MODEL_KEY as MediaConfig['defaultModel'],
     generateLabel: 'Generate Article',
     placeholder: 'What article topic should we explore?',
     presetType: ModelCategory.TEXT,

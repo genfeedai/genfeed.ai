@@ -1,3 +1,4 @@
+import { isActiveManager } from '@api/collections/workflows/utils/scheduled-run-actor.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type {
@@ -5,7 +6,11 @@ import type {
   UpdateGenerationHarnessSettings,
 } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 
 @Traced()
 @Injectable()
@@ -82,8 +87,10 @@ export class GenerationHarnessSettingsService {
     };
   }
 
+  /** A brand's value follows access to the brand; the workspace's needs an owner or admin. */
   async set(
     organizationId: string,
+    actorUserId: string,
     input: UpdateGenerationHarnessSettings,
   ): Promise<GenerationHarnessSettings> {
     if (
@@ -96,6 +103,14 @@ export class GenerationHarnessSettingsService {
     }
     if (input.scope === 'brand' && !input.brandId?.trim()) {
       throw new BadRequestException('brandId is required for brand settings');
+    }
+    if (
+      input.scope === 'organization' &&
+      !(await isActiveManager(this.prisma, organizationId, actorUserId))
+    ) {
+      throw new ForbiddenException(
+        'Only owners and admins can change this for the whole workspace. You can still change it for one of your brands.',
+      );
     }
     await this.assertScope(organizationId, input.brandId);
     const data = { isPromptEnhancementEnabled: input.isEnabled };

@@ -1,16 +1,19 @@
-import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  getSettingsLandingPath,
+} from '@genfeedai/contracts/constants';
 import {
   mockActiveSubscription,
   mockBrandWithMedia,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { brandPath } from '../../utils/app-chrome';
+import { brandPath, orgPath } from '../../utils/app-chrome';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 // Brand settings are plain pages. Profile is one list of settings rows; Links
-// (website links) is its own Brand menu item. Socials (connected accounts) is a
-// Connectors section. Both are tables with their main button in the page header.
-test.describe('Brand profile, socials and links', () => {
+// (website links) is its own Brand menu item. Accounts (connected
+// channels) is a page of the Settings modal. Both are tables with their main button in the page header.
+test.describe('Brand profile, accounts and links', () => {
   test.beforeEach(async ({ authenticatedPage }) => {
     await mockActiveSubscription(authenticatedPage, {
       credits: 1000,
@@ -19,10 +22,10 @@ test.describe('Brand profile, socials and links', () => {
     await mockBrandWithMedia(authenticatedPage);
   });
 
-  test('connects accounts from the Socials page header', async ({
+  test('connects accounts from the Accounts page header', async ({
     authenticatedPage,
   }) => {
-    const route = brandPath(getConnectorsLandingPath('socials'));
+    const route = brandPath(getSettingsLandingPath('brand/accounts'));
     await authenticatedPage.goto(route, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',
@@ -36,49 +39,42 @@ test.describe('Brand profile, socials and links', () => {
     ).toBeVisible({ timeout: 30000 });
     await expect(
       authenticatedPage
-        .getByTestId('connectors-modal')
-        .getByRole('button', { name: 'Socials' }),
+        .getByTestId('settings-modal')
+        .getByRole('button', { name: 'Accounts' }),
     ).toBeVisible();
   });
 
-  test('opens Socials in a modal from the rail Connectors icon, and not from brand settings', async ({
+  test('reaches the accounts from the open settings window, with no Connectors door', async ({
     authenticatedPage,
   }) => {
-    const route = brandPath('/settings/profile');
+    const route = brandPath(APP_ROUTES.SETTINGS.PROFILE);
     await authenticatedPage.goto(route, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',
     });
     await assertNoErrorBoundaryFallback(authenticatedPage, route);
 
-    await expect(
-      authenticatedPage.getByTestId('app-rail-connectors'),
-    ).toBeVisible({ timeout: 30000 });
-    await expect(
-      authenticatedPage.getByRole('link', { name: 'Socials' }),
-    ).toHaveCount(0);
-
-    await authenticatedPage.getByTestId('app-rail-connectors').click();
-
-    // The modal opens over brand settings: the page and its place stay.
-    const modal = authenticatedPage.getByTestId('connectors-modal');
+    const modal = authenticatedPage.getByTestId('settings-modal');
     await expect(modal).toBeVisible({ timeout: 30000 });
-    await expect(authenticatedPage).toHaveURL(
-      /\/settings\/profile\?connectors=socials$/,
-    );
+    await modal.getByRole('button', { exact: true, name: 'Accounts' }).click();
+
+    await expect(authenticatedPage).toHaveURL(/\?settings=brand%2Faccounts$/);
     await expect(
-      modal.getByRole('button', { name: 'Socials' }),
-    ).toHaveAttribute('aria-current', 'page');
+      modal.getByRole('button', { name: 'Connect account' }).first(),
+    ).toBeVisible();
 
     await authenticatedPage.keyboard.press('Escape');
     await expect(modal).toBeHidden();
-    await expect(authenticatedPage).toHaveURL(/\/settings\/profile$/);
+    await expect(authenticatedPage).not.toHaveURL(/settings=/);
+    await expect(
+      authenticatedPage.getByRole('button', { name: 'Connectors' }),
+    ).toHaveCount(0);
   });
 
   test('adds website links from the Links page header, in a table', async ({
     authenticatedPage,
   }) => {
-    const route = brandPath('/settings/links');
+    const route = brandPath(APP_ROUTES.SETTINGS.LINKS);
     await authenticatedPage.goto(route, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',
@@ -88,8 +84,6 @@ test.describe('Brand profile, socials and links', () => {
     await expect(
       authenticatedPage.getByRole('button', { name: 'Add link' }).first(),
     ).toBeVisible({ timeout: 30000 });
-    // Search and refresh share the header bar with Add link, like the other
-    // list pages.
     await expect(
       authenticatedPage.getByRole('textbox', { name: 'Search links' }),
     ).toBeVisible();
@@ -105,7 +99,7 @@ test.describe('Brand profile, socials and links', () => {
   test('shows the profile as one settings page with no tabs', async ({
     authenticatedPage,
   }) => {
-    const route = brandPath('/settings/profile');
+    const route = brandPath(APP_ROUTES.SETTINGS.PROFILE);
     await authenticatedPage.goto(route, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',
@@ -141,10 +135,48 @@ test.describe('Brand profile, socials and links', () => {
     ).toBeDisabled();
   });
 
+  for (const [size, viewport] of [
+    ['a desktop', { height: 1000, width: 1440 }],
+    ['a phone', { height: 844, width: 390 }],
+  ] as const) {
+    test(`keeps the visibility control inside a brand's details on ${size}`, async ({
+      authenticatedPage,
+    }) => {
+      await authenticatedPage.setViewportSize(viewport);
+      await authenticatedPage.goto(
+        orgPath(getSettingsLandingPath('organization/brands')),
+        { timeout: 60000, waitUntil: 'domcontentloaded' },
+      );
+      // The edge of the cell: its middle is a link to the brand's settings.
+      await authenticatedPage
+        .getByTestId('settings-modal')
+        .getByRole('cell')
+        .filter({ hasText: '@brand-1' })
+        .click({ position: { x: 4, y: 4 } });
+
+      const visibility = authenticatedPage.getByRole('group', {
+        name: 'Profile visibility',
+      });
+      await expect(visibility).toBeVisible();
+      await expect
+        .poll(() =>
+          visibility.evaluate((node) => {
+            const header = node.closest('header');
+            return (
+              header !== null &&
+              node.getBoundingClientRect().right <=
+                header.getBoundingClientRect().right
+            );
+          }),
+        )
+        .toBe(true);
+    });
+  }
+
   test('turns Public analytics off from the profile', async ({
     authenticatedPage,
   }) => {
-    const route = brandPath('/settings/profile');
+    const route = brandPath(APP_ROUTES.SETTINGS.PROFILE);
     await authenticatedPage.goto(route, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',

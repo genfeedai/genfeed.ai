@@ -55,6 +55,11 @@ export interface TokenRatesLineProps {
 }
 
 export interface ModelsListProps {
+  /**
+   * Staff only: the customer whose models are listed and switched, instead of
+   * the organization the person is in.
+   */
+  customerOrganizationId?: string;
   type?: string;
   category?: string;
   onRefreshRegister?: (fn: (() => Promise<void>) | null) => void;
@@ -71,6 +76,8 @@ export interface ModelsListProps {
    */
   isModelPinned?: (model: IModel) => boolean;
   beforeList?: ReactNode;
+  /** Admin only: the period control, shown in the page header. */
+  dateRange?: ReactNode;
   onRefresh?: () => Promise<unknown>;
   scope?: PageScope;
   /** Admin only: adds the runs and vendor cost columns once loaded. */
@@ -160,6 +167,7 @@ export interface AdminModelsFiltersProps {
 }
 export interface AdminModelsToolbarProps extends AdminModelsFiltersProps {
   children: ReactNode;
+  dateRange?: ReactNode;
   overflow?: ReactNode;
   isRefreshing: boolean;
   onRefresh: () => void;

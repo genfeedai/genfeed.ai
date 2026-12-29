@@ -131,7 +131,6 @@ export class McpController {
 
     const toolRegistry = this.streamableHttpService.createToolRegistry(
       request.authContext,
-      request.routeAccessMode,
     );
     const result = await toolRegistry.handleResourceRead({
       uri: resourceUri,

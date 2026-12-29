@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import {
   buildReplyPostWatchWorkflowDefinition,
   REPLY_INGESTION_ACTION_IDS,
@@ -293,4 +299,53 @@ describe('ReplyPostWatchService comment reads', () => {
     await attempt();
     expect(reads).toHaveLength(2);
   });
+});
+
+describe('ReplyPostWatchService YouTube stays inside the Genfeed app', () => {
+  const watch = (platform: Platform.TWITTER | Platform.YOUTUBE) => ({
+    brandId: 'brand-1',
+    organizationId: 'org-1',
+    platform,
+    postId: 'post-1',
+  });
+
+  it.each(OUTSIDE_CALLERS)(
+    'queues no YouTube watch for %s',
+    async (_name, context) => {
+      const { queued, service } = serviceWithRegistry();
+
+      await expect(
+        runWithActionOrigin(context, () =>
+          service.schedulePostWatch(watch(Platform.YOUTUBE)),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      expect(queued).toHaveLength(0);
+    },
+  );
+
+  it.each(OUTSIDE_CALLERS)(
+    'still queues an X watch for %s',
+    async (_name, context) => {
+      const { queued, service } = serviceWithRegistry();
+
+      await runWithActionOrigin(context, () =>
+        service.schedulePostWatch(watch(Platform.TWITTER)),
+      );
+
+      expect(queued.length).toBeGreaterThan(0);
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'still queues a YouTube watch for %s',
+    async (_name, context) => {
+      const { queued, service } = serviceWithRegistry();
+
+      await runWithActionOrigin(context, () =>
+        service.schedulePostWatch(watch(Platform.YOUTUBE)),
+      );
+
+      expect(queued.length).toBeGreaterThan(0);
+    },
+  );
 });

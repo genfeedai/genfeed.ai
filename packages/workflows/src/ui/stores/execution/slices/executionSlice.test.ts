@@ -241,6 +241,15 @@ describe('executionSlice — executeNode', () => {
     expect(useExecutionStore.getState().isRunning).toBe(false);
   });
 
+  it('starts without the question a workflow run asks', async () => {
+    const imageId = seedValidWorkflow();
+    configureRunConfirmation(async () => false);
+
+    await useExecutionStore.getState().executeNode(imageId);
+
+    expect(useExecutionStore.getState().isNodeExecuting(imageId)).toBe(true);
+  });
+
   it('marks the node errored when the start fails', async () => {
     const imageId = seedValidWorkflow();
     post.mockRejectedValueOnce(new Error('no capacity'));

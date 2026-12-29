@@ -1,3 +1,4 @@
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { logger } from '@services/core/logger.service';
 
 /** The reads this app makes are public GETs, so repeating one is always safe. */
@@ -68,7 +69,7 @@ export async function retryTransientRead<T>(
         label,
         status: readStatus(error),
       });
-      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+      await sleep(RETRY_DELAY_MS);
     }
   }
 }

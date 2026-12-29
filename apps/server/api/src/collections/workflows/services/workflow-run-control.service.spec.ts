@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { WorkflowRunControlService } from '@api/collections/workflows/services/workflow-run-control.service';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { createStepChargeLedger } from '@api/shared/testing/step-charge-ledger.fixture';
@@ -21,14 +27,12 @@ describe('WorkflowRunControlService.validateCredits', () => {
   const getBalance = vi.fn();
   const quoteRun = vi.fn();
   const findRun = vi.fn();
-  const resolveApiKey = vi.fn();
   const service = new WorkflowRunControlService(
     { findOne } as never,
     {} as never,
     { findOne: findRun } as never,
     { getOrganizationCreditsBalance: getBalance } as never,
     { quoteRun } as never,
-    { resolveApiKey } as never,
   );
   const estimate = (nodeIds?: string[]) =>
     service.validateCredits({
@@ -55,6 +59,48 @@ describe('WorkflowRunControlService.validateCredits', () => {
     quoteRun.mockResolvedValue({
       breakdown: [{ credits: 12, nodeId: 'image' }],
       totalCredits: 12,
+    });
+  });
+
+  it('estimates a run without promising a ceiling across re-pricing', async () => {
+    saveWorkflow([
+      input,
+      step('image', 'imageGen'),
+      step('script', 'talkingHeadScript'),
+    ]);
+    quoteRun.mockResolvedValue({
+      breakdown: [
+        {
+          credits: 12,
+          estimatedCredits: 12,
+          nodeId: 'image',
+        },
+        { nodeId: 'script', credits: 3 },
+      ],
+    });
+    const quote = await estimate();
+    expect(quote).not.toHaveProperty('maximumCredits');
+    expect(quote).toMatchObject({
+      totalCredits: 15,
+      estimatedCredits: 15,
+    });
+  });
+
+  it('includes the lip-sync estimate in the price of a run', async () => {
+    getBalance.mockResolvedValue(29.87);
+    saveWorkflow([step('image', 'imageGen'), step('lips', 'lipSync')]);
+    quoteRun.mockResolvedValue({
+      breakdown: [
+        { credits: 12, nodeId: 'image' },
+        { credits: 30, estimatedCredits: 30, nodeId: 'lips' },
+      ],
+    });
+
+    expect(await estimate()).toMatchObject({
+      breakdown: [{ credits: 12 }, { credits: 30, nodeType: 'lipSync' }],
+      estimatedCredits: 42,
+      hasInsufficientCredits: true,
+      totalCredits: 42,
     });
   });
 
@@ -114,7 +160,6 @@ describe('WorkflowRunControlService.validateCredits', () => {
       userId: 'user-1',
     };
     const work = async () => undefined;
-    await ledger.stepCharge.run('textToSpeech', scope, work);
     await ledger.stepCharge.run('talkingHeadScript', scope, work);
     await ledger.stepCharge.run('iterativeSeoRefine', scope, work);
     const reframe = await ledger.stepCharge.fundReframe({
@@ -124,7 +169,7 @@ describe('WorkflowRunControlService.validateCredits', () => {
     await reframe.bind('output-1');
 
     expect(breakdown.map(({ credits }) => credits)).toEqual([
-      3, 3, 3, 15, 0, 0,
+      0, 3, 3, 15, 0, 0,
     ]);
     expect(totalCredits).toBe(
       100 - ledger.balance() + ledger.outputHolds()['output-1'],
@@ -151,13 +196,6 @@ describe('WorkflowRunControlService.validateCredits', () => {
 
     saveWorkflow(nodes);
     expect((await estimate()).totalCredits).toBe(0);
-  });
-
-  it('shows 0 for speech on the own ElevenLabs key', async () => {
-    resolveApiKey.mockResolvedValue({ apiKey: 'own-key' });
-    saveWorkflow([step('speech', 'textToSpeech'), step('reframe', 'reframe')]);
-
-    expect(await estimate()).toMatchObject({ totalCredits: 3 });
   });
 
   it('gives no total when the workflow is not ready to be priced', async () => {
@@ -243,5 +281,117 @@ describe('WorkflowRunControlService.validateCredits', () => {
       await expect(estimateAgain('org-2')).rejects.toThrow();
       expect(quoteRun).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('WorkflowRunControlService.resumeFromFailed', () => {
+  it('answers a retry over a credit limit with 422 and the limit reached', async () => {
+    const service = new WorkflowRunControlService(
+      { findOne: async () => ({ id: 'wf-1' }) } as never,
+      {
+        continueExistingExecution: async () => {
+          throw new AgentCreditLimitError('strategy-1', {
+            isHeldByActiveRuns: true,
+            kind: 'brand',
+          });
+        },
+      } as never,
+      {
+        findOne: async () => ({
+          failedNodeId: 'node-1',
+          id: 'run-1',
+          status: 'FAILED',
+          workflowId: 'wf-1',
+        }),
+      } as never,
+      {} as never,
+      {} as never,
+    );
+
+    const refused = await service
+      .resumeFromFailed('wf-1', 'run-1', 'user-1', 'org-1')
+      .catch((error: unknown) => error);
+
+    expect(refused).toBeInstanceOf(BusinessLogicException);
+    const exception = refused as BusinessLogicException;
+    expect(exception.getStatus()).toBe(422);
+    expect(exception.getResponse()).toMatchObject({
+      code: 'AGENT_CREDIT_LIMIT_REACHED',
+      detail: expect.stringContaining("brand's daily credit limit"),
+      meta: { isHeldByActiveRuns: true, limit: 'brand' },
+    });
+  });
+});
+
+describe('WorkflowRunControlService.resumeFromFailed on settled funding', () => {
+  it('refuses with the way forward and leaves the run failed', async () => {
+    const run = {
+      failedNodeId: 'node-1',
+      generationBilling: { dispatchClosed: true },
+      id: 'run-1',
+      status: 'FAILED',
+      workflowId: 'wf-1',
+    };
+    const service = new WorkflowRunControlService(
+      { findOne: async () => ({ id: 'wf-1' }) } as never,
+      {
+        continueExistingExecution: async () => {
+          run.status = 'RUNNING';
+          return { status: run.status };
+        },
+      } as never,
+      { findOne: async () => run } as never,
+      {} as never,
+      {} as never,
+    );
+
+    await expect(
+      service.resumeFromFailed('wf-1', 'run-1', 'user-1', 'org-1'),
+    ).rejects.toThrow('Start a new run instead.');
+    expect(run.status).toBe('FAILED');
+  });
+});
+
+describe('WorkflowRunControlService.getExecutionLogs', () => {
+  const service = new WorkflowRunControlService(
+    {} as never,
+    {} as never,
+    {
+      findOne: async () => ({
+        id: 'run-1',
+        nodeResults: [
+          {
+            nodeId: 'trigger',
+            nodeType: 'commentTrigger',
+            output: {
+              commentId: 'comment-1',
+              platform: 'youtube',
+              text: 'private comment',
+            },
+            status: 'completed',
+          },
+        ],
+        status: 'completed',
+      }),
+    } as never,
+    {} as never,
+    {} as never,
+  );
+  const readLogs = async () =>
+    JSON.stringify(await service.getExecutionLogs('wf-1', 'run-1', 'org-1'));
+
+  it.each(OUTSIDE_CALLERS)(
+    'keeps YouTube channel data from %s',
+    async (_name, context) => {
+      const logs = await runWithActionOrigin(context, readLogs);
+      expect(logs).toContain('commentTrigger');
+      expect(logs).not.toContain('private comment');
+    },
+  );
+
+  it.each(IN_APP_CALLERS)('shows it to %s', async (_name, context) => {
+    expect(await runWithActionOrigin(context, readLogs)).toContain(
+      'private comment',
+    );
   });
 });

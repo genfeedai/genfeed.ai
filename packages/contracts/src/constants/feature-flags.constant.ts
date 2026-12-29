@@ -47,6 +47,12 @@ export const PLATFORM_BILLING_FLAG_KEYS = ['weekly_usage_limit'] as const;
  */
 export const PLATFORM_SIGNUP_FLAG_KEYS = ['agent_signup'] as const;
 
+/**
+ * Starting new model trainings. It stays off until an operator reopens
+ * trainings; trainings already running still finish.
+ */
+export const PLATFORM_TRAINING_FLAG_KEYS = ['model_training'] as const;
+
 /** Product features, switched from Admin → Flags. */
 export const PLATFORM_FEATURE_FLAG_KEYS = [
   'library_canvas',
@@ -56,6 +62,7 @@ export const PLATFORM_FEATURE_FLAG_KEYS = [
   ...PLATFORM_PAID_INTAKE_FLAG_KEYS,
   ...PLATFORM_BILLING_FLAG_KEYS,
   ...PLATFORM_SIGNUP_FLAG_KEYS,
+  ...PLATFORM_TRAINING_FLAG_KEYS,
 ] as const;
 
 export type PlatformModuleFlagKey = (typeof PLATFORM_MODULE_FLAG_KEYS)[number];
@@ -81,11 +88,12 @@ const PLATFORM_DEFAULT_OFF_FLAG_KEY_SET = new Set<string>([
   ...PLATFORM_PAID_INTAKE_FLAG_KEYS,
   ...PLATFORM_BILLING_FLAG_KEYS,
   ...PLATFORM_SIGNUP_FLAG_KEYS,
+  ...PLATFORM_TRAINING_FLAG_KEYS,
 ]);
 
 /**
- * Releases, seasonal collections, paid intakes, billing rules and new signup
- * paths default off; everyday features default on.
+ * Releases, seasonal collections, paid intakes, billing rules, new signup
+ * paths and new model trainings default off; everyday features default on.
  */
 function isPlatformFlagDefaultOn(key: PlatformFlagKey): boolean {
   return !PLATFORM_DEFAULT_OFF_FLAG_KEY_SET.has(key);
@@ -234,6 +242,10 @@ export const WEEKLY_USAGE_LIMIT_FEATURE_FLAG =
 /** Opening an account from an agent, before a person signs in (#6760). */
 export const AGENT_SIGNUP_FEATURE_FLAG =
   'agent_signup' satisfies PlatformFlagKey;
+
+/** Starting new model trainings (#14049). */
+export const MODEL_TRAINING_FEATURE_FLAG =
+  'model_training' satisfies PlatformFlagKey;
 
 export type AppRailFeatureFlagApp = keyof typeof APP_RAIL_FEATURE_FLAGS;
 

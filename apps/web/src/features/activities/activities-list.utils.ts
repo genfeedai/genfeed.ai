@@ -14,14 +14,13 @@ import {
   isPlatform,
   Platform,
   parseActivityKey,
-  parseCreditActivityValue,
   parsePostTransition,
 } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   createArtifactEditorRoute,
   createLibraryAssetRoute,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import type {
   IActivity,
@@ -262,21 +261,6 @@ export type ActivityMediaSource = {
   value?: string | null;
 };
 
-export function getActivityAssetId(
-  activity: ActivityMediaSource,
-  parsed: Record<string, unknown> | null = parseActivityValue(
-    activity.value ?? '',
-  ),
-): string | undefined {
-  if (typeof parsed?.resultId === 'string' && parsed.resultId) {
-    return parsed.resultId;
-  }
-  if (typeof parsed?.ingredientId === 'string' && parsed.ingredientId) {
-    return parsed.ingredientId;
-  }
-  return activity.entityId || undefined;
-}
-
 /**
  * Preview URL for an activity thumbnail: the populated ingredient's signed URL
  * or an explicit media URL. Nothing is derived from an id.
@@ -436,12 +420,6 @@ export function getGenerationCreditAmount(
     : null;
 }
 
-export function getActivityCreditAmount(
-  activity: Pick<IActivity, 'value'>,
-): number | null {
-  return parseCreditActivityValue(activity.value).amount;
-}
-
 /**
  * Human-readable activity line.
  *
@@ -565,7 +543,7 @@ export function getActivityDestinationPath(
   // Social account events use the integration subject (`integration-social-*`),
   // including legacy rows that have no brand scope. Both land on the brand's Socials.
   if (subject === 'social' || subject === 'integration') {
-    return getConnectorsLandingPath('socials');
+    return getSettingsLandingPath('brand/accounts');
   }
 
   const entityModel = activity.entityModel?.toLowerCase();

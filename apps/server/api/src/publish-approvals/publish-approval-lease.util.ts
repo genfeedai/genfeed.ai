@@ -3,6 +3,7 @@ import type {
   PublishApprovalRow,
 } from '@api/publish-approvals/publish-approval-contract.codec';
 import { findPublishApprovalOrThrow } from '@api/publish-approvals/publish-approval-lookup';
+import { PUBLISH_APPROVAL_CLAIMED_BY_ANOTHER_RUN_MESSAGE } from '@api/publish-approvals/publish-claim-held.util';
 import { PublishApprovalStatus } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import { ConflictException } from '@nestjs/common';
@@ -14,8 +15,9 @@ export async function resetExpiredPublishExecution(
 ): Promise<PublishApprovalRow> {
   const expiresAt = approval.updatedAt.getTime() + PUBLISH_EXECUTION_LEASE_MS;
   if (expiresAt > Date.now()) {
+    // The run holding the lease owns the post, so this one lost its claim.
     throw new ConflictException(
-      'Publish approval is already executing with an active lease.',
+      PUBLISH_APPROVAL_CLAIMED_BY_ANOTHER_RUN_MESSAGE,
     );
   }
 

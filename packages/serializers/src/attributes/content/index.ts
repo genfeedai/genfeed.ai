@@ -54,6 +54,7 @@ export * from '@serializers/attributes/content/post-follow-up.attributes';
 export * from '@serializers/attributes/content/posting-cadence.attributes';
 export * from '@serializers/attributes/content/posting-set.attributes';
 export * from '@serializers/attributes/content/presigned-upload.attributes';
+export * from '@serializers/attributes/content/public-tool-upload.attributes';
 export * from '@serializers/attributes/content/public-youtube-clipper-tool.attributes';
 export * from '@serializers/attributes/content/public-youtube-long-form-tool.attributes';
 export * from '@serializers/attributes/content/public-youtube-outliers-tool.attributes';

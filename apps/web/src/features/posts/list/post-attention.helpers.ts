@@ -1,4 +1,13 @@
-/** Only a failed post needs the owner. A scheduled post is on track and shows once, in the list. */
-export function needsPostAttention(status?: string | null): boolean {
-  return status?.toLowerCase() === 'failed';
+import { isRefusedSchedule } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+
+/** A member's own pause is not a request for help. */
+export function needsPostAttention(post: {
+  status?: string | null;
+  targetExecutionState?: string | null;
+  targetError?: unknown;
+}): boolean {
+  return (
+    post.status?.toLowerCase() === 'failed' ||
+    isRefusedSchedule(post.targetExecutionState, post.targetError)
+  );
 }

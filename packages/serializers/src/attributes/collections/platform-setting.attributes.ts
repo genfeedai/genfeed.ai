@@ -13,7 +13,6 @@ export const platformSettingAttributes = createEntityAttributes([
   'generationMaxTokens',
   'typedDecisionTimeoutMs',
   'trainingCreditsCost',
-  'customModelCreditsCost',
   'replicateModelHardware',
   'replicateModelVisibility',
   'replicateTrainerModel',

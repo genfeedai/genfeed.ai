@@ -1,7 +1,9 @@
+import { KNOWLEDGE_SOURCE_MAX_BYTES } from '@api/collections/contexts/utils/extract-source-text.util';
 import {
   chunkText,
   DEFAULT_KNOWLEDGE_SOURCE_CHUNK_OVERLAP,
   DEFAULT_KNOWLEDGE_SOURCE_CHUNK_SIZE,
+  KNOWLEDGE_SOURCE_MAX_CHUNKS,
 } from '@api/collections/contexts/utils/text-chunker.util';
 
 describe('chunkText', () => {
@@ -58,11 +60,13 @@ describe('chunkText', () => {
     );
   });
 
-  it('caps the number of chunks when a max is provided', () => {
-    const text = 'abcdefghijklmnopqrstuvwxyz';
-    expect(chunkText(text, { maxChunks: 2, overlap: 0, size: 4 })).toEqual([
-      'abcd',
-      'efgh',
-    ]);
+  it('keeps the end of the longest text a source may hold', () => {
+    const end = 'the end.';
+    const chunks = chunkText(
+      'x'.repeat(KNOWLEDGE_SOURCE_MAX_BYTES - end.length) + end,
+    );
+
+    expect(chunks.at(-1)?.endsWith(end)).toBe(true);
+    expect(chunks.length).toBeLessThanOrEqual(KNOWLEDGE_SOURCE_MAX_CHUNKS);
   });
 });

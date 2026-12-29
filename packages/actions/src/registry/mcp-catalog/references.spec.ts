@@ -32,6 +32,22 @@ describe('retired tool reference rewriting', () => {
     );
   });
 
+  it('rewrites a one-word name only where it means the tool', () => {
+    const generate = createRetiredReferenceRewriter([
+      {
+        action: 'media',
+        canonicalName: 'generate_media',
+        executionName: 'generate',
+      },
+    ]);
+    expect(generate('Ask what to generate, then generate it.')).toBe(
+      'Ask what to generate, then generate it.',
+    );
+    expect(generate('Pass it as generate takes it.')).toBe(
+      'Pass it as generate_media(action=media) takes it.',
+    );
+  });
+
   it('does nothing when no tool is retired', () => {
     expect(createRetiredReferenceRewriter([])('call get_brands')).toBe(
       'call get_brands',

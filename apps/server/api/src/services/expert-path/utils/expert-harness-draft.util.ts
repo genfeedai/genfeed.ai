@@ -58,7 +58,6 @@ export interface ExpertHarnessDraftInput {
   answers: ExpertPositioningAnswers;
   brandId: string;
   brandLabel: string;
-  platforms: string[];
   score: IExpertPositioningScore;
   voice: Partial<BrandAgentVoice>;
   generatedAt?: Date;
@@ -72,7 +71,6 @@ export interface ExpertHarnessDraft {
   isDefault: true;
   label: string;
   metadata: Record<string, unknown>;
-  platforms: string[];
   positioning: IExpertPositioningScore;
   scope: 'founder';
   status: 'active';
@@ -190,7 +188,6 @@ export function buildExpertHarnessDraft(
       generatedAt: (input.generatedAt ?? new Date()).toISOString(),
       source: EXPERT_HARNESS_DRAFT_SOURCE,
     },
-    platforms: input.platforms,
     positioning: input.score,
     scope: 'founder',
     status: 'active',

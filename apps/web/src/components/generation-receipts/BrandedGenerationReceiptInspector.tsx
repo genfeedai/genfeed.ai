@@ -290,7 +290,10 @@ function recordedLearning(
 }
 function SavedMetadata({
   receipt,
-}: Pick<BrandedGenerationReceiptInspectorState, 'receipt'>) {
+  showSnapshot,
+}: Pick<BrandedGenerationReceiptInspectorState, 'receipt'> & {
+  showSnapshot: boolean;
+}) {
   const t = useTranslations('pages.generationReceipts');
   if (!receipt) return null;
   return (
@@ -311,7 +314,7 @@ function SavedMetadata({
             <MetaLine
               isInline
               items={[
-                ...(receipt.snapshot
+                ...(showSnapshot && receipt.snapshot
                   ? [
                       receipt.snapshot.identity.name,
                       t('brandRevision', {
@@ -436,7 +439,7 @@ export default function BrandedGenerationReceiptInspector(
       ) : null}
       {receipt ? (
         <>
-          <SavedMetadata receipt={receipt} />
+          <SavedMetadata receipt={receipt} showSnapshot={isRequestedReceipt} />
           {isRequestedReceipt &&
           props.revision === undefined &&
           receipt.artifact ? (

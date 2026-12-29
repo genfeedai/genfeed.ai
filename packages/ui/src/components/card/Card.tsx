@@ -2,7 +2,6 @@ import {
   ButtonVariant,
   CardGap,
   CardPadding,
-  CardTone,
   CardVariant,
 } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
@@ -21,12 +20,9 @@ const INTERACTIVE_VARIANT_CLASSES: Record<CardVariant, string> = {
   [CardVariant.DEFAULT]: 'hover:shadow-border-strong',
   [CardVariant.BORDERED]: 'hover:border-border-strong',
   [CardVariant.INSET]: 'hover:bg-muted',
-};
-
-const TONE_CLASSES: Record<CardTone, string> = {
-  [CardTone.SUCCESS]: 'border-l-2 border-l-success/40',
-  [CardTone.WARNING]: 'border-l-2 border-l-warning/40',
-  [CardTone.DESTRUCTIVE]: 'border-l-2 border-l-destructive/40',
+  // A raised card opens through its title link, so the card wears its focus.
+  [CardVariant.RAISED]:
+    'hover:border-border-strong has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring has-[a:focus-visible]:ring-offset-2 has-[a:focus-visible]:ring-offset-background',
 };
 
 const PADDING_CLASSES: Record<CardPadding, string> = {
@@ -54,7 +50,7 @@ const Card = memo(function Card({
   padding = CardPadding.MD,
   gap = CardGap.MD,
   as: surfaceTag = 'div',
-  tone,
+  tone: _tone,
   isCentered = false,
   isSelected = false,
   isInteractive = false,
@@ -104,7 +100,7 @@ const Card = memo(function Card({
 
   const cardClasses = cn(
     CARD_SURFACE_BASE_CLASS,
-    'text-start transition-[border-color,background-color,box-shadow] duration-150 ease-out',
+    'text-start transition-[border-color,background-color,box-shadow,opacity] duration-150 ease-out',
     // With the header above the surface the wrapper is the anchor target.
     id && !hasOuterHeader && 'scroll-mt-20',
     CARD_SURFACE_VARIANT_CLASSES[variant],
@@ -112,7 +108,6 @@ const Card = memo(function Card({
     isDisabled && 'cursor-not-allowed opacity-60',
     (onClick || isInteractive) && INTERACTIVE_VARIANT_CLASSES[variant],
     isSelected && 'ring-1 ring-inset ring-primary/50',
-    tone && TONE_CLASSES[tone],
     // A wrapped card gives its layout classes to the wrapper.
     !hasOuterHeader && className,
     hasOuterHeader && 'grow',

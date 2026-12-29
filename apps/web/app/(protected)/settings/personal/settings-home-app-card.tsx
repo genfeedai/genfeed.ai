@@ -21,7 +21,7 @@ const DEFAULT_HOME_VALUE = 'default';
  * member cannot open. Default is Agent.
  */
 export default function SettingsHomeAppCard() {
-  const translate = useTranslations('common.settings.profile.homeApp');
+  const translate = useTranslations('pages.settings.profile.homeApp');
   const translateRail = useTranslations('common.appRail');
   const { apps, isReady } = useAvailableRailApps();
   const { homeAppId, isLoaded, setHomeAppId } = useRailPreferencesContext();

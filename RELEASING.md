@@ -16,8 +16,8 @@ This repo is trunk-based. `master` is the single trunk.
   then dispatch `Release` with the matching `v<version>` tag — the workflow
   fails closed on a mismatch. That tag names the GHCR image, the self-hosted
   bundle, and the GitHub release. `v1.0.0` marks Launch.
-- **Independent surfaces.** `desktop-v*`, `mobile-v*`, and
-  `extension-browser-v*` version independently, as do the published npm
+- **Independent surfaces.** `desktop-v*`, `extension-browser-v*` and the
+  mobile app version independently, as do the published npm
   packages (`@genfeedai/cli`, `@genfeedai/create`, and the shared design layer
   `styles`, `ui`, `helpers`, `contracts`) — each has its own `package.json`
   version bumped in the normal PR that changes what the package ships. Static
@@ -346,22 +346,11 @@ Required GitHub Actions secrets:
 
 ## Mobile Release
 
-Keep this lane available while frontend development takes priority. Manual
-`Mobile - Validate and EAS Build` runs default to validation and unit tests;
-leave `build=false` to avoid starting remote EAS jobs.
-
-Before a remote build, link the Expo project, set the repository variable
-`EXPO_PROJECT_ID` to its UUID, and configure the `EXPO_TOKEN` secret. The workflow
-writes that linkage into the CI copy of `app.json`. The native identifiers live
-in `app.json`; signing credentials must already be configured in EAS for
-non-interactive device/store builds. No App Store or Play Store submission is
-configured yet.
-
-For a release, update both the mobile package and Expo app versions, then push
-`mobile-v<version>` from the approved `master` commit. Tags build both platforms
-with the production profile. Manual remote builds default to the preview profile
-and let you choose a platform. This lane still needs a successful signed EAS
-build before it can be considered release-ready.
+The iOS app goes to TestFlight only, for internal testers, through the manual
+`Mobile - iOS TestFlight` workflow on `master`. Update both the mobile package
+and Expo app versions first; the workflow fails if they differ. See
+[apps/mobile/README.md](apps/mobile/README.md#release-ios-to-testflight).
+There is no Android build and no App Store or Google Play submission.
 
 ## Browser Extension Release
 
@@ -394,7 +383,7 @@ If a release needs to cover the hosted product, desktop app, and browser extensi
 
 1. Dispatch the canonical `Release` workflow with `v1.2.3`.
 2. Push `desktop-v1.2.3`.
-3. Push `mobile-v1.2.3`.
+3. Run `Mobile - iOS TestFlight` on `master`.
 4. Push `extension-browser-v1.2.3`.
 
 The version numbers should match, but the workflows are intentionally separate so each surface can be shipped independently when needed.

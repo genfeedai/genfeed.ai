@@ -55,6 +55,8 @@ export class Post extends BaseEntity implements IPost {
   declare public policyViolations?: IPost['policyViolations'];
   declare public url?: string;
   declare public scheduledDate?: string | null;
+  declare public lastAttemptAt?: string | null;
+  declare public nextScheduledDate?: string | null;
   declare public timezone?: string | null;
   declare public uploadedAt: string;
   declare public publicationDate: string;
@@ -76,6 +78,8 @@ export class Post extends BaseEntity implements IPost {
   declare public sourceWorkflowName?: string | null;
   declare public isShareToFeedSelected?: boolean;
   declare public isHiddenFromProfile?: boolean;
+  declare public removedFromPlatformAt?: string | null;
+  declare public analyticsFailureCount?: number;
   declare public isLinkTrackingEnabled?: boolean | null;
   declare public seoScore?: number | null;
   declare public seoBreakdown?: SeoScorecardSnapshot | null;

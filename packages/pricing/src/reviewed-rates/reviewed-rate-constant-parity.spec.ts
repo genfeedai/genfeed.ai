@@ -32,6 +32,7 @@ const PER_CHARACTER_UNIT = 'character';
  */
 const VIDEO_TOKEN_UNIT = 'video-token';
 const PIXELS_16_9: Readonly<Record<string, number>> = {
+  '480p': 864 * 496,
   '720p': 1280 * 720,
   '1080p': 1920 * 1080,
   '4k': 3840 * 2160,

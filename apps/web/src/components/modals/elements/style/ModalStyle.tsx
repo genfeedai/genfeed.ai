@@ -14,7 +14,8 @@ import Modal from '@ui/modals/modal/Modal';
 import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
-import { Input } from '@ui/primitives/input';
+import { FormInput } from '@ui/primitives/input.form';
+
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { useTranslations } from 'next-intl';
 import type { ChangeEvent } from 'react';
@@ -67,7 +68,7 @@ export default function ModalStyle({ onConfirm, onClose }: ModalCreateProps) {
         <ModalFormErrors errors={form.formState.errors} />
 
         <FormControl label={translate('label')}>
-          <Input
+          <FormInput
             type="text"
             name="label"
             control={form.control}
@@ -82,7 +83,7 @@ export default function ModalStyle({ onConfirm, onClose }: ModalCreateProps) {
           label={translate('key')}
           helpText={translate('uniqueIdentifierLowercaseAlphanumericWith')}
         >
-          <Input
+          <FormInput
             type="text"
             name="key"
             control={form.control}
@@ -147,7 +148,7 @@ export default function ModalStyle({ onConfirm, onClose }: ModalCreateProps) {
         </FormControl>
 
         <FormControl label={translate('description')}>
-          <Input
+          <FormInput
             name="description"
             control={form.control}
             onChange={updateModalStyle}

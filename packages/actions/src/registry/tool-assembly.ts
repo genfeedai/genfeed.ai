@@ -8,6 +8,7 @@ import {
 } from './curated-action-catalog';
 import { MCP_CATALOG_TOOLS } from './mcp-catalog/catalog';
 import { deriveMcpCatalogPolicy } from './mcp-catalog/derive';
+import { describeCatalogActions } from './mcp-catalog/describe-action';
 import {
   MUTATION_POLICY_BY_NAME,
   toolRequiresMutationPolicy,
@@ -175,6 +176,11 @@ function withMcpCatalogPolicy(
         }
       : {}),
     ...(policy.mutationPolicy ? { mutationPolicy: policy.mutationPolicy } : {}),
+    parameters: describeCatalogActions(
+      tool.parameters,
+      spec.operations,
+      targets,
+    ),
     requiredRole: policy.requiredRole,
   };
 }

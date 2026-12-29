@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { MemberRole } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PlatformWorkflowSchedulesService } from '@workers/scheduling/platform-workflow-schedules.service';
@@ -33,24 +34,47 @@ describe.skipIf(!connection)('Platform analytics sweeps (PostgreSQL)', () => {
   let pool: Pool;
   let prisma: PrismaClient;
   let service: PlatformWorkflowSchedulesService;
-  const dispatched: Array<{ canonicalId: string; organizationId: string }> = [];
+  type Dispatch = {
+    canonicalId: string;
+    metadata?: Record<string, unknown>;
+    organizationId: string;
+    userId: string;
+  };
+  const dispatched: Dispatch[] = [];
 
   const runner = {
-    enqueueWorkflow: vi.fn(
-      async (input: { canonicalId: string; organizationId: string }) => {
-        dispatched.push({
-          canonicalId: input.canonicalId,
-          organizationId: input.organizationId,
-        });
-        return { executionId: randomUUID() };
-      },
-    ),
+    enqueueWorkflow: vi.fn(async (input: Dispatch) => {
+      dispatched.push(input);
+      return { executionId: randomUUID() };
+    }),
   };
   const logger = { error: vi.fn(), log: vi.fn() };
   const moduleAccess = { canStartWork: vi.fn(async () => true) };
 
+  /** A second member, or the recorded owner's own membership. */
+  async function seedMember(
+    organizationId: string,
+    userId: string,
+    role: MemberRole,
+    row: { createdAt?: Date; isActive?: boolean; isDeleted?: boolean } = {},
+  ) {
+    await prisma.member.createMany({
+      data: [
+        {
+          currentBrandId: `${organizationId}-brand`,
+          id: `${organizationId}-${userId}`,
+          organizationId,
+          roleId: role,
+          userId,
+          ...row,
+        },
+      ],
+    });
+  }
+
   async function seedOrganization(input: {
     id: string;
+    isOwnerActive?: boolean;
     sessionAgeHours?: number;
   }) {
     const userId = `${input.id}-owner`;
@@ -59,6 +83,9 @@ describe.skipIf(!connection)('Platform analytics sweeps (PostgreSQL)', () => {
     });
     await prisma.organization.createMany({
       data: [{ id: input.id, label: input.id, slug: input.id, userId }],
+    });
+    await seedMember(input.id, userId, MemberRole.OWNER, {
+      isActive: input.isOwnerActive ?? true,
     });
     if (input.sessionAgeHours !== undefined) {
       await prisma.session.createMany({
@@ -121,9 +148,11 @@ describe.skipIf(!connection)('Platform analytics sweeps (PostgreSQL)', () => {
       await createFixtureTables(
         { query: setup.query.bind(setup) },
         new Set([
+          'AgentStrategy',
           'Member',
           'Organization',
           'Post',
+          'Role',
           'Session',
           'User',
           'Workflow',
@@ -149,6 +178,8 @@ describe.skipIf(!connection)('Platform analytics sweeps (PostgreSQL)', () => {
       {} as never,
       {} as never,
       moduleAccess as never,
+      {} as never,
+      {} as never,
     );
   });
 
@@ -156,17 +187,26 @@ describe.skipIf(!connection)('Platform analytics sweeps (PostgreSQL)', () => {
     dispatched.length = 0;
     await pool.query(
       `TRUNCATE ${[
+        'agent_strategies',
         'posts',
         'sessions',
         'organizations',
         'users',
         'members',
+        'roles',
         'workflows',
         'workflow_executions',
       ]
         .map((table) => `"${schema}"."${table}"`)
         .join(', ')}`,
     );
+    await prisma.role.createMany({
+      data: Object.values(MemberRole).map((key) => ({
+        id: key,
+        key,
+        label: key,
+      })),
+    });
   });
 
   afterAll(async () => {
@@ -246,6 +286,37 @@ describe.skipIf(!connection)('Platform analytics sweeps (PostgreSQL)', () => {
     ]);
   });
 
+  it.each([
+    ['active', {}],
+    ['paused', { isScheduleEnabled: false }],
+    ['deleted', { isDeleted: true }],
+  ])(
+    'measures and learns for an organization with an %s copy (#14875)',
+    async (_state, row) => {
+      await seedOrganization({ id: 'org-copy' });
+      await seedPost({ id: 'post-copy', organizationId: 'org-copy' });
+      await prisma.workflow.createMany({
+        data: ['analytics-sync', 'content-loop-autopilot'].map((template) => ({
+          currentVersionId: `${template}-version`,
+          id: `copy-${template}`,
+          isScheduleEnabled: true,
+          label: template,
+          metadata: { sourceTemplateId: template },
+          organizationId: 'org-copy',
+          sourceTemplateId: template,
+          userId: 'org-copy-owner',
+          ...row,
+        })),
+      });
+
+      await service.sweep('analytics-sync', now.getTime());
+      await service.sweep('content-loop-autopilot', now.getTime());
+
+      expect(reached('analytics-sync')).toEqual(['org-copy']);
+      expect(reached('content-loop-autopilot')).toEqual(['org-copy']);
+    },
+  );
+
   it('still gates Discovery enrichment on a recent session', async () => {
     await seedOrganizations();
 
@@ -255,5 +326,152 @@ describe.skipIf(!connection)('Platform analytics sweeps (PostgreSQL)', () => {
       'org-active',
       'org-idle',
     ]);
+  });
+
+  describe('who a job runs as (#14652)', () => {
+    const ORG = 'org-1';
+    const OWNER = 'org-1-owner';
+    const measuring = [
+      'content-learning.reconcile',
+      'content-learning.retention',
+      'analytics-collect',
+      'analytics-sync',
+      'content-loop-autopilot',
+    ] as const;
+
+    const seedWorkspace = async (isOwnerActive: boolean) => {
+      await seedOrganization({ id: ORG, isOwnerActive, sessionAgeHours: 1 });
+      await seedPost({ id: 'post-1', organizationId: ORG });
+    };
+    const seedPerson = async (
+      userId: string,
+      role: MemberRole,
+      row?: Parameters<typeof seedMember>[3],
+      organizationId = ORG,
+    ) => {
+      await prisma.user.createMany({ data: [{ handle: userId, id: userId }] });
+      await seedMember(organizationId, userId, role, row);
+    };
+    const runsAs = async (template: (typeof measuring)[number]) => {
+      dispatched.length = 0;
+      await service.sweep(template, now.getTime());
+      return dispatched
+        .filter(({ organizationId }) => organizationId === ORG)
+        .map(({ metadata, userId }) => ({ metadata, userId }));
+    };
+
+    describe.each(measuring)('%s', (template) => {
+      it('runs as the recorded owner while they are active', async () => {
+        await seedWorkspace(true);
+        await seedPerson('admin', MemberRole.ADMIN);
+
+        expect(await runsAs(template)).toEqual([
+          { metadata: {}, userId: OWNER },
+        ]);
+      });
+
+      it('runs as an active admin until the owner joins', async () => {
+        await seedWorkspace(false);
+        await seedPerson('admin', MemberRole.ADMIN);
+
+        expect(await runsAs(template)).toEqual([
+          { metadata: { actingForOwnerUserId: OWNER }, userId: 'admin' },
+        ]);
+
+        await prisma.member.updateMany({
+          data: { isActive: true },
+          where: { organizationId: ORG, userId: OWNER },
+        });
+        expect(await runsAs(template)).toEqual([
+          { metadata: {}, userId: OWNER },
+        ]);
+      });
+
+      it('is not queued without an active owner or admin of the organization', async () => {
+        await seedWorkspace(false);
+        await seedPerson('creator', MemberRole.CREATOR);
+        await seedPerson('left', MemberRole.ADMIN, { isActive: false });
+        await seedPerson('removed', MemberRole.ADMIN, { isDeleted: true });
+        await seedOrganization({ id: 'org-2' });
+        await seedPerson('elsewhere', MemberRole.ADMIN, {}, 'org-2');
+
+        expect(await runsAs(template)).toEqual([]);
+      });
+    });
+
+    it('prefers an owner to an admin, then whoever joined first', async () => {
+      await seedWorkspace(false);
+      await seedPerson('admin', MemberRole.ADMIN, { createdAt: hoursAgo(9) });
+      await seedPerson('late', MemberRole.OWNER, { createdAt: hoursAgo(1) });
+      await seedPerson('early', MemberRole.OWNER, { createdAt: hoursAgo(5) });
+
+      expect(await runsAs('analytics-sync')).toMatchObject([
+        { userId: 'early' },
+      ]);
+    });
+
+    it('finds somebody for every workspace when one has several managers', async () => {
+      await seedWorkspace(false);
+      await seedPerson('first', MemberRole.OWNER, { createdAt: hoursAgo(9) });
+      await seedPerson('second', MemberRole.OWNER, { createdAt: hoursAgo(8) });
+      await seedOrganization({ id: 'org-2', isOwnerActive: false });
+      await seedPost({ id: 'post-2', organizationId: 'org-2' });
+      await seedPerson('other', MemberRole.ADMIN, {}, 'org-2');
+
+      await runsAs('analytics-sync');
+
+      expect(
+        dispatched.map(({ organizationId, userId }) => [
+          organizationId,
+          userId,
+        ]),
+      ).toEqual(
+        expect.arrayContaining([
+          [ORG, 'first'],
+          ['org-2', 'other'],
+        ]),
+      );
+      expect(dispatched).toHaveLength(2);
+    });
+
+    it('stops using an admin who lost the role or whose account is gone', async () => {
+      await seedWorkspace(false);
+      await seedPerson('admin', MemberRole.ADMIN);
+      expect(await runsAs('analytics-sync')).toHaveLength(1);
+
+      await prisma.member.updateMany({
+        data: { roleId: MemberRole.CREATOR },
+        where: { organizationId: ORG, userId: 'admin' },
+      });
+      expect(await runsAs('analytics-sync')).toEqual([]);
+
+      await seedPerson('second', MemberRole.ADMIN);
+      expect(await runsAs('analytics-sync')).toHaveLength(1);
+      await prisma.user.updateMany({
+        data: { isDeleted: true },
+        where: { id: 'second' },
+      });
+      expect(await runsAs('analytics-sync')).toEqual([]);
+    });
+
+    it('never lets anybody stand in for proactive agents, which can spend', async () => {
+      await seedWorkspace(false);
+      await seedPerson('admin', MemberRole.ADMIN);
+      await prisma.agentStrategy.createMany({
+        data: [
+          {
+            config: {},
+            id: 'strategy-1',
+            isActive: true,
+            organizationId: ORG,
+            userId: OWNER,
+          },
+        ],
+      });
+
+      await service.sweep('proactive-agent-strategies', now.getTime());
+
+      expect(dispatched).toMatchObject([{ metadata: {}, userId: OWNER }]);
+    });
   });
 });

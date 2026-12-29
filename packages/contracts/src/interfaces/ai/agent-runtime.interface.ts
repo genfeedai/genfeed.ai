@@ -36,6 +36,24 @@ export interface IAgentRuntimeTurnHandle {
   threadId: string;
 }
 
+/** One picture or video a thread generated. */
+export interface IAgentThreadGeneratedAsset {
+  /** Length of a video, when it is known. */
+  durationSeconds?: number;
+  kind: 'image' | 'video';
+  /** A small copy of a picture. Videos have none. */
+  thumbnailUrl?: string;
+  url: string;
+}
+
+/** What a thread generated, for the picture of its list row. */
+export interface IAgentThreadGeneratedAssets {
+  /** Every picture and video, not only the ones in `latest`. */
+  count: number;
+  /** The newest ones first, at most four. */
+  latest: IAgentThreadGeneratedAsset[];
+}
+
 /**
  * Latest-run projection for the cross-thread runs surface (#4062).
  * Not a Prisma row. `id` is the durable run id (`WorkflowExecution.id`

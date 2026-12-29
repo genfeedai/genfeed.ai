@@ -86,6 +86,11 @@ vi.mock('@genfeedai/agent', () => ({
   useAgentPageContext: vi.fn(),
 }));
 
+vi.mock(
+  '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
+  () => ({ useHasNoAssignedBrand: () => false }),
+);
+
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({
     brandId: 'brand-123',
@@ -110,6 +115,10 @@ vi.mock('@contexts/ui/context-sidebar-context', () => ({
   ContextSidebarProvider: ({ children }: { children: ReactNode }) => (
     <>{children}</>
   ),
+}));
+
+vi.mock('@/components/side-panel/SidePanelProvider', () => ({
+  default: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
 vi.mock('@contexts/features/command-palette.provider', () => ({
@@ -250,10 +259,6 @@ vi.mock(
     useDesktopRuntimeContext: () => ({ context: null, status: 'web' }),
   }),
 );
-
-vi.mock('@/components/shell/use-available-rail-apps', () => ({
-  useHasAppsBeyondDashboard: () => true,
-}));
 
 vi.mock('next/dynamic', () => ({
   default: () =>

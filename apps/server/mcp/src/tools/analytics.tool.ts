@@ -1,4 +1,6 @@
 import type { ClientService } from '@mcp/services/client.service';
+import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
+import { withCardActions } from '@mcp/ui/card-action-views';
 import { toolDataText } from '@mcp/ui/card-text';
 
 export const ANALYTICS_TOOL_NAMES: ReadonlySet<string> = new Set<string>([
@@ -7,6 +9,60 @@ export const ANALYTICS_TOOL_NAMES: ReadonlySet<string> = new Set<string>([
   'get_linkedin_connection_status',
   'get_linkedin_analytics',
 ]);
+
+/**
+ * A refusal (4xx) keeps its own reason. A server fault or a lost connection has
+ * none to give, so the person is told the numbers could not be read.
+ */
+function unavailableAnalytics(error: unknown): unknown {
+  if (!(error instanceof McpUpstreamError)) return error;
+  if (error.status !== undefined && error.status < 500) return error;
+  const unavailable = new McpUpstreamError(
+    'Analytics are unavailable right now. The numbers could not be read, so do not report them as zero.',
+    { retryAfterSeconds: error.retryAfterSeconds, status: error.status },
+  );
+  unavailable.report = error.report;
+  return unavailable;
+}
+
+/**
+ * Every content type reads through the canonical agent executor
+ * (`get_analytics`), which owns content→published-post resolution, the metric
+ * rollups and tenant scoping. A failed read throws, so it never looks like a
+ * post nobody saw.
+ */
+async function readContentAnalytics(
+  client: ClientService,
+  name: string,
+  contentId: string,
+  contentType: string,
+) {
+  const result = await client
+    .executeAgentTool('get_analytics', { contentId })
+    .catch((error: unknown) => {
+      throw unavailableAnalytics(error);
+    });
+
+  if (!result.success) {
+    throw new Error(
+      result.error || `Failed to get analytics for ${contentType}`,
+    );
+  }
+
+  return withCardActions(
+    {
+      structuredContent: { data: result.data },
+      content: [
+        {
+          text: `Analytics for ${contentType} (lifetime numbers):\n\n${toolDataText(result.data, name, { actions: result.nextActions })}`,
+          type: 'text' as const,
+        },
+      ],
+    },
+    name,
+    result.nextActions,
+  );
+}
 
 export async function handleAnalyticsTool(
   client: ClientService,
@@ -18,65 +74,23 @@ export async function handleAnalyticsTool(
       if (!args?.videoId) {
         throw new Error('videoId required');
       }
-      const videoId = args.videoId as string;
-      const timeRange = (args.timeRange as string) || '7d';
-      const analytics = await client.getVideoAnalytics(videoId, timeRange);
-      return {
-        structuredContent: { data: analytics },
-        content: [
-          {
-            text: `Video Analytics (${timeRange}):\n\n${toolDataText(analytics, name)}`,
-            type: 'text' as const,
-          },
-        ],
-      };
+      return readContentAnalytics(
+        client,
+        name,
+        args.videoId as string,
+        'video',
+      );
     }
     case 'get_content_analytics': {
       if (!args?.contentId || !args.contentType) {
         throw new Error('contentId and contentType required');
       }
-
-      const contentId = args.contentId as string;
-      const contentType = args.contentType as string;
-
-      if (contentType === 'video') {
-        const analytics = await client.getVideoAnalytics(
-          contentId,
-          (args.timeRange as string) || '7d',
-        );
-        return {
-          structuredContent: { data: analytics },
-          content: [
-            {
-              text: `Analytics for ${contentType}:\n\n${toolDataText(analytics, name)}`,
-              type: 'text' as const,
-            },
-          ],
-        };
-      }
-
-      // Articles and images route through the canonical agent executor
-      // (`get_analytics`), which already owns content→published-post
-      // resolution, per-collection analytics rollups, and tenant scoping.
-      const result = await client.executeAgentTool('get_analytics', {
-        contentId,
-      });
-
-      if (!result.success) {
-        throw new Error(
-          result.error || `Failed to get analytics for ${contentType}`,
-        );
-      }
-
-      return {
-        structuredContent: { data: result.data },
-        content: [
-          {
-            text: `Analytics for ${contentType} (lifetime totals):\n\n${toolDataText(result.data, name)}`,
-            type: 'text' as const,
-          },
-        ],
-      };
+      return readContentAnalytics(
+        client,
+        name,
+        args.contentId as string,
+        args.contentType as string,
+      );
     }
     case 'get_linkedin_connection_status': {
       const connectionStatus = await client.getLinkedInConnectionStatus();

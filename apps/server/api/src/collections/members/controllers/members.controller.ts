@@ -7,6 +7,7 @@ import { buildMemberOrderBy } from '@api/collections/members/utils/member-list-o
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { SearchBaseQueryDto } from '@api/helpers/dto/search-base-query.dto';
@@ -45,6 +46,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
+@WithoutBrandLimit('organization-directory')
 @AutoSwagger()
 @Controller('members')
 @UseGuards(RolesGuard)
@@ -132,6 +134,7 @@ export class MembersController {
    */
   @TenantReadPolicy('selected')
   @Get('invitations')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async listInvitations(

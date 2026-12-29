@@ -11,7 +11,7 @@ export class BillingPortalQueryDto {
   })
   @ApiProperty({
     description: 'Origin-relative path to return to after leaving Stripe',
-    example: '/acme/~/settings/organization/subscription',
+    example: '/acme/~/agent?settings=organization%2Fsubscription',
     required: false,
   })
   readonly returnPath?: string;

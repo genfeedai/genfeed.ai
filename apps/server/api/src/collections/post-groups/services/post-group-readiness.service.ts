@@ -1,9 +1,9 @@
 import { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
-import type { SchedulerTx } from '@api/collections/post-groups/services/post-group.types';
-import {
-  isXPlatform,
-  XPostingBillingGate,
-} from '@api/common/subscriptions/x-posting-billing-gate.service';
+import type {
+  SchedulerPostTarget,
+  SchedulerTx,
+} from '@api/collections/post-groups/services/post-group.types';
+import { XPostingBillingGate } from '@api/common/subscriptions/x-posting-billing-gate.service';
 import { XPostingBillingException } from '@api/exceptions/business-logic.exception';
 import { formatPlatformLabel } from '@genfeedai/contracts';
 import type { IPublishingProviderReadiness } from '@genfeedai/contracts/interfaces';
@@ -28,26 +28,27 @@ export class PostGroupReadinessService {
   ) {}
 
   /**
-   * Refuses an X target the organization cannot pay for, while the caller is
-   * still on the request: a post sent now needs the credits it costs. Without
+   * Refuses X targets the organization cannot pay for together, while the caller
+   * is still on the request: posts sent now need the credits they cost. Without
    * this the request answers 200 and the worker fails the post later, where a
    * script never looks. A scheduled post is not checked here, because the
    * wallet is read again when it is sent.
    */
   async assertXPostingAllowed(
     organizationId: string,
-    targets: ReadonlyArray<{ platform: unknown }>,
-    text: string | null | undefined,
+    targets: ReadonlyArray<
+      Pick<SchedulerPostTarget, 'description' | 'platform'>
+    >,
+    tx: SchedulerTx,
   ): Promise<void> {
-    const xTarget = targets.find((target) => isXPlatform(target.platform));
-    if (!xTarget) {
-      return;
-    }
-    const refusal = await this.xPostingGate.check({
+    const refusal = await this.xPostingGate.checkRelease({
       appUrl: this.configService.get('GENFEEDAI_APP_URL') ?? DEFAULT_APP_URL,
       organizationId,
-      platform: xTarget.platform,
-      text,
+      posts: targets.map(({ description, platform }) => ({
+        platform,
+        text: description,
+      })),
+      tx,
     });
     if (refusal) {
       throw new XPostingBillingException(refusal);

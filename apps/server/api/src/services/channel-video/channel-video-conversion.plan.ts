@@ -3,6 +3,7 @@ import type {
   MediaReadinessDiagnostic,
   PlatformMediaSpec,
 } from '@genfeedai/contracts/api-types/contracts';
+import { orientVideoSpec } from '@genfeedai/contracts/constants';
 import type { IChannelVideoTarget } from '@genfeedai/contracts/interfaces';
 
 const AUDIO_BITRATE = 128_000;
@@ -57,6 +58,9 @@ function planVideoBitrate(
   probe: MediaProbe,
 ): number | undefined {
   const ceilings: number[] = [];
+  // A file-size budget alone overflows FFmpeg's signed 32-bit maxrate on
+  // short X clips. Allow twice the recommended 5 Mbps for 60 fps encodes.
+  if (spec.platform === 'twitter') ceilings.push(10_000_000);
   if (spec.maxVideoBitrate !== undefined) {
     ceilings.push(spec.maxVideoBitrate * BITRATE_HEADROOM);
   }
@@ -99,7 +103,8 @@ export function planChannelVideoConversion(params: {
   probe: MediaProbe | null;
   spec: PlatformMediaSpec | undefined;
 }): IChannelVideoTarget | null {
-  const { blockers, probe, spec } = params;
+  const { blockers, probe } = params;
+  const spec = params.spec && probe && orientVideoSpec(params.spec, probe);
   if (
     !spec?.isConversionEnabled ||
     !probe ||
@@ -121,5 +126,6 @@ export function planChannelVideoConversion(params: {
     maxHeight: spec.maxHeight,
     maxVideoBitrate,
     maxWidth: spec.maxWidth,
+    platform: spec.platform,
   };
 }

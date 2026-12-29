@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { assertOrganizationBrand } from '@api/authorization/brand-access/assert-organization-brand.util';
 import { toWorkflowActor } from '@api/authorization/brand-access/workflow-actor.util';
 import { resolveKnowledgeActor } from '@api/collections/contexts/utils/knowledge-actor.util';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
@@ -32,6 +33,7 @@ import { handleQuerySort } from '@api/helpers/utils/sort/sort.util';
 import { scopedWhere } from '@api/index';
 import { WorkspaceTaskWorkflowQueueService } from '@api/services/task-orchestration/workspace-task-workflow-queue.service';
 import { BaseCRUDController } from '@api/shared/controllers/base-crud/base-crud.controller';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import type {
   JsonApiCollectionResponse,
@@ -75,6 +77,7 @@ export class TasksController extends BaseCRUDController<
     private readonly organizationsService: OrganizationsService,
     private readonly taskReviewAccess: TaskReviewAccessService,
     private readonly moduleRef: ModuleRef,
+    private readonly prisma: PrismaService,
     @Optional()
     private readonly workspaceTaskWorkflowQueue?: WorkspaceTaskWorkflowQueueService,
   ) {
@@ -89,7 +92,24 @@ export class TasksController extends BaseCRUDController<
     @Body() createDto: CreateTaskDto,
   ): Promise<JsonApiSingleResponse> {
     const organizationId = user.organizationId;
-    const brandId = createDto.brandId ?? user.brandId;
+    // Inside the caller's own brands: a parent of another brand is not found.
+    const parent = createDto.parentId
+      ? await this.tasksService.findOneSelect(
+          scopedWhere(organizationId, { id: createDto.parentId }),
+          { brandId: true },
+        )
+      : null;
+    if (createDto.parentId && !parent) {
+      throw new NotFoundException('Task', createDto.parentId);
+    }
+    const brandId = createDto.brandId ?? parent?.brandId ?? user.brandId;
+    if (createDto.brandId) {
+      await assertOrganizationBrand(
+        this.prisma,
+        organizationId,
+        createDto.brandId,
+      );
+    }
 
     const org = await this.organizationsService.findOneSelect(
       { id: organizationId },
@@ -316,6 +336,13 @@ export class TasksController extends BaseCRUDController<
     @Param('id') id: string,
     @Body() updateDto: UpdateTaskDto,
   ): Promise<JsonApiSingleResponse> {
+    if (updateDto.brandId) {
+      await assertOrganizationBrand(
+        this.prisma,
+        user.organizationId,
+        updateDto.brandId,
+      );
+    }
     if (updateDto.reviewState) {
       const doc = await applyTaskReviewTransition(
         {

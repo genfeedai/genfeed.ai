@@ -13,7 +13,7 @@ import {
 import { openModal } from '@genfeedai/helpers/ui/modal/modal.helper';
 import type { PromptBarQualityControlsProps } from '@genfeedai/props/studio/prompt-bar.props';
 import { OptionSelect } from '@ui/primitives/option-select';
-import { Lock, Sparkles } from 'lucide-react';
+import { Lock, SlidersHorizontal } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { memo, useCallback } from 'react';
 
@@ -80,7 +80,7 @@ const PromptBarQualityControls = memo(function PromptBarQualityControls({
     <OptionSelect
       ariaLabel={translate('quality')}
       className={controlClass}
-      icon={<Sparkles className="size-4" />}
+      icon={<SlidersHorizontal className="size-4" />}
       isDisabled={isDisabled}
       isIconOnly
       onValueChange={updatePromptBarQualityControls}

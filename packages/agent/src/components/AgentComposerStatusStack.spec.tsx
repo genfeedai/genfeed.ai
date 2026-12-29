@@ -125,7 +125,7 @@ describe('AgentComposerStatusStack', () => {
     expect(card?.className).toMatch(/border-warning/);
   });
 
-  it('separates a red compact failure notice from the composer', () => {
+  it('shows a failure as a red section of the drawer, without a frame of its own', () => {
     render(
       <AgentComposerStatusStack
         {...baseProps}
@@ -135,13 +135,14 @@ describe('AgentComposerStatusStack', () => {
     );
 
     const notice = screen.getByRole('alert');
-    expect(notice).toHaveClass('max-w-2xl');
     expect(notice).toHaveTextContent('Failed to stop the active agent run.');
+    expect(notice).toHaveClass('bg-destructive/10');
+    expect(notice.className).not.toMatch(/(^| )(border|rounded-\S+)( |$)/);
     expect(
       screen.getByRole('region', {
         name: 'Conversation status and pending input',
       }),
-    ).toHaveClass('pb-2');
+    ).toContainElement(notice);
   });
 
   it('renders approved plan steps as compact live progress', () => {

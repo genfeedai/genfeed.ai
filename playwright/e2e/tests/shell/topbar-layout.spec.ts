@@ -1,9 +1,10 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { expectEmptyProjectLayout } from '../../utils/agent-output-layout';
 import { brandPath } from '../../utils/app-chrome';
 import { assertRouteRenders } from '../../utils/route-assertions';
+import { sidePanelToggle } from '../../utils/side-panel';
 
 // Client-side navigation, so Next keeps the previous route mounted in a
 // hidden React Activity (cacheComponents) the way a user's click does.
@@ -18,9 +19,10 @@ async function pushRoute(page: Page, route: string): Promise<void> {
 }
 
 /**
- * The top bar keeps one layout on every page: the organization and brand
- * switchers on the leading edge, the breadcrumb naming the page, and the
- * account icons (plugins, notifications, agent) on the trailing edge.
+ * Every page has the same columns, each with its own header row: the menu's
+ * controls and the organization and brand switchers on the left, the
+ * breadcrumb naming the page and the page's controls in the middle, and the
+ * side panel's toggle in the window's right corner.
  *
  * Auth and every API call are mocked by the fixtures.
  */
@@ -55,13 +57,17 @@ test.describe('Shell — top bar layout', () => {
       const rowBox = await row.boundingBox();
       const breadcrumbBox = await breadcrumb.boundingBox();
       const trailingBox = await trailing.boundingBox();
-      if (!rowBox || !breadcrumbBox || !trailingBox) {
+      const togglesBox = await authenticatedPage
+        .getByTestId('topbar-side-panel-toggle')
+        .boundingBox();
+      if (!rowBox || !breadcrumbBox || !trailingBox || !togglesBox) {
         throw new Error('The top bar did not lay out');
       }
 
-      // The icons end at the trailing edge of the bar (its padding is 8px)...
-      expect(trailingBox.x + trailingBox.width).toBeGreaterThan(
-        rowBox.x + rowBox.width - 24,
+      // The icons end at the trailing edge of the window (its padding is 8px)...
+      expect(togglesBox.x + togglesBox.width).toBeGreaterThan(1440 - 24);
+      expect(togglesBox.x - (trailingBox.x + trailingBox.width)).toBeLessThan(
+        24,
       );
       // ...and the breadcrumb never sits on top of them.
       expect(breadcrumbBox.x + breadcrumbBox.width).toBeLessThanOrEqual(
@@ -69,6 +75,59 @@ test.describe('Shell — top bar layout', () => {
       );
     });
   }
+
+  test('runs the columns to the window edges, each from the top', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ height: 800, width: 1440 });
+    await assertRouteRenders(page, brandPath(APP_ROUTES.LIBRARY.IMAGES));
+
+    const menu = page.getByTestId('desktop-sidebar-rail');
+    const panel = page.locator('#workspace-context-inspector');
+    const switcher = page.getByTestId('scope-switcher-trigger');
+    const boxOf = async (locator: Locator) => {
+      const box = await locator.boundingBox();
+      if (!box) {
+        throw new Error('The column did not lay out');
+      }
+      return box;
+    };
+
+    // The menu is a full column, and holds the switcher.
+    await expect(menu.getByTestId('scope-switcher-trigger')).toBeVisible({
+      timeout: 15_000,
+    });
+    expect(await boxOf(menu)).toMatchObject({ height: 800, x: 0, y: 0 });
+
+    // So is the side panel once open, and the page's controls end where it
+    // starts.
+    const toggle = sidePanelToggle(page);
+    await expect(toggle).toBeEnabled();
+    const closedToggle = await boxOf(toggle);
+    await toggle.click();
+    await expect(page.getByTestId('side-panel-list')).toBeVisible();
+    const panelBox = await boxOf(panel);
+    expect(panelBox).toMatchObject({ height: 800, y: 0 });
+    expect(panelBox.x + panelBox.width).toBe(1440);
+    const controls = await boxOf(
+      page.getByTestId('app-protected-topbar-trailing'),
+    );
+    expect(controls.x + controls.width).toBeLessThanOrEqual(panelBox.x);
+    // Its toggle stays under the pointer.
+    expect((await boxOf(toggle)).x).toBe(closedToggle.x);
+
+    // With the menu closed, its toggle and the switcher move to the page's row.
+    await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Expand sidebar' }),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByTestId('app-protected-topbar-inner')
+        .getByTestId('scope-switcher-trigger'),
+    ).toBeVisible();
+    await expect(switcher).toHaveCount(1);
+  });
 
   test('names the Editor page in the top bar, not in the content panel', async ({
     authenticatedPage,

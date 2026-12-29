@@ -1,6 +1,5 @@
 import type { ModelChoices } from '@genfeedai/contracts/constants';
 import type {
-  ContentSpecialistRole,
   DesktopCliAgentPermissionOutcome,
   DesktopCliAgentStartupPhase,
 } from '@genfeedai/contracts/desktop';
@@ -33,8 +32,6 @@ export interface AgentChatAcpOutputState {
   desktopStartupPhase: DesktopCliAgentStartupPhase | null;
   /** Pending or recently resolved local ACP permission requests. */
   pendingAcpPermissions: PendingAcpPermission[];
-  /** Optional content specialist role pinned for the next local Desktop turn. */
-  selectedSpecialistRole: ContentSpecialistRole | null;
 }
 
 export interface AgentChatAcpOutputActions {
@@ -42,7 +39,6 @@ export interface AgentChatAcpOutputActions {
   setDesktopStartupPhase: (phase: DesktopCliAgentStartupPhase | null) => void;
   setDraftModelChoices: (modelChoices: ModelChoices) => void;
   setDraftRequestedModel: (model: string | null) => void;
-  setSelectedSpecialistRole: (role: ContentSpecialistRole | null) => void;
   addPendingAcpPermission: (permission: PendingAcpPermission) => void;
   resolvePendingAcpPermission: (
     requestId: string,
@@ -89,7 +85,6 @@ export function createAgentChatAcpOutputSlice(
           item.requestId === requestId ? { ...item, resolution } : item,
         ),
       })),
-    selectedSpecialistRole: null,
     setAcpConfigValue: (runtimeKey, id, value) =>
       set((state) => ({
         acpConfigValues: {
@@ -102,6 +97,5 @@ export function createAgentChatAcpOutputSlice(
       set({ draftModelChoices: modelChoices }),
     setDraftRequestedModel: (model) => set({ draftRequestedModel: model }),
     setFocusedOutputId: (id) => set({ focusedOutputId: id }),
-    setSelectedSpecialistRole: (role) => set({ selectedSpecialistRole: role }),
   };
 }

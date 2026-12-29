@@ -13,8 +13,9 @@ vi.mock('next-intl', async () => {
 // Mock Button — avoids deep @genfeedai/contracts + CVA dependency chain
 vi.mock('lucide-react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('lucide-react')>()),
+  ChevronsLeft: () => <span data-testid="icon-panel-open" />,
+  ChevronsRight: () => <span data-testid="icon-panel-close" />,
   Maximize2: () => <span data-testid="icon-expand" />,
-  Sparkles: () => <span data-testid="icon-sparkles" />,
 }));
 
 vi.mock('@genfeedai/contracts', async (importOriginal) => ({

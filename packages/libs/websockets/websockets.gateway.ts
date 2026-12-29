@@ -21,19 +21,14 @@ import type {
   AssetStatusData,
   BackgroundTaskUpdateData,
   ClientInfo,
-  ConnectionStatus,
   FileProcessingData,
   IngredientStatusData,
-  IngredientUpdateMessage,
   MediaFailedEvent,
   NotificationInboxUpdateData,
   PostStatusData,
-  PostUpdateMessage,
-  SubscriptionUpdateMessage,
   TrainingStatusData,
   VideoCompleteEvent,
   VideoProgressEvent,
-  VoteCreateMessage,
 } from '@libs/interfaces/websockets.interface';
 // biome-ignore lint/style/useImportType: NestJS DI requires runtime imports
 import { LoggerService } from '@libs/logger/logger.service';
@@ -41,12 +36,9 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ConnectedSocket,
-  MessageBody,
   type OnGatewayConnection,
   type OnGatewayDisconnect,
   type OnGatewayInit,
-  SubscribeMessage,
   WebSocketServer,
   WebSocketGateway as WSGateway,
 } from '@nestjs/websockets';
@@ -57,7 +49,11 @@ import {
   describeTokenFailure,
   type IConnectionRejection,
 } from './connection-guard';
-import { getOrganizationUserRoomName, getUserRoomName } from './room-name.util';
+import {
+  getOrganizationRoomName,
+  getOrganizationUserRoomName,
+  getUserRoomName,
+} from './room-name.util';
 import {
   getMemberRoomNames,
   ThreadAccessDenials,
@@ -75,7 +71,6 @@ export class WebSocketGateway
 
   private readonly context = { service: WebSocketGateway.name };
   private clients: Map<string, ClientInfo> = new Map();
-  private userToSocket: Map<string, Set<string>> = new Map();
   private isServerReady = false;
   private readonly revokedThreadAccess = new ThreadAccessDenials();
   private readonly connectionGuard = new ConnectionGuard((message, detail) =>
@@ -153,7 +148,7 @@ export class WebSocketGateway
       'asset-status',
       'article-status',
       'background-task-update',
-      'generic-events',
+      'scoped-events',
     ];
 
     for (const channel of channels) {
@@ -201,7 +196,9 @@ export class WebSocketGateway
 
     this.logger.log(`Client ${client.id} connected for user ${userId}`, {
       organizationId,
-      orgRoomJoined: organizationId ? `org-${organizationId}` : undefined,
+      orgRoomJoined: organizationId
+        ? getOrganizationRoomName(organizationId)
+        : undefined,
       roomJoined: getUserRoomName(userId),
       userId,
     });
@@ -250,18 +247,6 @@ export class WebSocketGateway
     }
   }
 
-  private unbindClientMaps(client: Socket, clientInfo: ClientInfo): void {
-    const userSockets = this.userToSocket.get(clientInfo.userId);
-    if (userSockets) {
-      userSockets.delete(client.id);
-      if (userSockets.size === 0) {
-        this.userToSocket.delete(clientInfo.userId);
-      }
-    }
-
-    this.clients.delete(client.id);
-  }
-
   private async bindClientIdentity(
     client: Socket,
     userId: string,
@@ -275,15 +260,10 @@ export class WebSocketGateway
 
     this.clients.set(client.id, clientInfo);
 
-    if (!this.userToSocket.has(userId)) {
-      this.userToSocket.set(userId, new Set());
-    }
-    this.userToSocket.get(userId)?.add(client.id);
-
     await client.join(getUserRoomName(userId));
 
     if (organizationId) {
-      await client.join(`org-${organizationId}`);
+      await client.join(getOrganizationRoomName(organizationId));
       await client.join(getOrganizationUserRoomName(organizationId, userId));
     }
   }
@@ -350,7 +330,7 @@ export class WebSocketGateway
     const clientInfo = this.clients.get(client.id);
 
     if (clientInfo) {
-      this.unbindClientMaps(client, clientInfo);
+      this.clients.delete(client.id);
 
       this.logger.log(
         `Client ${client.id} disconnected for user ${clientInfo.userId}`,
@@ -434,7 +414,7 @@ export class WebSocketGateway
         this.handleBackgroundTaskUpdate(data as BackgroundTaskUpdateData);
         break;
 
-      case 'generic-events':
+      case 'scoped-events':
         this.handleGenericEvent(data as { path: string; data: unknown });
         break;
 
@@ -856,143 +836,40 @@ export class WebSocketGateway
     );
   }
 
-  private handleGenericEvent(data: { path: string; data: unknown }): void {
+  /**
+   * Delivery is decided by the message's `room`, which the publisher derives
+   * from server-side records. The payload never chooses its own recipients.
+   * `exceptRooms` are the members of the room who do not see the event's brand.
+   */
+  private handleGenericEvent(message: {
+    path: string;
+    data: unknown;
+    exceptRooms?: string[];
+    room?: string;
+  }): void {
     if (!this.isServerOperational()) {
-      this.warnServerNotReady('generic-event', data);
+      this.warnServerNotReady('generic-event', message);
       return;
     }
 
-    const { path, data: eventData } = data;
+    const { path, data: eventData, exceptRooms = [], room } = message;
+    if (!room) {
+      this.logger.error(`Dropped generic event without a target: ${path}`);
+      return;
+    }
+
     const eventDataObj =
       eventData && typeof eventData === 'object'
         ? (eventData as Record<string, unknown>)
         : {};
 
-    const userId = eventDataObj?.userId as string | undefined;
-    const room = eventDataObj?.room as string | undefined;
-    const payload = { ...eventDataObj, timestamp: new Date().toISOString() };
-
-    if (room) {
-      this.emitLocal(room, path, payload);
-      this.logger.debug(`Sent generic event to room ${room}: ${path}`);
-    } else if (userId) {
-      this.emitLocal(getUserRoomName(userId), path, payload);
-      this.logger.debug(`Sent generic event to user ${userId}: ${path}`);
-    } else {
-      this.server.local.emit(path, payload);
-      this.logger.warn(`Broadcast generic event to all clients: ${path}`);
-    }
-  }
-
-  private async publishToApi(
-    channel: string,
-    data: Record<string, unknown>,
-    client: Socket,
-    clientInfo: ClientInfo,
-  ): Promise<{ message: string; success: boolean }> {
-    await this.redisService.publish(channel, {
-      ...data,
-      socketId: client.id,
-      userId: clientInfo.userId,
-    });
-    return { message: 'Request sent', success: true };
-  }
-
-  @SubscribeMessage('ingredient:update')
-  async handleIngredientUpdate(
-    @MessageBody() data: IngredientUpdateMessage,
-    @ConnectedSocket() client: Socket,
-  ): Promise<{ error: string } | { message: string; success: boolean }> {
-    const clientInfo = this.clients.get(client.id);
-    if (!clientInfo) {
-      return { error: 'Unauthorized' };
-    }
-    return this.publishToApi('api:ingredient:update', data, client, clientInfo);
-  }
-
-  @SubscribeMessage('post:update')
-  async handlePostUpdate(
-    @MessageBody() data: PostUpdateMessage,
-    @ConnectedSocket() client: Socket,
-  ): Promise<{ error: string } | { message: string; success: boolean }> {
-    const clientInfo = this.clients.get(client.id);
-    if (!clientInfo) {
-      return { error: 'Unauthorized' };
-    }
-    return this.publishToApi('api:post:update', data, client, clientInfo);
-  }
-
-  @SubscribeMessage('vote:create')
-  async handleVoteCreate(
-    @MessageBody() data: VoteCreateMessage,
-    @ConnectedSocket() client: Socket,
-  ): Promise<{ error: string } | { message: string; success: boolean }> {
-    const clientInfo = this.clients.get(client.id);
-    if (!clientInfo) {
-      return { error: 'Unauthorized' };
-    }
-    return this.publishToApi('api:vote:create', data, client, clientInfo);
-  }
-
-  @SubscribeMessage('subscription:update')
-  async handleSubscriptionUpdate(
-    @MessageBody() data: SubscriptionUpdateMessage,
-    @ConnectedSocket() client: Socket,
-  ): Promise<{ error: string } | { message: string; success: boolean }> {
-    const clientInfo = this.clients.get(client.id);
-    if (!clientInfo) {
-      return { error: 'Unauthorized' };
-    }
-    await this.redisService.publish('api:subscription:update', {
-      ...data,
-      organizationId: clientInfo.organizationId,
-      socketId: client.id,
-      userId: clientInfo.userId,
-    });
-    return { message: 'Request sent', success: true };
-  }
-
-  emitToUser(userId: string, event: string, data: unknown): void {
-    if (!this.isServerOperational()) {
-      this.logger.warn('WebSocket server not ready, skipping emitToUser', {
-        ...this.context,
-        event,
-        userId,
+    this.server.local
+      .to(room)
+      .except(exceptRooms)
+      .emit(path, {
+        ...eventDataObj,
+        timestamp: new Date().toISOString(),
       });
-      return;
-    }
-    this.server.to(getUserRoomName(userId)).emit(event, data);
-  }
-
-  emitToOrganization(
-    organizationId: string,
-    event: string,
-    data: unknown,
-  ): void {
-    if (!this.isServerOperational()) {
-      this.logger.warn(
-        'WebSocket server not ready, skipping emitToOrganization',
-        {
-          ...this.context,
-          event,
-          organizationId,
-        },
-      );
-      return;
-    }
-    this.server.to(`org-${organizationId}`).emit(event, data);
-  }
-
-  getConnectionStatus(): ConnectionStatus {
-    return {
-      totalClients: this.clients.size,
-      totalUsers: this.userToSocket.size,
-      users: Array.from(this.userToSocket.entries()).map(
-        ([userId, sockets]) => ({
-          connections: sockets.size,
-          userId,
-        }),
-      ),
-    };
+    this.logger.debug(`Sent generic event to room ${room}: ${path}`);
   }
 }

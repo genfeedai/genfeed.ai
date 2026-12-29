@@ -1,5 +1,6 @@
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
+import { reportScheduleRefusals } from '@api/collections/posts/services/post-schedule-refusal.util';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { SourcePostMediaPendingError } from '@api/collections/source-posts/services/source-post-library.service';
 import { runWithActionOrigin, SERVER_TOKENS } from '@api/index';
@@ -20,8 +21,12 @@ import {
 import { evaluateAgentPublishPolicy } from '@genfeedai/contracts/api-types/contracts/agent-publish-policy.contract';
 import type { CreateReleaseGroupInput } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
+import {
+  GenerationEntryAttribution,
+  GenerationEntryChannel,
+} from '@genfeedai/contracts/interfaces/content/generation-entry.interface';
 import { LoggerService } from '@libs/logger/logger.service';
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
 import { describe, expect, it, vi } from 'vitest';
@@ -381,7 +386,7 @@ describe('AgentPublishToolHandler per-channel review', () => {
     );
   });
 
-  it('marks a YouTube image proposal with a target-specific capability blocker', async () => {
+  it('marks a Beehiiv image proposal with a target-specific capability blocker', async () => {
     const { credentialsService, handler, ingredientsService } = createHandler();
     ingredientsService.findOne.mockResolvedValue({
       brandId: 'brand-1',
@@ -389,25 +394,25 @@ describe('AgentPublishToolHandler per-channel review', () => {
       id: 'ingredient-1',
     });
     credentialsService.find.mockResolvedValue([
-      { id: 'cred-youtube', platform: CredentialPlatform.YOUTUBE },
+      { id: 'cred-beehiiv', platform: CredentialPlatform.BEEHIIV },
     ]);
 
     const result = await handler.buildPublishCardResult(
       {
         caption: 'Launch clip',
         contentId: 'ingredient-1',
-        platforms: ['youtube'],
+        platforms: ['beehiiv'],
         visibility: PostVisibility.PUBLIC,
       },
       scopedContext('brand-1'),
     );
 
-    const youtube = requireUiAction(
+    const beehiiv = requireUiAction(
       result.nextActions,
       'publish_post_card',
-    ).targets?.find((target) => target.platform === CredentialPlatform.YOUTUBE);
-    expect(youtube?.blockers.map((blocker) => blocker.message)).toEqual(
-      expect.arrayContaining(['YouTube does not support image media.']),
+    ).targets?.find((target) => target.platform === CredentialPlatform.BEEHIIV);
+    expect(beehiiv?.blockers.map((blocker) => blocker.message)).toEqual(
+      expect.arrayContaining(['Beehiiv does not support image media.']),
     );
   });
 
@@ -568,7 +573,7 @@ describe('AgentPublishToolHandler per-channel review', () => {
       id: 'ingredient-1',
     });
     credentialsService.find.mockResolvedValue([
-      { id: 'cred-youtube', platform: CredentialPlatform.YOUTUBE },
+      { id: 'cred-beehiiv', platform: CredentialPlatform.BEEHIIV },
     ]);
 
     const result = await handler.createPost(
@@ -578,9 +583,9 @@ describe('AgentPublishToolHandler per-channel review', () => {
         sourceActionId: 'publish-card-1',
         targets: [
           {
-            credentialId: 'cred-youtube',
-            platform: 'youtube',
-            settings: { madeForKids: false, privacyStatus: 'private' },
+            credentialId: 'cred-beehiiv',
+            platform: 'beehiiv',
+            settings: {},
           },
         ],
       },
@@ -588,7 +593,7 @@ describe('AgentPublishToolHandler per-channel review', () => {
     );
 
     expect(result.success).toBe(false);
-    expect(result.error).toContain('YouTube does not support image media.');
+    expect(result.error).toContain('Beehiiv does not support image media.');
     expect(postGroupsService.create).not.toHaveBeenCalled();
   });
 
@@ -643,6 +648,98 @@ describe('AgentPublishToolHandler per-channel review', () => {
       postGroupsService.create.mock.calls[0]?.[2].targets[0].platform,
     ).toBe('twitter');
   });
+
+  it.each(['scheduled', 'immediate'] as const)(
+    'reports mixed %s outcomes and audits only approved channels',
+    async (mode) => {
+      const {
+        agentPublishAuditsService,
+        credentialsService,
+        handler,
+        ingredientsService,
+        postGroupsService,
+      } = createHandler();
+      ingredientsService.findOne.mockResolvedValue({
+        brandId: 'brand-1',
+        category: IngredientCategory.IMAGE,
+        id: 'ingredient-1',
+      });
+      credentialsService.find.mockResolvedValue([
+        { id: 'cred-1', isConnected: true, platform: 'TWITTER' },
+        { id: 'cred-2', isConnected: true, platform: 'LINKEDIN' },
+      ]);
+      const action =
+        mode === 'scheduled'
+          ? postGroupsService.create
+          : postGroupsService.publishNow;
+      action.mockImplementation(async () => {
+        reportScheduleRefusals(
+          [
+            {
+              targetId: 'held',
+              error: new BadRequestException('The video is too long.'),
+            },
+          ],
+          {
+            release: {
+              id: 'release-1',
+              targets: [
+                {
+                  id: 'held',
+                  platform: CredentialPlatform.LINKEDIN,
+                  credentialId: 'cred-2',
+                },
+                {
+                  id: 'approved',
+                  platform: CredentialPlatform.TWITTER,
+                  credentialId: 'cred-1',
+                },
+              ],
+            },
+            mode,
+            approvedIds: ['approved'],
+          },
+        );
+      });
+      const result = await handler.createPost(
+        {
+          caption: 'Launch post',
+          contentId: 'ingredient-1',
+          sourceActionId: 'action-1',
+          ...(mode === 'scheduled'
+            ? { scheduledAt: '2099-12-01T10:00:00Z' }
+            : {}),
+          targets: [
+            {
+              credentialId: 'cred-1',
+              platform: 'twitter',
+              visibility: PostVisibility.PUBLIC,
+            },
+            {
+              credentialId: 'cred-2',
+              platform: 'linkedin',
+              visibility: PostVisibility.PUBLIC,
+            },
+          ],
+        },
+        confirmedContext('brand-1'),
+      );
+      expect(result.success).toBe(false);
+      expect(result.error).toMatch(/LinkedIn.*too long.*X.*do not send/i);
+      expect(result.error).toContain(
+        mode === 'scheduled' ? 'scheduled' : 'publishing',
+      );
+      expect(result.data).toMatchObject({
+        releaseId: 'release-1',
+        postIds: ['approved'],
+      });
+      expect(
+        agentPublishAuditsService.createAudit.mock.calls.map(
+          ([audit]) => audit.channel,
+        ),
+      ).toEqual(['twitter']);
+    },
+  );
 
   it('writes a permitted audit and publishes when autonomy, brand, and channel allow it', async () => {
     const {
@@ -979,6 +1076,108 @@ describe('AgentPublishToolHandler per-channel review', () => {
   });
 });
 
+describe('AgentPublishToolHandler: YouTube is available only in the Genfeed app', () => {
+  const mcpStartedTurn = {
+    generationEntry: {
+      attribution: GenerationEntryAttribution.SERVER_VERIFIED,
+      channel: GenerationEntryChannel.MCP,
+    },
+    origin: ActionOrigin.AGENT,
+  };
+
+  function withChannels() {
+    const created = createHandler();
+    created.ingredientsService.findOne.mockResolvedValue({
+      brandId: 'brand-1',
+      category: IngredientCategory.VIDEO,
+      id: 'ingredient-1',
+    });
+    created.credentialsService.find.mockResolvedValue([
+      { id: 'cred-linkedin', platform: 'LINKEDIN' },
+      { id: 'cred-youtube', platform: CredentialPlatform.YOUTUBE },
+    ]);
+    return created;
+  }
+
+  function cardPlatforms(result: AgentToolResult): string[] {
+    return (
+      requireUiAction(result.nextActions, 'publish_post_card').targets ?? []
+    ).map((target) => String(target.platform));
+  }
+
+  it('leaves YouTube off the card of a turn started from an MCP client', async () => {
+    const { handler } = withChannels();
+
+    const result = await runWithActionOrigin(mcpStartedTurn, () =>
+      handler.buildPublishCardResult(
+        {
+          caption: 'Launch clip',
+          contentId: 'ingredient-1',
+          visibility: PostVisibility.PUBLIC,
+        },
+        scopedContext('brand-1'),
+      ),
+    );
+
+    expect(result.success).toBe(true);
+    expect(cardPlatforms(result)).toEqual([CredentialPlatform.LINKEDIN]);
+  });
+
+  it('refuses a card or a post that asks for YouTube from outside the app', async () => {
+    const { handler } = withChannels();
+
+    await expect(
+      runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
+        handler.buildPublishCardResult(
+          {
+            caption: 'Launch clip',
+            contentId: 'ingredient-1',
+            platforms: ['youtube'],
+            visibility: PostVisibility.PUBLIC,
+          },
+          scopedContext('brand-1'),
+        ),
+      ),
+    ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+    await expect(
+      runWithActionOrigin(mcpStartedTurn, () =>
+        handler.createPost(
+          {
+            caption: 'Launch clip',
+            contentId: 'ingredient-1',
+            platforms: ['youtube'],
+          },
+          scopedContext('brand-1'),
+        ),
+      ),
+    ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+  });
+
+  it('keeps YouTube on the card of a turn a member started in the app', async () => {
+    const { handler } = withChannels();
+
+    const result = await runWithActionOrigin(
+      { origin: ActionOrigin.AGENT },
+      () =>
+        handler.buildPublishCardResult(
+          {
+            caption: 'Launch clip',
+            contentId: 'ingredient-1',
+            visibility: PostVisibility.PUBLIC,
+          },
+          scopedContext('brand-1'),
+        ),
+    );
+
+    expect(cardPlatforms(result)).toEqual(
+      expect.arrayContaining([
+        CredentialPlatform.LINKEDIN,
+        CredentialPlatform.YOUTUBE,
+      ]),
+    );
+  });
+});
+
 describe('AgentPublishToolHandler server-owned confirmation (#4306)', () => {
   it('renders a publish card instead of scheduling when the model forges confirmed:true without a card', async () => {
     const {
@@ -1196,7 +1395,6 @@ describe('AgentPublishToolHandler server-owned confirmation (#4306)', () => {
 
 describe('a ready post for a finished asset', () => {
   const LINKEDIN = { id: 'cred-linkedin', platform: 'LINKEDIN' };
-  const YOUTUBE = { id: 'cred-youtube', platform: 'YOUTUBE' };
 
   function createReadyHandler(
     credentials: Array<{ id: string; platform: string }> = [LINKEDIN],
@@ -1223,7 +1421,8 @@ describe('a ready post for a finished asset', () => {
   }
 
   it('recommends only the channels the asset can go to', async () => {
-    const { handler } = createReadyHandler([LINKEDIN, YOUTUBE]);
+    const beehiiv = { id: 'cred-beehiiv', platform: 'BEEHIIV' };
+    const { handler } = createReadyHandler([LINKEDIN, beehiiv]);
 
     const card = readCard(
       await handler.preparePost(
@@ -1240,29 +1439,30 @@ describe('a ready post for a finished asset', () => {
       ]),
     ).toEqual([
       ['cred-linkedin', true],
-      ['cred-youtube', false],
+      ['cred-beehiiv', false],
     ]);
   });
 
   it('keeps a channel the person named selected, with what blocks it', async () => {
-    const { handler } = createReadyHandler([LINKEDIN, YOUTUBE]);
+    const beehiiv = { id: 'cred-beehiiv', platform: 'BEEHIIV' };
+    const { handler } = createReadyHandler([LINKEDIN, beehiiv]);
 
     const card = readCard(
       await handler.preparePost(
         {
           caption: 'Launch day',
           contentId: 'ingredient-1',
-          platforms: ['youtube'],
+          platforms: ['beehiiv'],
         },
         scopedContext('brand-1'),
       ),
     );
 
-    const youtube = card.targets?.find(
-      (target) => target.credentialId === 'cred-youtube',
+    const target = card.targets?.find(
+      (entry) => entry.credentialId === 'cred-beehiiv',
     );
-    expect(youtube?.isSelected).toBe(true);
-    expect(youtube?.blockers.length).toBeGreaterThan(0);
+    expect(target?.isSelected).toBe(true);
+    expect(target?.blockers.length).toBeGreaterThan(0);
   });
 
   it('puts the copy written for each channel on that channel', async () => {

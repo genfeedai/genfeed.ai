@@ -1,4 +1,5 @@
 import {
+  CLAIM_BONUS_REFERENCE_TYPE,
   RETURN_REFERENCE_TYPE,
   WITHDRAWAL_REFERENCE_TYPE,
 } from '@api/collections/credits/services/credit-payment-reversal.service';
@@ -384,7 +385,8 @@ describe('OnboardingCreditGrantsService', () => {
         referenceId: 'cs_1',
         referenceType: WITHDRAWAL_REFERENCE_TYPE,
       };
-      const claim = () => guarded.grantAgentSignupClaimBonus('org', 'user');
+      const claim = () =>
+        guarded.grantAgentSignupClaimBonus('org', 'user', 'cs_1');
 
       beforeEach(() => {
         reversalMoves = [];
@@ -399,13 +401,23 @@ describe('OnboardingCreditGrantsService', () => {
       it('adds the bonus once per person', async () => {
         await expect(claim()).resolves.toBe(true);
         expect(balance).toBe(500);
+        // Tied to its payment, so a refund of that payment finds it.
+        expect(grants).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            options: expect.objectContaining({
+              referenceId: 'cs_1',
+              referenceType: CLAIM_BONUS_REFERENCE_TYPE,
+            }),
+          }),
+          expect.anything(),
+        );
 
         await claim();
         expect(balance).toBe(500);
 
         // Their next workspace gets nothing more.
         await expect(
-          guarded.grantAgentSignupClaimBonus('second-org', 'user'),
+          guarded.grantAgentSignupClaimBonus('second-org', 'user', 'cs_2'),
         ).resolves.toBe(false);
         expect(balance).toBe(500);
       });

@@ -33,7 +33,7 @@
       "label": "Script",
       "type": "text",
       "required": true,
-      "description": "What the creator says. Keep it about as long as the reference video: 2 to 3 words per second."
+      "description": "What the creator says. Keep it about as long as the reference video, at most 3 words per second."
     },
     {
       "key": "brandId",

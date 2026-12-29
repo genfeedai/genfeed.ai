@@ -1,3 +1,4 @@
+import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
 import { MastodonService } from '@api/services/integrations/mastodon/services/mastodon.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -21,10 +22,10 @@ export interface PostForPlatformDeletion {
   externalId: string | null;
   id: string;
   platform: string | null;
-  status: string;
 }
 
 const PLATFORM_LABELS: Record<string, string> = {
+  [CredentialPlatform.FACEBOOK]: 'Facebook',
   [CredentialPlatform.MASTODON]: 'Mastodon',
   [CredentialPlatform.TWITTER]: 'X',
 };
@@ -42,6 +43,7 @@ export class PostPlatformDeletionService {
     private readonly prisma: PrismaService,
     private readonly twitterService: TwitterService,
     private readonly mastodonService: MastodonService,
+    private readonly facebookService: FacebookService,
     private readonly logger: LoggerService,
   ) {}
 
@@ -76,6 +78,16 @@ export class PostPlatformDeletionService {
         if (!result.deleted) {
           throw new Error(`${label} did not confirm the delete`);
         }
+      } else if (platform === CredentialPlatform.FACEBOOK) {
+        if (!post.credentialId) {
+          throw new Error('Facebook account not found');
+        }
+        await this.facebookService.deletePost(
+          organizationId,
+          post.brandId,
+          post.externalId,
+          post.credentialId,
+        );
       } else {
         await this.deleteMastodonStatus(
           organizationId,

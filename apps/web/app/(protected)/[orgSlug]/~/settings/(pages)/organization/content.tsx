@@ -22,6 +22,7 @@ import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
+import { useCanManageOrganization } from '@/features/settings/access/use-can-manage-organization';
 import MixedBadge from '@/features/settings/modal/MixedBadge';
 import { resolveMultiOrgField } from '@/features/settings/modal/multi-org-settings.util';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
@@ -30,6 +31,7 @@ import OrganizationIdentityCard from './organization-identity-card';
 import OrganizationIdentityDefaultsCard from './organization-identity-defaults-card';
 import OrganizationPromptEnhancementCard from './organization-prompt-enhancement-card';
 import OrganizationPublishingCapsCard from './organization-publishing-caps-card';
+import OrganizationSwitchesCard from './organization-switches-card';
 
 // The pseudo-locale is a QA instrument, not a language — offering it to an
 // entire organization would put every member on accented, padded English.
@@ -43,7 +45,8 @@ function normalizeSelectableLocale(stored?: AppLocale | null): AppLocale {
 }
 
 export default function SettingsOrganizationPage() {
-  const translate = useTranslations('common.settings.organizationLanguage');
+  const translate = useTranslations('pages.settings.organizationLanguage');
+  const translateSettings = useTranslations('common.settings');
   const translateMultiOrg = useTranslations('common.settings.multiOrg');
   const { organizationId, isReady } = useBrand();
   const { settings, updateSettings } = useOrganization();
@@ -52,6 +55,7 @@ export default function SettingsOrganizationPage() {
   const getOrganizationsService = useAuthedService((token: string) =>
     OrganizationsService.getInstance(token),
   );
+  const canManage = useCanManageOrganization();
   const [isSaving, setIsSaving] = useState(false);
 
   const localeField = isAllOrganizations
@@ -118,7 +122,10 @@ export default function SettingsOrganizationPage() {
         <OrganizationIdentityCard organizationId={organizationId} />
       )}
 
-      <SettingsSection title={translate('title')}>
+      <SettingsSection
+        description={canManage ? undefined : translateSettings('adminOnly')}
+        title={translate('title')}
+      >
         <SettingsRow
           badge={
             isLocaleMixed ? (
@@ -129,7 +136,7 @@ export default function SettingsOrganizationPage() {
           label={translate('label')}
         >
           <Select
-            disabled={isSaving}
+            disabled={!canManage || isSaving}
             onValueChange={handleDefaultLocaleChange}
             value={defaultLocale}
           >
@@ -158,9 +165,11 @@ export default function SettingsOrganizationPage() {
       </SettingsSection>
 
       {isAllOrganizations ? null : <OrganizationIdentityDefaultsCard />}
+      <OrganizationSwitchesCard group="organizationGeneration" />
       <OrganizationGenerationDefaultsCard />
       {isAllOrganizations ? null : <OrganizationPromptEnhancementCard />}
       <OrganizationPublishingCapsCard />
+      <OrganizationSwitchesCard group="organizationNotifications" />
     </div>
   );
 }

@@ -1,5 +1,13 @@
 import { createHash } from 'node:crypto';
+import { OAUTH_STATE_TTL_MS } from '@api/collections/credentials/constants/oauth.constants';
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
+import { ValidationException } from '@api/exceptions/validation.exception';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import {
+  type CredentialPlatform,
+  toPrismaCredentialPlatform,
+} from '@genfeedai/contracts';
+import { traced } from '@libs/tracing/traced';
 
 /**
  * Columns that describe *this connection* rather than *this account*. When a
@@ -28,7 +36,7 @@ const CARRIED_CONNECTION_COLUMNS = [
  * What an abandoned pending connection keeps once it is reaped: nothing that
  * could still authenticate against the provider.
  */
-export const REAPED_PENDING_CREDENTIAL_DATA = {
+const REAPED_PENDING_CREDENTIAL_DATA = {
   accessToken: null,
   accessTokenSecret: null,
   isDeleted: true,
@@ -38,6 +46,46 @@ export const REAPED_PENDING_CREDENTIAL_DATA = {
   oauthTokenSecret: null,
   refreshToken: null,
 } as const;
+
+/**
+ * Retire one member's abandoned connect attempts for a brand and platform so
+ * they cannot accumulate. Only rows that never reached the provider callback
+ * qualify: unidentified, unconnected, and older than the OAuth state TTL.
+ */
+export const retireStalePendingCredentials = traced(
+  'retireStalePendingCredentials',
+  async (
+    prisma: PrismaService,
+    scope: {
+      brandId: string;
+      organizationId: string;
+      platform: CredentialPlatform;
+      userId: string;
+    },
+  ): Promise<void> => {
+    const platform = toPrismaCredentialPlatform(scope.platform);
+
+    if (!platform) {
+      return;
+    }
+
+    await prisma.credential.updateMany({
+      data: REAPED_PENDING_CREDENTIAL_DATA,
+      where: {
+        brandId: scope.brandId,
+        externalId: null,
+        // A lapsed ads-only Facebook login has a name; an attempt never does.
+        externalName: null,
+        isConnected: false,
+        isDeleted: false,
+        organizationId: scope.organizationId,
+        platform,
+        updatedAt: { lt: new Date(Date.now() - OAUTH_STATE_TTL_MS) },
+        userId: scope.userId,
+      },
+    });
+  },
+);
 
 export function hashOAuthRequestToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -70,4 +118,27 @@ export function pickCarriedConnectionColumns(
     },
     {},
   );
+}
+
+/**
+ * What a login bound to no account writes: it reads ads as the person and has
+ * no channel, so `externalId` stays empty. A row that already holds another
+ * account is refused, because clearing it would lose a channel.
+ */
+export function accountlessConnectionData(
+  credential: { externalId?: string | null },
+  person: { id: string; name: string },
+  connection: Record<string, unknown>,
+): Record<string, unknown> {
+  if (credential.externalId && credential.externalId !== person.id) {
+    throw new ValidationException(
+      'This connection already holds an account. Connect again to add another login.',
+    );
+  }
+  return {
+    ...connection,
+    externalId: null,
+    externalName: person.name || person.id,
+    isConnected: true,
+  };
 }

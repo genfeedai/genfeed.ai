@@ -262,6 +262,7 @@ export class ContentProductionWorkflowService {
     const result = await this.contentExecutionService.executeSingleItem(
       organizationId,
       this.requiredString(input.brandId, 'brandId'),
+      this.requiredString(input.planId, 'planId'),
       this.requiredString(input.userId, 'userId'),
       this.requiredString(item.id, 'item.id'),
     );
@@ -371,7 +372,9 @@ export class ContentProductionWorkflowService {
       idempotencyKey: `autopilot-${personaId}-${now.toISOString().slice(0, 13)}`,
       organizationId: persona.organizationId,
       personaId,
-      platforms: config.contentStrategy?.platforms,
+      ...(config.contentStrategy?.platforms
+        ? { platforms: config.contentStrategy.platforms }
+        : {}),
       prompt,
       publishMode: 'final',
       step,
@@ -577,7 +580,7 @@ export class ContentProductionWorkflowService {
 
     return [
       {
-        model: ImageTaskModel.FAL,
+        model: ImageTaskModel.FLUX_2_KLEIN,
         prompt,
         type: 'text-to-image',
       },

@@ -7,10 +7,10 @@ import type {
   WebsiteFetchBudget,
   WebsiteScrapingResult,
 } from '@api/services/brand-scraper/interfaces/brand-scraper.interfaces';
+import { loadMarkup } from '@api/shared/utils/load-markup/load-markup.util';
 import type { IScrapedBrandData } from '@genfeedai/contracts/interfaces';
 import { isBrandKitGuidanceNoise } from '@genfeedai/helpers';
 import { traced } from '@libs/tracing/traced';
-import * as cheerio from 'cheerio';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 const WWW_PREFIX_PATTERN = /^www\./iu;
@@ -87,7 +87,7 @@ export function pickSupportingPageUrls(
  * navigation, footers or scripts, cut to a short excerpt.
  */
 export function extractPageExcerpt(html: string): string | undefined {
-  const $ = cheerio.load(html);
+  const $ = loadMarkup(html);
   $('script, style, noscript, nav, header, footer, form, svg').remove();
   const blocks: string[] = [];
   $('h1, h2, h3, p, li').each((_index, element) => {

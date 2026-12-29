@@ -14,8 +14,9 @@ import Modal from '@ui/modals/modal/Modal';
 import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
-import { Input } from '@ui/primitives/input';
-import { SelectField } from '@ui/primitives/select';
+import { FormInput } from '@ui/primitives/input.form';
+import { FormSelectField } from '@ui/primitives/select.form';
+
 import { useTranslations } from 'next-intl';
 import { type ChangeEvent, useEffect, useState } from 'react';
 import { useCrudModal } from '@/hooks/ui/use-crud-modal/use-crud-modal';
@@ -103,7 +104,7 @@ export default function ModalBrandLink({
         <ModalFormErrors errors={form.formState.errors} />
 
         <FormControl label={translate('category')}>
-          <SelectField
+          <FormSelectField
             name="category"
             control={form.control}
             onChange={updateModalBrandLink}
@@ -116,11 +117,11 @@ export default function ModalBrandLink({
                 {translate(option.labelKey)}
               </option>
             ))}
-          </SelectField>
+          </FormSelectField>
         </FormControl>
 
         <FormControl label={translate('label')}>
-          <Input
+          <FormInput
             type="text"
             name="label"
             control={form.control}
@@ -132,7 +133,7 @@ export default function ModalBrandLink({
         </FormControl>
 
         <FormControl label={translate('url')}>
-          <Input
+          <FormInput
             type="url"
             name="url"
             control={form.control}

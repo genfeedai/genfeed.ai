@@ -46,6 +46,7 @@ export interface IBetterAuthSocialProviderConfig {
  * table, so there is no legacy auth-provider-style id indirection.
  */
 export interface IBetterAuthJwtClaims {
+  sid?: string;
   sub: string;
   email?: string;
   name?: string;
@@ -71,6 +72,7 @@ export interface IDesktopSessionCookie {
 /** Server-only issuance result; the raw token exists solely for compensation. */
 export interface IDesktopSessionCookieResult {
   cookie: IDesktopSessionCookie;
+  sessionId: string;
   token: string;
 }
 

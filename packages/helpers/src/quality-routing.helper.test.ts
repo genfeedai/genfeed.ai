@@ -33,11 +33,11 @@ vi.mock('@genfeedai/contracts/constants', async () => {
         aspectRatios: ['1:1', '16:9', '9:16'],
         category: enums.ModelCategory.IMAGE,
       },
-      [actual.MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_FAST]: {
+      [actual.MODEL_KEYS.REPLICATE_MINIMAX_HAILUO_2_3_FAST]: {
         aspectRatios: ['16:9', '9:16'],
         category: enums.ModelCategory.VIDEO,
       },
-      [actual.MODEL_KEYS.REPLICATE_GOOGLE_VEO_3]: {
+      [actual.MODEL_KEYS.REPLICATE_MINIMAX_H3]: {
         aspectRatios: ['16:9', '9:16'],
         category: enums.ModelCategory.VIDEO,
       },
@@ -70,8 +70,8 @@ vi.mock('../src/aspect-ratio.helper', () => ({
         '16:9',
         '9:16',
       ],
-      [MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_FAST]: ['16:9', '9:16'],
-      [MODEL_KEYS.REPLICATE_GOOGLE_VEO_3]: ['16:9', '9:16'],
+      [MODEL_KEYS.REPLICATE_MINIMAX_HAILUO_2_3_FAST]: ['16:9', '9:16'],
+      [MODEL_KEYS.REPLICATE_MINIMAX_H3]: ['16:9', '9:16'],
       [MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_1]: ['16:9', '9:16'],
       [MODEL_KEYS.REPLICATE_META_MUSICGEN]: [],
       'high-image': ['1:1', '16:9', '9:16'],
@@ -131,7 +131,7 @@ describe('quality-routing.helper', () => {
       ).toBe(QualityTier.STANDARD);
       expect(
         getQualityTierForModel(
-          MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_FAST,
+          MODEL_KEYS.REPLICATE_MINIMAX_HAILUO_2_3_FAST,
           ModelCategory.VIDEO,
         ),
       ).toBe(QualityTier.STANDARD);
@@ -146,7 +146,7 @@ describe('quality-routing.helper', () => {
       ).toBe(QualityTier.HIGH);
       expect(
         getQualityTierForModel(
-          MODEL_KEYS.REPLICATE_GOOGLE_VEO_3,
+          MODEL_KEYS.REPLICATE_MINIMAX_H3,
           ModelCategory.VIDEO,
         ),
       ).toBe(QualityTier.HIGH);
@@ -176,7 +176,7 @@ describe('quality-routing.helper', () => {
     it('should return DEFAULT_QUALITY_TIER for unsupported categories', () => {
       expect(
         getQualityTierForModel(
-          MODEL_KEYS.REPLICATE_GOOGLE_VEO_3,
+          MODEL_KEYS.REPLICATE_MINIMAX_H3,
           ModelCategory.TEXT,
         ),
       ).toBe(DEFAULT_QUALITY_TIER);
@@ -205,6 +205,9 @@ describe('quality-routing.helper', () => {
     // Per family only the newest version and N-1 stay enabled; routing must
     // never pick a model that is two or more versions behind.
     it.each([
+      MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4_FAST,
+      MODEL_KEYS.REPLICATE_GOOGLE_VEO_3,
+      MODEL_KEYS.REPLICATE_OPENAI_SORA_2,
       MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_2,
       MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2,
       MODEL_KEYS.REPLICATE_WAN_VIDEO_WAN_2_2_I2V_FAST,

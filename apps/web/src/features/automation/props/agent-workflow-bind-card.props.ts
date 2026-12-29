@@ -1,10 +1,5 @@
 import type { AgentStrategy } from '@services/automation/agent-strategies.service';
 
-export type WorkflowOption = {
-  id: string;
-  label: string;
-};
-
 export type OverrideRow = {
   id: string;
   key: string;

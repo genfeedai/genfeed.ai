@@ -2,6 +2,7 @@
 
 import { PostsLayoutContext } from '@contexts/posts/posts-layout-context';
 import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
   createPublishingCampaignRoute,
@@ -22,15 +23,7 @@ import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import SubbarOverflowMenu from '@ui/layout/subbar-overflow-menu/SubbarOverflowMenu';
 import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
-import {
-  Archive,
-  Check,
-  Flag,
-  Pause,
-  Pencil,
-  Play,
-  Sparkles,
-} from 'lucide-react';
+import { Archive, Check, Flag, Pause, Pencil, Play, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useMemo, useState } from 'react';
 import {
@@ -64,6 +57,7 @@ export default function CampaignDetailShell({
   );
   const { campaign, isLoading, isUnavailable, refetch } =
     useCampaign(campaignId);
+  useRegisterBreadcrumbLeaf(campaignId, campaign?.name);
   const [isMutating, setIsMutating] = useState(false);
   const [isGenerateOpen, setIsGenerateOpen] = useState(false);
   // A section (the campaign calendar) mounts its controls in this shell's sub
@@ -241,7 +235,7 @@ export default function CampaignDetailShell({
   if (deskActions.canGenerate) {
     primary = (
       <Button
-        icon={<Sparkles className="size-4" />}
+        icon={<Plus className="size-4" />}
         isDisabled={isMutating}
         label={translate('generate')}
         onClick={handleGenerate}

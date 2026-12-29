@@ -1,4 +1,7 @@
-import { metadata } from '@helpers/media/metadata/metadata.helper';
+import {
+  getSocialCardUrl,
+  metadata,
+} from '@helpers/media/metadata/metadata.helper';
 import { describe, expect, it } from 'vitest';
 
 describe('metadata', () => {
@@ -22,6 +25,12 @@ describe('metadata', () => {
   });
 
   it('shares the composed website card across consumers with different bases', () => {
-    expect(metadata.cards.default).toBe(`${metadata.url}/og`);
+    expect(metadata.cards.default).toBe('https://genfeed.ai/og?v=giants-1');
+  });
+
+  it('versions dedicated cards with the default card', () => {
+    expect(getSocialCardUrl('home')).toBe(
+      'https://genfeed.ai/og/home?v=giants-1',
+    );
   });
 });

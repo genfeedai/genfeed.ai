@@ -77,7 +77,7 @@ describe('generateMetadata', () => {
     expect(meta.openGraph?.url).toBe('https://genfeed.ai/community/articles');
     expect(meta.openGraph?.images).toEqual([
       expect.objectContaining({
-        url: 'https://genfeed.ai/og/articles',
+        url: 'https://genfeed.ai/og/articles?v=giants-1',
         width: 1200,
         height: 630,
         type: 'image/png',
@@ -91,7 +91,7 @@ describe('generateMetadata', () => {
 
     expect(meta.openGraph?.images).toEqual([
       expect.objectContaining({
-        url: 'https://genfeed.ai/og/articles',
+        url: 'https://genfeed.ai/og/articles?v=giants-1',
         width: 1200,
         height: 630,
         type: 'image/png',

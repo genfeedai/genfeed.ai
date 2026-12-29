@@ -6,8 +6,6 @@ import type { ApiError } from './client.types';
 /**
  * Settings that carry a secret or point at an external endpoint. A tool result
  * lands in a model transcript, so these are never sent and never returned.
- * The API serializer includes some of them (`webhookSecret`), so reads are
- * filtered here as well.
  */
 export const ORGANIZATION_SECRET_SETTINGS: ReadonlySet<string> = new Set([
   'byokOpenrouterApiKey',
@@ -52,12 +50,23 @@ export interface DailyVideoPlan {
 }
 
 export interface ContentAgentSummary {
+  /** True when the agent may publish without a review. */
+  autoPublishEnabled: boolean;
   dailyCreditBudget: number;
   id: string;
   isActive: boolean;
   label: string | null;
+  platforms: string[];
+  /** The day's share of postsPerWeek, enforced by the server. */
+  postsPerDay: number | null;
+  /** Most posts a week, waiting drafts included. A target when publishingCeilingPerWeek is set. */
+  postsPerWeek: number | null;
+  publishingCeilingPerWeek: number | null;
+  readyDraftReserve: number | null;
+  runFrequency: string | null;
   videoPreset: AgentVideoPreset | null;
   videosPerDay: number;
+  weeklyCreditBudget: number;
 }
 
 export interface ChannelPostingTime {

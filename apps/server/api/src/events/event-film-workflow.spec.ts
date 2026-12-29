@@ -38,6 +38,57 @@ describe('film style', () => {
   });
 });
 
+describe('film cast', () => {
+  it('gives the script writer the looks the buyer described', () => {
+    const { answersJson } = filmInputs({
+      slug: 'valentines-day',
+      locale: 'en',
+      film: {
+        names: ['Anna', 'Tom'],
+        filmType: 'couple',
+        styleKey: 'story-film-style-valentines',
+        recipient: 'partner',
+        tier: 'classic',
+        answers: {
+          answers: ['partner'],
+          descriptions: ['long brown hair', 'black hair'],
+        },
+      },
+    } as unknown as FilmOrder);
+    expect(JSON.parse(answersJson).looks).toEqual([
+      'long brown hair',
+      'black hair',
+    ]);
+  });
+});
+
+describe('test orders', () => {
+  const scenes = (amountCents: number, paidAt: Date | null) =>
+    filmInputs({
+      slug: 'valentines-day',
+      locale: 'en',
+      amountCents,
+      paidAt,
+      film: {
+        names: ['Anna', 'Tom'],
+        filmType: 'couple',
+        styleKey: 'story-film-style-valentines',
+        recipient: 'partner',
+        tier: 'classic',
+        answers: { answers: ['partner'] },
+      },
+    } as unknown as FilmOrder).sceneCount;
+
+  it('films one scene of an order that was paid with a full discount', () => {
+    expect(scenes(0, new Date())).toBe(1);
+  });
+
+  it('films every scene of an order somebody paid for, and of an unpaid one', () => {
+    expect(scenes(3999, new Date())).toBe(12);
+    expect(scenes(0, null)).toBe(12);
+  });
+});
+
 describe('pinned story workflows', () => {
   it.each(['en', 'de', 'fr', 'es'])(
     'renders the %s graph through the review gate, including all child flows',
@@ -61,10 +112,11 @@ describe('pinned story workflows', () => {
       const scenes = Array.from({ length: base.sceneCount }, (_, i) => ({
         imagePrompt: `snow ${i}`,
         narration: `line ${i}`,
-        motionPrompt: i % 3 === 0 ? 'falling snow' : null,
+        motionPrompt: `falling snow ${i}`,
         imageUrl: `still-${i}`,
       }));
       const scriptJson = JSON.stringify({ scenes });
+      const shots: number[] = [];
       const execute: FilmAction = async ({
         action,
         input,
@@ -95,13 +147,17 @@ describe('pinned story workflows', () => {
             expect(input.imageUrl).toBe('still-0');
             return { posterUrl: 'poster' };
           case 'videoGen':
-            expect(input.prompt).toBe('falling snow');
+            expect(input.prompt).toContain(`falling snow ${position}`);
+            expect(input.duration).toBe(7);
+            expect(input.image).toBe(`still-${position}`);
+            expect(input.aspectRatio).toBe('1:1');
+            shots.push(position);
             return {
               id: 'movie',
               provider: 'replicate',
               model: input.model,
               status: 'completed',
-              videoUrl: `clip-${position}`,
+              videoUrl: `${input.image}-shot`,
             };
           case 'musicSource':
             return { sourceType: 'upload', musicUrl: input.uploadUrl };
@@ -115,7 +171,14 @@ describe('pinned story workflows', () => {
               duration: 5,
             };
           case 'story.compose-film':
-            expect(input.clips).toHaveLength(4);
+            expect(input.clips).toEqual(
+              scenes.map((_, i) =>
+                expect.objectContaining({
+                  result: { videoUrl: `still-${i}-shot` },
+                }),
+              ),
+            );
+            expect(input).not.toHaveProperty('scenes');
             expect(input.narration).toHaveLength(13);
             expect(input.musicUrl).toBe('music');
             return { videoUrl: 'movie', tvVideoUrl: 'tv' };
@@ -139,7 +202,6 @@ describe('pinned story workflows', () => {
             ...base,
             scriptJson,
             scenes,
-            motionScenes: scenes.filter((s) => s.motionPrompt),
             lines: [...scenes.map((s) => s.narration), 'Dear Mia'],
             musicUrl: 'music',
             songUrl: 'song',
@@ -164,6 +226,8 @@ describe('pinned story workflows', () => {
         videoUrl: 'movie',
         tvVideoUrl: 'tv',
       });
+      // Both films come from one shot of every scene.
+      expect(shots.sort((a, b) => a - b)).toEqual(scenes.map((_, i) => i));
       expect(await run('picture-book')).toMatchObject({ pdfUrl: 'book' });
       expect(await run('radio-play')).toMatchObject({ audioUrl: 'radio' });
       expect(await run('credits-song')).toMatchObject({ songUrl: 'song' });

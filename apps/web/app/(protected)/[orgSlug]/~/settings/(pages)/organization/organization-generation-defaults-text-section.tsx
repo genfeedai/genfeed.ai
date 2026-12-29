@@ -3,13 +3,13 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from '@ui/primitives/select';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import DefaultModelSelectItems from '@/features/models/components/models/DefaultModelSelectItems';
-import { useDefaultModelChoices } from '@/features/models/hooks/useDefaultModelChoices';
+import DefaultModelSelectValue from '@/features/models/components/models/DefaultModelSelectValue';
+import { useWritingModelValue } from '@/features/models/hooks/useEnabledTextModelOptions';
 import MixedBadge from '@/features/settings/modal/MixedBadge';
 import type { TextSectionProps } from '@/features/settings/props/organization-generation-defaults-text-section.props';
 
@@ -54,6 +54,7 @@ const TEXT_ROWS = [
 export default function OrganizationGenerationDefaultsTextSection({
   textModelOptions,
   values,
+  isReadOnly,
   mixedFields,
   onChange,
 }: TextSectionProps) {
@@ -61,7 +62,7 @@ export default function OrganizationGenerationDefaultsTextSection({
     'pages.organizationSettings.generationDefaults',
   );
   const translateMultiOrg = useTranslations('common.settings.multiOrg');
-  const { getSavedLabel } = useDefaultModelChoices();
+  const readWritingModel = useWritingModelValue();
 
   return (
     <SettingsSection
@@ -72,6 +73,7 @@ export default function OrganizationGenerationDefaultsTextSection({
       {TEXT_ROWS.map(
         ({ descriptionKey, field, id, labelKey, placeholderKey }) => {
           const isMixed = Boolean(mixedFields?.has(field));
+          const savedKey = isMixed ? '' : readWritingModel(values[field]);
 
           return (
             <SettingsRow
@@ -86,26 +88,23 @@ export default function OrganizationGenerationDefaultsTextSection({
               label={translate(labelKey)}
             >
               <Select
+                disabled={isReadOnly}
                 onValueChange={(value) =>
                   onChange(field, value === 'none' ? '' : value)
                 }
-                value={isMixed ? '' : values[field] || 'none'}
+                value={isMixed ? '' : savedKey || 'none'}
               >
                 <SelectTrigger id={id} className="w-full">
-                  <SelectValue
+                  <DefaultModelSelectValue
+                    field={field}
+                    options={textModelOptions}
                     placeholder={
                       isMixed
                         ? translateMultiOrg('mixed')
                         : translate(placeholderKey)
                     }
-                  >
-                    {isMixed
-                      ? undefined
-                      : getSavedLabel(
-                          { field, options: textModelOptions },
-                          values[field],
-                        )}
-                  </SelectValue>
+                    savedKey={savedKey}
+                  />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">
@@ -114,7 +113,7 @@ export default function OrganizationGenerationDefaultsTextSection({
                   <DefaultModelSelectItems
                     field={field}
                     options={textModelOptions}
-                    savedKey={values[field]}
+                    savedKey={readWritingModel(values[field])}
                   />
                 </SelectContent>
               </Select>

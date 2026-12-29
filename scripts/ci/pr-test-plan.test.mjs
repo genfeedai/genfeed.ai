@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   API_SUITE_ROOT,
   appliesMcpAuthRuntime,
+  appliesServerSuites,
   assignShardFiles,
   classifyChangedFiles,
+  createPlanOutputs,
   createPrTestPlan,
   createShardFileMatrix,
   createShardMatrix,
@@ -14,6 +17,7 @@ import {
   parseTurboDryRun,
   parseVitestList,
   readChangedFiles,
+  SERVER_SUITES_APP_FILES,
   selectShardCount,
   TARGET_SHARD_SECONDS,
 } from './pr-test-plan.mjs';
@@ -116,6 +120,7 @@ test('includes deleted paths in change classification input', async () => {
       args: [
         'diff',
         '--name-only',
+        '--no-renames',
         '--diff-filter=ACDMR',
         '-z',
         'base-sha',
@@ -1004,4 +1009,111 @@ test('plans actual MCP authorization independently of unit-file discovery', () =
   assert.equal(appliesMcpAuthRuntime(['docs/example.md'], true), true);
   assert.equal(appliesMcpAuthRuntime(['docs/example.md'], false, true), true);
   assert.equal(appliesMcpAuthRuntime(undefined), true);
+});
+
+test('plans the server suites for every change that can break them', () => {
+  for (const file of [
+    'apps/server/api/src/auth/auth.module.ts',
+    'apps/server/workers/src/main.ts',
+    'apps/server/tsconfig.typecheck.base.json',
+    'packages/contracts/src/a.ts',
+    'packages/prisma/prisma/schema.prisma',
+    'packages/harness/README.md',
+    'bun.lock',
+    'package.json',
+    'turbo.json',
+    'tsconfig.json',
+    '.bun-version',
+    'patches/transport.patch',
+    'scripts/ci/runtime-acceptance.mjs',
+    'scripts/ci/runtime-acceptance.test.mjs',
+    '.github/workflows/ci.yml',
+    '.github/workflows/_ci-validation.yml',
+    '.github/workflows/e2e.yml',
+    '.github/actions/run-api-e2e-full/action.yml',
+    '.github/actions/run-agent-production-acceptance/action.yml',
+    'a-directory-nobody-classified/file.ts',
+  ]) {
+    const plan = createPrTestPlan({ base: 'master', changedFiles: [file] });
+    assert.equal(plan.serverSuites, true, file);
+    assert.equal(createPlanOutputs(plan, '').server_suites, true, file);
+  }
+  for (const file of [
+    'apps/web/src/components/example.tsx',
+    'apps/marketing/app/page.tsx',
+    'apps/mobile/app.json',
+    'docs/testing.md',
+    'README.md',
+  ])
+    assert.equal(
+      createPrTestPlan({ base: 'master', changedFiles: [file] }).serverSuites,
+      false,
+      file,
+    );
+  // One server file among web files is enough, and no answer means yes.
+  assert.equal(
+    appliesServerSuites(['apps/web/src/a.ts', 'apps/server/api/src/a.ts']),
+    true,
+  );
+  assert.equal(appliesServerSuites(undefined), true);
+});
+
+test('leaves the server suites to the workflows that already run them', () => {
+  const changedFiles = ['apps/server/api/src/a.ts'];
+  assert.equal(
+    createPrTestPlan({ changedFiles, isCalledSuite: true, runHeavy: true })
+      .serverSuites,
+    false,
+  );
+  assert.equal(
+    createPrTestPlan({ changedFiles, forceAllSurfaces: true }).serverSuites,
+    false,
+  );
+  // The full-suite label escalates a pull request's own run; it stays covered.
+  assert.equal(
+    createPrTestPlan({ changedFiles, runHeavy: true }).serverSuites,
+    true,
+  );
+});
+
+test('knows every file of another app the full API tier reads', () => {
+  const root = fileURLToPath(new URL('../..', import.meta.url));
+  const spec = readFileSync(
+    path.join(
+      root,
+      'apps/server/api/test/integration/launch-path-contracts.integration.spec.ts',
+    ),
+    'utf8',
+  );
+  const byPath = [
+    ...spec.matchAll(/readRepo\(\s*'(apps\/(?!server\/)[^']+)'/g),
+  ].map((match) => match[1]);
+  const declarations = [
+    ...spec.matchAll(/readSourceOf\(\s*'(\w+)',\s*\{\s*root: APP\b/g),
+  ].map((match) => match[1]);
+  assert.ok(declarations.length > 0);
+
+  const sources = globSync('apps/web/{app,src,packages}/**/*.{ts,tsx}', {
+    cwd: root,
+    exclude: (name) => /(?:^|\/)(?:node_modules|\.next|dist)$/.test(name),
+  }).map((file) => [
+    file.split(path.sep).join('/'),
+    readFileSync(path.join(root, file), 'utf8'),
+  ]);
+  const byDeclaration = declarations.map((name) => {
+    const pattern = new RegExp(
+      `^export\\s+(?:default\\s+)?(?:async\\s+)?(?:class|function|const)\\s+${name}\\b`,
+      'm',
+    );
+    const owners = sources.filter(([, source]) => pattern.test(source));
+    assert.equal(owners.length, 1, `${name} must have one owner in apps/web`);
+    return owners[0][0];
+  });
+
+  assert.deepEqual(
+    [...SERVER_SUITES_APP_FILES].sort(),
+    [...new Set([...byPath, ...byDeclaration])].sort(),
+  );
+  for (const file of SERVER_SUITES_APP_FILES)
+    assert.equal(appliesServerSuites([file]), true, file);
 });

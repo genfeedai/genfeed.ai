@@ -12,6 +12,9 @@ vi.mock('@api/shared/utils/youtube-oauth/youtube-oauth.util', () => ({
   },
 }));
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { SocialSourceHistoryImportService } from '@api/collections/social-sources/services/social-source-history-import.service';
@@ -599,5 +602,48 @@ describe('YoutubeController', () => {
       const result = await controller.getVideoMetadata('invalid');
       expect(result).toEqual({ data: null, success: false });
     });
+  });
+
+  describe.each(OUTSIDE_CALLERS)('for %s', (_name, caller) => {
+    it.each([
+      [
+        'connect',
+        () => controller.connect(mockRequest, mockUser, { brandId } as never),
+      ],
+      [
+        'verify',
+        () =>
+          controller.verify(mockRequest, mockUser, {
+            code: 'code',
+            state: 'state',
+          } as never),
+      ],
+      [
+        'refreshAuthorizedSignals',
+        () =>
+          controller.refreshAuthorizedSignals(
+            mockRequest,
+            mockUser,
+            credentialId,
+          ),
+      ],
+      ['playlists', () => controller.playlists(mockUser, mockRequest, brandId)],
+      ['getTrends', () => controller.getTrends()],
+      ['getVideoMetadata', () => controller.getVideoMetadata('video-1')],
+    ] as ReadonlyArray<readonly [string, () => Promise<unknown>]>)(
+      'refuses %s before anything is read or stored',
+      async (_route, call) => {
+        await expect(runWithActionOrigin(caller, call)).rejects.toBeInstanceOf(
+          YoutubeAppOnlyException,
+        );
+        for (const service of [
+          youtubeService,
+          credentialsService,
+          youtubeAuthorizedSignalsService,
+        ])
+          for (const method of Object.values(service))
+            expect(method).not.toHaveBeenCalled();
+      },
+    );
   });
 });

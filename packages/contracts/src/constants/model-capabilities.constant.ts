@@ -1956,6 +1956,25 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       maxVideoReferences: 3,
     },
     /**
+     * Seedance 2.0 Mini through fal, the reference endpoint: up to nine images
+     * and three clips, at least one of either. 480p and 720p, native audio.
+     */
+    [MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_0_MINI]: {
+      aspectRatios: ASPECT_RATIOS.SEEDANCE,
+      category: ModelCategory.VIDEO,
+      defaultAspectRatio: '16:9',
+      defaultDuration: 5,
+      durations: Array.from({ length: 12 }, (_, index) => index + 4),
+      hasDurationEditing: true,
+      hasResolutionOptions: true,
+      hasSpeech: true,
+      hasVideoReferences: true,
+      isBatchSupported: false,
+      maxOutputs: 1,
+      maxReferences: 9,
+      maxVideoReferences: 3,
+    },
+    /**
      * Seedance 2.6 through fal: text, first and last frames, or up to 30
      * reference images. 720p, 1080p and 4K with native audio.
      */

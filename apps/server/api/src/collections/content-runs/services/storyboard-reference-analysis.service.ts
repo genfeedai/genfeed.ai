@@ -13,6 +13,7 @@ import type { OpenRouterMessageContentPart } from '@api/services/integrations/op
 import { MediaPerceptionService } from '@api/services/media-perception/media-perception.service';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { createConcurrencyLimit } from '@api/shared/utils/create-concurrency-limit.util';
 import type { MediaPerceptionFrame } from '@genfeedai/contracts/api-types/contracts/media-perception.contract';
 import {
   REFERENCE_ANALYSIS_LIMITS,
@@ -23,9 +24,11 @@ import {
 } from '@genfeedai/contracts/api-types/contracts/storyboard-reference-analysis.contract';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import type { IMediaPerception } from '@genfeedai/contracts/interfaces';
+import { parseSceneCutSeconds } from '@genfeedai/workflows/video-qa';
 import { LoggerService } from '@libs/logger/logger.service';
 import { readIngredientMediaUrl } from '@libs/media/media-url.util';
 import { Traced } from '@libs/tracing/traced';
+import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import {
   BadRequestException,
   ConflictException,
@@ -36,8 +39,15 @@ import {
 
 const RETRYABLE_MESSAGE =
   'The reference could not be analysed. Nothing was changed; try again.';
-/** Frames sampled from a video that has no stored perception frames. */
-const SAMPLED_FRAME_COUNT = 8;
+/**
+ * A take can be under a second and a camera move only shows across frames, so
+ * the video is read at two frames a second, spread wider once it is too long.
+ */
+const FRAME_INTERVAL_SECONDS = 0.5;
+const MIN_FRAME_COUNT = 8;
+const MAX_FRAME_COUNT = 48;
+/** Frames the files service extracts at once for one reference. */
+const FRAME_CONCURRENCY = 4;
 const FRAME_WIDTH_PIXELS = 512;
 /** Transcript text sent to the model; the rest adds cost, not signal. */
 const MAX_TRANSCRIPT_CHARACTERS = 4_000;
@@ -82,9 +92,9 @@ interface ReferenceFrame {
 
 /**
  * Reverses a Library video or image into the shot fields of the Storyboard
- * plan (#10578). It reads the stored perception artefacts (frames, on-screen
- * text, transcript, description) when the asset has them instead of extracting
- * them again, asks a vision model for a schema-checked answer and returns it;
+ * plan (#10578). It measures the cuts, samples frames across the whole video
+ * (#14583), reads the stored on-screen text, transcript and description when
+ * the asset has them, asks a vision model for a schema-checked answer and returns it;
  * mapping the answer into plan shots is `storyboard-reference-plan.ts`.
  * Spend is recorded by the dispatcher in the LLM vendor-cost ledger.
  */
@@ -109,8 +119,16 @@ export class StoryboardReferenceAnalysisService {
         request.organizationId,
         request.assetId,
       );
-      const frames = await this.collectFrames(request, source, stored);
-      const content = this.buildContent(source, frames, stored);
+      const [frames, measuredCutSeconds] = await Promise.all([
+        this.collectFrames(request, source),
+        this.measureCuts(request, source),
+      ]);
+      const content = this.buildContent(
+        source,
+        frames,
+        stored,
+        measuredCutSeconds,
+      );
       const callContext = { brandId: request.brandId };
       const runtimeBudgetSeconds = referenceRuntimeBudgetSeconds(
         request.planBudgetSeconds,
@@ -251,64 +269,91 @@ export class StoryboardReferenceAnalysisService {
   }
 
   /**
-   * The frames the model looks at. A video that was perceived already has its
-   * frames stored; one that was not is sampled evenly, as scene analysis does.
+   * The frames the model looks at. The stored perception frames describe an
+   * asset in a handful of pictures, too few to see every take, so a video is
+   * always sampled here.
    */
   private async collectFrames(
     request: ReferenceAnalysisRequest,
     source: ReferenceSource,
-    stored: IMediaPerception | null,
   ): Promise<ReferenceFrame[]> {
     if (source.kind === 'image')
       return [{ timestampSeconds: null, url: source.url }];
     const durationSeconds = source.durationSeconds ?? 0;
-    if (stored?.framesStatus === 'ready' && stored.frames.length > 0)
-      return stored.frames.map(({ timestampSeconds, url }) => ({
-        timestampSeconds,
-        url,
-      }));
-    return Promise.all(
-      Array.from({ length: SAMPLED_FRAME_COUNT }, async (_, index) => {
-        const timestampSeconds =
-          Math.round(
-            ((durationSeconds * (index + 0.5)) / SAMPLED_FRAME_COUNT) * 100,
-          ) / 100;
-        const thumbnail = await this.files.generateThumbnail(
-          source.url,
-          `reverse-${request.assetId}-${index}`,
-          timestampSeconds,
-          FRAME_WIDTH_PIXELS,
-        );
-        const url = (thumbnail as { thumbnailUrl?: unknown })?.thumbnailUrl;
-        if (typeof url !== 'string' || url.length === 0)
-          throw new ConflictException('A reference frame could not be read.');
-        return { timestampSeconds, url };
-      }),
+    const frameCount = Math.min(
+      MAX_FRAME_COUNT,
+      Math.max(
+        MIN_FRAME_COUNT,
+        Math.ceil(durationSeconds / FRAME_INTERVAL_SECONDS),
+      ),
     );
+    const limit = createConcurrencyLimit(FRAME_CONCURRENCY);
+    return Promise.all(
+      Array.from({ length: frameCount }, (_, index) =>
+        limit(async () => {
+          const timestampSeconds =
+            Math.round(((durationSeconds * (index + 0.5)) / frameCount) * 100) /
+            100;
+          const thumbnail = await this.files.generateThumbnail(
+            source.url,
+            `reverse-${request.assetId}-${index}`,
+            timestampSeconds,
+            FRAME_WIDTH_PIXELS,
+          );
+          const url = (thumbnail as { thumbnailUrl?: unknown })?.thumbnailUrl;
+          if (typeof url !== 'string' || url.length === 0)
+            throw new ConflictException('A reference frame could not be read.');
+          return { timestampSeconds, url };
+        }),
+      ),
+    );
+  }
+
+  /**
+   * Where the picture cuts, measured on every frame. It misses dissolves and
+   * other gradual changes, which the sampled frames show. The analysis still
+   * works from the frames alone when the measurement fails.
+   */
+  private async measureCuts(
+    request: ReferenceAnalysisRequest,
+    source: ReferenceSource,
+  ): Promise<number[]> {
+    if (source.kind === 'image') return [];
+    try {
+      const { detectLog } = await this.files.inspectVideoQa({
+        blackDurationSeconds: 0.5,
+        freezeDurationSeconds: 2,
+        isContactSheetEnabled: false,
+        videoUrl: source.url,
+      });
+      return parseSceneCutSeconds(detectLog, source.durationSeconds);
+    } catch (error: unknown) {
+      this.logger.warn('Storyboard reference cuts could not be measured', {
+        assetId: request.assetId,
+        error: getErrorMessage(error),
+      });
+      return [];
+    }
   }
 
   private buildContent(
     source: ReferenceSource,
     frames: readonly ReferenceFrame[],
     stored: IMediaPerception | null,
+    measuredCutSeconds: readonly number[],
   ): OpenRouterMessageContentPart[] {
     const storedFrames: readonly MediaPerceptionFrame[] = stored?.frames ?? [];
     const times = new Map(
       storedFrames.map((frame) => [frame.index, frame.timestampSeconds]),
     );
-    // OCR is keyed by the stored frames, so it only lines up with those.
-    const usesStoredFrames = frames.every((frame) =>
-      storedFrames.some((stored) => stored.url === frame.url),
-    );
     const context = {
       durationSeconds: source.durationSeconds,
       kind: source.kind,
+      ...(source.kind === 'video' ? { measuredCutSeconds } : {}),
       onScreenText: (stored?.ocrStatus === 'ready' ? stored.ocr : [])
         .filter((entry) => entry.text.length > 0)
         .map((entry) => ({
-          atSeconds: usesStoredFrames
-            ? (times.get(entry.frameIndex) ?? null)
-            : null,
+          atSeconds: times.get(entry.frameIndex) ?? null,
           text: entry.text,
         })),
       summary: stored?.description?.summary ?? null,

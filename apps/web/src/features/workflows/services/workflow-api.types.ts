@@ -71,11 +71,6 @@ export interface WorkflowSummary {
   thumbnailNodeId?: string | null;
   updatedAt: string;
   createdAt: string;
-  cloudSync?: {
-    lastSyncedAt: string;
-    remoteId: string;
-    syncDirection: 'push' | 'pull';
-  } | null;
   metadata?: WorkflowMetadata;
   schedule?: string;
   timezone?: string;
@@ -232,6 +227,7 @@ export interface ExecutionOutput {
 }
 
 export interface WorkflowCreditsEstimate {
+  estimatedCredits?: number;
   availableCredits: number;
   hasInsufficientCredits: boolean;
   /** `null` when at least one step has no known price. */
@@ -241,7 +237,7 @@ export interface WorkflowCreditsEstimate {
 export interface WorkflowCreditsEstimateOptions {
   /** Price a run that starts with these inputs. */
   inputValues?: Record<string, unknown>;
-  /** Price only these steps. Needs `inputValues`. */
+  /** Price only these steps. */
   nodeIds?: string[];
   /** Price the inputs of this saved run, for running it again. */
   runId?: string;

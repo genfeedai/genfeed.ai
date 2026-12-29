@@ -9,7 +9,6 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
   createOrganizationAppRoute,
-  PERSONAL_SETTINGS_CHILD_SEGMENTS,
   STUDIO_APP_ROUTE_PREFIXES,
 } from '@genfeedai/contracts/constants/routes.constant';
 import { createAppNextConfig } from '@genfeedai/next-config';
@@ -123,13 +122,6 @@ const selfHostedRewrites = IS_LOCAL_APP_SHELL
     })
   : [];
 
-const selfHostedOrgRewrites = IS_LOCAL_APP_SHELL
-  ? [APP_ROUTE_PREFIXES.SETTINGS.slice(1)].map((segment) => ({
-      destination: `/${DEFAULT_ORG}/~/${segment}/:path*`,
-      source: `/${segment}/:path*`,
-    }))
-  : [];
-
 /**
  * Complete-path app home: bare `/[app]` permanently redirects to a named child
  * so the home is a complete path that does not prefix-match its siblings (the
@@ -211,7 +203,6 @@ const config = createAppNextConfig({
       source: '/v1/:path*',
     },
     ...selfHostedRewrites,
-    ...selfHostedOrgRewrites,
   ],
   redirects: async () => [
     // Email already delivered still references the original app URLs.
@@ -220,31 +211,20 @@ const config = createAppNextConfig({
       destination: 'https://cdn.genfeed.ai/assets/email/platforms/:file',
       permanent: true,
     },
-    ...[
-      [
-        APP_ROUTES.PUBLISHING.NEWSLETTER_SETTINGS,
-        APP_ROUTES.NEWSLETTER.SETTINGS,
-      ],
-      [APP_ROUTES.PUBLISHING.NEWSLETTER, APP_ROUTES.NEWSLETTER.SUBSCRIBERS],
-      [APP_ROUTES.ANALYTICS.NEWSLETTER, APP_ROUTES.NEWSLETTER.ANALYTICS],
-      [
+    // Agent preview cards saved before #8082 link to the original editor.
+    {
+      source: createBrandAppRoute(
+        GUARDED_ORG_SLUG,
+        ':brandSlug',
         `${APP_ROUTES.EDIT.ROOT}/newsletter/:id`,
+      ),
+      destination: createBrandAppRoute(
+        ':orgSlug',
+        ':brandSlug',
         `${APP_ROUTES.NEWSLETTER.ISSUES}/:id`,
-      ],
-      // Schedules are a view of the Runs page.
-      [
-        APP_ROUTES.AUTOMATION.SCHEDULED,
-        `${APP_ROUTES.AUTOMATION.RUNS}?view=schedules`,
-      ],
-      [
-        `${APP_ROUTES.AGENT.ROOT}/scheduled`,
-        `${APP_ROUTES.AUTOMATION.RUNS}?view=schedules`,
-      ],
-    ].map(([source, destination]) => ({
-      source: createBrandAppRoute(GUARDED_ORG_SLUG, ':brandSlug', source),
-      destination: createBrandAppRoute(':orgSlug', ':brandSlug', destination),
+      ),
       permanent: true,
-    })),
+    },
     // Platform admin home is Overview. Bare `/admin` permanently redirects here.
     {
       destination: APP_ROUTES.ADMIN.OVERVIEW.ROOT,
@@ -302,27 +282,15 @@ const config = createAppNextConfig({
         APP_ROUTES.DISCOVERY.ROOT,
       ),
     },
-    {
-      destination: APP_ROUTES.SETTINGS.PERSONAL,
-      permanent: true,
-      source: APP_ROUTES.SETTINGS.ROOT,
-    },
+    // Settings → Modules became the Organization tab of Apps.
     {
       destination: createOrganizationAppRoute(
         ':orgSlug',
-        APP_ROUTES.SETTINGS.GENERAL,
+        APP_ROUTES.APPS.ORGANIZATION,
       ),
       permanent: true,
-      source: createOrganizationAppRoute(':orgSlug', APP_ROUTES.SETTINGS.ROOT),
+      source: createOrganizationAppRoute(':orgSlug', '/settings/modules'),
     },
-    ...PERSONAL_SETTINGS_CHILD_SEGMENTS.map((segment) => ({
-      destination: `${APP_ROUTES.SETTINGS.ROOT}/${segment}`,
-      permanent: false,
-      source: createOrganizationAppRoute(
-        ':orgSlug',
-        `${APP_ROUTES.SETTINGS.ROOT}/${segment}`,
-      ),
-    })),
     // Complete-path homes: bare `/[app]` → the `bareRootRedirect` of its route
     // manifest entry. The former Studio apps have no parent: each is its own
     // app (#5502).

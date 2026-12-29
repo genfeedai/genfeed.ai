@@ -184,12 +184,6 @@ export class UpdatePlatformSettingDto {
   readonly trainingCreditsCost?: number;
 
   @ValidateIf((_object, value) => value !== undefined)
-  @IsNumber()
-  @Min(0)
-  @Max(1000000)
-  readonly customModelCreditsCost?: number;
-
-  @ValidateIf((_object, value) => value !== undefined)
   @IsString()
   @MinLength(1)
   @MaxLength(320)

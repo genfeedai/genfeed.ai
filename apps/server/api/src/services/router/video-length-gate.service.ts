@@ -6,10 +6,11 @@ import {
 } from '@api/services/agent-orchestrator/tools/agent-media-model.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
+import { resolveAgentVideoPriority } from '@api/services/agent-orchestrator/tools/agent-video-priority.util';
 import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { RouterService } from '@api/services/router/router.service';
 import { VideoLengthUnavailableException } from '@api/services/router/video-length-unavailable.exception';
-import { ModelCategory, RouterPriority } from '@genfeedai/contracts';
+import { ModelCategory } from '@genfeedai/contracts';
 import {
   DEFAULT_AGENT_VIDEO_DURATION_SECONDS,
   getModelDurationsForResolution,
@@ -117,7 +118,7 @@ export class VideoLengthGateService {
         duration: clip.seconds,
         hasImageInput: clip.hasImageInput,
         organizationId: ctx.organizationId,
-        prioritize: ctx.generationPriority || RouterPriority.QUALITY,
+        prioritize: resolveAgentVideoPriority(ctx),
         prompt: readOptionalString(params.prompt) ?? '',
         requiresEndFrame: clip.hasEndFrame,
         resolution: clip.resolution,

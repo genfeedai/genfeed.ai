@@ -37,7 +37,6 @@ export async function expectOpenProjectLayout(page: Page): Promise<void> {
   expect(Math.abs(agentBox.width - outputBox.width)).toBeLessThanOrEqual(2);
 
   // One agent: the product dock stays off beside the page's own conversation.
-  await expect(page.getByTestId('topbar-agent-dock-toggle')).toHaveCount(0);
   await expect(page.getByTestId('agent-dock')).toHaveCount(0);
 
   // The prompt bar belongs to the agent column and sits at its bottom.

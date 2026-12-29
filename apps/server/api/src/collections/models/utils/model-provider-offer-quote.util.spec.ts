@@ -1,5 +1,8 @@
+import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
+import { ModelsService } from '@api/collections/models/services/models.service';
 import { findModelProviderOfferQuote } from '@api/collections/models/utils/model-provider-offer-quote.util';
 import { BEATAPI_VIDEO_INPUTS } from '@api/seeds/fixtures/beatapi-rate-schemas';
+import { HEYGEN_SCHEMA_FIXTURES } from '@api/seeds/fixtures/heygen-rate-schemas';
 import {
   FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA,
   FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
@@ -7,11 +10,16 @@ import {
   FLIQ_SEEDANCE_FAST_INPUT_SCHEMA,
   FLIQ_SEEDANCE_INPUT_SCHEMA,
   FLIQ_SEEDREAM_INPUT_SCHEMA,
+  MEDIA_OFFER_REGISTRATIONS,
 } from '@api/seeds/model-provider-offers.seed';
+import kling45Input from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
 import {
+  DEFAULT_GENERATION_MARGIN_MULTIPLIER,
   findReviewedRateSheetEntry,
+  quoteModelBillableCompletion,
   setRuntimeMarginMultiplier,
 } from '@genfeedai/pricing';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import falKlingSchemas from './fixtures/fal-kling-v3-input-schemas.json';
@@ -127,6 +135,26 @@ describe('logical model provider routing', () => {
     f.model.pinnedProvider = 'fal';
     f.offers[1].isActive = false;
     await expect(f.quote()).rejects.toMatchObject({
+      response: { code: 'PRICING_UNAVAILABLE' },
+    });
+  });
+  it('never picks a standby offer on price, only as the fallback', async () => {
+    const { cheaper, model, quote } = fixture();
+    model.key = 'fal-ai/gpt-image-2.6-flare';
+    cheaper.key = 'openai/gpt-image-2.6-flare';
+
+    expect((await quote())?.routedDispatch).toMatchObject({
+      provider: 'replicate',
+      fallback: { provider: 'fal' },
+    });
+  });
+  it('refuses instead of charging the standby price when the main offer has no price', async () => {
+    const { cheaper, model, primary, quote } = fixture();
+    model.key = 'fal-ai/gpt-image-2.6-flare';
+    primary.providerContracts = [];
+    cheaper.key = 'openai/gpt-image-2.6-flare';
+
+    await expect(quote()).rejects.toMatchObject({
       response: { code: 'PRICING_UNAVAILABLE' },
     });
   });
@@ -789,5 +817,477 @@ describe('HappyWan routing between Replicate and fal', () => {
       endpoint: FAL_TEXT,
       provider: 'fal',
     });
+  });
+});
+
+describe('Kling 4.5 Preview', () => {
+  const key = 'fal/kling/v4.5-preview/text-to-video';
+  const replicateKey = 'kwaivgi/kling-v4.5-preview';
+  const frame = 'https://example.org/start.jpg';
+  const prepared = {
+    duration: 10,
+    resolution: '1080p',
+    prompt: 'A pier. Sound: waves',
+    enable_safety_checker: true,
+    start_image_url: frame,
+  };
+  function setup() {
+    function row(provider: string, key: string, endpoint: string) {
+      const source = registration(provider, provider, 0);
+      const entry = findReviewedRateSheetEntry(provider, endpoint);
+      if (!entry) throw new Error(`Missing reviewed rate ${endpoint}`);
+      const contract = source.providerContracts[0];
+      return {
+        ...source,
+        key,
+        endpoint,
+        providerInputSchema:
+          provider === 'replicate' ? kling45Input : source.providerInputSchema,
+        providerContracts: [
+          {
+            ...contract,
+            endpoint,
+            pricing: {
+              ...contract.pricing,
+              rates: entry.rates,
+              sourceUrl: entry.sourceUrl,
+            },
+          },
+        ],
+      };
+    }
+    const fal = row('fal', key, key.slice(4));
+    const replicate = {
+      ...row('replicate', replicateKey, replicateKey),
+      isProviderVariant: true,
+    };
+    const offers = [fal, replicate].map((executionModel, priority) => ({
+      id: executionModel.id,
+      executionModel,
+      priority,
+      isActive: true,
+    }));
+    const logical = {
+      ...fal,
+      providerOffers: offers,
+      pinnedProvider: null as string | null,
+    };
+    const prisma = asPrismaService({
+      model: {
+        findFirst: vi.fn(async ({ where }) =>
+          where.key === key ? logical : { ...replicate, providerOffers: [] },
+        ),
+      },
+      providerRoutingSetting: { findMany: vi.fn().mockResolvedValue([]) },
+    });
+    const quote = (providerInput: Record<string, unknown>, model = key) =>
+      findModelProviderOfferQuote(prisma, model, 'org', {
+        duration: 10,
+        providerInput,
+      });
+    return { quote, offers, logical, prisma };
+  }
+  it('charges 296 credits for ten seconds at the default margin and freezes the higher fal expense separately', async () => {
+    setRuntimeMarginMultiplier(DEFAULT_GENERATION_MARGIN_MULTIPLIER);
+    const { prisma, logical } = setup();
+    const service = new ModelCreditQuoteService(
+      new ModelsService(prisma, createMockLogger()),
+    );
+    const quote = await service.quoteSnapshotByKey(key, {
+      organizationId: 'org',
+      duration: 10,
+      providerInput: prepared,
+      selectors: { resolution: '1080p', audio: true },
+    });
+    expect(quote).toMatchObject({
+      modelKey: key,
+      credits: 296,
+      provider: 'replicate',
+      routedDispatch: {
+        executionModelKey: replicateKey,
+        fallback: { provider: 'fal', providerCostUsd: 2.46 },
+      },
+    });
+    expect(quote.providerCostUsd).toBeCloseTo(1.97);
+    expect(
+      quoteModelBillableCompletion(quote, {
+        completedOutputs: 1,
+        successfulRequests: 1,
+      }),
+    ).toMatchObject({ status: 'priced', credits: 296 });
+    logical.pinnedProvider = 'fal';
+    expect(
+      await service.quoteSnapshotByKey(key, {
+        organizationId: 'org',
+        duration: 10,
+        providerInput: prepared,
+      }),
+    ).toMatchObject({
+      provider: 'fal',
+      providerCostUsd: 2.46,
+      credits: 296,
+    });
+  });
+  it('keeps an organization fal key on fal with no cross-provider fallback', async () => {
+    const { prisma } = setup();
+    const byok = {
+      lookupApiKey: vi.fn().mockResolvedValue({ apiKey: 'example' }),
+    };
+    const models = new ModelsService(prisma, createMockLogger(), byok as never);
+    const quote = await models.findBillablePricingProfile(key, 'org', {
+      duration: 10,
+      providerInput: prepared,
+    });
+    expect(quote?.provider).toBe('fal');
+    expect(quote?.routedDispatch?.fallback).toBeUndefined();
+  });
+  it('retains the saved Replicate credential and stops if key lookup fails', async () => {
+    const { prisma } = setup();
+    const input = {
+      duration: 10,
+      providerInput: {
+        duration: 10,
+        resolution: '1080p',
+        prompt: prepared.prompt,
+        start_image: frame,
+      },
+    };
+    const byok = {
+      lookupApiKey: async (_org: string, provider: string) =>
+        provider === 'replicate' ? { apiKey: 'example' } : undefined,
+    };
+    const result = await findModelProviderOfferQuote(
+      prisma,
+      replicateKey,
+      'org',
+      input,
+      byok,
+    );
+    expect(result?.provider).toBe('replicate');
+    expect(result?.routedDispatch?.fallback).toBeUndefined();
+    await expect(
+      findModelProviderOfferQuote(prisma, replicateKey, 'org', input, {
+        lookupApiKey: async () => {
+          throw new Error('Key lookup unavailable');
+        },
+      }),
+    ).rejects.toThrow('Key lookup unavailable');
+  });
+  it('maps both frames and sound, and keeps the legacy key routable', async () => {
+    const { quote } = setup();
+    const native = {
+      duration: 10,
+      resolution: '1080p',
+      prompt: prepared.prompt,
+      start_image: frame,
+      end_image: 'https://example.org/end.jpg',
+    };
+    expect(
+      (await quote({ ...prepared, end_image_url: native.end_image }))
+        ?.preparedProviderInput,
+    ).toEqual(native);
+    expect(await quote(native, replicateKey)).toMatchObject({
+      key: replicateKey,
+      provider: 'replicate',
+      routedDispatch: { fallback: { provider: 'fal' } },
+    });
+  });
+  it('ranks the draft at published cost and honors a disabled offer and an operator pin', async () => {
+    const { quote, offers, logical } = setup();
+    const draft = { ...prepared, resolution: '480p' };
+    expect(
+      (await quote(draft))?.routedDispatch?.fallback?.providerCostUsd,
+    ).toBeCloseTo(0.66);
+    logical.pinnedProvider = 'fal';
+    expect((await quote(draft))?.provider).toBe('fal');
+    logical.pinnedProvider = null;
+    offers[1].isActive = false;
+    expect((await quote(draft))?.provider).toBe('fal');
+  });
+  it.each([
+    { aspect_ratio: '4:3' },
+    { aspect_ratio: '3:4' },
+    { end_image_url: frame },
+    { enable_safety_checker: false },
+  ])('keeps fal-only options off Replicate %j', async (controls) => {
+    const { quote } = setup();
+    const result = await quote({
+      duration: 10,
+      resolution: '1080p',
+      prompt: prepared.prompt,
+      ...controls,
+    });
+    expect(result?.provider).toBe('fal');
+    expect(result?.routedDispatch?.fallback).toBeUndefined();
+  });
+});
+
+describe('HeyGen Video 1 offers', () => {
+  const key = 'fal/heygen/heygen-video/text-to-video';
+  const direct = 'heygen/heygen-video-1';
+  const input = {
+    prompt: 'She says "Bonjour" as it rains.',
+    prompt_enhancement: 'disabled',
+    duration: 10,
+    resolution: '1080p',
+    seed: 0,
+  };
+  function setup() {
+    function row(provider: string, key: string, endpoint: string) {
+      const source = registration(provider, provider, 0);
+      const entry = findReviewedRateSheetEntry(provider, endpoint);
+      if (!entry) throw new Error('Missing reviewed HeyGen Video tariff');
+      const contract = source.providerContracts[0];
+      return {
+        ...source,
+        key,
+        endpoint,
+        providerInputSchema:
+          provider === 'heygen'
+            ? HEYGEN_SCHEMA_FIXTURES[direct].openapi.components.schemas.Input
+            : source.providerInputSchema,
+        providerContracts: [
+          {
+            ...contract,
+            endpoint,
+            pricing: {
+              ...contract.pricing,
+              rates: entry.rates,
+              sourceUrl: entry.sourceUrl,
+            },
+          },
+        ],
+      };
+    }
+    const fal = row('fal', key, key.slice(4));
+    const heygen = row('heygen', direct, direct);
+    const offers = [fal, heygen].map((executionModel, priority) => ({
+      id: executionModel.id,
+      executionModel,
+      priority,
+      isActive: true,
+    }));
+    const model = {
+      ...fal,
+      providerOffers: offers,
+      pinnedProvider: null as string | null,
+    };
+    const prisma = asPrismaService({
+      model: { findFirst: vi.fn().mockResolvedValue(model) },
+      providerRoutingSetting: { findMany: vi.fn().mockResolvedValue([]) },
+    });
+    const quote = (providerInput: Record<string, unknown>, own = false) =>
+      findModelProviderOfferQuote(
+        prisma,
+        key,
+        'org',
+        { duration: 10, providerInput },
+        own ? { lookupApiKey: async () => ({ apiKey: 'example' }) } : undefined,
+      );
+    return { quote, model, offers };
+  }
+
+  it('chooses by price then priority, keeps the prepared frame and pins workspace keys', async () => {
+    const { quote, model, offers } = setup();
+    const image_url = 'https://example.org/still.jpg';
+    const native = { ...input, image_url };
+    expect((await quote(native))?.routedDispatch).toMatchObject({
+      provider: 'fal',
+      fallback: { provider: 'heygen', providerCostUsd: 0.75 },
+    });
+    expect(
+      (await quote(native, true))?.routedDispatch?.fallback,
+    ).toBeUndefined();
+    model.pinnedProvider = 'heygen';
+    expect(await quote(native)).toMatchObject({
+      provider: 'heygen',
+      preparedProviderInput: { ...input, image: image_url },
+    });
+    model.pinnedProvider = null;
+    offers[0].isActive = false;
+    expect((await quote({ ...input, aspect_ratio: '9:16' }))?.provider).toBe(
+      'heygen',
+    );
+    await expect(quote({ ...input, aspect_ratio: '1:1' })).rejects.toThrow(
+      'No active provider offer',
+    );
+  });
+  it.each([
+    { aspect_ratio: '4:3' },
+    { aspect_ratio: '9:16', duration: 16 },
+    { image_url: 'http://example.org/still.jpg' },
+    { reference_video_urls: ['https://example.org/clip.mp4'] },
+    {
+      reference_image_urls: [
+        'https://example.org/one.jpg',
+        'https://example.org/two.jpg',
+      ],
+    },
+    { aspect_ratio: '9:16', prompt: 'x'.repeat(5001) },
+    { aspect_ratio: '9:16', audio_url: 'https://example.org/dialogue.wav' },
+  ])(
+    'declines controls the direct route cannot reproduce, case %#',
+    async (controls) => {
+      const { quote } = setup();
+      const result = await quote({ ...input, ...controls });
+      expect(result?.provider).toBe('fal');
+      expect(result?.routedDispatch?.fallback).toBeUndefined();
+    },
+  );
+});
+
+it('ranks H3 by expense while preserving the previous customer rate and native credentials', async () => {
+  setRuntimeMarginMultiplier(1.5);
+  const key = 'minimax/h3';
+  const endpoint = 'minimax/h3/text-to-video';
+  const native = { ...registration('native', 'replicate', 0.08), key };
+  const row = MEDIA_OFFER_REGISTRATIONS.find(
+    (item) => item.endpoint === endpoint,
+  );
+  if (!row) throw new Error('H3 registration missing');
+  const alt = registration('alt', 'fal', 0.06);
+  const offer = {
+    ...alt,
+    key: row.key,
+    endpoint,
+    providerInputSchema: row.schema,
+    providerContracts: alt.providerContracts.map((c) => ({
+      ...c,
+      endpoint,
+      pricing: {
+        ...c.pricing,
+        rates: findReviewedRateSheetEntry('fal', endpoint)?.rates,
+      },
+    })),
+  };
+  const model = {
+    ...native,
+    providerOffers: [native, offer].map((executionModel, priority) => ({
+      id: executionModel.id,
+      priority,
+      executionModel,
+      isActive: true,
+    })),
+  };
+  const prisma = asPrismaService({
+    model: { findFirst: vi.fn().mockResolvedValue(model) },
+    providerRoutingSetting: { findMany: vi.fn().mockResolvedValue([]) },
+  });
+  const input = {
+    duration: 10,
+    organizationId: 'org',
+    providerInput: {
+      prompt: 'Dance',
+      duration: 10,
+      ratio: '16:9',
+      resolution: '768P',
+    },
+  };
+  const service = new ModelCreditQuoteService(
+    new ModelsService(prisma, createMockLogger()),
+  );
+  expect(await service.quoteSnapshotByKey(key, input)).toMatchObject({
+    provider: 'fal',
+    credits: 120,
+    providerCostUsd: 0.6,
+    routedDispatch: { fallback: { provider: 'replicate' } },
+  });
+  expect(
+    await findModelProviderOfferQuote(prisma, key, 'org', input, {
+      lookupApiKey: async () => ({ apiKey: 'example' }),
+    }),
+  ).toMatchObject({ provider: 'replicate' });
+});
+
+it.each([
+  'openai/gpt-image-1.5',
+  'google/veo-3-fast',
+  'openai/sora-2-pro',
+  'fal-ai/gpt-image-2',
+  'google/nano-banana',
+  'fal-ai/nano-banana/edit',
+])('cannot quote the retired route %s', async (key) => {
+  const prisma = asPrismaService({
+    model: { findFirst: vi.fn().mockResolvedValue(null) },
+  });
+  await expect(
+    findModelProviderOfferQuote(prisma, key, 'org', {}),
+  ).rejects.toThrow('was retired. Pick a new model');
+});
+
+it('quotes the same Lyria price for a prompt-free estimate, dispatch and native-only offer', async () => {
+  setRuntimeMarginMultiplier(1.5);
+  const key = 'fal-ai/lyria3/pro';
+  const alt = MEDIA_OFFER_REGISTRATIONS.find(
+    (item) => item.endpoint === 'google/lyria-3-pro',
+  );
+  if (!alt) throw new Error('Missing Lyria registration');
+  expect(alt.category).toBe('music');
+  const offers = [alt, { provider: 'fal', endpoint: key, key, schema: {} }].map(
+    ({ provider, endpoint, key, schema }, priority) => {
+      const row = registration(provider, provider, 0.08);
+      return {
+        id: provider,
+        priority,
+        isActive: true,
+        executionModel: {
+          ...row,
+          key,
+          endpoint,
+          category: 'music',
+          pricingType: 'conditional',
+          providerInputSchema: schema,
+          providerContracts: row.providerContracts.map((c) => ({
+            ...c,
+            endpoint,
+            pricing: {
+              ...c.pricing,
+              rates: findReviewedRateSheetEntry(provider, endpoint)?.rates,
+            },
+          })),
+        },
+      };
+    },
+  );
+  const model = { ...offers[1].executionModel, providerOffers: offers };
+  const prisma = asPrismaService({
+    model: { findFirst: vi.fn().mockResolvedValue(model) },
+    providerRoutingSetting: { findMany: vi.fn().mockResolvedValue([]) },
+  });
+  const service = new ModelCreditQuoteService(
+    new ModelsService(prisma, createMockLogger()),
+  );
+  const request = { outputs: 1, requests: 1, organizationId: 'org' };
+  const estimate = await service.quoteSnapshotByKey(key, request);
+  expect(estimate).toMatchObject({
+    modelKey: key,
+    provider: 'replicate',
+    providerCostUsd: 0.08,
+    routedDispatch: { fallback: { provider: 'fal', providerCostUsd: 0.08 } },
+  });
+  expect(
+    await service.quoteSnapshotByKey(key, {
+      ...request,
+      providerInput: { prompt: 'test' },
+    }),
+  ).toMatchObject({ credits: estimate.credits, provider: 'replicate' });
+  expect(
+    await service.quoteSnapshotByKey(key, {
+      ...request,
+      providerInput: {
+        prompt: 'test',
+        image_url: 'https://example.test/photo.png',
+      },
+    }),
+  ).toMatchObject({
+    credits: estimate.credits,
+    provider: 'fal',
+    routedDispatch: { provider: 'fal' },
+  });
+  offers[0].isActive = false;
+  expect(await service.quoteSnapshotByKey(key, request)).toMatchObject({
+    provider: 'fal',
+    credits: estimate.credits,
+    providerCostUsd: 0.08,
   });
 });

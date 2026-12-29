@@ -11,7 +11,6 @@ describe('file queue contracts', () => {
       EDITOR_RENDER: 'editor-render',
       FILE_PROCESSING: 'file-processing',
       IMAGE_PROCESSING: 'image-processing',
-      TASK_PROCESSING: 'task-processing',
       VIDEO_PROCESSING: 'video-processing',
       YOUTUBE_PROCESSING: 'youtube-processing',
     });

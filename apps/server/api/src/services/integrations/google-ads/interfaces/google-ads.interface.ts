@@ -151,6 +151,10 @@ export interface GoogleAdsAdInsights extends GoogleAdsMetrics {
   campaignName: string;
 }
 
+export interface GoogleAdsDailyMetrics extends GoogleAdsMetrics {
+  date: string;
+}
+
 export interface GoogleAdsEntityMetrics extends GoogleAdsMetrics {
   id: string;
 }
@@ -158,7 +162,7 @@ export interface GoogleAdsEntityMetrics extends GoogleAdsMetrics {
 export interface GoogleAdsEntityMetricsParams {
   dateRange?: GoogleAdsMetricsParams['dateRange'];
   level: 'campaign' | 'adset' | 'ad';
-  /** The campaign of the ad groups, or the ad group of the ads. */
+  /** The campaign of the ad groups, or the ad group of the ads. Absent: the account. */
   parentId?: string;
 }
 

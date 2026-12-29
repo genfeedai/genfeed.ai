@@ -1,5 +1,14 @@
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { toBrandGenerationReferences } from '@api/collections/brands/utils/brand-kit-generation-references.util';
+import type { ChargeScopeOptions } from '@api/collections/credits/interfaces/charge-scope.interface';
+import {
+  chargedWorkloadId,
+  chargeScopeRuntime,
+} from '@api/collections/credits/utils/charge-scope.util';
+import {
+  noteUsageRefusal,
+  withTypedUsageRefusal,
+} from '@api/collections/credits/utils/usage-refusal.util';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { type PersonaDocument } from '@api/collections/personas/schemas/persona.schema';
@@ -122,7 +131,10 @@ export class ContentOrchestrationService implements OnModuleInit {
    * action node in the shared workflow engine.
    */
   @SentryTraced()
-  async generateAndPublish(config: PipelineConfig): Promise<PipelineResultV2> {
+  async generateAndPublish(
+    config: PipelineConfig,
+    options: ChargeScopeOptions = {},
+  ): Promise<PipelineResultV2> {
     this.loggerService.log(`${this.constructorName} starting workflow`, {
       personaId: config.personaId,
       publishMode: config.publishMode ?? 'final',
@@ -131,17 +143,16 @@ export class ContentOrchestrationService implements OnModuleInit {
 
     this.validateSteps(config.steps);
     const definition = buildContentPipelineWorkflowDefinition(config);
-    const { result } =
-      await this.systemWorkflowRunner.runDefinition<PipelineResultV2>(
-        definition,
-        {
-          actionType: 'content-pipeline',
-          canonicalId: definition.canonicalId,
-          organizationId: config.organizationId,
-          source: 'content-pipeline',
-          userId: config.userId,
-        },
-      );
+    const { result } = await withTypedUsageRefusal(() =>
+      this.systemWorkflowRunner.runDefinition<PipelineResultV2>(definition, {
+        actionType: 'content-pipeline',
+        canonicalId: definition.canonicalId,
+        organizationId: config.organizationId,
+        runtimeContext: chargeScopeRuntime(options.chargeScope),
+        source: 'content-pipeline',
+        userId: config.userId,
+      }),
+    );
     return result;
   }
 
@@ -250,9 +261,9 @@ export class ContentOrchestrationService implements OnModuleInit {
           previousResult,
           runReferences,
           userId: request.context.userId,
-          workloadId: `${request.provenance.executionId}:${request.provenance.nodeId ?? stepIndex}`,
+          workloadId: chargedWorkloadId(request, stepIndex),
         }),
-    );
+    ).catch(noteUsageRefusal);
     const ingredientId = await this.persistGeneratedResult(
       result,
       brandId,

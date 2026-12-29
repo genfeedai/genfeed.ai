@@ -1,5 +1,6 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import {
   AgentAutonomyMode,
   ButtonSize,
@@ -12,7 +13,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { IPaginatedResponse } from '@genfeedai/contracts/interfaces';
 import type { CollectionOverflowAction } from '@genfeedai/props/ui/collection/collection.props';
-import { isPostAwaitingReview } from '@helpers/content/post-review.helper';
+
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import {
   isCollectionFetchReady,
@@ -20,6 +21,7 @@ import {
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { useVisiblePolling } from '@hooks/ui/use-visible-polling/use-visible-polling';
 import type {
   AgentStrategyWorkflowBinding,
@@ -29,6 +31,7 @@ import {
   AgentStrategiesService,
   type AgentStrategyOpportunity,
 } from '@services/automation/agent-strategies.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQuery } from '@tanstack/react-query';
@@ -51,30 +54,33 @@ import type { AgentDetailPageProps } from '@/features/automation/props/agent-str
 import { useOpenAgentConversation } from '@/hooks/agent/use-open-agent-conversation/use-open-agent-conversation';
 import { useWorkflowExecutions } from '@/hooks/data/workflow-executions/use-workflow-executions';
 import AgentWorkflowRunDialog from '../AgentWorkflowRunDialog';
-import { isPausedForLowCredits } from '../agent-credit-pause';
+import { isPausedForLowCredits, isPausedWithoutBrand } from '../agent-pause';
 import { getAgentTypeLabel } from '../agent-type-display';
 import { buildContentAgentUpdatePrompt } from '../content-agent-prompts';
 import AgentActivitySection from './AgentActivitySection';
-import AgentDailyVideoBudgetCard from './AgentDailyVideoBudgetCard';
+import AgentDailyVideosSection from './AgentDailyVideosSection';
 import AgentDetailNeedsYou from './AgentDetailNeedsYou';
 import AgentLatestReport from './AgentLatestReport';
+import AgentLimitsSection from './AgentLimitsSection';
 import AgentOpportunityPanel from './AgentOpportunityPanel';
 import AgentStrategyPublishToggles from './AgentStrategyPublishToggles';
 import AgentWorkflowBindCard from './AgentWorkflowBindCard';
 import { buildAgentDetailFacts } from './agent-detail-facts.helper';
-import { useAgentDetailPosts } from './use-agent-detail-posts';
+import { useAgentPendingReview } from './use-agent-detail-posts';
 
-const AGENT_EXECUTION_PAGE_SIZE = 20;
+import { EXECUTION_LIMIT } from './use-older-agent-activity';
+
 const EMPTY_OPPORTUNITIES: AgentStrategyOpportunity[] = [];
 
 function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
-  const translate = useTranslations('common.automation.agentHub');
-  const detail = useTranslations('common.automation.agentDetail');
-  const cadenceLabels = useTranslations('common.automation.cadence');
+  const translate = useTranslations('pages.automation.agentHub');
+  const detail = useTranslations('pages.automation.agentDetail');
+  const cadenceLabels = useTranslations('pages.automation.cadence');
   const notificationsService = NotificationsService.getInstance();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { href, orgHref } = useOrgUrl();
+  const { href } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const collectionScope = useCollectionScope();
   const isReady = isCollectionFetchReady(collectionScope);
   const brandParams = toBrandListParams(collectionScope);
@@ -82,27 +88,22 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
   const currentOpportunityPage = Number(searchParams.get('page')) || 1;
   const {
     executions,
+    pageTotals: executionTotals,
     isLoading: areExecutionsLoading,
     isError: isExecutionsError,
     refresh: refreshExecutions,
   } = useWorkflowExecutions(
     {
       ...brandParams,
-      limit: AGENT_EXECUTION_PAGE_SIZE,
+      limit: EXECUTION_LIMIT,
       sort: '-createdAt',
       strategyId: agentId,
     },
     { enabled: isReady, organizationId: collectionScope.organizationId },
   );
 
-  // Same query key as `AgentWorkSection`'s Content filter, so react-query
-  // serves the pending-review count from the same cache entry instead of a
-  // second request (#5483).
-  const { posts: agentPosts } = useAgentDetailPosts(agentId);
-  const pendingReviewCount = useMemo(
-    () => agentPosts.filter(isPostAwaitingReview).length,
-    [agentPosts],
-  );
+  const pendingReview = useAgentPendingReview(agentId);
+  const pendingReviewCount = pendingReview.data ?? 0;
 
   const getService = useAuthedService((token: string) =>
     AgentStrategiesService.getInstance(token),
@@ -128,6 +129,7 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
         : agent;
     },
   });
+  useRegisterBreadcrumbLeaf(agentId, strategy?.label);
   const cadenceEnabled = Boolean(
     strategy &&
       (strategy.publishingCeilingPerWeek !== undefined ||
@@ -268,7 +270,7 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
       } catch (error) {
         logger.error('Failed to run agent workflow', { error });
         notificationsService.error(
-          error instanceof Error ? error.message : 'Failed to run workflow',
+          getJsonApiErrorMessage(error, 'Failed to run workflow'),
         );
       } finally {
         setIsSubmittingWorkflow(false);
@@ -370,9 +372,12 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
   const activeLabel = strategy.isActive
     ? detail('statusActive')
     : detail('statusInactive');
+  const pausedLabel = isPausedWithoutBrand(strategy)
+    ? detail('pausedWithoutBrand')
+    : activeLabel;
   const statusLabel = isLowCreditPause
     ? detail('pausedLowCredits')
-    : activeLabel;
+    : pausedLabel;
 
   return (
     <Container
@@ -411,6 +416,9 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
           maxVisible={7}
         />
 
+        {pendingReview.isError && (
+          <InlineMessage tone="error">{detail('contentError')}</InlineMessage>
+        )}
         <AgentDetailNeedsYou
           failureCount={strategy.consecutiveFailures}
           failuresDescription={detail('needsYouFailures', {
@@ -426,7 +434,7 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
           reviewLabel={detail('reviewContent')}
           runsHref={href(APP_ROUTES.AUTOMATION.RUNS)}
           title={detail('needsYouTitle')}
-          topUpHref={orgHref(APP_ROUTES.SETTINGS.CREDITS)}
+          topUpHref={settingsHref(APP_ROUTES.SETTINGS.CREDITS)}
           topUpLabel={detail('topUp')}
           viewRunsLabel={detail('viewRuns')}
         />
@@ -436,13 +444,20 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
           key={`report-${collectionScope.organizationId}-${collectionScope.brandId}-${agentId}`}
         />
 
+        <AgentLimitsSection
+          agentId={agentId}
+          hasOwnCadence={cadenceEnabled}
+          onSaved={refresh}
+          strategy={strategy}
+        />
+
         <AgentStrategyPublishToggles
           agentId={agentId}
           strategy={strategy}
           onSaved={refresh}
         />
 
-        <AgentDailyVideoBudgetCard
+        <AgentDailyVideosSection
           agentId={agentId}
           strategy={strategy}
           onSaved={refresh}
@@ -500,8 +515,11 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
               value: `${getLimitPercentUsed(strategy.creditsUsedThisWeek, strategy.weeklyCreditBudget)}%`,
             },
             {
-              label: detail('recentExecutions'),
-              value: executions.length,
+              label: detail('executions'),
+              value:
+                areExecutionsLoading || isExecutionsError
+                  ? detail('unavailable')
+                  : executionTotals.totalDocs,
             },
             {
               label: detail('failures'),
@@ -536,6 +554,7 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
 
         <AgentActivitySection
           agentId={agentId}
+          hasOlderExecutions={executionTotals.totalPages > 1}
           executions={executions}
           isExecutionsError={isExecutionsError}
           isExecutionsLoading={areExecutionsLoading}

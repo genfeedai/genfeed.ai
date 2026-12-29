@@ -1,5 +1,6 @@
+import { stripHtmlTags } from '@genfeedai/contracts/constants';
+
 const CUE_TIMESTAMP_PATTERN = /^(\d{1,2}):(\d{2})(?::(\d{2}))?[.,](\d{1,3})$/;
-const HTML_TAGS_PATTERN = /<[^>]+>/g;
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 const BYTE_ORDER_MARK_PATTERN = /^\uFEFF/;
 const BLANK_LINE_PATTERN = /\r?\n\r?\n/;
@@ -48,10 +49,7 @@ function parseTimestampToMs(value: string): number {
 }
 
 function stripCueMarkup(text: string): string {
-  return text
-    .replace(HTML_TAGS_PATTERN, ' ')
-    .replace(WHITESPACE_RUNS_PATTERN, ' ')
-    .trim();
+  return stripHtmlTags(text, ' ').replace(WHITESPACE_RUNS_PATTERN, ' ').trim();
 }
 
 export function parseWebVtt(source: string): TranscriptCue[] {

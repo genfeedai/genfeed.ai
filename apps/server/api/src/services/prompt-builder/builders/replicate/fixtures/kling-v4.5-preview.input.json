@@ -1,0 +1,54 @@
+{
+  "type": "object",
+  "title": "Input",
+  "required": ["prompt"],
+  "properties": {
+    "prompt": {
+      "type": "string",
+      "title": "Prompt",
+      "x-order": 0,
+      "description": "Text prompt describing the video. Refer to images as @image_1 and @image_2, numbered in the order start_image, end_image. Up to 52,000 English characters or 22,000 non-English characters."
+    },
+    "duration": {
+      "type": "integer",
+      "title": "Duration",
+      "default": 5,
+      "maximum": 45,
+      "minimum": 3,
+      "x-order": 5,
+      "description": "Video duration in seconds."
+    },
+    "end_image": {
+      "type": "string",
+      "title": "End Image",
+      "format": "uri",
+      "x-order": 2,
+      "nullable": true,
+      "description": "Last frame of the video. Requires start_image. Same format requirements as start_image."
+    },
+    "resolution": {
+      "enum": ["480p", "1080p"],
+      "type": "string",
+      "title": "resolution",
+      "description": "Output resolution.",
+      "default": "1080p",
+      "x-order": 3
+    },
+    "start_image": {
+      "type": "string",
+      "title": "Start Image",
+      "format": "uri",
+      "x-order": 1,
+      "nullable": true,
+      "description": "First frame of the video. Supports .jpg/.jpeg/.png, max 30MB, min 300px, aspect ratio between 2:5 and 5:2."
+    },
+    "aspect_ratio": {
+      "enum": ["16:9", "9:16", "1:1", "21:9"],
+      "type": "string",
+      "title": "aspect_ratio",
+      "description": "Aspect ratio of the output video. Ignored when start_image or end_image is set, since the aspect ratio then comes from the input.",
+      "default": "16:9",
+      "x-order": 4
+    }
+  }
+}

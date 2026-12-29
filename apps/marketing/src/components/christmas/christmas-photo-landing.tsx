@@ -86,7 +86,7 @@ export default function ChristmasPhotoLanding({
       <ChristmasGalleryProvider items={galleryItems}>
         <ChristmasPageShell
           isStandalone={isStandalone}
-          logoHref={filmHref}
+          locale={locale}
           primaryAction={
             <OpenChristmasFlowButton
               className="h-11 px-5 text-sm"

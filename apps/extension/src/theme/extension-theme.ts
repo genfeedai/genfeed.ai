@@ -1,14 +1,9 @@
 import {
   DEFAULT_RESOLVED_THEME,
-  DEFAULT_THEME,
   type ResolvedTheme,
   resolveThemePreference,
   type ThemePreference,
 } from '@genfeedai/contracts/constants';
-import {
-  EXTENSION_SETTINGS_STORAGE_KEY,
-  readStoredTheme,
-} from '~theme/theme-storage';
 
 const EXTENSION_THEME_MEDIA_QUERY = '(prefers-color-scheme: dark)';
 
@@ -101,31 +96,4 @@ export function watchExtensionTheme(
   };
 
   return subscribeToMediaQuery(resolvedMediaQuery, handleSystemThemeChange);
-}
-
-export async function hydrateExtensionThemeBeforePaint(
-  targetDocument: Document = document,
-  storage: Pick<chrome.storage.StorageArea, 'get'> = chrome.storage.local,
-): Promise<ResolvedTheme> {
-  const root = targetDocument.documentElement;
-  root.style.visibility = 'hidden';
-
-  try {
-    const result = await storage.get(EXTENSION_SETTINGS_STORAGE_KEY);
-    const preference = readStoredTheme(result[EXTENSION_SETTINGS_STORAGE_KEY]);
-
-    return applyExtensionTheme(
-      preference,
-      systemPrefersDark(readSystemMediaQuery()),
-      targetDocument,
-    );
-  } catch {
-    return applyExtensionTheme(
-      DEFAULT_THEME,
-      systemPrefersDark(readSystemMediaQuery()),
-      targetDocument,
-    );
-  } finally {
-    root.style.visibility = '';
-  }
 }

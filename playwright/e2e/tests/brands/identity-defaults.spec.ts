@@ -1,3 +1,4 @@
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   mockActiveSubscription,
   mockBrandIdentityDefaults,
@@ -22,16 +23,14 @@ test.describe('Brand Identity Defaults', () => {
   }) => {
     const brandsPage = new BrandsPage(authenticatedPage);
 
-    // gotoBrandDetail() targets `/settings/brands/:id`, which has no page
-    // component (only a brands *list* page exists under
-    // `~/settings/brands/`). The brand identity defaults card
-    // (BrandDetailIdentityCard, data-testid="brand-identity-card") actually
-    // renders on the brand-scoped Agent Defaults page. brandPath() uses the
+    // The brand identity defaults card (BrandDetailIdentityCard,
+    // data-testid="brand-identity-card") is on the agent Defaults page.
+    // brandPath() uses the
     // explicit E2E org+brand slugs (test-org/brand-1, matching this fixture's
     // mocked brand) rather than a bare path, since bare-path active-workspace
     // resolution is cached server-side per session and is not deterministic
     // across parallel workers sharing one dev server.
-    const brandAgentDefaultsRoute = brandPath('/settings/agent');
+    const brandAgentDefaultsRoute = brandPath(APP_ROUTES.SETTINGS.AGENT);
     await authenticatedPage.goto(brandAgentDefaultsRoute, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',

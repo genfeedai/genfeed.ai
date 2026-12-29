@@ -114,6 +114,8 @@ export interface AgentChatRequest {
   threadId?: string;
   /** Trusted internal provenance for a user-confirmed cross-thread handoff. */
   transferId?: string;
+  /** Trusted internal: another agent starts this run. */
+  isSubAgent?: boolean;
   model?: string;
   source?: 'agent' | 'proactive';
   systemPromptOverride?: string;
@@ -140,10 +142,19 @@ export interface AgentChatContext {
    * starting a second one (#10029).
    */
   idempotencyUserId?: string;
+  /**
+   * The question this turn's content answered. It is already saved, so the
+   * content must not also answer another question still open in the thread.
+   */
+  answeredInputRequestId?: string;
   generationEntry?: GenerationEntry;
   agentBrief?: AgentRunBriefTargets;
   creditBudget?: number;
+  /** Part of `creditBudget` this run gave its helpers before it was run again. */
+  allocatedCredits?: number;
   autonomyMode?: AgentAutonomyMode;
+  /** Another agent started this run on its task; no person did. */
+  isSubAgent?: boolean;
   requestedSkillSlugs?: string[];
   apiKeyContext?: AgentApiKeyContext;
   /**

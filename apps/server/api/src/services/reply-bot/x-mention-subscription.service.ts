@@ -1,5 +1,6 @@
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
+import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { XActivitySubscriptionService } from '@api/services/reply-bot/x-activity-subscription.service';
 import {
   X_MENTION_DELIVERY_TIMEOUT_MS,
@@ -19,6 +20,7 @@ import { toPrismaCredentialPlatform } from '@genfeedai/contracts';
 import { X_MENTIONS_FEATURE_FLAG } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
+import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { Injectable } from '@nestjs/common';
 
 const SUBSCRIPTIONS_URL = 'https://api.x.com/2/activity/subscriptions';
@@ -36,9 +38,16 @@ type XSubscription = {
 
 type XConnection = { bearerToken: string; webhookUrl: string };
 
+/** The connected X account that receives mentions. */
+type XMentionAccount = {
+  brandId: string | null;
+  credentialId: string;
+  organizationId: string;
+};
+
 /** The X account to receive mentions for, or why there should be none. */
 type XMentionTarget =
-  | { isWanted: true; userId: string }
+  | { account: XMentionAccount; isWanted: true; userId: string }
   | { isWanted: false; reason: 'disabled' | 'disconnected' | 'limit' };
 
 /**
@@ -47,6 +56,11 @@ type XMentionTarget =
  * delivered mention whether or not Genfeed uses it, so "off" always means
  * unsubscribed. X's own list is the source of truth, and only subscriptions
  * with Genfeed's tag on this deployment's webhook are ever changed.
+ *
+ * Mentions are a private X event: X creates the subscription only with the
+ * mentioned account's own OAuth 2.0 token, and refuses the app bearer
+ * (`OauthAccessTokenRequired`). The bearer still manages the webhook and lists
+ * and deletes subscriptions, so "off" never depends on that account's sign-in.
  */
 @Traced()
 @Injectable()
@@ -57,6 +71,7 @@ export class XMentionSubscriptionService {
     private readonly prisma: PrismaService,
     private readonly platformSettings: PlatformSettingsService,
     private readonly xActivity: XActivitySubscriptionService,
+    private readonly twitterService: TwitterService,
     private readonly usage: XMentionUsageService,
     private readonly alerts: XMentionAlertService,
     private readonly logger: LoggerService,
@@ -153,7 +168,7 @@ export class XMentionSubscriptionService {
     if (usage.isAtLimit) return { isWanted: false, reason: 'limit' };
 
     const credential = await this.prisma.credential.findFirst({
-      select: { externalId: true },
+      select: { brandId: true, externalId: true },
       where: scopedWhere(account.organizationId, {
         id: account.credentialId,
         isConnected: true,
@@ -162,7 +177,11 @@ export class XMentionSubscriptionService {
       }),
     });
     return credential?.externalId
-      ? { isWanted: true, userId: credential.externalId }
+      ? {
+          account: { ...account, brandId: credential.brandId },
+          isWanted: true,
+          userId: credential.externalId,
+        }
       : { isWanted: false, reason: 'disconnected' };
   }
 
@@ -186,13 +205,53 @@ export class XMentionSubscriptionService {
     for (const row of ours) {
       if (row !== current) await this.remove(bearerToken, row, timeoutMs);
     }
-    if (wantedUserId === null || current) return;
+    if (!target.isWanted || current) return;
 
+    const userToken = await this.userToken(target.account);
+    if (!userToken) return;
     const webhookId =
       existingWebhookId ??
       (await this.xActivity.registerWebhook(webhookUrl, bearerToken));
     if (!webhookId) throw new Error('X did not register the webhook');
-    await this.create(bearerToken, webhookId, wantedUserId, timeoutMs);
+    await this.create(userToken, webhookId, target.userId, timeoutMs);
+  }
+
+  /**
+   * The mentions account's OAuth 2.0 token, refreshed through the same path
+   * publishing uses, or null when it has none. An expired, revoked or missing
+   * sign-in only skips this run: the next scheduled run tries again, and a
+   * refresh X refuses disconnects the account like it does for publishing.
+   */
+  private async userToken(account: XMentionAccount): Promise<string | null> {
+    const log = { context: this.context, credentialId: account.credentialId };
+    if (!account.brandId) {
+      this.logger.error(
+        'X mentions not subscribed: the mentions account belongs to no brand; reconnect it from a brand',
+        undefined,
+        log,
+      );
+      return null;
+    }
+    try {
+      const { accessToken } = await this.twitterService.getValidCredential(
+        account.organizationId,
+        account.brandId,
+        account.credentialId,
+      );
+      if (accessToken) return EncryptionUtil.decrypt(accessToken);
+      this.logger.error(
+        'X mentions not subscribed: the mentions account has no X access token; reconnect it',
+        undefined,
+        log,
+      );
+    } catch (error: unknown) {
+      this.logger.error(
+        'X mentions not subscribed: the mentions account X sign-in could not be renewed; reconnect it if this repeats',
+        error,
+        log,
+      );
+    }
+    return null;
   }
 
   private async listOurs(
@@ -228,7 +287,7 @@ export class XMentionSubscriptionService {
   }
 
   private async create(
-    bearerToken: string,
+    userToken: string,
     webhookId: string,
     userId: string,
     timeoutMs: number,
@@ -244,7 +303,7 @@ export class XMentionSubscriptionService {
         }),
         method: 'POST',
       },
-      bearerToken,
+      userToken,
       timeoutMs,
     );
     this.logger.log('Subscribed to X mentions', { context: this.context });
@@ -273,13 +332,13 @@ export class XMentionSubscriptionService {
   private async request(
     url: string,
     init: { body?: string; method: 'DELETE' | 'GET' | 'POST' },
-    bearerToken: string,
+    token: string,
     timeoutMs: number,
   ): Promise<unknown> {
     const response = await fetch(url, {
       ...init,
       headers: {
-        Authorization: `Bearer ${bearerToken}`,
+        Authorization: `Bearer ${token}`,
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
       },
       signal: AbortSignal.timeout(timeoutMs),

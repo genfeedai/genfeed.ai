@@ -114,7 +114,7 @@ test.describe('Scheduled', () => {
 
     await row.getByRole('cell').first().click();
     const sidebar = authenticatedPage.getByRole('complementary', {
-      name: 'Side panel',
+      name: 'Side Panel',
     });
     await sidebar.getByRole('button', { name: 'More actions' }).click();
     await expect(
@@ -165,7 +165,7 @@ test.describe('Scheduled', () => {
     await row.getByRole('cell').first().click();
 
     const sidebar = authenticatedPage.getByRole('complementary', {
-      name: 'Side panel',
+      name: 'Side Panel',
     });
     await sidebar.getByRole('button', { name: 'More actions' }).click();
     await expect(
@@ -209,19 +209,6 @@ test.describe('Scheduled', () => {
     await expect(authenticatedPage.getByText('Newsletter draft')).toBeVisible();
     await expect(authenticatedPage.getByText('Clip to Reel')).toBeHidden();
   });
-
-  test('opens the schedules view of Runs from the old address', async ({
-    authenticatedPage,
-  }) => {
-    await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.SCHEDULED));
-
-    await expect(authenticatedPage).toHaveURL(
-      /automation\/runs\?view=schedules$/,
-    );
-    await expect(
-      authenticatedPage.getByRole('table', { exact: true, name: 'Scheduled' }),
-    ).toBeVisible();
-  });
 });
 
 // Outside the authenticated describe so its beforeEach does not share the page
@@ -232,7 +219,7 @@ test.describe('Scheduled (unauthenticated)', () => {
   test('redirects unauthenticated users from the scheduled page', async ({
     unauthenticatedPage,
   }) => {
-    await unauthenticatedPage.goto(APP_ROUTES.AUTOMATION.SCHEDULED);
+    await unauthenticatedPage.goto(schedulesPath);
 
     await unauthenticatedPage.waitForURL(/\/login/, { timeout: 15000 });
     expect(unauthenticatedPage.url()).toMatch(/\/login/);

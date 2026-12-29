@@ -1,3 +1,4 @@
+import { brandAvatarSrc } from '@data/brand-avatar';
 import { ButtonVariant } from '@genfeedai/contracts';
 import {
   creatorAnalyticsPath,
@@ -48,7 +49,7 @@ export default function CreatorHeader({
         alt={`${label} logo`}
         name={label}
         size="3xl"
-        src={brand.logoUrl}
+        src={brandAvatarSrc(brand)}
       />
 
       <div className="min-w-0">
@@ -83,7 +84,7 @@ export default function CreatorHeader({
                 className={ACTION_CLASS}
                 handle={handle}
                 label="Support"
-                logoUrl={brand.logoUrl}
+                logoUrl={brandAvatarSrc(brand)}
               />
             ) : null}
             {hasAnalytics ? (

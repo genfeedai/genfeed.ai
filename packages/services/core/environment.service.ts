@@ -3,7 +3,7 @@ import {
   CLOUD_QUALITY_IMAGE_MODEL_KEY,
   CLOUD_QUALITY_VIDEO_MODEL_KEY,
   DEFAULT_THEME,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
   isThemePreference,
   LOWEST_COST_IMAGE_MODEL_KEY,
   LOWEST_COST_VIDEO_MODEL_KEY,
@@ -122,7 +122,7 @@ export const EnvironmentService = {
   bookingUrl: 'https://calendar.app.google/S2Crg8uCe1dVnWRN6',
 
   get mcpConnectHref(): string {
-    return `${this.apps.app}${getConnectorsLandingPath('agents')}`;
+    return `${this.apps.app}${getSettingsLandingPath('organization/agent-connections')}`;
   },
 
   get cdnUrl(): string {
@@ -199,11 +199,6 @@ export const EnvironmentService = {
 
   // Feature flags
   ENABLE_SUBSCRIPTIONS: true,
-
-  /** Pre-launch mode: hides SaaS pricing tiers and sign-up entry points. Set NEXT_PUBLIC_LAUNCH_MODE=open to disable. */
-  get isPreLaunch(): boolean {
-    return process.env.NEXT_PUBLIC_LAUNCH_MODE !== 'open';
-  },
 
   getApiUrl(): string {
     return this.apiEndpoint;

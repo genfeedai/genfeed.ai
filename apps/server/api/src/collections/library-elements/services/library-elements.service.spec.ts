@@ -108,6 +108,7 @@ describe('LibraryElementsService.update (#7374)', () => {
         createMockLogger(),
         {} as PersonaGrantReadService,
       ),
+      {} as PersonaGrantReadService,
     );
   });
 

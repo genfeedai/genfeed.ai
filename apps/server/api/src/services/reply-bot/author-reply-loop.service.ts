@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
 /**
  * Author-reply conversation loop for brand posts.
@@ -35,9 +36,10 @@ import {
   buildAuthorReplySendWorkflowDefinition,
 } from '@api/services/reply-bot/author-reply-workflow-definition';
 import { BotActionExecutorService } from '@api/services/reply-bot/bot-action-executor.service';
+import { toReplyBotSender } from '@api/services/reply-bot/reply-bot-sender.util';
 import { ReplyGenerationService } from '@api/services/reply-bot/reply-generation.service';
 import {
-  DEFAULT_REPLY_MAX_AGE_HOURS,
+  defaultReplyMaxAgeHours,
   getReplyIntentPersona,
   isReplyIntent,
 } from '@api/services/reply-bot/reply-intent.util';
@@ -65,6 +67,7 @@ import type {
   ReplyIntentSource,
 } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
+import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
@@ -187,12 +190,12 @@ export class AuthorReplyLoopService implements OnModuleInit {
     platform?: 'twitter' | 'youtube';
     userId: string;
   }): Promise<EnsureAuthorResponderResult> {
+    assertPlatformAvailable(params.platform);
     const platform =
       params.platform === 'youtube'
         ? ReplyBotPlatform.YOUTUBE
         : ReplyBotPlatform.TWITTER;
-    const maxAgeHours =
-      platform === ReplyBotPlatform.YOUTUBE ? 48 : DEFAULT_REPLY_MAX_AGE_HOURS;
+    const maxAgeHours = defaultReplyMaxAgeHours(platform);
     const existing = await this.findAuthorResponderConfig(
       params.organizationId,
       params.brandId,
@@ -366,6 +369,7 @@ export class AuthorReplyLoopService implements OnModuleInit {
     /** Default twitter; youtube uses official/poll comment fetch when configured. */
     platform?: 'twitter' | 'youtube';
   }): Promise<AuthorReplyInboxResult> {
+    assertPlatformAvailable(params.platform);
     return collectAuthorReplyInbox(params, {
       constructorName: this.constructorName,
       loadCredential: this.loadPlatformCredential.bind(this),
@@ -386,6 +390,7 @@ export class AuthorReplyLoopService implements OnModuleInit {
     platform?: ReplyBotPlatform | 'twitter' | 'youtube';
     userId: string;
   }): Promise<AuthorReplyDraftResult> {
+    assertPlatformAvailable(params.platform);
     const definition = buildAuthorReplyDraftWorkflowDefinition();
     const { result } =
       await this.systemWorkflowRunner.runWorkflow<AuthorReplyDraftResult>({
@@ -414,6 +419,7 @@ export class AuthorReplyLoopService implements OnModuleInit {
     replyText?: string;
     userId: string;
   }): Promise<AuthorReplySendResult> {
+    assertPlatformAvailable(params.platform);
     const definition = buildAuthorReplySendWorkflowDefinition();
     const { result } =
       await this.systemWorkflowRunner.runWorkflow<AuthorReplySendResult>({
@@ -646,9 +652,11 @@ export class AuthorReplyLoopService implements OnModuleInit {
         authorUsername: state.request.commentAuthor,
         createdAt: new Date(),
         id: state.request.commentId,
+        rootContentId: state.request.parentPostId,
         text: state.request.commentText,
       },
       replyText,
+      toReplyBotSender(state.request),
     );
     const error = result.error;
     const replyContentId = result.contentId;
@@ -710,23 +718,17 @@ export class AuthorReplyLoopService implements OnModuleInit {
   private readWorkflowRequest(
     input: Record<string, unknown>,
   ): AuthorReplyWorkflowRequest {
-    const request = this.readRecord(input.request);
+    const request = readRecord(input.request);
     return request as AuthorReplyWorkflowRequest;
   }
 
   private readWorkflowState(
     input: Record<string, unknown>,
   ): AuthorReplyWorkflowState {
-    const state = this.readRecord(input.state);
+    const state = readRecord(input.state);
     return (
       Object.keys(state).length > 0 ? state : input
     ) as AuthorReplyWorkflowState;
-  }
-
-  private readRecord(value: unknown): Record<string, unknown> {
-    return value && typeof value === 'object' && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : {};
   }
 
   private requiredString(value: unknown, field: string): string {
@@ -796,7 +798,8 @@ export class AuthorReplyLoopService implements OnModuleInit {
   }
 
   /**
-   * Owner user id for billing/auto-send (from comment_responder config).
+   * Owner user id for billing/auto-send, from the active comment_responder
+   * config. A bot that is switched off has no owner to send for.
    */
   async findResponderOwnerUserId(
     organizationId: string,
@@ -808,7 +811,7 @@ export class AuthorReplyLoopService implements OnModuleInit {
       brandId,
       platform,
     );
-    if (!config) {
+    if (!config?.isActive) {
       return undefined;
     }
     // Scalar FK only — the Document `user` alias is undefined at runtime.
@@ -829,16 +832,14 @@ export class AuthorReplyLoopService implements OnModuleInit {
       type: ReplyBotType.COMMENT_RESPONDER,
     });
     const platformKey = String(platform).toLowerCase();
-    return (
-      configs.find((config) => {
-        const fromRoot = String(config.platform ?? '').toLowerCase();
-        const fromConfig = String(
-          (config.config as Record<string, unknown> | undefined)?.platform ??
-            '',
-        ).toLowerCase();
-        return fromRoot === platformKey || fromConfig === platformKey;
-      }) ?? null
-    );
+    const matches = configs.filter((config) => {
+      const fromRoot = String(config.platform ?? '').toLowerCase();
+      const fromConfig = String(
+        (config.config as Record<string, unknown> | undefined)?.platform ?? '',
+      ).toLowerCase();
+      return fromRoot === platformKey || fromConfig === platformKey;
+    });
+    return matches.find((config) => config.isActive) ?? matches[0] ?? null;
   }
 
   private readCredentialId(config: ReplyBotConfigDocument): string | undefined {

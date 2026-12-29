@@ -116,6 +116,14 @@ describe('readApprovedVideoResolution', () => {
     ).toBe('720p');
   });
 
+  it('keeps the approved resolution for a registry-only Replicate model', () => {
+    expect(
+      readApprovedVideoResolution(
+        approve('kwaivgi/kling-v4.5-preview', '480p'),
+      ),
+    ).toBe('480p');
+  });
+
   it('names none for a model with one fixed resolution, or with no approval', () => {
     expect(
       readApprovedVideoResolution(

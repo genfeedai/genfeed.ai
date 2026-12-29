@@ -52,6 +52,25 @@ export class AgentSignupPaymentService {
   ) {}
 
   async getPayment(user: AuthenticatedUser): Promise<AgentSignupPayment> {
+    try {
+      return await this.preparePayment(user);
+    } catch (error) {
+      // Whatever Stripe refused (our own expired key, an outage), the agent
+      // can only wait: Stripe's status and message stay in the logs.
+      const { default: Stripe } = await import('stripe');
+      if (error instanceof Stripe.errors.StripeError) {
+        throw new ServiceUnavailableException(
+          'Payments are not available right now. Try again later.',
+          { cause: error },
+        );
+      }
+      throw error;
+    }
+  }
+
+  private async preparePayment(
+    user: AuthenticatedUser,
+  ): Promise<AgentSignupPayment> {
     const signup = await this.findSignup(user);
     if (signup.paidAt) {
       return this.describePaid(signup.checkoutSessionId);
@@ -140,8 +159,8 @@ export class AgentSignupPaymentService {
       });
     }
 
-    const stripeCustomerId =
-      await this.checkoutCustomerService.resolveStripeCustomerId({
+    const { canManageBilling, stripeCustomerId } =
+      await this.checkoutCustomerService.resolveCustomer({
         organizationId: user.organizationId,
         userId: user.id,
       });
@@ -151,7 +170,7 @@ export class AgentSignupPaymentService {
       appUrl,
       undefined,
       agentSignupRedirectUrls(appUrl),
-      { organizationId: user.organizationId },
+      { canManageBilling, organizationId: user.organizationId },
       AGENT_SIGNUP_OFFER,
       new Date(
         Math.min(signupExpiresAt.getTime(), Date.now() + MAX_CHECKOUT_MS),

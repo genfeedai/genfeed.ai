@@ -1,95 +1,52 @@
 'use client';
 
-import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { ButtonSize, ButtonVariant, MemberRole } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { AdsPlatform } from '@genfeedai/contracts/interfaces';
-import { toConnectedAccount } from '@genfeedai/helpers/publisher/connected-account.helper';
-import type { AdsAccountScope } from '@services/ads/ads-gateway.types';
+import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import SearchField from '@ui/content/search-field/SearchField';
-import { accountFilterOption } from '@ui/display/connected-account/account-filter-option';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Alert, AlertActions, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
-import { EmptyState } from '@ui/primitives/empty-state';
-import { InlineMessage } from '@ui/primitives/inline-message';
-import { Megaphone } from 'lucide-react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Megaphone, Plus } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useAdminSearchParam } from '@/components/content/admin-filters/useAdminSearchParam';
+import AdsAccountGate from '@/features/ads/AdsAccountGate';
 import AdsBreadcrumb from '@/features/ads/AdsBreadcrumb';
 import AdsConnectionNotice from '@/features/ads/AdsConnectionNotice';
 import AdsEntityTable from '@/features/ads/AdsEntityTable';
 import AdsResultTotals from '@/features/ads/AdsResultTotals';
 import {
-  ADS_DATE_RANGES,
   ADS_STATUS_FILTERS,
-  buildAdsManagerQuery,
   canEditAdsLogin,
   canEditLevel,
-  DEFAULT_ADS_DATE_RANGE,
   filterEntityRows,
+  getAdsDatePreset,
   getAdsLevel,
-  getAdsLogins,
-  getCredentialAdsPlatform,
-  pickAdAccount,
-  pickAdsLogin,
 } from '@/features/ads/ads-manager.helpers';
-import type { AdsManagerLocation } from '@/features/ads/props/ads-manager.props';
-import {
-  useAdAccounts,
-  useAdsManagerData,
-} from '@/features/ads/use-ads-manager-data';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
+import { useAdsAccount } from '@/features/ads/use-ads-account';
+import { useAdsAccountFacets } from '@/features/ads/use-ads-account-facets';
+import { useAdsLocation } from '@/features/ads/use-ads-location';
+import { useAdsManagerData } from '@/features/ads/use-ads-manager-data';
 import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 
 /** The campaigns, ad sets and ads a brand already runs, with their results. */
 export default function AdsCampaignsPage() {
   const translate = useTranslations('pages.adsManager');
-  const {
-    credentials,
-    credentialsError,
-    credentialsLoading,
-    isBrandScopeResolved,
-    isReady,
-    refreshBrands,
-  } = useBrand();
-  const pathname = usePathname() ?? '';
-  const router = useRouter();
-  const currentQuery = useSearchParams()?.toString() ?? '';
-  const location: AdsManagerLocation = Object.fromEntries(
-    new URLSearchParams(currentQuery),
-  );
+  const { href } = useOrgUrl();
+  const { choose, clear, hrefWith, location } = useAdsLocation();
   const { search, setSearch } = useAdminSearchParam();
-  const connectorsHref = useConnectorsModalHref();
-
-  const datePreset =
-    ADS_DATE_RANGES.find((range) => range === location.range) ??
-    DEFAULT_ADS_DATE_RANGE;
+  const datePreset = getAdsDatePreset(location.range);
   const status =
     ADS_STATUS_FILTERS.find((filter) => filter === location.status) ?? 'all';
   const level = getAdsLevel(location);
 
-  const areLoginsReady = isReady && isBrandScopeResolved && !credentialsLoading;
-  const logins = getAdsLogins(credentials);
-  const login = areLoginsReady
-    ? pickAdsLogin(logins, location.credential)
-    : undefined;
-  const platform = login ? getCredentialAdsPlatform(login) : undefined;
-  const accounts = useAdAccounts(login, platform);
-  const account = pickAdAccount(accounts.data ?? [], location.account);
-  const scope: AdsAccountScope | undefined =
-    login && platform && account
-      ? {
-          adAccountId: account.id,
-          credentialId: login.id,
-          ...(account.loginCustomerId
-            ? { loginCustomerId: account.loginCustomerId }
-            : {}),
-          platform,
-        }
-      : undefined;
+  const selection = useAdsAccount(location);
+  const { account, accounts, login, platform, scope } = selection;
   // The API refuses changes from anyone else, so they are not offered.
   const role = useUserRole();
   const canManage = role === MemberRole.OWNER || role === MemberRole.ADMIN;
@@ -112,24 +69,7 @@ export default function AdsCampaignsPage() {
   });
   const visibleRows = filterEntityRows(rows, { search, status });
 
-  function hrefWith(key: keyof AdsManagerLocation, value?: string): string {
-    const query = buildAdsManagerQuery(currentQuery, key, value);
-    return query ? `${pathname}?${query}` : pathname;
-  }
-
-  function choose(key: keyof AdsManagerLocation, value?: string): void {
-    router.replace(hrefWith(key, value), { scroll: false });
-  }
-
-  function clearFilters(): void {
-    const params = new URLSearchParams(currentQuery);
-    params.delete('range');
-    params.delete('status');
-    const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, {
-      scroll: false,
-    });
-  }
+  const accountFacets = useAdsAccountFacets(selection, datePreset, choose);
 
   function refresh(): void {
     void accounts.refetch();
@@ -140,65 +80,7 @@ export default function AdsCampaignsPage() {
   }
 
   function renderBody() {
-    if (credentialsError)
-      return (
-        <EmptyState
-          action={{
-            label: translate('errors.retry'),
-            onClick: () => void refreshBrands(),
-          }}
-          icon={Megaphone}
-          surface="card"
-          title={translate('errors.credentials')}
-        />
-      );
-    if (!areLoginsReady)
-      return <InlineMessage tone="muted">{translate('loading')}</InlineMessage>;
-    if (!login || !platform)
-      return (
-        <EmptyState
-          action={{
-            label: translate('connect.action'),
-            onClick: () => router.push(connectorsHref('socials')),
-          }}
-          description={translate('connect.description')}
-          icon={Megaphone}
-          surface="card"
-          title={translate('connect.title')}
-        />
-      );
-    const platformName = translate(`platforms.${platform}`);
-    if (platform === AdsPlatform.META && login.adsCapability === 'reconnect')
-      return <AdsConnectionNotice credential={login} kind="permission" />;
-    if (accounts.isLoading)
-      return <InlineMessage tone="muted">{translate('loading')}</InlineMessage>;
-    if (accounts.isError)
-      return (
-        <EmptyState
-          action={{
-            label: translate('errors.retry'),
-            onClick: () => void accounts.refetch(),
-          }}
-          description={translate('errors.accountsHelp', {
-            platform: platformName,
-          })}
-          icon={Megaphone}
-          surface="card"
-          title={translate('errors.accounts')}
-        />
-      );
-    if (!account)
-      return (
-        <EmptyState
-          description={translate('noAccounts.description', {
-            platform: platformName,
-          })}
-          icon={Megaphone}
-          surface="card"
-          title={translate('noAccounts.title', { platform: platformName })}
-        />
-      );
-
+    if (!account) return null;
     const campaignLabel = campaignName ?? translate('levels.adset');
     return (
       <>
@@ -274,58 +156,7 @@ export default function AdsCampaignsPage() {
           >
             <FilterMenu
               facets={[
-                ...(login && logins.length > 1
-                  ? [
-                      {
-                        isCounted: false,
-                        key: 'credential',
-                        label: translate('filters.login'),
-                        onChange: (value: string) =>
-                          choose('credential', value),
-                        options: logins.map((item) =>
-                          accountFilterOption(
-                            toConnectedAccount(item),
-                            item.id,
-                          ),
-                        ),
-                        selection: 'single' as const,
-                        value: login.id,
-                      },
-                    ]
-                  : []),
-                ...(account
-                  ? [
-                      {
-                        isCounted: false,
-                        key: 'account',
-                        label: translate('filters.account'),
-                        onChange: (value: string) => choose('account', value),
-                        options: (accounts.data ?? []).map((item) => ({
-                          isLiteral: true,
-                          label: item.name || item.id,
-                          value: item.id,
-                        })),
-                        selection: 'single' as const,
-                        value: account.id,
-                      },
-                    ]
-                  : []),
-                {
-                  defaultValue: DEFAULT_ADS_DATE_RANGE,
-                  key: 'range',
-                  label: translate('filters.range'),
-                  onChange: (value) =>
-                    choose(
-                      'range',
-                      value === DEFAULT_ADS_DATE_RANGE ? undefined : value,
-                    ),
-                  options: ADS_DATE_RANGES.map((range) => ({
-                    label: translate(`ranges.${range}`),
-                    value: range,
-                  })),
-                  selection: 'single',
-                  value: datePreset,
-                },
+                ...accountFacets,
                 {
                   defaultValue: 'all',
                   key: 'status',
@@ -341,7 +172,7 @@ export default function AdsCampaignsPage() {
                 },
               ]}
               isAttached
-              onClear={clearFilters}
+              onClear={() => clear(['range', 'status'])}
             />
           </SearchField>
         )
@@ -354,6 +185,31 @@ export default function AdsCampaignsPage() {
               accounts.isFetching || list.isFetching || results.isFetching
             }
             onClick={refresh}
+          />
+        )
+      }
+      right={
+        writeScope?.platform === AdsPlatform.META && (
+          <SubbarControls
+            primaryAction={
+              <Button
+                asChild
+                size={ButtonSize.SM}
+                variant={ButtonVariant.DEFAULT}
+              >
+                <Link
+                  href={href(
+                    `${APP_ROUTES.ADS.CREATE}?${new URLSearchParams({
+                      account: writeScope.adAccountId,
+                      credential: writeScope.credentialId,
+                    })}`,
+                  )}
+                >
+                  <Plus aria-hidden="true" className="size-4" />
+                  {translate('create.action')}
+                </Link>
+              </Button>
+            }
           />
         )
       }
@@ -372,7 +228,7 @@ export default function AdsCampaignsPage() {
             }
           />
         ) : null}
-        {renderBody()}
+        <AdsAccountGate selection={selection}>{renderBody()}</AdsAccountGate>
       </div>
     </Container>
   );

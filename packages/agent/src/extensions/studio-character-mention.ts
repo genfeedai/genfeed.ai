@@ -1,4 +1,4 @@
-import { buildMentionSuggestion } from '@genfeedai/agent/components/agent-chat-input.mentions';
+import { buildMentionSuggestion } from '@genfeedai/agent/components/agent-chat-input.mention-suggestion';
 import { CharacterMentionList } from '@genfeedai/agent/components/CharacterMentionList';
 import { CharacterMention } from '@genfeedai/agent/extensions/character-mention.extension';
 import type { CharacterMentionItem } from '@genfeedai/agent/types/mention.types';

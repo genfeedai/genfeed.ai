@@ -13,9 +13,9 @@ import { SHELL_ICON_CLASS } from '@ui-constants/shell-chrome.constant';
 import {
   Frame,
   LayoutGrid,
+  Plus,
   Rows3,
   Settings2,
-  Sparkles,
   Upload,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -132,7 +132,7 @@ export function LibraryBrowserOverflowMenu({
       ? [
           {
             href: reviewUnsortedHref,
-            icon: <Sparkles className="size-4" />,
+            icon: <Plus className="size-4" />,
             id: 'review-unsorted',
             label: translate('startUnsortedReview'),
           },

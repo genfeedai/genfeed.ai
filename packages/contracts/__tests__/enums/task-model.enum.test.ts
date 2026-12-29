@@ -7,12 +7,13 @@ import {
 
 describe('task-model.enum', () => {
   describe('ImageTaskModel', () => {
-    it('should have 6 members', () => {
-      expect(Object.values(ImageTaskModel)).toHaveLength(6);
+    it('should have 7 members', () => {
+      expect(Object.values(ImageTaskModel)).toHaveLength(7);
     });
 
     it('should have correct values', () => {
-      expect(ImageTaskModel.IMAGEN4).toBe('imagen4');
+      expect(ImageTaskModel.FLUX_2_KLEIN).toBe('flux-2-klein-4b');
+      expect(ImageTaskModel.NANO_BANANA_2_1).toBe('nano-banana-2.1');
       expect(ImageTaskModel.LEONARDO).toBe('leonardo');
       expect(ImageTaskModel.SDXL).toBe('sdxl');
       expect(ImageTaskModel.REPLICATE).toBe('replicate');

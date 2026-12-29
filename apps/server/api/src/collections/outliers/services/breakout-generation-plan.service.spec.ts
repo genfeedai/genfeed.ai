@@ -1,3 +1,4 @@
+import { AccountPublishingContextService } from '@api/collections/credentials/services/account-publishing-context.service';
 import { reserveBreakoutLiveCapacityPlan } from '@api/collections/outliers/services/breakout-capacity-plan.util';
 import {
   type BreakoutGenerationPlanRequest,
@@ -141,6 +142,19 @@ function fixture() {
     visualQuality,
     service,
   };
+}
+/** The real account rules, over a brand lookup only. */
+function useRealAccountRules(accounts: {
+  resolveDraft: ReturnType<typeof vi.fn>;
+}) {
+  const real = Reflect.construct(AccountPublishingContextService, [
+    {},
+    {},
+    {},
+    { brand: { findFirst: vi.fn(async () => ({ id: 'brand-a' })) } },
+    { debug: vi.fn() },
+  ]) as AccountPublishingContextService;
+  accounts.resolveDraft.mockImplementation(real.resolveDraft.bind(real));
 }
 beforeEach(() => {
   vi.clearAllMocks();
@@ -485,7 +499,7 @@ describe('actual pricing and native-admitted breakout planning', () => {
     });
 
     it.each([
-      ['image', Platform.YOUTUBE, 'format_unsupported_for_platform'],
+      ['carousel', Platform.FACEBOOK, 'format_unsupported_for_platform'],
       ['image', Platform.TIKTOK, 'format_unsupported_for_platform'],
       ['short', Platform.LINKEDIN, 'format_unsupported_for_platform'],
       ['video', Platform.PINTEREST, 'platform_publishing_unavailable'],
@@ -527,4 +541,24 @@ describe('actual pricing and native-admitted breakout planning', () => {
       expect(reserved()?.supportedFormats).toEqual(['text', 'thread']);
     });
   });
+});
+
+describe('X length of a planned breakout', () => {
+  it.each([
+    { format: 'thread' as const, segmentCharacterLimit: 280 },
+    { format: 'text' as const, segmentCharacterLimit: 16_000 },
+  ])(
+    'bounds a $format original at $segmentCharacterLimit characters per segment',
+    async ({ format, segmentCharacterLimit }) => {
+      const h = fixture();
+      useRealAccountRules(h.accounts);
+      vi.mocked(loadBreakoutPublication).mockResolvedValueOnce({
+        ...source,
+        format,
+      });
+      expect(await h.service.prepare(h.request)).toMatchObject({
+        segmentCharacterLimit,
+      });
+    },
+  );
 });

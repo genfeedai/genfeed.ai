@@ -8,6 +8,10 @@ import {
   shouldPollReplicatePrediction,
 } from '@api/collections/images/services/providers/replicate-image-generation.helpers';
 import { waitForReplicatePrediction } from '@api/collections/images/services/providers/replicate-prediction-waiter.util';
+import {
+  isReplicateQuotaError,
+  ReplicateSubmissionRefusedError,
+} from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import {
   canReceiveProviderWebhooks,
@@ -69,25 +73,28 @@ export class ReplicateImageGenerationProviderAdapter
       completionKind: 'poll-multiple',
       failureLabel: 'ReplicateService generateImage',
       generate: async () => {
-        const generationId =
-          request.isRoutedOffer || request.isCompletionAwaitedByCaller
-            ? await this.replicateService.generateTextToImage(
-                resolveFlux3ReplicateEndpoint(
-                  request.modelEndpoint ?? request.model,
-                ),
-                input,
-                request.apiKeyOverride,
-                request.onProviderSubmissionStarted,
-                false,
-              )
-            : await this.replicateService.generateTextToImage(
-                resolveFlux3ReplicateEndpoint(
-                  request.modelEndpoint ?? request.model,
-                ),
-                input,
-                request.apiKeyOverride,
-                request.onProviderSubmissionStarted,
-              );
+        const generationId = await this.replicateService
+          .generateTextToImage(
+            resolveFlux3ReplicateEndpoint(
+              request.modelEndpoint ?? request.model,
+            ),
+            input,
+            request.apiKeyOverride,
+            request.onProviderSubmissionStarted,
+            ...(request.isRoutedOffer || request.isCompletionAwaitedByCaller
+              ? ([false] as const)
+              : []),
+          )
+          .catch((error: unknown) => {
+            if (
+              request.isRoutedOffer &&
+              isReplicateQuotaError(error) &&
+              (error.statusCode === 402 || error.statusCode === 429)
+            ) {
+              throw new ReplicateSubmissionRefusedError(error);
+            }
+            throw error;
+          });
         if (!generationId) {
           throw new Error('No generation ID returned from Replicate');
         }

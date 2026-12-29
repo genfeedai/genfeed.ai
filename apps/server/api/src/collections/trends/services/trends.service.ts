@@ -1,3 +1,4 @@
+import { withoutHiddenYoutube } from '@api/action-origin/youtube-app-only.policy';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { TrendIdea } from '@api/collections/trends/dto/trend-ideas.dto';
@@ -45,6 +46,7 @@ import {
   countNicheTermMatches,
   isWithinTimeframe,
   rankBrandVideos,
+  trendMatchesNiche,
 } from '@api/collections/trends/utils/brand-niche.util';
 import {
   observedHashtags,
@@ -312,9 +314,10 @@ export class TrendsService {
     connectedPlatforms: string[];
     lockedPlatforms: string[];
   }> {
-    const connectedPlatforms = organizationId
-      ? await this.getConnectedPlatforms(organizationId)
-      : [];
+    const connectedPlatforms = withoutHiddenYoutube(
+      organizationId ? await this.getConnectedPlatforms(organizationId) : [],
+      (connected) => connected,
+    );
     const allPlatforms = [
       'tiktok',
       'instagram',
@@ -324,7 +327,7 @@ export class TrendsService {
       'reddit',
       'pinterest',
     ];
-    const lockedPlatforms = allPlatforms.filter(
+    const lockedPlatforms = withoutHiddenYoutube(allPlatforms, (p) => p).filter(
       (p) => !connectedPlatforms.includes(p),
     );
 
@@ -362,30 +365,10 @@ export class TrendsService {
         this.trendPreferencesService.getPreferences(organizationId, brandId),
       ]);
       if (!brand) throw new NotFoundException('Brand');
-      const context = [
-        brand.description,
-        brand.text,
-        ...(preferences?.keywords ?? []),
-        ...(preferences?.categories ?? []),
-        ...(preferences?.hashtags ?? []),
-      ]
-        .filter(Boolean)
-        .join(' ');
-      trends = this.trendFilteringService.filterTrendsByBrandDescription(
-        trends,
-        context,
-        true,
-      );
       const matchTerms = buildBrandNicheMatchTerms(
         brandNicheInputFrom(brand, preferences),
       );
-      trends = trends.filter(
-        (trend) =>
-          countNicheTermMatches(
-            { title: trend.topic, hashtags: trend.metadata?.hashtags },
-            matchTerms,
-          ) > 0,
-      );
+      trends = trends.filter((trend) => trendMatchesNiche(trend, matchTerms));
       const platforms = preferences?.platforms ?? [];
       if (platforms.length) {
         trends = trends.filter((trend) => platforms.includes(trend.platform));

@@ -26,6 +26,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import { getRuntimeAgentChatMarginMultiplier } from '@genfeedai/pricing';
 import { LoggerService } from '@libs/logger/logger.service';
+import { BrandGuardedMap } from '@libs/prisma/brand-limit.context';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
@@ -169,7 +170,7 @@ export class AgentChatModelRegistryService
   private byKey = new Map<string, AgentChatRegistryRow>();
   private loadedAt = 0;
   private loadPromise: Promise<void> | null = null;
-  private readonly orgCache = new Map<
+  private readonly orgCache = new BrandGuardedMap<
     string,
     { loadedAt: number; rows: ReadonlyMap<string, AgentChatRegistryRow> }
   >();

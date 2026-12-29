@@ -3,11 +3,9 @@ import {
   CREDIT_USAGE_BRAND_SQL,
   CREDIT_USAGE_FILTER_SQL,
 } from '@api/collections/credits/services/credit-usage.util';
-import { readWorkflowAccountings } from '@api/collections/workflow-executions/services/workflow-accounting';
+import { readWorkflowRuns } from '@api/endpoints/cost-reporting/cost-report-workflow-runs.query';
 import { resolveCostReportRange } from '@api/endpoints/cost-reporting/cost-reporting-query.util';
-import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { WorkflowCostReportExecution } from '@genfeedai/contracts/interfaces';
 import type {
   CostReportEntryType,
   ICostReportBrandTotals,
@@ -18,13 +16,18 @@ import type {
   ICostReportQuery,
   ICostReportSummary,
   ICostReportTotals,
+  ICostReportWorkflowRun,
+  ICostReportWorkflowRuns,
 } from '@genfeedai/contracts/interfaces/billing';
 import { Prisma } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
 const DEFAULT_ENTRY_LIMIT = 50;
 const EXPORT_ENTRY_LIMIT = 10_000;
+export const EXPORT_WORKFLOW_RUN_LIMIT = 5_000;
 
 type NumericSqlValue = bigint | number | string | null;
 
@@ -68,35 +71,43 @@ interface CostEntryRow {
 export class CostReportingService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getWorkflowExecutions(
+  async getWorkflowRuns(
     organizationId: string,
-    query: ICostReportQuery,
-  ): Promise<WorkflowCostReportExecution[]> {
+    userId: string,
+    query: ICostReportEntriesQuery,
+  ): Promise<ICostReportWorkflowRuns> {
+    const { limit, skip } = this.resolvePage(query);
     await this.validateBrandScope(organizationId, query.brandId);
-    const range = resolveCostReportRange(query);
-    const rows = await this.prisma.workflowExecution.findMany({
-      where: scopedWhere(organizationId, {
-        createdAt: { gte: range.from, lte: range.to },
-        ...(query.brandId
-          ? {
-              costEstimate: { path: ['brandId'], equals: query.brandId },
-            }
-          : {}),
-      }),
-      select: { id: true, workflowId: true, createdAt: true },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-    });
-    const accounting = await readWorkflowAccountings(
+    const { docs, total } = await readWorkflowRuns(
       this.prisma,
-      organizationId,
-      rows.map((row) => row.id),
+      {
+        brandId: query.brandId,
+        organizationId,
+        range: resolveCostReportRange(query),
+        userId,
+      },
+      { limit, skip },
     );
-    return rows.map((row) => ({
-      ...row,
-      createdAt: row.createdAt.toISOString(),
-      accounting: accounting.get(row.id) ?? null,
-    }));
+    return { docs, limit, skip, total };
+  }
+
+  async getExportWorkflowRuns(
+    organizationId: string,
+    userId: string,
+    query: ICostReportQuery,
+  ): Promise<ICostReportWorkflowRun[]> {
+    await this.validateBrandScope(organizationId, query.brandId);
+    const { docs } = await readWorkflowRuns(
+      this.prisma,
+      {
+        brandId: query.brandId,
+        organizationId,
+        range: resolveCostReportRange(query),
+        userId,
+      },
+      { limit: EXPORT_WORKFLOW_RUN_LIMIT, skip: 0 },
+    );
+    return docs;
   }
 
   async getSummary(
@@ -112,8 +123,11 @@ export class CostReportingService {
       to: range.to,
     });
 
-    const [brandRows, dailyRows] = await Promise.all([
-      this.prisma.$queryRaw<CostBrandSummaryRow[]>(Prisma.sql`
+    const [brandRows, dailyRows] = await runHandledRawSql(
+      'brand-filtered',
+      () =>
+        Promise.all([
+          this.prisma.$queryRaw<CostBrandSummaryRow[]>(Prisma.sql`
         WITH "costEvents" AS (${events})
         SELECT
           b."id" AS "brandId",
@@ -131,7 +145,7 @@ export class CostReportingService {
         GROUP BY b."id", b."label"
         ORDER BY "providerCostMicros" DESC, "creditsUsed" DESC, "brandLabel" ASC
       `),
-      this.prisma.$queryRaw<CostDailySummaryRow[]>(Prisma.sql`
+          this.prisma.$queryRaw<CostDailySummaryRow[]>(Prisma.sql`
         WITH "costEvents" AS (${events})
         SELECT
           TO_CHAR(e."createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS "date",
@@ -143,7 +157,8 @@ export class CostReportingService {
         GROUP BY "date"
         ORDER BY "date" ASC
       `),
-    ]);
+        ]),
+    );
 
     const byBrand = brandRows.map((row) => this.mapBrandSummary(row));
     const total = byBrand.reduce<ICostReportTotals>(
@@ -174,11 +189,7 @@ export class CostReportingService {
     organizationId: string,
     query: ICostReportEntriesQuery,
   ): Promise<ICostReportEntries> {
-    const limit = Math.min(
-      Math.max(query.limit ?? DEFAULT_ENTRY_LIMIT, 1),
-      DEFAULT_ENTRY_LIMIT * 4,
-    );
-    const skip = Math.max(query.skip ?? 0, 0);
+    const { limit, skip } = this.resolvePage(query);
     const rows = await this.queryEntries(organizationId, query, limit, skip);
 
     return {
@@ -202,6 +213,19 @@ export class CostReportingService {
     return rows.map((row) => this.mapEntry(row));
   }
 
+  private resolvePage(query: ICostReportEntriesQuery): {
+    limit: number;
+    skip: number;
+  } {
+    return {
+      limit: Math.min(
+        Math.max(query.limit ?? DEFAULT_ENTRY_LIMIT, 1),
+        DEFAULT_ENTRY_LIMIT * 4,
+      ),
+      skip: Math.max(query.skip ?? 0, 0),
+    };
+  }
+
   private async queryEntries(
     organizationId: string,
     query: ICostReportQuery,
@@ -217,7 +241,8 @@ export class CostReportingService {
       to: range.to,
     });
 
-    return this.prisma.$queryRaw<CostEntryRow[]>(Prisma.sql`
+    return runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<CostEntryRow[]>(Prisma.sql`
       WITH "costEvents" AS (${events})
       SELECT
         e."id" AS "id",
@@ -240,7 +265,8 @@ export class CostReportingService {
       ORDER BY e."createdAt" DESC, e."id" DESC
       LIMIT ${limit}
       OFFSET ${skip}
-    `);
+    `),
+    );
   }
 
   private normalizedEventsSql(options: {
@@ -249,13 +275,14 @@ export class CostReportingService {
     organizationId: string;
     to: Date;
   }): Prisma.Sql {
+    // The ledger is exempt from the automatic brand limit, so it is held here.
     const ledgerBrandFilter = options.brandId
       ? Prisma.sql`AND "brandId" = ${options.brandId}`
-      : Prisma.empty;
+      : brandLimitSql('"brandId"');
     // Rows written before the brandId column carry the brand in metadata only.
     const creditBrandFilter = options.brandId
       ? Prisma.sql`AND ${CREDIT_USAGE_BRAND_SQL} = ${options.brandId}`
-      : Prisma.empty;
+      : brandLimitSql(CREDIT_USAGE_BRAND_SQL.sql);
 
     return Prisma.sql`
       SELECT

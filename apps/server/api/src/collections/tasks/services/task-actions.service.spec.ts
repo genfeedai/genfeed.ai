@@ -104,6 +104,23 @@ describe('TaskActionsService', () => {
     vi.clearAllMocks();
   });
 
+  it('addresses task events to the people who see the brand of the task', async () => {
+    const audiences: unknown[] = [];
+    notificationsPublisher.emit.mockImplementation(
+      async (_path: string, _payload: unknown, audience: unknown) => {
+        audiences.push(audience);
+      },
+    );
+
+    currentTask = { ...baseTask, eventStream: [], userId: 'requester-1' };
+    await service.approve(taskId, organizationId, reviewerUserId);
+
+    expect(audiences).toEqual([
+      { brandId: 'brand-1', organizationId, startedBy: 'requester-1' },
+      { brandId: 'brand-1', organizationId, startedBy: 'requester-1' },
+    ]);
+  });
+
   it('captures approval feedback memory with the reviewer user id', async () => {
     await service.approve(taskId, organizationId, reviewerUserId);
 

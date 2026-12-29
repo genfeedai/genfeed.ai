@@ -3,6 +3,10 @@ import {
   harnessProfileBrandFilter,
   pickActiveHarnessProfile,
 } from '@api/collections/harness-profiles/services/harness-profiles.service';
+import {
+  readPlatformRules,
+  selectPlatformRules,
+} from '@api/collections/harness-profiles/utils/harness-profile-readers.util';
 import { BrandPolicyJudgeService } from '@api/services/brand-publish-policy/brand-policy-judge.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createConcurrencyLimit } from '@api/shared/utils/create-concurrency-limit.util';
@@ -26,11 +30,13 @@ import type {
   IBrandPolicyViolation,
   IBrandPublishPolicy,
 } from '@genfeedai/contracts/interfaces';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import {
   BrandOsRevisionStatus,
   IngredientCategory,
   type Prisma,
 } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import {
   Injectable,
@@ -175,7 +181,8 @@ export function resolveBrandPolicyDraftFormat(
  * The prompt-only rules that shaped the draft are folded in, so the same rules
  * are checked after generation: brand and harness banned phrases join the
  * Policy's literal list, and harness guardrails and the approved voice's
- * "avoid sounding like" go to the judge. Deterministic rules run first; the
+ * "avoid sounding like" go to the judge. Rules limited to some platforms count
+ * only for a draft on one of them. Deterministic rules run first; the
  * judge runs only when they all pass and the caller says it can matter.
  */
 @Traced()
@@ -200,6 +207,7 @@ export class BrandPublishPolicyService {
       db,
       facts.organizationId,
       facts.brandId,
+      facts.platform,
     );
     const input: BrandPolicyEvaluationInput = {
       draft: {
@@ -294,7 +302,11 @@ export class BrandPublishPolicyService {
     db: PolicyDb = this.prisma,
   ): Promise<void> {
     const json = JSON.stringify(violations);
-    await db.$executeRaw`UPDATE "posts" SET "policyViolations" = ${json}::jsonb WHERE "id" = ${postId} AND "organizationId" = ${organizationId} AND "isDeleted" = false AND "policyViolations" IS DISTINCT FROM ${json}::jsonb`;
+    await runHandledRawSql(
+      'checked-records',
+      () =>
+        db.$executeRaw`UPDATE "posts" SET "policyViolations" = ${json}::jsonb WHERE "id" = ${postId} AND "organizationId" = ${organizationId} AND "isDeleted" = false AND "policyViolations" IS DISTINCT FROM ${json}::jsonb`,
+    );
   }
 
   /**
@@ -308,7 +320,11 @@ export class BrandPublishPolicyService {
   ): Promise<void> {
     const { rule } = MEMBER_APPROVAL_VIOLATION;
     const held = JSON.stringify([{ rule }]);
-    await db.$executeRaw`UPDATE "posts" SET "policyViolations" = (SELECT COALESCE(jsonb_agg(violation ORDER BY position), '[]'::jsonb) FROM jsonb_array_elements("policyViolations") WITH ORDINALITY AS recorded(violation, position) WHERE violation->>'rule' IS DISTINCT FROM ${rule}) WHERE "id" = ${postId} AND "organizationId" = ${organizationId} AND "isDeleted" = false AND "policyViolations" @> ${held}::jsonb`;
+    await runHandledRawSql(
+      'checked-records',
+      () =>
+        db.$executeRaw`UPDATE "posts" SET "policyViolations" = (SELECT COALESCE(jsonb_agg(violation ORDER BY position), '[]'::jsonb) FROM jsonb_array_elements("policyViolations") WITH ORDINALITY AS recorded(violation, position) WHERE violation->>'rule' IS DISTINCT FROM ${rule}) WHERE "id" = ${postId} AND "organizationId" = ${organizationId} AND "isDeleted" = false AND "policyViolations" @> ${held}::jsonb`,
+    );
   }
 
   /** The categories of the attached media, for the draft format. */
@@ -418,9 +434,7 @@ export class BrandPublishPolicyService {
         throw new ServiceUnavailableException(
           'Another publish for this brand is still taking its post slot. Try again shortly.',
         );
-      await new Promise((resolve) =>
-        setTimeout(resolve, POST_CAP_LOCK_RETRY_MS),
-      );
+      await sleep(POST_CAP_LOCK_RETRY_MS);
     }
   }
 
@@ -455,6 +469,7 @@ export class BrandPublishPolicyService {
     db: PolicyDb,
     organizationId: string,
     brandId: string,
+    platform: string,
   ): Promise<EffectiveBrandPolicy> {
     const content = await this.readApprovedContent(db, organizationId, brandId);
     // A brand that has not approved a Policy runs under the default one.
@@ -479,6 +494,7 @@ export class BrandPublishPolicyService {
           row.status === 'draft' ? ('draft' as const) : ('active' as const),
       })),
     )?.data;
+    const platformRules = readPlatformRules(profile?.platformRules);
     const doNotSoundLike = readStrings(
       readRecord(readRecord(content.fields).voiceDoNotSoundLike).currentValue,
     );
@@ -486,6 +502,9 @@ export class BrandPublishPolicyService {
       guardrails: unique(
         [
           ...readStrings(profile?.guardrails),
+          ...readStrings(
+            selectPlatformRules(platformRules.guardrails, platform),
+          ),
           ...doNotSoundLike.map((value) => `Do not sound like: ${value}`),
         ],
         MAX_GUARDRAILS,
@@ -499,6 +518,9 @@ export class BrandPublishPolicyService {
               readRecord(readRecord(brand?.agentConfig).voice).bannedPhrases,
             ),
             ...readStrings(readRecord(profile?.voice).bannedPhrases),
+            ...readStrings(
+              selectPlatformRules(platformRules.bannedPhrases, platform),
+            ),
           ],
           BRAND_PUBLISH_POLICY_LIMITS.bannedPhrases,
         ),

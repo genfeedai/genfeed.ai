@@ -1,11 +1,8 @@
-import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
-import { disconnectBrandAccountUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
-import { CredentialPlatform, OAuthGrantType } from '@genfeedai/contracts';
+import { OAuthGrantType } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
-import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
@@ -42,7 +39,6 @@ export class MediumService {
 
   constructor(
     private readonly configService: ConfigService,
-    private readonly credentialsService: CredentialsService,
     private readonly loggerService: LoggerService,
     private readonly httpService: HttpService,
   ) {
@@ -191,94 +187,6 @@ export class MediumService {
       return response.data.data;
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
-      throw error;
-    }
-  }
-
-  /**
-   * Refresh Medium access token
-   */
-  public async refreshToken(
-    organizationId: string,
-    brandId: string,
-    credentialId?: string,
-  ): Promise<unknown> {
-    const credentials = await this.credentialsService.resolveBrandAccount({
-      brandId,
-      credentialId,
-      // Token repair has to find the row even after a failed refresh
-      // flipped `isConnected` off.
-      isDisconnectedIncluded: true,
-      organizationId,
-      platform: CredentialPlatform.MEDIUM,
-    });
-
-    if (!credentials) {
-      throw new Error('Medium credential not found');
-    }
-
-    if (credentials.refreshToken && (!this.clientId || !this.clientSecret)) {
-      throw new HttpException(
-        {
-          detail:
-            'Medium OAuth configuration is missing. Please set MEDIUM_CLIENT_ID and MEDIUM_CLIENT_SECRET environment variables.',
-          title: 'Configuration Error',
-        },
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-    }
-
-    try {
-      if (credentials.refreshToken) {
-        // Decrypt the refresh token before use
-        const decryptedRefreshToken = EncryptionUtil.decrypt(
-          credentials.refreshToken,
-        );
-
-        const response = await firstValueFrom(
-          this.httpService.post(
-            'https://api.medium.com/v1/tokens',
-            {
-              client_id: this.clientId,
-              client_secret: this.clientSecret,
-              grant_type: OAuthGrantType.REFRESH_TOKEN,
-              refresh_token: decryptedRefreshToken,
-            },
-            {
-              headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/x-www-form-urlencoded',
-              },
-            },
-          ),
-        );
-
-        return await this.credentialsService.patch(credentials.id, {
-          accessToken: response.data.access_token,
-          accessTokenExpiry: response.data.expires_at
-            ? new Date(response.data.expires_at * 1000)
-            : undefined,
-          isConnected: true,
-          isDeleted: false,
-          refreshToken: response.data.refresh_token || credentials.refreshToken,
-        });
-      }
-
-      return credentials;
-    } catch (error: unknown) {
-      this.loggerService.error('Refresh token failed', error);
-      const { refreshed } = await disconnectBrandAccountUnlessRefreshedByPeer({
-        brandId,
-        credentialId: credentials.id,
-        organizationId,
-        platform: CredentialPlatform.MEDIUM,
-        store: this.credentialsService,
-        usedAccessToken: credentials.accessToken,
-        usedRefreshToken: credentials.refreshToken,
-      });
-      if (refreshed) {
-        return refreshed;
-      }
       throw error;
     }
   }

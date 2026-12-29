@@ -1,5 +1,3 @@
-import { getIntegrationBySlug } from '@data/integrations.data';
-import { MCP_CHANNEL_SLUGS } from '@data/mcp-channels.data';
 import type { PlanTier } from '@genfeedai/pricing';
 
 export interface Product {
@@ -99,7 +97,7 @@ export const products: Product[] = [
       },
       {
         description:
-          'Choose from specialized agents for YouTube chat, scheduled Twitch messages, Instagram DMs, X replies, workflow orchestration, and content production.',
+          'Choose from specialized agents for YouTube chat (only in the Genfeed app), scheduled Twitch messages, Instagram DMs, X replies, workflow orchestration, and content production.',
         icon: '',
         title: 'Agent library',
       },
@@ -131,7 +129,7 @@ export const products: Product[] = [
           },
           {
             description:
-              'Handle YouTube live chat, moderation, and audience engagement during streams and premieres.',
+              'Post to your YouTube live chat when you press send, only in the Genfeed app.',
             name: 'YouTube Chat Agent',
           },
           {
@@ -412,19 +410,6 @@ export const products: Product[] = [
       recommended: 'pro',
       why: 'MCP access comes with every plan. Tool calls have no usage cap, only a standard per-minute rate limit; agents spend credits on what they generate.',
     },
-    relatedLinks: [
-      {
-        description:
-          'Call Genfeed from your own code: REST, CLI and MCP, with a quick start and the API reference.',
-        href: '/developers',
-        label: 'Developer hub',
-      },
-      ...MCP_CHANNEL_SLUGS.map((channel) => ({
-        description: `What an agent can do on ${getIntegrationBySlug(channel)?.name ?? channel} through Genfeed, and its limits.`,
-        href: `/mcp/${channel}`,
-        label: `${getIntegrationBySlug(channel)?.name ?? channel} MCP server`,
-      })),
-    ],
     relatedProducts: ['chatgpt', 'hire-agents'],
     seoTitle: 'MCP Server: Connect Any AI Agent to Genfeed',
     slug: 'mcp',

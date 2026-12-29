@@ -1,3 +1,8 @@
+import {
+  FLUX_2_KLEIN_OUTPUT_MEGAPIXELS,
+  MODEL_KEYS,
+  stripHtmlTags,
+} from '@genfeedai/contracts/constants';
 import type {
   ProviderBillingUnit,
   ReplicateVariantSelector,
@@ -50,7 +55,7 @@ export type ReplicateBillingMapping =
   | { status: 'failed'; reason: string };
 
 const JSON_SCRIPT =
-  /<script\b[^>]*type="application\/json"[^>]*>([\s\S]*?)<\/script>/gi;
+  /<script\b[^<>]*type="application\/json"[^<>]*>([\s\S]*?)<\/script>/gi;
 const MAX_SEARCH_DEPTH = 14;
 
 function findBillingTiers(value: unknown, depth = 0): unknown[] | null {
@@ -73,7 +78,6 @@ function findBillingTiers(value: unknown, depth = 0): unknown[] | null {
   return null;
 }
 
-const HTML_TAGS_PATTERN = /<[^>]+>/g;
 /**
  * A temporary discount stated in the page's billing description ("50% off list
  * price through December 31, 2026"). Wording such as "launch pricing" or
@@ -114,8 +118,7 @@ export function extractReplicateBillingNotice(html: string): string | null {
     if (!body?.includes('billingConfig')) continue;
     try {
       const description = findBillingDescription(JSON.parse(body));
-      if (description)
-        return description.replace(HTML_TAGS_PATTERN, ' ').trim() || null;
+      if (description) return stripHtmlTags(description, ' ').trim() || null;
     } catch {
       // Not the props script; keep looking.
     }
@@ -130,7 +133,7 @@ function isPromotionalTier(tier: unknown): boolean {
   return (
     isJsonObject(tier) &&
     typeof tier.description === 'string' &&
-    PROMOTION_PATTERN.test(tier.description.replace(HTML_TAGS_PATTERN, ' '))
+    PROMOTION_PATTERN.test(stripHtmlTags(tier.description, ' '))
   );
 }
 
@@ -575,6 +578,39 @@ function uniformModelVariantTitles(
   return uniform;
 }
 
+// Replicate lists two per-MP metrics. Each prediction sends the same images
+// and selects exactly one output size from the endpoint schema.
+function kleinPredictionRates(
+  rates: ReviewedProviderRate[],
+  target: unknown,
+): ReplicateBillingMapping {
+  const options = isJsonObject(target) ? target.enum : undefined;
+  const input = rates.find((rate) => rate.unit === 'input-megapixel');
+  const output = rates.find((rate) => rate.unit === 'megapixel');
+  if (
+    rates.length !== 2 ||
+    !input ||
+    !output ||
+    rates.some((rate) => Object.keys(rate.when).length) ||
+    !Array.isArray(options) ||
+    options.length !== FLUX_2_KLEIN_OUTPUT_MEGAPIXELS.length ||
+    !FLUX_2_KLEIN_OUTPUT_MEGAPIXELS.every((value) => options.includes(value))
+  ) {
+    return { reason: 'unrecognized_klein_prediction_tariff', status: 'failed' };
+  }
+  return {
+    status: 'ok',
+    selectorKeys: ['output_megapixels'],
+    rates: [
+      { ...input, isPerOutput: true },
+      ...FLUX_2_KLEIN_OUTPUT_MEGAPIXELS.map((output_megapixels) => ({
+        ...output,
+        when: { output_megapixels },
+      })),
+    ],
+  };
+}
+
 export function mapReplicateBillingTiers(
   allTiers: unknown[],
   inputProperties: Record<string, unknown>,
@@ -715,6 +751,8 @@ export function mapReplicateBillingTiers(
       }
     }
   }
+  if (endpoint === MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B)
+    return kleinPredictionRates(rates, inputProperties.output_megapixels);
   return {
     rates,
     selectorKeys: [...selectorKeys].sort(),

@@ -22,6 +22,7 @@ describe('QueueHealthAlertNotifierService', () => {
       capturedAt: '2026-08-12T00:05:00.000Z',
       delayed: 3,
       failed: 4,
+      failedEvents: 3,
       oldestWaitingAgeSeconds: 60,
       queueName: 'default',
       stalledEvents: 0,
@@ -77,6 +78,8 @@ describe('QueueHealthAlertNotifierService', () => {
     expect(payload.text).toContain('default');
     expect(payload.text).toContain('waiting=101');
     expect(payload.text).toContain('stalledEvents=0');
+    expect(payload.text).toContain('failedKept=4');
+    expect(payload.text).toContain('failedEvents=3');
     expect(payload.text).not.toContain('payload');
     expect(payload.text).not.toContain('credential');
   });

@@ -120,7 +120,7 @@ describe('PlatformBreakdownChart', () => {
       const { container } = render(
         <PlatformBreakdownChart data={mockData} isLoading />,
       );
-      expect(container.querySelector('.animate-pulse')).toBeInTheDocument();
+      expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
     });
   });
 

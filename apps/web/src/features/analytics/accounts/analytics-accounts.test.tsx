@@ -12,6 +12,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { PageHeaderSlotContext } from '@ui/primitives/page-header-slot.context';
 import type { ReactNode } from 'react';
 import {
   afterAll,
@@ -254,6 +255,38 @@ describe('AnalyticsAccounts', () => {
     expect(mocks.getAccountAnalytics.mock.calls[0][0]).toEqual(
       expect.objectContaining({ brandId: undefined, organizationId: 'org-1' }),
     );
+  });
+
+  it('puts Save Evaluation beside the page title, not in the filters row', async () => {
+    requestState.accounts = [account()];
+    render(<AnalyticsAccounts />);
+    await screen.findByText('Acme Social');
+
+    const secondaryElement = document.createElement('div');
+    document.body.append(secondaryElement);
+    const toolbar = mocks.setToolbarNode.mock.lastCall?.[0] as ReactNode;
+    const { container } = render(
+      <PageHeaderSlotContext.Provider
+        value={{
+          controlsElement: null,
+          iconActionsElement: null,
+          primaryElement: null,
+          secondaryElement,
+          titleElement: null,
+          toolsElement: null,
+        }}
+      >
+        {toolbar}
+      </PageHeaderSlotContext.Provider>,
+    );
+
+    expect(
+      within(secondaryElement).getByRole('button', {
+        name: /save evaluation/i,
+      }),
+    ).toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
+    secondaryElement.remove();
   });
 
   it('pages server-side and shows the total of the list it rendered', async () => {

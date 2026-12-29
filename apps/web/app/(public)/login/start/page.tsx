@@ -1,6 +1,9 @@
+import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
+import PromptEarlySendScript from '@ui/prompt-editor/PromptEarlySendScript';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import SignedOutStart from '@/features/signed-out-start/SignedOutStart';
+import { pickCatalogTechniques } from '@/features/agents/start-screen/pick-techniques.util';
+import SignedOutThread from '@/features/signed-out-start/SignedOutThread';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('common.signedOutStart');
@@ -14,6 +17,14 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+// The catalog is large, so it stays on the server; the page gets what it shows.
+const TECHNIQUES = pickCatalogTechniques(WORKFLOW_CATALOG_DATA);
+
 export default function SignedOutStartPage() {
-  return <SignedOutStart />;
+  return (
+    <>
+      <PromptEarlySendScript />
+      <SignedOutThread techniques={TECHNIQUES} />
+    </>
+  );
 }

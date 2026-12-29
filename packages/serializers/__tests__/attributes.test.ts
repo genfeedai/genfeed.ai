@@ -28,11 +28,7 @@ import { analyticsHooksAttributes } from '@serializers/attributes/common/analyti
 import { analyticsOrgLeaderboardAttributes } from '@serializers/attributes/common/analytics-org-leaderboard.attributes';
 import { analyticsOverviewAttributes } from '@serializers/attributes/common/analytics-overview.attributes';
 import { analyticsPlatformAttributes } from '@serializers/attributes/common/analytics-platform.attributes';
-import {
-  analyticsBrandStatsAttributes,
-  analyticsOrgStatsAttributes,
-  analyticsPaginatedStatsAttributes,
-} from '@serializers/attributes/common/analytics-stats.attributes';
+import { analyticsPaginatedStatsAttributes } from '@serializers/attributes/common/analytics-stats.attributes';
 import {
   analyticsTimeSeriesAttributes,
   analyticsTimeSeriesWithPlatformsAttributes,
@@ -499,36 +495,6 @@ describe('Serializer Attributes', () => {
     it('should not contain duplicates', () => {
       const unique = new Set(analyticsPaginatedStatsAttributes);
       expect(unique.size).toBe(analyticsPaginatedStatsAttributes.length);
-    });
-  });
-
-  describe('analyticsOrgStatsAttributes', () => {
-    it('should be a non-empty array of strings', () => {
-      expect(Array.isArray(analyticsOrgStatsAttributes)).toBe(true);
-      expect(analyticsOrgStatsAttributes.length).toBeGreaterThan(0);
-      for (const attr of analyticsOrgStatsAttributes) {
-        expect(typeof attr).toBe('string');
-      }
-    });
-
-    it('should not contain duplicates', () => {
-      const unique = new Set(analyticsOrgStatsAttributes);
-      expect(unique.size).toBe(analyticsOrgStatsAttributes.length);
-    });
-  });
-
-  describe('analyticsBrandStatsAttributes', () => {
-    it('should be a non-empty array of strings', () => {
-      expect(Array.isArray(analyticsBrandStatsAttributes)).toBe(true);
-      expect(analyticsBrandStatsAttributes.length).toBeGreaterThan(0);
-      for (const attr of analyticsBrandStatsAttributes) {
-        expect(typeof attr).toBe('string');
-      }
-    });
-
-    it('should not contain duplicates', () => {
-      const unique = new Set(analyticsBrandStatsAttributes);
-      expect(unique.size).toBe(analyticsBrandStatsAttributes.length);
     });
   });
 

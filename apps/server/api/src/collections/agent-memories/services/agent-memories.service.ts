@@ -1,4 +1,8 @@
 import {
+  memoryOriginMetadata,
+  visibleMemoryWhere,
+} from '@api/action-origin/youtube-app-only.memories';
+import {
   AGENT_MEMORY_CONTENT_TYPES,
   AGENT_MEMORY_KINDS,
   AGENT_MEMORY_LEGACY_SCOPE_ALIASES,
@@ -104,6 +108,7 @@ export class AgentMemoriesService extends BaseService<
     const { limit = 100 } = options;
     return this.delegate.findMany({
       where: {
+        ...(await visibleMemoryWhere(this.prisma, organizationId)),
         isDeleted: false,
         organizationId,
         userId,
@@ -125,6 +130,7 @@ export class AgentMemoriesService extends BaseService<
     const { limit = 100 } = options;
     return this.delegate.findMany({
       where: {
+        ...(await visibleMemoryWhere(this.prisma, organizationId)),
         isDeleted: false,
         organizationId,
         scope: KnowledgeMemoryScope.PERSONAL,
@@ -156,6 +162,7 @@ export class AgentMemoriesService extends BaseService<
     const { limit = 100 } = options;
     return this.delegate.findMany({
       where: {
+        ...(await visibleMemoryWhere(this.prisma, organizationId)),
         brandId,
         isDeleted: false,
         organizationId,
@@ -226,6 +233,7 @@ export class AgentMemoriesService extends BaseService<
     }
 
     const where = {
+      ...(await visibleMemoryWhere(this.prisma, organizationId)),
       isDeleted: false,
       organizationId,
       scope: {
@@ -291,6 +299,7 @@ export class AgentMemoriesService extends BaseService<
           importance: normalizeScore(payload.importance, 0.5),
           isDeleted: false,
           kind: this.normalizeKind(payload.kind),
+          ...memoryOriginMetadata(),
           organizationId,
           performanceSnapshot: payload.performanceSnapshot as
             | Prisma.InputJsonValue
@@ -337,6 +346,7 @@ export class AgentMemoriesService extends BaseService<
     const validatedCampaignId = this.requireCampaignId(campaignId);
 
     const filter: Prisma.AgentMemoryWhereInput = {
+      ...(await visibleMemoryWhere(this.prisma, organizationId)),
       campaignId: validatedCampaignId,
       isDeleted: false,
       organizationId,
@@ -629,30 +639,33 @@ export class AgentMemoriesService extends BaseService<
     ) as Promise<AgentMemoryDocument>;
   }
 
+  /**
+   * Several memories can come from one post or campaign, so sharing that source
+   * is not enough to retire an entry. Entries from before the link to the
+   * memory existed are recognised by its id, or by its source and content.
+   */
   private async archiveDerivedContextEntries(
     memory: AgentMemoryDocument,
     organizationId: string,
     tx: Prisma.TransactionClient,
   ): Promise<void> {
-    const sourceIds = [memory.id, memory.sourceContentId].filter(
-      (value): value is string =>
-        typeof value === 'string' && value.trim().length > 0,
-    );
-    if (sourceIds.length === 0) {
-      return;
+    const cameFrom = (sourceId: string): Prisma.ContextEntryWhereInput => ({
+      data: { equals: sourceId, path: ['metadata', 'sourceId'] },
+    });
+    const derived: Prisma.ContextEntryWhereInput[] = [
+      { sourceAgentMemoryId: memory.id },
+      cameFrom(memory.id),
+    ];
+    if (memory.sourceContentId && memory.content) {
+      derived.push({
+        AND: [
+          { sourceAgentMemoryId: null },
+          cameFrom(memory.sourceContentId),
+          { data: { equals: memory.content, path: ['content'] } },
+        ],
+      });
     }
-
-    const where: Prisma.ContextEntryWhereInput = {
-      isDeleted: false,
-      organizationId,
-      OR: [
-        { sourceAgentMemoryId: memory.id },
-        ...sourceIds.map((sourceId) => ({
-          data: { equals: sourceId, path: ['metadata', 'sourceId'] },
-        })),
-      ],
-    };
-    await softDeleteContextEntries(tx, organizationId, where);
+    await softDeleteContextEntries(tx, organizationId, { OR: derived });
   }
 
   private skillLabelFor(memory: AgentMemoryDocument): string {
@@ -743,6 +756,7 @@ export class AgentMemoriesService extends BaseService<
 
     return this.delegate.findMany({
       where: {
+        ...(await visibleMemoryWhere(this.prisma, organizationId)),
         isDeleted: false,
         organizationId,
         OR: scopeFilters,

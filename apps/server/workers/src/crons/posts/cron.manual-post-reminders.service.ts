@@ -61,6 +61,7 @@ export class CronManualPostRemindersService {
           orderBy: { id: 'asc' },
           select: {
             brandId: true,
+            credentialId: true,
             description: true,
             groupId: true,
             id: true,

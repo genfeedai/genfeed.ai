@@ -129,6 +129,24 @@ const RATE_LIMITED_ROUTES: readonly (readonly [
     'generationStart',
   ],
   [
+    'collections/content-runs/controllers/ad-multiplier-runs.controller.ts',
+    'Post',
+    "'quote'",
+    'quote',
+  ],
+  [
+    'collections/content-runs/controllers/ad-multiplier-runs.controller.ts',
+    'Post',
+    '',
+    'generationStart',
+  ],
+  [
+    'collections/content-runs/controllers/ad-multiplier-runs.controller.ts',
+    'Post',
+    "':runId/versions/:versionId/retry'",
+    'generationStart',
+  ],
+  [
     'collections/content-runs/controllers/storyboard-asset-bible.controller.ts',
     'Post',
     "':runId/assets/quote'",
@@ -267,12 +285,6 @@ const RATE_LIMITED_ROUTES: readonly (readonly [
     'generationStart',
   ],
   [
-    'collections/profiles/controllers/profiles.controller.ts',
-    'Post',
-    "'generate'",
-    'generationStart',
-  ],
-  [
     'collections/prompts/controllers/prompts-operations.controller.ts',
     'Post',
     "'tweet'",
@@ -403,12 +415,6 @@ const RATE_LIMITED_ROUTES: readonly (readonly [
     'Post',
     "'execute'",
     'generationStart',
-  ],
-  [
-    'services/integrations/meta-ads/controllers/meta-ads-bulk.controller.ts',
-    'Post',
-    "'upload'",
-    'upload',
   ],
   [
     'services/integrations/meta-ads/controllers/meta-ads.controller.ts',

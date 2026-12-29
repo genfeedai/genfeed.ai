@@ -37,6 +37,7 @@ export const MODEL_CALLERS: Readonly<Record<string, ModelCallerEntry>> =
         'collections/library-auto-sort/services/library-auto-sort.service.ts',
         'collections/contexts/services/knowledge-conflict-judge.service.ts',
         'collections/personas/services/character-image-inspection.service.ts',
+        'events/event-film-cast.service.ts',
         'services/brand-publish-policy/brand-policy-judge.service.ts',
         'services/brand-validation/brand-fact-check.service.ts',
         'services/content-quality/content-quality-scorer.service.ts',
@@ -61,13 +62,13 @@ export const MODEL_CALLERS: Readonly<Record<string, ModelCallerEntry>> =
     ),
     ...entries(
       'not-generative',
-      'Provider client, pricing or the prompt enhancer that the registered image and video rows call; it adds no content of its own.',
+      'Provider client, pricing or a prompt helper that the registered image and video rows call; it adds no content of its own.',
       [
         'collections/visual-projects/services/visual-project-billing.service.ts',
         'services/integrations/replicate/services/replicate.service.ts',
         'services/integrations/xai/services/xai.service.ts',
-        'services/harness/media-prompt-enhancement.service.ts',
         'services/prompt-enhancement/prompt-enhancement.service.ts',
+        'collections/content-intelligence/services/content-text-charge.service.ts',
         'services/skill-executor/skill-charge.service.ts',
       ],
     ),
@@ -76,6 +77,13 @@ export const MODEL_CALLERS: Readonly<Record<string, ModelCallerEntry>> =
       'Reads a reference video or image into shot fields the person edits in the plan (#10578); it describes the reference and adds no brand copy of its own.',
       [
         'collections/content-runs/services/storyboard-reference-analysis.service.ts',
+      ],
+    ),
+    ...entries(
+      'not-generative',
+      'Describes how a public outlier video is made, with one format from a closed list (#12311). The run belongs to no brand, and the text is a labelled observation, never post copy.',
+      [
+        'collections/outlier-library/services/outlier-video-analysis.service.ts',
       ],
     ),
     ...entries(

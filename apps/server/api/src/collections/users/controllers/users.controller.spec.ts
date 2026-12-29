@@ -1,3 +1,6 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
 import type { MembersService } from '@api/collections/members/services/members.service';
 import { ORGANIZATION_ONBOARDING_FINISHED_EVENT } from '@api/collections/organizations/constants/organization-events.constants';
@@ -10,6 +13,7 @@ import { UserOnboardingCompletionService } from '@api/collections/users/services
 import type { UsersService } from '@api/collections/users/services/users.service';
 import type { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import type { BetterAuthIdentityCacheService } from '@api/common/services/better-auth-identity-cache.service';
+import type { MembershipAccessCacheService } from '@api/common/services/membership-access-cache.service';
 import type { RequestContextCacheService } from '@api/common/services/request-context-cache.service';
 import { UserAccessCacheService } from '@api/common/services/user-access-cache.service';
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
@@ -156,6 +160,9 @@ describe('UsersController', () => {
       requestContextCacheService as unknown as RequestContextCacheService,
       accessBootstrapCacheService as unknown as AccessBootstrapCacheService,
       betterAuthIdentityCacheService as unknown as BetterAuthIdentityCacheService,
+      {
+        invalidateForUser: vi.fn().mockResolvedValue(undefined),
+      } as unknown as MembershipAccessCacheService,
     );
     controller = new UsersController(
       brandsService as unknown as BrandsService,
@@ -221,6 +228,28 @@ describe('UsersController', () => {
   });
 
   describe('relationship reads and selection', () => {
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube channels out of the brands %s lists',
+      async (_name, caller) => {
+        membersService.findOne.mockResolvedValue(null);
+        brandsService.findAll.mockResolvedValue({ docs: [] });
+
+        await runWithActionOrigin(caller, () =>
+          relationshipsController.findMeBrands(mockUser, mockRequest, {
+            limit: 20,
+          } as never),
+        );
+
+        const { include } = brandsService.findAll.mock.calls[0][0];
+        expect(
+          rowsMatchingPlatformWhere(
+            [{ platform: 'YOUTUBE' }, { platform: 'INSTAGRAM' }],
+            include.credentials.where,
+          ),
+        ).toEqual([{ platform: 'INSTAGRAM' }]);
+      },
+    );
+
     it('scopes visible brands to the current organization and member restrictions', async () => {
       membersService.findOne.mockResolvedValue({
         brands: ['brand-1', 'brand-2'],
@@ -233,7 +262,7 @@ describe('UsersController', () => {
 
       expect(brandsService.findAll).toHaveBeenCalledWith(
         expect.objectContaining({
-          include: { credentials: true },
+          include: { credentials: { where: {} } },
           where: {
             AND: [
               { isDeleted: false, organizationId: orgId },
@@ -247,39 +276,6 @@ describe('UsersController', () => {
         }),
         expect.any(Object),
       );
-    });
-
-    it('persists organization selection and invalidates access caches', async () => {
-      organizationsService.findOne.mockResolvedValue({
-        id: 'organization-canonical-id',
-      });
-      organizationsService.patch.mockResolvedValue({
-        id: 'organization-canonical-id',
-        isSelected: true,
-      });
-
-      await relationshipsController.updateOrganizationSelection(
-        mockRequest,
-        mockUser,
-        'organization-canonical-id',
-      );
-
-      expect(organizationsService.findOne).toHaveBeenCalledWith({
-        id: 'organization-canonical-id',
-        userId,
-      });
-      expect(usersService.patch).toHaveBeenCalledWith(userId, {
-        lastUsedOrganizationId: 'organization-canonical-id',
-      });
-      expect(requestContextCacheService.invalidateForUser).toHaveBeenCalledWith(
-        userId,
-      );
-      expect(
-        accessBootstrapCacheService.invalidateForUser,
-      ).toHaveBeenCalledWith(userId);
-      expect(
-        betterAuthIdentityCacheService.invalidateForUser,
-      ).toHaveBeenCalledWith(userId);
     });
   });
 

@@ -43,8 +43,7 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
 
   return {
-    useTranslations: () =>
-      translateFromCatalog('common.oauth.platformCallback'),
+    useTranslations: () => translateFromCatalog('pages.oauth.platformCallback'),
   };
 });
 
@@ -189,6 +188,32 @@ describe('OAuthPlatformForm', () => {
     ).toBeInTheDocument();
   });
 
+  it('says no Page was shared instead of reporting Facebook as connected', async () => {
+    mocks.postVerify.mockResolvedValue({
+      externalId: null,
+      externalName: 'Person',
+      id: 'credential-1',
+      isConnected: true,
+      platform: 'facebook',
+    });
+
+    renderCallback('facebook');
+
+    expect(
+      await screen.findByText('No Facebook Page was shared'),
+    ).toBeVisible();
+    expect(screen.getByText(/works for Meta Ads only/)).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Connect a Page' }),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Keep for ads' })).toHaveAttribute(
+      'href',
+      '/settings/publishing',
+    );
+    expect(screen.queryByText('Facebook Connected')).toBeNull();
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+
   it('verifies an OAuth callback and redirects to the return path', async () => {
     renderCallback('instagram');
 
@@ -325,7 +350,9 @@ describe('OAuthPlatformForm', () => {
       });
     });
 
-    expect(mocks.navigate).toHaveBeenCalledWith('/agent?connectors=api-keys');
+    expect(mocks.navigate).toHaveBeenCalledWith(
+      '/agent?settings=organization%2Fapi-keys',
+    );
     expect(mocks.navigate).not.toHaveBeenCalledWith(
       expect.stringContaining('evil.com'),
     );
@@ -347,7 +374,9 @@ describe('OAuthPlatformForm', () => {
       });
     });
 
-    expect(mocks.navigate).toHaveBeenCalledWith('/agent?connectors=api-keys');
+    expect(mocks.navigate).toHaveBeenCalledWith(
+      '/agent?settings=organization%2Fapi-keys',
+    );
     expect(mocks.navigate).not.toHaveBeenCalledWith(
       expect.stringContaining('evil.com'),
     );
@@ -483,7 +512,7 @@ describe('OAuthPlatformForm', () => {
     ).toBeVisible();
     expect(screen.getByText('Go back')).toHaveAttribute(
       'href',
-      '/agent?connectors=api-keys',
+      '/agent?settings=organization%2Fapi-keys',
     );
     expect(
       screen.queryByRole('button', { name: 'Try again' }),
@@ -496,7 +525,9 @@ describe('OAuthPlatformForm', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Restart authorization' }),
     );
-    expect(mocks.navigate).toHaveBeenCalledWith('/agent?connectors=api-keys');
+    expect(mocks.navigate).toHaveBeenCalledWith(
+      '/agent?settings=organization%2Fapi-keys',
+    );
     expect(mocks.postVerify).toHaveBeenCalledTimes(1);
   });
 

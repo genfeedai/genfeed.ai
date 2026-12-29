@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import { AnalyticsAdminSummaryService } from '@api/endpoints/analytics/analytics-admin-summary.service';
 import { BotStatus, WorkflowStatus } from '@genfeedai/contracts';
 
@@ -154,5 +160,25 @@ describe('AnalyticsAdminSummaryService', () => {
       totalPosts: 12,
       totalVideos: 0,
     });
+  });
+
+  it.each([
+    ...OUTSIDE_CALLERS.map(
+      ([name, origin]) => [name, origin, ['tiktok', null]] as const,
+    ),
+    ...IN_APP_CALLERS.map(
+      ([name, origin]) => [name, origin, ['youtube', 'tiktok', null]] as const,
+    ),
+  ])('counts the posts %s may see', async (_caller, origin, expected) => {
+    await runWithActionOrigin(origin, () => service.getSummary({}));
+    expect(postsService.findAll).toHaveBeenCalledTimes(2);
+    for (const [{ where }] of postsService.findAll.mock.calls) {
+      expect(
+        rowsMatchingPlatformWhere(
+          [{ platform: 'youtube' }, { platform: 'tiktok' }, { platform: null }],
+          where,
+        ).map((row) => row.platform),
+      ).toEqual(expected);
+    }
   });
 });

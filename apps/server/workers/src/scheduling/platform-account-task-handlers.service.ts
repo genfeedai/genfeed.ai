@@ -57,6 +57,8 @@ export class PlatformAccountTaskHandlers {
         this.credentials.refreshExpiringTokens(),
       [PLATFORM_SCHEDULED_TASKS.LIFETIME_DEAL_CREDIT_GRANT]: () =>
         this.credits.grantLifetimeDealCredits(),
+      [PLATFORM_SCHEDULED_TASKS.PROVIDER_BALANCE_CHECK]: () =>
+        this.credits.checkProviderBalances(),
       [PLATFORM_SCHEDULED_TASKS.USAGE_WEEK_RESET]: () =>
         this.credits.resetWeeklyUsage(),
       [PLATFORM_SCHEDULED_TASKS.LISTENING_TOPIC_COLLECTION]: () =>

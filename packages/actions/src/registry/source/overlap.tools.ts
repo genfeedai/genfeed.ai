@@ -63,6 +63,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
       'channelCaptions',
       'confirmed',
       'contentId',
+      'draftPostId',
       'ingredientId',
       'platform',
       'platforms',
@@ -124,17 +125,22 @@ export const OVERLAP_TOOLS: SourceTool[] = [
           description: 'Content or ingredient ID to publish directly.',
           type: 'string',
         },
+        draftPostId: {
+          description:
+            'The postId generate_content returned for the text this post hands over, also when you edited that text. The post replaces that draft.',
+          type: 'string',
+        },
         ingredientId: {
           description: 'Ingredient ID to publish directly.',
           type: 'string',
         },
         firstComment: {
           description:
-            'A first comment saved under the draft: Instagram hashtags go here, not in the caption. Names the channel it is for (Instagram, YouTube, LinkedIn, Facebook or Reddit). With postId it replaces the draft’s existing first comment.',
+            'A first comment saved under the draft: Instagram hashtags go here, not in the caption. Names the channel it is for (Instagram, LinkedIn, Facebook or Reddit, or YouTube in the Genfeed app only). With postId it replaces the draft’s existing first comment.',
           properties: {
             platform: {
               description:
-                'Channel the comment is for: instagram, youtube, linkedin, facebook or reddit.',
+                'Channel the comment is for: instagram, linkedin, facebook or reddit, or youtube in the Genfeed app only.',
               type: 'string',
             },
             text: {

@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import type { AnalyticsCollectionAuthorization } from '@api/analytics/analytics-collection-action.types';
 import {
   admitAnalyticsCollection,
@@ -20,7 +24,7 @@ import { OutliersService } from '@api/collections/outliers/services/outliers.ser
 import { loadPostExposurePublication } from '@api/collections/outliers/services/post-exposure-observation.util';
 import { CreatePostAnalyticsDto } from '@api/collections/posts/dto/create-post-analytics.dto';
 import { PostAnalyticsEntity } from '@api/collections/posts/entities/post-analytics.entity';
-import { type PostDocument } from '@api/collections/posts/post.schema';
+import { resolvePostAnalyticsOwner } from '@api/collections/posts/services/post-analytics-owner.util';
 import {
   CREDENTIAL_PLATFORM,
   type InstagramPostMetrics,
@@ -35,6 +39,7 @@ import {
   mapTikTokPostMetrics,
   mapTwitterPostMetrics,
   mapYouTubePostMetrics,
+  snapshotEngagementRate,
   type TikTokPostMetrics,
   type TwitterPostMetrics,
   type UpdateTodayAnalyticsMetrics,
@@ -262,6 +267,7 @@ export class PostAnalyticsService extends BaseService<
             refreshBucket: bucket,
           },
           source: 'content-learning-analytics',
+          canStandInForOwner: true,
         },
         'learning-materialize-' +
           learningHash([
@@ -323,7 +329,7 @@ export class PostAnalyticsService extends BaseService<
     }
 
     // Analytics ownership always comes from canonical scalar foreign keys.
-    const owner = this.resolvePostOwner(post);
+    const owner = resolvePostAnalyticsOwner(post, this.logger);
     if (!owner) {
       return null;
     }
@@ -351,18 +357,7 @@ export class PostAnalyticsService extends BaseService<
       totalViewsIncrement: metrics.totalViews - (yDoc?.totalViews || 0),
     };
 
-    // Calculate engagement rate against views, falling back to impressions when
-    // video views are unavailable (e.g. text/image X posts).
-    const exposureDenominator =
-      metrics.totalViews > 0 ? metrics.totalViews : (metrics.impressions ?? 0);
-    const engagementRate =
-      exposureDenominator > 0
-        ? ((metrics.totalLikes +
-            metrics.totalComments +
-            (metrics.totalShares || 0)) /
-            exposureDenominator) *
-          100
-        : 0;
+    const engagementRate = snapshotEngagementRate(metrics, platform);
 
     const credentialId = context.credentialId;
     if (
@@ -463,6 +458,8 @@ export class PostAnalyticsService extends BaseService<
   ): Promise<{
     redditUpvoteRatio?: number;
     linkedInMemberStatistics?: Prisma.JsonValue;
+    /** What X shows as "views". Null when no platform reported it. */
+    totalImpressions: number | null;
     totalViews: number;
     totalLikes: number;
     totalComments: number;
@@ -472,6 +469,7 @@ export class PostAnalyticsService extends BaseService<
     platforms: Record<
       string,
       {
+        totalImpressions: number | null;
         totalViews: number;
         totalLikes: number;
         totalComments: number;
@@ -483,14 +481,18 @@ export class PostAnalyticsService extends BaseService<
   }> {
     const allDocs = await this.prisma.postAnalytics.findMany({
       orderBy: { date: 'desc' },
-      where: scopedWhere(organizationId, { postId }),
+      where: scopedWhere(organizationId, {
+        postId,
+        ...hiddenYoutubeWhere('YOUTUBE'),
+      }),
     });
 
     const platformMap = new Map<
       string,
       {
-        engagementRates: number[];
         comments: number;
+        engagementRate: number;
+        impressions: number | null;
         likes: number;
         saves: number;
         shares: number;
@@ -507,11 +509,19 @@ export class PostAnalyticsService extends BaseService<
         existing.comments = Math.max(existing.comments, doc.totalComments);
         existing.shares = Math.max(existing.shares, doc.totalShares);
         existing.saves = Math.max(existing.saves, doc.totalSaves);
-        existing.engagementRates.push(doc.engagementRate);
+        if (doc.impressions != null) {
+          existing.impressions = Math.max(
+            existing.impressions ?? 0,
+            doc.impressions,
+          );
+        }
       } else {
         platformMap.set(doc.platform, {
           comments: doc.totalComments,
-          engagementRates: [doc.engagementRate],
+          // Snapshots are cumulative and sorted newest first: the first one
+          // carries the current rate, and averaging in older days skews it.
+          engagementRate: doc.engagementRate,
+          impressions: doc.impressions ?? null,
           likes: doc.totalLikes,
           saves: doc.totalSaves,
           shares: doc.totalShares,
@@ -523,6 +533,7 @@ export class PostAnalyticsService extends BaseService<
     const platforms: Record<
       string,
       {
+        totalImpressions: number | null;
         totalViews: number;
         totalLikes: number;
         totalComments: number;
@@ -532,6 +543,7 @@ export class PostAnalyticsService extends BaseService<
       }
     > = {};
 
+    let totalImpressions: number | null = null;
     let totalViews = 0;
     let totalLikes = 0;
     let totalComments = 0;
@@ -540,27 +552,25 @@ export class PostAnalyticsService extends BaseService<
     let totalEngagement = 0;
 
     for (const [platform, data] of platformMap.entries()) {
-      const avgEngagementRate =
-        data.engagementRates.length > 0
-          ? data.engagementRates.reduce((a, b) => a + b, 0) /
-            data.engagementRates.length
-          : 0;
-
       platforms[platform] = {
-        engagementRate: avgEngagementRate,
+        engagementRate: data.engagementRate,
         totalComments: data.comments,
+        totalImpressions: data.impressions,
         totalLikes: data.likes,
         totalSaves: data.saves,
         totalShares: data.shares,
         totalViews: data.views,
       };
 
+      if (data.impressions !== null) {
+        totalImpressions = (totalImpressions ?? 0) + data.impressions;
+      }
       totalViews += data.views;
       totalLikes += data.likes;
       totalComments += data.comments;
       totalShares += data.shares;
       totalSaves += data.saves;
-      totalEngagement += avgEngagementRate;
+      totalEngagement += data.engagementRate;
     }
 
     const platformCount = platformMap.size;
@@ -578,6 +588,7 @@ export class PostAnalyticsService extends BaseService<
         platformCount > 0 ? totalEngagement / platformCount : 0,
       platforms,
       totalComments,
+      totalImpressions,
       totalLikes,
       totalSaves,
       totalShares,
@@ -598,7 +609,10 @@ export class PostAnalyticsService extends BaseService<
     };
 
     if (platform) {
+      assertPlatformAvailable(platform);
       where.platform = platform;
+    } else {
+      Object.assign(where, hiddenYoutubeWhere('YOUTUBE'));
     }
 
     const results = await this.prisma.postAnalytics.findMany({
@@ -610,28 +624,6 @@ export class PostAnalyticsService extends BaseService<
     });
 
     return results.map((doc) => new PostAnalyticsEntity(doc as PostAnalytics));
-  }
-
-  private resolvePostOwner(post: PostDocument): {
-    brandId: string;
-    organizationId: string;
-    userId: string;
-  } | null {
-    const { brandId, organizationId, userId } = post;
-
-    if (!brandId || !organizationId || !userId) {
-      this.logger.error(
-        `Post ${post.id ?? 'unknown'} is missing resolvable owner ids for analytics`,
-        {
-          hasBrandId: Boolean(brandId),
-          hasOrganizationId: Boolean(organizationId),
-          hasUserId: Boolean(userId),
-        },
-      );
-      return null;
-    }
-
-    return { brandId, organizationId, userId };
   }
 
   async processTwitterAnalytics(

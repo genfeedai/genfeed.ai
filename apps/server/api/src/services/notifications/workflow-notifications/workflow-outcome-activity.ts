@@ -23,6 +23,8 @@ export interface RecordWorkflowOutcomeInput {
   strategyId?: string;
   failure?: FormattedAgentError | null;
   isAgentRun?: boolean;
+  /** The run only says why its schedule was paused. */
+  isSchedulePause?: boolean;
   executionId: string;
   workflowId: string;
   workflowLabel: string;
@@ -97,6 +99,8 @@ export function buildWorkflowOutcomeActivity(
   return {
     alert: {
       actorUserId: input.actorUserId ?? null,
+      // The owner can put right what paused it.
+      isOwnerAlerted: input.isSchedulePause,
       // Telegram and Discord carry the agent report; without one only the
       // bell and email apply.
       ...(hasMessagingReport ? {} : { channels: ['in_app', 'email'] }),
@@ -116,7 +120,8 @@ export function buildWorkflowOutcomeActivity(
       ? ActivitySource.AGENT_RUN
       : ActivitySource.WORKFLOW_EXECUTION,
     userId: input.workflowOwnerUserId,
-    value: workflowLabel,
+    // The bell shows this line, so a paused schedule says there what to do.
+    value: (input.isSchedulePause && payload.error) || workflowLabel,
   };
 }
 

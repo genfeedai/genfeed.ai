@@ -1,5 +1,5 @@
 import process from 'node:process';
-import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
+import { getSettingsLandingPath } from '@genfeedai/contracts/constants';
 import type { McpResourceIdentifierResolution } from '@genfeedai/contracts/interfaces';
 import {
   CONNECT_CLIENTS,
@@ -12,13 +12,15 @@ import {
   splitConnectSetupText,
 } from '@genfeedai/helpers/integrations/connect-genfeed-setup-guide.helper';
 import {
-  deriveMcpResourceIdentifierForMode,
+  deriveMcpResourceIdentifierForEndpoint,
   getMcpSupportedScopes,
   OAUTH_PROTECTED_RESOURCE_WELL_KNOWN_PATH,
   resolveMcpResourceIdentifier,
 } from '@genfeedai/helpers/integrations/mcp-resource.helper';
+import { cdnAsset } from '@genfeedai/helpers/media/cdn/cdn.helper';
+import { SOCIAL_CARD_VERSION } from '@genfeedai/helpers/media/metadata/metadata.helper';
 import { escapeHtml } from '@genfeedai/helpers/security/escape-html.helper';
-import type { McpAccessMode } from '@genfeedai/mcp-kit';
+import { type McpEndpoint, mcpEndpointAccessMode } from '@genfeedai/mcp-kit';
 import { staticSurfaceFontCss } from '@genfeedai/ui/static/font';
 import {
   staticSurfaceClassNames,
@@ -30,7 +32,12 @@ import {
   MCP_SERVER_DESCRIPTION,
   MCP_SERVER_NAME,
 } from './server-identity';
-import { renderCommandBlock } from './setup-page-command-block';
+import { renderCampaignBoard, renderFrame } from './setup-page-board';
+import {
+  renderCommandBlock,
+  renderCopyLabel,
+} from './setup-page-command-block';
+import { HEADLINE_TURN_SECONDS, setupPageCss } from './setup-page-styles';
 
 const TRAILING_SLASHES_PATTERN = /\/+$/;
 const TRAILING_SLASH_PATTERN = /\/$/;
@@ -42,14 +49,16 @@ const DEFAULT_DOCS_URL = 'https://docs.genfeed.ai';
 const DEFAULT_WEBSITE_URL = 'https://genfeed.ai';
 const DEFAULT_MCP_URL = 'https://mcp.genfeed.ai/mcp';
 const DEFAULT_POSTHOG_HOST = 'https://eu.i.posthog.com';
-const CONNECT_GENFEED_PATH = getConnectorsLandingPath('agents');
+const CONNECT_GENFEED_PATH = getSettingsLandingPath(
+  'organization/agent-connections',
+);
 const DOCS_GUIDE_PATH = '/api-reference/mcp';
 const SETUP_PAGE_TITLE = 'Genfeed MCP Server — connect any AI agent';
 const SETUP_PAGE_DESCRIPTION =
   'Connect Claude, ChatGPT, Cursor, Gemini, Grok, Meta Muse, and other AI agents to Genfeed over MCP with browser OAuth — no API key required.';
 // The website composes this card (apps/marketing marketing-og.data.ts); every
 // Genfeed surface shares its 1200x630 layout.
-const SETUP_PAGE_OG_IMAGE_PATH = '/og/mcp';
+const SETUP_PAGE_OG_IMAGE_PATH = `/og/mcp?v=${SOCIAL_CARD_VERSION}`;
 
 export type SetupTabId = ConnectClientTabId;
 
@@ -58,6 +67,44 @@ const SETUP_TABS = CONNECT_CLIENTS;
 type SetupTab = ConnectClientEntry;
 
 const DEFAULT_SETUP_TAB_ID: SetupTabId = 'claude';
+
+/** The short line under each tab's name. */
+const TAB_HINTS: Record<SetupTabId, string> = {
+  'agent-prompt': 'One setup prompt',
+  claude: 'Chat, Cowork or Code',
+  codex: 'CLI or IDE',
+  grok: 'Connect from a chat',
+  'meta-muse': 'Connect from a chat',
+  'other-clients': 'ChatGPT, Cursor, Gemini',
+};
+
+const clientMark = (id: ConnectClientMarkId): string =>
+  `${CLIENT_LOGO_PATH_PREFIX}${id}.svg`;
+const cdnMark = (file: string): string =>
+  cdnAsset(`/assets/branding/agent-logos/${file}`);
+
+/** The agents that take turns in the headline, as on the website's homepage. */
+const HEADLINE_AGENTS: readonly {
+  isOpenAi?: boolean;
+  logo: string;
+  name: string;
+}[] = [
+  { logo: clientMark('claude'), name: 'Claude' },
+  { isOpenAi: true, logo: clientMark('codex'), name: 'ChatGPT' },
+  { logo: cdnMark('cursor-mark.svg'), name: 'Cursor' },
+  { logo: cdnMark('gemini.png'), name: 'Gemini' },
+  { isOpenAi: true, logo: clientMark('codex'), name: 'Codex' },
+  { logo: cdnMark('openclaw.svg'), name: 'OpenClaw' },
+  { logo: clientMark('grok'), name: 'Grok' },
+  { logo: clientMark('meta'), name: 'Meta Muse' },
+];
+/** Starts the first name already on screen instead of fading in from nothing. */
+const HEADLINE_HEAD_START_SECONDS = 0.5;
+
+const PLUG_ICON =
+  '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4" /></svg>';
+const PROMPT_ICON =
+  '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z" /></svg>';
 
 /**
  * Maps a request path to the setup tab it opens. `/` and `/docs` open the
@@ -166,17 +213,17 @@ function getOAuthIssuerUrl(): string {
 }
 
 export function getPublicMcpResourceMetadataUrl(
-  mode: McpAccessMode = 'standard',
+  endpoint: McpEndpoint = 'standard',
 ): string {
   const path =
-    mode === 'standard'
+    endpoint === 'standard'
       ? OAUTH_PROTECTED_RESOURCE_WELL_KNOWN_PATH
-      : `${OAUTH_PROTECTED_RESOURCE_WELL_KNOWN_PATH}${new URL(deriveMcpResourceIdentifierForMode(getPublicMcpUrl(), mode)).pathname}`;
+      : `${OAUTH_PROTECTED_RESOURCE_WELL_KNOWN_PATH}${new URL(deriveMcpResourceIdentifierForEndpoint(getPublicMcpUrl(), endpoint)).pathname}`;
   return new URL(path, getPublicMcpUrl()).toString();
 }
 
 export function getMcpWwwAuthenticateHeader(
-  mode: McpAccessMode = 'standard',
+  endpoint: McpEndpoint = 'standard',
 ): string {
   // A client that follows the MCP authorization spec requests the scopes of
   // this challenge and falls back to `scopes_supported` only when it has none.
@@ -184,17 +231,20 @@ export function getMcpWwwAuthenticateHeader(
   // standard connection would never ask for `brand-kit:write` and the settings
   // scopes. Consent still decides who gets them: a brand choice, and the owner
   // or admin role for the settings scopes.
-  const scopes = getMcpSupportedScopes(mode);
-  return `Bearer resource_metadata="${getPublicMcpResourceMetadataUrl(mode)}", scope="${scopes.join(' ')}"`;
+  const scopes = getMcpSupportedScopes(mcpEndpointAccessMode(endpoint));
+  return `Bearer resource_metadata="${getPublicMcpResourceMetadataUrl(endpoint)}", scope="${scopes.join(' ')}"`;
 }
 
 export function getMcpProtectedResourceMetadata(
-  mode: McpAccessMode = 'standard',
+  endpoint: McpEndpoint = 'standard',
 ) {
   return {
     authorization_servers: [getOAuthIssuerUrl()],
     bearer_methods_supported: ['header'],
-    resource: deriveMcpResourceIdentifierForMode(getPublicMcpUrl(), mode),
+    resource: deriveMcpResourceIdentifierForEndpoint(
+      getPublicMcpUrl(),
+      endpoint,
+    ),
     resource_documentation: `${getPublicDocsUrl()}/api-reference/mcp`,
     resource_name: 'Genfeed',
     resource_policy_uri: `${getPublicWebsiteUrl()}/privacy`,
@@ -202,7 +252,7 @@ export function getMcpProtectedResourceMetadata(
     // Discovery includes optional permissions. The challenge above requests
     // the default scopes so a Brand Kit grant still requires a brand choice
     // and explicit consent.
-    scopes_supported: getMcpSupportedScopes(mode),
+    scopes_supported: getMcpSupportedScopes(mcpEndpointAccessMode(endpoint)),
   };
 }
 
@@ -247,15 +297,28 @@ export function getPublicAppUrl(): string {
   return readPublicUrl('GENFEED_APP_URL', DEFAULT_APP_URL);
 }
 
-function renderTabLogos(logos: readonly ConnectClientMarkId[]): string {
-  if (logos.length === 0) return '';
-  const images = logos
+function renderTabMark(tab: SetupTab): string {
+  if (tab.marks.length === 0) {
+    return tab.id === 'agent-prompt' ? PROMPT_ICON : PLUG_ICON;
+  }
+  return tab.marks
     .map(
-      (logo) =>
-        `<span class="client-logo client-logo-${logo}"><img src="${CLIENT_LOGO_PATH_PREFIX}${logo}.svg" alt="" width="14" height="14" /></span>`,
+      (mark) =>
+        `<img class="client-logo client-logo-${mark}" src="${clientMark(mark)}" alt="" width="24" height="24" />`,
     )
     .join('');
-  return `<span class="tab-logos" aria-hidden="true">${images}</span>`;
+}
+
+/** Every name shares one grid cell, so the headline never changes width. */
+function renderHeadlineAgents(): string {
+  const cycle = HEADLINE_AGENTS.length * HEADLINE_TURN_SECONDS;
+  return HEADLINE_AGENTS.map(({ isOpenAi, logo, name }, index) => {
+    const delay = index * HEADLINE_TURN_SECONDS - HEADLINE_HEAD_START_SECONDS;
+    const logoClass = isOpenAi
+      ? 'client-logo client-logo-codex'
+      : 'client-logo';
+    return `<span class="headline-agent" style="animation-delay:${delay.toFixed(1)}s;animation-duration:${cycle.toFixed(1)}s"><img class="${logoClass}" src="${logo}" alt="" />${name}</span>`;
+  }).join('');
 }
 
 export function renderSetupPage(
@@ -272,7 +335,7 @@ export function renderSetupPage(
   const activePageTitleSafe = escapeHtml(pageTitle(activeTab));
   const tabsMarkup = SETUP_TABS.map((tab) => {
     const isActive = tab.id === activeTab.id;
-    return `<a class="tab" id="tab-${tab.id}" href="${tab.path}" role="tab" aria-selected="${isActive}" aria-controls="panel-${tab.id}" data-tab="${tab.id}" data-title="${escapeHtml(pageTitle(tab))}">${renderTabLogos(tab.marks)}${escapeHtml(tab.label)}</a>`;
+    return `<a class="tab" id="tab-${tab.id}" href="${tab.path}" role="tab" aria-selected="${isActive}" aria-controls="panel-${tab.id}" data-tab="${tab.id}" data-title="${escapeHtml(pageTitle(tab))}">${renderTabMark(tab)}<span class="tab-text"><span class="tab-label">${escapeHtml(tab.label)}</span><span class="tab-hint">${TAB_HINTS[tab.id]}</span></span></a>`;
   }).join('\n        ');
   const panelClass = (id: SetupTabId): string =>
     id === activeTab.id ? 'tabpanel is-active' : 'tabpanel';
@@ -290,6 +353,8 @@ export function renderSetupPage(
 
   const mcpUrlSafe = escapeHtml(mcpUrl);
   const connectUrlSafe = escapeHtml(connectUrl);
+  const appUrlSafe = escapeHtml(appUrl);
+  const websiteUrlSafe = escapeHtml(getPublicWebsiteUrl());
   const docsUrlSafe = escapeHtml(docsUrl);
   const docsGuideUrlSafe = escapeHtml(docsGuideUrl);
   const oauthDocsUrlSafe = escapeHtml(oauthDocsUrl);
@@ -313,29 +378,30 @@ export function renderSetupPage(
               : renderCommandBlock({
                   id: part.id,
                   label: part.label,
-                  multiline: part.isMultiline,
                   textSafe: escapeHtml(part.text),
                   ui,
                 }),
           )
           .join('\n              ');
+        // The clients with no helper verify inside the prompt they paste; the
+        // others need a first message to prove the connection works.
+        const firstMessage =
+          index === guide.steps.length - 1 && tab.helperClient
+            ? renderCommandBlock({
+                id: `${tab.id}-first-message`,
+                label: 'Copy first message',
+                textSafe: 'List my Genfeed brands.',
+                ui,
+              })
+            : '';
         return `<li class="step">
-            <span class="step-number">${String(index + 1).padStart(2, '0')}</span>
-            <div>
-              <p class="step-title">${escapeHtml(step.title)}</p>
+              <div class="step-heading"><span class="step-number" aria-hidden="true">${index + 1}</span><h3 class="step-title">${escapeHtml(step.title)}</h3></div>
               ${parts}
-            </div>
+              ${firstMessage}
           </li>`;
       })
       .join('\n          ');
-    const badge = guide.badge
-      ? `<span class="${ui.badge}">${escapeHtml(guide.badge)}</span>`
-      : '';
     return `<section class="${panelClass(tab.id)}" id="panel-${tab.id}" role="tabpanel" aria-labelledby="tab-${tab.id}" data-panel="${tab.id}">
-        <div class="setup-title-row">
-          <h3 class="instruction-title">${escapeHtml(guide.title)}</h3>
-          ${badge}
-        </div>
         <ol class="steps">
           ${steps}
         </ol>
@@ -344,7 +410,7 @@ export function renderSetupPage(
   const panelsMarkup = SETUP_TABS.map(renderGuidePanel).join('\n\n      ');
 
   return `<!doctype html>
-<html lang="en" class="${ui.root}">
+<html lang="en" class="${ui.root}" data-theme="dark">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -369,405 +435,51 @@ export function renderSetupPage(
 <style>
 ${staticSurfaceFontCss}
 ${staticSurfaceCss}
-* { box-sizing: border-box; }
-html { min-height: 100%; background: var(--gf-bg-primary); }
-body {
-  min-height: 100vh;
-  margin: 0;
-  background: var(--gf-bg-primary);
-  color: var(--gf-text-primary);
-  font-family: var(--gf-font-sans);
-  font-size: 13px;
-  line-height: 1.5;
-  letter-spacing: 0;
-  -webkit-font-smoothing: antialiased;
-}
-body::before {
-  position: fixed;
-  inset: 0;
-  z-index: -2;
-  background-image:
-    linear-gradient(var(--gf-grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--gf-grid-line) 1px, transparent 1px);
-  background-size: 80px 80px;
-  content: "";
-  opacity: 0.55;
-}
-button, input { font: inherit; }
-button { cursor: pointer; }
-a { color: inherit; text-decoration: none; }
-.page {
-  width: min(1120px, calc(100vw - 32px));
-  margin: 0 auto;
-}
-.site-nav {
-  display: flex;
-  min-height: 56px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  border-bottom: 1px solid var(--gf-border);
-}
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-.mark {
-  display: inline-grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  border: 1px solid var(--gf-border);
-  border-radius: var(--gf-surface-radius);
-  background: var(--gf-bg-primary);
-  color: var(--gf-text-primary);
-  font-size: 12px;
-  font-weight: 800;
-}
-.brand-name {
-  color: var(--gf-text-muted);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
-.nav-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 16px;
-}
-.nav-link {
-  color: var(--gf-text-muted);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
-.nav-link:hover { color: var(--gf-text-primary); }
-.hero {
-  max-width: 680px;
-  border-bottom: 1px solid var(--gf-border);
-  padding: 58px 0 64px;
-}
-.eyebrow,
-.section-kicker,
-.meta-label {
-  margin: 0;
-  color: var(--gf-text-faint);
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-.hero h1 {
-  margin: 18px 0 0;
-  color: var(--gf-text-primary);
-  font-family: var(--gf-font-sans);
-  font-size: 56px;
-  font-weight: 600;
-  line-height: 1.03;
-  letter-spacing: -0.03em;
-}
-.lede {
-  max-width: 560px;
-  margin: 20px 0 0;
-  color: var(--gf-text-muted);
-  font-size: 14px;
-  line-height: 1.8;
-}
-.hero-endpoint {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: 620px;
-  margin-top: 28px;
-}
-.hero-endpoint .endpoint-code {
-  min-width: 0;
-  flex: 1 1 auto;
-  color: var(--gf-text-primary);
-}
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 24px;
-}
-.copy {
-  flex-shrink: 0;
-}
-.section {
-  border-bottom: 1px solid var(--gf-border);
-  padding: 82px 0;
-}
-.section-head {
-  display: grid;
-  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-  gap: 42px;
-  align-items: end;
-  margin-bottom: 32px;
-}
-.section-title {
-  margin: 14px 0 0;
-  font-family: var(--gf-font-sans);
-  font-size: 42px;
-  font-weight: 600;
-  line-height: 1.02;
-  letter-spacing: -0.03em;
-}
-.section-title em {
-  color: var(--gf-text-muted);
-  font-style: normal;
-  font-weight: 600;
-}
-.section-copy {
-  margin: 0;
-  color: var(--gf-text-muted);
-  font-size: 14px;
-  line-height: 1.8;
-}
-.section-copy a {
-  color: var(--gf-text-secondary);
-  text-decoration: underline;
-}
-.section-copy a:hover { color: var(--gf-text-primary); }
-.tablist {
-  display: flex;
-  gap: 0;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--gf-border);
-  scrollbar-width: none;
-}
-.tab {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  white-space: nowrap;
-  border: 0;
-  border-right: 1px solid var(--gf-border);
-  background: transparent;
-  color: var(--gf-text-muted);
-  padding: 0 16px;
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.tab:hover { color: var(--gf-text-primary); }
-.tab-logos {
-  display: inline-flex;
-  gap: 4px;
-}
-.client-logo {
-  display: inline-grid;
-  width: 20px;
-  height: 20px;
-  place-items: center;
-  border-radius: 5px;
-  background: #fff;
-  color-scheme: light;
-}
-.client-logo-grok { background: #050505; }
-.client-logo img {
-  display: block;
-  width: 14px;
-  height: 14px;
-}
-.tab[aria-selected="true"] {
-  background: var(--gf-bg-hover);
-  color: var(--gf-text-primary);
-}
-.tabpanel {
-  display: none;
-  padding: 0 26px 6px;
-}
-.tabpanel.is-active { display: block; }
-.setup-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  border-bottom: 1px solid var(--gf-border);
-  padding: 22px 0;
-}
-.instruction-title {
-  margin: 0;
-  color: var(--gf-text-primary);
-  font-family: var(--gf-font-sans);
-  font-size: 27px;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-}
-.steps {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.step {
-  display: grid;
-  grid-template-columns: 68px minmax(0, 1fr);
-  gap: 18px;
-  border-bottom: 1px solid var(--gf-divider-subtle);
-  padding: 24px 0;
-}
-.step > div {
-  min-width: 0;
-}
-.step:last-child { border-bottom: 0; }
-.step-number {
-  color: var(--gf-text-faint);
-  font-family: var(--gf-font-sans);
-  font-size: 32px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1;
-}
-.step-title {
-  margin: 0;
-  color: var(--gf-text-primary);
-  font-size: 14px;
-  font-weight: 750;
-}
-.step-copy {
-  margin: 5px 0 0;
-  color: var(--gf-text-muted);
-  font-size: 13px;
-  line-height: 1.6;
-}
-code, pre {
-  font-family: "SF Mono", SFMono-Regular, Consolas, Menlo, monospace;
-}
-.code-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-top: 12px;
-}
-.code-row pre {
-  min-width: 0;
-  flex: 1 1 auto;
-  margin: 0;
-}
-.prompt-block {
-  max-height: 320px;
-  overflow: auto;
-  white-space: pre-wrap;
-}
-.site-footer {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 18px;
-  align-items: center;
-  padding: 36px 0 44px;
-  color: var(--gf-text-faint);
-  font-size: 11px;
-}
-.footer-note {
-  max-width: 560px;
-  margin: 0;
-  line-height: 1.6;
-}
-.footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 16px;
-}
-.footer-links a {
-  color: var(--gf-text-muted);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.footer-links a:hover { color: var(--gf-text-primary); }
-@media (max-width: 920px) {
-  .section-head {
-    grid-template-columns: 1fr;
-  }
-  .hero h1 { font-size: 46px; }
-}
-@media (max-width: 640px) {
-  .page { width: min(100vw - 24px, 1120px); }
-  .site-nav { align-items: flex-start; padding: 12px 0; }
-  .nav-links { gap: 10px; }
-  .nav-link { display: none; }
-  .hero { padding: 44px 0 48px; }
-  .hero h1 { font-size: 36px; }
-  .hero-endpoint { gap: 8px; }
-  .section { padding: 56px 0; }
-  .section-title { font-size: 34px; }
-  .tabpanel { padding: 0 16px 4px; }
-  .tablist { flex-wrap: wrap; }
-  .tab {
-    flex: 1 1 100%;
-    border-bottom: 1px solid var(--gf-border);
-    padding: 0 10px;
-  }
-  .code-row { gap: 8px; }
-  .step { grid-template-columns: 1fr; gap: 8px; }
-  .step-number { font-size: 26px; }
-  .site-footer { grid-template-columns: 1fr; }
-  .footer-links { justify-content: flex-start; }
-}
+${setupPageCss}
 </style>
 ${postHogSnippet}
 </head>
 <body class="${ui.root}">
+<nav class="page site-nav" aria-label="Genfeed MCP">
+  <a class="brand" href="https://genfeed.ai" rel="noopener noreferrer">
+    <img src="/icons/genfeed-mark-dark.svg" alt="" width="30" height="30" />
+    <span>Genfeed <span class="brand-product">MCP</span></span>
+  </a>
+  <div class="nav-links">
+    <a class="nav-link" href="${docsGuideUrlSafe}" rel="noopener noreferrer">Docs</a>
+    <a class="nav-link" href="${websiteUrlSafe}/pricing" rel="noopener noreferrer">Pricing</a>
+    <a class="${ui.buttonPrimary}" href="${appUrlSafe}" rel="noopener noreferrer">Open Genfeed</a>
+  </div>
+</nav>
 <main class="page">
-  <nav class="site-nav" aria-label="Genfeed MCP">
-    <a class="brand" href="https://genfeed.ai" rel="noopener noreferrer">
-      <span class="mark" aria-hidden="true">G</span>
-      <span class="brand-name">Genfeed MCP</span>
-    </a>
-    <div class="nav-links" aria-label="MCP navigation">
-      <a class="nav-link" href="${docsGuideUrlSafe}" rel="noopener noreferrer">Docs</a>
-      <a class="${ui.buttonPrimary}" href="${connectUrlSafe}" rel="noopener noreferrer">Connect Genfeed</a>
-    </div>
-  </nav>
-
   <header class="hero">
-    <p class="eyebrow">MCP server</p>
-    <h1>Connect any AI agent to Genfeed.</h1>
-    <p class="lede">Draft, schedule, generate and measure content through your AI client.</p>
-    <div class="hero-endpoint">
-      <div class="${ui.codeBlock} endpoint-code" id="mcp-url">${mcpUrlSafe}</div>
-      <button class="${ui.buttonSecondary} copy" type="button" id="mcp-url-copy" data-copy="${mcpUrlSafe}" aria-label="Copy MCP endpoint">Copy</button>
-    </div>
-    <div class="hero-actions">
-      <a class="${ui.buttonPrimary}" href="${connectUrlSafe}" rel="noopener noreferrer">Start guided setup</a>
-      <a class="${ui.buttonSecondary}" href="${docsGuideUrlSafe}" rel="noopener noreferrer">Read MCP docs</a>
+    <h1><span class="sr-only">Run Genfeed from your agent</span><span aria-hidden="true">Run Genfeed from<br /><span class="headline-agents">${renderHeadlineAgents()}</span></span></h1>
+    <p class="lede">Add Genfeed over MCP and work where you already work. Review drafts, publish and see what worked in one dashboard.</p>
+    <div class="endpoint">
+      <code class="endpoint-url" id="mcp-url">${mcpUrlSafe}</code>
+      <button class="${ui.buttonPrimary}" type="button" id="mcp-url-copy" data-copy="${mcpUrlSafe}" aria-label="Copy MCP endpoint">${renderCopyLabel('Copy URL')}</button>
     </div>
   </header>
 
-  <section class="section" aria-labelledby="setup-title">
-    <div class="section-head">
-      <div>
-        <p class="section-kicker">Setup</p>
-        <h2 class="section-title" id="setup-title">One server. <em>Any client.</em></h2>
-      </div>
-      <p class="section-copy">Add Genfeed to your client and approve access in your browser. No API key is required. Need more detail? Read the <a href="${oauthDocsUrlSafe}" rel="noopener noreferrer">OAuth setup guide</a>. For the CLI, run <code class="${ui.inlineCode}">genfeed login</code> and approve in the browser — do not paste a secret.</p>
-    </div>
-
-    <div class="${ui.card}">
+  <section aria-labelledby="setup-title">
+    <h2 class="sr-only" id="setup-title">Connect your agent</h2>
+    ${renderFrame(`
       <div class="tablist" role="tablist" aria-label="Client setup instructions">
         ${tabsMarkup}
       </div>
-
-      ${panelsMarkup}
-    </div>
+      ${panelsMarkup}`)}
+    <p class="setup-note">You approve access in your browser. Need more detail? Read the <a href="${oauthDocsUrlSafe}" rel="noopener noreferrer">OAuth setup guide</a>. Client without OAuth? Use an API key in <a href="${connectUrlSafe}" rel="noopener noreferrer">guided setup</a>. For the CLI, run <code class="${ui.inlineCode}">genfeed login</code>.</p>
   </section>
 
-  <footer class="site-footer">
-    <p class="footer-note">Claude requires browser OAuth. Other clients can use the manual API-key fallback in guided setup. For the CLI, run <code class="${ui.inlineCode}">genfeed login</code>. Keep tokens out of shared logs.</p>
+  <section class="work" aria-labelledby="work-title">
+    <h2 id="work-title">Then ask for the work</h2>
+    <p class="lede">One request in your agent. Every draft waits for your review in Genfeed.</p>
+    ${renderCampaignBoard()}
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="page">
+    <span>Keep tokens out of chats and shared logs.</span>
     <div class="footer-links">
       <a href="${docsUrlSafe}" rel="noopener noreferrer">Documentation</a>
       <a href="${docsGuideUrlSafe}" rel="noopener noreferrer">MCP guide</a>
@@ -775,8 +487,8 @@ ${postHogSnippet}
       <a href="/v1/health" rel="noopener noreferrer">Health</a>
       <a href="https://genfeed.ai" rel="noopener noreferrer">genfeed.ai</a>
     </div>
-  </footer>
-</main>
+  </div>
+</footer>
 <script>
   function setActiveTab(next) {
     document.querySelectorAll('[role="tab"][data-tab]').forEach(function (tab) {
@@ -838,27 +550,31 @@ ${postHogSnippet}
     });
   }
 
-  document.querySelectorAll('button[data-copy]').forEach(function (btn) {
+  document.querySelectorAll('button[data-copy], button[data-copy-source]').forEach(function (btn) {
+    var label = btn.querySelector('[data-copy-label]');
+    var idleText = label.textContent;
+    var resetTimer;
     btn.addEventListener('click', function () {
-      var text = btn.getAttribute('data-copy') || '';
+      var source = document.getElementById(btn.getAttribute('data-copy-source') || '');
+      var text = btn.getAttribute('data-copy') || (source ? source.textContent : '');
+      if (!text) return;
       navigator.clipboard.writeText(text).then(function () {
-        var previous = btn.textContent;
-        btn.textContent = 'Copied';
-        setTimeout(function () { btn.textContent = previous; }, 1500);
+        label.textContent = 'Copied';
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(function () { label.textContent = idleText; }, 1500);
       });
     });
   });
 
-  document.querySelectorAll('button[data-copy-source]').forEach(function (btn) {
+  document.querySelectorAll('button[data-play]').forEach(function (btn) {
+    var video = btn.parentNode.querySelector('video');
     btn.addEventListener('click', function () {
-      var sourceId = btn.getAttribute('data-copy-source') || '';
-      var source = document.getElementById(sourceId);
-      var text = source ? source.textContent || '' : '';
-      if (!text) return;
-      navigator.clipboard.writeText(text).then(function () {
-        var previous = btn.textContent;
-        btn.textContent = 'Copied';
-        setTimeout(function () { btn.textContent = previous; }, 1500);
+      if (video.paused) video.play();
+      else video.pause();
+    });
+    ['play', 'pause'].forEach(function (type) {
+      video.addEventListener(type, function () {
+        btn.setAttribute('aria-pressed', String(!video.paused));
       });
     });
   });

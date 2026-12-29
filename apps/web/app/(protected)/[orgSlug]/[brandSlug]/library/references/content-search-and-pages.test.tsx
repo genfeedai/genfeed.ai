@@ -20,16 +20,16 @@ const PAGE_SIZE = 2;
 interface Row {
   handle: string;
   id: string;
+  kind: string;
   label: string;
 }
 
 /** An in-memory API that searches and pages the way the real lists do. */
 const server = vi.hoisted(() => ({
-  characters: [] as Row[],
-  elements: [] as Row[],
-  isElementsDown: false,
+  isListDown: false,
   /** Set to hold a save open until the test lets it finish. */
   pendingSave: undefined as Promise<void> | undefined,
+  rows: [] as Row[],
 }));
 
 const navigation = vi.hoisted(() => ({
@@ -37,9 +37,11 @@ const navigation = vi.hoisted(() => ({
   search: '',
 }));
 
-function readPage(rows: Row[], page = 1, term = '') {
-  const matches = rows.filter((row) =>
-    `${row.label} ${row.handle}`.toLowerCase().includes(term.toLowerCase()),
+function readPage(page = 1, term = '', kinds: readonly string[] = []) {
+  const matches = server.rows.filter(
+    (row) =>
+      `${row.label} ${row.handle}`.toLowerCase().includes(term.toLowerCase()) &&
+      (kinds.length === 0 || kinds.includes(row.kind)),
   );
   return paginatedResponse(
     matches.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
@@ -99,6 +101,7 @@ vi.mock(
   '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
   () => ({
     useGalleryModal: () => ({ closeGallery: vi.fn(), openGallery: vi.fn() }),
+    useUploadModal: () => ({ closeUpload: vi.fn(), openUpload: vi.fn() }),
   }),
 );
 
@@ -136,10 +139,7 @@ vi.mock('@services/core/notifications.service', () => ({
 
 vi.mock('@services/content/personas.service', () => ({
   PersonasService: {
-    getInstance: () => ({
-      listCharactersPage: async (query: { page?: number; search?: string }) =>
-        readPage(server.characters, query.page, query.search),
-    }),
+    getInstance: () => ({}),
   },
 }));
 
@@ -147,33 +147,41 @@ vi.mock('@services/content/library-elements.service', async (original) => ({
   ...(await original<object>()),
   LibraryElementsService: {
     getInstance: () => ({
-      listPage: async (query: { page?: number; q?: string }) => {
-        if (server.isElementsDown) {
+      listPage: async (query: {
+        kind?: readonly string[];
+        page?: number;
+        q?: string;
+      }) => {
+        if (server.isListDown) {
           throw new Error('503');
         }
-        return readPage(server.elements, query.page, query.q);
+        return readPage(query.page, query.q, query.kind);
       },
       post: async (input: { handle: string; label: string }) => {
         await server.pendingSave;
-        server.elements.unshift({
+        server.rows.unshift({
           ...element(input.label),
           handle: input.handle,
         });
       },
       removeElement: async (id: string) => {
-        server.elements = server.elements.filter((row) => row.id !== id);
+        server.rows = server.rows.filter((row) => row.id !== id);
       },
     }),
   },
 }));
 
-function row(label: string) {
+function row(label: string, kind: string) {
   const handle = label.toLowerCase();
-  return { handle, id: handle, label, referenceIngredientIds: [] };
+  return { handle, id: handle, kind, label, referenceIngredientIds: [] };
+}
+
+function character(label: string) {
+  return row(label, 'CHARACTER');
 }
 
 function element(label: string) {
-  return { ...row(label), kind: 'LOCATION' };
+  return row(label, 'LOCATION');
 }
 
 function renderPage() {
@@ -189,13 +197,24 @@ function search(value: string) {
 describe('Library References search and pages', () => {
   beforeEach(() => {
     navigation.search = '';
-    server.characters = [row('Anna'), row('Bruno'), row('Clara')];
-    server.elements = [element('Loft'), element('Garden'), element('Pier')];
-    server.isElementsDown = false;
+    server.rows = [character('Anna'), element('Loft'), character('Clara')];
+    server.isListDown = false;
     server.pendingSave = undefined;
   });
 
-  it('finds a character that sits on another page, from any page', async () => {
+  it('lists characters and elements in one table with one total', async () => {
+    renderPage();
+
+    const table = await screen.findByRole('table', { name: 'References' });
+    expect(await within(table).findByText('Anna')).toBeInTheDocument();
+    expect(within(table).getByText('Loft')).toBeInTheDocument();
+    expect(within(table).getByText('Character')).toBeInTheDocument();
+    expect(within(table).getByText('Location')).toBeInTheDocument();
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(screen.getByText('3 references')).toBeInTheDocument();
+  });
+
+  it('finds a reference that sits on another page, from any page', async () => {
     navigation.search = 'page=2';
     renderPage();
     await screen.findByText('Clara');
@@ -204,22 +223,28 @@ describe('Library References search and pages', () => {
 
     expect(await screen.findByText('Anna')).toBeInTheDocument();
     expect(screen.queryByText('Clara')).not.toBeInTheDocument();
-    expect(screen.getByText('1 character')).toBeInTheDocument();
+    expect(screen.getByText('1 reference')).toBeInTheDocument();
     expect(navigation.search).toBe('');
   });
 
-  it('keeps the create action when a search matches no character', async () => {
+  it('narrows the table to a type and starts it on page 1', async () => {
+    navigation.search = 'page=2';
     renderPage();
-    await screen.findByText('Anna');
+    await screen.findByText('Clara');
 
-    search('nobody');
-
-    await waitFor(() =>
-      expect(screen.queryByText('Anna')).not.toBeInTheDocument(),
+    fireEvent.keyDown(screen.getAllByRole('button', { name: /^Type/ })[0], {
+      key: 'Enter',
+    });
+    fireEvent.keyDown(await screen.findByRole('menuitem', { name: /^Type/ }), {
+      key: 'ArrowRight',
+    });
+    fireEvent.click(
+      await screen.findByRole('menuitemcheckbox', { name: 'Location' }),
     );
-    expect(
-      screen.getAllByRole('button', { name: 'New character' }),
-    ).toHaveLength(1);
+
+    expect(await screen.findByText('@loft')).toBeInTheDocument();
+    expect(screen.queryByText('Clara')).not.toBeInTheDocument();
+    expect(navigation.search).toBe('');
   });
 
   it('says that nothing matches a search, not that the Library is empty', async () => {
@@ -228,52 +253,43 @@ describe('Library References search and pages', () => {
 
     search('nobody');
 
-    expect(await screen.findByText('No characters match')).toBeInTheDocument();
-    expect(await screen.findByText('No elements match')).toBeInTheDocument();
-  });
-
-  it('reaches every element and starts a new search on page 1', async () => {
-    server.characters = [];
-    renderPage();
-    await screen.findByText('Loft');
-    expect(screen.getByText('3 elements')).toBeInTheDocument();
-    expect(screen.queryByText('Pier')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('link', { name: '2' }));
-    expect(await screen.findByText('Pier')).toBeInTheDocument();
-    expect(navigation.search).toBe('');
-
-    search('loft');
-    expect(await screen.findByText('Loft')).toBeInTheDocument();
-    expect(await screen.findByText('1 element')).toBeInTheDocument();
+    expect(await screen.findByText('No references match')).toBeInTheDocument();
+    expect(screen.queryByText('No references yet')).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: 'New character' }),
+    ).toHaveLength(1);
   });
 
   it('steps back when the last row of the last page is removed', async () => {
-    server.characters = [];
+    server.rows = [character('Anna'), character('Clara'), element('Pier')];
+    navigation.search = 'page=2';
     renderPage();
-    await screen.findByText('Loft');
-    fireEvent.click(screen.getByRole('link', { name: '2' }));
     await screen.findByText('Pier');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Pier' }));
+    fireEvent.keyDown(
+      screen.getByRole('button', { name: 'More actions for Pier' }),
+      { key: 'Enter' },
+    );
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }));
 
-    expect(await screen.findByText('Loft')).toBeInTheDocument();
-    expect(screen.getByText('2 elements')).toBeInTheDocument();
+    expect(await screen.findByText('Anna')).toBeInTheDocument();
+    expect(screen.getByText('2 references')).toBeInTheDocument();
+    expect(navigation.search).toBe('');
   });
 
-  it('offers a retry when the elements fail to load', async () => {
-    server.isElementsDown = true;
+  it('offers a retry when the list fails to load', async () => {
+    server.isListDown = true;
     renderPage();
 
     expect(
-      await screen.findByText('Could not load elements'),
+      await screen.findByText('Could not load references'),
     ).toBeInTheDocument();
-    server.isElementsDown = false;
+    server.isListDown = false;
     fireEvent.click(screen.getByRole('button', { name: /try again|retry/i }));
 
     expect(await screen.findByText('Loft')).toBeInTheDocument();
     expect(
-      screen.queryByText('Could not load elements'),
+      screen.queryByText('Could not load references'),
     ).not.toBeInTheDocument();
   });
 

@@ -13,10 +13,12 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ brandId: state.brandId }),
 }));
 
-vi.mock('@genfeedai/agent', () => ({
+const storeMock = vi.hoisted(() => ({
   useAgentChatStore: (selector: (store: { threads: unknown[] }) => unknown) =>
     selector(state),
 }));
+vi.mock('@genfeedai/agent', () => storeMock);
+vi.mock('@genfeedai/agent/stores/agent-chat.store', () => storeMock);
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
@@ -78,7 +80,9 @@ describe('AgentRailPreview', () => {
     render(<AgentRailPreview href="/acme/moonrise/agent" />);
 
     expect(
-      screen.getByRole('link', { name: 'common.automation.scheduled.title' }),
+      screen.getByRole('link', {
+        name: 'common.appRail.preview.agent.scheduledTitle',
+      }),
     ).toHaveAttribute('href', '/acme/moonrise/automation/runs?view=schedules');
   });
 
@@ -88,7 +92,9 @@ describe('AgentRailPreview', () => {
     render(<AgentRailPreview href="/acme/~/agent" />);
 
     expect(
-      screen.getByRole('link', { name: 'common.automation.scheduled.title' }),
+      screen.getByRole('link', {
+        name: 'common.appRail.preview.agent.scheduledTitle',
+      }),
     ).toHaveAttribute('href', '/acme/~/automation/runs?view=schedules');
   });
 });

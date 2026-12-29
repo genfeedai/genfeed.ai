@@ -5,10 +5,12 @@ import {
   isAmbiguousAcknowledgementError,
   isForeignRunEvent,
 } from '@genfeedai/agent/hooks/agent-chat-stream.helpers';
+import { createTextReload } from '@genfeedai/agent/hooks/agent-chat-stream.live-text';
 import {
   isAgentStreamAwaitingRunId,
   transitionAgentStreamPhase,
 } from '@genfeedai/agent/hooks/agent-chat-stream.phase';
+import { createUiActionRunSettler } from '@genfeedai/agent/hooks/agent-chat-stream.plan-review';
 import {
   bindAgentStreamEntry,
   claimProvisionalAgentEvents,
@@ -22,6 +24,7 @@ import {
 import { attachAgentStreamSubscriptions } from '@genfeedai/agent/hooks/agent-chat-stream.subscriptions';
 import {
   type AgentStreamRunningThreadPatch,
+  applySnapshotToThreadSummary,
   markAgentStreamThreadRunning,
   updateAgentStreamThreadSummary,
 } from '@genfeedai/agent/hooks/agent-chat-stream.thread-summary';
@@ -53,7 +56,6 @@ import {
 } from '@genfeedai/agent/stores/agent-chat.store.run';
 import { toAgentRequestPageContext } from '@genfeedai/agent/utils/agent-page-context.util';
 import {
-  buildThreadSummaryFromSnapshot,
   mapSnapshotPendingInputRequest,
   mapSnapshotRunStatus,
   mapSnapshotWorkEvents,
@@ -82,6 +84,7 @@ export function createAgentStreamController(
   const subscribe = <T>(event: string, handler: (payload: T) => void) =>
     subscribeAgentStreamEntry(entry, event, handler);
   const { apiService, model } = options;
+  const settleUiActionRun = createUiActionRunSettler(apiService);
 
   const addMessage = presentationStore.getState().addMessage;
   const activeThreadId = entry.activeStreamThreadRef.current;
@@ -140,6 +143,8 @@ export function createAgentStreamController(
   const pageContext = presentationStore.getState().pageContext;
 
   const appendStreamToken = presentationStore.getState().appendStreamToken;
+  const syncStreamText = presentationStore.getState().syncStreamText;
+  const reloadLiveText = createTextReload(entry, apiService, syncStreamText);
   const setStreamingReasoning =
     presentationStore.getState().setStreamingReasoning;
   const addActiveToolCall = presentationStore.getState().addActiveToolCall;
@@ -357,7 +362,7 @@ export function createAgentStreamController(
       setActiveRunStatus,
       setError,
       setMessages,
-      settleUiActionRun: useAgentChatStore.getState().settleUiActionRun,
+      settleUiActionRun,
       adoptThreadScope: (threadId, scope) => {
         const known = useAgentChatStore
           .getState()
@@ -422,6 +427,8 @@ export function createAgentStreamController(
         addPendingUiActions,
         addWorkEvent,
         appendStreamToken,
+        reloadLiveText,
+        syncStreamText,
         applySourceActionUpdate: (sourceId, card) => {
           const state = presentationStore.getState();
           const isLoaded =
@@ -490,7 +497,7 @@ export function createAgentStreamController(
         setPendingInputRequest,
         setRunStartedAt,
         setStreamingReasoning,
-        settleUiActionRun: useAgentChatStore.getState().settleUiActionRun,
+        settleUiActionRun,
         subscribe,
         isActuallyVisible: (threadId) =>
           useAgentChatStore.getState().activeThreadId === threadId,
@@ -955,18 +962,16 @@ export function createAgentStreamController(
           entry.pendingCompletionRef.current !== pending
         )
           return;
-        if (entry.revision !== revision) {
-          scheduleCompletionWatchdog();
-          return;
-        }
-        const status = mapSnapshotRunStatus(snapshot.activeRun?.status);
+        // Newer events arrived, or the thread moved to another run: keep watching.
         if (
-          snapshot.activeRun?.runId &&
-          snapshot.activeRun.runId !== pending.runId
+          entry.revision !== revision ||
+          (snapshot.activeRun?.runId &&
+            snapshot.activeRun.runId !== pending.runId)
         ) {
           scheduleCompletionWatchdog();
           return;
         }
+        const status = mapSnapshotRunStatus(snapshot.activeRun?.status);
         entry.needsReconciliation = false;
         useAgentChatStore
           .getState()
@@ -989,17 +994,11 @@ export function createAgentStreamController(
           stream: {
             ...state.stream,
             isStreaming: status === 'running',
-            streamingContent: '',
+            streamingContent: snapshot.activeRun?.liveText ?? '',
             streamingReasoning: '',
           },
         }));
-        updateThreadSummary(
-          pending.threadId,
-          buildThreadSummaryFromSnapshot(snapshot, {
-            isVisible:
-              useAgentChatStore.getState().activeThreadId === pending.threadId,
-          }),
-        );
+        applySnapshotToThreadSummary(entry, pending.threadId, snapshot);
         if (status === 'running') scheduleCompletionWatchdog();
         else if (presentationStore.getState().pendingInputRequest)
           clearCompletionWatchdog();

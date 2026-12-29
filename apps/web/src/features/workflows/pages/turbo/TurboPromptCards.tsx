@@ -3,7 +3,7 @@
 import type { PromptBarSuggestionItem } from '@genfeedai/props/prompt-bars/prompt-bar-suggestion-item.props';
 import { starterThumbnail } from '@helpers/media/starter/starter-thumbnail.helper';
 import CreativeAppStarterCards from '@ui/layout/creative-app-starter-cards/CreativeAppStarterCards';
-import { Sparkles } from 'lucide-react';
+import { Lightbulb } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import { useTurboBrandIdeas } from '@/features/workflows/hooks/use-turbo-brand-ideas';
@@ -31,7 +31,7 @@ export default function TurboPromptCards({
   const suggestions: PromptBarSuggestionItem[] = hasIdeas
     ? proposals.map((proposal, index) => ({
         description: proposal.why,
-        icon: <Sparkles />,
+        icon: <Lightbulb />,
         id: String(index),
         label: proposal.title,
         prompt: proposal.angle,

@@ -1,4 +1,8 @@
 import { createHash } from 'node:crypto';
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { captureAndDetectNativeSourceExposureObservation } from '@api/collections/outliers/services/breakout-collected-signal.util';
 import { BreakoutRemixOfferService } from '@api/collections/outliers/services/breakout-remix-offer.service';
@@ -9,6 +13,8 @@ import {
   replacePostIngredientLinks,
 } from '@api/collections/posts/services/post-ingredient-links.util';
 import type { SourcePostDocument } from '@api/collections/source-posts/schemas/source-post.schema';
+import { recordCollectedComment } from '@api/collections/source-posts/services/collected-comment.util';
+import { toSourcePostColumns } from '@api/collections/source-posts/services/source-post-columns.util';
 import {
   readPlaybackFields,
   type TrendPlaybackFields,
@@ -25,6 +31,7 @@ import {
   SocialSourcePlatform,
   SocialSourceType,
   SourcePostActionType,
+  type SourcePostKind,
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import type {
@@ -81,10 +88,13 @@ type CollectedPostData = {
   authorId: string | null;
   contentType: string;
   hashtags: string[];
+  inReplyToExternalId?: string;
+  kind?: `${SourcePostKind}`;
   mediaUrls: string[];
   metrics: SourcePostMetrics;
   platform: string;
   publishedAt: Date | null;
+  quotedExternalId?: string;
   raw: Record<string, unknown>;
   sourceUrl: string | null;
   text: string | null;
@@ -238,6 +248,7 @@ export class SourcePostsService {
     if (!post) {
       throw new NotFoundException({ message: 'Source post not found' });
     }
+    assertPlatformAvailable(post.platform);
 
     return post;
   }
@@ -354,6 +365,13 @@ export class SourcePostsService {
             );
         }
       }
+      await recordCollectedComment(this.prisma, this._logger, {
+        brandId: source.brandId,
+        credentialId: accountSource.credentialId,
+        isOwnAccount: accountSource.sourceType === SocialSourceType.OWN_ACCOUNT,
+        organizationId: source.organizationId,
+        post: { ...postData, externalId },
+      });
       collected.push(saved);
     }
 
@@ -451,6 +469,11 @@ export class SourcePostsService {
     source: SourceRecord,
   ): CollectedPostData {
     return {
+      ...toSourcePostColumns({
+        platform: source.platform,
+        raw: post.raw,
+        text: post.text,
+      }),
       authorAvatarUrl: post.authorAvatarUrl ?? source.avatarUrl ?? null,
       authorDisplayName: post.authorDisplayName ?? source.displayName ?? null,
       authorFollowersCount:
@@ -486,6 +509,7 @@ export class SourcePostsService {
       take: Math.min(100, Math.max(1, limit)),
       where: scopedWhere(organizationId, {
         brandId,
+        ...hiddenYoutubeWhere('youtube'),
         ...(sourceIds.length > 0 ? { sourceId: { in: sourceIds } } : {}),
         ...(sourceTypes.length > 0
           ? { source: { is: { sourceType: { in: sourceTypes } } } }
@@ -745,7 +769,7 @@ export class SourcePostsService {
       ...post.ingredientLinks.map((link) => link.ingredient.id),
       ingredientId,
     ]);
-    const updated = await this.db.post.update({
+    await this.db.post.update({
       data: {
         category: 'IMAGE',
         ingredientLinks: replacePostIngredientLinks(Array.from(ingredientIds)),
@@ -756,12 +780,8 @@ export class SourcePostsService {
       }),
     });
 
-    return {
-      ingredientId,
-      post: updated,
-      postId,
-      status: 'attached',
-    };
+    // The action returns ids only; the post row stays server-side.
+    return { ingredientId, postId };
   }
 
   private buildScopedWhere(
@@ -776,9 +796,11 @@ export class SourcePostsService {
   ) {
     const where: Record<string, unknown> = scopedWhere(context.organizationId, {
       brandId: context.brandId,
+      ...hiddenYoutubeWhere('youtube'),
     });
 
     if (query.platform) {
+      assertPlatformAvailable(query.platform);
       where.platform = query.platform;
     }
 

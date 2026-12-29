@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { mapPostCategoryToContentType } from '@api/collections/content-performance/utils/content-performance-category.util';
 import { OutlierConfigurationService } from '@api/collections/outliers/services/outlier-configuration.service';
 import { normalizeOutlierContentType } from '@api/collections/outliers/services/outlier-inputs.service';
@@ -15,6 +16,7 @@ import type {
   WinnerPostsQuery,
 } from '@genfeedai/contracts/interfaces';
 import { classifyWinners } from '@genfeedai/helpers';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -137,18 +139,21 @@ export class WinnerClassificationService {
     query: WinnerPostsQuery,
   ): Promise<WinnerCandidate[]> {
     const { organizationId, brandId } = query;
+    assertPlatformAvailable(query.platform);
     const platform = query.platform
       ? toPrismaCredentialPlatform(query.platform)
       : undefined;
     // An unknown platform names nothing; it must not widen to every platform.
     if (query.platform && !platform) return [];
-    const latest = await this.prisma.$queryRaw<Array<{ id: string }>>(
-      latestWinnerAnalyticsIds({
-        brandId,
-        limit: MAX_ANALYTICS_ROWS,
-        organizationId,
-        platform,
-      }),
+    const latest = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<Array<{ id: string }>>(
+        latestWinnerAnalyticsIds({
+          brandId,
+          limit: MAX_ANALYTICS_ROWS,
+          organizationId,
+          platform,
+        }),
+      ),
     );
     if (!latest.length) return [];
     const rows = await this.prisma.postAnalytics.findMany({

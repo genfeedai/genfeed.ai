@@ -15,8 +15,15 @@ import {
   type DraftModelChoicesSaver,
   takeDraftModelChoices,
 } from '@genfeedai/agent/utils/draft-model-choices.util';
+import {
+  removeUnsentMessage,
+  returnToComposer,
+} from '@genfeedai/agent/utils/return-unsent-message.util';
 import { syncAgentThreadFromTurn } from '@genfeedai/agent/utils/sync-agent-thread-from-turn';
-import type { AgentExternalRuntimeKey } from '@genfeedai/contracts/constants';
+import {
+  type AgentExternalRuntimeKey,
+  buildAgentLocalRunId,
+} from '@genfeedai/contracts/constants';
 import type {
   DesktopCliAgentEvent,
   IDesktopCliAgentMcpOutput,
@@ -25,8 +32,6 @@ import type {
   IGenfeedDesktopBridge,
 } from '@genfeedai/contracts/desktop';
 import { getBrowserTimezone } from '@genfeedai/helpers/formatting/timezone/timezone.helper';
-
-export const DESKTOP_CLI_RUN_ID_PREFIX = 'desktop-cli:';
 
 const ELECTRON_INVOKE_ERROR_PREFIX =
   /^Error invoking remote method '[^']+': (?:[A-Za-z]*Error: )?/;
@@ -45,6 +50,26 @@ export interface DesktopCliAgentTurnHandleRef {
 }
 
 const activeTurnsByRunId = new Map<string, DesktopCliAgentTurnHandle>();
+
+/** How long the server may still echo a turn after this window saw it end. */
+const OWN_TURN_ECHO_MS = 10_000;
+const ownTurnEndedAt = new Map<string, number>();
+
+/** This window runs a local turn in the thread and shows it by itself. */
+export function isDesktopCliTurnRunningHere(threadId: string): boolean {
+  return [...activeTurnsByRunId.values()].some(
+    (turn) => turn.threadId === threadId,
+  );
+}
+
+/** Live events of the thread are, or may still be, of this window's own turn. */
+export function isEchoOfDesktopCliTurn(threadId: string): boolean {
+  const endedAt = ownTurnEndedAt.get(threadId);
+  if (endedAt !== undefined && Date.now() - endedAt >= OWN_TURN_ECHO_MS) {
+    ownTurnEndedAt.delete(threadId);
+  }
+  return ownTurnEndedAt.has(threadId) || isDesktopCliTurnRunningHere(threadId);
+}
 
 /**
  * Cancels an active Desktop local turn by its chat store `runId`, even when
@@ -213,7 +238,7 @@ export function runDesktopCliAgentTurn(params: {
     ? readDesktopWorkspaceFolder()
     : null;
   const turnId = createTurnId();
-  const runId = `${DESKTOP_CLI_RUN_ID_PREFIX}${turnId}`;
+  const runId = buildAgentLocalRunId(turnId);
   const startedAt = new Date().toISOString();
   const userMessageId = `user-${turnId}`;
   const assistantMessageId = `desktop-cli-${turnId}`;
@@ -385,6 +410,9 @@ export function runDesktopCliAgentTurn(params: {
       unsubscribe();
       options?.signal?.removeEventListener('abort', handleAbort);
       activeTurnsByRunId.delete(runId);
+      if (localTurn.threadId) {
+        ownTurnEndedAt.set(localTurn.threadId, Date.now());
+      }
       if (activeTurnRef.current?.turnId === turnId) {
         activeTurnRef.current = null;
       }
@@ -515,7 +543,6 @@ export function runDesktopCliAgentTurn(params: {
     options?.signal?.addEventListener('abort', handleAbort, { once: true });
 
     const configValues = store.getState().acpConfigValues[runtimeKey];
-    const selectedSpecialistRole = store.getState().selectedSpecialistRole;
 
     bridge.agentRuntime
       .startTurn({
@@ -527,9 +554,6 @@ export function runDesktopCliAgentTurn(params: {
         ...(pageContext ? { pageContext } : {}),
         prompt: content,
         runtimeKey,
-        ...(selectedSpecialistRole
-          ? { specialistRole: selectedSpecialistRole }
-          : {}),
         threadId,
         turnId,
         ...(workspaceFolder ? { workspaceFolder } : {}),
@@ -575,8 +599,16 @@ export function runDesktopCliAgentTurn(params: {
         }));
       })
       .catch((error: unknown) => {
+        // Desktop refused the turn before it ran, so nothing was saved: the
+        // message goes back into the composer instead of failing the thread.
+        removeUnsentMessage({
+          before: thread,
+          messageId: userMessageId,
+          runId,
+          threadId,
+        });
         settle('failed');
-        store.getState().setError(readErrorMessage(error));
+        returnToComposer(content, threadId, readErrorMessage(error));
       });
   });
 }

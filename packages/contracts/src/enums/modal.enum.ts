@@ -55,5 +55,4 @@ export enum ModalEnum {
   UPLOAD = 'modal-upload',
   UPGRADE_PROMPT = 'modal-upgrade-prompt',
   WORKFLOW = 'modal-workflow',
-  EDIT_SETTING = 'modal-edit-setting',
 }

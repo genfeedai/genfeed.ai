@@ -1,32 +1,9 @@
 'use client';
 
-import {
-  CONNECTORS_MODAL_PARAM,
-  SETTINGS_MODAL_PARAM,
-} from '@genfeedai/contracts/constants';
+import { SETTINGS_MODAL_PARAM } from '@genfeedai/contracts/constants';
+import { buildSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo } from 'react';
-
-/**
- * The page the URL points at: the same page and query, with `?settings=` set
- * to `pageId`, or removed. One modal at a time, so Connectors closes.
- */
-function buildSettingsModalHref(
-  pathname: string,
-  searchString: string,
-  pageId: string | null,
-): string {
-  const params = new URLSearchParams(searchString);
-  if (pageId) {
-    params.delete(CONNECTORS_MODAL_PARAM);
-    params.set(SETTINGS_MODAL_PARAM, pageId);
-  } else {
-    params.delete(SETTINGS_MODAL_PARAM);
-  }
-  const query = params.toString();
-
-  return query ? `${pathname}?${query}` : pathname;
-}
 
 export interface SettingsModalState {
   /** The requested page id (`organization/general`), or `null` while closed. */
@@ -39,8 +16,8 @@ export interface SettingsModalState {
 }
 
 /**
- * The Settings modal lives in the URL query (`?settings=organization/general`)
- * like Connectors: it opens over whichever page the person is on and the page
+ * The Settings modal lives in the URL query (`?settings=organization/general`):
+ * it opens over whichever page the person is on and the page
  * underneath keeps its place and its state.
  */
 export function useSettingsModal(): SettingsModalState {

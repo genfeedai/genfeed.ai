@@ -40,6 +40,7 @@ import { VideoLengthUnavailableException } from '@api/services/router/video-leng
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
   canRunWithImageInput,
+  canWriteText,
   DEFAULT_CONTEXT_EMBEDDING_MODEL,
   GENERATION_CHOICE_TYPES,
   type GenerationChoiceModel,
@@ -48,6 +49,7 @@ import {
   hasNativeExtend,
   hasSourceVideoEdit,
   isModelChoiceType,
+  isRetiredGenerationModel,
   isSavedChoice,
   type ModelChoiceType,
   readSavedChoice,
@@ -59,6 +61,7 @@ import {
   quoteModelBillablePricing,
 } from '@genfeedai/pricing';
 import { LoggerService } from '@libs/logger/logger.service';
+import { BrandGuardedMap } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import {
   ForbiddenException,
@@ -137,9 +140,10 @@ export class RouterService {
     medium: 2,
   };
 
-  private readonly usableModelsCache: RouterCache<ModelDocument[]> = new Map();
+  private readonly usableModelsCache: RouterCache<ModelDocument[]> =
+    new BrandGuardedMap();
   private readonly pricingProfileCache: RouterCache<BillablePricingProfileResult> =
-    new Map();
+    new BrandGuardedMap();
 
   constructor(
     private readonly logger: LoggerService,
@@ -214,6 +218,7 @@ export class RouterService {
       (model) =>
         (!model.organizationId || model.organizationId === organizationId) &&
         model.isFree !== true &&
+        (category !== ModelCategory.TEXT || canWriteText(model)) &&
         readNumericCost(model) !== null &&
         (!model.isDiscovered || model.reviewStatus === 'approved'),
     );
@@ -269,10 +274,11 @@ export class RouterService {
       // An explicit choice of a retired model stops here. It is never swapped
       // for another model; the user picks a new one.
       if (
-        model?.lifecycle === ModelLifecycle.RETIRED &&
-        model.category === category
+        isRetiredGenerationModel(key) ||
+        (model?.lifecycle === ModelLifecycle.RETIRED &&
+          model.category === category)
       ) {
-        throw new RetiredModelException(key, model.label);
+        throw new RetiredModelException(key, model?.label);
       }
 
       // A candidate outside the caller's eligible set is passed over, but only

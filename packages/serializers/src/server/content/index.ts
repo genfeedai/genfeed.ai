@@ -1,3 +1,4 @@
+export * from '@serializers/server/content/ad-multiplier-run.serializer';
 // Auto-generated barrel file
 export * from '@serializers/server/content/agent-publish-audit.serializer';
 export * from '@serializers/server/content/article.serializer';
@@ -60,6 +61,7 @@ export * from '@serializers/server/content/post-follow-up.serializer';
 export * from '@serializers/server/content/posting-cadence.serializer';
 export * from '@serializers/server/content/posting-set.serializer';
 export * from '@serializers/server/content/presigned-upload.serializer';
+export * from '@serializers/server/content/public-tool-upload.serializer';
 export * from '@serializers/server/content/public-youtube-clipper-tool.serializer';
 export * from '@serializers/server/content/public-youtube-long-form-tool.serializer';
 export * from '@serializers/server/content/public-youtube-outliers-tool.serializer';

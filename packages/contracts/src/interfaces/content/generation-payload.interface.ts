@@ -71,6 +71,7 @@ export interface VideoGenerationPayload extends BaseGenerationPayload {
 }
 
 export interface ImageGenerationPayload extends BaseGenerationPayload {
+  maximumImageCredits?: number;
   brandLayer?: GenerationBrandLayerRequest;
   crunQuoteId?: string;
   crunControls?: CrunImageQuoteControls;

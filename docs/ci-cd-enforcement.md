@@ -29,7 +29,7 @@ separate metadata checks without rerunning source validation.
 | [PR Title](../.github/workflows/pr-title.yml) | Validates the title without checking out code. |
 | [PR Text Gate](../.github/workflows/pr-text-gate.yml) | Scans the title, body and commit messages using the default branch's scanner and a read-only token. |
 | Build Server Image | CI builds the image when an image input changes, including CI itself. Only an explicit negative scope result skips the build. |
-| Tests Gate | CI requires the current run's Core Validation verdict. Frontend Validation runs independently. |
+| Tests Gate | CI requires the current run's Core Validation verdict. For a change that touches the server this includes [API E2E Full and the proactive production turn acceptance](e2e-tiers.md#server-suites-on-pull-requests). Frontend Validation runs independently. |
 | [Review lockfile diff and Audit lockfile (critical)](../.github/workflows/dependency-review.yml) | Dependency Review checks new dependencies and runs the full critical audit for manifest or lockfile changes. |
 
 The title and text workflows use `pull_request_target` on opened, edited,

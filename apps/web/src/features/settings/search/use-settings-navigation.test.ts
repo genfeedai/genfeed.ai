@@ -40,16 +40,16 @@ describe('useSettingsNavigation', () => {
     async (anchor) => {
       const source = mountAnchor(anchor);
       const { result, rerender } = renderHook(() => useSettingsNavigation());
-      act(() => result.current(`/settings/personal#${anchor}`));
+      act(() => result.current(`/acme/~/agent#${anchor}`));
       expect(source.scrollIntoView).not.toHaveBeenCalled();
       source.remove();
-      navigation.pathname = '/settings/personal';
+      navigation.pathname = '/acme/~/agent';
       rerender();
       const premature = mountAnchor(anchor);
       await act(async () => {});
       expect(premature.scrollIntoView).not.toHaveBeenCalled();
       premature.remove();
-      moveTo('/settings/personal');
+      moveTo('/acme/~/agent');
       const target = mountAnchor(anchor);
       await act(async () => {});
       expect(target.scrollIntoView).toHaveBeenCalledExactlyOnceWith({
@@ -64,23 +64,23 @@ describe('useSettingsNavigation', () => {
 
   it('waits when the browser reaches the destination before the React pathname', async () => {
     const { result, rerender } = renderHook(() => useSettingsNavigation());
-    act(() => result.current('/settings/personal#appearance'));
-    window.history.replaceState({}, '', '/settings/personal#appearance');
+    act(() => result.current('/acme/~/agent#appearance'));
+    window.history.replaceState({}, '', '/acme/~/agent#appearance');
     const target = mountAnchor('appearance');
     await act(async () => {});
     expect(target.scrollIntoView).not.toHaveBeenCalled();
-    navigation.pathname = '/settings/personal';
+    navigation.pathname = '/acme/~/agent';
     rerender();
     expect(target.scrollIntoView).toHaveBeenCalledTimes(1);
   });
 
   it('reveals an id added after mount and releases the observer and deadline on success', async () => {
     vi.useFakeTimers();
-    moveTo('/settings/personal');
+    moveTo('/acme/~/agent');
     const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect');
     const target = mountAnchor('pending-section');
     const { result } = renderHook(() => useSettingsNavigation());
-    act(() => result.current('/settings/personal#features'));
+    act(() => result.current('/acme/~/agent#features'));
     target.id = 'features';
     await act(async () => {});
     expect(target.scrollIntoView).toHaveBeenCalledTimes(1);
@@ -90,30 +90,30 @@ describe('useSettingsNavigation', () => {
   });
 
   it('restarts repeated selections on the same route', () => {
-    moveTo('/settings/personal');
+    moveTo('/acme/~/agent');
     const target = mountAnchor('appearance');
     const { result } = renderHook(() => useSettingsNavigation());
-    act(() => result.current('/settings/personal#appearance'));
-    act(() => result.current('/settings/personal#appearance'));
+    act(() => result.current('/acme/~/agent#appearance'));
+    act(() => result.current('/acme/~/agent#appearance'));
     expect(target.scrollIntoView).toHaveBeenCalledTimes(2);
     expect(navigation.router.push).toHaveBeenCalledWith(
-      '/settings/personal#appearance',
+      '/acme/~/agent#appearance',
       { scroll: false },
     );
   });
 
   it('replaces abandoned anchors and preserves ordinary router scrolling', async () => {
-    moveTo('/settings/personal');
+    moveTo('/acme/~/agent');
     const { result } = renderHook(() => useSettingsNavigation());
-    act(() => result.current('/settings/personal#appearance'));
-    act(() => result.current('/settings/personal#language'));
+    act(() => result.current('/acme/~/agent#appearance'));
+    act(() => result.current('/acme/~/agent#language'));
     const old = mountAnchor('appearance');
     const target = mountAnchor('language');
     await act(async () => {});
     expect(old.scrollIntoView).not.toHaveBeenCalled();
     expect(target.scrollIntoView).toHaveBeenCalledTimes(1);
-    act(() => result.current('/settings/help'));
-    expect(navigation.router.push).toHaveBeenLastCalledWith('/settings/help');
+    act(() => result.current('/acme/~/library'));
+    expect(navigation.router.push).toHaveBeenLastCalledWith('/acme/~/library');
   });
 
   it.each([
@@ -125,20 +125,20 @@ describe('useSettingsNavigation', () => {
     'replacement',
   ])('cancels pending work on %s', async (reason) => {
     vi.useFakeTimers();
-    moveTo('/settings/personal');
+    moveTo('/acme/~/agent');
     const { result, rerender, unmount } = renderHook(() =>
       useSettingsNavigation(),
     );
-    act(() => result.current('/settings/personal#appearance'));
+    act(() => result.current('/acme/~/agent#appearance'));
     if (reason === 'departure') {
-      moveTo('/settings/help');
+      moveTo('/acme/~/library');
       rerender();
-      moveTo('/settings/personal');
+      moveTo('/acme/~/agent');
       rerender();
     } else if (reason === 'unmount') unmount();
     else if (reason === 'timeout') act(() => vi.advanceTimersByTime(10_000));
     else if (reason === 'replacement')
-      act(() => result.current('/settings/help'));
+      act(() => result.current('/acme/~/library'));
     else window.dispatchEvent(new Event(reason));
     const target = mountAnchor('appearance');
     await act(async () => {});

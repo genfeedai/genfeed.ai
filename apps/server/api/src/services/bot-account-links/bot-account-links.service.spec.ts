@@ -2,6 +2,10 @@ import type { BrandAccessService } from '@api/authorization/brand-access/brand-a
 import type { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { BotAccountLinksService } from '@api/services/bot-account-links/bot-account-links.service';
 import type { CacheService } from '@api/services/cache/cache.service';
+import type { DiscordBotApiService } from '@api/services/integrations/discord/services/discord-bot-api.service';
+import type { DiscordAuthorizedUser } from '@api/services/integrations/discord/services/discord-bot-api.types';
+import type { SlackBotApiService } from '@api/services/integrations/slack/services/slack-bot-api.service';
+import type { SlackAuthorizedUser } from '@api/services/integrations/slack/services/slack-bot-api.types';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { X_MENTIONS_FEATURE_FLAG } from '@genfeedai/contracts/constants';
 import { asConfigService } from '@libs/config/config.mock';
@@ -25,8 +29,10 @@ interface LinkRow {
 }
 
 interface CredentialRow {
+  accessToken?: string | null;
   externalHandle: string | null;
   externalId: string | null;
+  grantedScopes?: string[];
   id: string;
   isConnected: boolean;
   isDeleted: boolean;
@@ -42,6 +48,48 @@ const TELEGRAM_42 = {
   platform: CredentialPlatform.TELEGRAM,
   remoteLabel: '@ada',
   remoteUserId: '42',
+};
+
+const DISCORD_SETTINGS = {
+  DISCORD_BOT_TOKEN: 'bot-token',
+  DISCORD_CLIENT_ID: '1100',
+  DISCORD_CLIENT_SECRET: 'client-secret',
+  DISCORD_PUBLIC_KEY: 'public-key',
+};
+const ADA_ON_DISCORD: DiscordAuthorizedUser = {
+  globalName: 'Ada',
+  id: '555',
+  username: 'ada.l',
+};
+const SLACK_SETTINGS = {
+  SLACK_CLIENT_ID: '123.456',
+  SLACK_CLIENT_SECRET: 'client-secret',
+  SLACK_SIGNING_SECRET: 'signing-secret',
+};
+const ADA_ON_SLACK: SlackAuthorizedUser = {
+  name: 'Ada Lovelace',
+  teamId: 'T1',
+  userId: 'U555',
+};
+
+/** Ada's organization connected the Slack workspace with the chat scopes. */
+const SLACK_T1_FOR_ADA: CredentialRow = {
+  accessToken: 'encrypted-bot-token',
+  externalHandle: 'Acme',
+  externalId: 'T1',
+  grantedScopes: [
+    'app_mentions:read',
+    'channels:read',
+    'chat:write',
+    'im:history',
+    'im:write',
+  ],
+  id: 'credential-slack',
+  isConnected: true,
+  isDeleted: false,
+  organizationId: 'org-a',
+  platform: 'SLACK',
+  userId: 'ada',
 };
 
 const ADA_ON_X: CredentialRow = {
@@ -102,6 +150,16 @@ function setup() {
   };
   const cache = new Map<string, { expiresAt: number; value: unknown }>();
   const cacheState = { isDown: false };
+  /** Who Discord says approved Genfeed, for each one-time code it handed out. */
+  const discord = {
+    approvals: new Map<string, DiscordAuthorizedUser>(),
+    redirectUris: [] as string[],
+  };
+  /** Who Slack says signed in with Slack, for each one-time code it handed out. */
+  const slack = {
+    approvals: new Map<string, SlackAuthorizedUser>(),
+    redirectUris: [] as string[],
+  };
 
   const matches = (row: object, where: Record<string, unknown>) =>
     Object.entries(where).every(
@@ -169,6 +227,21 @@ function setup() {
         ) ?? null,
     },
     credential: {
+      findFirst: async ({
+        where: { accessToken: _hasToken, grantedScopes, ...where },
+      }: {
+        where: Record<string, unknown> & {
+          grantedScopes?: { hasEvery: string[] };
+        };
+      }) =>
+        credentials.find(
+          (row) =>
+            Boolean(row.accessToken) &&
+            (grantedScopes?.hasEvery ?? []).every((scope) =>
+              row.grantedScopes?.includes(scope),
+            ) &&
+            matches(row, where),
+        ) ?? null,
       findMany: async ({
         where: { externalId: _hasExternalId, ...where },
       }: {
@@ -251,10 +324,32 @@ function setup() {
     } as unknown as CacheService,
     asConfigService({ get: (key: string) => settings[key] }),
     {
+      readAuthorizingUser: async (code: string, redirectUri: string) => {
+        discord.redirectUris.push(redirectUri);
+        const user = discord.approvals.get(code);
+        discord.approvals.delete(code);
+        if (!user) {
+          throw new Error('Discord refused the code');
+        }
+        return user;
+      },
+    } as unknown as DiscordBotApiService,
+    {
       getFeatureSettingsState: async () => ({
         settings: { flags: { [X_MENTIONS_FEATURE_FLAG]: xMentions.isOn } },
       }),
     } as unknown as PlatformSettingsService,
+    {
+      readAuthorizingUser: async (code: string, redirectUri: string) => {
+        slack.redirectUris.push(redirectUri);
+        const user = slack.approvals.get(code);
+        slack.approvals.delete(code);
+        if (!user) {
+          throw new Error('Slack refused the code');
+        }
+        return user;
+      },
+    } as unknown as SlackBotApiService,
   );
 
   /** Genfeed's side: a request signed in to the person's open workspace. */
@@ -265,6 +360,10 @@ function setup() {
         async () => await run(),
       );
     return {
+      claimFromApproval: (code: string, authorizationCode: string) =>
+        request(() =>
+          service.claimFromApproval(code, authorizationCode, owner),
+        ),
       confirm: (code: string) => request(() => service.confirm(code, owner)),
       connectXAccount: (credentialId: string) =>
         request(() => service.connectXAccount(credentialId, owner)),
@@ -288,6 +387,7 @@ function setup() {
     cacheState,
     connect,
     credentials,
+    discord,
     inactive,
     links,
     reachable,
@@ -295,8 +395,23 @@ function setup() {
     service,
     settings,
     signedIn,
+    slack,
     xMentions,
   };
+}
+
+/** Someone connects Ada's Discord account from Discord itself. */
+async function connectDiscordTo(
+  service: ReturnType<typeof setup>['service'],
+  signedIn: ReturnType<typeof setup>['signedIn'],
+  owner: typeof ADA,
+) {
+  const { code } = await service.startFromChat({
+    platform: CredentialPlatform.DISCORD,
+    remoteLabel: 'Ada',
+    remoteUserId: ADA_ON_DISCORD.id,
+  });
+  await signedIn(owner).confirm(code);
 }
 
 describe('BotAccountLinksService', () => {
@@ -512,6 +627,286 @@ describe('BotAccountLinksService', () => {
         CredentialPlatform.WHATSAPP,
       );
       expect(url).toBe(`https://wa.me/14155238886?text=%2Flink%20${code}`);
+    });
+
+    it("opens Messenger on Genfeed's Page with the code, once Messenger is set up", async () => {
+      const { settings, signedIn } = setup();
+      await expect(
+        signedIn(ADA).startFromWeb(CredentialPlatform.FACEBOOK),
+      ).rejects.toMatchObject({ status: 503 });
+
+      Object.assign(settings, {
+        FACEBOOK_APP_SECRET: 'secret',
+        MESSENGER_PAGE_ACCESS_TOKEN: 'token',
+        MESSENGER_PAGE_ID: '1234567890',
+      });
+
+      expect((await signedIn(ADA).list()).startablePlatforms).toEqual([
+        CredentialPlatform.TELEGRAM,
+        CredentialPlatform.FACEBOOK,
+      ]);
+      const { code, url } = await signedIn(ADA).startFromWeb(
+        CredentialPlatform.FACEBOOK,
+      );
+      expect(url).toBe(`https://m.me/1234567890?ref=${code}`);
+    });
+  });
+
+  describe('a Discord account approved in Discord', () => {
+    const startDiscord = async () => {
+      const harness = setup();
+      Object.assign(harness.settings, DISCORD_SETTINGS);
+      const start = await harness
+        .signedIn(ADA)
+        .startFromWeb(CredentialPlatform.DISCORD);
+      return { ...harness, ...start };
+    };
+
+    it("opens Discord's approval with the code, once Discord is set up", async () => {
+      const { settings, signedIn } = setup();
+      await expect(
+        signedIn(ADA).startFromWeb(CredentialPlatform.DISCORD),
+      ).rejects.toMatchObject({ status: 503 });
+
+      Object.assign(settings, DISCORD_SETTINGS);
+
+      expect((await signedIn(ADA).list()).startablePlatforms).toContain(
+        CredentialPlatform.DISCORD,
+      );
+      const { code, url } = await signedIn(ADA).startFromWeb(
+        CredentialPlatform.DISCORD,
+      );
+      const approval = new URL(url);
+      expect(`${approval.origin}${approval.pathname}`).toBe(
+        'https://discord.com/oauth2/authorize',
+      );
+      expect(Object.fromEntries(approval.searchParams)).toEqual({
+        client_id: '1100',
+        integration_type: '1',
+        prompt: 'consent',
+        redirect_uri: 'https://app.example.com/oauth/chat',
+        response_type: 'code',
+        scope: 'identify applications.commands',
+        state: code,
+      });
+    });
+
+    it('links the account Discord names, after its issuer confirmed', async () => {
+      const { code, discord, service, signedIn } = await startDiscord();
+      discord.approvals.set('discord-code', ADA_ON_DISCORD);
+
+      await signedIn(ADA).claimFromApproval(code, 'discord-code');
+
+      expect(discord.redirectUris).toEqual([
+        'https://app.example.com/oauth/chat',
+      ]);
+      expect((await signedIn(ADA).readChallenge(code)).sender).toEqual({
+        label: 'Ada',
+      });
+      expect(await service.resolve(CredentialPlatform.DISCORD, '555')).toBe(
+        null,
+      );
+      await signedIn(ADA).confirm(code);
+      expect(
+        await service.resolve(CredentialPlatform.DISCORD, '555'),
+      ).toMatchObject(ADA);
+    });
+
+    it('is claimed by nobody but its issuer', async () => {
+      const { code, discord, signedIn } = await startDiscord();
+      discord.approvals.set('discord-code', ADA_ON_DISCORD);
+
+      await expect(
+        signedIn(BOB).claimFromApproval(code, 'discord-code'),
+      ).rejects.toMatchObject({ status: 404 });
+
+      expect(discord.redirectUris).toEqual([]);
+      expect((await signedIn(ADA).readChallenge(code)).sender).toBeNull();
+    });
+
+    it('is claimed once', async () => {
+      const { code, discord, signedIn } = await startDiscord();
+      discord.approvals.set('first', ADA_ON_DISCORD);
+      discord.approvals.set('second', { ...ADA_ON_DISCORD, id: '666' });
+      await signedIn(ADA).claimFromApproval(code, 'first');
+
+      await expect(
+        signedIn(ADA).claimFromApproval(code, 'second'),
+      ).rejects.toMatchObject({ status: 404 });
+      expect((await signedIn(ADA).readChallenge(code)).sender).toEqual({
+        label: 'Ada',
+      });
+    });
+
+    it('is only for a link started for Discord', async () => {
+      const { discord, signedIn } = await startDiscord();
+      const telegram = await signedIn(ADA).startFromWeb(
+        CredentialPlatform.TELEGRAM,
+      );
+      discord.approvals.set('discord-code', ADA_ON_DISCORD);
+
+      await expect(
+        signedIn(ADA).claimFromApproval(telegram.code, 'discord-code'),
+      ).rejects.toMatchObject({ status: 404 });
+      expect(discord.redirectUris).toEqual([]);
+    });
+
+    it('is never taken from the person it is connected to', async () => {
+      const { code, discord, service, signedIn } = await startDiscord();
+      await connectDiscordTo(service, signedIn, BOB);
+      discord.approvals.set('discord-code', ADA_ON_DISCORD);
+
+      await signedIn(ADA).claimFromApproval(code, 'discord-code');
+
+      await expect(signedIn(ADA).confirm(code)).rejects.toMatchObject({
+        status: 409,
+      });
+      expect(
+        await service.resolve(CredentialPlatform.DISCORD, '555'),
+      ).toMatchObject(BOB);
+    });
+
+    it('fails without a link when Discord refuses the code', async () => {
+      const { code, signedIn } = await startDiscord();
+
+      await expect(
+        signedIn(ADA).claimFromApproval(code, 'unknown'),
+      ).rejects.toThrow('Discord refused the code');
+      expect((await signedIn(ADA).readChallenge(code)).sender).toBeNull();
+    });
+  });
+
+  describe('a Slack account that signed in with Slack', () => {
+    const startSlack = async (
+      connections: CredentialRow[] = [SLACK_T1_FOR_ADA],
+    ) => {
+      const harness = setup();
+      Object.assign(harness.settings, SLACK_SETTINGS);
+      harness.credentials.push(...connections);
+      const start = await harness
+        .signedIn(ADA)
+        .startFromWeb(CredentialPlatform.SLACK);
+      return { ...harness, ...start };
+    };
+
+    it('opens Sign in with Slack with the code, once Slack is set up', async () => {
+      const { settings, signedIn } = setup();
+      await expect(
+        signedIn(ADA).startFromWeb(CredentialPlatform.SLACK),
+      ).rejects.toMatchObject({ status: 503 });
+
+      Object.assign(settings, SLACK_SETTINGS);
+
+      expect((await signedIn(ADA).list()).startablePlatforms).toContain(
+        CredentialPlatform.SLACK,
+      );
+      const { code, url } = await signedIn(ADA).startFromWeb(
+        CredentialPlatform.SLACK,
+      );
+      const approval = new URL(url);
+      expect(`${approval.origin}${approval.pathname}`).toBe(
+        'https://slack.com/openid/connect/authorize',
+      );
+      expect(Object.fromEntries(approval.searchParams)).toEqual({
+        client_id: '123.456',
+        redirect_uri: 'https://app.example.com/oauth/chat',
+        response_type: 'code',
+        scope: 'openid profile',
+        state: code,
+      });
+    });
+
+    it('links the account in the workspace Slack names, after its issuer confirmed', async () => {
+      const { code, service, signedIn, slack } = await startSlack();
+      slack.approvals.set('slack-code', ADA_ON_SLACK);
+
+      await signedIn(ADA).claimFromApproval(code, 'slack-code');
+
+      expect(slack.redirectUris).toEqual([
+        'https://app.example.com/oauth/chat',
+      ]);
+      expect((await signedIn(ADA).readChallenge(code)).sender).toEqual({
+        label: 'Ada Lovelace',
+      });
+      await signedIn(ADA).confirm(code);
+      expect(
+        await service.resolve(CredentialPlatform.SLACK, 'T1:U555'),
+      ).toMatchObject(ADA);
+      expect(await service.resolve(CredentialPlatform.SLACK, 'U555')).toBe(
+        null,
+      );
+      expect(await service.resolve(CredentialPlatform.SLACK, 'T2:U555')).toBe(
+        null,
+      );
+    });
+
+    it('asks to reconnect a workspace connected before the chat, and links once it is', async () => {
+      const { code, credentials, service, signedIn, slack } = await startSlack([
+        { ...SLACK_T1_FOR_ADA, grantedScopes: [] },
+      ]);
+      slack.approvals.set('slack-code', ADA_ON_SLACK);
+      await signedIn(ADA).claimFromApproval(code, 'slack-code');
+
+      await expect(signedIn(ADA).confirm(code)).rejects.toMatchObject({
+        message: expect.stringContaining('Reconnect Slack'),
+        status: 412,
+      });
+      expect(await service.resolve(CredentialPlatform.SLACK, 'T1:U555')).toBe(
+        null,
+      );
+
+      credentials.push({ ...SLACK_T1_FOR_ADA, id: 'credential-slack-2' });
+      await signedIn(ADA).confirm(code);
+      expect(
+        await service.resolve(CredentialPlatform.SLACK, 'T1:U555'),
+      ).toMatchObject(ADA);
+    });
+
+    it('asks to reconnect when only another organization connected the workspace', async () => {
+      const { code, service, signedIn, slack } = await startSlack([
+        { ...SLACK_T1_FOR_ADA, organizationId: 'org-b', userId: 'bob' },
+      ]);
+      slack.approvals.set('slack-code', ADA_ON_SLACK);
+      await signedIn(ADA).claimFromApproval(code, 'slack-code');
+
+      await expect(signedIn(ADA).confirm(code)).rejects.toMatchObject({
+        status: 412,
+      });
+      expect(await service.resolve(CredentialPlatform.SLACK, 'T1:U555')).toBe(
+        null,
+      );
+    });
+
+    it('is claimed by nobody but its issuer', async () => {
+      const { code, signedIn, slack } = await startSlack();
+      slack.approvals.set('slack-code', ADA_ON_SLACK);
+
+      await expect(
+        signedIn(BOB).claimFromApproval(code, 'slack-code'),
+      ).rejects.toMatchObject({ status: 404 });
+
+      expect(slack.redirectUris).toEqual([]);
+      expect((await signedIn(ADA).readChallenge(code)).sender).toBeNull();
+    });
+
+    it('asks Slack, not Discord, about a link started for Slack', async () => {
+      const { code, discord, signedIn, slack } = await startSlack();
+      discord.approvals.set('shared-code', ADA_ON_DISCORD);
+      slack.approvals.set('shared-code', ADA_ON_SLACK);
+
+      await signedIn(ADA).claimFromApproval(code, 'shared-code');
+
+      expect(discord.redirectUris).toEqual([]);
+      expect(slack.redirectUris).toHaveLength(1);
+    });
+
+    it('fails without a link when Slack refuses the code', async () => {
+      const { code, signedIn } = await startSlack();
+
+      await expect(
+        signedIn(ADA).claimFromApproval(code, 'unknown'),
+      ).rejects.toThrow('Slack refused the code');
+      expect((await signedIn(ADA).readChallenge(code)).sender).toBeNull();
     });
   });
 

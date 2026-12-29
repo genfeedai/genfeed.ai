@@ -472,8 +472,24 @@ describe('AgentHubPage', () => {
     ).toBeInTheDocument();
     expect(within(row).getByRole('link', { name: 'Top up' })).toHaveAttribute(
       'href',
-      expect.stringContaining('/settings/credits'),
+      expect.stringContaining('settings=organization%2Fcredits'),
     );
+  });
+
+  it('says that an agent lost its brand, and offers to turn it back on', () => {
+    mocks.strategies = [
+      { ...IDLE_AGENT, isActive: false, pauseReason: 'brand_access_lost' },
+    ];
+
+    render(<AgentHubPage />);
+
+    const row = screen.getByTestId('agent-row-needsYou-agent-4');
+    expect(
+      within(row).getByText(/Paused: its person lost this brand/),
+    ).toBeInTheDocument();
+    expect(
+      within(row).getByRole('button', { name: 'Activate' }),
+    ).toBeInTheDocument();
   });
 
   it('shows exactly one visible action per row, resolving Needs you inline', () => {

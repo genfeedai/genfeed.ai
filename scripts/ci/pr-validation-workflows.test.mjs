@@ -63,6 +63,13 @@ function jobBlock(workflow, jobId, fileName) {
   return match[1];
 }
 
+function readAction(name) {
+  return readFileSync(
+    path.join(REPOSITORY_ROOT, '.github', 'actions', name, 'action.yml'),
+    'utf8',
+  );
+}
+
 function topLevelConcurrencyBlock(workflow, fileName) {
   const match = workflow.match(/^concurrency:\n((?: {2}.*(?:\n|$))+)/m);
   assert.ok(match, `${fileName} must define top-level concurrency`);
@@ -190,7 +197,10 @@ test('enforces executable contracts through the aggregate suite', () => {
   const packageJson = JSON.parse(
     readFileSync(path.join(REPOSITORY_ROOT, 'package.json'), 'utf8'),
   );
-  const script = packageJson.scripts['test:executable-contracts:static'];
+  const script =
+    packageJson.scripts['test:executable-contracts:static:scripts'];
+  const tooling =
+    packageJson.scripts['test:executable-contracts:static:tooling'];
   const contracts = readFileSync(
     path.join(REPOSITORY_ROOT, 'scripts/ci/executable-contracts.test.ts'),
     'utf8',
@@ -226,7 +236,7 @@ test('enforces executable contracts through the aggregate suite', () => {
     'scripts/ci/pr-validation-workflows.test.mjs',
   ]) {
     assert.match(
-      script,
+      tooling,
       new RegExp(contractTest.replaceAll('/', '\\/')),
       `test:executable-contracts must keep ${contractTest} instead of a new named CI guard`,
     );
@@ -383,7 +393,15 @@ test('the repository contracts run in their own job, beside static checks', () =
   );
   const scripts = packageJson.scripts;
 
-  assert.equal(sourceContracts.name, 'Source Contracts');
+  assert.equal(
+    sourceContracts.name,
+    `\${{ matrix.group == 'all' && 'Source Contracts' || format('Source Contracts ({0})', matrix.group) }}`,
+  );
+  assert.equal(sourceContracts.strategy['fail-fast'], false);
+  assert.equal(
+    sourceContracts.strategy.matrix.group,
+    `\${{ fromJSON(github.event_name == 'pull_request' && '["cycles","architecture","remaining","scripts","readers"]' || '["all"]') }}`,
+  );
   assert.equal(sourceContracts.needs, undefined, 'it must not wait for plan');
   assert.equal(sourceContracts.if, plan.if, 'drafts are skipped as plan does');
   assert.doesNotMatch(
@@ -402,15 +420,40 @@ test('the repository contracts run in their own job, beside static checks', () =
       names.findIndex((name) => name?.startsWith('actions/checkout')),
     'untrusted pull requests must fail before anything is checked out',
   );
-  assert.equal(
-    step(sourceContracts, 'Run repository contracts').run,
-    'bun run test:repository-contracts',
-  );
-  assert.ok(
-    names.indexOf('Build contracts for executable imports') <
-      names.indexOf('Run repository contracts'),
-    'contracts build must precede the repository contracts',
-  );
+  for (const group of [
+    'cycles',
+    'architecture',
+    'remaining',
+    'all',
+    'scripts',
+    'readers',
+  ]) {
+    const suffix = group === 'all' ? '' : ` (${group})`;
+    const work = step(sourceContracts, `Run repository contracts${suffix}`);
+    assert.equal(work.if, `matrix.group == '${group}'`);
+    assert.equal(work['continue-on-error'], undefined);
+    assert.ok(
+      names.indexOf('Build contracts for executable imports') <
+        names.indexOf(work.name),
+      'contracts build must precede the repository contracts',
+    );
+    // A failing guard must fail the step for every selector and recovery.
+    const result = spawnSync(
+      'bash',
+      ['-e', '-c', `bun() { printf '%s\\n' "$@"; return 17; }\n${work.run}`],
+      { encoding: 'utf8' },
+    );
+    assert.equal(result.status, 17);
+    assert.deepEqual(result.stdout.split('\n').slice(0, -1), [
+      'run',
+      ...(group === 'scripts' || group === 'readers'
+        ? [`test:executable-contracts:static:${group}`]
+        : [
+            'test:repository-contracts',
+            ...(group === 'all' ? [] : ['-t', `${group} / `]),
+          ]),
+    ]);
+  }
 
   assert.equal(
     scripts['test:executable-contracts'],
@@ -418,7 +461,7 @@ test('the repository contracts run in their own job, beside static checks', () =
     'the local aggregate must run both halves',
   );
   assert.match(
-    scripts['test:executable-contracts:static'],
+    scripts['test:executable-contracts:static:scripts'],
     /^bunx vitest run --config scripts\/ci\/vitest\.config\.ts --exclude executable-contracts\.test\.ts && /,
     'the static half must leave the repository contracts to their own job',
   );
@@ -426,6 +469,67 @@ test('the repository contracts run in their own job, beside static checks', () =
     scripts['test:repository-contracts'],
     'bunx vitest run --config scripts/ci/vitest.config.ts executable-contracts.test.ts',
   );
+});
+
+test('PR groups run the same static commands as the local and full-suite aggregate', () => {
+  const jobs = parseYaml(readWorkflow('_ci-validation.yml')).jobs;
+  const checks = jobs['static-checks'];
+  const contracts = jobs['source-contracts'];
+  const scripts = JSON.parse(
+    readFileSync(path.join(REPOSITORY_ROOT, 'package.json'), 'utf8'),
+  ).scripts;
+  const step = (job, name) => job.steps.find((entry) => entry.name === name);
+  const aggregate = step(checks, 'Run executable contracts');
+  assert.equal(aggregate.if, "github.event_name != 'pull_request'");
+  assert.equal(aggregate.run, 'bun run test:executable-contracts:static');
+  const tooling = step(checks, 'Run static tooling contracts');
+  assert.equal(tooling.if, "github.event_name == 'pull_request'");
+  assert.equal(tooling['continue-on-error'], undefined);
+  const [suite, migration] = tooling.run.trim().split('\n');
+  assert.equal(suite, 'bun run test:executable-contracts:static:tooling');
+  assert.equal(migration, 'node scripts/ci/check-migration-safety.mjs');
+  const commands = [
+    step(contracts, 'Run repository contracts (scripts)').run,
+    suite,
+    step(contracts, 'Run repository contracts (readers)').run,
+    migration,
+  ];
+  assert.equal(
+    scripts['test:executable-contracts:static'],
+    commands.join(' && '),
+  );
+  assert.equal(
+    scripts['test:executable-contracts:static:readers'],
+    'node scripts/ci/source-contracts.mjs',
+  );
+  for (const command of commands.slice(0, 3)) {
+    assert.ok(scripts[command.slice('bun run '.length)]?.trim());
+  }
+  for (const failing of ['bun', 'node']) {
+    const script = `bun() { return ${failing === 'bun' ? 13 : 0}; }\nnode() { return ${failing === 'node' ? 13 : 0}; }\n${tooling.run}`;
+    assert.equal(spawnSync('bash', ['-e', '-c', script]).status, 13);
+  }
+  const checkout = contracts.steps.find((entry) =>
+    entry.uses?.startsWith('actions/checkout'),
+  );
+  const base = step(contracts, 'Resolve static contract diff base');
+  assert.match(base.run, /git rev-parse HEAD\^1/);
+  assert.match(base.run, /CI_BASE_SHA=/);
+  for (const group of [
+    'scripts',
+    'readers',
+    'cycles',
+    'architecture',
+    'remaining',
+    'all',
+  ]) {
+    const moved = group === 'scripts' || group === 'readers';
+    assert.equal(runInNewContext(base.if, { matrix: { group } }), moved);
+    assert.equal(
+      evaluateCandidate(checkout.with['fetch-depth'], { matrix: { group } }),
+      moved ? '0' : '1',
+    );
+  }
 });
 
 test('static checks start with the plan, repeating its trust gate and diff base exactly', () => {
@@ -589,7 +693,10 @@ test('adopts a fair pull-request validation budget with a stricter ratchet targe
 // The cap guards runner pressure per pull request (#5863: an 88-minute run with
 // specs queued for an hour). A job whose `if` pins the master ref never starts
 // on a pull request, so it is not counted (the nightly timing recorder, #10273).
-test('caps the recursively reachable CI runnable inventory at twenty jobs', () => {
+// Twenty until API E2E Full and the proactive production turn acceptance moved
+// in front of the merge (approved on the project decision card 2026-12-26):
+// two more runners, only on pull requests that touch the server.
+test('caps the recursively reachable CI runnable inventory at twenty-two jobs', () => {
   const graph = new Map([
     ['ci.yml', new Set(['_ci-validation.yml', '_ci-frontend.yml'])],
     ['_ci-validation.yml', new Set()],
@@ -618,7 +725,7 @@ test('caps the recursively reachable CI runnable inventory at twenty jobs', () =
     }
     return runners;
   }
-  assert.equal(count('ci.yml'), 20);
+  assert.equal(count('ci.yml'), 22);
   assert.equal(seen.size, 4);
 });
 
@@ -1027,6 +1134,27 @@ function imageScopeCondition(expression, context) {
   return runInNewContext(effective, context);
 }
 
+test('release server image builds read and update the registry cache', () => {
+  const workflow = parseYaml(readWorkflow('build-server-image.yml'));
+  const image = workflow.jobs.build.steps.find((step) => step.id === 'image');
+  assert.equal(image.uses, './.github/actions/build-unified-image');
+  const composite = parseYaml(
+    readFileSync(
+      path.join(
+        REPOSITORY_ROOT,
+        '.github/actions/build-unified-image/action.yml',
+      ),
+      'utf8',
+    ),
+  );
+  const build = composite.runs.steps.find((step) => step.id === 'build');
+  assert.match(build.uses, /^docker\/build-push-action@/);
+  assert.equal(build.with.push, true);
+  const cache = `type=registry,ref=\${{ steps.image.outputs.repository }}:buildcache`;
+  assert.equal(build.with['cache-from'], cache);
+  assert.equal(build.with['cache-to'], `${cache},mode=max`);
+});
+
 test('server image keeps exact build inputs and fail-closed scope with bounded phases', () => {
   const root = parseYaml(readWorkflow('ci.yml'));
   const image = root.jobs['server-image'];
@@ -1095,8 +1223,6 @@ test('server image keeps exact build inputs and fail-closed scope with bounded p
         'build-args': 'NODE_VERSION=${{ steps.node.outputs.version }}',
         push: false,
         'cache-from': 'type=gha,scope=server-image-pr',
-        'cache-to':
-          'type=gha,mode=min,scope=server-image-pr,timeout=3m,ignore-error=true',
       },
     },
   ]);
@@ -1708,9 +1834,7 @@ test('dataset job freezes inspected control before the exact candidate checkout'
   const preflight = workflow.indexOf(
     'Validate control identity and freeze controller',
   );
-  const freeze = workflow.indexOf(
-    'cp scripts/ci/runtime-acceptance.mjs "$CONTROL_RUNNER"',
-  );
+  const freeze = workflow.indexOf('cp "$file" "$CONTROL_DIR/$file"');
   const candidate = workflow.indexOf('Checkout exact dataset candidate');
   const install = workflow.indexOf('Setup Bun environment');
   assert.ok(
@@ -1981,7 +2105,10 @@ test('final Full Suite forwards full API discovery only with explicit runtime ac
 test('dedicated production agent and BRAND jobs preserve full-tier selection and immutable receipt gates', () => {
   const workflow = readWorkflow('e2e.yml'),
     suite = readWorkflow('full-suite.yml');
-  const full = jobBlock(workflow, 'e2e-api-full', 'e2e.yml');
+  // The job and the action that holds its suite, read as one.
+  const full =
+    jobBlock(workflow, 'e2e-api-full', 'e2e.yml') +
+    readAction('run-api-e2e-full');
   assert.match(
     full,
     /\(github.event_name == 'schedule' && github.workflow == 'E2E Tests'\) \|\| inputs\.run_api_full == true/,
@@ -2084,7 +2211,9 @@ test('dedicated production agent and BRAND jobs preserve full-tier selection and
     ['brand-acceptance', 'brand-acceptance', 30, false],
   ]) {
     assert.equal(workflow.split(`  ${job}:\n`).length, 2);
-    const block = jobBlock(workflow, job, 'e2e.yml');
+    const block =
+      jobBlock(workflow, job, 'e2e.yml') +
+      (redis ? readAction('run-agent-production-acceptance') : '');
     assert.match(
       block,
       /if: .*inputs\.run_api_full == true \|\| inputs\.run_runtime_acceptance == true/,
@@ -2604,6 +2733,8 @@ test('link routing preserves ready direct PRs across fork trust and heavy caller
     'test-api',
     'cloud-tenant-guard',
     'mcp-auth-runtime',
+    'api-e2e-full',
+    'agent-production-acceptance',
     'build',
   ]);
 });
@@ -3138,4 +3269,100 @@ test('the verdict fails a planned test job that ended idle, and may read the run
     'read',
     'the called workflow can only read the Plan artifact if its caller allows it',
   );
+});
+
+const SERVER_SUITE_JOBS = [
+  ['api-e2e-full', 'e2e-api-full', 'run-api-e2e-full'],
+  [
+    'agent-production-acceptance',
+    'agent-production-acceptance',
+    'run-agent-production-acceptance',
+  ],
+];
+
+test('server pull requests run the same two suites as e2e.yml, beside the other checks', () => {
+  const core = parseYaml(readWorkflow('_ci-validation.yml')).jobs;
+  const e2e = parseYaml(readWorkflow('e2e.yml')).jobs;
+  for (const [jobId, e2eJobId, action] of SERVER_SUITE_JOBS) {
+    const job = core[jobId];
+    const original = e2e[e2eJobId];
+    const uses = `./.github/actions/${action}`;
+    assert.equal(job.name, original.name);
+    assert.equal(job.needs, undefined, `${jobId} must not wait for a check`);
+    assert.deepEqual(job.services, original.services, jobId);
+    assert.deepEqual(
+      job.env,
+      jobId === 'api-e2e-full'
+        ? { ...original.env, RUNTIME_ACCEPTANCE_PARTITION_MODE: 'shared' }
+        : original.env,
+      jobId,
+    );
+    for (const owner of [job, original])
+      assert.equal(owner.steps.filter((step) => step.uses === uses).length, 1);
+
+    // The trust gate and the plan come first; read-only token, no secret.
+    const startIndex = job.steps.findIndex((step) => step.id === 'start');
+    assert.equal(startIndex, 1);
+    const start = job.steps[startIndex];
+    assert.equal(start.uses, './.github/actions/start-test-leg');
+    assert.equal(start.with.kind, 'server-suites');
+    for (const step of job.steps.slice(startIndex + 1))
+      assert.equal(step.if, "steps.start.outputs.run == 'true'", step.name);
+    assert.deepEqual(job.permissions, {
+      actions: 'read',
+      contents: 'read',
+      'pull-requests': 'read',
+    });
+    assert.doesNotMatch(
+      JSON.stringify(job) + readAction(action),
+      /secrets\.|continue-on-error/,
+    );
+  }
+  // The preflight compares the anchor with Node's clock moments later.
+  const anchor = core['agent-production-acceptance'].steps.find(
+    (step) => step.name === 'Anchor acceptance deadline',
+  );
+  assert.match(anchor.run, /JOB_STARTED_MS=\$\(node -p 'Date\.now\(\)'\)/);
+  assert.equal(
+    core['agent-production-acceptance'].steps.at(-1).run,
+    'test "$RECEIPT" = passed',
+  );
+});
+
+test('the server suites run on ready pull requests and merge groups, never in a calling suite', () => {
+  const core = parseYaml(readWorkflow('_ci-validation.yml')).jobs;
+  for (const [jobId] of SERVER_SUITE_JOBS)
+    for (const event of [
+      'pull_request',
+      'merge_group',
+      'push',
+      'schedule',
+      'workflow_dispatch',
+      'release',
+    ])
+      for (const draft of [false, true])
+        for (const action of ['opened', 'synchronize', 'labeled'])
+          assert.equal(
+            evaluateCandidate(core[jobId].if, {
+              github: {
+                event_name: event,
+                event: { action, pull_request: { draft } },
+              },
+            }),
+            event === 'merge_group' ||
+              (event === 'pull_request' && !draft && action !== 'labeled'),
+            `${jobId} ${event} ${action} draft=${draft}`,
+          );
+  // `labeled` tells the two pull request entrypoints apart, so neither may
+  // start on the other's events.
+  const types = (file) => parseYaml(readWorkflow(file)).on.pull_request.types;
+  assert.deepEqual(types('pr-heavy-ci.yml'), ['labeled']);
+  assert.ok(!types('ci.yml').includes('labeled'));
+  const plan = core.plan.steps.find((step) => step.id === 'plan');
+  assert.equal(
+    plan.env.CALLED_SUITE,
+    '${{ inputs.run_heavy_tests == true }}',
+    'the plan must not call for jobs a calling suite skips',
+  );
+  assert.match(plan.run, /--called-suite "\$CALLED_SUITE"/);
 });

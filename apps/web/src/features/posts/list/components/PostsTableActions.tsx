@@ -6,6 +6,7 @@ import type { IPost } from '@genfeedai/contracts/interfaces';
 import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
 import type { TableAction } from '@props/ui/display/table.props';
 import {
+  BotMessageSquare,
   CalendarClock,
   Copy,
   ExternalLink,
@@ -14,7 +15,6 @@ import {
   Pencil,
   RefreshCw,
   Repeat2,
-  Sparkles,
   Trash2,
 } from 'lucide-react';
 
@@ -62,7 +62,7 @@ export function buildPostsTableActions({
     ...(onRewriteWithAgent
       ? [
           {
-            icon: () => <Sparkles />,
+            icon: () => <BotMessageSquare />,
             isVisible: (post: IPost) => post.status !== PostStatus.PUBLIC,
             onClick: onRewriteWithAgent,
             tooltip: translate('rewriteCaptionWithAgent'),

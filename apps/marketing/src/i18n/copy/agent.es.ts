@@ -55,7 +55,7 @@ export const AGENT_COPY_ES: AgentCopy = {
       detail:
         'Supervisado por defecto. Activa la publicación automática cuando confíes en él, canal por canal.',
       eyebrow: 'Tu agente, con Genfeed',
-      footer: 'Publica en cada canal que conectes',
+      footer: 'Publica en los canales que admite tu agente',
       items: [
         {
           label: 'Tú dices',

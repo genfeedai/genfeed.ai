@@ -13,9 +13,11 @@ import {
   resolveBrandKitSlot,
   resolveUpdatedKitSlot,
 } from '@api/collections/assets/utils/brand-kit-slot.util';
+import { assertCanManageOrganizationLogo } from '@api/collections/assets/utils/organization-logo-access.util';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { LibraryReadScopes } from '@api/helpers/decorators/scopes/library-read-scopes.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -70,9 +72,11 @@ export class AssetsController {
     private readonly brandsService: BrandsService,
     private readonly cacheService: CacheService,
     private readonly websocketService: NotificationsPublisherService,
+    private readonly roles: RolesGuard,
   ) {}
 
   @Get()
+  @LibraryReadScopes()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findAll(
     @CurrentUser() user: User,
@@ -87,8 +91,8 @@ export class AssetsController {
     // Use CollectionFilterUtil for common filtering patterns
     // Build match conditions
     const matchConditions: AssetMatchConditions = {
+      ...(await this.assetsService.buildOwnedWhere(user)),
       isDeleted: QueryDefaultsUtil.getIsDeletedDefault(query.isDeleted),
-      userId: user.userId ?? user.id,
     };
 
     if (!query.parentType || query.parentType === AssetParent.BRAND) {
@@ -133,6 +137,7 @@ export class AssetsController {
   }
 
   @Get(':assetId')
+  @LibraryReadScopes()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOne(
     @Req() request: Request,
@@ -146,7 +151,7 @@ export class AssetsController {
 
     const asset = await this.assetsService.findOne({
       id: validatedId,
-      userId: user.userId ?? user.id,
+      ...(await this.assetsService.buildOwnedWhere(user)),
     });
 
     if (!asset) {
@@ -171,8 +176,8 @@ export class AssetsController {
     );
 
     const existingAsset = await this.assetsService.findOneSelect(
-      { id: validatedId, userId: user.userId ?? user.id },
-      { category: true, kitSlot: true },
+      { id: validatedId, ...(await this.assetsService.buildOwnedWhere(user)) },
+      { category: true, kitSlot: true, parentType: true },
     );
 
     if (!existingAsset) {
@@ -184,6 +189,17 @@ export class AssetsController {
       updateAssetDto.category === AssetCategory.FONT
     )
       throw new BadRequestException('font_asset_dedicated_route_required');
+
+    await assertCanManageOrganizationLogo(
+      this.roles,
+      request,
+      user,
+      existingAsset,
+      {
+        category: updateAssetDto.category ?? existingAsset.category,
+        parentType: updateAssetDto.parentType ?? existingAsset.parentType,
+      },
+    );
 
     const resultingSlot = resolveUpdatedKitSlot(updateAssetDto, existingAsset);
 
@@ -274,28 +290,7 @@ export class AssetsController {
       await this.cacheService.del(`brand:${updateAssetDto.parentId}`);
     }
 
-    const userId = user.userId ?? user.id;
-    if (
-      userId &&
-      updatedAsset &&
-      [AssetCategory.LOGO, AssetCategory.BANNER].includes(
-        String(updatedAsset.category).toUpperCase() as AssetCategory,
-      ) &&
-      String(updatedAsset.parentType) === 'BRAND' &&
-      updatedAsset.parentBrandId
-    ) {
-      await this.websocketService.publishBrandRefresh(
-        getAssetParentId(updatedAsset) as string,
-        userId,
-        {
-          action: 'updated',
-          assetId: updatedAsset.id.toString(),
-          category: String(
-            updatedAsset.category,
-          ).toUpperCase() as AssetCategory,
-        },
-      );
-    }
+    await this.publishBrandAssetRefresh(updatedAsset, user);
 
     return serializeSingle(request, AssetSerializer, updatedAsset);
   }
@@ -314,8 +309,8 @@ export class AssetsController {
     );
 
     const existingAsset = await this.assetsService.findOneSelect(
-      { id: validatedId, userId: user.userId ?? user.id },
-      { category: true },
+      { id: validatedId, ...(await this.assetsService.buildOwnedWhere(user)) },
+      { category: true, parentType: true },
     );
 
     if (!existingAsset) {
@@ -325,11 +320,39 @@ export class AssetsController {
     if (existingAsset.category === AssetCategory.FONT)
       throw new BadRequestException('font_asset_dedicated_route_required');
 
+    await assertCanManageOrganizationLogo(
+      this.roles,
+      request,
+      user,
+      existingAsset,
+    );
+
     const deletedAsset = await this.assetsService.remove(validatedId);
 
     return deletedAsset
       ? serializeSingle(request, AssetSerializer, deletedAsset)
       : returnNotFound(this.constructorName, assetId);
+  }
+
+  private async publishBrandAssetRefresh(
+    asset: AssetDocument | null,
+    user: User,
+  ): Promise<void> {
+    const userId = user.userId ?? user.id;
+    if (!userId || !asset?.parentBrandId) return;
+
+    const category = String(asset.category).toUpperCase() as AssetCategory;
+    if (
+      ![AssetCategory.LOGO, AssetCategory.BANNER].includes(category) ||
+      String(asset.parentType) !== 'BRAND'
+    )
+      return;
+
+    await this.websocketService.publishBrandRefresh(
+      getAssetParentId(asset) as string,
+      userId,
+      { action: 'updated', assetId: asset.id.toString(), category },
+    );
   }
 
   /**
@@ -350,7 +373,7 @@ export class AssetsController {
     }
 
     if (parentType !== AssetParent.BRAND) {
-      return;
+      throw new BadRequestException('Unsupported asset parent');
     }
 
     const brand = await this.brandsService.findOneSelect(

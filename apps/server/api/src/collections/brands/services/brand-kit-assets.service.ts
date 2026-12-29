@@ -56,6 +56,10 @@ import { Prisma } from '@genfeedai/prisma';
 import { projectSocialAvatarUrls } from '@genfeedai/serializers';
 import { ConfigService } from '@libs/config/config.service';
 import { signCdnUrl } from '@libs/media/media-url.util';
+import {
+  getBrandLimit,
+  runHandledRawSql,
+} from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -157,6 +161,12 @@ export class BrandKitAssetsService {
       return resolved;
     }
 
+    // A brand-limited key reads the pictures of its own brands only.
+    const limit = getBrandLimit();
+    const readableBrandIds = limit
+      ? uniqueBrandIds.filter((brandId) => limit.includes(brandId))
+      : uniqueBrandIds;
+
     const referenceCategory = String(PRISMA_ASSET_CATEGORY_BY_ROLE.reference);
     const rankedCategories = [
       String(PRISMA_ASSET_CATEGORY_BY_ROLE.logo),
@@ -164,7 +174,9 @@ export class BrandKitAssetsService {
       referenceCategory,
     ];
 
-    const rows = await this.prisma.$queryRaw<BrandKitAssetRankedRow[]>`
+    const rows = await runHandledRawSql(
+      'brand-filtered',
+      () => this.prisma.$queryRaw<BrandKitAssetRankedRow[]>`
       SELECT
         ranked."id",
         ranked."category",
@@ -244,7 +256,7 @@ export class BrandKitAssetsService {
               asset."origin" IS NULL
               OR asset."origin" <> ${ASSET_ORIGIN_GENERATION_PENDING}
             )
-            AND asset."parentBrandId" = ANY(${uniqueBrandIds}::text[])
+            AND asset."parentBrandId" = ANY(${readableBrandIds}::text[])
             AND asset."category" = ANY(${rankedCategories}::"AssetCategory"[])
         ) AS categorized
       ) AS ranked
@@ -258,7 +270,8 @@ export class BrandKitAssetsService {
         ranked."roleRank" ASC,
         ranked."updatedAt" DESC,
         ranked."id" ASC
-    `;
+    `,
+    );
 
     populateBrandKitAssets(resolved, rows, this.configService.cdnUrl);
     return resolved;

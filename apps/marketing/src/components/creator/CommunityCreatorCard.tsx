@@ -1,3 +1,4 @@
+import { brandAvatarSrc } from '@data/brand-avatar';
 import { CardVariant } from '@genfeedai/contracts';
 import { creatorProfilePath } from '@genfeedai/contracts/constants';
 import type { CommunityCreatorCardProps } from '@props/content/creator.props';
@@ -19,7 +20,7 @@ export default function CommunityCreatorCard({
             alt={`${label} logo`}
             name={label}
             size="lg"
-            src={brand.logoUrl}
+            src={brandAvatarSrc(brand)}
           />
           <div className="min-w-0">
             <h3 className="truncate text-base font-semibold text-foreground transition-colors group-hover:text-primary">

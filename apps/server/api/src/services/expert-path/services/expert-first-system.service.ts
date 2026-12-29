@@ -1,3 +1,4 @@
+import { withoutHiddenYoutube } from '@api/action-origin/youtube-app-only.policy';
 import { BrandMemoryService } from '@api/collections/brand-memory/services/brand-memory.service';
 import { NETWORK_ACCOUNT_WHERE } from '@api/collections/brands/utils/genfeed-profile-channel.util';
 import type { ContentPlanItemDocument } from '@api/collections/content-plan-items/schemas/content-plan-item.schema';
@@ -340,10 +341,8 @@ export class ExpertFirstSystemService {
     const item = await this.contentPlanItemsService.getByIdOrFail(
       organizationId,
       params.itemId,
+      String(plan.id),
     );
-    if (String(item.planId) !== String(plan.id)) {
-      throw new NotFoundException('ContentPlanItem', params.itemId);
-    }
     if (item.status !== ContentPlanItemStatus.PENDING) {
       throw new BadRequestException(
         `Item is already ${item.status}; only pending items can be reviewed.`,
@@ -385,6 +384,8 @@ export class ExpertFirstSystemService {
       inputValues: {
         brandId: params.brandId,
         item: { id: params.itemId },
+        organizationId,
+        planId: params.planId,
         userId: params.userId,
       },
       organizationId,
@@ -496,7 +497,7 @@ export class ExpertFirstSystemService {
     });
     const connected = Array.from(
       new Set(
-        credentials
+        withoutHiddenYoutube(credentials, (credential) => credential.platform)
           .map((credential) =>
             fromPrismaCredentialPlatform(credential.platform),
           )

@@ -2,7 +2,6 @@ import {
   describeRecordedAudio,
   pickAudioRecordingFormat,
 } from '@genfeedai/helpers/media/audio-recording/audio-recording-format.helper';
-import { whenRequestOrganizationSettled } from '@services/core/interceptor.service';
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 
 interface UseMicrophoneInputOptions {
@@ -30,6 +29,17 @@ function getMediaSupportSnapshot(): boolean {
 
 function getMediaSupportServerSnapshot(): boolean {
   return false;
+}
+
+/** The reason the API gives, such as audio that is too long or too few credits. */
+async function readRefusal(response: Response): Promise<string> {
+  const fallback = `Transcription failed: ${response.status}`;
+  try {
+    const body: { errors?: Array<{ detail?: string }> } = await response.json();
+    return body.errors?.[0]?.detail || fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 export function useMicrophoneInput({
@@ -96,6 +106,9 @@ export function useMicrophoneInput({
             `recording.${recordedAudio.extension}`,
           );
 
+          const { whenRequestOrganizationSettled } = await import(
+            '@services/core/interceptor.service'
+          );
           const response = await fetch(
             `${apiBaseUrl}/speech/transcribe/audio`,
             {
@@ -108,8 +121,7 @@ export function useMicrophoneInput({
             },
           );
 
-          if (!response.ok)
-            throw new Error(`Transcription failed: ${response.status}`);
+          if (!response.ok) throw new Error(await readRefusal(response));
 
           const data = await response.json();
           // Response is JSON:API serialized — extract transcript text

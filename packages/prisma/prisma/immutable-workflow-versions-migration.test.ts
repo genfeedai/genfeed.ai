@@ -83,10 +83,14 @@ const postHardCutExecutorIds = [
   'agentEventRun',
   'annotation',
   'brandCover',
+  'effect-label-composite',
   'effect-split-screen',
   'effect-text-overlay',
   'imageGridSplit',
   'motionControl',
+  'orbitBlockout',
+  // Listed as an action before the hard cut, but it had no executor until later.
+  'process-trim',
 ] as const;
 
 const legacyStepCategories = [

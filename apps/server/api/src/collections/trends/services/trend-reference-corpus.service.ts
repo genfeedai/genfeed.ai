@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubePerformanceWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import type {
   TrendCorpusFreshnessResult,
   TrendPromptReferencePackResult,
@@ -27,6 +31,8 @@ import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -234,6 +240,7 @@ export class TrendReferenceCorpusService {
     brandId: string | undefined,
     options: ReferenceQueryOptions = {},
   ): Promise<TrendSourceReferenceResult> {
+    assertPlatformAvailable(options.platform);
     const limit = this.normalizeLimit(
       options.limit,
       DEFAULT_REFERENCE_CORPUS_LIMIT,
@@ -246,7 +253,7 @@ export class TrendReferenceCorpusService {
       // undefined the caller is in an unauthenticated/internal path (allow all).
       if (organizationId) {
         const trend = await this.prisma.trend.findFirst({
-          select: { id: true },
+          select: { id: true, platform: true },
           where: scopedWhere(organizationId, { id: options.trendId }),
         });
 
@@ -255,6 +262,7 @@ export class TrendReferenceCorpusService {
           // org's trend.
           return { hasMore: false, items: [], totalReferences: 0 };
         }
+        assertPlatformAvailable(trend.platform);
       }
 
       const links = await this.prisma.trendSourceReferenceLink.findMany({
@@ -288,6 +296,7 @@ export class TrendReferenceCorpusService {
       where: {
         ...(options.authorHandle ? { authorHandle: options.authorHandle } : {}),
         ...(options.platform ? { platform: options.platform } : {}),
+        ...hiddenYoutubePerformanceWhere(),
         ...(sourceReferenceIds != null
           ? { id: { in: sourceReferenceIds } }
           : {}),
@@ -336,6 +345,7 @@ export class TrendReferenceCorpusService {
     brandId: string | undefined,
     options: PromptReferencePackQueryOptions = {},
   ): Promise<TrendPromptReferencePackResult> {
+    assertPlatformAvailable(options.platform);
     const generatedAt = new Date();
     const limit = this.normalizeLimit(
       options.limit,
@@ -356,6 +366,7 @@ export class TrendReferenceCorpusService {
       take: Math.min(limit * 4, MAX_REFERENCE_QUERY_LIMIT),
       where: {
         ...(options.platform ? { platform: options.platform } : {}),
+        ...hiddenYoutubePerformanceWhere(),
         isDeleted: false,
       },
     });
@@ -425,6 +436,7 @@ export class TrendReferenceCorpusService {
       platform?: string;
     } = {},
   ): Promise<TrendSourceAccountResult> {
+    assertPlatformAvailable(options.platform);
     const limit = this.normalizeLimit(
       options.limit,
       DEFAULT_REFERENCE_ACCOUNT_LIMIT,
@@ -448,6 +460,7 @@ export class TrendReferenceCorpusService {
         authorHandle: { not: null },
         isDeleted: false,
         platform: options.platform ? options.platform : { not: null },
+        ...hiddenYoutubePerformanceWhere(),
       },
     });
 
@@ -649,13 +662,14 @@ export class TrendReferenceCorpusService {
     }
 
     // sql-risk-audit: ignore raw-sql-review -- #629 EXPLAIN harness covers remixCountsForPage; refs.B ANY is capped by the current reference page and lineage org/brand/isDeleted index constrains tenant rows.
-    const rows = await this.prisma.$queryRaw<
-      Array<{
-        remix_count: bigint | number | string;
-        source_reference_id: string;
-      }>
-    >(
-      Prisma.sql`
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<
+        Array<{
+          remix_count: bigint | number | string;
+          source_reference_id: string;
+        }>
+      >(
+        Prisma.sql`
         SELECT
           refs."B" AS source_reference_id,
           COUNT(*) AS remix_count
@@ -665,8 +679,10 @@ export class TrendReferenceCorpusService {
           AND lineage."organizationId" = ${organizationId}
           AND lineage."brandId" = ${brandId}
           AND lineage."isDeleted" = false
+          ${brandLimitSql('lineage."brandId"')}
         GROUP BY refs."B"
       `,
+      ),
     );
 
     return new Map(
@@ -690,14 +706,15 @@ export class TrendReferenceCorpusService {
       ? Prisma.sql`AND source_ref."platform" = ${platform}`
       : Prisma.empty;
     // sql-risk-audit: ignore raw-sql-review -- #629 EXPLAIN harness covers brandRemixCountsByAccount; lineages start from org/brand/isDeleted index and grouped source columns are indexed scalars.
-    const rows = await this.prisma.$queryRaw<
-      Array<{
-        author_handle: string;
-        platform: string;
-        remix_count: bigint | number | string;
-      }>
-    >(
-      Prisma.sql`
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<
+        Array<{
+          author_handle: string;
+          platform: string;
+          remix_count: bigint | number | string;
+        }>
+      >(
+        Prisma.sql`
         SELECT
           source_ref."platform" AS platform,
           source_ref."authorHandle" AS author_handle,
@@ -712,8 +729,10 @@ export class TrendReferenceCorpusService {
           AND source_ref."platform" IS NOT NULL
           AND source_ref."authorHandle" IS NOT NULL
           ${platformFilter}
+          ${brandLimitSql('lineage."brandId"')}
         GROUP BY source_ref."platform", source_ref."authorHandle"
       `,
+      ),
     );
 
     return new Map(

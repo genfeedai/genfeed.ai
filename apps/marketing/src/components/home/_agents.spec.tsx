@@ -27,6 +27,32 @@ describe('HomeAgents', () => {
   });
 
   it.each([
+    [
+      'en',
+      /^Connected YouTube channels work only in the Genfeed app\. .*excluded from our MCP server, external API and AI agent connectors\.$/,
+    ],
+    [
+      'de',
+      /^Verbundene YouTube-Kanäle funktionieren nur in der Genfeed-App\. .*von unserem MCP-Server, der externen API und den Konnektoren für KI-Agenten ausgeschlossen\.$/,
+    ],
+    [
+      'es',
+      /^Los canales de YouTube conectados funcionan solo en la aplicación de Genfeed\. .*excluidos de nuestro servidor MCP, de la API externa y de los conectores para agentes de IA\.$/,
+    ],
+    [
+      'fr',
+      /^Les chaînes YouTube connectées fonctionnent uniquement dans l’application Genfeed\. .*exclues de notre serveur MCP, de l’API externe et des connecteurs pour agents IA\.$/,
+    ],
+  ] as const)(
+    'says in %s that connected YouTube channels are app-only and closed to agents',
+    (locale, note) => {
+      render(<HomeAgents locale={locale} />);
+
+      expect(screen.getByText(note)).toBeInTheDocument();
+    },
+  );
+
+  it.each([
     ['Claude', '/claude'],
     ['OpenAI', '/chatgpt'],
     ['Cursor', '/cursor'],

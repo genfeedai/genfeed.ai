@@ -8,10 +8,7 @@ import {
 import { YoutubeOAuth2Util } from '@api/shared/utils/youtube-oauth/youtube-oauth.util';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { PostVisibility } from '@genfeedai/contracts';
-import type {
-  IFrameInput,
-  IJobStatusResponse,
-} from '@genfeedai/contracts/interfaces';
+import type { IJobStatusResponse } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -157,37 +154,6 @@ describe('FileQueueService', () => {
       );
       expect(loggerService.error).toHaveBeenCalledWith(
         'Failed to queue image processing job',
-        error,
-      );
-    });
-  });
-
-  describe('processFile', () => {
-    it('should process file job successfully', async () => {
-      const mockResponse = { data: mockJobResponse };
-      vi.spyOn(httpService, 'post').mockReturnValue(
-        httpResponse(mockResponse.data),
-      );
-
-      const result = await service.processFile(mockJob);
-
-      expect(result).toEqual(mockJobResponse);
-      expect(httpService.post).toHaveBeenCalledWith(
-        'http://localhost:3012/v1/files/process/file',
-        mockJob,
-        expect.objectContaining({ timeout: expect.any(Number) }),
-      );
-    });
-
-    it('should handle file processing error', async () => {
-      const error = new Error('Network error');
-      vi.spyOn(httpService, 'post').mockReturnValue(throwError(() => error));
-
-      await expect(service.processFile(mockJob)).rejects.toThrow(
-        'Network error',
-      );
-      expect(loggerService.error).toHaveBeenCalledWith(
-        'Failed to queue file processing job',
         error,
       );
     });
@@ -362,38 +328,6 @@ describe('FileQueueService', () => {
     });
   });
 
-  describe('addWatermark', () => {
-    it('should add watermark to file', async () => {
-      const ingredientId = testId('ingredient');
-      const filePath = '/path/to/file.mp4';
-      const text = 'Genfeed';
-      const mockResponse = { data: mockJobResponse };
-
-      vi.spyOn(httpService, 'post').mockReturnValue(
-        httpResponse(mockResponse.data),
-      );
-
-      const result = await service.addWatermark(ingredientId, filePath, text);
-
-      expect(result).toEqual(mockJobResponse);
-      expect(httpService.post).toHaveBeenCalledWith(
-        'http://localhost:3012/v1/files/process/file',
-        expect.objectContaining({
-          filePath,
-          ingredientId,
-          organizationId: 'system',
-          params: {
-            filePath,
-            watermarkText: text,
-          },
-          type: 'add-watermark',
-          userId: 'system',
-        }),
-        expect.objectContaining({ timeout: expect.any(Number) }),
-      );
-    });
-  });
-
   describe('createGif', () => {
     it('should create GIF from video', async () => {
       const ingredientId = testId('ingredient');
@@ -480,71 +414,6 @@ describe('FileQueueService', () => {
             inputPath: videoPath,
             width: 1080,
           },
-        }),
-        expect.objectContaining({ timeout: expect.any(Number) }),
-      );
-    });
-  });
-
-  describe('prepareAllFiles', () => {
-    it('should prepare all files for processing', async () => {
-      const ingredientId = testId('ingredient');
-      const frames = [{ id: 1 }, { id: 2 }] as unknown as IFrameInput[];
-      const musicId = 'music_123';
-      const mockResponse = { data: mockJobResponse };
-
-      vi.spyOn(httpService, 'post').mockReturnValue(
-        httpResponse(mockResponse.data),
-      );
-
-      const result = await service.prepareAllFiles(
-        ingredientId,
-        frames,
-        musicId,
-      );
-
-      expect(result).toEqual(mockJobResponse);
-      expect(httpService.post).toHaveBeenCalledWith(
-        'http://localhost:3012/v1/files/process/file',
-        expect.objectContaining({
-          ingredientId,
-          organizationId: 'system',
-          params: {
-            frames,
-            musicId,
-          },
-          type: 'prepare-all-files',
-          userId: 'system',
-        }),
-        expect.objectContaining({ timeout: expect.any(Number) }),
-      );
-    });
-  });
-
-  describe('cleanupTempFiles', () => {
-    it('should cleanup temporary files', async () => {
-      const ingredientId = testId('ingredient');
-      const delay = 5000;
-      const mockResponse = { data: mockJobResponse };
-
-      vi.spyOn(httpService, 'post').mockReturnValue(
-        httpResponse(mockResponse.data),
-      );
-
-      const result = await service.cleanupTempFiles(ingredientId, delay);
-
-      expect(result).toEqual(mockJobResponse);
-      expect(httpService.post).toHaveBeenCalledWith(
-        'http://localhost:3012/v1/files/process/file',
-        expect.objectContaining({
-          delay: 5000,
-          ingredientId,
-          organizationId: 'system',
-          params: {
-            isDeleteOutputEnabled: true,
-          },
-          type: 'cleanup-temp-files',
-          userId: 'system',
         }),
         expect.objectContaining({ timeout: expect.any(Number) }),
       );

@@ -9,7 +9,6 @@ import { APP_ROUTE_PREFIXES, APP_ROUTES } from '@genfeedai/contracts/constants';
 const EDITOR_CANVAS_PATH_PATTERN = /^\/editor\/[^/]+$/;
 const WORKFLOW_EDITOR_PATH_PATTERN = /^\/automation\/workflows\/([^/]+)$/;
 const AGENT_PATH_PATTERN = /^\/agent(?:\/|$)/;
-const APPS_SEGMENT_PATTERN = /\/~\/apps(\/|$)/;
 
 const AUTOMATION_WORKFLOW_RESERVED = new Set([
   'executions',
@@ -31,15 +30,22 @@ export function isProtectedConversationRoute(pathname: string): boolean {
   return AGENT_PATH_PATTERN.test(pathname);
 }
 
-/** Apps take the full width: there is nothing to navigate between. Reads the raw path. */
-export function isProtectedAppsRoute(rawPathname: string): boolean {
-  return APPS_SEGMENT_PATTERN.test(rawPathname);
-}
-
 export function isProtectedWorkspaceRoute(pathname: string): boolean {
   return (
     pathname === APP_ROUTES.WORKSPACE.ROOT ||
     pathname === APP_ROUTES.WORKSPACE.OVERVIEW ||
     pathname.startsWith(`${APP_ROUTE_PREFIXES.WORKSPACE}/`)
   );
+}
+
+/**
+ * Pages that are not about a brand's content: the app catalog, support, Admin,
+ * and the agent, which keeps its own threads open. Settings is a window over
+ * any page.
+ */
+const BRANDLESS_SECTIONS = new Set(['admin', 'agent', 'apps', 'support']);
+
+/** Whether a page shows a brand's content; a page no rule names does. */
+export function isProtectedBrandContentRoute(pathname: string): boolean {
+  return !BRANDLESS_SECTIONS.has(pathname.split('/')[1] ?? '');
 }

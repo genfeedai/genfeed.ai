@@ -46,8 +46,117 @@ describe('buildLoggedErrorReport', () => {
     },
   );
 
+  describe('malformed provider requests', () => {
+    const rejected = (data: unknown, status = 400): Error =>
+      Object.assign(new Error(`Request failed with status code ${status}`), {
+        config: { url: 'https://graph.facebook.com/v26.0/123?fields=x' },
+        isAxiosError: true,
+        response: { data, status },
+      });
+    const missingField = rejected({
+      error: {
+        code: 100,
+        message: '(#100) Tried accessing nonexisting field (comments_count)',
+      },
+    });
+
+    it('groups one rejected field into one issue, whichever call site logged it', () => {
+      const reports = [
+        buildLoggedErrorReport({
+          message: 'InstagramService getMediaAnalytics failed',
+          trace: missingField,
+        }),
+        buildLoggedErrorReport({
+          message: 'Failed to collect Instagram analytics',
+          trace: { error: missingField },
+        }),
+      ];
+
+      for (const report of reports) {
+        expect(report?.fingerprint).toEqual([
+          'provider-request-malformed',
+          'graph.facebook.com',
+          '(#<n>) Tried accessing nonexisting field (comments_count)',
+        ]);
+        expect(report?.tags).toMatchObject({
+          providerHost: 'graph.facebook.com',
+          providerRequest: 'malformed',
+        });
+      }
+    });
+
+    it.each([
+      [
+        'an unknown body field',
+        {
+          error: { message: 'Invalid JSON payload received. Unknown name "x"' },
+        },
+        400,
+      ],
+      [
+        'an unknown parameter',
+        { error: { message: "Unknown parameter: 'size'." } },
+        422,
+      ],
+      [
+        'an unsupported query value',
+        {
+          errors: [
+            { message: 'The query parameter [media.fields] is not one of [a]' },
+          ],
+        },
+        400,
+      ],
+    ])('reports %s', (_name, data, status) => {
+      expect(
+        buildLoggedErrorReport({
+          message: 'Provider call failed',
+          trace: rejected(data, status),
+        })?.fingerprint[0],
+      ).toBe('provider-request-malformed');
+    });
+
+    it.each([
+      [
+        'an object the account cannot read',
+        {
+          error: {
+            code: 100,
+            error_subcode: 33,
+            message: "Object with ID '1' does not exist",
+          },
+        },
+        400,
+      ],
+      [
+        'a bad customer token',
+        { error: { code: 190, message: 'Malformed access token' } },
+        400,
+      ],
+      [
+        'customer text echoed outside the provider message',
+        { caption: 'syntax error', error: { message: 'Caption is too long' } },
+        400,
+      ],
+      [
+        'a malformed complaint on a forbidden account',
+        { error: { message: 'Unknown parameter: x' } },
+        403,
+      ],
+    ])('keeps %s quiet', (_name, data, status) => {
+      expect(
+        buildLoggedErrorReport({
+          message: 'Provider call failed',
+          trace: rejected(data, status),
+        }),
+      ).toBeNull();
+    });
+  });
+
   describe('provider balance failures', () => {
-    const balanceError = (failure: 'insufficient-credit' | 'throttled') =>
+    const balanceError = (
+      failure: 'insufficient-credit' | 'throttled' | 'low-balance',
+    ) =>
       Object.assign(new Error('Replicate refused the request'), {
         providerBalance: { failure, provider: 'replicate' },
       });
@@ -55,6 +164,7 @@ describe('buildLoggedErrorReport', () => {
     it.each([
       ['insufficient-credit', 'ReplicateService runModel failed'],
       ['throttled', 'ReplicateService runVideo failed'],
+      ['low-balance', 'Platform provider balance is low'],
     ] as const)(
       'groups a %s refusal into one issue per provider, whichever call site logged it',
       (failure, message) => {
@@ -91,6 +201,19 @@ describe('buildLoggedErrorReport', () => {
         'ReplicateService runModel failed',
       ]);
       expect(report?.tags).not.toHaveProperty('provider');
+    });
+
+    it('finds the balance failure a client-facing error wraps', () => {
+      const refusal = Object.assign(new Error('no credit'), {
+        providerBalance: { failure: 'insufficient-credit', provider: 'fal' },
+      });
+      const report = buildLoggedErrorReport({
+        message: 'Video failed',
+        trace: new Error('job video-1', {
+          cause: new Error('Provider out of credit', { cause: refusal }),
+        }),
+      });
+      expect(report?.fingerprint).toEqual(['provider-balance', 'fal']);
     });
 
     it('ignores a malformed providerBalance', () => {

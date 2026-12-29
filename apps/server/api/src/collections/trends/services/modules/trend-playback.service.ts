@@ -15,6 +15,10 @@ import type { ITrendVideoPlayback } from '@genfeedai/contracts/interfaces';
 import { filesServiceAuthHeaders } from '@libs/auth/files-service-key';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import {
+  BrandGuardedMap,
+  runHandledRawSql,
+} from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
 import {
@@ -109,7 +113,10 @@ function isPlaybackSource(value: unknown): value is string {
 @Injectable()
 export class TrendPlaybackService {
   private readonly filesServiceUrl: string;
-  private readonly inFlight = new Map<string, Promise<ITrendVideoPlayback>>();
+  private readonly inFlight = new BrandGuardedMap<
+    string,
+    Promise<ITrendVideoPlayback>
+  >();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -415,12 +422,16 @@ export class TrendPlaybackService {
       return;
     }
     if (target.store === 'source_posts') {
-      // sql-risk-audit: ignore raw-sql-review -- Primary-key update of one source_posts row whose id was read under the caller's organization scope just before.
-      // tenant-scope-ignore: the id was resolved through scopedWhere in getSourcePostPlayback
-      await this.prisma.$executeRaw`UPDATE "source_posts"
+      await runHandledRawSql(
+        'checked-records',
+        () =>
+          // sql-risk-audit: ignore raw-sql-review -- Primary-key update of one source_posts row whose id was read under the caller's organization scope just before.
+          // tenant-scope-ignore: the id was resolved through scopedWhere in getSourcePostPlayback
+          this.prisma.$executeRaw`UPDATE "source_posts"
         SET "raw" = "raw" || ${json}::jsonb,
           "updatedAt" = CURRENT_TIMESTAMP
-        WHERE "id" = ${target.id}`;
+        WHERE "id" = ${target.id}`,
+      );
       return;
     }
     // sql-risk-audit: ignore raw-sql-review -- Primary-key update of one global trend_source_references row; no tenant data.

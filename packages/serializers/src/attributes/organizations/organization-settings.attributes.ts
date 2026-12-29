@@ -2,7 +2,6 @@ import { createEntityAttributes } from '@genfeedai/helpers';
 
 export const organizationSettingsAttributes = createEntityAttributes([
   'isFirstLogin',
-  'isWhitelabelEnabled',
   'isVoiceControlEnabled',
   'isWatermarkEnabled',
   'isVerifyScriptEnabled',
@@ -19,7 +18,9 @@ export const organizationSettingsAttributes = createEntityAttributes([
   'isFleetNsfwVisible',
   'isWebhookEnabled',
   'webhookEndpoint',
-  'webhookSecret',
+  'hasWebhookSecret',
+  'hasByokKeys',
+  'hasByokOpenrouterApiKey',
   'webhookEventTypes',
   'webhookDeliveryStatus',
   'seatsLimit',
@@ -61,6 +62,7 @@ export const organizationSettingsAttributes = createEntityAttributes([
   'isBrandVisionChecksEnabled',
   'isLinkTrackingEnabled',
   'isMcpApprovalRequired',
+  'isMarketplaceMemberPurchaseEnabled',
   'subscriptionTier',
   'hasOrganizationBilling',
   'hasPaidModuleSubscription',
@@ -70,3 +72,10 @@ export const organizationSettingsAttributes = createEntityAttributes([
   'onboardingJourneyMissions',
   'onboardingJourneyCompletedAt',
 ]);
+
+// `webhookSecret` is write-only: clients serialize it into a PATCH body and the
+// API strips it from every response.
+export const organizationSettingsRequestAttributes = [
+  ...organizationSettingsAttributes,
+  'webhookSecret',
+];

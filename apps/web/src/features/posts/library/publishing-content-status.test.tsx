@@ -34,6 +34,15 @@ describe('PublishingContentStatus', () => {
     },
   );
 
+  it('shows a post its network lost as deleted', () => {
+    render(
+      <PublishingContentStatus isRemovedFromPlatform status="published" />,
+    );
+
+    expect(screen.getByText('Deleted')).toBeInTheDocument();
+    expect(screen.queryByText('Published')).not.toBeInTheDocument();
+  });
+
   it('shows the status for a post that is live', () => {
     render(<PublishingContentStatus status="published" />);
 

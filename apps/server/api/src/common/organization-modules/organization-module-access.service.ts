@@ -1,6 +1,6 @@
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
+import { ModuleSwitchedOffException } from '@api/common/organization-modules/module-access-denial.util';
 import { OrganizationPaidAccessService } from '@api/common/subscriptions/organization-paid-access.service';
-import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { hasOrganizationBilling } from '@genfeedai/config';
 import {
@@ -97,7 +97,7 @@ export class OrganizationModuleAccessService {
       !isSuperAdmin &&
       isOrganizationModuleSwitchedOff(moduleId, platformState.settings.flags)
     ) {
-      throw new NotFoundException('Route');
+      throw new ModuleSwitchedOffException(moduleId);
     }
     // Read/export callers still perform their normal authentication and tenant checks.
     if (operation !== 'write') return;
@@ -138,7 +138,7 @@ export class OrganizationModuleAccessService {
       }
     } catch (error: unknown) {
       if (error instanceof HttpException) throw error;
-      this.reject(moduleId, 'unavailable');
+      this.reject(moduleId, 'unavailable', error);
     }
     if (!access.isAllowed) this.reject(moduleId, access.reason);
   }
@@ -176,14 +176,15 @@ export class OrganizationModuleAccessService {
   ): Promise<IPlatformFeatureSettingsState> {
     try {
       return await this.platformSettings.getFeatureSettingsState();
-    } catch {
-      this.reject(moduleId, 'unavailable');
+    } catch (error: unknown) {
+      this.reject(moduleId, 'unavailable', error);
     }
   }
 
   private reject(
     moduleId: OrganizationModuleAccessInput['moduleId'],
     reason: Exclude<OrganizationModuleAdmission['reason'], null>,
+    cause?: unknown,
   ): never {
     const label = Object.hasOwn(ORGANIZATION_MODULES, moduleId)
       ? ORGANIZATION_MODULES[moduleId].label
@@ -207,6 +208,7 @@ export class OrganizationModuleAccessService {
       reason === 'unavailable'
         ? HttpStatus.SERVICE_UNAVAILABLE
         : HttpStatus.FORBIDDEN,
+      { cause },
     );
   }
 }

@@ -1,953 +1,974 @@
-import { InsufficientCreditsException } from '@api/exceptions/business-logic.exception';
-import { ContentExecutionService } from '@api/services/content-engine/content-execution.service';
-import { getActionDefinition } from '@genfeedai/actions';
+import { ORG } from '@api/collections/post-groups/services/post-groups.world.testing';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
+import {
+  BRAND,
+  caller,
+  createContentEngineWorld,
+  MEDIA_CREDITS,
+  OTHER_BRAND,
+  OTHER_ORG,
+  POST_CREDITS,
+  picture,
+  REQUEST,
+  writing,
+} from '@api/services/content-engine/content-engine.world.testing';
+import type { StepResult } from '@api/services/content-orchestration/pipeline.interfaces';
+import type { Row } from '@api/shared/testing/in-memory-tables';
 import {
   ContentPlanItemStatus,
   ContentPlanItemType,
   ContentPlanStatus,
-  ImageTaskModel,
-  VideoTaskModel,
+  PostCategory,
+  TargetExecutionState,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import { compileActionContract } from '@genfeedai/workflows/engine';
-import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-function makeItem(overrides: Record<string, unknown> = {}) {
-  return {
-    id: 'test-object-id',
-    pipelineSteps: [],
-    plan: 'test-object-id',
-    platforms: ['instagram'],
-    prompt: 'Write about cats',
-    skillSlug: 'content-writing',
-    topic: 'cats',
-    type: ContentPlanItemType.SKILL,
-    ...overrides,
+vi.unmock('@genfeedai/prisma');
+
+const PERIOD = { periodEnd: '2026-07-13', periodStart: '2026-07-06' };
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+describe('Content plans', () => {
+  let world: ReturnType<typeof createContentEngineWorld>;
+
+  const open = (balance?: number) => {
+    world = createContentEngineWorld({ balance });
   };
-}
-
-describe('ContentExecutionService', () => {
-  let service: ContentExecutionService;
-  let mockContentPlansService: Record<string, ReturnType<typeof vi.fn>>;
-  let mockContentPlanItemsService: Record<string, ReturnType<typeof vi.fn>>;
-  let mockReviewablePostsService: Record<string, ReturnType<typeof vi.fn>>;
-  let mockSkillExecutorService: Record<string, ReturnType<typeof vi.fn>>;
-  let mockContentOrchestrationService: Record<string, ReturnType<typeof vi.fn>>;
-  let mockContextAssemblyService: Record<string, ReturnType<typeof vi.fn>>;
-  let mockLogger: MockLogger;
-
-  const orgId = 'test-object-id';
-  const brandId = 'test-object-id';
-  const userId = 'test-object-id';
-  const planId = 'test-object-id';
-
-  const mockPost = { id: 'test-object-id' };
+  /** The model plans these items, and the plan is saved. */
+  const plan = async (
+    ...items: ReturnType<typeof writing>[]
+  ): Promise<string> => {
+    world.providers.plan = items;
+    await world.controller.generatePlan(REQUEST, caller(), BRAND, PERIOD);
+    return String(world.rows('contentPlan').at(-1)?.id);
+  };
+  const run = (planId: string) =>
+    world.controller.executePlan(caller(), BRAND, planId);
+  const planOf = (planId: string) => world.plans.getByIdOrFail(ORG, planId);
+  const itemsOf = (planId: string) => world.items.listByPlan(ORG, planId);
+  const itemIds = async (planId: string) =>
+    (await itemsOf(planId)).map(({ id }) => String(id));
+  const livePosts = (): readonly Row[] =>
+    world.rows('post').filter(({ isDeleted }) => !isDeleted);
+  const failWriting = (message: string) => {
+    const { write } = world.providers;
+    world.providers.write = async () => {
+      throw new Error(message);
+    };
+    return () => {
+      world.providers.write = write;
+    };
+  };
 
   beforeEach(() => {
-    mockContentPlansService = {
-      pauseForUsage: vi.fn(),
-      getByIdOrFail: vi.fn().mockResolvedValue({ id: planId }),
-      incrementExecutedCount: vi.fn().mockResolvedValue(undefined),
-      updateStatus: vi.fn().mockResolvedValue(undefined),
-    };
-
-    mockContentPlanItemsService = {
-      getByIdOrFail: vi.fn(),
-      listPendingByPlan: vi.fn().mockResolvedValue([]),
-      updateStatus: vi.fn().mockResolvedValue(undefined),
-    };
-
-    mockReviewablePostsService = {
-      create: vi.fn().mockResolvedValue(mockPost),
-      findByIdempotencyKey: vi.fn().mockResolvedValue(null),
-      requireOwnedPost: vi.fn().mockResolvedValue(mockPost),
-    };
-
-    mockSkillExecutorService = {
-      execute: vi.fn(),
-    };
-
-    mockContentOrchestrationService = {
-      generateAndPublish: vi.fn(),
-    };
-
-    mockContextAssemblyService = {
-      assembleContext: vi.fn().mockResolvedValue({
-        brandId,
-        brandName: 'Acme',
-        layersUsed: ['brandIdentity'],
-        voice: { tone: 'warm' },
-      }),
-    };
-
-    mockLogger = createMockLogger();
-
-    service = new ContentExecutionService(
-      mockContentPlansService as never,
-      mockContentPlanItemsService as never,
-      mockReviewablePostsService as never,
-      mockSkillExecutorService as never,
-      mockContentOrchestrationService as never,
-      mockContextAssemblyService as never,
-      mockLogger,
-    );
+    vi.useFakeTimers({
+      now: new Date('2026-07-06T08:00:00.000Z'),
+      toFake: ['Date'],
+    });
+    open();
   });
 
-  async function executePlanAtomically(
-    organizationId: string,
-    targetBrandId: string,
-    targetPlanId: string,
-    targetUserId: string,
-  ) {
-    const prepared = await service.preparePlanExecution(
-      organizationId,
-      targetBrandId,
-      targetPlanId,
-      targetUserId,
-    );
-    // `preparePlanExecution` projects the pending items down to bare ids, so
-    // the per-item action reloads each full record the way its node does.
-    const pendingItems = (await mockContentPlanItemsService.listPendingByPlan
-      .mock.results[0]?.value) as Array<Record<string, unknown>>;
-    const results = [];
-    for (const [index, item] of prepared.items.entries()) {
-      mockContentPlanItemsService.getByIdOrFail.mockResolvedValueOnce(
-        pendingItems[index],
-      );
-      results.push(
-        await service.executeSingleItem(
-          organizationId,
-          targetBrandId,
-          targetUserId,
-          String(item.id),
-        ),
-      );
-    }
-    return service.finalizePlanExecution(
-      organizationId,
-      targetBrandId,
-      targetPlanId,
-      { results: results.map((result) => ({ result })) },
-    );
-  }
-
-  describe('atomic plan execution actions', () => {
-    it('should validate the plan exists before executing', async () => {
-      await executePlanAtomically(orgId, brandId, planId, userId);
-
-      expect(mockContentPlansService.getByIdOrFail).toHaveBeenCalledWith(
-        orgId,
-        planId,
-      );
-    });
-
-    it('should set plan status to EXECUTING at the start', async () => {
-      await executePlanAtomically(orgId, brandId, planId, userId);
-
-      expect(mockContentPlansService.updateStatus).toHaveBeenCalledWith(
-        orgId,
-        planId,
-        ContentPlanStatus.EXECUTING,
-      );
-    });
-
-    it('should return empty results with summary when no pending items', async () => {
-      const result = await executePlanAtomically(
-        orgId,
-        brandId,
-        planId,
-        userId,
-      );
-
-      expect(result.results).toEqual([]);
-      expect(result.summary).toEqual({
-        completed: 0,
-        failed: 0,
-        paused: 0,
-        total: 0,
-      });
-    });
-
-    it('should set final status to COMPLETED when all items succeed', async () => {
-      const item = makeItem();
-      mockContentPlanItemsService.listPendingByPlan.mockResolvedValue([item]);
-      mockSkillExecutorService.execute.mockResolvedValue({
-        draft: {
-          confidence: 0.9,
-          content: 'hi',
-          mediaUrls: [],
-          metadata: {},
-          type: 'text',
-        },
-        source: 'skill',
-      });
-
-      await executePlanAtomically(orgId, brandId, planId, userId);
-
-      const updateStatusCalls = mockContentPlansService.updateStatus.mock.calls;
-      const lastCall = updateStatusCalls[updateStatusCalls.length - 1];
-      expect(lastCall).toEqual([orgId, planId, ContentPlanStatus.COMPLETED]);
-    });
-
-    it('should set final status to ACTIVE when all items fail', async () => {
-      const item = makeItem();
-      mockContentPlanItemsService.listPendingByPlan.mockResolvedValue([item]);
-      mockSkillExecutorService.execute.mockRejectedValue(
-        new Error('skill error'),
-      );
-
-      await executePlanAtomically(orgId, brandId, planId, userId);
-
-      const updateStatusCalls = mockContentPlansService.updateStatus.mock.calls;
-      const lastCall = updateStatusCalls[updateStatusCalls.length - 1];
-      expect(lastCall).toEqual([orgId, planId, ContentPlanStatus.ACTIVE]);
-    });
-
-    it('should set COMPLETED when at least one item succeeds (mixed results)', async () => {
-      const item1 = makeItem();
-      const item2 = makeItem();
-      mockContentPlanItemsService.listPendingByPlan.mockResolvedValue([
-        item1,
-        item2,
-      ]);
-
-      mockSkillExecutorService.execute
-        .mockResolvedValueOnce({
-          draft: {
-            confidence: 0.9,
-            content: 'hi',
-            mediaUrls: [],
-            metadata: {},
-            type: 'text',
-          },
-          source: 'skill',
-        })
-        .mockRejectedValueOnce(new Error('fail'));
-
-      const result = await executePlanAtomically(
-        orgId,
-        brandId,
-        planId,
-        userId,
-      );
-
-      expect(result.summary).toMatchObject({
-        completed: 1,
-        failed: 1,
-        total: 2,
-      });
-
-      const updateStatusCalls = mockContentPlansService.updateStatus.mock.calls;
-      const lastCall = updateStatusCalls[updateStatusCalls.length - 1];
-      expect(lastCall[2]).toBe(ContentPlanStatus.COMPLETED);
-    });
-
-    it('pauses the plan for the cheapest item the wallet could not cover', async () => {
-      const items = [makeItem(), makeItem(), makeItem()];
-      mockContentPlanItemsService.listPendingByPlan.mockResolvedValue(items);
-      mockSkillExecutorService.execute
-        .mockRejectedValueOnce(new InsufficientCreditsException(8, 1))
-        .mockRejectedValueOnce(new InsufficientCreditsException(2, 1))
-        .mockRejectedValueOnce(new Error('provider down'));
-
-      const result = await executePlanAtomically(
-        orgId,
-        brandId,
-        planId,
-        userId,
-      );
-
-      expect(result.summary).toEqual({
-        completed: 0,
-        failed: 1,
-        paused: 2,
-        total: 3,
-      });
-      expect(mockContentPlansService.pauseForUsage).toHaveBeenCalledWith(
-        orgId,
-        planId,
-        2,
-      );
-      // Nothing closes or restarts the plan after the pause.
-      expect(mockContentPlansService.updateStatus.mock.calls).toEqual([
-        [orgId, planId, ContentPlanStatus.EXECUTING],
-      ]);
-      // A refused item goes back in line instead of failing for good.
-      expect(mockContentPlanItemsService.updateStatus).toHaveBeenCalledWith(
-        orgId,
-        String(items[0]?.id),
-        ContentPlanItemStatus.PENDING,
-      );
-      const definition = getActionDefinition(
-        'content.production.engine.finalize-plan',
-      );
-      if (!definition) throw new Error('missing finalize-plan contract');
-      expect(() =>
-        compileActionContract(definition.id, {
-          inputSchema: definition.inputSchema as Record<string, unknown>,
-          outputSchema: definition.outputSchema as Record<string, unknown>,
-        }).validateOutput({ ...result, status: 'processed' }, {
-          executionId: 'execution-1',
-          nodeId: 'finalize',
-        } as never),
-      ).not.toThrow();
-    });
-
-    it('should increment executed count for each completed item', async () => {
-      const item = makeItem();
-      mockContentPlanItemsService.listPendingByPlan.mockResolvedValue([item]);
-      mockSkillExecutorService.execute.mockResolvedValue({
-        draft: {
-          confidence: 0.9,
-          content: 'hi',
-          mediaUrls: [],
-          metadata: {},
-          type: 'text',
-        },
-        source: 'skill',
-      });
-
-      await executePlanAtomically(orgId, brandId, planId, userId);
-
-      expect(
-        mockContentPlansService.incrementExecutedCount,
-      ).toHaveBeenCalledWith(orgId, planId);
-    });
-
-    it('should propagate error when plan is not found', async () => {
-      mockContentPlansService.getByIdOrFail.mockRejectedValue(
-        new Error('Plan not found'),
-      );
-
-      await expect(
-        executePlanAtomically(orgId, brandId, planId, userId),
-      ).rejects.toThrow('Plan not found');
-    });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
   });
 
-  describe('executeSingleItem', () => {
-    it('should fetch the item and execute it', async () => {
-      const item = makeItem();
-      const itemId = String(item.id);
-      mockContentPlanItemsService.getByIdOrFail.mockResolvedValue(item);
-      mockSkillExecutorService.execute.mockResolvedValue({
-        draft: {
-          confidence: 0.9,
-          content: 'hi',
-          mediaUrls: [],
-          metadata: {},
-          type: 'text',
-        },
-        source: 'skill',
-      });
+  describe('when a member manages plans', () => {
+    const api = () => world.controller;
 
-      const result = await service.executeSingleItem(
-        orgId,
-        brandId,
-        userId,
-        itemId,
-      );
-
-      expect(mockContentPlanItemsService.getByIdOrFail).toHaveBeenCalledWith(
-        orgId,
-        itemId,
-      );
-      expect(result.status).toBe(ContentPlanItemStatus.COMPLETED);
-      expect(result.itemId).toBe(itemId);
-    });
-
-    it('should increment plan executed count on success', async () => {
-      const item = makeItem();
-      const itemId = String(item.id);
-      mockContentPlanItemsService.getByIdOrFail.mockResolvedValue(item);
-      mockSkillExecutorService.execute.mockResolvedValue({
-        draft: {
-          confidence: 0.9,
-          content: 'hi',
-          mediaUrls: [],
-          metadata: {},
-          type: 'text',
-        },
-        source: 'skill',
-      });
-
-      await service.executeSingleItem(orgId, brandId, userId, itemId);
+    it('saves what the model planned as a draft with waiting items', async () => {
+      const planId = await plan(writing('cash flow'), picture('a warehouse'));
 
       expect(
-        mockContentPlansService.incrementExecutedCount,
-      ).toHaveBeenCalledWith(orgId, String(item.plan));
+        await api().getPlan(REQUEST, caller(), BRAND, planId),
+      ).toMatchObject({
+        items: {
+          data: [
+            {
+              attributes: {
+                platforms: ['twitter'],
+                prompt: 'Write about cash flow',
+                status: ContentPlanItemStatus.PENDING,
+                topic: 'cash flow',
+                type: ContentPlanItemType.SKILL,
+              },
+            },
+            {
+              attributes: {
+                pipelineSteps: [
+                  {
+                    aspectRatio: '1:1',
+                    model: 'fal',
+                    prompt: 'A picture of a warehouse',
+                    type: 'text-to-image',
+                  },
+                ],
+                type: ContentPlanItemType.MEDIA_PIPELINE,
+              },
+            },
+          ],
+        },
+        plan: {
+          data: {
+            attributes: {
+              createdBy: 'user-1',
+              itemCount: 2,
+              name: 'Planned week',
+              status: ContentPlanStatus.DRAFT,
+            },
+            id: planId,
+          },
+        },
+      });
     });
 
-    it('should not increment plan count on failure', async () => {
-      const item = makeItem();
-      const itemId = String(item.id);
-      mockContentPlanItemsService.getByIdOrFail.mockResolvedValue(item);
-      mockSkillExecutorService.execute.mockRejectedValue(new Error('fail'));
+    it('lists, renames and deletes a plan of the organization', async () => {
+      const planId = await plan(writing('cash flow'));
+      const list = async (organizationId?: string) =>
+        api().listPlans(REQUEST, caller(organizationId), BRAND);
 
-      const result = await service.executeSingleItem(
-        orgId,
-        brandId,
-        userId,
-        itemId,
-      );
-
-      expect(result.status).toBe(ContentPlanItemStatus.FAILED);
+      await api().updatePlan(REQUEST, caller(), BRAND, planId, {
+        name: 'Cash week',
+      });
+      expect(await list()).toMatchObject({
+        data: [{ attributes: { name: 'Cash week' }, id: planId }],
+      });
+      expect(await list(OTHER_ORG)).toMatchObject({ data: [] });
       expect(
-        mockContentPlansService.incrementExecutedCount,
-      ).not.toHaveBeenCalled();
-    });
+        await api().listPlans(REQUEST, caller(), BRAND, { limit: 1, page: 2 }),
+      ).toMatchObject({ data: [] });
 
-    describe('when the item is run again', () => {
-      const itemId = 'item-1';
-      let savedPosts: Array<{ id: string; isDeleted: boolean; key: string }>;
-      let storedItem: Record<string, unknown>;
-      let isCompletionFailing: boolean;
-
-      beforeEach(() => {
-        isCompletionFailing = false;
-        savedPosts = [];
-        storedItem = makeItem({
-          id: itemId,
-          status: ContentPlanItemStatus.PENDING,
-        });
-        mockContentPlanItemsService.getByIdOrFail.mockImplementation(
-          async () => ({ ...storedItem }),
-        );
-        mockContentPlanItemsService.updateStatus.mockImplementation(
-          async (_org: string, _id: string, status: string, updates = {}) => {
-            if (
-              isCompletionFailing &&
-              status === ContentPlanItemStatus.COMPLETED
-            ) {
-              throw new Error('database unavailable');
-            }
-            storedItem = { ...storedItem, ...updates, status };
-          },
-        );
-        mockReviewablePostsService.findByIdempotencyKey.mockImplementation(
-          async (_org: string, _brand: string, key: string) =>
-            savedPosts.find((post) => post.key === key) ?? null,
-        );
-        mockReviewablePostsService.create.mockImplementation(
-          async ({ idempotencyKey }: { idempotencyKey: string }) => {
-            const post = {
-              id: `post-${savedPosts.length + 1}`,
-              isDeleted: false,
-              key: idempotencyKey,
-            };
-            savedPosts.push(post);
-            return post;
-          },
-        );
-        mockSkillExecutorService.execute.mockResolvedValue({
-          draft: { content: 'hi', mediaUrls: [], metadata: {}, type: 'text' },
-        });
-      });
-
-      const run = () =>
-        service.executeSingleItem(orgId, brandId, userId, itemId);
-
-      it('completes with the saved post instead of generating again', async () => {
-        isCompletionFailing = true;
-        expect((await run()).status).toBe(ContentPlanItemStatus.FAILED);
-
-        isCompletionFailing = false;
-        const retried = await run();
-
-        expect(retried).toEqual({
-          itemId,
-          postId: 'post-1',
-          status: ContentPlanItemStatus.COMPLETED,
-        });
-        expect(storedItem).toMatchObject({
-          postId: 'post-1',
-          status: ContentPlanItemStatus.COMPLETED,
-        });
-        expect(mockSkillExecutorService.execute).toHaveBeenCalledTimes(1);
-        expect(
-          mockContentPlansService.incrementExecutedCount,
-        ).toHaveBeenCalledTimes(1);
-      });
-
-      it('does not count a completed item twice', async () => {
-        await run();
-        await run();
-
-        expect(mockSkillExecutorService.execute).toHaveBeenCalledTimes(1);
-        expect(
-          mockContentPlansService.incrementExecutedCount,
-        ).toHaveBeenCalledTimes(1);
-      });
-
-      it('refuses before generating when the saved post was deleted', async () => {
-        await run();
-        savedPosts[0].isDeleted = true;
-
-        const result = await run();
-
-        expect(result.status).toBe(ContentPlanItemStatus.FAILED);
-        expect(result.error).toContain('was deleted');
-        expect(mockSkillExecutorService.execute).toHaveBeenCalledTimes(1);
-      });
-    });
-
-    it('should throw when item is not found', async () => {
-      mockContentPlanItemsService.getByIdOrFail.mockRejectedValue(
-        new Error('Item not found'),
-      );
-
-      await expect(
-        service.executeSingleItem(orgId, brandId, userId, 'bad-id'),
-      ).rejects.toThrow('Item not found');
-    });
-  });
-
-  describe('executeItem (SKILL type)', () => {
-    it('should set item status to EXECUTING, then COMPLETED on success', async () => {
-      const item = makeItem({ skillSlug: 'seo-blog' });
-      mockContentPlanItemsService.listPendingByPlan.mockResolvedValue([item]);
-      mockSkillExecutorService.execute.mockResolvedValue({
-        draft: {
-          confidence: 0.95,
-          content: 'blog post',
-          mediaUrls: [],
-          metadata: {},
-          type: 'text',
-        },
-        source: 'skill',
-      });
-
-      await executePlanAtomically(orgId, brandId, planId, userId);
-
-      expect(mockContentPlanItemsService.updateStatus).toHaveBeenCalledWith(
-        orgId,
-        String(item.id),
-        ContentPlanItemStatus.EXECUTING,
-      );
-      expect(mockContentPlanItemsService.updateStatus).toHaveBeenCalledWith(
-        orgId,
-        String(item.id),
-        ContentPlanItemStatus.COMPLETED,
-        expect.objectContaining({ postId: mockPost.id }),
-      );
-    });
-
-    it('should use default skill slug "content-writing" when skillSlug is not set', async () => {
-      const item = makeItem({ skillSlug: undefined });
-      mockContentPlanItemsService.listPendingByPlan.mockResolvedValue([item]);
-      mockSkillExecutorService.execute.mockResolvedValue({
-        draft: {
-          confidence: 0.8,
-          content: 'hi',
-          mediaUrls: [],
-          metadata: {},
-          type: 'text',
-        },
-        source: 'skill',
-      });
-
-      await executePlanAtomically(orgId, brandId, planId, userId);
-
-      expect(mockSkillExecutorService.execute).toHaveBeenCalledWith(
-        'content-writing',
-        expect.anything(),
-        expect.anything(),
-        userId,
-      );
-    });
-
-    it('gives the skill the brand voice resolved from assembled brand context', async () => {
-      mockContentPlanItemsService.listPendingByPlan.mockResolvedValue([
-        makeItem(),
+      await api().deletePlan(caller(), BRAND, planId);
+      expect(await list()).toMatchObject({ data: [] });
+      expect(world.rows('contentPlanItem')).toMatchObject([
+        { isDeleted: true },
       ]);
-      mockSkillExecutorService.execute.mockResolvedValue({
-        draft: {
-          confidence: 0.8,
-          content: 'hi',
-          mediaUrls: [],
-          metadata: {},
-          type: 'text',
-        },
-        source: 'skill',
-      });
+    });
 
-      await executePlanAtomically(orgId, brandId, planId, userId);
+    it('does not show, rename or delete the plan of another organization', async () => {
+      const planId = await plan(writing('cash flow'));
+      const stranger = caller(OTHER_ORG);
 
-      expect(mockContextAssemblyService.assembleContext).toHaveBeenCalledWith(
-        expect.objectContaining({
-          brandId,
-          layers: expect.objectContaining({
-            brandGuidance: true,
-            brandIdentity: true,
-            ragContext: false,
+      for (const attempt of [
+        () => api().getPlan(REQUEST, stranger, BRAND, planId),
+        () =>
+          api().updatePlan(REQUEST, stranger, BRAND, planId, { name: 'Taken' }),
+        () => api().deletePlan(stranger, BRAND, planId),
+      ])
+        await expect(attempt()).rejects.toThrow('not found');
+
+      expect((await planOf(planId)).name).toBe('Planned week');
+      expect(await itemsOf(planId)).toHaveLength(1);
+    });
+
+    it('answers "not found" for the plan of another brand and leaves it alone', async () => {
+      const planId = await plan(writing('cash flow'));
+      const [itemId] = await itemIds(planId);
+      world.seed('brand', { id: OTHER_BRAND, organizationId: ORG });
+
+      for (const attempt of [
+        () => api().getPlan(REQUEST, caller(), OTHER_BRAND, planId),
+        () =>
+          api().updatePlan(REQUEST, caller(), OTHER_BRAND, planId, {
+            name: 'Taken',
           }),
-          organizationId: orgId,
-        }),
-      );
-      expect(mockSkillExecutorService.execute).toHaveBeenCalledWith(
-        'content-writing',
-        expect.objectContaining({ brandVoice: '## Brand Voice\n- Tone: warm' }),
-        expect.anything(),
-        userId,
-      );
-    });
+        () => api().deletePlan(caller(), OTHER_BRAND, planId),
+        () => api().executePlan(caller(), OTHER_BRAND, planId),
+        () => api().executeItem(caller(), OTHER_BRAND, planId, itemId),
+      ])
+        await expect(attempt()).rejects.toBeInstanceOf(NotFoundException);
 
-    it('passes an empty voice when the brand has no resolvable context', async () => {
-      mockContextAssemblyService.assembleContext.mockResolvedValue(null);
-      mockContentPlanItemsService.listPendingByPlan.mockResolvedValue([
-        makeItem(),
+      expect(await planOf(planId)).toMatchObject({
+        name: 'Planned week',
+        status: ContentPlanStatus.DRAFT,
+      });
+      expect(await itemsOf(planId)).toMatchObject([
+        { status: ContentPlanItemStatus.PENDING },
       ]);
-      mockSkillExecutorService.execute.mockResolvedValue({
-        draft: {
-          confidence: 0.8,
-          content: 'hi',
-          mediaUrls: [],
-          metadata: {},
-          type: 'text',
-        },
-        source: 'skill',
+      expect(world.ledger.charges).toEqual([]);
+      expect(livePosts()).toEqual([]);
+    });
+
+    it('answers "not found" for an item of another plan', async () => {
+      const planId = await plan(writing('cash flow'));
+      const [itemId] = await itemIds(planId);
+      const otherPlanId = await plan(writing('hiring'));
+
+      await expect(
+        api().executeItem(caller(), BRAND, otherPlanId, itemId),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        world.execution.executeSingleItem(
+          ORG,
+          BRAND,
+          otherPlanId,
+          'user-1',
+          itemId,
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(livePosts()).toEqual([]);
+    });
+  });
+
+  describe('when a plan runs', () => {
+    it('turns each item into a draft post and completes the plan', async () => {
+      const planId = await plan(writing('cash flow'), picture('a warehouse'));
+
+      expect(await run(planId)).toMatchObject({
+        status: 'processed',
+        summary: { completed: 2, failed: 0, paused: 0, total: 2 },
       });
 
-      await executePlanAtomically(orgId, brandId, planId, userId);
+      const posts = livePosts();
+      expect(posts).toMatchObject([
+        {
+          brandId: BRAND,
+          category: PostCategory.TEXT,
+          description: 'Post about cash flow',
+          organizationId: ORG,
+          platform: 'twitter',
+          source: 'content-engine:content-writing',
+          targetExecutionState: TargetExecutionState.DRAFT,
+          userId: 'user-1',
+        },
+        {
+          category: PostCategory.IMAGE,
+          description: 'Show a warehouse',
+          platform: 'instagram',
+          source: 'content-engine:media-pipeline',
+          targetAttachments: ['https://cdn.example.com/1.png'],
+          targetExecutionState: TargetExecutionState.DRAFT,
+          targetSettings: {
+            generation: {
+              metadata: {
+                contentPlanItemId: (await itemIds(planId))[1],
+                pipelineStatus: 'completed',
+              },
+              platforms: ['instagram'],
+              skillSlug: 'media-pipeline',
+              type: 'media',
+            },
+          },
+        },
+      ]);
+      expect(await itemsOf(planId)).toMatchObject([
+        {
+          confidence: 0.9,
+          postId: posts[0].id,
+          status: ContentPlanItemStatus.COMPLETED,
+        },
+        { postId: posts[1].id, status: ContentPlanItemStatus.COMPLETED },
+      ]);
+      expect(await planOf(planId)).toMatchObject({
+        executedCount: 2,
+        status: ContentPlanStatus.COMPLETED,
+      });
+      expect(world.ledger.charges).toEqual([POST_CREDITS, MEDIA_CREDITS]);
+    });
 
-      expect(mockSkillExecutorService.execute).toHaveBeenCalledWith(
-        'content-writing',
-        expect.objectContaining({ brandVoice: '' }),
-        expect.anything(),
-        userId,
+    it('charges two items that ask for the same post', async () => {
+      await run(await plan(writing('cash flow'), writing('cash flow')));
+
+      expect(livePosts()).toHaveLength(2);
+      expect(world.ledger.charges).toEqual([POST_CREDITS, POST_CREDITS]);
+    });
+
+    it('links a written post to the item and the run it came from', async () => {
+      world.providers.write = async () => ({
+        content: 'Post',
+        mediaUrls: ['https://cdn.example.com/cover.png'],
+        metadata: { keywords: ['cash'] },
+      });
+      const planId = await plan(writing('cash flow'));
+      await run(planId);
+
+      const [post] = livePosts();
+      const [itemId] = await itemIds(planId);
+      expect(post).toMatchObject({
+        targetAttachments: ['https://cdn.example.com/cover.png'],
+        targetSettings: {
+          generation: {
+            confidence: 0.9,
+            metadata: {
+              contentPlanItemId: itemId,
+              keywords: ['cash'],
+              workflowExecutionId: post.workflowExecutionId,
+            },
+            platforms: ['twitter'],
+            skillSlug: 'content-writing',
+          },
+        },
+      });
+      expect(
+        world.row('workflowExecution', String(post.workflowExecutionId)),
+      ).toMatchObject({ organizationId: ORG });
+    });
+
+    it('is running while its items are made', async () => {
+      const planId = await plan(writing('cash flow'));
+      const seen: unknown[] = [];
+      world.providers.write = async () => {
+        const [item] = await itemsOf(planId);
+        seen.push((await planOf(planId)).status, item.status);
+        return { content: 'Post' };
+      };
+
+      await run(planId);
+
+      expect(seen).toEqual([
+        ContentPlanStatus.EXECUTING,
+        ContentPlanItemStatus.EXECUTING,
+      ]);
+    });
+
+    it('runs only the items that still wait', async () => {
+      const planId = await plan(writing('cash flow'), writing('hiring'));
+      const [first] = await itemIds(planId);
+      await world.items.updateStatus(ORG, first, ContentPlanItemStatus.SKIPPED);
+
+      await run(planId);
+
+      expect(livePosts().map(({ description }) => description)).toEqual([
+        'Post about hiring',
+      ]);
+      expect((await itemsOf(planId))[0].status).toBe(
+        ContentPlanItemStatus.SKIPPED,
       );
     });
 
-    it('should create a canonical reviewable post with correct fields', async () => {
-      const item = makeItem({ platforms: ['twitter'], skillSlug: 'seo-blog' });
-      mockContentPlanItemsService.listPendingByPlan.mockResolvedValue([item]);
-      mockSkillExecutorService.execute.mockResolvedValue({
-        draft: {
-          confidence: 0.88,
-          content: 'SEO blog content',
-          mediaUrls: ['https://cdn.example.com/img.jpg'],
-          metadata: { keywords: ['seo'] },
-          type: 'text',
-        },
-        executionId: 'execution-seo-blog',
+    it('makes nothing a second time', async () => {
+      const planId = await plan(writing('cash flow'));
+      await run(planId);
+
+      expect(await run(planId)).toMatchObject({
+        results: [],
+        summary: { completed: 0, failed: 0, paused: 0, total: 0 },
       });
-
-      await executePlanAtomically(orgId, brandId, planId, userId);
-
-      expect(mockReviewablePostsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          confidence: 0.88,
-          content: 'SEO blog content',
-          generatedBy: 'content-engine:seo-blog',
-          platforms: ['twitter'],
-          skillSlug: 'seo-blog',
-          userId,
-          workflowExecutionId: 'execution-seo-blog',
-        }),
-      );
+      expect(livePosts()).toHaveLength(1);
+      expect(world.ledger.charges).toEqual([POST_CREDITS]);
+      expect((await planOf(planId)).status).toBe(ContentPlanStatus.COMPLETED);
     });
 
-    it('should set item status to FAILED when skill executor throws', async () => {
-      const item = makeItem();
-      mockContentPlanItemsService.listPendingByPlan.mockResolvedValue([item]);
-      mockSkillExecutorService.execute.mockRejectedValue(
-        new Error('skill exploded'),
+    it('completes with what worked when one item fails', async () => {
+      const planId = await plan(
+        writing('cash flow', { skillSlug: 'unknown-skill' }),
+        writing('hiring'),
       );
 
-      const result = await executePlanAtomically(
-        orgId,
-        brandId,
-        planId,
-        userId,
-      );
-
-      expect(result.results[0]).toMatchObject({
-        error: 'skill exploded',
+      expect(await run(planId)).toMatchObject({
+        summary: { completed: 1, failed: 1, paused: 0, total: 2 },
+      });
+      const [failed, made] = await itemsOf(planId);
+      expect(failed).toMatchObject({
+        postId: null,
         status: ContentPlanItemStatus.FAILED,
       });
-      expect(mockContentPlanItemsService.updateStatus).toHaveBeenCalledWith(
-        orgId,
-        String(item.id),
-        ContentPlanItemStatus.FAILED,
-        { error: 'skill exploded' },
-      );
+      expect(failed.error).toContain('unknown-skill');
+      expect(made.status).toBe(ContentPlanItemStatus.COMPLETED);
+      expect(await planOf(planId)).toMatchObject({
+        executedCount: 1,
+        status: ContentPlanStatus.COMPLETED,
+      });
     });
 
-    it('should handle non-Error thrown values gracefully', async () => {
-      const item = makeItem();
-      mockContentPlanItemsService.listPendingByPlan.mockResolvedValue([item]);
-      mockSkillExecutorService.execute.mockRejectedValue('string error');
+    it('stays open and charges nothing when every item fails', async () => {
+      const planId = await plan(writing('cash flow'), writing('hiring'));
+      failWriting('The model is down');
 
-      const result = await executePlanAtomically(
-        orgId,
-        brandId,
-        planId,
-        userId,
-      );
+      expect(await run(planId)).toMatchObject({
+        summary: { completed: 0, failed: 2, paused: 0, total: 2 },
+      });
+      for (const item of await itemsOf(planId)) {
+        expect(item.status).toBe(ContentPlanItemStatus.FAILED);
+        expect(item.error).toContain('The model is down');
+      }
+      expect(await planOf(planId)).toMatchObject({
+        executedCount: 0,
+        status: ContentPlanStatus.ACTIVE,
+      });
+      expect(world.ledger.balance()).toBe(100);
+      expect(world.ledger.heldCredits()).toBe(0);
+      expect(livePosts()).toEqual([]);
+    });
 
-      expect(result.results[0].error).toBe('Unknown execution error');
+    it('is not found for another organization or once it was deleted', async () => {
+      const planId = await plan(writing('cash flow'));
+      world.seed('organizationSetting', { organizationId: OTHER_ORG });
+
+      await expect(
+        world.controller.executePlan(caller(OTHER_ORG), BRAND, planId),
+      ).rejects.toThrow('not found');
+      expect((await planOf(planId)).status).toBe(ContentPlanStatus.DRAFT);
+
+      await world.controller.deletePlan(caller(), BRAND, planId);
+      await expect(run(planId)).rejects.toThrow('not found');
+      expect(await itemsOf(planId)).toEqual([]);
+      expect(livePosts()).toEqual([]);
     });
   });
 
-  describe('executeItem (media pipeline type)', () => {
-    const pipelineItem = makeItem({
-      pipelineSteps: [
+  describe('when an item is written', () => {
+    it('gives the skill the brief, the channels and the voice of the brand', async () => {
+      await run(
+        await plan(
+          writing('cash flow', {
+            platforms: ['twitter', 'linkedin'],
+            skillSlug: 'trend-discovery',
+          }),
+        ),
+      );
+
+      expect(world.written).toEqual([
         {
-          aspectRatio: '1:1',
-          model: ImageTaskModel.FAL,
-          prompt: 'a cat',
+          params: {
+            platforms: ['twitter', 'linkedin'],
+            prompt: 'Write about cash flow',
+            topic: 'cash flow',
+          },
+          skill: 'trend-discovery',
+          voice: '## Brand Voice\n- Tone: warm',
+        },
+      ]);
+      expect(livePosts()).toMatchObject([
+        { source: 'content-engine:trend-discovery' },
+      ]);
+      // A post for more than one channel has no channel of its own yet.
+      expect(livePosts()[0].platform).toBeUndefined();
+    });
+
+    it('reads the voice for the person who runs the plan, which the cloud asks for', async () => {
+      const planId = await plan(writing('cash flow'));
+      vi.stubEnv('GENFEED_CLOUD', 'true');
+
+      await run(planId);
+
+      expect(world.written).toMatchObject([
+        { voice: '## Brand Voice\n- Tone: warm' },
+      ]);
+      expect(await itemsOf(planId)).toMatchObject([
+        { error: null, status: ContentPlanItemStatus.COMPLETED },
+      ]);
+      expect(livePosts()).toHaveLength(1);
+    });
+
+    it('writes without a voice when the brand has none', async () => {
+      world.providers.voice = null;
+      await run(await plan(writing('cash flow')));
+
+      expect(world.written).toMatchObject([
+        { skill: 'content-writing', voice: '' },
+      ]);
+      expect(livePosts()).toHaveLength(1);
+    });
+  });
+
+  describe('when media is made for an item', () => {
+    /** Runs one item with these stored steps and gives what was drawn. */
+    const draw = async (steps: Row[], columns: Row = {}) => {
+      const planId = await plan(picture('a warehouse'));
+      const [itemId] = await itemIds(planId);
+      Object.assign(world.row('contentPlanItem', itemId).data as Row, {
+        pipelineSteps: steps,
+        ...columns,
+      });
+      await run(planId);
+      return (await itemsOf(planId))[0];
+    };
+
+    it('draws what the step asks for, with the brief of the item', async () => {
+      await run(await plan(picture('a warehouse')));
+
+      expect(world.drawn).toEqual([
+        {
+          prompt: 'Show a warehouse',
+          step: {
+            aspectRatio: '1:1',
+            model: 'fal',
+            prompt: 'A picture of a warehouse',
+            type: 'text-to-image',
+          },
+        },
+      ]);
+    });
+
+    it('draws a picture, then films it', async () => {
+      world.providers.draw = async ({ type }): Promise<StepResult> =>
+        type === 'image-to-video'
+          ? { contentType: 'video/mp4', url: 'https://cdn.example.com/a.mp4' }
+          : { contentType: 'image/png', url: 'https://cdn.example.com/a.png' };
+
+      const item = await draw([
+        { aspectRatio: '9:16', model: 'fal', type: 'text-to-image' },
+        {
+          aspectRatio: '9:16',
+          duration: 5,
+          model: 'higgsfield',
+          prompt: 'Slow pan',
+          type: 'image-to-video',
+        },
+      ]);
+
+      expect(item.status).toBe(ContentPlanItemStatus.COMPLETED);
+      expect(world.drawn.map(({ step }) => step)).toEqual([
+        // A step without a prompt draws what the item asks for.
+        {
+          aspectRatio: '9:16',
+          model: 'fal',
+          prompt: 'Show a warehouse',
           type: 'text-to-image',
         },
         {
+          aspectRatio: '9:16',
           duration: 5,
-          imageUrl: 'https://cdn.example.com/cat.jpg',
-          model: VideoTaskModel.HIGGSFIELD,
+          model: 'higgsfield',
+          prompt: 'Slow pan',
           type: 'image-to-video',
         },
-      ],
-      type: ContentPlanItemType.MEDIA_PIPELINE,
+      ]);
+      // The video starts from the picture that was just drawn.
+      expect(world.drawn.map(({ from }) => from)).toEqual([
+        undefined,
+        'https://cdn.example.com/a.png',
+      ]);
+      expect(livePosts()[0].targetAttachments).toEqual([
+        'https://cdn.example.com/a.png',
+        'https://cdn.example.com/a.mp4',
+      ]);
+      expect(world.ledger.charges).toEqual([MEDIA_CREDITS, MEDIA_CREDITS]);
     });
 
-    beforeEach(() => {
-      mockContentPlanItemsService.listPendingByPlan.mockResolvedValue([
-        pipelineItem,
+    it.each([
+      [
+        'speech from the text and voice of the step',
+        {
+          model: 'eleven_multilingual_v2',
+          text: 'Hello world',
+          type: 'text-to-speech',
+          voiceId: 'voice-1',
+        },
+        {},
+      ],
+      [
+        'speech from the brief when the step has no text',
+        { model: 'eleven_multilingual_v2', type: 'text-to-speech' },
+        { text: 'Show a warehouse', voiceId: '' },
+      ],
+      [
+        'music with the model of the step',
+        {
+          duration: 30,
+          model: MODEL_KEYS.FAL_LYRIA3_PRO,
+          prompt: 'Upbeat jazz',
+          type: 'text-to-music',
+        },
+        {},
+      ],
+      [
+        'music from the brief when the step has no prompt',
+        { model: MODEL_KEYS.FAL_LYRIA3_PRO, type: 'text-to-music' },
+        { prompt: 'Show a warehouse' },
+      ],
+      [
+        'a picture when the kind of step is not known',
+        { model: 'fal', type: 'hologram' },
+        { prompt: 'Show a warehouse', type: 'text-to-image' },
+      ],
+    ])('makes %s', async (_name, step, filledIn) => {
+      expect((await draw([step])).status).toBe(ContentPlanItemStatus.COMPLETED);
+
+      expect(world.drawn.map((drawn) => drawn.step)).toEqual([
+        { ...step, ...filledIn },
       ]);
     });
 
-    it('should call contentOrchestrationService.generateAndPublish with mapped steps', async () => {
-      mockContentOrchestrationService.generateAndPublish.mockResolvedValue({
-        postIds: [],
-        status: 'completed',
-        steps: [{ result: { url: 'https://cdn.example.com/video.mp4' } }],
+    it.each([
+      ['the topic', { topic: ' A warehouse ' }, {}, 'A warehouse'],
+      ['the prompt of a step', { topic: ' ' }, { prompt: 'Dusk' }, 'Dusk'],
+      [
+        'the text of a step',
+        { topic: '' },
+        { text: 'Hello', type: 'text-to-speech' },
+        'Hello',
+      ],
+      [
+        'the picture of a step',
+        { topic: '' },
+        {
+          imageUrl: 'https://elsewhere.example.com/start.png',
+          type: 'image-to-video',
+        },
+        'https://elsewhere.example.com/start.png',
+      ],
+    ])(
+      'captions the post with %s when the item has no prompt',
+      async (_name, columns, step, caption) => {
+        await draw([{ model: 'fal', type: 'text-to-image', ...step }], {
+          prompt: '',
+          ...columns,
+        });
+
+        expect(livePosts()).toMatchObject([{ description: caption }]);
+      },
+    );
+
+    it.each([
+      ['has no steps', [], {}, 'at least one pipeline step'],
+      [
+        'says nothing to make',
+        [{ model: 'fal', type: 'text-to-image' }],
+        { prompt: '', topic: '' },
+        'non-empty content',
+      ],
+    ])(
+      'fails before anything is made when the item %s',
+      async (_name, steps, columns, message) => {
+        const item = await draw(steps, columns);
+
+        expect(item.status).toBe(ContentPlanItemStatus.FAILED);
+        expect(item.error).toContain(message);
+        expect(world.drawn).toEqual([]);
+        expect(world.ledger.charges).toEqual([]);
+      },
+    );
+
+    it('keeps the reason when the model fails', async () => {
+      world.providers.draw = async () => {
+        throw new Error('Model timeout');
+      };
+      const item = await draw([{ model: 'fal', type: 'text-to-image' }]);
+
+      expect(item.status).toBe(ContentPlanItemStatus.FAILED);
+      expect(item.error).toContain('Model timeout');
+      expect(world.ledger.balance()).toBe(100);
+    });
+  });
+
+  describe('when an item runs again', () => {
+    it('finishes an item that failed and counts it once', async () => {
+      const planId = await plan(writing('cash flow'));
+      const [itemId] = await itemIds(planId);
+      const repair = failWriting('The model is down');
+      await run(planId);
+      repair();
+
+      expect(await world.runItem(itemId)).toEqual({
+        itemId,
+        postId: livePosts()[0].id,
+        status: ContentPlanItemStatus.COMPLETED,
       });
+      await world.runItem(itemId);
 
-      await executePlanAtomically(orgId, brandId, planId, userId);
-
-      expect(
-        mockContentOrchestrationService.generateAndPublish,
-      ).toHaveBeenCalledWith(
-        expect.objectContaining({
-          brandId,
-          organizationId: orgId,
-          platforms: pipelineItem.platforms,
-          publishMode: 'none',
-        }),
-      );
-      expect(
-        mockContentOrchestrationService.generateAndPublish.mock.calls[0][0],
-      ).not.toHaveProperty('personaId');
+      expect(livePosts()).toHaveLength(1);
+      // The attempt that failed and the one that worked.
+      expect(world.written).toHaveLength(2);
+      expect(world.ledger.charges).toEqual([POST_CREDITS]);
+      expect((await planOf(planId)).executedCount).toBe(1);
     });
 
-    it('should create a reviewable post with mediaUrls from pipeline steps', async () => {
-      mockContentOrchestrationService.generateAndPublish.mockResolvedValue({
-        postIds: [],
-        status: 'completed',
-        steps: [
-          { result: { url: 'https://cdn.example.com/video.mp4' } },
-          { result: null },
-        ],
+    it('uses the saved post when only the item was not updated', async () => {
+      const planId = await plan(writing('cash flow'));
+      await run(planId);
+      const [itemId] = await itemIds(planId);
+      const [post] = livePosts();
+      // The run stopped after the post was saved.
+      const item = world.row('contentPlanItem', itemId);
+      item.status = ContentPlanItemStatus.EXECUTING;
+      item.data = { ...(item.data as Row), postId: undefined };
+      world.row('contentPlan', planId).executedCount = 0;
+
+      expect(await world.runItem(itemId)).toMatchObject({ postId: post.id });
+      expect((await planOf(planId)).executedCount).toBe(1);
+      expect(livePosts()).toEqual([post]);
+      expect(world.written).toHaveLength(1);
+      expect((await itemsOf(planId))[0]).toMatchObject({
+        postId: post.id,
+        status: ContentPlanItemStatus.COMPLETED,
       });
-
-      await executePlanAtomically(orgId, brandId, planId, userId);
-
-      expect(mockReviewablePostsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          generatedBy: 'content-engine:media-pipeline',
-          mediaUrls: ['https://cdn.example.com/video.mp4'],
-          skillSlug: 'media-pipeline',
-          userId,
-        }),
-      );
     });
 
-    it('uses step-level content when item prompt and topic are absent', async () => {
-      const item = makeItem({
-        pipelineSteps: [
-          {
-            model: ImageTaskModel.FAL,
-            prompt: 'Step-level review content',
-            type: 'text-to-image',
-          },
-        ],
-        prompt: undefined,
-        topic: undefined,
-        type: ContentPlanItemType.MEDIA_PIPELINE,
-      });
-      mockContentPlanItemsService.listPendingByPlan.mockResolvedValue([item]);
-      mockContentOrchestrationService.generateAndPublish.mockResolvedValue({
-        postIds: [],
-        status: 'completed',
-        steps: [{ result: { url: 'https://cdn.example.com/image.jpg' } }],
-      });
+    it('keeps the one post of a media item', async () => {
+      const planId = await plan(picture('a warehouse'));
+      await run(planId);
+      const [itemId] = await itemIds(planId);
 
-      await executePlanAtomically(orgId, brandId, planId, userId);
-
-      expect(mockReviewablePostsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({ content: 'Step-level review content' }),
-      );
+      expect(await world.runItem(itemId)).toMatchObject({
+        postId: livePosts()[0].id,
+        status: ContentPlanItemStatus.COMPLETED,
+      });
+      expect(livePosts()).toHaveLength(1);
+      expect(world.drawn).toHaveLength(1);
     });
 
-    it('reuses only a post owned by the same organization and brand', async () => {
-      mockContentOrchestrationService.generateAndPublish.mockResolvedValue({
-        postIds: ['post-from-pipeline'],
-        status: 'completed',
-        steps: [],
-      });
-      mockReviewablePostsService.requireOwnedPost.mockResolvedValue({
-        id: 'post-from-pipeline',
+    it('refuses an item whose post was deleted before it makes another', async () => {
+      const planId = await plan(writing('cash flow'));
+      await run(planId);
+      const [itemId] = await itemIds(planId);
+      Object.assign(world.row('post', String(livePosts()[0].id)), {
+        isDeleted: true,
       });
 
-      await executePlanAtomically(orgId, brandId, planId, userId);
-
-      expect(mockReviewablePostsService.requireOwnedPost).toHaveBeenCalledWith(
-        'post-from-pipeline',
-        orgId,
-        brandId,
-      );
-      expect(mockReviewablePostsService.create).not.toHaveBeenCalled();
-    });
-
-    it('should fail the item when pipeline status is "failed"', async () => {
-      mockContentOrchestrationService.generateAndPublish.mockResolvedValue({
-        postIds: [],
-        status: 'failed',
-        steps: [{ error: { message: 'Model timeout' } }],
-      });
-
-      const result = await executePlanAtomically(
-        orgId,
-        brandId,
-        planId,
-        userId,
-      );
-
-      expect(result.results[0]).toMatchObject({
-        error: 'Model timeout',
+      expect(await world.runItem(itemId)).toMatchObject({
+        error: expect.stringContaining('was deleted'),
         status: ContentPlanItemStatus.FAILED,
       });
+      expect(world.written).toHaveLength(1);
+      expect(world.rows('post')).toHaveLength(1);
     });
 
-    it('should use fallback error message when pipeline fails with no step error', async () => {
-      mockContentOrchestrationService.generateAndPublish.mockResolvedValue({
-        postIds: [],
-        status: 'failed',
-        steps: [],
+    describe('after its post could not be saved', () => {
+      /** An item that was made and charged, but has no post. */
+      const makeWithoutPost = async (
+        item: ReturnType<typeof writing>,
+      ): Promise<string> => {
+        const planId = await plan(item);
+        const brand = world.row('brand', BRAND);
+        const { draw, write } = world.providers;
+        // The brand is gone by the time the post is to be saved.
+        const whileBrandIsDeleted =
+          <Input, Output>(make: (input: Input) => Promise<Output>) =>
+          (input: Input) => {
+            brand.isDeleted = true;
+            return make(input);
+          };
+        Object.assign(world.providers, {
+          draw: whileBrandIsDeleted(draw),
+          write: whileBrandIsDeleted(write),
+        });
+        await run(planId);
+        Object.assign(world.providers, { draw, write });
+        brand.isDeleted = false;
+        const [stored] = await itemsOf(planId);
+        expect(stored.status).toBe(ContentPlanItemStatus.FAILED);
+        expect(livePosts()).toEqual([]);
+        return String(stored.id);
+      };
+
+      it.each([
+        ['a written item', writing('cash flow'), POST_CREDITS],
+        ['a media item', picture('a warehouse'), MEDIA_CREDITS],
+      ])('does not charge %s again', async (_name, item, credits) => {
+        const itemId = await makeWithoutPost(item);
+        expect(world.ledger.charges).toEqual([credits]);
+
+        expect(await world.runItem(itemId)).toMatchObject({
+          status: ContentPlanItemStatus.COMPLETED,
+        });
+        expect(world.ledger.charges).toEqual([credits]);
+        expect(livePosts()).toHaveLength(1);
       });
 
-      const result = await executePlanAtomically(
-        orgId,
-        brandId,
+      it.each<[string, Row]>([
+        ['prompt', { prompt: 'Write about dogs' }],
+        ['topic', { topic: 'dogs' }],
+        ['channels', { platforms: ['linkedin'] }],
+        ['skill', { skillSlug: 'trend-discovery' }],
+      ])('charges it as new work once its %s changed', async (_name, edit) => {
+        const itemId = await makeWithoutPost(writing('cash flow'));
+        Object.assign(world.row('contentPlanItem', itemId).data as Row, edit);
+
+        await world.runItem(itemId);
+
+        expect(world.ledger.charges).toEqual([POST_CREDITS, POST_CREDITS]);
+      });
+
+      it.each<[string, Row, number]>([
+        [
+          'steps',
+          { pipelineSteps: [{ model: 'other', type: 'text-to-image' }] },
+          MEDIA_CREDITS,
+        ],
+        ['kind', { type: ContentPlanItemType.SKILL }, POST_CREDITS],
+      ])(
+        'charges media as new work once its %s changed',
+        async (_name, edit, credits) => {
+          const itemId = await makeWithoutPost(picture('a warehouse'));
+          Object.assign(world.row('contentPlanItem', itemId).data as Row, edit);
+
+          await world.runItem(itemId);
+
+          expect(world.ledger.charges).toEqual([MEDIA_CREDITS, credits]);
+        },
+      );
+    });
+
+    it('does not run a plan or an item for another brand', async () => {
+      const planId = await plan(writing('cash flow'));
+      const [itemId] = await itemIds(planId);
+
+      await expect(
+        world.execution.executeSingleItem(
+          ORG,
+          OTHER_BRAND,
+          planId,
+          'user-1',
+          itemId,
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        world.execution.preparePlanExecution(
+          ORG,
+          OTHER_BRAND,
+          planId,
+          'user-1',
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect((await planOf(planId)).status).toBe(ContentPlanStatus.DRAFT);
+    });
+
+    it('does not find an item of another organization', async () => {
+      const planId = await plan(writing('cash flow'));
+      const [itemId] = await itemIds(planId);
+
+      await expect(
+        world.execution.executeSingleItem(
+          OTHER_ORG,
+          BRAND,
+          planId,
+          'user-1',
+          itemId,
+        ),
+      ).rejects.toThrow('not found');
+      expect((await itemsOf(planId))[0].status).toBe(
+        ContentPlanItemStatus.PENDING,
+      );
+    });
+  });
+
+  describe('when the wallet runs out', () => {
+    beforeEach(() => open(POST_CREDITS + 2));
+
+    it('keeps what was made and waits with the rest', async () => {
+      const planId = await plan(writing('cash flow'), writing('hiring'));
+
+      expect(await run(planId)).toMatchObject({
+        results: [
+          { status: ContentPlanItemStatus.COMPLETED },
+          {
+            requiredCredits: POST_CREDITS,
+            status: ContentPlanItemStatus.PENDING,
+          },
+        ],
+        summary: { completed: 1, failed: 0, paused: 1, total: 2 },
+      });
+      expect(await planOf(planId)).toMatchObject({
+        config: { pausedRequiredCredits: POST_CREDITS },
+        executedCount: 1,
+        status: ContentPlanStatus.PAUSED,
+      });
+      expect((await itemsOf(planId))[1]).toMatchObject({
+        error: null,
+        status: ContentPlanItemStatus.PENDING,
+      });
+      expect(world.written).toHaveLength(1);
+    });
+
+    it('lets a picture wait like a written post', async () => {
+      const planId = await plan(writing('cash flow'), picture('a warehouse'));
+
+      expect(await run(planId)).toMatchObject({
+        summary: { completed: 1, failed: 0, paused: 1, total: 2 },
+      });
+      expect(await planOf(planId)).toMatchObject({
+        config: { pausedRequiredCredits: MEDIA_CREDITS },
+        status: ContentPlanStatus.PAUSED,
+      });
+      const [, waiting] = await itemsOf(planId);
+      expect(waiting).toMatchObject({
+        error: null,
+        status: ContentPlanItemStatus.PENDING,
+      });
+      expect(world.drawn).toEqual([]);
+
+      world.ledger.topUp(MEDIA_CREDITS);
+      expect(await world.runItem(String(waiting.id))).toMatchObject({
+        status: ContentPlanItemStatus.COMPLETED,
+      });
+      expect(world.ledger.charges).toEqual([POST_CREDITS, MEDIA_CREDITS]);
+    });
+
+    it('pays once for the picture when only the film has to wait', async () => {
+      open(MEDIA_CREDITS + 2);
+      world.providers.draw = async ({ type }): Promise<StepResult> =>
+        type === 'text-to-image'
+          ? { contentType: 'image/png', url: 'https://cdn.example.com/a.png' }
+          : { contentType: 'video/mp4', url: 'https://cdn.example.com/a.mp4' };
+      const planId = await plan(
+        picture('a warehouse', {
+          pipelineSteps: [
+            { model: 'fal', prompt: 'A warehouse', type: 'text-to-image' },
+            { model: 'fal', prompt: 'Zoom in', type: 'image-to-video' },
+          ],
+        }),
+      );
+      const [itemId] = await itemIds(planId);
+
+      expect(await world.runItem(itemId)).toMatchObject({
+        requiredCredits: MEDIA_CREDITS,
+        status: ContentPlanItemStatus.PENDING,
+      });
+      world.ledger.topUp(MEDIA_CREDITS);
+      expect(await world.runItem(itemId)).toMatchObject({
+        status: ContentPlanItemStatus.COMPLETED,
+      });
+
+      expect(world.ledger.charges).toEqual([MEDIA_CREDITS, MEDIA_CREDITS]);
+      expect(livePosts()).toHaveLength(1);
+    });
+
+    it('waits for the cheapest of the items it could not pay for', async () => {
+      const planId = await plan(writing('cash flow'));
+      const refused = (requiredCredits: number) => ({
+        result: {
+          itemId: `item-${requiredCredits}`,
+          requiredCredits,
+          status: ContentPlanItemStatus.PENDING,
+        },
+      });
+
+      const { summary } = await world.execution.finalizePlanExecution(
+        ORG,
+        BRAND,
         planId,
-        userId,
+        { results: [refused(20), refused(8), refused(12)] },
       );
 
-      expect(result.results[0].error).toBe('Pipeline execution failed');
-    });
-
-    it('should throw when pipelineSteps is empty', async () => {
-      const itemNoPipeline = makeItem({
-        pipelineSteps: [],
-        type: ContentPlanItemType.MEDIA_PIPELINE,
-      });
-      mockContentPlanItemsService.listPendingByPlan.mockResolvedValue([
-        itemNoPipeline,
-      ]);
-
-      const result = await executePlanAtomically(
-        orgId,
-        brandId,
-        planId,
-        userId,
-      );
-
-      expect(result.results[0].status).toBe(ContentPlanItemStatus.FAILED);
-      expect(result.results[0].error).toContain('at least one pipeline step');
-    });
-
-    it('should map text-to-speech pipeline step correctly', async () => {
-      const item = makeItem({
-        pipelineSteps: [
-          {
-            model: 'eleven_multilingual_v2',
-            text: 'Hello world',
-            type: 'text-to-speech',
-            voiceId: 'voice-123',
-          },
-        ],
-        type: ContentPlanItemType.MEDIA_PIPELINE,
-      });
-      mockContentPlanItemsService.listPendingByPlan.mockResolvedValue([item]);
-      mockContentOrchestrationService.generateAndPublish.mockResolvedValue({
-        postIds: [],
-        status: 'completed',
-        steps: [{ result: { url: 'https://cdn.example.com/audio.mp3' } }],
-      });
-
-      await executePlanAtomically(orgId, brandId, planId, userId);
-
-      const callArgs =
-        mockContentOrchestrationService.generateAndPublish.mock.calls[0][0];
-      expect(callArgs.steps[0]).toMatchObject({
-        text: 'Hello world',
-        type: 'text-to-speech',
-        voiceId: 'voice-123',
+      expect(summary).toEqual({ completed: 0, failed: 0, paused: 3, total: 3 });
+      expect((await planOf(planId)).config).toMatchObject({
+        pausedRequiredCredits: 8,
       });
     });
 
-    it('passes a text-to-music step model through as its explicit registry model', async () => {
-      const item = makeItem({
-        pipelineSteps: [
-          {
-            duration: 30,
-            model: MODEL_KEYS.FAL_LYRIA3_PRO,
-            prompt: 'upbeat jazz',
-            type: 'text-to-music',
-          },
-        ],
-        type: ContentPlanItemType.MEDIA_PIPELINE,
-      });
-      mockContentPlanItemsService.listPendingByPlan.mockResolvedValue([item]);
-      mockContentOrchestrationService.generateAndPublish.mockResolvedValue({
-        postIds: [],
-        status: 'completed',
-        steps: [{ result: { url: 'https://cdn.example.com/music.mp3' } }],
-      });
+    it('is picked up by the sweep once the wallet can pay, not before', async () => {
+      world.providers.plan = [writing('cash flow'), writing('hiring')];
+      expect(await world.produce()).toMatchObject({ processed: 1, skipped: 0 });
+      expect(await world.produce()).toMatchObject({ processed: 0, skipped: 1 });
+      expect(livePosts()).toHaveLength(1);
 
-      await executePlanAtomically(orgId, brandId, planId, userId);
+      world.ledger.topUp(POST_CREDITS - 2);
+      expect(await world.produce()).toMatchObject({ processed: 1, skipped: 0 });
 
-      const callArgs =
-        mockContentOrchestrationService.generateAndPublish.mock.calls[0][0];
-      expect(callArgs.steps[0]).toEqual({
-        duration: 30,
-        model: MODEL_KEYS.FAL_LYRIA3_PRO,
-        prompt: 'upbeat jazz',
-        type: 'text-to-music',
+      expect(world.rows('contentPlan')).toHaveLength(1);
+      expect(livePosts()).toHaveLength(2);
+      expect(
+        await planOf(String(world.rows('contentPlan')[0].id)),
+      ).toMatchObject({
+        executedCount: 2,
+        status: ContentPlanStatus.COMPLETED,
       });
+      expect(world.ledger.charges).toEqual([POST_CREDITS, POST_CREDITS]);
     });
+  });
 
-    it('should fall back to item.prompt when step.prompt is missing for unknown step type', async () => {
-      const item = makeItem({
-        pipelineSteps: [
-          {
-            model: ImageTaskModel.FAL,
-            type: 'unknown-type',
-          },
-        ],
-        prompt: 'fallback prompt',
-        type: ContentPlanItemType.MEDIA_PIPELINE,
-      });
-      mockContentPlanItemsService.listPendingByPlan.mockResolvedValue([item]);
-      mockContentOrchestrationService.generateAndPublish.mockResolvedValue({
-        postIds: [],
-        status: 'completed',
-        steps: [{ result: { url: 'https://cdn.example.com/img.png' } }],
-      });
+  it('plans the next week only when the current one is over', async () => {
+    world.providers.plan = [writing('cash flow')];
+    await world.produce();
+    vi.setSystemTime(Date.now() + 6 * DAY_MS);
+    expect(await world.produce()).toMatchObject({ processed: 0, skipped: 1 });
+    vi.setSystemTime(Date.now() + DAY_MS);
+    expect(await world.produce()).toMatchObject({ processed: 1, skipped: 0 });
 
-      await executePlanAtomically(orgId, brandId, planId, userId);
-
-      const callArgs =
-        mockContentOrchestrationService.generateAndPublish.mock.calls[0][0];
-      expect(callArgs.steps[0].prompt).toBe('fallback prompt');
-    });
+    expect(world.rows('contentPlan')).toHaveLength(2);
+    expect(livePosts()).toHaveLength(2);
   });
 });

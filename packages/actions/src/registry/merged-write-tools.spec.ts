@@ -80,10 +80,12 @@ describe('MCP listing after the write-tool merges', () => {
     const catalog = toMcpTools(getToolsForSurface('mcp')).find(
       (tool) => tool.name === 'get_generation_catalog',
     );
-    const action = catalog?.inputSchema.properties.action;
-    expect(action).toMatchObject({
+    const input = catalog?.inputSchema.properties.input as {
+      anyOf: Array<{ description: string; title: string }>;
+    };
+    expect(input.anyOf.find(({ title }) => title === 'options')).toMatchObject({
       description: expect.stringMatching(
-        /options:.*type avatar.*duration in seconds.*providerEstimateUsd.*BYOK/,
+        /type avatar.*duration in seconds.*providerEstimateUsd.*BYOK/,
       ),
     });
   });

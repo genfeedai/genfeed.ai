@@ -299,6 +299,23 @@ describe('SubscriptionsController', () => {
       );
     });
 
+    it('gives a brand-limited API key the balance without ledger rows or usage', async () => {
+      mockCreditsUtilsService.getOrganizationCreditsBalance.mockResolvedValue(
+        1000,
+      );
+      mockSubscriptionsService.findByOrganizationId.mockResolvedValue(null);
+      mockCreditGrantService.resolvePlanCredits.mockResolvedValue(5_900);
+
+      const result = await controller.getCreditsBreakdown(
+        { ...mockUser, allowedBrandIds: ['brand-1'] },
+        {
+          context: { organizationId: mockUser.organizationId },
+        } as unknown as RequestWithContext,
+      );
+
+      expect(result.data).toEqual({ planLimit: 5_900, total: 1000 });
+    });
+
     it('returns the plan usage of the subscription period', async () => {
       const resetsAt = new Date('2026-03-31T00:00:00.000Z');
       mockCreditsUtilsService.getOrganizationCreditsWithExpiration.mockResolvedValue(

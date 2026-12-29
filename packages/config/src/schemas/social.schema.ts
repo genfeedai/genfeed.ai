@@ -137,6 +137,23 @@ export const mediumSchema = {
 };
 
 /**
+ * Genfeed's own Discord app, which people write to with /genfeed (optional).
+ * Its bot token and application id are in discordBotSchema.
+ */
+export const discordSchema = {
+  DISCORD_CLIENT_SECRET: Joi.string().optional().allow(''),
+  DISCORD_PUBLIC_KEY: Joi.string().optional().allow(''),
+};
+
+/**
+ * Genfeed's own Facebook Page, which people write to on Messenger (optional)
+ */
+export const messengerSchema = {
+  MESSENGER_PAGE_ACCESS_TOKEN: Joi.string().optional().allow(''),
+  MESSENGER_PAGE_ID: Joi.string().optional().allow(''),
+};
+
+/**
  * Fanvue API (optional integration)
  */
 export const fanvueSchema = {
@@ -226,18 +243,10 @@ export const devtoSchema = {
 };
 
 /**
- * Unipile communication provider (optional integration)
- */
-export const unipileSchema = {
-  UNIPILE_API_BASE_URL: Joi.string().uri().optional().allow(''),
-  UNIPILE_API_KEY: Joi.string().optional().allow(''),
-  UNIPILE_WEBHOOK_SECRET: Joi.string().optional().allow(''),
-};
-
-/**
  * All social platforms combined (for API service)
  */
 export const allSocialSchema = {
+  ...discordSchema,
   ...youtubeSchema,
   ...tiktokSchema,
   ...instagramSchema,
@@ -251,6 +260,7 @@ export const allSocialSchema = {
   ...redditSchema,
   ...linkedinSchema,
   ...mediumSchema,
+  ...messengerSchema,
   ...fanvueSchema,
   ...threadsSchema,
   ...slackSchema,
@@ -260,5 +270,4 @@ export const allSocialSchema = {
   ...shopifySchema,
   ...beehiivSchema,
   ...devtoSchema,
-  ...unipileSchema,
 };

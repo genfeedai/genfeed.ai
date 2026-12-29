@@ -276,9 +276,7 @@ describe('TwitterPublishingService (X Articles)', () => {
         postId: '1999888777',
         text: 'Nice post',
         userId: 'user-1',
-        workflowId: 'workflow-1',
         workflowRunId: 'run-1',
-        workflowVersionId: 'version-1',
       });
 
       expect(mockTweet).toHaveBeenCalledExactlyOnceWith('Nice post', {

@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { ProcessedTweetsService } from '@api/collections/processed-tweets/services/processed-tweets.service';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import {
@@ -76,6 +77,7 @@ export class ReplyPostWatchService implements OnModuleInit {
     postId: string;
     postPreview?: string;
   }): Promise<{ scheduled: number }> {
+    assertPlatformAvailable(params.platform);
     const platform =
       String(params.platform) === 'youtube'
         ? Platform.YOUTUBE

@@ -1,13 +1,19 @@
 import { LlmStructuredOutputError } from '@api/services/integrations/llm/llm-structured-output.error';
+import { TwitterResponseMapper } from '@api/services/integrations/twitter/services/twitter-response.mapper';
 import { TwitterPipelineService } from '@api/services/twitter-pipeline/twitter-pipeline.service';
 import { TWITTER_PIPELINE_ACTION_IDS } from '@api/services/twitter-pipeline/twitter-pipeline-workflow-definition';
+import { getActionDefinition } from '@genfeedai/actions';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 
 describe('TwitterPipelineService workflow boundary', () => {
   const runner = {
     registerAction: vi.fn(),
     runWorkflow: vi.fn(),
   };
-  const harness = { formatBrief: vi.fn(), resolveTextBrief: vi.fn() };
+  const harness = {
+    formatBriefWithinBudget: vi.fn(),
+    resolveTextBrief: vi.fn(),
+  };
   const caller = {
     apiKeyId: 'key-1',
     isApiKey: true,
@@ -78,7 +84,9 @@ describe('TwitterPipelineService workflow boundary', () => {
 
   it('resolves the brand brief for the caller, not the workflow owner', async () => {
     harness.resolveTextBrief.mockResolvedValueOnce({ id: 'brief' });
-    harness.formatBrief.mockReturnValueOnce('BRAND BRIEF: dry, concrete.');
+    harness.formatBriefWithinBudget.mockReturnValueOnce(
+      'BRAND BRIEF: dry, concrete.',
+    );
     runner.runWorkflow.mockResolvedValueOnce({ result: [] });
 
     await service.draft('org-1', [], voiceConfig, 'brand-1', caller);
@@ -110,7 +118,7 @@ describe('TwitterPipelineService workflow boundary', () => {
     harness.resolveTextBrief.mockResolvedValueOnce({
       receipts: { brandOs: 'none', fallback: 'default_packs' },
     });
-    harness.formatBrief.mockReturnValueOnce('DEFAULT BRIEF');
+    harness.formatBriefWithinBudget.mockReturnValueOnce('DEFAULT BRIEF');
     runner.runWorkflow.mockResolvedValueOnce({
       result: [{ reason: 'fits', suggestedText: 'Hi', type: 'original' }],
     });
@@ -140,7 +148,7 @@ describe('TwitterPipelineService workflow boundary', () => {
 
   it('fails with a retryable 503 before the workflow when the brief is unavailable', async () => {
     harness.resolveTextBrief.mockResolvedValueOnce({ id: 'brief' });
-    harness.formatBrief.mockReturnValueOnce('  ');
+    harness.formatBriefWithinBudget.mockReturnValueOnce('  ');
 
     await expect(
       service.draft('org-1', [], voiceConfig, 'brand-1', caller),
@@ -153,17 +161,19 @@ describe('TwitterPipelineService workflow boundary', () => {
       result: { success: true },
     });
 
-    await service.publish('org-1', 'brand-1', {
-      credentialId: 'credential-1',
-      text: 'Hello',
-      type: 'original',
-    });
+    await service.publish(
+      'org-1',
+      'brand-1',
+      { credentialId: 'credential-1', text: 'Hello', type: 'original' },
+      'user-1',
+    );
 
     expect(runner.runWorkflow).toHaveBeenCalledWith(
       expect.objectContaining({
         canonicalId: 'twitter.pipeline.publish',
         inputValues: {
           request: {
+            actorUserId: 'user-1',
             brandId: 'brand-1',
             credentialId: 'credential-1',
             organizationId: 'org-1',
@@ -176,6 +186,51 @@ describe('TwitterPipelineService workflow boundary', () => {
   });
 });
 
+describe('TwitterPipelineService publish action', () => {
+  it('posts a reply for the member who published it', async () => {
+    const postReply = vi.fn().mockResolvedValue({ success: true });
+    const actions = new Map<string, (request: unknown) => Promise<unknown>>();
+    new TwitterPipelineService(
+      { error: vi.fn(), log: vi.fn() } as never,
+      {} as never,
+      {} as never,
+      { postReply } as never,
+      {
+        resolveBrandAccount: async () => ({
+          accessToken: 'token',
+          id: 'credential-1',
+        }),
+      } as never,
+      {
+        registerAction: (
+          id: string,
+          handler: (request: unknown) => Promise<unknown>,
+        ) => actions.set(id, handler),
+      } as never,
+    ).onModuleInit();
+
+    await actions.get(TWITTER_PIPELINE_ACTION_IDS.PUBLISH_SEND)?.({
+      input: {
+        credential: { credentialId: 'credential-1' },
+        request: {
+          actorUserId: 'user-1',
+          brandId: 'brand-1',
+          organizationId: 'org-1',
+          targetTweetId: 'tweet-1',
+          text: 'Hello',
+          type: 'reply',
+        },
+      },
+    });
+
+    expect(postReply.mock.calls[0]?.[3]).toEqual({
+      actorUserId: 'user-1',
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+    });
+  });
+});
+
 describe('TwitterPipelineService draft actions', () => {
   type ActionHandler = (context: {
     input: Record<string, unknown>;
@@ -183,7 +238,10 @@ describe('TwitterPipelineService draft actions', () => {
 
   let actions: Map<string, ActionHandler>;
   let llmDispatcherService: { completeStructured: ReturnType<typeof vi.fn> };
-  const harness = { formatBrief: vi.fn(), resolveTextBrief: vi.fn() };
+  const harness = {
+    formatBriefWithinBudget: vi.fn(),
+    resolveTextBrief: vi.fn(),
+  };
 
   const searchResults = [
     {
@@ -213,7 +271,9 @@ describe('TwitterPipelineService draft actions', () => {
       harness as never,
     );
     harness.resolveTextBrief.mockResolvedValue({ id: 'brief' });
-    harness.formatBrief.mockReturnValue('BRAND BRIEF: dry, concrete.');
+    harness.formatBriefWithinBudget.mockReturnValue(
+      'BRAND BRIEF: dry, concrete.',
+    );
     service.onModuleInit();
   });
 
@@ -255,7 +315,7 @@ describe('TwitterPipelineService draft actions', () => {
     );
   });
 
-  it('drops a suggestion over the 280 character limit', async () => {
+  it('keeps a long original and quote, and drops a reply over 280', async () => {
     const opportunities = (await actions.get(
       TWITTER_PIPELINE_ACTION_IDS.DRAFT_PARSE,
     )?.({
@@ -264,9 +324,19 @@ describe('TwitterPipelineService draft actions', () => {
         generation: {
           opportunities: [
             {
-              reason: 'Too long',
-              suggestedText: 'x'.repeat(281),
+              reason: 'Long original',
+              suggestedText: 'o'.repeat(900),
               type: 'original',
+            },
+            {
+              reason: 'Long quote',
+              suggestedText: 'q'.repeat(281),
+              type: 'quote',
+            },
+            {
+              reason: 'Reply too long',
+              suggestedText: 'r'.repeat(281),
+              type: 'reply',
             },
             {
               reason: 'Fits',
@@ -279,6 +349,8 @@ describe('TwitterPipelineService draft actions', () => {
     })) as Array<{ suggestedText: string }>;
 
     expect(opportunities.map((entry) => entry.suggestedText)).toEqual([
+      'o'.repeat(900),
+      'q'.repeat(281),
       'Short and sharp',
     ]);
   });
@@ -391,5 +463,103 @@ describe('TwitterPipelineService draft actions', () => {
         input: { draftContext: { prompt: 'Pick the best replies' } },
       }),
     ).rejects.toBe(error);
+  });
+});
+
+const contractFor = (actionId: string) =>
+  compileActionContract(actionId, getActionDefinition(actionId) as never);
+const PROVENANCE = {
+  nodeId: 'node',
+  runId: 'run',
+  workflowId: 'workflow',
+  workflowVersionId: 'version',
+};
+
+describe('TwitterPipelineService action contracts', () => {
+  const request = {
+    actorUserId: 'user-1',
+    brandId: 'brand-1',
+    organizationId: 'org-1',
+    text: 'Hello',
+    type: 'original' as const,
+  };
+
+  it('accepts a publish request that names who pressed publish', () => {
+    expect(() =>
+      contractFor(
+        TWITTER_PIPELINE_ACTION_IDS.PUBLISH_RESOLVE_CREDENTIAL,
+      ).validateInput({ request }, PROVENANCE),
+    ).not.toThrow();
+    expect(() =>
+      contractFor(TWITTER_PIPELINE_ACTION_IDS.PUBLISH_SEND).validateInput(
+        { credential: { credentialId: 'credential-1' }, request },
+        PROVENANCE,
+      ),
+    ).not.toThrow();
+  });
+
+  it('accepts the structured opportunities the dispatcher returns', async () => {
+    const actions = new Map<string, (context: unknown) => Promise<unknown>>();
+    new TwitterPipelineService(
+      { error: vi.fn(), log: vi.fn() } as never,
+      {} as never,
+      {
+        completeStructured: vi.fn().mockResolvedValue({
+          opportunities: [
+            {
+              reason: 'Fits',
+              suggestedText: 'Short and sharp',
+              tweetIndex: null,
+              type: 'original',
+            },
+          ],
+        }),
+      } as never,
+      {} as never,
+      {} as never,
+      {
+        registerAction: (
+          id: string,
+          handler: (context: unknown) => Promise<unknown>,
+        ) => actions.set(id, handler),
+      } as never,
+    ).onModuleInit();
+
+    const generation = await actions.get(
+      TWITTER_PIPELINE_ACTION_IDS.DRAFT_GENERATE,
+    )?.({ input: { draftContext: { prompt: 'Pick the best replies' } } });
+
+    expect(() =>
+      contractFor(TWITTER_PIPELINE_ACTION_IDS.DRAFT_GENERATE).validateOutput(
+        generation,
+        PROVENANCE,
+      ),
+    ).not.toThrow();
+  });
+
+  it('accepts the tweets the search mapper returns', () => {
+    const tweets = new TwitterResponseMapper().mapSearchResults({
+      data: {
+        data: [
+          {
+            author_id: 'author-1',
+            created_at: '2026-01-01T00:00:00.000Z',
+            id: 'tweet-1',
+            public_metrics: { like_count: 1 },
+            text: 'Shipping beats planning',
+          },
+        ],
+        includes: {
+          users: [{ id: 'author-1', name: 'Alice', username: 'alice' }],
+        },
+      },
+    } as never);
+
+    expect(() =>
+      contractFor(TWITTER_PIPELINE_ACTION_IDS.SEARCH_RECENT).validateOutput(
+        tweets,
+        PROVENANCE,
+      ),
+    ).not.toThrow();
   });
 });

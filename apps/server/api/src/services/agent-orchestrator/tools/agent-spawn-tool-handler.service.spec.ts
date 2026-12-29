@@ -41,6 +41,9 @@ describe('AgentSpawnToolHandler', () => {
     };
     handler = new AgentSpawnToolHandler(
       createMockLogger(),
+      {
+        resolveAgentModeForContext: async () => 'manual',
+      } as never,
       agentSpawnService as never,
     );
   });
@@ -95,4 +98,72 @@ describe('AgentSpawnToolHandler', () => {
       }),
     );
   });
+
+  it.each([
+    [
+      'spawnContentAgent',
+      { agentType: AgentType.IMAGE_CREATOR, task: 'Draw it' },
+    ],
+    [
+      'requestAsset',
+      { assetType: 'image', prompt: 'A hero banner', targetAgentId: 'agent-2' },
+    ],
+  ] as const)(
+    '%s hands the parent’s identity and limits to the sub-agent',
+    async (method, params) => {
+      const apiKeyContext = { isApiKey: true, scopes: ['agent:chat'] };
+      const initiatingPrincipal = { userId: 'user-1' };
+
+      await handler[method](
+        params,
+        createContext({
+          apiKeyContext: apiKeyContext as never,
+          autonomyMode: 'SUPERVISED',
+          creditBudget: 25,
+          initiatingPrincipal: initiatingPrincipal as never,
+          isSubAgent: true,
+          subAgentAskCount: 2,
+          runId: 'run-1',
+          strategyId: 'strategy-1',
+          threadId: 'thread-1',
+          turnModel: 'model-1',
+        }),
+      );
+
+      expect(agentSpawnService.spawnSubAgent.mock.calls[0]?.[0]).toMatchObject({
+        parentContext: { apiKeyContext, initiatingPrincipal },
+        parentLimits: {
+          agentMode: 'manual',
+          autonomyMode: 'SUPERVISED',
+          creditBudget: 25,
+          model: 'model-1',
+          // Never the agent a tool call named.
+          strategyId: 'strategy-1',
+          isSubAgent: true,
+          subAgentAskCount: 2,
+          runId: 'run-1',
+        },
+      });
+
+      agentSpawnService.spawnSubAgent.mockResolvedValue({
+        allocatedCredits: 12,
+        creditsUsed: 0,
+        success: true,
+      });
+      const budgeted = createContext({ creditBudget: 25 });
+      await expect(
+        handler[method]({ ...params, creditBudget: 12 }, budgeted),
+      ).resolves.toMatchObject({ allocatedCredits: 12, creditsUsed: 0 });
+      expect(
+        agentSpawnService.spawnSubAgent.mock.lastCall?.[0].requestedCredits,
+      ).toBe(12);
+
+      const asks = agentSpawnService.spawnSubAgent.mock.calls.length;
+      for (const creditBudget of [0, -5, Number.NaN, '40'])
+        await expect(
+          handler[method]({ ...params, creditBudget }, budgeted),
+        ).resolves.toMatchObject({ success: false });
+      expect(agentSpawnService.spawnSubAgent.mock.calls).toHaveLength(asks);
+    },
+  );
 });

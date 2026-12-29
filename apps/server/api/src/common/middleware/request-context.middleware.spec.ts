@@ -34,6 +34,7 @@ vi.mock(
 );
 
 import { RequestContextMiddleware } from '@api/common/middleware/request-context.middleware';
+import { RequestContextCacheService } from '@api/common/services/request-context-cache.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import type { NextFunction, Response } from 'express';
@@ -125,6 +126,60 @@ describe('RequestContextMiddleware', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it('rebuilds a cached context after its organization is invalidated', async () => {
+    const strings = new Map<string, string>();
+    const sets = new Map<string, Set<string>>();
+    const publisher = {
+      ...buildPublisher({
+        get: vi.fn(async (key: string) => strings.get(key) ?? null),
+        sadd: vi.fn(async (key: string, member: string) => {
+          sets.set(key, (sets.get(key) ?? new Set()).add(member));
+          return 1;
+        }),
+        setex: vi.fn(async (key: string, _ttl: number, value: string) => {
+          strings.set(key, value);
+          return 'OK';
+        }),
+      }),
+      smembers: async (key: string) => [...(sets.get(key) ?? [])],
+      unlink: async (keys: string | string[]) => {
+        for (const key of [keys].flat()) {
+          strings.delete(key);
+          sets.delete(key);
+        }
+        return 1;
+      },
+    };
+    redisService.getPublisher.mockReturnValue(publisher);
+    const subscriptions = buildSubscriptionsService('active');
+    middleware = new RequestContextMiddleware(
+      redisService as unknown as RedisService,
+      createMockLogger(),
+      buildOrgSettingsService() as never,
+      subscriptions as never,
+      {} as never,
+    );
+    const hydrate = async () => {
+      const req = { user: buildUser() } as {
+        context?: { stripeSubscriptionStatus: string };
+        user: ReturnType<typeof buildUser>;
+      };
+      await middleware.hydrate(req as never);
+      return req.context?.stripeSubscriptionStatus;
+    };
+
+    await expect(hydrate()).resolves.toBe('active');
+    subscriptions.findOne.mockResolvedValue({ status: 'canceled' });
+    await expect(hydrate()).resolves.toBe('active');
+
+    await new RequestContextCacheService(
+      redisService as unknown as RedisService,
+      createMockLogger(),
+    ).invalidateForOrganization('org_1');
+
+    await expect(hydrate()).resolves.toBe('canceled');
   });
 
   it('cache hit → returns cached context, no extra set calls', async () => {

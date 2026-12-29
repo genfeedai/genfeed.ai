@@ -21,6 +21,22 @@ describe('media readiness against the seeded spec table (#4883)', () => {
     }
   });
 
+  it('tests the first disallowed X height in both orientations', () => {
+    const tall = results.filter(({ sample }) =>
+      sample.id.startsWith('twitter/video/height-above-max'),
+    );
+    expect(
+      tall.map(({ sample }) => [sample.probe?.width, sample.probe?.height]),
+    ).toEqual(
+      expect.arrayContaining([
+        [1280, 1025],
+        [1024, 1281],
+      ]),
+    );
+    for (const result of tall)
+      expect(result.reported).toContain('height:error');
+  });
+
   it.each(results.map((result) => [result.sample.id, result] as const))(
     '%s',
     (_id, result) => {

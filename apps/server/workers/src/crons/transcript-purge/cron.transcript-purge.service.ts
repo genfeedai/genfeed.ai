@@ -5,6 +5,10 @@ import { PrismaService } from '@libs/prisma/prisma.service';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { Injectable } from '@nestjs/common';
 import { TRANSCRIPT_PURGE_RETENTION_DAYS } from '@workers/crons/transcript-purge/transcript-purge.constants';
+import {
+  readSweepPages,
+  SWEEP_PAGE_SIZE,
+} from '@workers/scheduling/read-sweep-pages.util';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const THREAD_PURGE_BATCH_SIZE = 500;
@@ -86,51 +90,50 @@ export class CronTranscriptPurgeService {
   }
 
   private async listOrganizationIds(cutoff: Date): Promise<string[]> {
-    const expiredTombstone = {
-      isDeleted: true,
-      updatedAt: { lt: cutoff },
-    };
+    // groupBy runs in the database; findMany's `distinct` loads every row first.
+    const page = (after: string | undefined) => ({
+      by: ['organizationId' as const],
+      orderBy: { organizationId: 'asc' as const },
+      take: SWEEP_PAGE_SIZE,
+      where: {
+        isDeleted: true,
+        updatedAt: { lt: cutoff },
+        ...(after ? { organizationId: { gt: after } } : {}),
+      },
+    });
 
-    const [threads, messages, events, snapshots, contexts] = await Promise.all([
-      // tenant-scope-ignore: retention discovery lists the organizations that hold expired tombstones; the purge then runs for one organization at a time
-      this.prisma.agentThread.findMany({
-        distinct: ['organizationId'],
-        select: { organizationId: true },
-        where: expiredTombstone,
-      }),
-      // tenant-scope-ignore: retention discovery lists the organizations that hold expired tombstones; the purge then runs for one organization at a time
-      this.prisma.agentMessage.findMany({
-        distinct: ['organizationId'],
-        select: { organizationId: true },
-        where: expiredTombstone,
-      }),
-      // tenant-scope-ignore: retention discovery lists the organizations that hold expired tombstones; the purge then runs for one organization at a time
-      this.prisma.agentThreadEvent.findMany({
-        distinct: ['organizationId'],
-        select: { organizationId: true },
-        where: expiredTombstone,
-      }),
-      // tenant-scope-ignore: retention discovery lists the organizations that hold expired tombstones; the purge then runs for one organization at a time
-      this.prisma.agentThreadSnapshot.findMany({
-        distinct: ['organizationId'],
-        select: { organizationId: true },
-        where: expiredTombstone,
-      }),
-      // tenant-scope-ignore: retention discovery lists the organizations that hold expired tombstones; the purge then runs for one organization at a time
-      this.prisma.threadContextState.findMany({
-        distinct: ['organizationId'],
-        select: { organizationId: true },
-        where: expiredTombstone,
-      }),
-    ]);
-
-    return [
-      ...new Set(
-        [...threads, ...messages, ...events, ...snapshots, ...contexts].map(
-          (row) => row.organizationId,
-        ),
-      ),
+    const reads = [
+      (after: string | undefined) =>
+        // tenant-scope-ignore: retention discovery lists the organizations that hold expired tombstones; the purge then runs for one organization at a time
+        this.prisma.agentThread.groupBy(page(after)),
+      (after: string | undefined) =>
+        // tenant-scope-ignore: retention discovery lists the organizations that hold expired tombstones; the purge then runs for one organization at a time
+        this.prisma.agentMessage.groupBy(page(after)),
+      (after: string | undefined) =>
+        // tenant-scope-ignore: retention discovery lists the organizations that hold expired tombstones; the purge then runs for one organization at a time
+        this.prisma.agentThreadEvent.groupBy(page(after)),
+      (after: string | undefined) =>
+        // tenant-scope-ignore: retention discovery lists the organizations that hold expired tombstones; the purge then runs for one organization at a time
+        this.prisma.agentThreadSnapshot.groupBy(page(after)),
+      (after: string | undefined) =>
+        // tenant-scope-ignore: retention discovery lists the organizations that hold expired tombstones; the purge then runs for one organization at a time
+        this.prisma.threadContextState.groupBy(page(after)),
     ];
+
+    const organizationIds = new Set<string>();
+    await Promise.all(
+      reads.map(async (read) => {
+        for await (const rows of readSweepPages(
+          read,
+          ({ organizationId }) => organizationId,
+        )) {
+          for (const { organizationId } of rows) {
+            organizationIds.add(organizationId);
+          }
+        }
+      }),
+    );
+    return [...organizationIds].sort();
   }
 
   private async purgeOrganization(

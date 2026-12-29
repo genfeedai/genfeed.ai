@@ -14,16 +14,20 @@ import {
 import { collapsePostActivities } from '@api/collections/activities/utils/activity-post-groups.util';
 import { loadChargeOutputs } from '@api/collections/activities/utils/charge-output.util';
 import {
+  FAILABLE_GENERATION_KEYS,
   FOLDED_WHERE,
+  PLAIN_FAILED_KEYS,
   readableFoldedRows,
+  TRANSFORM_PROCESSING_KEYS,
   UNREAD_WHERE,
 } from '@api/collections/activities/utils/folded-rows.util';
 import { hydrateGenerationActivity } from '@api/collections/activities/utils/generation-activity.util';
 import { foldGenerationCharges } from '@api/collections/activities/utils/generation-charge-groups.util';
 import { GENERATION_INGREDIENT_SELECT } from '@api/collections/activities/utils/generation-ingredient.select';
+import { withoutHiddenYoutubeActivities } from '@api/collections/activities/utils/hidden-youtube-activities.util';
+import { ValidationException } from '@api/exceptions/validation.exception';
 import {
-  type FoldableActivity,
-  foldActivities,
+  lockActivityFolding,
   refoldActivity,
 } from '@api/services/activity-recording/activity-folding';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -39,12 +43,11 @@ import {
 import type { Prisma } from '@genfeedai/prisma';
 import type { AggregationOptions } from '@libs/interfaces/query.interface';
 import { LoggerService } from '@libs/logger/logger.service';
-import {
-  getTenantContext,
-  runWithTenantContext,
-} from '@libs/prisma/tenant-context';
+import { getTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
+
+type ActivityClient = Pick<Prisma.TransactionClient, 'activity'>;
 
 /** Whose rows a write may touch: the organization's, or also the user's own. */
 type ActivityAccess =
@@ -86,7 +89,15 @@ export class ActivitiesService extends BaseService<
     options: AggregationOptions,
     enableCache = true,
   ): Promise<AggregatePaginateResult<ActivityDocument>> {
-    const result = await super.findAll(input, options, enableCache);
+    const query = input as { where?: Record<string, unknown> };
+    const result = await super.findAll(
+      {
+        ...query,
+        where: await this.withoutRepeatedFailures(query.where ?? {}),
+      },
+      options,
+      enableCache,
+    );
     return {
       ...result,
       docs: await this.hydrateGenerationActivities(result.docs),
@@ -110,7 +121,10 @@ export class ActivitiesService extends BaseService<
   async collapsePostActivities(
     activities: ActivityDocument[],
   ): Promise<ActivityDocument[]> {
-    return await collapsePostActivities(this.prisma, activities);
+    return await collapsePostActivities(
+      this.prisma,
+      await withoutHiddenYoutubeActivities(this.prisma, activities),
+    );
   }
 
   /**
@@ -196,7 +210,9 @@ export class ActivitiesService extends BaseService<
         },
       ],
     };
-    const scoped = this.scopeListWhere(where);
+    const scoped = this.scopeListWhere(
+      await this.withoutRepeatedFailures(where),
+    );
     // tenant-scope-ignore: `scoped` is the controller's list scope (brand, organization or owner) run through the BaseService tenant and soft-delete filter, the same where the list reads
     return await this.prisma.activity.count({
       where: { AND: [scoped as Prisma.ActivityWhereInput, isUnread] },
@@ -281,21 +297,64 @@ export class ActivitiesService extends BaseService<
     });
   }
 
-  findByActionValue(
-    action: string,
-    value: string,
-    userId: string,
-    organizationId?: string,
+  /**
+   * The row of a generation that is running or already failed, whether it makes
+   * something new, upscales or reframes. The newest one, so a late failure
+   * settles on the row that already told the person.
+   */
+  async findFailableGeneration(
+    ingredientId: string,
+    organizationId: string | null,
   ): Promise<ActivityDocument | null> {
-    return super.findOne({
-      action,
-      data: {
-        path: ['value'],
-        string_contains: value,
+    // tenant-scope-ignore: filtered by organizationId; null is the self-hosted scope
+    const row = await this.prisma.activity.findFirst({
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      where: {
+        action: { in: FAILABLE_GENERATION_KEYS },
+        entityId: ingredientId,
+        isDeleted: false,
+        organizationId,
       },
-      userId,
-      ...(organizationId ? { isDeleted: false, organizationId } : {}),
     });
+    return row && this.normalizeDocument(row);
+  }
+
+  /**
+   * A failed upscale or reframe used to get a second, plain "failed" row while
+   * its own row stayed on processing. Leaves that second row out of a list that
+   * already holds the first, so one failure is listed and counted once.
+   */
+  private async withoutRepeatedFailures(
+    where: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    const limits = [where.AND ?? []].flat();
+    const unfinished = this.scopeListWhere({
+      ...where,
+      AND: [...limits, { action: { in: TRANSFORM_PROCESSING_KEYS } }],
+    });
+    // sql-risk-audit: ignore unbounded-read -- Only upscales and reframes that are running or were left unfinished; a take could list one failure twice.
+    // tenant-scope-ignore: `unfinished` is the caller's own list scope, run through the BaseService tenant and soft-delete filter
+    const rows = await this.prisma.activity.findMany({
+      select: { entityId: true },
+      where: unfinished as Prisma.ActivityWhereInput,
+    });
+    const entityIds = rows.flatMap(({ entityId }) => entityId ?? []);
+    if (!entityIds.length) return where;
+    // Spelled out because a SQL `NOT` would skip rows with a null column.
+    return {
+      ...where,
+      AND: [
+        ...limits,
+        {
+          OR: [
+            { action: null },
+            { action: { notIn: PLAIN_FAILED_KEYS } },
+            { entityId: null },
+            { entityId: { notIn: entityIds } },
+          ],
+        },
+      ],
+    };
   }
 
   /** `memberBrandIds` limits which folded rows are marked read with the row. */
@@ -305,7 +364,10 @@ export class ActivitiesService extends BaseService<
     populate: PopulateInput = [],
     memberBrandIds?: readonly string[],
   ): Promise<ActivityDocument> {
-    // The base `patch` writes by id; resolve the pre-read under the request tenant.
+    if (!id) throw new ValidationException('Document ID is required');
+    if (!updateDto || typeof updateDto !== 'object')
+      throw new ValidationException('Update data is required');
+    // The write goes by id; resolve the pre-read under the request tenant.
     const tenantOrganizationId = getTenantContext()?.organizationId;
     const existing = await super.findOne(
       tenantOrganizationId ? scopedWhere(tenantOrganizationId, { id }) : { id },
@@ -315,30 +377,39 @@ export class ActivitiesService extends BaseService<
       existing,
     );
 
-    const updated = await super.patch(id, { ...mutation }, populate);
-    if (updateDto.isRead === true && existing?.organizationId) {
-      const access = { organizationId: existing.organizationId };
-      const foldedRows = await this.loadUnreadFoldedRows(
-        access,
-        [id],
-        memberBrandIds,
-      );
-      if (foldedRows.length) {
-        await this.prisma.$transaction(this.markRowsRead(access, foldedRows));
+    const include = this.populateToInclude(populate) as
+      | Prisma.ActivityInclude
+      | undefined;
+
+    return await this.prisma.$transaction(async (tx) => {
+      if (existing)
+        await lockActivityFolding(tx, [existing, { ...existing, ...mutation }]);
+      // tenant-scope-ignore: withTenantScope adds the request tenant to the id, as BaseService.patch does; a restore must still reach a deleted row
+      const row = await tx.activity.update({
+        ...(include ? { include } : {}),
+        data: this.normalizeData(mutation) as Prisma.ActivityUpdateInput,
+        where: this.withTenantScope({ id }, 'write') as { id: string },
+      });
+      const updated = this.normalizeDocument(row);
+      if (updateDto.isRead === true && existing?.organizationId) {
+        const access = { organizationId: existing.organizationId };
+        await this.markRowsRead(
+          tx,
+          access,
+          await this.loadUnreadFoldedRows(tx, access, [id], memberBrandIds),
+        );
       }
-    }
-    if (
-      existing &&
-      (updateDto.isDeleted !== undefined ||
-        updated.action !== existing.action ||
-        (updated.entityId ?? null) !== (existing.entityId ?? null) ||
-        (updated.entityModel ?? null) !== (existing.entityModel ?? null))
-    ) {
-      await this.prisma.$transaction((tx) =>
-        refoldActivity(tx, existing, updated),
-      );
-    }
-    return updated;
+      if (
+        existing &&
+        (updateDto.isDeleted !== undefined ||
+          updated.action !== existing.action ||
+          (updated.entityId ?? null) !== (existing.entityId ?? null) ||
+          (updated.entityModel ?? null) !== (existing.entityModel ?? null))
+      ) {
+        await refoldActivity(tx, existing, updated);
+      }
+      return updated;
+    });
   }
 
   /**
@@ -347,13 +418,14 @@ export class ActivitiesService extends BaseService<
    * A limited member leaves the ones they cannot read as they are.
    */
   private async loadUnreadFoldedRows(
+    tx: ActivityClient,
     access: ActivityAccess,
     ids: string[],
     memberBrandIds?: readonly string[],
   ): Promise<Pick<ActivityDocument, 'data' | 'id'>[]> {
     // sql-risk-audit: ignore unbounded-read -- Only the rows folded into the given ones: a generation's charges or a post's events. A take could leave one unread that nobody can open.
     // tenant-scope-ignore: `access` is the caller's owner-or-organization proof, applied to every folded row
-    return await this.prisma.activity.findMany({
+    return await tx.activity.findMany({
       select: { data: true, id: true },
       where: {
         AND: [
@@ -368,32 +440,17 @@ export class ActivitiesService extends BaseService<
     });
   }
 
-  private markRowsRead(
+  private async markRowsRead(
+    tx: ActivityClient,
     access: ActivityAccess,
     rows: Pick<ActivityDocument, 'data' | 'id'>[],
-  ) {
-    return rows.map((row) =>
+  ): Promise<void> {
+    for (const row of rows) {
       // tenant-scope-ignore: `access` is the caller's owner-or-organization proof, repeated on the write
-      this.prisma.activity.update({
+      await tx.activity.update({
         data: { data: this.withReadState(row.data, true) },
         where: { ...access, id: row.id, isDeleted: false },
-      }),
-    );
-  }
-
-  /**
-   * A deleted row stands for nothing: its folded rows need another, or none.
-   * A user's own row can belong to another organization than the one they are
-   * in, so each organization's marks are kept under its own scope.
-   */
-  private async refold(rows: FoldableActivity[]): Promise<void> {
-    const organizationIds = new Set(rows.map((row) => row.organizationId));
-    for (const organizationId of organizationIds) {
-      if (!organizationId) continue;
-      const group = rows.filter((row) => row.organizationId === organizationId);
-      await runWithTenantContext({ organizationId }, () =>
-        this.prisma.$transaction((tx) => foldActivities(tx, group)),
-      );
+      });
     }
   }
 
@@ -408,10 +465,10 @@ export class ActivitiesService extends BaseService<
    *
    * Replaces the previous per-id `findOne` + `patch` loop (2N sequential
    * round-trips). Permission partitioning now costs a single `findMany`
-   * scoped to owner-or-same-organization, and the writes collapse to either
-   * one `updateMany` (flag-only change) or one batched `$transaction` (when
-   * `isRead` has to be merged into each row's `data` JSON without clobbering
-   * the sibling keys `bulkPatch` destroys).
+   * scoped to owner-or-same-organization. The writes and the regrouping they
+   * cause share one transaction: one `updateMany` for a flag-only change, or an
+   * update per row when `isRead` has to be merged into each row's `data` JSON
+   * without clobbering the sibling keys `bulkPatch` destroys.
    *
    * Marking a row read also marks the rows folded into it that the caller may
    * read. They are extra
@@ -467,53 +524,66 @@ export class ActivitiesService extends BaseService<
 
     const writeIds = uniqueIds.filter((id) => permittedById.has(id));
 
-    if (writeIds.length > 0) {
-      if (isRead === undefined) {
-        if (isDeleted !== undefined) {
-          // The scope predicate is repeated on the write, not just the read:
-          // it closes the window between the two queries and keeps the tenant
-          // guard visible at the mutation site.
-          await this.prisma.activity.updateMany({
-            data: { isDeleted },
-            where: {
-              id: { in: writeIds },
-              isDeleted: false,
-              OR: [{ userId }, { organizationId }],
-            },
-          });
-        }
-      } else {
-        const foldedRows = isRead
-          ? await this.loadUnreadFoldedRows(access, writeIds, memberBrandIds)
-          : [];
-        await this.prisma.$transaction([
-          ...writeIds.map((id) => {
+    if (
+      writeIds.length > 0 &&
+      (isRead !== undefined || isDeleted !== undefined)
+    ) {
+      await this.prisma.$transaction(
+        async (tx) => {
+          const refold = await lockActivityFolding(
+            tx,
+            writeIds.flatMap((id) => permittedById.get(id) ?? []),
+          );
+          if (isRead === undefined) {
+            // The scope predicate is repeated on the write, not just the read:
+            // it closes the window between the two queries and keeps the tenant
+            // guard visible at the mutation site.
             // tenant-scope-ignore: write predicate carries the same owner-or-organization OR proof as the partition read above
-            return this.prisma.activity.update({
-              data: {
-                data: this.withReadState(permittedById.get(id)?.data, isRead),
-                ...(isDeleted === undefined ? {} : { isDeleted }),
-              },
-              // Same owner-or-organization predicate as the partition read, so
-              // the write stays tenant-scoped by `organizationId`.
+            await tx.activity.updateMany({
+              data: { isDeleted },
               where: {
-                id,
+                id: { in: writeIds },
                 isDeleted: false,
                 OR: [{ userId }, { organizationId }],
               },
             });
-          }),
-          ...this.markRowsRead(
-            access,
-            foldedRows.filter(({ id }) => !permittedById.has(id)),
-          ),
-        ]);
-      }
-      if (isDeleted !== undefined) {
-        await this.refold(
-          writeIds.flatMap((id) => permittedById.get(id) ?? []),
-        );
-      }
+          } else {
+            const foldedRows = isRead
+              ? await this.loadUnreadFoldedRows(
+                  tx,
+                  access,
+                  writeIds,
+                  memberBrandIds,
+                )
+              : [];
+            for (const id of writeIds) {
+              // tenant-scope-ignore: write predicate carries the same owner-or-organization OR proof as the partition read above
+              await tx.activity.update({
+                data: {
+                  data: this.withReadState(permittedById.get(id)?.data, isRead),
+                  ...(isDeleted === undefined ? {} : { isDeleted }),
+                },
+                // Same owner-or-organization predicate as the partition read,
+                // so the write stays tenant-scoped by `organizationId`.
+                where: {
+                  id,
+                  isDeleted: false,
+                  OR: [{ userId }, { organizationId }],
+                },
+              });
+            }
+            await this.markRowsRead(
+              tx,
+              access,
+              foldedRows.filter(({ id }) => !permittedById.has(id)),
+            );
+          }
+          // A deleted row stands for nothing: its folded rows need another, or none.
+          if (isDeleted !== undefined) await refold();
+        },
+        // One request can name 100 rows, each with rows of its own to regroup.
+        { maxWait: 5000, timeout: 30_000 },
+      );
     }
 
     this.logger.debug('Scoped bulk activity update completed', {

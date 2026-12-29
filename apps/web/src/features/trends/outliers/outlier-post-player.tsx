@@ -7,11 +7,86 @@ import {
   formatOutlierMultiple,
 } from '@helpers/formatting/format/format.helper';
 import { Button } from '@ui/primitives/button';
-import { ExternalLink, Sparkles } from 'lucide-react';
+import {
+  DefinitionDetail,
+  DefinitionList,
+  DefinitionRow,
+  DefinitionTerm,
+} from '@ui/primitives/definition-list';
+import { InlineMessage } from '@ui/primitives/inline-message';
+import { Text } from '@ui/typography/text';
+import { ExternalLink, Repeat2 } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import SocialMediaPlayer from '@/components/analytics/trends/social-media-player';
 import type { OutlierPostPlayerProps } from '@/features/trends/props/trends-outliers.props';
 import { getSafeExternalUrl } from '@/features/trends/shared/safe-external-url';
+
+function clock(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+}
+
+/** What the video shows, kept apart from the model's guess about why it works. */
+function OutlierBreakdown({
+  breakdown,
+}: Pick<OutlierPostPlayerProps['post'], 'breakdown'>) {
+  const translate = useTranslations('pages.discoveryTrends.outliers.formats');
+  if (!breakdown) {
+    return null;
+  }
+  if (breakdown.status === 'not_analysed' || !breakdown.seen) {
+    return (
+      <InlineMessage role="none" tone="muted">
+        {translate('notAnalysedDetail')}
+      </InlineMessage>
+    );
+  }
+  return (
+    <div className="space-y-4">
+      <div className="space-y-2">
+        <Text as="h3" size="sm" weight="semibold">
+          {translate('seen')}
+        </Text>
+        <DefinitionList variant="properties">
+          <DefinitionRow>
+            <DefinitionTerm>{translate('format')}</DefinitionTerm>
+            <DefinitionDetail>
+              {translate(`types.${breakdown.format ?? 'other'}.name`)}
+            </DefinitionDetail>
+          </DefinitionRow>
+          <DefinitionRow>
+            <DefinitionTerm>{translate('opening')}</DefinitionTerm>
+            <DefinitionDetail>{breakdown.seen.opening}</DefinitionDetail>
+          </DefinitionRow>
+          {breakdown.seen.structure.map((part) => (
+            <DefinitionRow key={part.startSeconds}>
+              <DefinitionTerm className="tabular-nums">
+                {clock(part.startSeconds)}–{clock(part.endSeconds)}
+              </DefinitionTerm>
+              <DefinitionDetail>{part.what}</DefinitionDetail>
+            </DefinitionRow>
+          ))}
+          <DefinitionRow>
+            <DefinitionTerm>{translate('pacing')}</DefinitionTerm>
+            <DefinitionDetail>{breakdown.seen.pacing}</DefinitionDetail>
+          </DefinitionRow>
+        </DefinitionList>
+      </div>
+      {breakdown.guess && (
+        <div className="space-y-2">
+          <Text as="h3" size="sm" weight="semibold">
+            {translate('guess')}
+          </Text>
+          <Text as="p" size="sm">
+            {breakdown.guess.whyItWorks}
+          </Text>
+          <Text as="p" color="muted" size="xs">
+            {translate('guessNote')}
+          </Text>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
  * The post plays in its platform's own player, with the platform's branding
@@ -24,7 +99,7 @@ export default function OutlierPostPlayer({
   onRemix,
   post,
 }: OutlierPostPlayerProps) {
-  const translate = useTranslations('common.trends.outliers');
+  const translate = useTranslations('pages.discoveryTrends.outliers');
   const format = useFormatter();
   const hasPlatformPlayer = getPlatformPlayerUrl(post.url) !== null;
   const originalUrl = getSafeExternalUrl(post.url);
@@ -63,6 +138,7 @@ export default function OutlierPostPlayer({
             views: formatCompactNumber(post.views),
           })}
         </p>
+        <OutlierBreakdown breakdown={post.breakdown} />
         <p className="text-sm text-muted-foreground">
           {translate(hasPlatformPlayer ? 'player.terms' : 'player.textTerms', {
             date: format.dateTime(new Date(post.countsReadAt), {
@@ -75,7 +151,7 @@ export default function OutlierPostPlayer({
         <div className="flex flex-wrap gap-2">
           {isRemixAvailable ? (
             <Button
-              icon={<Sparkles className="size-4" />}
+              icon={<Repeat2 className="size-4" />}
               label={translate('remix')}
               onClick={() => onRemix(post)}
               size={ButtonSize.SM}

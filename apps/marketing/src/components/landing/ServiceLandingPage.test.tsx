@@ -41,7 +41,6 @@ const AGENT_LANDING_SLUGS = [
   'linkedin',
   'instagram',
   'tiktok',
-  'youtube',
   'threads',
   'facebook',
   'pinterest',

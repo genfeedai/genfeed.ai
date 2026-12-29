@@ -3,6 +3,7 @@ import type { ManagedInferenceAuthenticatedRequest } from '@api/endpoints/v1/man
 import { ManagedInferenceService } from '@api/endpoints/v1/managed-inference/managed-inference.service';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { ApiKeyAuthGuard } from '@api/helpers/guards/api-key/api-key.guard';
+import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigned-brands.guard';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { Public } from '@libs/decorators/public.decorator';
 import { Body, Controller, Post, Req, UseGuards } from '@nestjs/common';
@@ -18,7 +19,8 @@ export class ManagedInferenceController {
 
   @Post()
   @Public()
-  @UseGuards(ApiKeyAuthGuard)
+  // The key is read here, after the global guards, so its member's brands are too.
+  @UseGuards(ApiKeyAuthGuard, AssignedBrandsGuard)
   @RequiredScopes(ApiKeyScope.MANAGED_INFERENCE_EXECUTE)
   @ApiOperation({
     summary: 'Run managed inference through Genfeed Cloud credits',

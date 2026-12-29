@@ -20,7 +20,10 @@ import type {
   RetryConfig,
 } from '../types';
 import { DEFAULT_RETRY_CONFIG } from '../types';
-import { buildActionExecutionInput } from '../utils/action-input';
+import {
+  buildActionExecutionInput,
+  wrapSingleListInputs,
+} from '../utils/action-input';
 import {
   getExecutableNodeOperationId,
   isEngineNativeNodeType,
@@ -62,7 +65,19 @@ export type NodeExecutor = (
 
 export type { ExecutionContext } from '../types';
 
+/** Reads what an admitted action returned. */
+export type ActionOutputObserver = (output: unknown) => Promise<void>;
+
+/** Throws to refuse an action before its executor runs. */
+export type ActionAdmission = (request: {
+  actionId: string;
+  node: ExecutableNode;
+  inputs: Map<string, unknown>;
+  context: ExecutionContext;
+}) => Promise<ActionOutputObserver | undefined>;
+
 export interface EngineConfig {
+  admitAction?: ActionAdmission;
   maxConcurrency: number;
   retryConfig: RetryConfig;
   creditCosts: CreditCostConfig;
@@ -111,23 +126,32 @@ export class WorkflowEngine {
     if (!action) {
       throw new Error(`Cannot register unknown Genfeed action: ${nodeType}`);
     }
+    const inputSchema = action.inputSchema as ActionContractJsonSchema;
     const contract = compileActionContract(nodeType, {
-      inputSchema: action.inputSchema as ActionContractJsonSchema,
+      inputSchema,
       outputSchema: action.outputSchema as ActionContractJsonSchema,
     });
-    registry.set(nodeType, async (node, inputs, context) => {
+    registry.set(nodeType, async (node, edgeInputs, context) => {
+      const inputs = wrapSingleListInputs(edgeInputs, inputSchema);
       const provenance = {
         nodeId: node.id,
         runId: context.runId,
         workflowId: context.workflowId,
         workflowVersionId: context.workflowVersionId,
       };
+      const observeOutput = await this.config.admitAction?.({
+        actionId: nodeType,
+        context,
+        inputs,
+        node,
+      });
       contract.validateInput(
         buildActionExecutionInput(node.config, inputs),
         provenance,
       );
       const output = await executor(node, inputs, context);
       contract.validateOutput(output, provenance);
+      await observeOutput?.(output);
       return output;
     });
   }

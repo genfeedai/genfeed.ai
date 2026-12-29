@@ -1,9 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import {
+  findSameAccountWhere,
+  resolveCurrentCredentialId,
+} from '@api/collections/credentials/utils/same-account.util';
 import type {
   SocialConversationDocument,
   SocialMessage,
   SocialMessageDocument,
 } from '@api/collections/social-inbox/schemas/social-inbox.schema';
+import { markOutboundMessageSent } from '@api/collections/social-inbox/services/mark-outbound-message-sent.util';
 import {
   clamp,
   readAvailability,
@@ -14,7 +19,6 @@ import type {
   OutboundMessageType,
   OutboundPublishResult,
   OutboundReservation,
-  OutboundWorkflowOptions,
   SocialActionInput,
   SocialConversationPatch,
   SocialInboxScope,
@@ -27,6 +31,7 @@ import {
   readOutboundState,
   requireOutboundString,
   type SocialInboxOutboundWorkflowState,
+  toOutboundOrigin,
   toOutboundScope,
   toSocialActionInput,
 } from '@api/collections/social-inbox/services/social-inbox-action-state.util';
@@ -36,6 +41,7 @@ import {
   readCommenterName,
 } from '@api/collections/social-inbox/services/social-inbox-commenter-name.util';
 import { SocialInboxDmSenderService } from '@api/collections/social-inbox/services/social-inbox-dm-sender.service';
+import { assertOutboundSendAllowed } from '@api/collections/social-inbox/services/social-inbox-outbound-guard.util';
 import {
   buildSocialInboxOutboundWorkflowDefinition,
   SOCIAL_INBOX_OUTBOUND_ACTION_IDS,
@@ -53,11 +59,13 @@ import {
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
 import { scopedWhere } from '@api/index';
-import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
 import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { findOrThrow } from '@api/shared/utils/find-or-throw/find-or-throw.util';
-import { Platform, WorkflowExecutionTrigger } from '@genfeedai/contracts';
+import {
+  type SocialMessageOrigin,
+  WorkflowExecutionTrigger,
+} from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { Traced } from '@libs/tracing/traced';
@@ -147,6 +155,7 @@ export class SocialInboxActionService implements OnModuleInit {
           direction: 'outbound',
           idempotencyKey: input.idempotencyKey,
           messageType: input.messageType === 'dm' ? 'dm' : 'reply',
+          origin: toOutboundOrigin(input.workflowRunId),
           metadata: {
             draftRecipientId: input.recipientId,
           } as Prisma.InputJsonValue,
@@ -191,11 +200,7 @@ export class SocialInboxActionService implements OnModuleInit {
       }),
     });
 
-    await this.realtimeService.emit(
-      conversation.organizationId,
-      conversation.id,
-      'message-created',
-    );
+    await this.realtimeService.emit(conversation, 'message-created');
 
     return message;
   }
@@ -237,8 +242,11 @@ export class SocialInboxActionService implements OnModuleInit {
     });
 
     await this.realtimeService.emit(
-      draft.organizationId,
-      conversationId,
+      {
+        brandId: draft.brandId,
+        id: conversationId,
+        organizationId: draft.organizationId,
+      },
       'message-updated',
     );
 
@@ -275,8 +283,11 @@ export class SocialInboxActionService implements OnModuleInit {
     });
 
     await this.realtimeService.emit(
-      draft.organizationId,
-      conversationId,
+      {
+        brandId: draft.brandId,
+        id: conversationId,
+        organizationId: draft.organizationId,
+      },
       'message-updated',
     );
 
@@ -312,8 +323,8 @@ export class SocialInboxActionService implements OnModuleInit {
   /**
    * Answer a comment from a workflow's Post Reply step. A commenter gets one
    * automated reply per post: their later comments on it are skipped. With
-   * Auto-send off, or on YouTube from a workflow version no member saved in
-   * the app, the reply waits in the Inbox as a draft.
+   * Auto-send off, and always on YouTube, the reply waits in the Inbox as a
+   * draft for a member to approve.
    */
   async postWorkflowReply(
     scope: SocialInboxScope,
@@ -330,7 +341,8 @@ export class SocialInboxActionService implements OnModuleInit {
       'social-inbox:workflow-reply',
       conversation.organizationId,
       conversation.platform,
-      conversation.credentialId ?? 'none',
+      conversation.brandId ?? 'none',
+      conversation.accountExternalId ?? conversation.credentialId ?? 'none',
       conversation.sourceContentId ?? 'none',
       conversation.participantExternalId ?? `conversation-${conversation.id}`,
     );
@@ -372,7 +384,6 @@ export class SocialInboxActionService implements OnModuleInit {
         scope,
         conversationId,
         actionInput,
-        { hasYoutubeMemberConsent: true },
       );
       return { message: sent, status: 'sent' };
     } finally {
@@ -408,11 +419,7 @@ export class SocialInboxActionService implements OnModuleInit {
       );
     }
 
-    await this.realtimeService.emit(
-      updated.organizationId,
-      updated.id,
-      'conversation-updated',
-    );
+    await this.realtimeService.emit(updated, 'conversation-updated');
 
     return updated;
   }
@@ -433,7 +440,14 @@ export class SocialInboxActionService implements OnModuleInit {
       take: 2,
       where: scopedWhere(
         conversation.organizationId,
-        buildAnsweredCommenterFilter(conversation),
+        buildAnsweredCommenterFilter(
+          conversation,
+          await findSameAccountWhere(
+            this.prisma,
+            conversation.organizationId,
+            conversation.credentialId,
+          ),
+        ),
       ),
     });
     return replies.some(
@@ -446,19 +460,15 @@ export class SocialInboxActionService implements OnModuleInit {
     scope: SocialInboxScope,
     conversationId: string,
     input: SocialActionInput,
-    options: OutboundWorkflowOptions = {},
   ): Promise<SocialMessageDocument> {
-    // A YouTube comment reply goes out only on a member's request: one made in
-    // the app, or a workflow version a member saved there. Drafts stay open to
-    // MCP and agents; approving one here is the member's yes.
-    if (messageType === 'reply' && !options.hasYoutubeMemberConsent) {
-      const conversation = await this.queryService.getConversation(
+    await assertOutboundSendAllowed(this.prisma, {
+      conversation: await this.queryService.getConversation(
         scope,
         conversationId,
-      );
-      if (conversation.platform === Platform.YOUTUBE)
-        assertYoutubeMemberApproval('reply');
-    }
+      ),
+      messageType,
+      scope,
+    });
     const definition = buildSocialInboxOutboundWorkflowDefinition(messageType);
     const { result } =
       await this.systemWorkflowRunner.runWorkflow<SocialInboxOutboundWorkflowState>(
@@ -550,6 +560,9 @@ export class SocialInboxActionService implements OnModuleInit {
         toOutboundScope(workflowState),
         toSocialActionInput(workflowState),
         workflowState.body,
+        // Every send runs in a system workflow of its own; only a run named by the
+        // caller makes it a workflow's reply.
+        toOutboundOrigin(state.workflowRunId),
       );
       return {
         ...workflowState,
@@ -630,22 +643,33 @@ export class SocialInboxActionService implements OnModuleInit {
     }
     if (state.reservationClaimed !== false) {
       await this.completeOutboundAction(state, conversation);
-      await this.realtimeService.emit(
-        state.organizationId,
-        state.conversationId,
-        'message-created',
-      );
+      await this.realtimeService.emit(conversation, 'message-created');
     }
     return state;
+  }
+
+  /** The conversation, answered through its account's current connection. */
+  private async getConversationToAnswer(
+    input: SocialInboxOutboundWorkflowState,
+  ): Promise<SocialConversationDocument> {
+    const conversation = await this.queryService.getConversation(
+      { organizationId: input.organizationId },
+      input.conversationId,
+    );
+    return {
+      ...conversation,
+      credentialId: await resolveCurrentCredentialId(
+        this.prisma,
+        conversation.organizationId,
+        conversation.credentialId,
+      ),
+    };
   }
 
   private async executeProviderReplyAction(
     input: SocialInboxOutboundWorkflowState,
   ): Promise<OutboundPublishResult> {
-    const conversation = await this.queryService.getConversation(
-      { organizationId: input.organizationId },
-      input.conversationId,
-    );
+    const conversation = await this.getConversationToAnswer(input);
 
     return this.replySender.send(conversation, input.body);
   }
@@ -653,10 +677,7 @@ export class SocialInboxActionService implements OnModuleInit {
   private async executeProviderDmAction(
     input: SocialInboxOutboundWorkflowState,
   ): Promise<{ messageId: string }> {
-    const conversation = await this.queryService.getConversation(
-      { organizationId: input.organizationId },
-      input.conversationId,
-    );
+    const conversation = await this.getConversationToAnswer(input);
 
     return this.dmSender.send(conversation, input.body, input.recipientId);
   }
@@ -666,33 +687,7 @@ export class SocialInboxActionService implements OnModuleInit {
     conversation: SocialConversationDocument,
   ): Promise<string> {
     const now = new Date();
-    const finalized = await this.prisma.socialMessage.updateMany({
-      data: {
-        actionProvenance: buildActionProvenance({
-          action: state.action,
-          conversation,
-          input: toSocialActionInput(state),
-          scope: toOutboundScope(state),
-          status: 'sent',
-        }) as Prisma.InputJsonValue,
-        externalMessageId: state.externalMessageId,
-        ...(state.externalParentMessageId === undefined
-          ? {}
-          : { externalParentMessageId: state.externalParentMessageId }),
-        failureReason: null,
-        sourceUrl: state.externalUrl,
-        status: 'sent',
-      },
-      where: scopedWhere(state.organizationId, {
-        conversationId: conversation.id,
-        id: state.outboundMessageId,
-        status: 'pending',
-      }),
-    });
-
-    if (finalized.count !== 1) {
-      throw new ConflictException('Social action reservation was lost');
-    }
+    await markOutboundMessageSent(this.prisma, state, conversation, now);
 
     await this.prisma.socialConversation.update({
       data: {
@@ -753,6 +748,7 @@ export class SocialInboxActionService implements OnModuleInit {
     scope: SocialInboxScope,
     input: SocialActionInput,
     body: string,
+    origin: SocialMessageOrigin,
   ): Promise<OutboundReservation> {
     if (input.idempotencyKey) {
       const existing = await this.prisma.socialMessage.findFirst({
@@ -793,8 +789,10 @@ export class SocialInboxActionService implements OnModuleInit {
           idempotencyKey: input.idempotencyKey,
           messageType,
           organizationId: conversation.organizationId,
+          origin,
           platform: conversation.platform,
           postId: conversation.postId,
+          sourcePostId: conversation.sourcePostId,
           status: 'pending',
           userId: scope.userId,
           workflowRunId: input.workflowRunId,

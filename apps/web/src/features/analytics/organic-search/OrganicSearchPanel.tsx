@@ -5,10 +5,12 @@ import type {
   OrganicSearchReport,
   SearchMetrics,
 } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { ServicesService } from '@services/external/services.service';
 import AppTable from '@ui/display/table/Table';
+import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
 import { Button } from '@ui/primitives/button';
 import {
   Collapsible,
@@ -17,7 +19,6 @@ import {
 } from '@ui/primitives/collapsible';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { SegmentedControl } from '@ui/primitives/segmented-control';
 import {
   Select,
   SelectContent,
@@ -29,7 +30,6 @@ import { MetaLine } from '@ui/typography/meta-line';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 
 import { CitationReport, SearchArchive } from './SearchFiles';
 
@@ -52,7 +52,7 @@ export default function OrganicSearchPanel({ onBrief }: PanelProps) {
       <CollapsibleTrigger>
         {onBrief ? t('briefs') : t('title')}
       </CollapsibleTrigger>
-      <CollapsibleContent>
+      <CollapsibleContent className="grid-cols-1">
         <ScopedReport onBrief={onBrief} />
       </CollapsibleContent>
     </Collapsible>
@@ -77,7 +77,7 @@ function Report({
   onBrief,
 }: PanelProps & { brandId: string; organizationId: string }) {
   const t = useTranslations('common.organicSearch');
-  const connectors = useConnectorsModalHref();
+  const connectors = useSettingsModalHref();
   const [siteUrl, setSite] = useState<string>();
   const [days, setDays] = useState(28);
   const query = useAuthedQuery({
@@ -141,19 +141,27 @@ function Report({
         ) : (
           <strong>{properties[0]}</strong>
         )}
-        <SegmentedControl
-          ariaLabel={t('days', { days })}
-          options={[7, 28, 90].map((period) => ({
-            value: String(period),
-            label: t('days', { days: period }),
-          }))}
-          value={String(days)}
-          onValueChange={(value) => {
-            setDays(Number(value));
-            setWeekly(false);
-          }}
-        />
-        <Link className="underline" href={connectors('socials')}>
+        <div
+          className="flex items-center gap-1"
+          role="group"
+          aria-label={t('period')}
+        >
+          <span className="text-xs text-muted-foreground">{t('period')}</span>
+          <ViewMenu
+            trigger="label"
+            activeView={String(days)}
+            options={[7, 28, 90].map((period) => ({
+              type: String(period),
+              label: t('days', { days: period }),
+              icon: null,
+            }))}
+            onChange={(value) => {
+              setDays(Number(value));
+              setWeekly(false);
+            }}
+          />
+        </div>
+        <Link className="underline" href={connectors('brand/accounts')}>
           {t('connect')}
         </Link>
       </div>
@@ -260,7 +268,7 @@ function Report({
           {!onBrief ? (
             <Collapsible>
               <CollapsibleTrigger>{t('audit')}</CollapsibleTrigger>
-              <CollapsibleContent>
+              <CollapsibleContent className="grid-cols-1">
                 {report.sitemaps === null ? (
                   <p>{t('unavailable')}</p>
                 ) : report.sitemaps.length === 0 ? (
@@ -362,13 +370,17 @@ function SearchMetricsTable({ report }: { report: OrganicSearchReport }) {
       ) : (
         <p>{t('unavailable')}</p>
       )}
-      <h3 className="font-semibold">{t('title')}</h3>
-      <div className="overflow-x-auto">
-        <SegmentedControl
-          ariaLabel={t('title')}
-          value={group}
-          options={dimensions.map((key) => ({ label: t(key), value: key }))}
-          onValueChange={setGroup}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold">{t('title')}</h3>
+        <ViewMenu
+          trigger="label"
+          activeView={group}
+          options={dimensions.map((key) => ({
+            label: t(key),
+            type: key,
+            icon: null,
+          }))}
+          onChange={setGroup}
         />
       </div>
       <AppTable<GoogleSearchConsoleSearchAnalyticsRow>

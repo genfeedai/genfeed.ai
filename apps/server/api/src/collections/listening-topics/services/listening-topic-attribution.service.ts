@@ -1,3 +1,4 @@
+import { hiddenYoutubeNullableWhere } from '@api/action-origin/youtube-app-only.policy';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -107,6 +108,7 @@ export class ListeningTopicAttributionService {
         brandId: context.brandId,
         listeningThemeId: themeId,
         listeningTopicId: topicId,
+        ...hiddenYoutubeNullableWhere('youtube'),
       }),
     });
 

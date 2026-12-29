@@ -1,5 +1,4 @@
 import { ComponentSize } from '@genfeedai/contracts';
-import { cn } from '@genfeedai/helpers/formatting/cn';
 import type { ChangeEvent, ReactNode } from 'react';
 import Searchbar from '../primitives/searchbar';
 
@@ -57,7 +56,7 @@ export function ConversationSidebarSection({
 }: ConversationSidebarSectionProps) {
   return (
     <section aria-label={label}>
-      <div className="flex items-center gap-2 px-3 pb-1.5 pt-3 text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+      <div className="flex items-center gap-2 px-3 pb-1.5 pt-3 text-xs font-medium text-muted-foreground">
         {/* ui-guard-allow:native-title -- this file is exported from the @genfeedai/ui barrel, which public marketing pages import; a Radix tooltip here adds ~37 kB first-load JS to /skills */}
         <span className="min-w-0 truncate" title={label}>
           {label}
@@ -71,18 +70,5 @@ export function ConversationSidebarSection({
       </div>
       <div className="flex flex-col gap-px px-2">{children}</div>
     </section>
-  );
-}
-
-export function conversationSidebarRowClassName(options: {
-  isMuted?: boolean;
-  isSelected?: boolean;
-}) {
-  return cn(
-    'group relative w-full rounded-md border border-transparent text-left transition-colors',
-    options.isSelected
-      ? 'border-border bg-foreground/5'
-      : 'hover:bg-foreground/5',
-    options.isMuted && 'opacity-55',
   );
 }

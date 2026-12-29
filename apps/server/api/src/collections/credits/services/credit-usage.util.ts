@@ -1,6 +1,7 @@
 import { CreditTransactionCategory } from '@genfeedai/contracts';
 import { REFERRAL_REWARD_REVERSAL_REFERENCE_TYPE } from '@genfeedai/contracts/constants';
 import { Prisma } from '@genfeedai/prisma';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 
 /**
  * Credit usage is what stayed spent: deductions net of refunds. A referral
@@ -70,3 +71,35 @@ export const CREDIT_USAGE_AMOUNT_SQL = Prisma.sql`CASE WHEN "category" = ${Credi
 
 /** SQL expression for a ledger row's brand; older rows carry it on metadata only. */
 export const CREDIT_USAGE_BRAND_SQL = Prisma.sql`COALESCE("brandId", NULLIF("metadata"->>'brandId', ''))`;
+
+/**
+ * Prisma `where` keys keeping ledger rows to the caller's brand limit, or to no
+ * brand. The ledger is exempt from the automatic limit because balances have to
+ * see every row, so a list of its rows adds this itself.
+ */
+export function creditBrandLimitWhere(): Prisma.CreditTransactionWhereInput {
+  const brandIds = getBrandLimit();
+  if (!brandIds) {
+    return {};
+  }
+  const metadataBrand = (equals: Prisma.JsonFilter['equals']) => ({
+    metadata: { equals, path: ['brandId'] } satisfies Prisma.JsonFilter,
+  });
+  return {
+    AND: [
+      {
+        OR: [
+          { brandId: { in: [...brandIds] } },
+          {
+            brandId: null,
+            OR: [
+              metadataBrand(Prisma.AnyNull),
+              metadataBrand(''),
+              ...brandIds.map((brandId) => metadataBrand(brandId)),
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}

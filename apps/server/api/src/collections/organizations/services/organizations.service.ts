@@ -98,7 +98,6 @@ export class OrganizationsService extends BaseService<
       path: 'settings',
       select: [
         'id',
-        'isWhitelabelEnabled',
         'isVoiceControlEnabled',
         'isWatermarkEnabled',
         'isVerifyScriptEnabled',
@@ -116,7 +115,6 @@ export class OrganizationsService extends BaseService<
         'timezone',
         'isWebhookEnabled',
         'webhookEndpoint',
-        'webhookSecret',
         'quotaYoutube',
         'quotaTiktok',
         'quotaTwitter',

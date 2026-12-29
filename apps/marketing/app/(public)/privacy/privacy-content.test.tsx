@@ -91,17 +91,47 @@ describe('PrivacyContent Google user data disclosure', () => {
     ).toBeInTheDocument();
   });
 
+  it('says YouTube is excluded from the MCP server, external API and agent connectors', () => {
+    render(<PrivacyContent />);
+
+    expect(
+      screen.getByText(
+        /Connected YouTube channels work only in the Genfeed app\. Their data and actions are excluded from our MCP server, external API and AI agent connectors/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('names the AI model providers that can receive YouTube data', () => {
+    render(<PrivacyContent />);
+
+    expect(
+      screen.getByText(
+        /can include OpenRouter, which passes requests to the company that runs the model, Anthropic, OpenAI and Typesafe AI\. Beyond that, Google data goes only to the service providers that host Genfeed/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('states who receives Google data and how long it is kept', () => {
     render(<PrivacyContent />);
 
     expect(
       screen.getByText(
-        /sent to our AI model provider only to classify them and draft replies/,
+        /Genfeed sends the YouTube data the feature needs to the AI model providers that process it for us: the titles and descriptions of your videos, your channel name, your video statistics, and the text of comments with the commenter’s name\./,
       ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
         /Genfeed deletes its OAuth access and refresh tokens from our database/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says replies and live chat messages are the ones a person sends or approves', () => {
+    render(<PrivacyContent />);
+
+    expect(
+      screen.getByText(
+        /post the comment replies and live chat messages you send or approve\./,
       ),
     ).toBeInTheDocument();
   });
@@ -184,6 +214,28 @@ describe('PrivacyContent Meta and TikTok disclosures', () => {
     expect(heading.parentElement).toHaveAttribute('id', 'public-creators');
     expect(
       screen.getByText(/subject Creator removal request/),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('PrivacyContent browser extension disclosure', () => {
+  it('says what the X profile score reads, keeps and sends', () => {
+    render(<PrivacyContent />);
+
+    expect(
+      screen.getByText(
+        /On an X profile it reads the posts loaded on the page, .* or like counts when X hides views/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /On X and YouTube the score is worked out in your browser .* nothing is sent to show it/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /post details read for X scores are held in the page’s memory only, unless you choose to save a post/,
+      ),
     ).toBeInTheDocument();
   });
 });

@@ -3,6 +3,7 @@ import { AgentMessagesService } from '@api/collections/agent-messages/services/a
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import { canThreadSourceReviewPlans } from '@api/collections/agent-threads/utils/agent-thread-mode-for-source.util';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { AgentAutoModelResolverService } from '@api/services/agent-orchestrator/agent-auto-model-resolver.service';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { AgentCodedMotionAvailabilityService } from '@api/services/agent-orchestrator/agent-coded-motion-availability.service';
@@ -31,8 +32,16 @@ import {
   POST_BRIEF_CHECKLIST,
   VIDEO_BRIEF_CHECKLIST,
 } from '@api/services/agent-orchestrator/utils/agent-generation-brief.util';
-import { runReservedAgentLlmRound } from '@api/services/agent-orchestrator/utils/agent-llm-round-reservation.util';
-import { buildPersistedAgentResponseMetadata } from '@api/services/agent-orchestrator/utils/agent-persisted-response-metadata.util';
+import {
+  type AgentLlmRoundResult,
+  runReservedAgentLlmRound,
+} from '@api/services/agent-orchestrator/utils/agent-llm-round-reservation.util';
+import {
+  AgentRunCancelledError,
+  isAgentRunCancelled,
+  runAgentModelRequest,
+} from '@api/services/agent-orchestrator/utils/agent-model-request.util';
+import { saveAgentReply } from '@api/services/agent-orchestrator/utils/agent-persisted-response-metadata.util';
 import {
   countTrailingPlanQuestions,
   isEmptyPlannerAnswer,
@@ -129,6 +138,7 @@ export class AgentOrchestratorPlanModeService {
     private readonly agentChatModelRegistry: AgentChatModelRegistryService,
     private readonly autoModelResolver: AgentAutoModelResolverService,
     private readonly codedMotionAvailability: AgentCodedMotionAvailabilityService,
+    private readonly workflowExecutionsService: WorkflowExecutionsService,
   ) {}
 
   async tryHandlePlanModeTurn(
@@ -191,19 +201,17 @@ export class AgentOrchestratorPlanModeService {
       return false;
     }
 
-    const response = await this.generatePlanModeResponse(
-      {
-        context: params.context,
-        model: params.model,
-        request: params.request,
-        resolvedMemories: params.resolvedMemories,
-        seedTitle: params.seedTitle,
-        systemPromptOverride: params.systemPromptOverride,
-        threadId: params.threadId,
-        turnCost: params.turnCost,
-      },
-      host,
-    );
+    let response: AgentChatResult;
+    try {
+      response = await this.generatePlanModeResponse(params, host);
+    } catch (error) {
+      if (!(error instanceof AgentRunCancelledError)) throw error;
+      await this.streamEffects.publishStreamCancelled(
+        params.context,
+        params.threadId,
+      );
+      return true;
+    }
 
     await this.streamEffects.publishStreamDoneOnly({
       content: response.message.content,
@@ -258,6 +266,10 @@ export class AgentOrchestratorPlanModeService {
       canAskQuestions,
       isCodedMotionAvailable,
     );
+    if (
+      await isAgentRunCancelled(this.workflowExecutionsService, params.context)
+    )
+      throw new AgentRunCancelledError();
     const response = reservedRound.response;
 
     const choice = response.choices[0];
@@ -314,6 +326,7 @@ export class AgentOrchestratorPlanModeService {
       actorUserId: params.context.userId,
       brandId: params.context.scope?.brandId,
       credits: this.creditsUtilsService,
+      executionId: params.context.executionId,
       idempotencyKey: `${params.context.executionId ?? params.threadId}:agent-plan-round:1`,
       maximumCredits: await this.agentChatModelRegistry.getMaximumRoundCredits(
         params.model,
@@ -332,21 +345,27 @@ export class AgentOrchestratorPlanModeService {
         let lastFinishReason: string | null = null;
         let lastModel = chatParams.model;
         for (let attempt = 1; attempt <= MAX_PLANNING_ATTEMPTS; attempt += 1) {
-          const response = await this.llmDispatcher.chatCompletion(
-            attempt === 1
-              ? chatParams
-              : {
-                  ...chatParams,
-                  max_tokens: PLANNING_RETRY_MAX_TOKENS,
-                  reasoning: { effort: 'minimal' },
+          const response = await runAgentModelRequest(
+            this.workflowExecutionsService,
+            params.context,
+            (signal) =>
+              this.llmDispatcher.chatCompletion(
+                attempt === 1
+                  ? { ...chatParams, signal }
+                  : {
+                      ...chatParams,
+                      signal,
+                      max_tokens: PLANNING_RETRY_MAX_TOKENS,
+                      reasoning: { effort: 'minimal' },
+                    },
+                params.context.organizationId,
+                {
+                  brandId: params.context.scope?.brandId,
+                  runId: params.context.executionId,
+                  threadId: params.threadId,
+                  userId: params.context.userId,
                 },
-            params.context.organizationId,
-            {
-              brandId: params.context.scope?.brandId,
-              runId: params.context.executionId,
-              threadId: params.threadId,
-              userId: params.context.userId,
-            },
+              ),
           );
           const choice = response.choices[0];
           const planText = sanitizeAgentOutputText(
@@ -383,7 +402,7 @@ export class AgentOrchestratorPlanModeService {
     defaultModelKey: string;
     host: AgentOrchestratorPlanModeHost;
     params: PlanModeResponseParams;
-    reservedRound: { credits: number };
+    reservedRound: AgentLlmRoundResult;
     resolvedModel: string;
   }): Promise<AgentChatResult> {
     const { params } = input;
@@ -409,10 +428,6 @@ export class AgentOrchestratorPlanModeService {
       threadId: params.threadId,
     });
 
-    const creditsRemaining =
-      await this.creditsUtilsService.getOrganizationCreditsBalance(
-        params.context.organizationId,
-      );
     const assistantMetadata = {
       ...buildAgentScopeMetadata(params.context),
       ...buildAgentRoutingMetadata({
@@ -431,19 +446,21 @@ export class AgentOrchestratorPlanModeService {
       envelope.summary ||
       'I drafted a plan and paused here for your approval. Review it, then approve or request changes.';
 
-    await this.agentMessagesService.addMessage({
-      brandId: params.context.scope?.brandId,
-      content,
-      metadata: buildPersistedAgentResponseMetadata(
-        assistantMetadata,
-        creditsRemaining,
-        params.context.executionId,
-      ),
-      organizationId: params.context.organizationId,
-      role: AgentMessageRole.ASSISTANT,
-      room: params.threadId,
-      userId: params.context.userId,
-    });
+    const creditsRemaining = await saveAgentReply(
+      this.agentMessagesService,
+      this.creditsUtilsService,
+      input.reservedRound.pendingReply,
+      {
+        activeRunId: params.context.executionId,
+        brandId: params.context.scope?.brandId,
+        content,
+        metadata: assistantMetadata,
+        organizationId: params.context.organizationId,
+        role: AgentMessageRole.ASSISTANT,
+        room: params.threadId,
+        userId: params.context.userId,
+      },
+    );
     await this.threadEventRecorder.recordAssistantFinalized({
       content,
       context: params.context,
@@ -482,7 +499,7 @@ export class AgentOrchestratorPlanModeService {
     defaultModelKey: string;
     host: AgentOrchestratorPlanModeHost;
     params: PlanModeResponseParams;
-    reservedRound: { credits: number };
+    reservedRound: AgentLlmRoundResult;
     resolvedModel: string;
   }): Promise<AgentChatResult> {
     const { params } = input;
@@ -501,10 +518,6 @@ export class AgentOrchestratorPlanModeService {
       title,
     });
 
-    const creditsRemaining =
-      await this.creditsUtilsService.getOrganizationCreditsBalance(
-        params.context.organizationId,
-      );
     const assistantMetadata = {
       ...buildAgentScopeMetadata(params.context),
       ...buildAgentRoutingMetadata({
@@ -518,19 +531,21 @@ export class AgentOrchestratorPlanModeService {
     };
     const content = input.assistantContent.trim();
 
-    await this.agentMessagesService.addMessage({
-      brandId: params.context.scope?.brandId,
-      content,
-      metadata: buildPersistedAgentResponseMetadata(
-        assistantMetadata,
-        creditsRemaining,
-        runId,
-      ),
-      organizationId: params.context.organizationId,
-      role: AgentMessageRole.ASSISTANT,
-      room: params.threadId,
-      userId: params.context.userId,
-    });
+    const creditsRemaining = await saveAgentReply(
+      this.agentMessagesService,
+      this.creditsUtilsService,
+      input.reservedRound.pendingReply,
+      {
+        activeRunId: params.context.executionId,
+        brandId: params.context.scope?.brandId,
+        content,
+        metadata: assistantMetadata,
+        organizationId: params.context.organizationId,
+        role: AgentMessageRole.ASSISTANT,
+        room: params.threadId,
+        userId: params.context.userId,
+      },
+    );
     await this.threadEventRecorder.recordAssistantFinalized({
       content,
       context: params.context,
@@ -570,7 +585,7 @@ export class AgentOrchestratorPlanModeService {
     host: AgentOrchestratorPlanModeHost;
     params: PlanModeResponseParams;
     question: PlanModeQuestion;
-    reservedRound: { credits: number };
+    reservedRound: AgentLlmRoundResult;
     resolvedModel: string;
   }): Promise<AgentChatResult> {
     const { params, question } = input;
@@ -615,10 +630,6 @@ export class AgentOrchestratorPlanModeService {
       title: question.title,
     });
 
-    const creditsRemaining =
-      await this.creditsUtilsService.getOrganizationCreditsBalance(
-        params.context.organizationId,
-      );
     const assistantMetadata = {
       ...buildAgentScopeMetadata(params.context),
       ...buildAgentRoutingMetadata({
@@ -635,19 +646,21 @@ export class AgentOrchestratorPlanModeService {
     // beside the answer.
     const content = question.prompt;
 
-    await this.agentMessagesService.addMessage({
-      brandId: params.context.scope?.brandId,
-      content,
-      metadata: buildPersistedAgentResponseMetadata(
-        assistantMetadata,
-        creditsRemaining,
-        runId,
-      ),
-      organizationId: params.context.organizationId,
-      role: AgentMessageRole.ASSISTANT,
-      room: params.threadId,
-      userId: params.context.userId,
-    });
+    const creditsRemaining = await saveAgentReply(
+      this.agentMessagesService,
+      this.creditsUtilsService,
+      input.reservedRound.pendingReply,
+      {
+        activeRunId: params.context.executionId,
+        brandId: params.context.scope?.brandId,
+        content,
+        metadata: assistantMetadata,
+        organizationId: params.context.organizationId,
+        role: AgentMessageRole.ASSISTANT,
+        room: params.threadId,
+        userId: params.context.userId,
+      },
+    );
     await this.threadEventRecorder.recordAssistantFinalized({
       content,
       context: params.context,

@@ -67,10 +67,13 @@ export default function ResultDetailsFrame({
           <DialogTitle className="min-w-0 flex-1 truncate text-left">
             {title}
           </DialogTitle>
-          {/* The panel puts its own controls here. */}
-          <ContextSidebarHeaderOutlet className="flex shrink-0 items-center gap-1 empty:hidden" />
           <DialogHeaderClose ariaLabel={translateIcon('close')} />
         </DialogHeader>
+        {/* The panel puts its own controls here, under the header. */}
+        <ContextSidebarHeaderOutlet
+          className="flex shrink-0 items-center justify-end gap-1 border-b border-border px-5 py-1.5 empty:hidden"
+          testId="agent-result-modal-toolbar"
+        />
         {/* Panels paint their pinned parts in the page color; here the page is
           the dialog. */}
         <DialogBody className="[--background:var(--popover)]">

@@ -30,6 +30,7 @@ const CATALOGS = {
   ads: createModalCatalog(() => import('./page-scopes/ads')),
   agent: createModalCatalog(() => import('./page-scopes/agent')),
   analytics: createModalCatalog(() => import('./page-scopes/analytics')),
+  apps: createModalCatalog(() => import('./page-scopes/apps')),
   'asset-modal': createModalCatalog(() => import('./page-scopes/asset-modal')),
   automation: createModalCatalog(() => import('./page-scopes/automation')),
   'brand-settings': createModalCatalog(
@@ -123,6 +124,36 @@ export function AppAssetCatalogBoundary({ children }: LayoutProps) {
  */
 export function AppPublishingCatalogBoundary({ children }: LayoutProps) {
   const Catalog = CATALOGS.publishing;
+  return (
+    <Suspense fallback={null}>
+      <Catalog>{children}</Catalog>
+    </Suspense>
+  );
+}
+
+/** The automation catalog for runs shown outside Automation, likewise. */
+export function AppAutomationCatalogBoundary({ children }: LayoutProps) {
+  const Catalog = CATALOGS.automation;
+  return (
+    <Suspense fallback={null}>
+      <Catalog>{children}</Catalog>
+    </Suspense>
+  );
+}
+
+/** The library catalog for references shown outside the Library, likewise. */
+export function AppLibraryCatalogBoundary({ children }: LayoutProps) {
+  const Catalog = CATALOGS.library;
+  return (
+    <Suspense fallback={null}>
+      <Catalog>{children}</Catalog>
+    </Suspense>
+  );
+}
+
+/** The studio catalog for storyboards shown outside Studio, likewise. */
+export function AppStudioCatalogBoundary({ children }: LayoutProps) {
+  const Catalog = CATALOGS.studio;
   return (
     <Suspense fallback={null}>
       <Catalog>{children}</Catalog>

@@ -18,30 +18,51 @@ import { Button } from './button';
  * vertically centred between the icon and the dismiss button; when the alert
  * is too narrow for both it wraps under the text.
  */
-const alertVariants = cva(
-  'group/alert relative grid w-full items-start border',
-  {
-    defaultVariants: {
+const alertVariants = cva('group/alert relative grid w-full items-start', {
+  // The frame belongs to the placement, so a drawer section never carries the
+  // standalone radius, border or padding and needs no class merge to drop them.
+  compoundVariants: [
+    {
+      className: 'rounded-lg px-4 py-3',
+      placement: 'standalone',
       size: 'default',
-      variant: 'default',
     },
-    variants: {
-      size: {
-        default: 'gap-3 rounded-lg px-4 py-3 text-sm',
-        sm: 'gap-2 rounded-md px-2.5 py-1.5 text-xs',
-      },
-      variant: {
-        default: 'bg-muted border-border text-foreground',
-        destructive: 'bg-destructive/10 border-destructive/20 text-destructive',
-        info: 'border-info/20 bg-info/10 text-info',
-        /** A quiet aside: static muted copy on a faint wash, no icon, announced as a note. */
-        note: 'border-transparent bg-muted/50 text-muted-foreground',
-        success: 'border-success/20 bg-success/10 text-success',
-        warning: 'bg-warning/10 border-warning/20 text-warning',
-      },
+    {
+      className: 'rounded-md px-2.5 py-1.5',
+      placement: 'standalone',
+      size: 'sm',
+    },
+  ],
+  defaultVariants: {
+    placement: 'standalone',
+    size: 'default',
+    variant: 'default',
+  },
+  variants: {
+    /**
+     * `drawer` makes the alert a section of a surface that already draws the
+     * frame, such as the drawer docked on the prompt: tinted, square, with no
+     * border of its own.
+     */
+    placement: {
+      drawer: 'px-3 py-2',
+      standalone: 'border',
+    },
+    size: {
+      default: 'gap-3 text-sm',
+      sm: 'gap-2 text-xs',
+    },
+    variant: {
+      default: 'bg-muted border-border text-foreground',
+      destructive: 'bg-destructive/10 border-destructive/20 text-destructive',
+      info: 'border-info/20 bg-info/10 text-info',
+      /** A quiet aside: static muted copy on a faint wash, no icon, announced as a note. */
+      note: 'border-transparent bg-muted/50 text-muted-foreground',
+      success: 'border-success/20 bg-success/10 text-success',
+      warning: 'bg-warning/10 border-warning/20 text-warning',
     },
   },
-);
+});
 
 type AlertVariant = NonNullable<VariantProps<typeof alertVariants>['variant']>;
 
@@ -121,6 +142,7 @@ function Alert({
   closeLabel,
   icon,
   onClose,
+  placement = 'standalone',
   size = 'default',
   variant = 'default',
   role,
@@ -148,7 +170,7 @@ function Alert({
       data-size={size}
       role={resolvedRole}
       className={cn(
-        alertVariants({ size, variant: resolvedVariant }),
+        alertVariants({ placement, size, variant: resolvedVariant }),
         // Icon, content and dismiss share one centre line beside the actions.
         hasActions && 'items-center',
         hasIcon

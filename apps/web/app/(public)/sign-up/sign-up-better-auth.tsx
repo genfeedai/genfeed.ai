@@ -11,7 +11,7 @@ import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
-import { KeyRound, Sparkles } from 'lucide-react';
+import { KeyRound, Mail } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -460,7 +460,7 @@ export default function SignUpBetterAuth({
               withWrapper={false}
             >
               <Link href={magicLinkHref}>
-                <Sparkles className="size-4" aria-hidden="true" />
+                <Mail className="size-4" aria-hidden="true" />
                 <span>{translate('loginForm.magicLink')}</span>
               </Link>
             </Button>

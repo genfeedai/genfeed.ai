@@ -8,6 +8,7 @@ import {
 import {
   APP_ROUTES,
   createPlatformHomeRoute,
+  withModalParam,
 } from '@genfeedai/contracts/constants';
 import type {
   ContextCoverageFamily,
@@ -18,6 +19,7 @@ import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.h
 import { useViewerTimeZone } from '@genfeedai/hooks/ui/use-viewer-time-zone/use-viewer-time-zone';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Skeleton } from '@ui/primitives/skeleton';
@@ -51,6 +53,7 @@ export function AgentContextCoveragePanel({
   const translate = useTranslations('agent.contextCoverage');
   const timeZone = useViewerTimeZone();
   const { href } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const { coverage, reload, status } = useContextCoverage({
     apiService,
     brandId,
@@ -70,7 +73,13 @@ export function AgentContextCoveragePanel({
   ): { href: string; label: string } | null => {
     if (recovery.kind === 'open_knowledge' && recovery.sourceId) {
       return {
-        href: `${href(APP_ROUTES.SETTINGS.KNOWLEDGE)}?sourceId=${encodeURIComponent(recovery.sourceId)}`,
+        href: settingsHref(
+          withModalParam(
+            APP_ROUTES.SETTINGS.KNOWLEDGE,
+            'sourceId',
+            recovery.sourceId,
+          ),
+        ),
         label: translate('openSource', { title: recovery.label }),
       };
     }

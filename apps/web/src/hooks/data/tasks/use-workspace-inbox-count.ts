@@ -5,6 +5,7 @@ import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { TasksService } from '@services/management/tasks.service';
 import { useQuery } from '@tanstack/react-query';
+import { useCanReadBrandData } from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 import { persistQueryMeta } from '@/lib/query-cache/persisted-query-cache';
 
 /**
@@ -15,11 +16,12 @@ import { persistQueryMeta } from '@/lib/query-cache/persisted-query-cache';
 export function useWorkspaceInboxCount(): number {
   const { getToken, orgId, userId } = useAuthIdentity();
   const { organizationId: workspaceOrganizationId } = useBrand();
+  const canReadBrandData = useCanReadBrandData();
   const scopeId = orgId || workspaceOrganizationId;
   const state = useQuery({
     // The key carries the scope, so a read made before it is known would be
     // made again under the real key a moment later.
-    enabled: Boolean(userId) && Boolean(scopeId),
+    enabled: canReadBrandData && Boolean(userId) && Boolean(scopeId),
     queryFn: async ({ signal }) => {
       const token = await resolveAuthToken(getToken);
       if (!token) throw new Error('Authentication required');

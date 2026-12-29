@@ -1,8 +1,14 @@
 'use client';
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
-import { ButtonSize, ButtonVariant, VoiceProvider } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardEmptySize,
+  VoiceProvider,
+} from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import {
   buildDefaultVoiceRefFromVoice,
   type DefaultVoiceRef,
@@ -16,6 +22,7 @@ import {
 import { getVoiceName } from '@helpers/voice/voice-name.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { useSyncedState } from '@hooks/utils/use-synced-state/use-synced-state';
 import { EnvironmentService } from '@services/core/environment.service';
@@ -40,18 +47,51 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
+import NoAssignedBrandState from '@/components/states/NoAssignedBrandState';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
+import { useCanManageOrganization } from '@/features/settings/access/use-can-manage-organization';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 import { useAvatarImages } from '@/hooks/data/ingredients/use-avatar-images/use-avatar-images';
 import { useHeyGenCatalog } from '@/hooks/data/integrations/use-heygen-catalog';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
+import { useHasNoAssignedBrand } from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 
+/**
+ * Avatars and voices belong to brands, so a member without one gets the notice
+ * and no list is requested.
+ */
 export default function OrganizationIdentityDefaultsCard() {
+  const translate = useTranslations('pages.identityDefaults');
+  const translateSettings = useTranslations('common.settings');
+  const hasNoAssignedBrand = useHasNoAssignedBrand();
+  const canManage = useCanManageOrganization();
+
+  return (
+    <SettingsSection
+      data-testid="org-identity-defaults-card"
+      description={canManage ? undefined : translateSettings('adminOnly')}
+      title={translate('organizationLabel')}
+    >
+      {hasNoAssignedBrand ? (
+        <NoAssignedBrandState size={CardEmptySize.SM} />
+      ) : (
+        <OrganizationIdentityDefaultsForm canManage={canManage} />
+      )}
+    </SettingsSection>
+  );
+}
+
+function OrganizationIdentityDefaultsForm({
+  canManage,
+}: {
+  canManage: boolean;
+}) {
   const translate = useTranslations('pages.identityDefaults');
   const translateAsset = useTranslations('ui.assetLabel');
   const { push } = useRouter();
-  const { brandSlug, href, orgHref } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const { brandSlug, href } = useOrgUrl();
+  const settingsHref = useSettingsHref();
+  const settingsModalHref = useSettingsModalHref();
   const notifications = NotificationsService.getInstance();
   const { organizationId } = useBrand();
   const { refresh, settings } = useOrganization();
@@ -97,10 +137,10 @@ export default function OrganizationIdentityDefaultsCard() {
   const [isSaving, setIsSaving] = useState(false);
   const avatarLibraryHref = brandSlug
     ? href(APP_ROUTES.LIBRARY.AVATARS)
-    : orgHref(APP_ROUTES.SETTINGS.BRANDS);
+    : settingsHref(APP_ROUTES.SETTINGS.BRANDS);
   const voiceLibraryHref = brandSlug
     ? href(APP_ROUTES.LIBRARY.VOICES)
-    : orgHref(APP_ROUTES.SETTINGS.BRANDS);
+    : settingsHref(APP_ROUTES.SETTINGS.BRANDS);
 
   useResetOnChange(
     [settings?.defaultAvatarIngredientId, settings?.defaultAvatarRef],
@@ -228,155 +268,158 @@ export default function OrganizationIdentityDefaultsCard() {
   ]);
 
   return (
-    <SettingsSection
-      data-testid="org-identity-defaults-card"
-      title={translate('organizationLabel')}
-    >
-      <div className="flex flex-col gap-3">
-        <SettingsRow
-          htmlFor="org-default-avatar"
-          label={translate('avatarLabel')}
+    <div className="flex flex-col gap-3">
+      <SettingsRow
+        htmlFor="org-default-avatar"
+        label={translate('avatarLabel')}
+      >
+        <Select
+          disabled={!canManage || isLoadingAvatars}
+          onValueChange={(value) =>
+            setSelectedAvatarId(value === 'none' ? '' : value)
+          }
+          value={selectedAvatarId || 'none'}
         >
-          <Select
-            disabled={isLoadingAvatars}
-            onValueChange={(value) =>
-              setSelectedAvatarId(value === 'none' ? '' : value)
-            }
-            value={selectedAvatarId || 'none'}
+          <SelectTrigger
+            id="org-default-avatar"
+            className="w-full"
+            data-testid="org-default-avatar-trigger"
           >
-            <SelectTrigger
-              id="org-default-avatar"
-              className="w-full"
-              data-testid="org-default-avatar-trigger"
-            >
-              <SelectValue
-                placeholder={
-                  isLoadingAvatars
-                    ? 'Loading avatars...'
-                    : 'Select an avatar ingredient'
-                }
-              />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">{translate('none')}</SelectItem>
-              {heygen.avatars.map((avatar) => (
-                <SelectItem
-                  key={heyGenAvatarValue(avatar.avatarRef)}
-                  value={heyGenAvatarValue(avatar.avatarRef)}
-                  disabled={!avatar.avatarRef.readiness.usable}
-                >
-                  <MetaLine
-                    isInline
-                    items={[
-                      avatar.name,
-                      avatar.avatarRef.ownership === 'public'
-                        ? translate('publicPreset')
-                        : translate('personalConnection'),
-                      avatar.avatarRef.readiness.reason
-                        ? avatar.avatarRef.readiness.reason
-                        : null,
-                    ]}
-                  />
-                </SelectItem>
-              ))}
-              {avatars.map((avatar) => (
-                <SelectItem key={avatar.id} value={avatar.id}>
-                  {getIngredientDisplayLabel(avatar) ||
-                    translateAsset('untitled')}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </SettingsRow>
-        <div className="flex flex-col gap-2">
-          {selectedAvatar ? (
-            <SelectedAvatarPreview
-              description={translate('avatarDescription')}
-              imageAlt={
-                getIngredientDisplayLabel(selectedAvatar) || 'Selected avatar'
-              }
-              imageUrl={
-                selectedAvatar.ingredientUrl ||
-                `${EnvironmentService.assetsEndpoint}/placeholders/portrait.jpg`
-              }
-              title={
-                getIngredientDisplayLabel(selectedAvatar) || 'Selected avatar'
+            <SelectValue
+              placeholder={
+                isLoadingAvatars
+                  ? 'Loading avatars...'
+                  : 'Select an avatar ingredient'
               }
             />
-          ) : null}
-          {!isLoadingAvatars && avatars.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              {translate('noAvatars')}
-            </p>
-          ) : null}
-        </div>
-
-        <SettingsRow
-          htmlFor="org-default-voice-ref"
-          label={translate('voiceLabel')}
-        >
-          <Select
-            disabled={isLoadingCatalog}
-            onValueChange={(value) =>
-              setSelectedVoiceId(value === 'none' ? '' : value)
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">{translate('none')}</SelectItem>
+            {heygen.avatars.map((avatar) => (
+              <SelectItem
+                key={heyGenAvatarValue(avatar.avatarRef)}
+                value={heyGenAvatarValue(avatar.avatarRef)}
+                disabled={!avatar.avatarRef.readiness.usable}
+              >
+                <MetaLine
+                  isInline
+                  items={[
+                    avatar.name,
+                    avatar.avatarRef.ownership === 'public'
+                      ? translate('publicPreset')
+                      : translate('personalConnection'),
+                    avatar.avatarRef.readiness.reason
+                      ? avatar.avatarRef.readiness.reason
+                      : null,
+                  ]}
+                />
+              </SelectItem>
+            ))}
+            {avatars.map((avatar) => (
+              <SelectItem key={avatar.id} value={avatar.id}>
+                {getIngredientDisplayLabel(avatar) ||
+                  translateAsset('untitled')}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </SettingsRow>
+      <div className="flex flex-col gap-2">
+        {selectedAvatar ? (
+          <SelectedAvatarPreview
+            description={translate('avatarDescription')}
+            imageAlt={
+              getIngredientDisplayLabel(selectedAvatar) || 'Selected avatar'
             }
-            value={selectedVoiceId || 'none'}
-          >
-            <SelectTrigger
-              id="org-default-voice-ref"
-              className="w-full"
-              data-testid="org-default-voice-trigger"
-            >
-              <SelectValue
-                placeholder={
-                  isLoadingCatalog
-                    ? 'Loading voices...'
-                    : 'Select a provider voice'
-                }
-              />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">{translate('none')}</SelectItem>
-              {catalogOptions.map((voice) => (
-                <SelectItem key={voice.value} value={voice.value}>
-                  {voice.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </SettingsRow>
+            imageUrl={
+              selectedAvatar.ingredientUrl ||
+              `${EnvironmentService.assetsEndpoint}/placeholders/portrait.jpg`
+            }
+            title={
+              getIngredientDisplayLabel(selectedAvatar) || 'Selected avatar'
+            }
+          />
+        ) : null}
+        {!isLoadingAvatars && avatars.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            {translate('noAvatars')}
+          </p>
+        ) : null}
+      </div>
 
-        {heygen.error ? (
-          <InlineMessage size="xs" tone="muted">
-            {heygen.error}
-          </InlineMessage>
-        ) : null}
-        {heygen.isReconnectRequired ? (
-          <Button
-            asChild
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
-            className="w-fit"
+      <SettingsRow
+        htmlFor="org-default-voice-ref"
+        label={translate('voiceLabel')}
+      >
+        <Select
+          disabled={!canManage || isLoadingCatalog}
+          onValueChange={(value) =>
+            setSelectedVoiceId(value === 'none' ? '' : value)
+          }
+          value={selectedVoiceId || 'none'}
+        >
+          <SelectTrigger
+            id="org-default-voice-ref"
+            className="w-full"
+            data-testid="org-default-voice-trigger"
           >
-            <Link href={connectorsHref('providers')}>
-              {translate('reconnectHeygen')}
-            </Link>
-          </Button>
-        ) : null}
-        {orgDefaultVoiceRef?.provider === VoiceProvider.HEYGEN &&
-        !orgDefaultVoiceRef.connection ? (
-          <InlineMessage size="xs" tone="muted">
-            {translate('reselectVoice')}
-          </InlineMessage>
-        ) : null}
-        <p className="text-xs text-muted-foreground">
-          {translate('summary', {
-            avatar: currentAvatarSummary,
-            voice: currentVoiceSummary,
-          })}
-        </p>
+            <SelectValue
+              placeholder={
+                isLoadingCatalog
+                  ? 'Loading voices...'
+                  : 'Select a provider voice'
+              }
+            />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">{translate('none')}</SelectItem>
+            {catalogOptions.map((voice) => (
+              <SelectItem key={voice.value} value={voice.value}>
+                {voice.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </SettingsRow>
 
-        <div className="flex flex-wrap gap-2">
+      {heygen.error ? (
+        <InlineMessage size="xs" tone="muted">
+          {heygen.error}
+        </InlineMessage>
+      ) : null}
+      {heygen.isReconnectRequired ? (
+        <Button
+          asChild
+          size={ButtonSize.SM}
+          variant={ButtonVariant.SECONDARY}
+          className="w-fit"
+        >
+          <Link href={settingsModalHref('organization/integrations')}>
+            {translate('reconnectHeygen')}
+          </Link>
+        </Button>
+      ) : null}
+      {orgDefaultVoiceRef?.provider === VoiceProvider.HEYGEN &&
+      !orgDefaultVoiceRef.connection ? (
+        <InlineMessage size="xs" tone="muted">
+          {translate('reselectVoice')}
+        </InlineMessage>
+      ) : null}
+      <p className="text-xs text-muted-foreground">
+        {translate('summary', {
+          avatar: currentAvatarSummary,
+          voice: currentVoiceSummary,
+        })}
+      </p>
+
+      <div className="flex flex-wrap gap-2">
+        <UnsavedChanges
+          isDirty={
+            selectedAvatarId !== defaultAvatarValue ||
+            selectedVoiceId !== defaultVoiceValue
+          }
+        />
+        {canManage ? (
           <Button
             type="button"
             data-testid="save-org-identity"
@@ -393,29 +436,29 @@ export default function OrganizationIdentityDefaultsCard() {
           >
             {isSaving ? 'Saving...' : 'Save Organization Identity'}
           </Button>
-          <Button
-            data-testid="browse-avatar-library"
-            onClick={() => push(avatarLibraryHref)}
-            type="button"
-            variant={ButtonVariant.SECONDARY}
-            withWrapper={false}
-          >
-            {brandSlug
-              ? 'Browse Avatar Library'
-              : 'Select a Brand to Browse Avatars'}
-          </Button>
-          <Button
-            onClick={() => push(voiceLibraryHref)}
-            type="button"
-            variant={ButtonVariant.SECONDARY}
-            withWrapper={false}
-          >
-            {brandSlug
-              ? 'Browse Voice Library'
-              : 'Select a Brand to Browse Voices'}
-          </Button>
-        </div>
+        ) : null}
+        <Button
+          data-testid="browse-avatar-library"
+          onClick={() => push(avatarLibraryHref)}
+          type="button"
+          variant={ButtonVariant.SECONDARY}
+          withWrapper={false}
+        >
+          {brandSlug
+            ? 'Browse Avatar Library'
+            : 'Select a Brand to Browse Avatars'}
+        </Button>
+        <Button
+          onClick={() => push(voiceLibraryHref)}
+          type="button"
+          variant={ButtonVariant.SECONDARY}
+          withWrapper={false}
+        >
+          {brandSlug
+            ? 'Browse Voice Library'
+            : 'Select a Brand to Browse Voices'}
+        </Button>
       </div>
-    </SettingsSection>
+    </div>
   );
 }

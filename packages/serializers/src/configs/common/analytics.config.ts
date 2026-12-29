@@ -4,13 +4,12 @@ import {
   accountAnalyticsTopAttributes,
   analyticsAttributes,
   analyticsBrandLeaderboardAttributes,
-  analyticsBrandStatsAttributes,
   analyticsEngagementAttributes,
   analyticsGrowthAttributes,
   analyticsHooksAttributes,
   analyticsOrgLeaderboardAttributes,
-  analyticsOrgStatsAttributes,
   analyticsOverviewAttributes,
+  analyticsPaginatedStatsAttributes,
   analyticsPlatformAttributes,
   analyticsTimeSeriesWithPlatformsAttributes,
   analyticsTopContentAttributes,
@@ -72,12 +71,12 @@ export const analyticsBrandLeaderboardSerializerConfig = simpleConfig(
 
 export const analyticsOrgStatsSerializerConfig = simpleConfig(
   'analytics-org-stats',
-  analyticsOrgStatsAttributes,
+  analyticsPaginatedStatsAttributes,
 );
 
 export const analyticsBrandStatsSerializerConfig = simpleConfig(
   'analytics-brand-stats',
-  analyticsBrandStatsAttributes,
+  analyticsPaginatedStatsAttributes,
 );
 
 export const analyticsOverviewSerializerConfig = simpleConfig(

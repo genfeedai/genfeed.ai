@@ -1,17 +1,28 @@
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { SOCIAL_INBOX_OUTBOUND_ACTION_IDS } from '@api/collections/social-inbox/services/social-inbox-outbound-workflow-definition';
 import {
   SOCIAL_REPLY_CAMPAIGN_DISPATCH_STALE_MS,
   SOCIAL_REPLY_CAMPAIGN_MAX_ATTEMPTS,
   SocialReplyCampaignDispatchService,
 } from '@api/collections/social-inbox/services/social-reply-campaign-dispatch.service';
-import { buildSocialReplyCampaignWorkflowDefinition } from '@api/collections/social-inbox/services/social-reply-campaign-workflow-definition';
+import {
+  buildSocialReplyCampaignWorkflowDefinition,
+  SOCIAL_REPLY_CAMPAIGN_ACTION_IDS,
+} from '@api/collections/social-inbox/services/social-reply-campaign-workflow-definition';
+import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
 import { createSystemWorkflowRunnerMock } from '@api/shared/testing/system-workflow-runner-mock';
 import {
   SocialMessageType,
   SocialReplyCampaignRecipientStatus,
   SocialReplyCampaignStatus,
 } from '@genfeedai/contracts';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+
+const runtime = vi.hoisted(() => ({ cloud: false }));
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => runtime.cloud,
+}));
 
 type StoreCampaign = Record<string, unknown> & {
   dispatchCursor: number;
@@ -117,7 +128,7 @@ function createCampaign(overrides: Partial<StoreCampaign> = {}): StoreCampaign {
     messageType: SocialMessageType.REPLY,
     minDelaySeconds: 60,
     organizationId: 'org-1',
-    platform: 'youtube',
+    platform: 'twitter',
     sentCount: 0,
     skippedCount: 0,
     status: SocialReplyCampaignStatus.RUNNING,
@@ -157,12 +168,13 @@ function createContext(options: {
   ];
   const conversations = [
     {
+      brandId: 'brand-1',
       id: 'conversation-1',
       isDeleted: false,
       organizationId: 'org-1',
       participantHandle: '@taylor',
       participantName: 'Taylor',
-      platform: 'youtube',
+      platform: 'twitter',
     },
   ];
 
@@ -283,17 +295,21 @@ function createContext(options: {
   const workflowQueue = {
     queueSystemWorkflow: vi.fn().mockResolvedValue('job-1'),
   };
+  const reservedStates: Record<string, unknown>[] = [];
   const actionExecutors = new Map<
     string,
     (request: Record<string, unknown>) => Promise<unknown>
   >();
   actionExecutors.set(
     SOCIAL_INBOX_OUTBOUND_ACTION_IDS.RESERVE,
-    async (request) =>
-      (request.input as Record<string, unknown>).state as Record<
+    async (request) => {
+      const state = (request.input as Record<string, unknown>).state as Record<
         string,
         unknown
-      >,
+      >;
+      reservedStates.push(state);
+      return state;
+    },
   );
   actionExecutors.set(
     SOCIAL_INBOX_OUTBOUND_ACTION_IDS.PROVIDER,
@@ -366,6 +382,7 @@ function createContext(options: {
     provenanceService,
     workflowQueue,
     recipients,
+    reservedStates,
     service,
   };
 }
@@ -471,6 +488,45 @@ describe('SocialReplyCampaignDispatchService', () => {
       expect(context.actionService.sendDm).toHaveBeenCalledTimes(1);
       expect(context.actionService.postReply).not.toHaveBeenCalled();
     });
+
+    it.each([
+      [SocialMessageType.REPLY, 'post_reply'],
+      [SocialMessageType.DM, 'send_dm'],
+    ])(
+      'hands the send step a %s its contract accepts',
+      async (messageType, action) => {
+        const context = createContext({ campaign: { messageType } });
+
+        await context.service.dispatchTick(TICK);
+
+        const [state] = context.reservedStates;
+        expect(state).toMatchObject({
+          action,
+          campaignRecipientId: 'recipient-1',
+        });
+        // The send step messages `recipientId`, so a campaign row id there would
+        // reach the wrong person.
+        expect(state).not.toHaveProperty('recipientId');
+        const input = { request: TICK, state };
+        actionContractFor(
+          SOCIAL_REPLY_CAMPAIGN_ACTION_IDS.PREPARE,
+        ).validateOutput(state);
+        actionContractFor(
+          SOCIAL_INBOX_OUTBOUND_ACTION_IDS.RESERVE,
+        ).validateInput(input);
+        actionContractFor(
+          SOCIAL_REPLY_CAMPAIGN_ACTION_IDS.FINALIZE,
+        ).validateInput({
+          request: TICK,
+          state: {
+            ...state,
+            error: 'X did not confirm the reply',
+            errorKind: 'bad-gateway',
+            externalParentMessageId: 'tweet-1',
+          },
+        });
+      },
+    );
 
     it('records the dispatch as a multi-action system workflow run', async () => {
       const context = createContext({});
@@ -673,6 +729,46 @@ describe('SocialReplyCampaignDispatchService', () => {
       expect(context.campaigns[0]).toMatchObject({
         failedCount: 1,
         lastError: 'provider unavailable',
+      });
+    });
+
+    it('sends nothing once the campaign owner may no longer publish to the brand', async () => {
+      runtime.cloud = true;
+      const assertDistribution = vi
+        .spyOn(BrandAccessService.prototype, 'assertDistribution')
+        .mockRejectedValue(new ForbiddenException('Brand access denied'));
+      try {
+        const context = createContext({});
+
+        const result = await context.service.dispatchTick(TICK);
+
+        expect(result.outcome).toBe('recipient-skipped');
+        expect(assertDistribution).toHaveBeenCalledWith(
+          { organizationId: 'org-1', userId: 'user-1' },
+          'brand-1',
+        );
+        expect(context.actionService.postReply).not.toHaveBeenCalled();
+        expect(context.recipients[0]).toMatchObject({
+          failureReason: 'Brand access denied',
+          status: SocialReplyCampaignRecipientStatus.SKIPPED,
+        });
+      } finally {
+        runtime.cloud = false;
+        assertDistribution.mockRestore();
+      }
+    });
+
+    it('never sends a YouTube reply that no member approved', async () => {
+      const context = createContext({ campaign: { platform: 'youtube' } });
+      context.conversations[0].platform = 'youtube';
+
+      const result = await context.service.dispatchTick(TICK);
+
+      expect(result.outcome).toBe('recipient-skipped');
+      expect(context.actionService.postReply).not.toHaveBeenCalled();
+      expect(context.recipients[0]).toMatchObject({
+        failureReason: expect.stringContaining('A member must approve'),
+        status: SocialReplyCampaignRecipientStatus.SKIPPED,
       });
     });
 

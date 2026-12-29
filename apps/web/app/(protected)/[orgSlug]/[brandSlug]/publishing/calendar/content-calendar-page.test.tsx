@@ -11,6 +11,7 @@ import {
   ArticleStatus,
   CalendarSlotState,
   CredentialPlatform,
+  ModalEnum,
   PostCategory,
   ReleaseStatus,
   ReleaseTargetSource,
@@ -160,6 +161,14 @@ const calendarRenderProps: Array<{
 
 // The calendar page resolves the repurpose modal from the global-modals
 // provider, which this suite renders outside of.
+const isDesktopNavigationMock = vi.fn(() => true);
+vi.mock(
+  '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation',
+  () => ({
+    useIsDesktopNavigation: () => isDesktopNavigationMock(),
+  }),
+);
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return {
@@ -770,7 +779,7 @@ describe('ContentCalendarPage', () => {
 
     expect(screen.getByTestId('drawer-release')).toHaveTextContent('release-1');
     expect(screen.getByTestId('reconnect-href')).toHaveTextContent(
-      '/acme-org/acme-creator/publishing/posts?connectors=socials',
+      '/acme-org/acme-creator/publishing/posts?settings=brand%2Faccounts',
     );
     // A one-off post has no series, so the drawer gets no series controls.
     expect(
@@ -836,12 +845,42 @@ describe('ContentCalendarPage', () => {
     await user.click(
       await screen.findByRole('menuitem', { name: 'New article' }),
     );
-    expect(articleModal.open).toHaveBeenCalledWith('modal-article');
+    expect(articleModal.open).toHaveBeenCalledWith(ModalEnum.ARTICLE);
     expect(articleModal.mount).toHaveBeenCalled();
     articleModal.onCreated?.('article-created');
     expect(pushMock).toHaveBeenCalledWith(
       '/acme-org/acme-creator/publishing/posts/article-created',
     );
+  });
+
+  it('moves New cadence into the "..." menu on a phone', async () => {
+    isDesktopNavigationMock.mockReturnValue(false);
+    const user = userEvent.setup();
+    await renderLoaded();
+
+    expect(
+      screen.queryByRole('button', { name: 'New cadence' }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'New cadence' }),
+    );
+    expect(
+      within(await screen.findByRole('dialog')).getByRole('heading', {
+        name: 'New cadence',
+      }),
+    ).toBeInTheDocument();
+    isDesktopNavigationMock.mockReturnValue(true);
+  });
+
+  it('keeps New cadence as a button in a campaign on a phone', async () => {
+    isDesktopNavigationMock.mockReturnValue(false);
+    renderCalendarPage(false, undefined, undefined, 'campaign-1');
+
+    expect(
+      await screen.findByRole('button', { name: 'New cadence' }),
+    ).toBeInTheDocument();
+    isDesktopNavigationMock.mockReturnValue(true);
   });
 
   it('leaves the "..." menu to the campaign shell inside a campaign', async () => {
@@ -863,7 +902,7 @@ describe('ContentCalendarPage', () => {
     await user.click(
       await screen.findByRole('menuitem', { name: 'New article' }),
     );
-    expect(articleModal.open).toHaveBeenCalledWith('modal-article');
+    expect(articleModal.open).toHaveBeenCalledWith(ModalEnum.ARTICLE);
   });
 
   it('mounts the calendar controls in the sub bar, not above the grid', async () => {

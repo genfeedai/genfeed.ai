@@ -18,6 +18,7 @@ import {
   within,
 } from '@testing-library/react';
 import TrainingsList from '@/features/trainings/list/trainings-list';
+import { FeatureFlagProvider } from '@/hooks/feature-flags/provider';
 import '@testing-library/jest-dom/vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -126,20 +127,27 @@ function buildTraining(overrides: Partial<ITraining> = {}): ITraining {
   } as unknown as ITraining;
 }
 
-function renderTrainingsList(scope: PageScope = PageScope.ORGANIZATION) {
+function renderTrainingsList(
+  scope: PageScope = PageScope.ORGANIZATION,
+  platformFlags?: Record<string, boolean>,
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <ContextSidebarProvider>
-        <TrainingsList scope={scope} />
-        <ContextSidebarOutlet testId="rail" />
-      </ContextSidebarProvider>
+      <FeatureFlagProvider defaults={platformFlags}>
+        <ContextSidebarProvider>
+          <TrainingsList scope={scope} />
+          <ContextSidebarOutlet testId="rail" />
+        </ContextSidebarProvider>
+      </FeatureFlagProvider>
     </QueryClientProvider>,
   );
 }
+
+const PAUSED_TRAINING_FLAGS = { model_training: false };
 
 describe('TrainingsList', () => {
   it('uses the canonical admin images route for training details', () => {
@@ -346,6 +354,40 @@ describe('TrainingsList', () => {
       ).toBeInTheDocument();
     });
     expect(screen.queryByText('Brand Style v1')).not.toBeInTheDocument();
+  });
+
+  it('says new trainings are paused and keeps the existing ones listed (#14049)', async () => {
+    renderTrainingsList(PageScope.ORGANIZATION, PAUSED_TRAINING_FLAGS);
+
+    await waitFor(() => {
+      expect(screen.getByText('Brand Style v1')).toBeInTheDocument();
+    });
+    expect(screen.getByText('New trainings are paused')).toBeInTheDocument();
+  });
+
+  it('offers no way to start a training while trainings are paused', async () => {
+    mockFindAllPage.mockResolvedValue(paginatedResponse([]));
+
+    renderTrainingsList(PageScope.ORGANIZATION, PAUSED_TRAINING_FLAGS);
+
+    await waitFor(() => {
+      expect(screen.getByText('No trainings yet')).toBeInTheDocument();
+    });
+    expect(
+      screen.queryByRole('button', { name: 'Create training' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers no upgrade for trainings while they are paused', async () => {
+    brandState.settings = { subscriptionTier: SubscriptionTier.FREE };
+
+    renderTrainingsList(PageScope.ORGANIZATION, PAUSED_TRAINING_FLAGS);
+
+    await waitFor(() => {
+      expect(screen.getByText('New trainings are paused')).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Unlock trainings/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Get Scale/i)).not.toBeInTheDocument();
   });
 
   it('renders the admin org/brand filter in the superadmin scope', async () => {

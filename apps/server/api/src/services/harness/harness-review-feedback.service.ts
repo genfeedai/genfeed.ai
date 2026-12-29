@@ -3,7 +3,10 @@ import {
   HarnessProfilesService,
 } from '@api/collections/harness-profiles/services/harness-profiles.service';
 import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
-import { ReviewDecision } from '@genfeedai/contracts';
+import {
+  ReviewDecision,
+  type ReviewRejectionReason,
+} from '@genfeedai/contracts';
 import type {
   IHarnessAvoidFeedbackEntry,
   IHarnessGoodFeedbackEntry,
@@ -47,6 +50,8 @@ export type RecordReviewDecisionParams = {
   content: string;
   /** Reviewer-supplied rejection feedback, when present. */
   reason?: string;
+  /** The reason picked when a draft was refused, when there was one. */
+  rejectionReason?: ReviewRejectionReason;
   /** Reviewer who made the decision; stamps a profile created for the feedback. */
   userId?: string;
   /** Domain of the thing that was reviewed, e.g. `turbo_run_item`. */
@@ -60,11 +65,12 @@ export type RecordReviewDecisionParams = {
  * harness profile so future generations avoid repeating rejected patterns.
  *
  * `rejected` / `request_changes` are recorded in the active harness profile's
- * `avoidFeedback` audit trail (excerpt, reason, source stamp, timestamp). That
- * trail feeds the learning signals and evals but is never read when generating,
- * so a rejection does not change future drafts on its own: the review panel
- * suggests a short brand rule and the reviewer saves it, or not. A brand with
- * no active harness profile gets one so the record is not dropped.
+ * `avoidFeedback` trail (excerpt, reason, source stamp, timestamp). Generation
+ * never reads the refused text as an example. It reads what
+ * `resolveRefusalLessons` derives from the picked reasons, within limits that
+ * keep one refusal from taking over the voice. A lasting rule is still the
+ * reviewer's call: the review panel suggests one and they save it, or not. A
+ * brand with no active harness profile gets one so the record is not dropped.
  *
  * `approved` appends the approved draft to `examples.good`, newest first,
  * tracked via a parallel `goodFeedback` trail and capped at
@@ -215,6 +221,9 @@ export class HarnessReviewFeedbackService {
       reason:
         truncateExcerpt(params.reason?.trim() ?? '', AVOID_REASON_MAX_LENGTH) ||
         undefined,
+      ...(params.rejectionReason
+        ? { rejectionReason: params.rejectionReason }
+        : {}),
       source,
     };
 
@@ -223,8 +232,8 @@ export class HarnessReviewFeedbackService {
       AVOID_FEEDBACK_CAP,
     );
 
-    // Only the audit trail is written. What generation reads (`examples.avoid`,
-    // `guardrails`) changes when the reviewer accepts a suggested brand rule.
+    // Only the trail is written. The brand's own rules (`examples.avoid`,
+    // `guardrails`) change when the reviewer accepts a suggested brand rule.
     await harnessProfilesService.update(
       profile.id,
       { avoidFeedback: cappedFeedback },

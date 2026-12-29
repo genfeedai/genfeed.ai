@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
@@ -6,6 +7,7 @@ import type { CreatePostDto } from '@api/collections/posts/dto/create-post.dto';
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import { assertPostBrandAccess } from '@api/collections/posts/services/post-draft-scope.util';
 import type { PostsService } from '@api/collections/posts/services/posts.service';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { QuotaService } from '@api/services/quota/quota.service';
@@ -26,10 +28,11 @@ import {
   resolveChannelTargetSettings,
 } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
 import { resolveDefaultTargetExecutionState } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { stripHtmlTags } from '@genfeedai/contracts/constants';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { runAcrossBrands } from '@libs/prisma/brand-limit.context';
 import { HttpException, HttpStatus } from '@nestjs/common';
 
-const HTML_TAGS_PATTERN = /<[^>]+>/g;
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 
 /** Drafts an agent may save before a person claims its workspace (#6760). */
@@ -55,8 +58,7 @@ function extractLabelFromText(text: string, maxLength: number = 50): string {
     return '';
   }
 
-  const trimmed = text
-    .replace(HTML_TAGS_PATTERN, ' ')
+  const trimmed = stripHtmlTags(text, ' ')
     .replace(WHITESPACE_RUNS_PATTERN, ' ')
     .trim();
   if (!trimmed) {
@@ -91,8 +93,11 @@ async function assertUnclaimedAgentDraftLimit(
   prisma: PostsService['prisma'],
   organizationId: string,
 ): Promise<void> {
-  // tenant-scope-ignore: scoped to the organization; deleted drafts count too, so removing one never frees a place
-  const draftCount = await prisma.post.count({ where: { organizationId } });
+  // A workspace-wide cap: a brand-limited key counts every brand's drafts.
+  const draftCount = await runAcrossBrands(() =>
+    // tenant-scope-ignore: scoped to the organization; deleted drafts count too, so removing one never frees a place
+    prisma.post.count({ where: { organizationId } }),
+  );
   if (draftCount >= MAX_UNCLAIMED_AGENT_DRAFTS) {
     throw new HttpException(
       {
@@ -135,7 +140,11 @@ export async function createPost({
           ? { isConnected: true }
           : {}),
         isDeleted: false,
-        ...(createPostDto.brandId ? { brandId: createPostDto.brandId } : {}),
+        // A named brand was checked against the caller's key by the auth
+        // guard; without one the key's brands bound the account.
+        ...(createPostDto.brandId
+          ? { brandId: createPostDto.brandId }
+          : brandRestrictionWhere(identity)),
         organizationId: identity.organizationId,
       })
     : null;
@@ -169,6 +178,8 @@ export async function createPost({
       HttpStatus.BAD_REQUEST,
     );
   }
+  // An outside caller neither saves nor starts anything on YouTube.
+  assertPlatformAvailable(domainPlatform);
   // A YouTube upload starts here for any non-draft post, so only a member's own
   // request in the app may skip the draft: MCP, API and agent callers save a draft.
   if (
@@ -320,9 +331,13 @@ export async function createPost({
     value: (data.id as string).toString(),
   });
 
+  // Video uploads go through the async file queue immediately so YouTube's
+  // native publishAt timer can schedule them. Image / carousel Community posts
+  // publish via YouTubePublisherService when their scheduled time arrives.
   if (
     requestedExecutionState !== TargetExecutionState.DRAFT &&
-    domainPlatform === CredentialPlatform.YOUTUBE
+    domainPlatform === CredentialPlatform.YOUTUBE &&
+    data.category !== PostCategory.IMAGE
   ) {
     dependencies.postsService.handleYoutubePost(data).catch((error) => {
       dependencies.loggerService.error(

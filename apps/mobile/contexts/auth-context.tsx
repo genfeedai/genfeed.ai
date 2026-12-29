@@ -146,7 +146,7 @@ export function MobileAuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     sessionEpochRef.current += 1;
-    if (cookieHeader && notificationsService.getExpoPushToken()) {
+    if (cookieHeader && notificationsService.getDeviceToken()) {
       try {
         const authToken = await mobileAuthService.getJwt(cookieHeader);
         if (authToken) {

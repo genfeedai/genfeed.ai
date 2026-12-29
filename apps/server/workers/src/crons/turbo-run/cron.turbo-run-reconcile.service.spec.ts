@@ -1,3 +1,4 @@
+import type { AdMultiplierSweepService } from '@api/collections/content-runs/services/ad-multiplier-sweep.service';
 import type { StoryboardJournalSweepService } from '@api/collections/content-runs/services/storyboard-journal-sweep.service';
 import type { TurboProjectReconcileService } from '@api/collections/turbo-projects/services/turbo-project-reconcile.service';
 import type { TurboRunReconcileService } from '@api/services/turbo-run/turbo-run-reconcile.service';
@@ -29,6 +30,7 @@ describe('CronTurboRunReconcileService', () => {
   let shortfallSweeps: number;
   let sweepOrder: string[];
   let isStoryboardSweepFailing: boolean;
+  let isAdVersionSweepFailing: boolean;
   let generatingProjects: number;
   let logs: Array<{ context: Record<string, unknown>; message: string }>;
   let errors: string[];
@@ -41,6 +43,7 @@ describe('CronTurboRunReconcileService', () => {
     shortfallSweeps = 0;
     sweepOrder = [];
     isStoryboardSweepFailing = false;
+    isAdVersionSweepFailing = false;
     generatingProjects = 0;
     logs = [];
     errors = [];
@@ -83,6 +86,13 @@ describe('CronTurboRunReconcileService', () => {
           return { failedCount: 0, runCount: 0 };
         },
       } as unknown as StoryboardJournalSweepService,
+      {
+        sweep: async () => {
+          sweepOrder.push('ad versions');
+          if (isAdVersionSweepFailing) throw new Error('database unavailable');
+          return 0;
+        },
+      } as unknown as AdMultiplierSweepService,
     );
   });
 
@@ -143,19 +153,23 @@ describe('CronTurboRunReconcileService', () => {
     expect(shortfallSweeps).toBe(1);
   });
 
-  it('settles storyboard journals before the sweep that expires holds', async () => {
+  it('settles paid journals before the sweep that expires holds', async () => {
     await service.reconcileSettlementShortfalls();
 
-    expect(sweepOrder).toEqual(['storyboard', 'shortfalls']);
+    expect(sweepOrder).toEqual(['storyboard', 'ad versions', 'shortfalls']);
   });
 
-  it('still runs the settlement sweep when the storyboard sweep fails', async () => {
+  it('still runs the settlement sweep when the journal sweeps fail', async () => {
     isStoryboardSweepFailing = true;
+    isAdVersionSweepFailing = true;
 
     await service.reconcileSettlementShortfalls();
 
-    expect(sweepOrder).toEqual(['storyboard', 'shortfalls']);
-    expect(errors).toEqual(['Storyboard journal sweep failed']);
+    expect(sweepOrder).toEqual(['storyboard', 'ad versions', 'shortfalls']);
+    expect(errors).toEqual([
+      'Storyboard journal sweep failed',
+      'Ad multiplier sweep failed',
+    ]);
   });
 
   it.each([

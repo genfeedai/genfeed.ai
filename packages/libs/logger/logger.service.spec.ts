@@ -51,6 +51,15 @@ describe('LoggerService', () => {
   });
 
   describe('log', () => {
+    it('keeps Desktop sync secrets out of the transport', () => {
+      service.log('check-in', {
+        body: { credential: 'opaque', installKey: 'installation' },
+      });
+      expect(JSON.stringify(mockWinston.info.mock.calls)).not.toMatch(
+        /opaque|installation/,
+      );
+    });
+
     it('should call winston.info with message and context', () => {
       const message = 'Test log message';
       const context = { service: 'test' };

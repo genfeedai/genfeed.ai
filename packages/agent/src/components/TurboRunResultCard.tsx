@@ -2,6 +2,7 @@
 
 import { useAgentApiService } from '@genfeedai/agent/components/AgentApiServiceContext';
 import { AgentCardCollapseToggle } from '@genfeedai/agent/components/AgentCardCollapseToggle';
+import { TurboRunDraftDecision } from '@genfeedai/agent/components/TurboRunDraftDecision';
 import { AGENT_CONVERSATION_SURFACE_CLASS } from '@genfeedai/agent/constants/conversation-layout.constant';
 import { useAgentUiActionRequest } from '@genfeedai/agent/hooks/use-agent-ui-action-request';
 import { useTurboRunProgress } from '@genfeedai/agent/hooks/use-turbo-run-progress';
@@ -16,11 +17,14 @@ import {
   ButtonSize,
   ButtonVariant,
   formatPlatformLabel,
+  normalizeReviewDecision,
+  ReviewDecision,
   TurboRunItemStatus,
 } from '@genfeedai/contracts';
 import { createPublishingApprovalsRoute } from '@genfeedai/contracts/constants';
 import type {
   AgentUiActionItem,
+  ITurboRunItem,
   ITurboRunSummary,
 } from '@genfeedai/contracts/interfaces';
 import { cn } from '@helpers/formatting/cn/cn.util';
@@ -39,7 +43,10 @@ interface TurboRunResultCardProps {
   onUiAction?: AgentUiActionHandler;
 }
 
-type TurboRunPreviewItem = AgentUiActionItem;
+type TurboRunPreviewItem = AgentUiActionItem & {
+  /** Present once the run was fetched; a snapshot cannot be decided on. */
+  draft?: ITurboRunItem;
+};
 
 /** Drafts shown in the thread; the rest are one click away in the approval queue. */
 const MAX_LIVE_PREVIEWS = 10;
@@ -57,8 +64,8 @@ interface TurboRunResultView {
 
 /**
  * The live run when it has been fetched, else the snapshot the reply carried.
- * Only completed drafts with text are shown, so a half-written post never
- * appears in the thread.
+ * Only finished drafts with text are shown, so a half-written post never
+ * appears in the thread. A refused draft stays, with its decision.
  */
 function resolveRunView(
   action: AgentUiActionOf<'turbo_run_result_card'>,
@@ -77,13 +84,17 @@ function resolveRunView(
   }
   const drafts = (run.items ?? []).filter(
     (item) =>
-      item.status === TurboRunItemStatus.COMPLETED && item.caption?.trim(),
+      item.caption?.trim() &&
+      (item.status === TurboRunItemStatus.COMPLETED ||
+        normalizeReviewDecision(item.reviewDecision) ===
+          ReviewDecision.REJECTED),
   );
   return {
     completedCount: run.completedCount,
     failedCount: run.failedCount,
     items: drafts.slice(0, MAX_LIVE_PREVIEWS).map((item) => ({
       brandId: run.brandId,
+      draft: item,
       id: item.id,
       platform: item.platform,
       title: item.caption?.trim() ?? '',
@@ -139,7 +150,7 @@ interface TurboRunDraftPreviewProps {
   turboRunId?: string;
 }
 
-/** One generated post: its platform preview with review and rework in one click. */
+/** One generated post: its platform preview, its decision and a rework. */
 function TurboRunDraftPreview({
   action,
   item,
@@ -172,6 +183,43 @@ function TurboRunDraftPreview({
     title: caption,
   };
 
+  const followUps = (
+    <>
+      {reviewHref ? (
+        <Button
+          asChild
+          size={ButtonSize.SM}
+          variant={item.draft ? ButtonVariant.GHOST : ButtonVariant.SECONDARY}
+          withWrapper={false}
+        >
+          <a
+            href={reviewHref}
+            aria-label={translate('reviewAria', {
+              platform: platformLabel,
+            })}
+          >
+            {translate('review')}
+          </a>
+        </Button>
+      ) : null}
+      {onUiAction && reworkPayload ? (
+        <Button
+          size={ButtonSize.SM}
+          variant={ButtonVariant.GHOST}
+          withWrapper={false}
+          aria-label={translate('reworkAria', { platform: platformLabel })}
+          isDisabled={isReworkBusy || reworkPhase === 'completed'}
+          isLoading={isReworkBusy}
+          onClick={() => void request.submit('send_prompt', reworkPayload)}
+        >
+          {translate(
+            reworkPhase === 'completed' ? 'reworkRequested' : 'rework',
+          )}
+        </Button>
+      ) : null}
+    </>
+  );
+
   return (
     <div className="space-y-2" data-testid="turbo-run-result-preview">
       <PlatformPreview
@@ -179,42 +227,17 @@ function TurboRunDraftPreview({
         emptyMessage={translate('noDraftPreview')}
         target={previewProps}
       />
-      {reviewHref || (onUiAction && reworkPayload) ? (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {reviewHref ? (
-            <Button
-              asChild
-              size={ButtonSize.SM}
-              variant={ButtonVariant.SECONDARY}
-              withWrapper={false}
-            >
-              <a
-                href={reviewHref}
-                aria-label={translate('reviewAria', {
-                  platform: platformLabel,
-                })}
-              >
-                {translate('review')}
-              </a>
-            </Button>
-          ) : null}
-          {onUiAction && reworkPayload ? (
-            <Button
-              size={ButtonSize.SM}
-              variant={ButtonVariant.GHOST}
-              withWrapper={false}
-              aria-label={translate('reworkAria', { platform: platformLabel })}
-              isDisabled={isReworkBusy || reworkPhase === 'completed'}
-              isLoading={isReworkBusy}
-              onClick={() => void request.submit('send_prompt', reworkPayload)}
-            >
-              {translate(
-                reworkPhase === 'completed' ? 'reworkRequested' : 'rework',
-              )}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
+      {item.draft && turboRunId && onUiAction ? (
+        <TurboRunDraftDecision
+          item={item.draft}
+          platformLabel={platformLabel}
+          turboRunId={turboRunId}
+        >
+          {followUps}
+        </TurboRunDraftDecision>
+      ) : (
+        <div className="flex flex-wrap items-center gap-1.5">{followUps}</div>
+      )}
     </div>
   );
 }
@@ -234,7 +257,7 @@ function resolveReviewHref(
  * Dense run outcome surface — header metrics + Publish-style platform
  * previews for the generated drafts (same PlatformPreview as review queue).
  * For a run the card follows it live: queued, generating, then each draft with
- * a one-click review and rework, ending with a link to the approval queue.
+ * its decision and a one-click rework, ending with a link to the queue.
  * Collapsible body matches completion-summary density.
  */
 export function TurboRunResultCard({

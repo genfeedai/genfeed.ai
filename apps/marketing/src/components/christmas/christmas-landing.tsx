@@ -61,6 +61,7 @@ export default function ChristmasLanding({
       <ChristmasPageShell
         filmEntry
         isStandalone={isStandalone}
+        locale={locale}
         primaryAction={
           <FilmStart
             className="h-11 px-5 text-sm max-md:h-auto max-md:px-3 max-md:text-xs max-md:tracking-label"

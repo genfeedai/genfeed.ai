@@ -9,6 +9,8 @@ import { ReplicateService } from '@api/services/integrations/replicate/services/
 import { ImageGenerationHandler } from '@api/services/skill-executor/handlers/image-generation.handler';
 import { createSkillChargeLedger } from '@api/services/skill-executor/skill-charge.fixture';
 import { SkillChargeService } from '@api/services/skill-executor/skill-charge.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { ImageTaskModel } from '@genfeedai/contracts';
 import { Test, TestingModule } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
@@ -64,6 +66,10 @@ describe('ImageGenerationHandler', () => {
     ledger = createSkillChargeLedger(options);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        {
+          provide: GenerationKindAccessService,
+          useValue: generationKindsWithOff(),
+        },
         ImageGenerationHandler,
         {
           provide: ByokProviderFactoryService,
@@ -180,7 +186,7 @@ describe('ImageGenerationHandler', () => {
   });
 
   it.each([
-    [ImageTaskModel.IMAGEN4, 'google/imagen-4'],
+    [ImageTaskModel.NANO_BANANA_2_1, 'google/nano-banana-2.1'],
     [ImageTaskModel.SDXL, 'stability-ai/sdxl:latest'],
   ])(
     'stops with model_retired when %s is retired, with no provider call or fallback',
@@ -305,24 +311,36 @@ describe('ImageGenerationHandler', () => {
     );
   });
 
-  it('defaults to FAL when model param is not provided', async () => {
-    mockByokProviderFactoryService.resolveProvider.mockResolvedValue({
-      source: 'hosted',
-    });
-    mockFalService.generateImage.mockResolvedValue({
-      url: 'https://img.test/default.jpg',
-    });
-
-    const result = await handler.execute(baseContext, {
-      prompt: 'default model test',
-    });
-
-    expect(result.mediaUrls).toEqual(['https://img.test/default.jpg']);
-    expect(mockFalService.generateImage).toHaveBeenCalled();
-    expect(mockLeonardoService.generateImage).not.toHaveBeenCalled();
-    expect(mockReplicateService.runModel).not.toHaveBeenCalled();
-  });
-
+  it.each([undefined, 'black-forest-labs/flux-2-klein-4b'])(
+    'renders one megapixel on Replicate for model %s',
+    async (model) => {
+      mockByokProviderFactoryService.resolveProvider.mockResolvedValue({
+        source: 'hosted',
+      });
+      finishPrediction({
+        output: ['https://img.test/default.jpg'],
+        status: 'succeeded',
+      });
+      const result = await handler.execute(baseContext, {
+        model,
+        prompt: 'default model test',
+      });
+      expect(result.mediaUrls).toEqual(['https://img.test/default.jpg']);
+      expect(mockReplicateService.runModel).toHaveBeenCalledWith(
+        'black-forest-labs/flux-2-klein-4b',
+        expect.objectContaining({
+          output_megapixels: '1',
+          aspect_ratio: '1:1',
+          images: [],
+        }),
+        undefined,
+        undefined,
+        undefined,
+        false,
+      );
+      expect(mockFalService.generateImage).not.toHaveBeenCalled();
+    },
+  );
   it('routes generation through managed inference when a managed key is configured', async () => {
     mockByokProviderFactoryService.resolveProvider.mockResolvedValue({
       apiKey: 'gf_live_managed',
@@ -356,7 +374,7 @@ describe('ImageGenerationHandler', () => {
 
   describe('charge', () => {
     const FLUX_DEV_CREDITS = 8;
-    const request = { prompt: 'city at night' };
+    const request = { prompt: 'city at night', model: ImageTaskModel.FAL };
     const capacityError = Object.assign(new Error('rate limit exceeded'), {
       status: 429,
     });
@@ -370,6 +388,15 @@ describe('ImageGenerationHandler', () => {
       });
     });
 
+    it('charges two credits once for a default Klein render', async () => {
+      finishPrediction({
+        status: 'succeeded',
+        output: ['https://img.test/default.jpg'],
+      });
+      await handler.execute(baseContext, { prompt: request.prompt });
+      expect(ledger.charges).toEqual([2]);
+      expect(ledger.heldCredits()).toBe(0);
+    });
     it('charges the model price for one image', async () => {
       await handler.execute(baseContext, request);
 
@@ -447,12 +474,39 @@ describe('ImageGenerationHandler', () => {
       expect(mockFalService.generateImage).not.toHaveBeenCalled();
     });
 
+    it('rejects unsupported image proportions before holding credits', async () => {
+      await expect(
+        handler.execute(baseContext, {
+          ...request,
+          model: ImageTaskModel.NANO_BANANA_2_1,
+          width: 1234,
+          height: 457,
+        }),
+      ).rejects.toThrow('Unsupported image aspect ratio');
+      expect(ledger.charges).toEqual([]);
+      expect(ledger.heldCredits()).toBe(0);
+      expect(mockReplicateService.runModel).not.toHaveBeenCalled();
+    });
+
+    it('refuses a saved Imagen action before trying a fallback or taking credits', async () => {
+      await expect(
+        handler.execute(baseContext, { ...request, model: 'imagen4' }),
+      ).rejects.toThrow('was retired. Pick a new model');
+      expect(ledger.charges).toEqual([]);
+      expect(mockFalService.generateImage).not.toHaveBeenCalled();
+      expect(mockReplicateService.runModel).not.toHaveBeenCalled();
+    });
+
     it('charges only the fallback when the first provider is full', async () => {
+      mockByokProviderFactoryService.resolveProvider.mockResolvedValueOnce({
+        source: 'byok',
+        apiKey: 'rep-key',
+      });
       mockReplicateService.runModel.mockRejectedValue(capacityError);
 
       const result = await handler.execute(baseContext, {
         ...request,
-        model: ImageTaskModel.IMAGEN4,
+        model: ImageTaskModel.SDXL,
       });
 
       expect(result.mediaUrls).toEqual(['https://img.test/1.jpg']);
@@ -461,7 +515,10 @@ describe('ImageGenerationHandler', () => {
     });
 
     describe('on a provider that returns a job first', () => {
-      const replicateRequest = { ...request, model: ImageTaskModel.IMAGEN4 };
+      const replicateRequest = {
+        ...request,
+        model: ImageTaskModel.NANO_BANANA_2_1,
+      };
 
       it('returns and charges the finished image, not the job', async () => {
         finishPrediction({
@@ -472,6 +529,15 @@ describe('ImageGenerationHandler', () => {
         const result = await handler.execute(baseContext, replicateRequest);
 
         expect(result.mediaUrls).toEqual(['https://img.test/imagen.jpg']);
+        expect(mockReplicateService.runModel).toHaveBeenCalledWith(
+          'google/nano-banana-2.1',
+          expect.objectContaining({ aspect_ratio: '1:1', resolution: '1K' }),
+          undefined,
+          undefined,
+          undefined,
+          false,
+        );
+        expect(ledger.charges).toEqual([6]);
         expect(ledger.charges).toHaveLength(1);
         expect(ledger.heldCredits()).toBe(0);
       });

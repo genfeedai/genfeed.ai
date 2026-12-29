@@ -14,7 +14,7 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import StripeConstructor from 'stripe';
+import type StripeConstructor from 'stripe';
 
 type StripeClient = InstanceType<typeof StripeConstructor>;
 type CheckoutSession = Awaited<

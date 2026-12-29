@@ -1,3 +1,4 @@
+import { AccountPublishingContextService } from '@api/collections/credentials/services/account-publishing-context.service';
 import { admitBreakoutGenerationContinuation } from '@api/collections/outliers/services/breakout-generation-admission.util';
 import { loadBreakoutPublication } from '@api/collections/outliers/services/breakout-publication-source.util';
 import type { BreakoutTextOutputGenerationRequest } from '@api/collections/outliers/services/breakout-text-output-generation.service';
@@ -158,6 +159,19 @@ function fixture() {
     generation,
     service,
   };
+}
+/** The real account rules, over a brand lookup only. */
+function useRealAccountRules(accounts: {
+  resolveDraft: ReturnType<typeof vi.fn>;
+}) {
+  const real = Reflect.construct(AccountPublishingContextService, [
+    {},
+    {},
+    {},
+    { brand: { findFirst: vi.fn(async () => ({ id: 'brand-a' })) } },
+    { debug: vi.fn() },
+  ]) as AccountPublishingContextService;
+  accounts.resolveDraft.mockImplementation(real.resolveDraft.bind(real));
 }
 beforeEach(() => {
   vi.clearAllMocks();
@@ -389,5 +403,38 @@ describe('canonical source to actual breakout text consumer', () => {
         sharedReleaseApplied: false,
       },
     });
+  });
+});
+
+describe('X length of a prepared breakout', () => {
+  it('asks a stand-alone post for no length and accepts one over 280', async () => {
+    const h = fixture();
+    useRealAccountRules(h.accounts);
+    await h.service.generate(h.request);
+    const prepared = h.generation.generate.mock.calls[0]?.[0];
+    expect(prepared?.input.originalPrompt).toContain(
+      'Length: whatever length the idea needs',
+    );
+    expect(prepared?.input.originalPrompt).not.toContain(
+      'Each segment must fit',
+    );
+    expect(prepared?.acceptSegment('a'.repeat(281))).toBe(true);
+  });
+
+  it('keeps every thread segment at 280', async () => {
+    const h = fixture();
+    useRealAccountRules(h.accounts);
+    h.admission.scope.format = 'thread';
+    h.post.format = PostFormat.THREAD;
+    vi.mocked(loadBreakoutPublication).mockResolvedValue({
+      ...source,
+      format: 'thread',
+    });
+    await h.service.generate(h.request);
+    const prepared = h.generation.generate.mock.calls[0]?.[0];
+    expect(prepared?.input.originalPrompt).toContain(
+      'Each segment must fit 280 characters',
+    );
+    expect(prepared?.acceptSegment('a'.repeat(281))).toBe(false);
   });
 });

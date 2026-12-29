@@ -4,7 +4,7 @@ description: Write a single X (Twitter) post, quote post or reply that earns att
 license: MIT
 metadata:
   author: genfeedai
-  version: 1.0.0
+  version: 1.0.1
   short-description: "Write a single X (Twitter) post, quote post or reply: hooks, the 280-character edit, algorithm signals and a checklist."
   cover: "https://cdn.genfeed.ai/assets/cards/skills/x.webp"
   tags: x, twitter, social-media, content-creation, tweets, replies
@@ -188,6 +188,15 @@ Replying to: [author / one-line summary of the post]
 
 When asked for options, label them A, B, C and say in one line what differs.
 
+## Links
+
+Never put `utm_*` parameters on a `youtube.com` or `youtu.be` link. YouTube Analytics ignores them, and they can break the X preview card. Use one of these instead:
+
+- The clean link: `https://www.youtube.com/watch?v=<id>`, with no other tracking parameters. Keep `t=` when the link must open at a timestamp.
+- A first-party redirect link that counts clicks, such as a Genfeed short link, when click numbers matter. Do not add `utm_*` to its YouTube destination.
+
+`utm_*` is fine on websites that read it, such as a landing page or a blog.
+
 ## Media
 
 Posts with an image or chart tend to travel further. For a branded image use `image-prompt-engineer` and `visual-brand-kit`; for a short video use `motion-video` if it is installed. Alt text goes on every image.
@@ -211,6 +220,7 @@ The skill works fully without Genfeed.
 - [ ] Clear value: teaches, reveals, challenges or entertains
 - [ ] Zero to two hashtags
 - [ ] No external link in the main post (move it to a reply)
+- [ ] No `utm_*` on any YouTube link
 - [ ] A CTA or an invitation to respond, if it fits
 - [ ] Every number and quote is real and sourced
 - [ ] Would you stop scrolling for this?

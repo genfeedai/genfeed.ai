@@ -14,6 +14,7 @@ import {
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { ReleaseGroupsService } from '@services/content/release-groups.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ui/primitives/button';
@@ -49,7 +50,7 @@ function recurrenceInput(rule: IRecurrenceRule): RecurrenceInput {
 }
 
 function actionErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
+  return getJsonApiErrorMessage(error, fallback);
 }
 
 /** The series controls sit inside the post panel, under its settings. */

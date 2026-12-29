@@ -7,6 +7,8 @@ import { ModelLifecycle } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
+import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import { ForbiddenException } from '@nestjs/common';
 
 vi.mock('@api/collections/models/utils/model-pricing-attention.util', () => ({
@@ -48,6 +50,41 @@ function makeService() {
 }
 
 describe('ModelRegistrationService.validateModelForOrg', () => {
+  it.each([
+    'openai/gpt-image-1.5',
+    'google/veo-2',
+    'imagen-4',
+    'openai/gpt-image-2:older',
+    'fal/openai/gpt-image-2/edit',
+    'fal-ai/nano-banana/edit',
+    'google/nano-banana',
+  ])(
+    'stops the saved key %s even without a current provider row',
+    async (key) => {
+      const { service } = makeService();
+      await expect(
+        service.validateModelForOrg(key, organizationId),
+      ).rejects.toThrow('was retired. Pick a new model');
+      await expect(
+        service.assertNotRetired(key, organizationId),
+      ).rejects.toThrow('was retired. Pick a new model');
+    },
+  );
+  it('does not let a workspace enablement override a retired image alias', async () => {
+    const { service, modelsService, orgSettingsService } = makeService();
+    const key = 'google/gemini-2.5-flash-image';
+    modelsService.findOne.mockResolvedValue(makeModel({ key }));
+    orgSettingsService.resolveEnabledModelIds.mockResolvedValue([modelId]);
+    await expect(
+      service.validateModelForOrg(key, organizationId),
+    ).rejects.toThrow('was retired. Pick a new model');
+  });
+  it('refuses an older extension reply request without choosing a paid replacement', async () => {
+    const { service } = makeService();
+    await expect(
+      service.validateModelForOrg('gpt-image-1', organizationId),
+    ).rejects.toThrow('Unknown model: gpt-image-1');
+  });
   it('allows a model in the organization enabled set', async () => {
     const { modelsService, orgSettingsService, service } = makeService();
     const model = makeModel();
@@ -187,6 +224,108 @@ describe('ModelRegistrationService.assertNotRetired', () => {
     await expect(
       service.assertNotRetired(modelKey, organizationId),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe('ModelRegistrationService.listPublicModelSamples', () => {
+  function makeSampleService(findIngredients: () => Promise<unknown[]>) {
+    const findFirst = vi.fn().mockResolvedValue({
+      category: 'video',
+      key: 'fal/kling/v4.5',
+      providerOffers: [
+        { executionModel: { endpoint: 'kwaivgi/kling', key: 'kwaivgi/kling' } },
+      ],
+    });
+    const findMany = vi.fn(findIngredients);
+    const service = new ModelRegistrationService(
+      asPrismaService({ ingredient: { findMany }, model: { findFirst } }),
+      {} as OrganizationSettingsService,
+      createMockLogger(),
+      {} as ModelsService,
+    );
+    return { findFirst, findMany, service };
+  }
+  const row = {
+    category: 'VIDEO',
+    cdnUrl: 'https://cdn.genfeed.test/a.mp4',
+    createdAt: new Date(),
+    id: 'a',
+    thumbnailUrl: 'https://cdn.genfeed.test/a.webp',
+  };
+
+  it('returns playable public outputs, including those of its providers', async () => {
+    const { findFirst, findMany, service } = makeSampleService(async () => [
+      row,
+      { ...row, cdnUrl: null, id: 'b' },
+    ]);
+    await expect(
+      service.listPublicModelSamples('fal/kling/v4.5'),
+    ).resolves.toEqual([
+      {
+        id: 'a',
+        kind: 'video',
+        thumbnailUrl: 'https://cdn.genfeed.test/a.webp',
+        url: 'https://cdn.genfeed.test/a.mp4',
+      },
+    ]);
+    expect(findFirst.mock.calls[0][0].where).toMatchObject({
+      isPublic: true,
+      organizationId: null,
+    });
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: expect.arrayContaining([
+            { modelUsed: { in: ['fal/kling/v4.5', 'kwaivgi/kling'] } },
+          ]),
+          scope: 'PUBLIC',
+        }),
+      }),
+    );
+  });
+
+  it('returns them inside a workspace request, where the tenant guard is on', async () => {
+    const { findFirst, findMany, service } = makeSampleService(async () => [
+      row,
+    ]);
+
+    const samples = await runWithTenantContext({ organizationId }, () =>
+      service.listPublicModelSamples('fal/kling/v4.5'),
+    );
+
+    expect(samples.map(({ id }) => id)).toEqual(['a']);
+    const reads = [
+      { args: findFirst.mock.calls[0][0], model: 'Model' },
+      { args: (findMany.mock.calls as unknown[][])[0][0], model: 'Ingredient' },
+    ];
+    for (const { args, model } of reads) {
+      expect(() =>
+        runWithTenantContext({ organizationId }, () =>
+          assertTenantScopedQuery({
+            args,
+            isCloud: true,
+            model,
+            operation: 'findMany',
+            tenantModelNames: new Set(['Ingredient', 'Model']),
+          }),
+        ),
+      ).not.toThrow();
+    }
+    // Naming the workspace must not open its private rows or its own models.
+    expect(reads[0].args.where).toMatchObject({
+      isPublic: true,
+      organizationId: null,
+    });
+    expect(reads[1].args).toMatchObject({ where: { scope: 'PUBLIC' } });
+  });
+
+  it('gives none instead of failing the options when the read fails', async () => {
+    const { service } = makeSampleService(async () => {
+      throw new Error('database down');
+    });
+    await expect(
+      service.listPublicModelSamples('fal/kling/v4.5'),
+    ).resolves.toEqual([]);
   });
 });
 
@@ -349,6 +488,35 @@ describe('ModelRegistrationService.listCallableGenerationModels', () => {
     ).resolves.toEqual([]);
   });
 
+  it('never lists an image-reading model as a text model', async () => {
+    const { findMany, orgSettingsService, service } = makeListService();
+    vi.mocked(findUnpriceableModelIds).mockResolvedValue([]);
+    orgSettingsService.resolveEnabledModelIds.mockResolvedValue([
+      'writer',
+      'reader',
+    ]);
+    findMany.mockResolvedValue([
+      {
+        capabilities: [],
+        category: 'text',
+        id: 'writer',
+        key: 'openrouter/text',
+        label: 'Text',
+      },
+      {
+        capabilities: ['brand-ocr'],
+        category: 'text',
+        id: 'reader',
+        key: 'fal-ai/florence-2-large',
+        label: 'Florence-2 Large (Brand OCR)',
+      },
+    ]);
+
+    await expect(
+      service.listCallableTextModels(organizationId),
+    ).resolves.toEqual([{ key: 'openrouter/text', label: 'Text' }]);
+  });
+
   it('returns no text keys and does not query when the allowlist is empty', async () => {
     const { findMany, orgSettingsService, service } = makeListService();
     orgSettingsService.resolveEnabledModelIds.mockResolvedValue([]);
@@ -358,4 +526,29 @@ describe('ModelRegistrationService.listCallableGenerationModels', () => {
     ).resolves.toEqual([]);
     expect(findMany).not.toHaveBeenCalled();
   });
+});
+
+it('keeps saved Kling Replicate selections callable only through their enabled logical model', async () => {
+  const { modelsService, orgSettingsService, service } = makeService();
+  const key = 'kwaivgi/kling-v4.5-preview';
+  const variant = makeModel({
+    key,
+    isProviderVariant: true,
+    provider: 'replicate',
+  });
+  const logical = makeModel({
+    key: 'fal/kling/v4.5-preview/text-to-video',
+    id: 'logical',
+  });
+  modelsService.findOne.mockImplementation(async ({ key: requested }) =>
+    requested === key ? variant : requested === logical.key ? logical : null,
+  );
+  orgSettingsService.resolveEnabledModelIds.mockResolvedValue(['logical']);
+  await expect(
+    service.validateModelForOrg(key, organizationId),
+  ).resolves.toEqual(variant);
+  orgSettingsService.resolveEnabledModelIds.mockResolvedValue(['unrelated']);
+  await expect(
+    service.validateModelForOrg(key, organizationId),
+  ).rejects.toThrow(ForbiddenException);
 });

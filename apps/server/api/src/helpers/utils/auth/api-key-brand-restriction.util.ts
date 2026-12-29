@@ -67,6 +67,35 @@ export function collectRequestedBrandIds(
 }
 
 /**
+ * Every entity id a request carries in its path, query or JSON body, under any
+ * field name and at any depth, so the key guard can hold a brand-restricted
+ * key to the brands of the posts and ingredients among them. Object keys count
+ * too: some bodies are maps keyed by id.
+ */
+export function collectRequestedRecordIds(
+  request: BrandNamingRequest,
+): string[] {
+  const ids = new Set<string>();
+  // A stack rather than recursion: a deeply nested body must not overflow.
+  const pending: unknown[] = [request.params, request.query, request.body];
+
+  while (pending.length > 0) {
+    const value = pending.pop();
+    if (typeof value === 'string') {
+      for (const id of readIds(value)) {
+        ids.add(id);
+      }
+    } else if (value && typeof value === 'object') {
+      for (const [key, child] of Object.entries(value)) {
+        pending.push(key, child);
+      }
+    }
+  }
+
+  return [...ids];
+}
+
+/**
  * Prisma filter narrowing brand-owned rows to a restricted key's brands; an
  * empty object for every other caller.
  */
@@ -76,4 +105,24 @@ export function brandRestrictionWhere(
   return caller?.allowedBrandIds
     ? { brandId: { in: [...caller.allowedBrandIds] } }
     : {};
+}
+
+/**
+ * {@link brandRestrictionWhere} for rows that may belong to no brand, such as
+ * platform defaults and shared voices: those stay listed. Spread into an `AND`;
+ * empty for every caller without a brand limit.
+ */
+export function brandOrUnbrandedClauses(
+  caller: BrandRestrictedCaller | undefined,
+): Array<{ OR: Array<{ brandId: null | { in: string[] } }> }> {
+  return caller?.allowedBrandIds
+    ? [
+        {
+          OR: [
+            { brandId: null },
+            { brandId: { in: [...caller.allowedBrandIds] } },
+          ],
+        },
+      ]
+    : [];
 }

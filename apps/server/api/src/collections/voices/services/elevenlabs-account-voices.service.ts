@@ -1,5 +1,9 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
+import {
+  isFolderKeptForTarget,
+  isTagVisibleToTarget,
+} from '@api/collections/ingredients/utils/library-asset-move.util';
 import { ExternalVoiceCatalogService } from '@api/collections/voices/services/external-voice-catalog.service';
 import { VoicesService } from '@api/collections/voices/services/voices.service';
 import {
@@ -15,6 +19,7 @@ import { ElevenLabsService } from '@api/services/integrations/elevenlabs/service
 import { ElevenLabsConnectionService } from '@api/services/integrations/elevenlabs/services/elevenlabs-connection.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
+import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   IngredientCategory,
   IngredientOrigin,
@@ -31,6 +36,8 @@ import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import {
   BadRequestException,
+  ConflictException,
+  ForbiddenException,
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -240,7 +247,10 @@ export class ElevenLabsAccountVoicesService {
         voice.voiceId,
       ]);
       if (!winner) {
-        throw error;
+        // Unique per organization, but the brand limit hides another brand's.
+        throw new ConflictException(
+          'This voice is already saved under a brand you do not work in. Ask an owner or admin to share it.',
+        );
       }
       return this.findRequired(winner.id, organizationId);
     }
@@ -248,11 +258,67 @@ export class ElevenLabsAccountVoicesService {
     return this.findRequired(ingredientId, organizationId);
   }
 
-  /** Removes the local reference only; the remote voice and audio remain. */
-  async unlink(
-    organizationId: string,
-    id: string,
-  ): Promise<IngredientDocument | null> {
+  /**
+   * Shares an imported voice with every brand of the organization: it keeps no
+   * brand, and drops the folder and tags of the one it had.
+   */
+  async share(user: User, id: string): Promise<IngredientDocument | null> {
+    if (user.allowedBrandIds) {
+      throw new ForbiddenException(
+        'Only someone with access to every brand can share a voice.',
+      );
+    }
+    const { organizationId } = user;
+    const where = scopedWhere(organizationId, {
+      category: IngredientCategory.VOICE,
+      id,
+      voiceSource: 'imported',
+    });
+    const voice = await this.voicesService.prisma.ingredient.findFirst({
+      select: {
+        folder: {
+          select: { brandId: true, isDeleted: true, organizationId: true },
+        },
+        tags: {
+          select: {
+            brandId: true,
+            id: true,
+            isDeleted: true,
+            organizationId: true,
+            userId: true,
+          },
+        },
+      },
+      where,
+    });
+    if (!voice) {
+      return null;
+    }
+    const everyBrand = { brandId: null, organizationId };
+    await this.voicesService.prisma.ingredient.update({
+      data: {
+        brandId: null,
+        ...(isFolderKeptForTarget(voice.folder, everyBrand)
+          ? {}
+          : { folderId: null }),
+        tags: {
+          disconnect: voice.tags
+            .filter((tag) => !isTagVisibleToTarget(tag, everyBrand))
+            .map((tag) => ({ id: tag.id })),
+        },
+      },
+      select: { id: true },
+      where,
+    });
+    return this.findRequired(id, organizationId);
+  }
+
+  /**
+   * Removes the local reference only; the remote voice and audio remain. A
+   * shared voice serves every brand, so somebody limited to some keeps it.
+   */
+  async unlink(user: User, id: string): Promise<IngredientDocument | null> {
+    const { organizationId } = user;
     const voice = await this.voicesService.findOne({
       category: IngredientCategory.VOICE,
       id,
@@ -262,6 +328,11 @@ export class ElevenLabsAccountVoicesService {
     });
     if (!voice) {
       return null;
+    }
+    if (!voice.brandId && user.allowedBrandIds) {
+      throw new ForbiddenException(
+        'This voice is shared with every brand. Ask an owner or admin to remove it.',
+      );
     }
     await this.voicesService.patchAll(
       { id, organizationId },

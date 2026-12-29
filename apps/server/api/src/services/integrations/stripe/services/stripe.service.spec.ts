@@ -142,6 +142,37 @@ describe('StripeService', () => {
       expect(params).not.toHaveProperty('payment_method_types');
     });
 
+    it.each([
+      ['lets', true, 'enabled', 'auto'],
+      ['does not let', false, 'disabled', 'never'],
+    ])(
+      '%s a payer change the saved cards, name and tax IDs when managing billing is %s',
+      async (_label, canManageBilling, removal, name) => {
+        const createSpy = vi
+          .spyOn(service.stripe.checkout.sessions, 'create')
+          .mockResolvedValue(checkoutSessionResponse('sess'));
+
+        await service.createPaymentSession(
+          'cust',
+          'payg_id',
+          'http://origin',
+          2_000,
+          undefined,
+          { canManageBilling, organizationId: 'org_1' },
+        );
+
+        expect(createSpy.mock.calls[0]?.[0]).toMatchObject({
+          saved_payment_method_options: {
+            payment_method_remove: removal,
+            payment_method_save: 'enabled',
+          },
+          tax_id_collection: { enabled: canManageBilling },
+          // Automatic tax needs the address whoever pays.
+          customer_update: { address: 'auto', name },
+        });
+      },
+    );
+
     it('should pass quantity to stripe checkout', async () => {
       const createSpy = vi
         .spyOn(service.stripe.checkout.sessions, 'create')

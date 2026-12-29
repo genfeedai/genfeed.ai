@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import common from './en/common.json';
+import automation from './en/pages/automation.json';
 
 /** Words that once named the agent object itself. */
 const RETIRED_AGENT_NAME = /\b(autopilot|strateg(y|ies)|policy label)\b/i;
@@ -23,7 +23,7 @@ function collectLeaves(
 
 describe('Agent terminology catalogs', () => {
   it('calls the agent object an Agent on every agent surface', () => {
-    const { agentCreation, agentDetail, agentHub } = common.automation;
+    const { agentCreation, agentDetail, agentHub } = automation;
     const retired = [
       ...collectLeaves(agentCreation, 'agentCreation'),
       ...collectLeaves(agentDetail, 'agentDetail'),
@@ -34,7 +34,7 @@ describe('Agent terminology catalogs', () => {
   });
 
   it('names the agent edit action as Agent', () => {
-    const { agentHub } = common.automation;
+    const { agentHub } = automation;
 
     expect(agentHub.edit).toBe('Edit agent');
     expect(Object.values(agentHub)).not.toContain('Schedule');

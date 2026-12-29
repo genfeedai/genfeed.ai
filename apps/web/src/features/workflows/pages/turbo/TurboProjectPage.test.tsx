@@ -29,6 +29,8 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => `/acme/moonrise${path}` }),
 }));
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn() }),
 }));
 vi.mock('@/hooks/feature-flags/use-feature-flag', () => ({
@@ -94,6 +96,15 @@ it('quotes a batch without credits or a model name', () => {
     screen.getByText('2 items. Only usable output is charged.'),
   ).toBeInTheDocument();
   expect(container.textContent).not.toMatch(/credits|nano-banana|usage/i);
+});
+
+it('leaves the way back to the shell breadcrumb', () => {
+  state.project = quoted;
+  render(<TurboProjectPage projectId="project-1" />);
+
+  expect(
+    screen.queryByRole('link', { name: 'All projects' }),
+  ).not.toBeInTheDocument();
 });
 
 it('warns on a batch that takes a large share of what is left', () => {

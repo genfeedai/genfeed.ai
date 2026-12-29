@@ -38,6 +38,7 @@ vi.mock('@api/helpers/utils/response/response.util', async (importOriginal) => {
 
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
+import { BillingPayerService } from '@api/collections/billing-accounts/services/billing-payer.service';
 import { CustomersService } from '@api/collections/customers/services/customers.service';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { UsersService } from '@api/collections/users/services/users.service';
@@ -96,6 +97,10 @@ describe('StripeController', () => {
   let billingAccountService: {
     resolveExisting: ReturnType<typeof vi.fn>;
     resolveOrProvision: ReturnType<typeof vi.fn>;
+  };
+  let billingPayer: {
+    canAdminister: ReturnType<typeof vi.fn>;
+    requirePayer: ReturnType<typeof vi.fn>;
   };
   let billingAccountsService: {
     ensureForOrganization: ReturnType<typeof vi.fn>;
@@ -250,6 +255,10 @@ describe('StripeController', () => {
         stripeCustomerId: 'cus_test123',
       }),
     };
+    billingPayer = {
+      canAdminister: vi.fn().mockResolvedValue(true),
+      requirePayer: vi.fn().mockResolvedValue(undefined),
+    };
     billingAccountsService = {
       ensureForOrganization: vi.fn(async (input: unknown) => {
         ensuredAccounts.push(input);
@@ -290,6 +299,7 @@ describe('StripeController', () => {
           provide: BillingAccountsService,
           useValue: billingAccountsService,
         },
+        { provide: BillingPayerService, useValue: billingPayer },
       ],
     })
       .overrideGuard(RolesGuard)
@@ -333,7 +343,7 @@ describe('StripeController', () => {
       expect(checkouts).toEqual([
         {
           customer: 'cus_test123',
-          metadata: { organizationId: orgId },
+          metadata: { canManageBilling: true, organizationId: orgId },
           origin: 'https://app.genfeed.ai',
           price: 'price_abc123',
           quantity: 1,
@@ -349,7 +359,17 @@ describe('StripeController', () => {
         mockRequest,
       );
       expect(checkouts.map(({ metadata }) => metadata)).toEqual([
-        { organizationId: orgId },
+        { canManageBilling: true, organizationId: orgId },
+      ]);
+    });
+
+    it('leaves the saved cards alone for an admin without a billing role', async () => {
+      billingPayer.canAdminister.mockResolvedValue(false);
+
+      await controller.createCheckoutSession(mockUser, dto, mockRequest);
+
+      expect(checkouts.map(({ metadata }) => metadata)).toEqual([
+        { canManageBilling: false, organizationId: orgId },
       ]);
     });
 
@@ -378,7 +398,7 @@ describe('StripeController', () => {
         'https://app.genfeed.ai',
         undefined,
         undefined,
-        { organizationId: orgId },
+        { canManageBilling: true, organizationId: orgId },
         'onboarding-starter',
       );
     });
@@ -573,13 +593,15 @@ describe('StripeController', () => {
       expect(checkouts).toEqual([
         {
           customer: 'cus_test123',
-          metadata: { organizationId: orgId },
+          metadata: { canManageBilling: true, organizationId: orgId },
           origin: 'https://app.genfeed.ai',
           price: 'price_payg',
           quantity: 5_000,
           redirects: {
-            cancel: 'https://app.genfeed.ai/settings/credits',
-            success: 'https://app.genfeed.ai/settings/credits?credits=success',
+            cancel:
+              'https://app.genfeed.ai/agent?settings=organization%2Fcredits',
+            success:
+              'https://app.genfeed.ai/agent?settings=organization%2Fcredits&credits=success',
           },
         },
       ]);
@@ -655,7 +677,7 @@ describe('StripeController', () => {
           .get('/services/stripe/portal')
           .set('Origin', 'https://app.genfeed.ai')
           .query({
-            returnPath: '/acme/~/settings/organization/subscription',
+            returnPath: '/acme/~/agent?settings=organization%2Fsubscription',
           })
           .expect(HttpStatus.OK);
 
@@ -663,7 +685,7 @@ describe('StripeController', () => {
           {
             customer: 'cus_test123',
             returnUrl:
-              'https://app.genfeed.ai/acme/~/settings/organization/subscription',
+              'https://app.genfeed.ai/acme/~/agent?settings=organization%2Fsubscription',
           },
         ]);
       });
@@ -714,14 +736,14 @@ describe('StripeController', () => {
 
     it('should append a relative returnPath to the request origin', async () => {
       await controller.getBillingPortalUrl(mockUser, mockRequest, {
-        returnPath: '/acme/~/settings/organization/subscription',
+        returnPath: '/acme/~/agent?settings=organization%2Fsubscription',
       });
 
       expect(portals).toEqual([
         {
           customer: 'cus_test123',
           returnUrl:
-            'https://app.genfeed.ai/acme/~/settings/organization/subscription',
+            'https://app.genfeed.ai/acme/~/agent?settings=organization%2Fsubscription',
         },
       ]);
     });

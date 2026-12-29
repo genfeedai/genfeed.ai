@@ -2,6 +2,7 @@ import {
   createTestQueryClient,
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
+import { NotificationsService } from '@genfeedai/services/core/notifications.service';
 import '@testing-library/jest-dom/vitest';
 import type { PostModalSchema } from '@genfeedai/client/schemas';
 import { IngredientCategory, ModalEnum } from '@genfeedai/contracts';
@@ -672,6 +673,59 @@ describe('ModalPost', () => {
         ).toBeInTheDocument();
       });
 
+      it('keeps the YouTube audience and says why publishing was refused', async () => {
+        const user = userEvent.setup();
+        const notifyError = vi.spyOn(
+          NotificationsService.getInstance(),
+          'error',
+        );
+        mocks.publishTargetNow.mockRejectedValueOnce({
+          response: {
+            data: {
+              errors: [
+                {
+                  detail: 'YouTube requires Privacy.',
+                  status: '400',
+                  title: 'Invalid channel target',
+                },
+              ],
+            },
+            status: 400,
+          },
+        });
+        render(
+          <ModalPost
+            isComposer
+            credentials={[youtubeAccount]}
+            modalId={ModalEnum.POST_COMPOSE}
+          />,
+        );
+        await user.click(
+          screen.getByRole('button', { name: 'Acme on YouTube, YouTube' }),
+        );
+        await goToContent(user);
+        await pickLibraryVideo(user);
+        await user.type(
+          screen.getByRole('textbox', { name: 'Title' }),
+          'Teaser',
+        );
+        await writeCaption(user, 'Watch this');
+        await user.click(screen.getByRole('button', { name: 'Publish now' }));
+
+        await waitFor(() =>
+          expect(notifyError).toHaveBeenCalledWith(
+            'Saved as a draft, but publishing failed: YouTube requires Privacy.',
+          ),
+        );
+        expect(mocks.post).toHaveBeenCalledWith(
+          expect.objectContaining({
+            credentialId: 'cred-yt',
+            targetSettings: { privacyStatus: 'public' },
+            visibility: 'public',
+          }),
+        );
+      });
+
       it('does not publish to a video platform without a video', async () => {
         const user = userEvent.setup();
         render(
@@ -883,6 +937,52 @@ describe('ModalPost', () => {
 
       expect(screen.getByText('25001 / 25000')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+    });
+
+    it('shows a neutral X count past 280 and does not block', async () => {
+      const user = userEvent.setup();
+      renderComposer();
+      await user.click(screen.getByRole('button', { name: '@acme_x, X' }));
+      await goToContent(user);
+      await writeCaption(user, 'a'.repeat(281));
+
+      expect(screen.getByText('281')).toBeInTheDocument();
+      expect(screen.queryByText(/281 \//)).not.toBeInTheDocument();
+      expect(screen.queryByText(/long posts/i)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled();
+    });
+
+    it('tells a person whose X account has no long posts, keeping the text', async () => {
+      const user = userEvent.setup();
+      render(
+        <ModalPost
+          isComposer
+          credentials={[
+            {
+              ...xAccount,
+              warmupSignals: {
+                twitterAuthorized: {
+                  evidence: [
+                    {
+                      key: 'profile-completeness-signal',
+                      value: { subscriptionType: 'None' },
+                    },
+                  ],
+                },
+              },
+            } as unknown as ICredential,
+          ]}
+          modalId={ModalEnum.POST_COMPOSE}
+        />,
+      );
+      await user.click(screen.getByRole('button', { name: '@acme_x, X' }));
+      await goToContent(user);
+      await writeCaption(user, 'a'.repeat(281));
+
+      expect(
+        screen.getByText(/X will probably refuse this post/),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled();
     });
 
     it('warns that an X post with a link uses more credits', async () => {

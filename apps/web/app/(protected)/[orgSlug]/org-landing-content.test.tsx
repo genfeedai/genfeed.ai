@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { MemberRole } from '@genfeedai/contracts';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  accessState: { memberRole: 'admin' as MemberRole },
   brandState: {
     brands: [] as Array<{
       createdAt?: string;
@@ -17,8 +15,8 @@ const mocks = vi.hoisted(() => ({
       slug: string;
       totalCredentials: number;
     }>,
-    isReady: true,
     isBrandScopeResolved: true,
+    isReady: true,
   },
   currentUserState: {
     currentUser: {
@@ -42,13 +40,15 @@ vi.mock('@/components/shell/use-home-app', () => ({
   }),
 }));
 
-vi.mock('@providers/access-state/access-state.provider', () => ({
-  useAccessState: () => ({ accessState: mocks.accessState, isLoading: false }),
-}));
-
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => mocks.brandState,
 }));
+
+// A member without a brand is covered in invited-member-start.test.tsx.
+vi.mock(
+  '@genfeedai/contexts/providers/access-state/access-state.provider',
+  () => ({ useAccessState: () => ({ accessState: { memberRole: 'owner' } }) }),
+);
 
 vi.mock('@contexts/user/user-context/user-context', () => ({
   useCurrentUser: () => mocks.currentUserState,
@@ -81,6 +81,7 @@ vi.mock('next-intl', async () => {
 });
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/',
   useRouter: () => ({
     replace: mocks.replace,
@@ -103,8 +104,6 @@ describe('OrgLandingContent', () => {
     vi.clearAllMocks();
     mocks.homeApp = { appId: 'workspace', isResolved: true };
     mocks.brandState.isReady = true;
-    mocks.brandState.isBrandScopeResolved = true;
-    mocks.accessState.memberRole = MemberRole.ADMIN;
     mocks.brandState.brands = [];
     mocks.currentUserState.currentUser = {
       id: 'user_1',
@@ -115,33 +114,6 @@ describe('OrgLandingContent', () => {
     vi.stubEnv('NEXT_PUBLIC_DESKTOP_SHELL', undefined);
     vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', undefined);
   });
-
-  it('shows the neutral Cloud zero state for an ordinary member without routing into onboarding', () => {
-    vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', 'true');
-    mocks.accessState.memberRole = MemberRole.USER;
-    render(<OrgLandingContent />);
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'No brands assigned. Ask an organization admin for access.',
-    );
-    expect(mocks.replace).not.toHaveBeenCalled();
-  });
-
-  it.each([MemberRole.ADMIN, MemberRole.OWNER])(
-    'retains empty Cloud organization onboarding for %s',
-    async (role) => {
-      vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', 'true');
-      mocks.accessState.memberRole = role;
-      render(<OrgLandingContent />);
-      await waitFor(() => {
-        expect(mocks.replace).toHaveBeenCalledWith('/onboarding/brand');
-      });
-      expect(
-        screen.queryByText(
-          'No brands assigned. Ask an organization admin for access.',
-        ),
-      ).not.toBeInTheDocument();
-    },
-  );
 
   it('redirects to the shared brand step when the organization has no projects', async () => {
     render(<OrgLandingContent />);
@@ -347,7 +319,7 @@ describe('OrgLandingContent', () => {
     );
     expect(screen.getByRole('link', { name: /new brand/i })).toHaveAttribute(
       'href',
-      '/acme/~/settings/brands',
+      expect.stringContaining('settings=organization%2Fbrands'),
     );
   });
 
@@ -381,7 +353,7 @@ describe('OrgLandingContent', () => {
       'hover:shadow-border-strong',
     );
     expect(surface.className).not.toMatch(/hover:bg-/);
-    expect(moonrise).toHaveTextContent('@moonrise · 2 platforms');
+    expect(moonrise).toHaveTextContent('@moonrise 2 platforms');
     expect(moonrise.querySelector('time')).toHaveAttribute(
       'datetime',
       '2026-01-02T00:00:00.000Z',

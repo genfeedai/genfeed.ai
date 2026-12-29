@@ -1,9 +1,10 @@
 import { render, screen, within } from '@testing-library/react';
 import { Input } from '@ui/primitives/input';
 import { Textarea } from '@ui/primitives/textarea';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import SettingsRow from './SettingsRow';
 import SettingsSection from './SettingsSection';
+import SettingsToggleRow from './SettingsToggleRow';
 
 describe('SettingsSection', () => {
   it('names its region with the title and groups its rows on one surface', () => {
@@ -29,6 +30,26 @@ describe('SettingsSection', () => {
     expect(within(surface).getByLabelText('Density')).toBeTruthy();
     // The description stays on the page, above the surface.
     expect(surface.textContent).not.toContain('How the app looks');
+  });
+
+  it('lays a long list of switches out in two columns on one surface', () => {
+    render(
+      <SettingsSection columns={2} title="Apps">
+        <SettingsToggleRow isChecked label="Editor" onCheckedChange={vi.fn()} />
+        <SettingsToggleRow
+          isChecked={false}
+          label="Ads"
+          onCheckedChange={vi.fn()}
+        />
+      </SettingsSection>,
+    );
+
+    const region = screen.getByRole('region', { name: 'Apps' });
+    const surfaces = region.querySelectorAll('[data-settings-surface]');
+    expect(surfaces).toHaveLength(1);
+    expect(surfaces[0]?.firstElementChild).toHaveClass('sm:grid-cols-2');
+    expect(within(region).getByRole('switch', { name: 'Editor' })).toBeTruthy();
+    expect(within(region).getByRole('switch', { name: 'Ads' })).toBeTruthy();
   });
 
   it('draws no second surface for a section or subsection inside one', () => {

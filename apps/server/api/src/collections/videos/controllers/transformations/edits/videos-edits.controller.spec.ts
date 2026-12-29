@@ -380,6 +380,48 @@ describe('VideosEditsController', () => {
   it.each([
     [
       'trim',
+      () =>
+        controller.trimVideo(mockRequest, mockUser, videoId, {
+          endTime: 5,
+          startTime: 0,
+        }),
+    ],
+    [
+      'text overlay',
+      () =>
+        controller.addTextOverlay(mockRequest, mockUser, videoId, {
+          text: 'Hi',
+        }),
+    ],
+  ])(
+    'asks the files service to discard the %s output once it is stored',
+    async (_label, edit) => {
+      mockServices.videosService.findOne.mockResolvedValue(mockVideo);
+      mockServices.metadataService.findOne.mockResolvedValue({
+        height: 1080,
+        width: 1920,
+      });
+      const sources: unknown[] = [];
+      mockServices.filesClientService.uploadToS3.mockImplementationOnce(
+        async (_id: string, _type: string, source: unknown) => {
+          sources.push(source);
+          return { s3Key: `videos/${ingredientId}` };
+        },
+      );
+
+      await edit();
+
+      await vi.waitFor(() =>
+        expect(sources).toEqual([
+          { discardAfterUpload: true, path: '/tmp/video.mp4', type: 'file' },
+        ]),
+      );
+    },
+  );
+
+  it.each([
+    [
+      'trim',
       (user: User) =>
         controller.trimVideo(mockRequest, user, videoId, {
           endTime: 5,

@@ -14,12 +14,14 @@ import { Injectable } from '@nestjs/common';
 const GRANT_PERSONA_SELECT = {
   avatarIngredientId: true,
   config: true,
+  createdAt: true,
   description: true,
   handle: true,
   id: true,
   label: true,
   references: PERSONA_REFERENCES_SELECT,
   status: true,
+  updatedAt: true,
 } as const;
 
 /** The owner check reads these; they never reach the receiving organization. */
@@ -138,6 +140,7 @@ export class PersonaGrantReadService {
           select: {
             avatarIngredientId: true,
             handle: true,
+            id: true,
             references: PERSONA_REFERENCES_SELECT,
             ...OWNER_CHECK_PERSONA_SELECT,
           },

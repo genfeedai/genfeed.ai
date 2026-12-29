@@ -3,6 +3,7 @@ import { PostsModule } from '@api/collections/posts/posts.module';
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { SERVER_TOKENS } from '@api/index';
 import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
+import { ProviderCreditAlertsModule } from '@api/services/integrations/_shared/provider-credit-alerts.module';
 import { BeehiivModule } from '@api/services/integrations/beehiiv/beehiiv.module';
 import { BlueskyModule } from '@api/services/integrations/bluesky/bluesky.module';
 import { DevtoModule } from '@api/services/integrations/devto/devto.module';
@@ -97,6 +98,7 @@ const SERVER_PUBLISHER_FACTORY_PROVIDER = {
     YouTubePublisherService,
   ],
   imports: [
+    ProviderCreditAlertsModule,
     ConfigModule,
     MediaUrlsModule,
     FilesClientModule,

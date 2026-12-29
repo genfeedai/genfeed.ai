@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   createForBrand: vi.fn(),
   findForBrand: vi.fn(),
   promoteWinners: vi.fn(),
+  search: '',
   updateProfile: vi.fn(),
 }));
 
@@ -46,8 +47,15 @@ vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
     .useTestViewer,
 }));
 
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/acme/moonrise/workspace/overview',
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(mocks.search),
+}));
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
+    brandSlug: 'brand',
     href: (path: string) => `/acme/moonrise${path}`,
   }),
 }));
@@ -130,33 +138,15 @@ vi.mock('@/components/editors/LazyRichTextEditor', () => ({
 vi.mock('@ui/layout/container/Container', () => ({
   default: ({
     children,
-    headerTabs,
     label,
     right,
   }: {
     children: ReactNode;
-    headerTabs?: {
-      activeTab: string;
-      onTabChange: (tab: string) => void;
-      tabs: Array<{ id: string; label: string }>;
-    };
     label: string;
     right?: ReactNode;
   }) => (
     <section>
       <h1>{label}</h1>
-      <nav>
-        {headerTabs?.tabs.map((tab) => (
-          <button
-            key={tab.id}
-            aria-pressed={headerTabs.activeTab === tab.id}
-            onClick={() => headerTabs.onTabChange(tab.id)}
-            type="button"
-          >
-            {tab.label}
-          </button>
-        ))}
-      </nav>
       <div data-testid="header-right">{right}</div>
       {children}
     </section>
@@ -166,6 +156,7 @@ vi.mock('@ui/layout/container/Container', () => ({
 describe('BrandContentRulesPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.search = '';
     mocks.brandDetail = {
       brand: { id: 'brand-1', label: 'Acme' },
       brandId: 'brand-1',
@@ -176,25 +167,25 @@ describe('BrandContentRulesPage', () => {
     mocks.accounts.mockResolvedValue([]);
   });
 
-  it('renders the five content rule tabs and defaults to Identity', async () => {
+  it('shows the five parts of the rules as sections of one page', async () => {
     render(<BrandContentRulesPage />, { wrapper: queryClientWrapper() });
 
     await screen.findByLabelText('Label');
-    expect(screen.queryByText('Brand harness')).not.toBeInTheDocument();
-    for (const label of [
-      'Identity',
-      'Structure',
-      'Delivery',
-      'Thesis',
-      'Examples',
-    ]) {
-      expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('region').map((region) => region.textContent),
+    ).toHaveLength(5);
+    const fieldOf: Record<string, string> = {
+      Delivery: 'Tone',
+      Examples: 'Guardrails',
+      Identity: 'Label',
+      Structure: 'Line Rules',
+      Thesis: 'Beliefs',
+    };
+    for (const [section, field] of Object.entries(fieldOf)) {
+      expect(
+        within(screen.getByRole('region', { name: section })).getByText(field),
+      ).toBeInTheDocument();
     }
-    expect(screen.getByRole('button', { name: 'Identity' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(await screen.findByLabelText('Label')).toBeInTheDocument();
   });
 
   it('keeps the page title and says so when the brand is missing', async () => {
@@ -220,19 +211,122 @@ describe('BrandContentRulesPage', () => {
     expect(screen.getByText('active')).toBeInTheDocument();
   });
 
-  it('switches tabs without losing edited draft state', async () => {
+  it('saves edits made in different sections together', async () => {
+    mocks.createForBrand.mockResolvedValue({ id: 'profile-1', label: 'Acme' });
     render(<BrandContentRulesPage />, { wrapper: queryClientWrapper() });
 
-    await screen.findByLabelText('Label');
-    fireEvent.change(screen.getByLabelText('Label'), {
+    fireEvent.change(await screen.findByLabelText('Label'), {
       target: { value: 'Founder Voice' },
     });
+    fireEvent.change(screen.getByLabelText('Tone'), {
+      target: { value: 'dry' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save content rules' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delivery' }));
-    expect(await screen.findByLabelText('Tone')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(mocks.createForBrand).toHaveBeenCalledWith(
+        expect.objectContaining({
+          label: 'Founder Voice',
+          voice: expect.objectContaining({ tone: 'dry' }),
+        }),
+      ),
+    );
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Identity' }));
-    expect(await screen.findByLabelText('Label')).toHaveValue('Founder Voice');
+  describe('platforms per rule', () => {
+    const founderProfile = {
+      guardrails: ['No hype'],
+      id: 'profile-1',
+      isDefault: true,
+      label: 'Acme Founder Voice',
+      platformRules: {
+        guardrails: [{ platforms: ['linkedin'], text: 'No emoji' }],
+      },
+      scope: 'founder',
+      status: 'active',
+    };
+
+    it('limits one rule to a platform and keeps the others everywhere', async () => {
+      mocks.findForBrand.mockResolvedValue([founderProfile]);
+      mocks.updateProfile.mockResolvedValue(founderProfile);
+      render(<BrandContentRulesPage />, { wrapper: queryClientWrapper() });
+
+      expect(await screen.findByLabelText('Guardrails 1')).toHaveValue(
+        'No hype',
+      );
+      expect(
+        screen.getByRole('button', {
+          name: 'Platforms for Guardrails 1: All platforms',
+        }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', {
+          name: 'Platforms for Guardrails 2: LinkedIn',
+        }),
+      ).toBeInTheDocument();
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Add rule to Banned Phrases' }),
+      );
+      fireEvent.change(screen.getByLabelText('Banned Phrases 1'), {
+        target: { value: 'thread' },
+      });
+      const trigger = screen.getByRole('button', {
+        name: 'Platforms for Banned Phrases 1: All platforms',
+      });
+      trigger.focus();
+      fireEvent.keyDown(trigger, { key: 'Enter' });
+      fireEvent.click(
+        await screen.findByRole('menuitemcheckbox', { name: 'TikTok' }),
+      );
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Save content rules' }),
+      );
+
+      await waitFor(() => expect(mocks.updateProfile).toHaveBeenCalledOnce());
+      const [, payload] = mocks.updateProfile.mock.calls[0] ?? [];
+      expect(payload).toMatchObject({
+        guardrails: ['No hype'],
+        platformRules: {
+          bannedPhrases: [{ platforms: ['tiktok'], text: 'thread' }],
+          guardrails: [{ platforms: ['linkedin'], text: 'No emoji' }],
+          lineRules: [],
+        },
+        scope: 'founder',
+        voice: { bannedPhrases: [] },
+      });
+      expect(payload).not.toHaveProperty('ruleRows');
+    });
+
+    it('turns a pasted list into a rule per line and drops a removed one', async () => {
+      mocks.findForBrand.mockResolvedValue([founderProfile]);
+      mocks.updateProfile.mockResolvedValue(founderProfile);
+      render(<BrandContentRulesPage />, { wrapper: queryClientWrapper() });
+
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Remove Guardrails 1' }),
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Add rule to Line Rules' }),
+      );
+      fireEvent.paste(screen.getByLabelText('Line Rules 1'), {
+        clipboardData: { getData: () => 'Short lines\n\nNo filler\n' },
+      });
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Save content rules' }),
+      );
+
+      await waitFor(() =>
+        expect(mocks.updateProfile).toHaveBeenCalledWith(
+          'profile-1',
+          expect.objectContaining({
+            guardrails: [],
+            structure: { lineRules: ['Short lines', 'No filler'] },
+          }),
+        ),
+      );
+    });
   });
 
   it('shows the positioning scorecard with the weakest dimension when the profile has been scored', async () => {
@@ -329,9 +423,22 @@ describe('BrandContentRulesPage', () => {
     render(<BrandContentRulesPage />, { wrapper: queryClientWrapper() });
     expect(
       await screen.findByRole('link', { name: 'Generation receipts' }),
-    ).toHaveAttribute('href', '/acme/moonrise/settings/agent/receipts');
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=brand%2Fagent%2Freceipts'),
+    );
   });
-  it('preserves explicit winner promotion on profile tabs', async () => {
+  it('keeps the receipts link in the Settings modal when it is open there', async () => {
+    mocks.search = 'settings=brand%2Fcontent-rules';
+    render(<BrandContentRulesPage />, { wrapper: queryClientWrapper() });
+    expect(
+      await screen.findByRole('link', { name: 'Generation receipts' }),
+    ).toHaveAttribute(
+      'href',
+      '/acme/moonrise/workspace/overview?settings=brand%2Fagent%2Freceipts',
+    );
+  });
+  it('preserves explicit winner promotion', async () => {
     mocks.promoteWinners.mockResolvedValue({ promoted: 2, skipped: 1 });
     render(<BrandContentRulesPage />, { wrapper: queryClientWrapper() });
     await screen.findByLabelText('Label');

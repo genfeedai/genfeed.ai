@@ -1,17 +1,27 @@
+import type { DesktopKeyTarget } from '@api/collections/api-keys/interfaces/desktop-key-target.interface';
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { MCP_OPERATOR_ACCESS_KEY } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
-import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RateLimitError } from '@api/helpers/exceptions/api/api-error.exception';
+import {
+  DESKTOP_KEY_ORGANIZATION_KEY,
+  type DesktopKeyOrganization,
+} from '@api/helpers/guards/api-key/desktop-key-organization.decorator';
+import { LOCAL_TURN_BUDGET_KEY } from '@api/helpers/guards/api-key/local-turn-budget.decorator';
 import { MCP_IDENTITY_KEY } from '@api/helpers/guards/api-key/mcp-identity.decorator';
+import { MEMBER_REVIEW_ANSWER_KEY } from '@api/helpers/guards/api-key/member-review-answer.decorator';
 import { UNCLAIMED_AGENT_ACCESS_KEY } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
 import {
   type ApiKeyRouteAccess,
   hasApiKeyBaselineAccess,
   resolveApiKeyRouteAccess,
 } from '@api/helpers/utils/auth/api-key-baseline-scope.util';
-import { collectRequestedBrandIds } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
-import { MCP_ACTION_ORIGIN_PROOF_HEADER } from '@genfeedai/contracts';
+import type { BrandNamingRequest } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
+import { assertRequestWithinKeyBrands } from '@api/helpers/utils/auth/assert-within-key-brands.util';
+import {
+  MCP_ACTION_ORIGIN_PROOF_HEADER,
+  MCP_WORKFLOW_REVIEW_PROOF_HEADER,
+} from '@genfeedai/contracts';
 import {
   isAgentSignupApiKey,
   isOperatorApiKey,
@@ -29,9 +39,12 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import type { Request } from 'express';
 
 export const API_KEY_SCOPES_KEY = 'apiKeyScopes';
 export const API_KEY_ROUTE_ACCESS_KEY = 'apiKeyRouteAccess';
+export const API_KEY_BRAND_LIMIT_REFUSED_KEY = 'apiKeyBrandLimitRefused';
+export const API_KEY_PARTNER_REFUSED_KEY = 'apiKeyPartnerRefused';
 
 function readApiKeyKind(metadata: unknown): string | undefined {
   if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
@@ -94,9 +107,10 @@ export class ApiKeyAuthGuard implements CanActivate {
       throw new UnauthorizedException('IP address not allowed');
     }
 
-    // A switchable MCP session may be acting in another of its user's
-    // organizations. The key row keeps its issued organization (the action
-    // origin proof is signed against it); only the request identity moves.
+    // A switchable MCP session or a Desktop sign-in may be acting in another
+    // of its user's organizations. The key row keeps its issued organization
+    // (the action origin proof is signed against it); only the request
+    // identity moves.
     const requestedOrganization = request.headers[MCP_ORGANIZATION_HEADER];
     const organizationId =
       await this.apiKeysService.resolveEffectiveOrganizationId(
@@ -104,7 +118,16 @@ export class ApiKeyAuthGuard implements CanActivate {
         typeof requestedOrganization === 'string' && requestedOrganization
           ? requestedOrganization
           : undefined,
+        this.readDesktopTarget(request, context),
       );
+
+    if (
+      !(await this.apiKeysService.isActiveMember(apiKey.userId, organizationId))
+    ) {
+      throw new UnauthorizedException(
+        'The owner of this API key is no longer a member of its organization',
+      );
+    }
 
     const effectiveKey =
       organizationId === apiKey.organizationId
@@ -117,9 +140,15 @@ export class ApiKeyAuthGuard implements CanActivate {
         context.getHandler(),
       ]) === true &&
       this.apiKeysService.hasTrustedMcpOriginProof(proof, true);
+    const isLocalTurnUpdate =
+      this.reflector.getAllAndOverride<boolean>(LOCAL_TURN_BUDGET_KEY, [
+        context.getHandler(),
+      ]) === true;
     const rateLimit = isMcpIdentity
       ? await this.apiKeysService.checkRateLimit(effectiveKey, 'mcp-identity')
-      : await this.apiKeysService.checkRateLimit(effectiveKey);
+      : isLocalTurnUpdate
+        ? await this.apiKeysService.checkRateLimit(effectiveKey, 'local-turn')
+        : await this.apiKeysService.checkRateLimit(effectiveKey);
     if (!rateLimit.allowed) {
       const response = context.switchToHttp().getResponse();
       response.setHeader('Retry-After', String(rateLimit.retryAfterSeconds));
@@ -130,16 +159,16 @@ export class ApiKeyAuthGuard implements CanActivate {
 
     const apiKeyId = apiKey.id;
 
-    const { allowedBrandIds, brandId } = await this.resolveBrandReach(
-      apiKey,
-      organizationId,
-      request,
-    );
+    const { allowedBrandIds, brandId, defaultBrandId } =
+      await this.resolveBrandReach(apiKey, organizationId, request);
 
     // Attach user info to request for downstream use
     request.user = {
       actionOrigin: this.apiKeysService.resolveActionOrigin(apiKey),
-      ...(allowedBrandIds ? { allowedBrandIds } : {}),
+      ...(allowedBrandIds
+        ? { allowedBrandIds, sharedCharactersIn: organizationId }
+        : {}),
+      ...(defaultBrandId ? { defaultBrandId } : {}),
       apiKeyId,
       canSwitchOrganizations:
         this.apiKeysService.canSwitchOrganizations(apiKey),
@@ -152,6 +181,9 @@ export class ApiKeyAuthGuard implements CanActivate {
       isApiKey: true,
       ...(isAgentSignupApiKey(apiKey.metadata)
         ? { isUnclaimedAgent: true }
+        : {}),
+      ...(this.isVerifiedReviewAnswer(request, context)
+        ? { isVerifiedReviewAnswer: true }
         : {}),
       isSuperAdmin: false,
       organizationId,
@@ -166,10 +198,49 @@ export class ApiKeyAuthGuard implements CanActivate {
     return true;
   }
 
+  /** Where a Desktop key acts on a route marked `@DesktopKeyActsIn()`. */
+  private readDesktopTarget(
+    request: Request,
+    context: ExecutionContext,
+  ): DesktopKeyTarget | undefined {
+    const organization = this.reflector.getAllAndOverride<
+      DesktopKeyOrganization | undefined
+    >(DESKTOP_KEY_ORGANIZATION_KEY, [context.getHandler(), context.getClass()]);
+    if (organization === 'current') {
+      return { organization };
+    }
+    const threadId = request.params?.threadId;
+    return organization === 'thread' && typeof threadId === 'string'
+      ? { organization, threadId }
+      : undefined;
+  }
+
+  /** Read only on the `@MemberReviewAnswer()` route, for the review it names. */
+  private isVerifiedReviewAnswer(
+    request: Request,
+    context: ExecutionContext,
+  ): boolean {
+    return (
+      this.reflector.get<boolean | undefined>(
+        MEMBER_REVIEW_ANSWER_KEY,
+        context.getHandler(),
+      ) === true &&
+      this.apiKeysService.isTrustedWorkflowReviewAnswer(
+        {
+          executionId: request.params?.executionId,
+          isApproved: request.body?.approved,
+          nodeId: request.body?.nodeId,
+        },
+        request.headers[MCP_WORKFLOW_REVIEW_PROOF_HEADER],
+      )
+    );
+  }
+
   /**
    * A key limited to some brands (#9130) reaches only the ones still live
    * in this organization. Any brand the request names outside that list is
-   * reported as missing, exactly like a brand of another organization.
+   * reported as missing, exactly like a brand of another organization. What is
+   * shared with one of its brands may be read and used, as for a member.
    * `AuthenticatedUser.brandId` is a general request-scoping convenience
    * read by many non-generation endpoints, so it must always resolve to a
    * real brand — never the organizationId (a prior bug here) and never
@@ -181,8 +252,12 @@ export class ApiKeyAuthGuard implements CanActivate {
   private async resolveBrandReach(
     apiKey: ApiKeyDocument,
     organizationId: string,
-    request: Parameters<typeof collectRequestedBrandIds>[0],
-  ): Promise<{ allowedBrandIds: string[] | undefined; brandId: string }> {
+    request: BrandNamingRequest,
+  ): Promise<{
+    allowedBrandIds: string[] | undefined;
+    brandId: string;
+    defaultBrandId: string | undefined;
+  }> {
     const keyAllowedBrandIds = readApiKeyAllowedBrandIds(apiKey.metadata);
     const [allowedBrandIds, defaultBrandId] = await Promise.all([
       keyAllowedBrandIds
@@ -199,23 +274,34 @@ export class ApiKeyAuthGuard implements CanActivate {
     if (allowedBrandIds?.length === 0) {
       throw new UnauthorizedException('API key has no brand left to act on');
     }
-    if (
-      allowedBrandIds &&
-      collectRequestedBrandIds(request).some(
-        (brandId) => !allowedBrandIds.includes(brandId),
-      )
-    ) {
-      throw new NotFoundException('Brand');
+    if (allowedBrandIds) {
+      await assertRequestWithinKeyBrands(
+        request,
+        { brandIds: allowedBrandIds, sharedCharactersIn: organizationId },
+        (ids, usable) =>
+          this.apiKeysService.findRecordOutsideBrands(
+            organizationId,
+            allowedBrandIds,
+            ids,
+            usable,
+          ),
+      );
     }
 
-    const brandId = allowedBrandIds
-      ? defaultBrandId && allowedBrandIds.includes(defaultBrandId)
+    const keyDefaultBrandId =
+      defaultBrandId && allowedBrandIds?.includes(defaultBrandId)
         ? defaultBrandId
-        : allowedBrandIds[0]
+        : undefined;
+    const brandId = allowedBrandIds
+      ? (keyDefaultBrandId ?? allowedBrandIds[0])
       : (defaultBrandId ??
         (await this.apiKeysService.resolveAnyBrandId(organizationId)));
 
-    return { allowedBrandIds, brandId: brandId ?? '' };
+    return {
+      allowedBrandIds,
+      brandId: brandId ?? '',
+      defaultBrandId: keyDefaultBrandId,
+    };
   }
 
   /**
@@ -272,6 +358,42 @@ export class ApiKeyAuthGuard implements CanActivate {
     }
   }
 
+  /** A route marked `@RefuseBrandLimitedKeys()` answers only unrestricted keys. */
+  private assertBrandLimitedKeyReach(
+    apiKey: ApiKeyDocument,
+    context: ExecutionContext,
+  ): void {
+    if (!readApiKeyAllowedBrandIds(apiKey.metadata)) {
+      return;
+    }
+    const isRefused = this.reflector.getAllAndOverride<boolean | undefined>(
+      API_KEY_BRAND_LIMIT_REFUSED_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (isRefused === true) {
+      throw new ForbiddenException(
+        'This API key is limited to certain brands. Billing data belongs to the whole organization, so use an unrestricted key.',
+      );
+    }
+  }
+
+  /** A partner key (#9200) never reaches a route marked closed to partners. */
+  private assertPartnerKeyReach(
+    apiKey: ApiKeyDocument,
+    context: ExecutionContext,
+  ): void {
+    if (readApiKeyKind(apiKey.metadata) !== PARTNER_API_KEY_KIND) {
+      return;
+    }
+    const isRefused = this.reflector.getAllAndOverride<boolean | undefined>(
+      API_KEY_PARTNER_REFUSED_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (isRefused === true) {
+      throw new UnauthorizedException('Insufficient permissions');
+    }
+  }
+
   private assertRouteScopes(
     apiKey: ApiKeyDocument,
     method: string | undefined,
@@ -280,6 +402,8 @@ export class ApiKeyAuthGuard implements CanActivate {
     const targets = [context.getHandler(), context.getClass()];
     this.assertOperatorKeyReach(apiKey, method, context);
     this.assertUnclaimedAgentKeyReach(apiKey, context);
+    this.assertBrandLimitedKeyReach(apiKey, context);
+    this.assertPartnerKeyReach(apiKey, context);
     const requiredScopes = this.reflector.getAllAndOverride<
       string[] | undefined
     >(API_KEY_SCOPES_KEY, targets);

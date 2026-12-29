@@ -1,4 +1,9 @@
 import type { IntegrationPlatform } from '@genfeedai/contracts';
+import {
+  FACEBOOK_LIVE_VIDEO_SCOPE,
+  IS_FACEBOOK_LIVE_OFFERED,
+} from '@genfeedai/contracts/constants';
+import type { AnnouncementDeliveryStatus } from '@genfeedai/contracts/interfaces';
 
 /**
  * Redis event constants for integration hot-reload
@@ -6,6 +11,7 @@ import type { IntegrationPlatform } from '@genfeedai/contracts';
 
 export const REDIS_EVENTS = {
   DISCORD_SEND_TO_CHANNEL: 'discord:send-to-channel',
+  DISCORD_SEND_TO_CHANNEL_RESULT: 'discord:send-to-channel:result',
   INTEGRATION_CREATED: 'integration:created',
   INTEGRATION_DELETED: 'integration:deleted',
   INTEGRATION_UPDATED: 'integration:updated',
@@ -18,10 +24,40 @@ export interface IntegrationEvent {
   data?: unknown;
 }
 
+export function isIntegrationEvent(data: unknown): data is IntegrationEvent {
+  return (
+    typeof data === 'object' &&
+    data !== null &&
+    'integrationId' in data &&
+    'platform' in data &&
+    typeof data.integrationId === 'string' &&
+    typeof data.platform === 'string'
+  );
+}
+
+export const INTEGRATION_EVENTS = [
+  REDIS_EVENTS.INTEGRATION_CREATED,
+  REDIS_EVENTS.INTEGRATION_UPDATED,
+  REDIS_EVENTS.INTEGRATION_DELETED,
+] as const;
+
 export interface DiscordSendToChannelEvent {
   orgId: string;
   channelId: string;
   message: string;
+  /** Links the bot's answer, and Discord's duplicate check, to this send. */
+  requestId: string;
+}
+
+/** What became of a message; `failed` always means nothing was posted. */
+export interface DiscordSendResult {
+  messageUrl?: string;
+  reason?: string;
+  status: AnnouncementDeliveryStatus;
+}
+
+export interface DiscordSendToChannelResultEvent extends DiscordSendResult {
+  requestId: string;
 }
 
 export const IMAGE_MODELS = [
@@ -61,7 +97,7 @@ export const FACEBOOK_OAUTH_SCOPES = [
   'pages_messaging',
   'pages_read_user_content',
   'read_insights',
-  'publish_video',
+  ...(IS_FACEBOOK_LIVE_OFFERED ? [FACEBOOK_LIVE_VIDEO_SCOPE] : []),
 ] as const;
 
 /**

@@ -14,7 +14,11 @@ import {
 } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import { BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 
 describe('ElevenLabsAccountVoicesService', () => {
   const organizationId = testId('org');
@@ -60,6 +64,7 @@ describe('ElevenLabsAccountVoicesService', () => {
       ingredient: {
         findFirst: ReturnType<typeof vi.fn>;
         findMany: ReturnType<typeof vi.fn>;
+        update: ReturnType<typeof vi.fn>;
       };
     };
   };
@@ -98,6 +103,7 @@ describe('ElevenLabsAccountVoicesService', () => {
         ingredient: {
           findFirst: vi.fn().mockResolvedValue(null),
           findMany: vi.fn().mockResolvedValue([]),
+          update: vi.fn().mockResolvedValue({ id: savedVoiceId }),
         },
       },
     };
@@ -272,6 +278,22 @@ describe('ElevenLabsAccountVoicesService', () => {
       );
     });
 
+    it('explains that a brand the caller does not reach saved the voice', async () => {
+      // The brand limit hides the saved reference; the unique index sees it.
+      voices.prisma.ingredient.findMany.mockResolvedValue([]);
+      voices.patchAll
+        .mockRejectedValueOnce(
+          Object.assign(new Error('dup'), { code: 'P2002' }),
+        )
+        .mockResolvedValue({ modifiedCount: 1 });
+
+      await expect(service.import(user, 'el-voice-1')).rejects.toThrow(
+        new ConflictException(
+          'This voice is already saved under a brand you do not work in. Ask an owner or admin to share it.',
+        ),
+      );
+    });
+
     it('refuses a restricted voice and saves nothing', async () => {
       elevenLabs.getAccountVoice.mockResolvedValue(
         accountVoice({
@@ -312,9 +334,9 @@ describe('ElevenLabsAccountVoicesService', () => {
 
   describe('unlink', () => {
     it('soft-deletes only the local imported reference', async () => {
-      await expect(
-        service.unlink(organizationId, savedVoiceId),
-      ).resolves.toMatchObject({ id: savedVoiceId });
+      await expect(service.unlink(user, savedVoiceId)).resolves.toMatchObject({
+        id: savedVoiceId,
+      });
 
       expect(voices.findOne).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -333,10 +355,76 @@ describe('ElevenLabsAccountVoicesService', () => {
     it('returns null for a voice that is not an imported reference', async () => {
       voices.findOne.mockResolvedValue(null);
 
-      await expect(
-        service.unlink(organizationId, savedVoiceId),
-      ).resolves.toBeNull();
+      await expect(service.unlink(user, savedVoiceId)).resolves.toBeNull();
       expect(voices.patchAll).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a voice shared with every brand', () => {
+    const limited = { ...user, allowedBrandIds: [testId('brand')] } as User;
+    const ownBrand = {
+      brandId: testId('brand'),
+      isDeleted: false,
+      organizationId,
+    };
+    const tag = (id: string, brandId: string | null) => ({
+      ...ownBrand,
+      brandId,
+      id,
+      userId: null,
+    });
+
+    it.each([
+      ['drops the folder of its brand', ownBrand, { folderId: null }],
+      ['keeps a shared folder', { ...ownBrand, brandId: null }, {}],
+    ])('%s, and the tags of its brand', async (_case, folder, cleared) => {
+      voices.prisma.ingredient.findFirst.mockResolvedValue({
+        folder,
+        tags: [tag('brand-tag', ownBrand.brandId), tag('shared-tag', null)],
+      });
+
+      await expect(service.share(user, savedVoiceId)).resolves.toMatchObject({
+        id: savedVoiceId,
+      });
+
+      const [{ data, where }] =
+        voices.prisma.ingredient.update.mock.calls[0] ?? [];
+      expect(data).toEqual({
+        brandId: null,
+        tags: { disconnect: [{ id: 'brand-tag' }] },
+        ...cleared,
+      });
+      expect(where).toMatchObject({
+        id: savedVoiceId,
+        isDeleted: false,
+        organizationId,
+        voiceSource: 'imported',
+      });
+    });
+
+    it('is only made from an imported voice of the organization', async () => {
+      await expect(service.share(user, savedVoiceId)).resolves.toBeNull();
+      expect(voices.prisma.ingredient.update).not.toHaveBeenCalled();
+    });
+
+    it('is not made or removed by somebody limited to some brands', async () => {
+      voices.findOne.mockResolvedValue({ brandId: null, id: savedVoiceId });
+
+      await expect(service.share(limited, savedVoiceId)).rejects.toThrow(
+        ForbiddenException,
+      );
+      await expect(service.unlink(limited, savedVoiceId)).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(voices.patchAll).not.toHaveBeenCalled();
+    });
+
+    it('can be removed by an owner or admin', async () => {
+      voices.findOne.mockResolvedValue({ brandId: null, id: savedVoiceId });
+
+      await expect(service.unlink(user, savedVoiceId)).resolves.toMatchObject({
+        id: savedVoiceId,
+      });
     });
   });
 

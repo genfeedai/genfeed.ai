@@ -24,13 +24,10 @@ export const STORY_ACTION_CONTRACTS = {
   'story.compose-film': {
     inputSchema: closedObjectSchema(
       {
-        scenes: arraySchema(JSON_DOCUMENT_SCHEMA),
         format: STRING_SCHEMA,
         portrait: JSON_DOCUMENT_SCHEMA,
         landscape: JSON_DOCUMENT_SCHEMA,
-        stillMotion: STRING_SCHEMA,
         endSlate: STRING_SCHEMA,
-        motionScenes: arraySchema(JSON_DOCUMENT_SCHEMA),
         clips: arraySchema(JSON_DOCUMENT_SCHEMA),
         narration: arraySchema(JSON_DOCUMENT_SCHEMA),
         musicUrl: STRING_SCHEMA,
@@ -39,7 +36,7 @@ export const STORY_ACTION_CONTRACTS = {
         locale: STRING_SCHEMA,
         songUrl: STRING_SCHEMA,
       },
-      ['scenes', 'narration', 'title'],
+      ['clips', 'narration', 'title'],
     ),
     outputSchema: closedObjectSchema(
       {

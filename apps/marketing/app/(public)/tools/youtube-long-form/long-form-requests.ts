@@ -1,6 +1,5 @@
 import type {
   IPublicYoutubeLongFormToolResult,
-  IYoutubeLongFormSourceLibraryResult,
   PublicYoutubeLongFormOutputType,
 } from '@genfeedai/contracts/interfaces';
 import { loadPublicService } from '@website-src/api/load-public-service';
@@ -9,7 +8,7 @@ import { loadPublicService } from '@website-src/api/load-public-service';
  * The long-form tool's API calls, imported when the visitor submits.
  *
  * The page used to mount the Better Auth client to learn whether the visitor
- * was signed in, and import the API services, before anyone had typed a URL.
+ * was signed in, and import the API services, before anyone had chosen a video.
  * The session is read here instead, at the moment it decides which endpoint to
  * call: signed-in visitors keep their output in their workspace, everyone else
  * gets the free preview.
@@ -29,29 +28,17 @@ async function loadSignedInService() {
 }
 
 export async function createLongForm(
-  youtubeUrl: string,
+  uploadToken: string,
   outputType: PublicYoutubeLongFormOutputType,
 ): Promise<IPublicYoutubeLongFormToolResult> {
   const signedInService = await loadSignedInService();
 
   if (signedInService) {
-    return signedInService.create(youtubeUrl, outputType);
+    return signedInService.create(uploadToken, outputType);
   }
 
   return (await loadPublicService()).createPublicYoutubeLongForm(
-    youtubeUrl,
+    uploadToken,
     outputType,
   );
-}
-
-export async function promoteSourceToLibrary(
-  sourceArtifactId: string,
-): Promise<IYoutubeLongFormSourceLibraryResult> {
-  const signedInService = await loadSignedInService();
-
-  if (!signedInService) {
-    throw new Error('Sign in to save the source to your Library.');
-  }
-
-  return signedInService.promoteSourceToLibrary(sourceArtifactId);
 }

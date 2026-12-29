@@ -4,6 +4,7 @@ import {
   parseRssFeed,
   persistRssSourceInputSchema,
   rssItemDedupeKey,
+  updateRssSourceInputSchema,
 } from '../../src/api-types/contracts/rss-sources.contract';
 
 const rssXml = `<?xml version="1.0"?>
@@ -98,5 +99,13 @@ describe('persistRssSourceInputSchema', () => {
       targetChannels: [],
     });
     expect(parsed.success).toBe(false);
+  });
+});
+
+describe('updateRssSourceInputSchema', () => {
+  it('names only the settings the edit names', () => {
+    expect(updateRssSourceInputSchema.parse({ isEnabled: false })).toEqual({
+      isEnabled: false,
+    });
   });
 });

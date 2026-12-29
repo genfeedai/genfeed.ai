@@ -4,6 +4,7 @@ import type {
   MediaTask,
   MediaTaskModelService,
 } from '@api/services/router/media-task-model.service';
+import { MODEL_OUTPUT_CAPABILITIES } from '@genfeedai/contracts/constants';
 import { getVideoResolutionsByModel } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
 import { isAutoStudioModelKey } from '@genfeedai/pricing';
 import { traced } from '@libs/tracing/traced';
@@ -36,6 +37,12 @@ export function readApprovedVideoResolution(
 ): string | undefined {
   const quote = ctx.approvedGenerationQuote;
   const approved = quote?.quantities.selectors?.resolution;
+  if (
+    quote?.provider === 'replicate' &&
+    !(quote.model in MODEL_OUTPUT_CAPABILITIES) &&
+    typeof approved === 'string'
+  )
+    return approved;
   return quote
     ? getVideoResolutionsByModel(quote.model).find(
         ({ value }) => value === approved,

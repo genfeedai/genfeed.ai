@@ -64,13 +64,25 @@ export const CLIPPER_SOURCE_MAX_DURATION_SECONDS = 6 * 60 * 60;
  * transcription, so a source over this is refused before it is downloaded.
  */
 export const PUBLIC_TOOL_SOURCE_MAX_DURATION_SECONDS = 60 * 60;
+/** Largest video a website visitor may upload to a free tool. */
+export const PUBLIC_TOOL_UPLOAD_MAX_BYTES = 1024 * 1024 * 1024;
 /** Supports materializing multi-hour clip sources before downstream processing. */
 export const YT_DLP_PROCESS_TIMEOUT_MS = 30 * 60_000;
 export const CLIPPER_REFERENCE_FRAME_JOB_TIMEOUT_MS =
   YT_DLP_PROCESS_TIMEOUT_MS + 60_000;
+/** Longest one label-lock compositor run may take on a clip of at most 300 frames. */
+export const LABEL_LOCK_PROCESS_TIMEOUT_MS = 10 * 60_000;
 /** Allows deterministic extraction jobs to process multi-hour source media. */
 export const CLIPPER_AUDIO_EXTRACTION_JOB_TIMEOUT_MS = 45 * 60_000;
 
 export const DEFAULT_LABELS = {
   MERGED_STORYBOARD: 'Merged Storyboard',
 } as const;
+
+/** How the blockout camera travels its one full turn around the characters. */
+export const ORBIT_BLOCKOUT_MOVES = ['snap', 'cuts', 'smooth'] as const;
+export type OrbitBlockoutMove = (typeof ORBIT_BLOCKOUT_MOVES)[number];
+/** Each character needs its own flat color that the video prompt can name. */
+export const ORBIT_BLOCKOUT_MAX_CHARACTERS = 3;
+/** The lengths a reference-to-video model accepts for one guide clip. */
+export const ORBIT_BLOCKOUT_SECONDS = { max: 15, min: 4 } as const;

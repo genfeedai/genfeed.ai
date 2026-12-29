@@ -966,3 +966,35 @@ describe('buildBetterAuthEmailPasswordOptions', () => {
     expect(options.revokeSessionsOnPasswordReset).toBe(true);
   });
 });
+
+describe('web session identity', () => {
+  it('signs the id of the browser session without its bearer secret', async () => {
+    const prisma = createPrismaMock();
+    prisma.user.findFirst.mockResolvedValue(null);
+    const auth = createBetterAuthInstance({
+      baseURL: 'https://example.com',
+      trustedOrigins: [],
+      prisma: prisma as unknown as PrismaForBetterAuth,
+      secret: 'test-only-better-auth-session-contract-signing-secret',
+      resolveIsEmailVerificationRequired: async () => false,
+      sendMagicLink: async () => {},
+      sendResetPassword: async () => {},
+      sendVerificationEmail: async () => {},
+    });
+    const plugin = auth.options.plugins?.find(
+      (candidate) => candidate.id === 'jwt',
+    );
+    if (!plugin || !('options' in plugin)) {
+      throw new Error('Missing JWT plugin configuration');
+    }
+    const config = plugin.options as unknown as {
+      jwt: { definePayload(input: unknown): Promise<unknown> };
+    };
+    const payload = await config.jwt.definePayload({
+      user: { id: 'user_1' },
+      session: { id: 'signed-in-session', token: 'session-secret' },
+    });
+    expect(payload).toMatchObject({ sid: 'signed-in-session' });
+    expect(JSON.stringify(payload)).not.toContain('session-secret');
+  });
+});

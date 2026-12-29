@@ -27,6 +27,8 @@ const DELIVERY = closedObjectSchema(
     organizationId: STRING_SCHEMA,
     skipped: TRUE_SCHEMA,
     text: STRING_SCHEMA,
+    // Who scheduled the send; brand access is re-checked for them at delivery.
+    userId: STRING_SCHEMA,
   },
   ['chatId', 'contentType', 'distributionId', 'organizationId'],
 );

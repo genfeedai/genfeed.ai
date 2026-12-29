@@ -1,7 +1,8 @@
 import {
   bootstrap,
   configureLoadBalancerKeepAlive,
-  setupGracefulShutdown,
+  HTTP_DRAIN_TIMEOUT_MS,
+  registerGracefulDrain,
   setupServiceShell,
 } from '@libs/bootstrap';
 import '@notifications/instrument';
@@ -41,6 +42,14 @@ async function main() {
     logger,
   );
 
+  registerGracefulDrain({
+    app,
+    httpDrainTimeoutMs: HTTP_DRAIN_TIMEOUT_MS,
+    httpServer: app.getHttpServer(),
+    logger,
+    serviceName: 'notifications',
+  });
+
   try {
     setupServiceShell(app, {
       redirectPaths: ['/', '/docs'],
@@ -68,8 +77,6 @@ async function main() {
     configureLoadBalancerKeepAlive(app.getHttpServer());
     await app.listen(port);
     logger.debug(`Notifications service is running on port ${port}`);
-
-    setupGracefulShutdown();
   } catch (error: unknown) {
     logger.error('Failed to start notifications service:', error);
     process.exit(1);

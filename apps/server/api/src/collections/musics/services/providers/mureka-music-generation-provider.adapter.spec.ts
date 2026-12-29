@@ -148,12 +148,14 @@ describe('MurekaMusicGenerationProviderAdapter', () => {
       expect(() =>
         adapter.assertSupported({
           ...settings,
+          modelEndpoint: 'mureka/v9',
           prompt: 'a'.repeat(maxLength),
         }),
       ).not.toThrow();
       expect(() =>
         adapter.assertSupported({
           ...settings,
+          modelEndpoint: 'mureka/v9',
           prompt: 'a'.repeat(maxLength + 1),
         }),
       ).toThrow(BadRequestException);
@@ -166,7 +168,11 @@ describe('MurekaMusicGenerationProviderAdapter', () => {
     } as never);
 
     expect(() =>
-      adapter.assertSupported({ instrumental: false, prompt: 'a song' }),
+      adapter.assertSupported({
+        instrumental: false,
+        modelEndpoint: 'mureka/v9',
+        prompt: 'a song',
+      }),
     ).toThrow(ServiceUnavailableException);
   });
 });

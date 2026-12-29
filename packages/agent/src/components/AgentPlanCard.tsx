@@ -268,21 +268,17 @@ export function AgentPlanCard({
     const toggleLabel = translate(isFolded ? 'showPlan' : 'hidePlan');
     const summary = getProposedPlanSummary(plan);
 
-    // Tucked under the prompt bar like a pending question: the bottom edge
-    // sits behind the composer so the two read as one surface.
+    // A section of the composer drawer, like a pending question: the drawer
+    // draws the frame, so the plan only lays out its rows.
     return (
-      <div
-        className="relative z-0 mx-auto -mb-3 w-[calc(100%-1rem)]"
-        data-testid="agent-plan-dock"
-      >
+      <div data-testid="agent-plan-dock">
         <section
           aria-label={translate('title')}
-          className="overflow-hidden rounded-t-2xl border border-b-0 border-border bg-card pb-4 shadow-sm"
           data-collapsed={isFolded ? 'true' : 'false'}
           data-placement={placement}
           data-testid="agent-plan-card"
         >
-          <div className="flex min-w-0 items-center gap-2 px-4 pt-2 pb-1">
+          <div className="flex min-w-0 items-center gap-2 px-3 pt-2 pb-1">
             <h3 className="shrink-0 text-sm font-semibold text-foreground">
               {translate('title')}
             </h3>
@@ -329,7 +325,7 @@ export function AgentPlanCard({
           </div>
 
           {isFolded ? null : (
-            <div className="px-4 pb-1">
+            <div className="px-3 pb-1">
               <div className="max-h-[min(40dvh,22rem)] overflow-y-auto overscroll-contain [&>:first-child]:mt-1">
                 {planBody}
               </div>

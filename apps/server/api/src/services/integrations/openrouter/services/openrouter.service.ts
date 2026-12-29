@@ -1,5 +1,6 @@
 import { UPLOAD_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { modelAcceptsTemperature } from '@api/services/integrations/llm/model-sampling.util';
 import { applyOpenRouterPromptCache } from '@api/services/integrations/llm/prompt-cache.util';
 import {
@@ -20,7 +21,7 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 import { normalizeMediaResponse } from './media-response.util';
 
@@ -95,6 +96,13 @@ const HANDLED_PROVIDER_CLIENT_STATUSES: ReadonlySet<number> = new Set([
   400, 403, 404, 410, 422, 429,
 ]);
 
+/**
+ * OpenRouter answers 403, not 402, once a workspace budget or a key's own
+ * spending limit is used up: "Workspace monthly budget of $5.00 exceeded",
+ * "Key limit exceeded".
+ */
+const SPENDING_LIMIT_PATTERN = /\b(?:budget|limit)\b.{0,60}\bexceeded\b/i;
+
 @Traced()
 @Injectable()
 export class OpenRouterService {
@@ -107,6 +115,7 @@ export class OpenRouterService {
     private readonly configService: ConfigService,
     private readonly loggerService: LoggerService,
     private readonly httpService: HttpService,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
 
   private resolveApiKey(apiKeyOverride?: string): string {
@@ -133,6 +142,7 @@ export class OpenRouterService {
     params: OpenRouterChatCompletionParams,
   ): OpenRouterChatCompletionParams {
     const {
+      signal: _signal,
       reasoning: requestedReasoning,
       temperature,
       ...rest
@@ -203,18 +213,46 @@ export class OpenRouterService {
   }
 
   /**
+   * Opens the provider outage alert when OpenRouter refuses the platform's own
+   * key for lack of credit or budget. A customer's key never does.
+   */
+  private reportPlatformRefusal(
+    error: unknown,
+    apiKeyOverride: string | undefined,
+  ): boolean {
+    if (apiKeyOverride) return false;
+    const { providerMessage, transportStatus } =
+      this.getSafeErrorDetails(error);
+    const isRefused =
+      transportStatus === 402 ||
+      (transportStatus === 403 &&
+        SPENDING_LIMIT_PATTERN.test(providerMessage ?? ''));
+    if (isRefused) void this.creditAlerts?.refused('openrouter');
+    return isRefused;
+  }
+
+  /**
    * A request the provider refused as a client error (a bad argument for the
    * model, a model with no endpoint under the account's data policy, a rate
    * limit) is a condition of that call, and the caller still gets the error to
    * handle. The same statuses are not reported when an axios error carries them
    * (see `buildLoggedErrorReport`); this error is flattened first, so it says
    * so here. 401, 402 and 5xx stay errors: a revoked key, spent credits and a
-   * provider outage are ours to see.
+   * provider outage are ours to see. So does our own key's used-up spending
+   * limit, which OpenRouter reports as a 403.
    */
-  private logRequestFailure(message: string, error: unknown): void {
+  private logRequestFailure(
+    message: string,
+    error: unknown,
+    isPlatformRefusal: boolean,
+  ): void {
     const details = this.getSafeErrorDetails(error);
     const status = details.status ?? details.transportStatus;
-    if (status !== undefined && HANDLED_PROVIDER_CLIENT_STATUSES.has(status)) {
+    if (
+      !isPlatformRefusal &&
+      status !== undefined &&
+      HANDLED_PROVIDER_CLIENT_STATUSES.has(status)
+    ) {
       this.loggerService.warn(message, details);
       return;
     }
@@ -247,6 +285,7 @@ export class OpenRouterService {
               'HTTP-Referer': 'https://genfeed.ai',
               'X-Title': 'Genfeed AI',
             },
+            signal: params.signal,
             timeout: UPLOAD_HTTP_TIMEOUT_MS,
           },
         ),
@@ -255,6 +294,7 @@ export class OpenRouterService {
     try {
       return (await send(params)).data;
     } catch (error: unknown) {
+      params.signal?.throwIfAborted();
       const details = this.getSafeErrorDetails(error);
       const isReasoningMandatory =
         params.reasoning?.enabled === false &&
@@ -283,11 +323,18 @@ export class OpenRouterService {
           apiKey,
         );
 
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('openrouter');
       return await this.attachExactUsageCost(data, apiKey);
     } catch (error: unknown) {
+      const isPlatformRefusal = this.reportPlatformRefusal(
+        error,
+        apiKeyOverride,
+      );
+      params.signal?.throwIfAborted();
       this.logRequestFailure(
         `${this.constructorName}.chatCompletion failed`,
         error,
+        isPlatformRefusal,
       );
       throw error;
     }
@@ -302,10 +349,16 @@ export class OpenRouterService {
     let response: unknown;
     try {
       response = await this.postChatCompletion<unknown>(params, apiKey);
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('openrouter');
     } catch (error: unknown) {
+      const isPlatformRefusal = this.reportPlatformRefusal(
+        error,
+        apiKeyOverride,
+      );
       this.logRequestFailure(
         `${this.constructorName}.chatCompletionWithEvidence failed`,
         error,
+        isPlatformRefusal,
       );
       throw error;
     }
@@ -364,6 +417,7 @@ export class OpenRouterService {
             provider: {
               ...OPENROUTER_FIRST_PARTY_PROVIDER_POLICY,
               require_parameters: true,
+              ...(params.maxPrice ? { max_price: params.maxPrice } : {}),
             },
           },
           {
@@ -377,11 +431,13 @@ export class OpenRouterService {
           },
         ),
       );
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('openrouter');
       return this.attachExactUsageCost(
         normalizeMediaResponse(response.data),
         apiKey,
       );
     } catch (error: unknown) {
+      this.reportPlatformRefusal(error, apiKeyOverride);
       // Neither media bytes nor signed asset URLs belong in provider error logs.
       this.loggerService.warn('Media assessment transport unavailable', {
         model: params.model,
@@ -424,8 +480,10 @@ export class OpenRouterService {
         ),
       );
 
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('openrouter');
       return response.data;
     } catch (error: unknown) {
+      this.reportPlatformRefusal(error, apiKeyOverride);
       const { status } = this.getSafeErrorDetails(error);
       if (status === 400) {
         this.loggerService.warn(`${this.constructorName}.embeddings rejected`, {
@@ -470,6 +528,7 @@ export class OpenRouterService {
 
       const stream = response.data as AsyncIterable<Uint8Array | string>;
 
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('openrouter');
       return new ReadableStream<string>({
         async start(controller) {
           const decoder = new TextDecoder();
@@ -544,6 +603,7 @@ export class OpenRouterService {
         },
       });
     } catch (error: unknown) {
+      this.reportPlatformRefusal(error, apiKeyOverride);
       this.loggerService.error(
         `${this.constructorName}.streamChatCompletion failed`,
         this.getSafeErrorDetails(error),
@@ -569,9 +629,12 @@ export class OpenRouterService {
       return await this.streamChatCompletionAggregatedOnce(
         params,
         apiKey,
+        !apiKeyOverride,
         onToken,
       );
     } catch (error: unknown) {
+      this.reportPlatformRefusal(error, apiKeyOverride);
+      params.signal?.throwIfAborted();
       this.loggerService.error(
         `${this.constructorName}.streamChatCompletionAggregated failed`,
         this.getSafeErrorDetails(error),
@@ -583,6 +646,7 @@ export class OpenRouterService {
   private async streamChatCompletionAggregatedOnce(
     params: OpenRouterChatCompletionParams,
     apiKey: string,
+    hosted: boolean,
     onToken?: OpenRouterStreamTokenHandler,
   ): Promise<OpenRouterChatCompletionResponse> {
     let content = '';
@@ -660,11 +724,13 @@ export class OpenRouterService {
             'X-Title': 'Genfeed AI',
           },
           responseType: 'stream',
+          signal: params.signal,
           timeout: UPLOAD_HTTP_TIMEOUT_MS,
         },
       ),
     );
 
+    if (hosted) void this.creditAlerts?.recovered('openrouter');
     const stream = response.data as AsyncIterable<Uint8Array | string>;
     const decoder = new TextDecoder();
     let buffer = '';

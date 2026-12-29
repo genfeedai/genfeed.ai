@@ -124,6 +124,33 @@ describe('RouterService', () => {
   });
 
   describe('selectModel', () => {
+    it('never routes writing to an image-reading model', async () => {
+      modelsService.findAllActive.mockResolvedValue([
+        createMockModel({
+          capabilities: ['brand-ocr'],
+          category: ModelCategory.TEXT,
+          key: 'fal-ai/florence-2-large',
+          qualityTier: 'ultra',
+        }),
+        createMockModel({
+          category: ModelCategory.TEXT,
+          key: 'writer',
+          qualityTier: 'basic',
+        }),
+      ]);
+
+      const result = await service.selectModel({
+        category: ModelCategory.TEXT,
+        prioritize: 'quality',
+        prompt: 'Write a post',
+      });
+
+      expect(result.selectedModel).toBe('writer');
+      expect(result.alternatives.map((row) => row.model)).not.toContain(
+        'fal-ai/florence-2-large',
+      );
+    });
+
     describe('video requests', () => {
       const shortOnly = {
         category: ModelCategory.VIDEO,
@@ -1895,6 +1922,21 @@ describe('RouterService', () => {
   });
 
   describe('resolveModelKey', () => {
+    it.each(['fal-ai/nano-banana/edit', 'google-veo-3', 'imagen-4'])(
+      'does not silently replace saved %s on a fresh install',
+      async (key) => {
+        modelsService.findAllActive.mockResolvedValue([
+          createMockModel({ key: 'new-default', isDefault: true }),
+        ]);
+        modelsService.findOne.mockResolvedValue(null);
+        await expect(
+          service.resolveModelKey({
+            candidates: [key, 'new-default'],
+            category: ModelCategory.IMAGE,
+          }),
+        ).rejects.toThrow('was retired. Pick a new model');
+      },
+    );
     it('restricts candidate and default selection to the supplied eligible keys', async () => {
       modelsService.findAllActive.mockResolvedValue([
         createMockModel({ key: 'ineligible-default', isDefault: true }),

@@ -90,11 +90,14 @@ export type SchedulerPostTarget = {
   ingredients?: Pick<Ingredient, 'id' | 'category'>[];
   label?: string | null;
   lastAttemptAt: Date | null;
+  nextScheduledDate?: Date | null;
   order: number;
   platform: string;
   publicationDate: Date | null;
   publishedAt: Date | null;
   publishApprovalId: string | null;
+  removedFromPlatformAt: Date | null;
+  analyticsFailureCount: number;
   retryCount: number;
   scheduledDate: Date | null;
   status: string;
@@ -121,6 +124,7 @@ export type SchedulerPostAnalytics = {
   date: Date;
   engagementRate: number;
   id: string;
+  impressions: number | null;
   organizationId: string;
   platform: string;
   postId: string;

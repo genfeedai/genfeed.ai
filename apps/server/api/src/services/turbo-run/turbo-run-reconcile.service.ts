@@ -58,6 +58,7 @@ export type StrandedTurboRun = {
 @Injectable()
 export class TurboRunReconcileService {
   private reviewSweepCursor?: string;
+  private strandedSweepCursor?: { createdAt: Date; id: string };
   constructor(
     private readonly prisma: PrismaService,
     private readonly logger: LoggerService,
@@ -80,6 +81,9 @@ export class TurboRunReconcileService {
    *   handed to the queue and the job was lost. `queuedAt` is what keeps the
    *   sweep from auto-starting runs that were deliberately created and not
    *   run.
+   *
+   * A run can stay stranded across ticks (its job is still waiting, or cannot
+   * be queued), so each tick reads on from the last one and wraps around.
    */
   async findStrandedTurboRuns(
     limit: number = TURBO_RUN_RECONCILE_SWEEP_LIMIT,
@@ -88,12 +92,14 @@ export class TurboRunReconcileService {
     const now = Date.now();
     const leaseStaleBefore = new Date(now - TURBO_RUN_LEASE_STALE_MS);
     const pickupStaleBefore = new Date(now - TURBO_RUN_QUEUE_PICKUP_STALE_MS);
+    const cursor = this.strandedSweepCursor;
 
     // tenant-scope-ignore: platform maintenance sweep — it must see stranded runs across every organization, and each result carries its own organizationId so all downstream work stays scoped
     const candidates = await this.prisma.turboRun.findMany({
-      orderBy: { updatedAt: 'asc' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: {
         config: true,
+        createdAt: true,
         id: true,
         organizationId: true,
         status: true,
@@ -112,9 +118,29 @@ export class TurboRunReconcileService {
             updatedAt: { lt: pickupStaleBefore },
           },
         ],
+        // A keyset, not a Prisma cursor: a resumed row leaves this filter.
+        ...(cursor
+          ? {
+              AND: [
+                {
+                  OR: [
+                    { createdAt: { gt: cursor.createdAt } },
+                    {
+                      AND: [
+                        { createdAt: cursor.createdAt },
+                        { id: { gt: cursor.id } },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            }
+          : {}),
         isDeleted: false,
       },
     });
+    this.strandedSweepCursor =
+      candidates.length === limit ? candidates.at(-1) : undefined;
 
     const stranded: StrandedTurboRun[] = [];
 
@@ -132,12 +158,25 @@ export class TurboRunReconcileService {
 
       const resumeCount = config.resumeCount ?? 0;
       if (resumeCount >= TURBO_RUN_MAX_RESUME_ATTEMPTS) {
-        await this.failExhaustedTurboRun({
-          turboRunId: candidate.id,
-          organizationId: candidate.organizationId,
-          resumeCount,
-          userId: candidate.userId,
-        });
+        try {
+          await this.failExhaustedTurboRun({
+            turboRunId: candidate.id,
+            organizationId: candidate.organizationId,
+            resumeCount,
+            userId: candidate.userId,
+          });
+        } catch (error: unknown) {
+          // One broken row must not stop the rest of the sweep.
+          this.logger.error(
+            `Turbo run ${candidate.id} could not be failed out`,
+            error,
+            {
+              turboRunId: candidate.id,
+              organizationId: candidate.organizationId,
+              resumeCount,
+            },
+          );
+        }
         continue;
       }
 

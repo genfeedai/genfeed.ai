@@ -1,389 +1,525 @@
-import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
-import type { CampaignTargetsService } from '@api/collections/campaign-targets/services/campaign-targets.service';
-import type { OutreachCampaignDocument } from '@api/collections/outreach-campaigns/schemas/outreach-campaign.schema';
+import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { CampaignTargetsService } from '@api/collections/campaign-targets/services/campaign-targets.service';
+import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { OutreachCampaignTargetOperationsService } from '@api/collections/outreach-campaigns/services/outreach-campaign-target-operations.service';
-import type { OutreachCampaignsService } from '@api/collections/outreach-campaigns/services/outreach-campaigns.service';
-import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type {
-  CampaignDiscoveryService,
-  DiscoveredTarget,
-} from '@api/services/campaign/campaign-discovery.service';
-import type { CampaignExecutorService } from '@api/services/campaign/campaign-executor.service';
+import { OutreachCampaignsService } from '@api/collections/outreach-campaigns/services/outreach-campaigns.service';
+import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import { CampaignDiscoveryService } from '@api/services/campaign/campaign-discovery.service';
+import { CampaignExecutorService } from '@api/services/campaign/campaign-executor.service';
+import type { BotActionExecutorService } from '@api/services/reply-bot/bot-action-executor.service';
+import type { ReplyGenerationService } from '@api/services/reply-bot/reply-generation.service';
+import type { SocialMonitorService } from '@api/services/reply-bot/social-monitor.service';
 import {
-  CampaignDiscoverySource,
-  CampaignPlatform,
-  CampaignTargetStatus,
-  CampaignTargetType,
-  CampaignType,
-} from '@genfeedai/contracts';
-import { BadRequestException } from '@nestjs/common';
+  createInMemoryPrisma,
+  createInMemoryTables,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
+import { createSystemWorkflowRunnerMock } from '@api/shared/testing/system-workflow-runner-mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
+
+vi.unmock('@genfeedai/prisma');
+
+const NOW = new Date('2026-09-08T12:00:00Z');
+const OWNER = {
+  brandId: 'brand-1',
+  organizationId: 'org-1',
+  userId: 'user-1',
+};
+const USER = { ...OWNER, id: 'user-1' } as AuthenticatedUser;
+const NOT_FOUND = { status: 404 };
+const UNAVAILABLE = {
+  response: { code: 'outreach_capability.unavailable' },
+};
+const tweet = (id: number | string) => `https://x.com/genfeedai/status/${id}`;
+
+/** The real campaign services on fake tables, a fake search and a fake writer. */
+function createWorld(campaignRow: Row = {}) {
+  const tables = createInMemoryTables({
+    defaults: { campaignTarget: { scheduleVersion: 1, status: 'PENDING' } },
+    relations: {
+      campaignTarget: {
+        campaign: { from: 'campaignId', table: 'outreachCampaign', to: 'id' },
+      },
+    },
+  });
+  const campaign = tables.insert('outreachCampaign', {
+    campaignType: 'manual',
+    config: {},
+    id: 'campaign-1',
+    platform: 'twitter',
+    ...OWNER,
+    ...campaignRow,
+  });
+  tables.insert('outreachCampaign', { ...OWNER, id: 'other-campaign' });
+  const prisma = asPrismaService(createInMemoryPrisma(tables) as object);
+  const logger = createMockLogger();
+  const targetsService = new CampaignTargetsService(prisma, logger);
+  const campaignsService = new OutreachCampaignsService(prisma, logger);
+
+  const social = {
+    /** Each search, with how many results it asked for. */
+    asked: [] as Array<[string, number]>,
+    found: {} as Record<string, string[]>,
+  };
+  const discovery = new CampaignDiscoveryService(
+    logger,
+    {
+      searchContent: async (
+        _platform: string,
+        query: string,
+        { limit }: { limit: number },
+      ) => {
+        social.asked.push([query, limit]);
+        return (social.found[query] ?? []).map((id) => ({
+          authorId: `author-${id}`,
+          authorUsername: 'someone',
+          contentUrl: tweet(id),
+          createdAt: NOW,
+          id,
+          metrics: { comments: 1, likes: 20, shares: 3 },
+          text: `About ${query}`,
+        }));
+      },
+    } as unknown as SocialMonitorService,
+    targetsService,
+  );
+
+  const writer = { asked: [] as Row[] };
+  const executor = new CampaignExecutorService(
+    logger,
+    campaignsService,
+    targetsService,
+    {} as CredentialsService,
+    {
+      generateReply: async (options: Row) => {
+        writer.asked.push(options);
+        return { text: 'A written reply' };
+      },
+    } as unknown as ReplyGenerationService,
+    {} as BotActionExecutorService,
+    createSystemWorkflowRunnerMock() as unknown as SystemWorkflowRunnerService,
+  );
+  executor.onModuleInit();
+
+  return {
+    addTarget: (row: Row = {}) =>
+      tables.insert('campaignTarget', {
+        campaignId: 'campaign-1',
+        data: {},
+        organizationId: 'org-1',
+        ...row,
+      }),
+    campaign,
+    service: new OutreachCampaignTargetOperationsService(
+      targetsService,
+      discovery,
+      executor,
+      campaignsService,
+    ),
+    social,
+    targets: () => tables.table('campaignTarget'),
+    writer,
+  };
+}
+
+type World = ReturnType<typeof createWorld>;
+type AddTargets = Parameters<World['service']['addTargets']>[2];
+
+const DISCOVERY = {
+  discoveryConfig: {
+    excludeAuthors: [],
+    keywords: ['ai'],
+    maxAgeHours: 24,
+    maxEngagement: 1000,
+    minEngagement: 0,
+  },
+};
 
 describe('OutreachCampaignTargetOperationsService', () => {
-  const organizationId = 'org_1';
-  const user = {
-    brandId: 'brand_1',
-    id: 'user_1',
-    organizationId,
-    userId: 'user_1',
-  } as User;
-  const campaignsService = {
-    findOneById: vi.fn(),
-  };
-  const targetsService = {
-    createManyForCampaign: vi.fn(),
-    countByCampaignStatus: vi.fn(),
-    findPageByCampaign: vi.fn(),
-    findById: vi.fn(),
-    findExistingExternalIds: vi.fn(),
-  };
-  const discoveryService = {
-    addDiscoveredTargetsToCampaign: vi.fn(),
-    discoverTargets: vi.fn(),
-  };
-  const executorService = {
-    previewReply: vi.fn(),
-  };
-  const service = new OutreachCampaignTargetOperationsService(
-    targetsService as unknown as CampaignTargetsService,
-    discoveryService as unknown as CampaignDiscoveryService,
-    executorService as unknown as CampaignExecutorService,
-    campaignsService as unknown as OutreachCampaignsService,
-  );
-  const executableCampaign = {
-    campaignType: CampaignType.MANUAL,
-    discoveryConfig: {
-      excludeAuthors: [],
-      hashtags: [],
-      keywords: ['genfeed'],
-      maxAgeHours: 24,
-      maxEngagement: 1000,
-      minEngagement: 0,
-      minRelevanceScore: 0,
-      subreddits: [],
-    },
-    id: 'campaign_1',
-    organizationId,
-    platform: CampaignPlatform.TWITTER,
-  } as unknown as OutreachCampaignDocument;
-  const unavailableCampaign = {
-    ...executableCampaign,
-    platform: CampaignPlatform.REDDIT,
-  } as OutreachCampaignDocument;
-
   beforeEach(() => {
-    vi.clearAllMocks();
-    campaignsService.findOneById.mockResolvedValue(executableCampaign);
-    targetsService.createManyForCampaign.mockResolvedValue(0);
-    targetsService.findExistingExternalIds.mockResolvedValue(new Set());
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it('preserves the campaign not-found category after the scoped lookup', async () => {
-    campaignsService.findOneById.mockResolvedValue(null);
+  const OPERATIONS: Array<[string, (world: World) => Promise<unknown>]> = [
+    [
+      'adding targets',
+      ({ service }) =>
+        service.addTargets('campaign-1', USER, { urls: [tweet(1)] }),
+    ],
+    [
+      'discovering targets',
+      ({ service }) =>
+        service.discoverTargets('campaign-1', USER, { addToCampaign: true }),
+    ],
+    [
+      'previewing a reply',
+      ({ service }) => service.previewReply('campaign-1', 'target-1', USER),
+    ],
+  ];
+  const createReadyWorld = (row: Row = {}) => {
+    const world = createWorld({ config: DISCOVERY, ...row });
+    world.addTarget({ externalId: 'known', id: 'target-1' });
+    world.social.found = { ai: ['1'] };
+    return world;
+  };
+  const expectNothingDone = (world: World) => {
+    expect(world.targets()).toHaveLength(1);
+    expect(world.social.asked).toEqual([]);
+    expect(world.writer.asked).toEqual([]);
+  };
 
-    await expect(
-      service.getTargets('missing', user, { limit: 20, page: 1 }),
-    ).rejects.toBeInstanceOf(NotFoundException);
-    expect(campaignsService.findOneById).toHaveBeenCalledWith(
-      'missing',
-      organizationId,
-      user.brandId,
-    );
-    expect(targetsService.findPageByCampaign).not.toHaveBeenCalled();
+  it.each(
+    [
+      ...OPERATIONS,
+      [
+        'listing targets',
+        ({ service }: World) =>
+          service.getTargets('campaign-1', USER, { limit: 20, page: 1 }),
+      ] as (typeof OPERATIONS)[number],
+    ].flatMap(([name, run]) =>
+      [
+        { brandId: 'brand-2' },
+        { id: 'campaign-2' },
+        { isDeleted: true },
+        { organizationId: 'org-2' },
+      ].map((row): [string, Row, typeof run] => [name, row, run]),
+    ),
+  )('%s does not find a campaign with %j', async (_name, row, run) => {
+    const world = createReadyWorld(row);
+    await expect(run(world)).rejects.toMatchObject(NOT_FOUND);
+    expectNothingDone(world);
   });
 
-  describe('addTargets', () => {
-    it('normalizes, deduplicates, looks up once, and inserts URL targets once', async () => {
-      targetsService.findExistingExternalIds.mockResolvedValue(new Set(['2']));
-      targetsService.createManyForCampaign.mockResolvedValue(1);
+  it.each(OPERATIONS)(
+    '%s is refused on a platform we cannot use',
+    async (_name, run) => {
+      const world = createReadyWorld({ platform: 'reddit' });
+      await expect(run(world)).rejects.toMatchObject(UNAVAILABLE);
+      expectNothingDone(world);
+    },
+  );
+
+  describe('adding links', () => {
+    it('adds each post once and counts the rest as skipped', async () => {
+      const { addTarget, campaign, service, targets } = createWorld({
+        config: { totalTargets: 4 },
+      });
+      addTarget({ externalId: '2' });
+      // Known elsewhere, or no longer known here: these are new again.
+      addTarget({ campaignId: 'campaign-2', externalId: '3' });
+      addTarget({ externalId: '4', isDeleted: true });
+      const before = targets().length;
 
       await expect(
-        service.addTargets('campaign_1', user, {
+        service.addTargets('campaign-1', USER, {
           urls: [
-            'https://x.com/genfeedai/status/1',
+            tweet(1),
             'https://twitter.com/genfeedai/status/1',
             'not-a-url',
-            'https://x.com/genfeedai/status/2',
+            tweet(2),
+            tweet(3),
+            tweet(4),
           ],
         }),
-      ).resolves.toEqual({ added: 1, skipped: 3 });
+      ).resolves.toEqual({ added: 3, skipped: 3 });
 
-      expect(campaignsService.findOneById).toHaveBeenCalledWith(
-        'campaign_1',
-        organizationId,
-        user.brandId,
-      );
-      expect(targetsService.findExistingExternalIds).toHaveBeenCalledOnce();
-      expect(targetsService.findExistingExternalIds).toHaveBeenCalledWith(
-        'campaign_1',
-        organizationId,
-        ['1', '2'],
-      );
-      expect(targetsService.createManyForCampaign).toHaveBeenCalledOnce();
-      expect(targetsService.createManyForCampaign).toHaveBeenCalledWith(
-        'campaign_1',
-        organizationId,
-        [
-          {
-            campaignId: 'campaign_1',
-            contentUrl: 'https://x.com/genfeedai/status/1',
-            discoverySource: CampaignDiscoverySource.MANUAL,
-            externalId: '1',
-            organizationId,
-            platform: CampaignPlatform.TWITTER,
-            targetType: CampaignTargetType.TWEET,
+      expect(targets().slice(before)).toMatchObject(
+        ['1', '3', '4'].map((id) => ({
+          campaignId: 'campaign-1',
+          data: {
+            contentUrl: tweet(id),
+            discoverySource: 'manual',
+            platform: 'twitter',
+            targetType: 'tweet',
           },
-        ],
+          externalId: id,
+          organizationId: 'org-1',
+          status: 'PENDING',
+        })),
       );
+      expect(campaign.config).toEqual({ totalTargets: 7 });
     });
 
-    it('normalizes DM usernames and preserves duplicate skip behavior', async () => {
-      campaignsService.findOneById.mockResolvedValue({
-        ...executableCampaign,
-        campaignType: CampaignType.DM_OUTREACH,
-      });
-      targetsService.findExistingExternalIds.mockResolvedValue(
-        new Set(['bob']),
-      );
-      targetsService.createManyForCampaign.mockResolvedValue(1);
-
+    it('adds none when one is on another platform', async () => {
+      const { service, targets } = createWorld();
       await expect(
-        service.addTargets('campaign_1', user, {
-          targetType: CampaignTargetType.DM_RECIPIENT,
-          usernames: [' @Alice ', 'alice', '', '@Bob'],
-        }),
-      ).resolves.toEqual({ added: 1, skipped: 1 });
-
-      expect(targetsService.findExistingExternalIds).toHaveBeenCalledOnce();
-      expect(targetsService.findExistingExternalIds).toHaveBeenCalledWith(
-        'campaign_1',
-        organizationId,
-        ['alice', 'bob'],
-      );
-      expect(targetsService.createManyForCampaign).toHaveBeenCalledWith(
-        'campaign_1',
-        organizationId,
-        [
-          {
-            campaignId: 'campaign_1',
-            contentUrl: 'https://x.com/alice',
-            discoverySource: CampaignDiscoverySource.MANUAL,
-            externalId: 'alice',
-            organizationId,
-            platform: CampaignPlatform.TWITTER,
-            recipientUsername: 'alice',
-            status: CampaignTargetStatus.PENDING,
-            targetType: CampaignTargetType.DM_RECIPIENT,
-          },
-        ],
-      );
-    });
-
-    it('preserves the DM campaign validation category before persistence', async () => {
-      await expect(
-        service.addTargets('campaign_1', user, {
-          targetType: CampaignTargetType.DM_RECIPIENT,
-          usernames: ['alice'],
-        }),
-      ).rejects.toThrow('Campaign is not a DM outreach campaign');
-      expect(targetsService.findExistingExternalIds).not.toHaveBeenCalled();
-      expect(targetsService.createManyForCampaign).not.toHaveBeenCalled();
-    });
-
-    it('rejects unavailable capability before target persistence', async () => {
-      campaignsService.findOneById.mockResolvedValue(unavailableCampaign);
-
-      await expect(
-        service.addTargets('campaign_1', user, {
-          urls: ['https://x.com/genfeedai/status/1'],
-        }),
-      ).rejects.toBeInstanceOf(BadRequestException);
-
-      expect(targetsService.findExistingExternalIds).not.toHaveBeenCalled();
-      expect(targetsService.createManyForCampaign).not.toHaveBeenCalled();
-    });
-
-    it('rejects a mismatched target platform before target persistence', async () => {
-      await expect(
-        service.addTargets('campaign_1', user, {
-          urls: ['https://reddit.com/r/test/comments/abc123/title'],
+        service.addTargets('campaign-1', USER, {
+          urls: [tweet(1), 'https://reddit.com/r/test/comments/abc123/title'],
         }),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({
-          code: 'outreach_capability.target_platform_mismatch',
-        }),
+        response: { code: 'outreach_capability.target_platform_mismatch' },
       });
-
-      expect(targetsService.findExistingExternalIds).not.toHaveBeenCalled();
-      expect(targetsService.createManyForCampaign).not.toHaveBeenCalled();
+      expect(targets()).toEqual([]);
     });
+
+    it.each([{}, { targetType: 'dm_recipient' }])(
+      'adds nothing for %j without a list',
+      async (body) => {
+        const { service, targets } = createWorld({
+          campaignType: 'dm_outreach',
+        });
+        await expect(
+          service.addTargets('campaign-1', USER, body as AddTargets),
+        ).resolves.toEqual({ added: 0, skipped: 0 });
+        expect(targets()).toEqual([]);
+      },
+    );
   });
 
-  describe('parseUrl', () => {
-    it('preserves valid and invalid response shapes', () => {
-      expect(service.parseUrl('not-a-url')).toEqual({ valid: false });
-      expect(service.parseUrl('https://x.com/genfeedai/status/123')).toEqual({
-        externalId: '123',
-        platform: CampaignPlatform.TWITTER,
-        targetType: CampaignTargetType.TWEET,
-        valid: true,
-      });
-    });
-  });
+  describe('adding people to message', () => {
+    const add = (world: World, usernames: string[]) =>
+      world.service.addTargets('campaign-1', USER, {
+        targetType: 'dm_recipient',
+        usernames,
+      } as AddTargets);
 
-  describe('getTargets', () => {
-    it('pages the campaign tenant returned by the scoped lookup and adds the status breakdown', async () => {
-      const page = {
-        docs: [{ id: 'target_1' }],
-        hasNextPage: true,
-        hasPrevPage: false,
-        limit: 20,
-        nextPage: 2,
-        page: 1,
-        pagingCounter: 1,
-        prevPage: null,
-        totalDocs: 45,
-        totalPages: 3,
-      };
-      const statusCounts = { PENDING: 40, SENT: 5 };
-      targetsService.findPageByCampaign.mockResolvedValue(page);
-      targetsService.countByCampaignStatus.mockResolvedValue(statusCounts);
-      const query = { limit: 20, page: 1 };
-
+    it('adds each person once, however the name is written', async () => {
+      const world = createWorld({ campaignType: 'dm_outreach' });
+      world.addTarget({ externalId: 'bob' });
       await expect(
-        service.getTargets('campaign_1', user, query),
-      ).resolves.toEqual({
-        data: page.docs,
+        add(world, [' @Alice ', 'alice', '', ' @ ', '@Bob']),
+      ).resolves.toEqual({ added: 1, skipped: 1 });
+      expect(world.targets().slice(1)).toMatchObject([
+        {
+          campaignId: 'campaign-1',
+          data: {
+            contentUrl: 'https://x.com/alice',
+            discoverySource: 'manual',
+            platform: 'twitter',
+            recipientUsername: 'alice',
+            targetType: 'dm_recipient',
+          },
+          externalId: 'alice',
+          organizationId: 'org-1',
+          status: 'PENDING',
+        },
+      ]);
+    });
+
+    it('is refused in a campaign that posts replies', async () => {
+      const world = createWorld();
+      await expect(add(world, ['alice'])).rejects.toMatchObject({
+        message: 'Campaign is not a DM outreach campaign',
+        status: 400,
+      });
+      expect(world.targets()).toEqual([]);
+    });
+  });
+
+  it.each([
+    ['not-a-url', { valid: false }],
+    [
+      tweet(123),
+      {
+        externalId: '123',
+        platform: 'twitter',
+        targetType: 'tweet',
+        valid: true,
+      },
+    ],
+    [
+      'https://reddit.com/r/test/comments/abc123/title/def456',
+      {
+        externalId: 'def456',
+        platform: 'reddit',
+        targetType: 'reddit_comment',
+        valid: true,
+      },
+    ],
+  ])('reads the link %s', (url, expected) => {
+    expect(createWorld().service.parseUrl(url)).toEqual(expected);
+  });
+
+  describe('listing targets', () => {
+    it('gives one page, oldest first, with counts for the whole campaign', async () => {
+      const { addTarget, service } = createWorld();
+      for (const [index, status] of [
+        'SENT',
+        'PENDING',
+        'PENDING',
+        'PENDING',
+      ].entries())
+        addTarget({
+          createdAt: new Date(NOW.getTime() - index),
+          data: { authorUsername: `author-${index}` },
+          id: `target-${index}`,
+          status,
+        });
+      addTarget({ campaignId: 'campaign-2' });
+      addTarget({ isDeleted: true });
+      const meta = { statusCounts: { PENDING: 3, SENT: 1 } };
+
+      const page = await service.getTargets('campaign-1', USER, {
+        limit: 2,
+        page: 2,
+      });
+      expect(page).toMatchObject({
+        data: [
+          { authorUsername: 'author-1', id: 'target-1' },
+          { authorUsername: 'author-0', id: 'target-0' },
+        ],
         links: {
           pagination: {
-            hasNext: true,
-            hasPrev: false,
-            limit: 20,
-            next: 2,
-            page: 1,
-            pages: 3,
-            prev: null,
-            total: 45,
+            hasNext: false,
+            hasPrev: true,
+            limit: 2,
+            page: 2,
+            pages: 2,
+            total: 4,
           },
         },
-        meta: { statusCounts },
       });
-      expect(targetsService.findPageByCampaign).toHaveBeenCalledWith(
-        'campaign_1',
-        organizationId,
-        query,
-      );
-      expect(targetsService.countByCampaignStatus).toHaveBeenCalledWith(
-        'campaign_1',
-        organizationId,
-      );
+      expect(page.meta).toEqual(meta);
+
+      const sent = await service.getTargets('campaign-1', USER, {
+        limit: 2,
+        page: 1,
+        status: 'SENT',
+      } as Parameters<typeof service.getTargets>[2]);
+      expect(sent.data.map(({ id }) => id)).toEqual(['target-0']);
+      expect(sent.meta).toEqual(meta);
+    });
+
+    it('reads another organization only when that was allowed', async () => {
+      const { addTarget, service } = createWorld({
+        brandId: 'brand-2',
+        organizationId: 'org-2',
+      });
+      addTarget({ id: 'theirs', organizationId: 'org-2' });
+      const list = (brandId?: string) =>
+        service.getTargets(
+          'campaign-1',
+          USER,
+          { limit: 20, page: 1 },
+          {
+            brandId,
+            isOrganizationOverride: true,
+            organizationId: 'org-2',
+          },
+        );
+      for (const brandId of ['brand-2', undefined])
+        expect((await list(brandId)).data).toMatchObject([{ id: 'theirs' }]);
+      await expect(list('brand-1')).rejects.toMatchObject(NOT_FOUND);
     });
   });
 
-  describe('discoverTargets', () => {
-    const discoveredTargets = [
-      {
-        externalId: 'target_1',
-      } as DiscoveredTarget,
-    ];
-
-    it('defaults the discovery limit to 50 and returns unpersisted targets', async () => {
-      discoveryService.discoverTargets.mockResolvedValue(discoveredTargets);
-
+  describe('discovering targets', () => {
+    it('shows what it found without adding it', async () => {
+      const { addTarget, service, social, targets } = createWorld({
+        config: DISCOVERY,
+      });
+      addTarget({ externalId: '1' });
+      social.found = { ai: ['1', '2'] };
       await expect(
-        service.discoverTargets('campaign_1', user, {}),
-      ).resolves.toEqual({
+        service.discoverTargets('campaign-1', USER, {}),
+      ).resolves.toMatchObject({
         added: 0,
         discovered: 1,
-        targets: discoveredTargets,
+        targets: [{ contentText: 'About ai', externalId: '2' }],
       });
-      expect(discoveryService.discoverTargets).toHaveBeenCalledWith(
-        executableCampaign,
-        50,
-      );
-      expect(
-        discoveryService.addDiscoveredTargetsToCampaign,
-      ).not.toHaveBeenCalled();
+      expect(social.asked).toEqual([['ai', 50]]);
+      expect(targets()).toHaveLength(1);
     });
 
-    it('persists discovered targets and omits them from the response when requested', async () => {
-      discoveryService.discoverTargets.mockResolvedValue(discoveredTargets);
-      discoveryService.addDiscoveredTargetsToCampaign.mockResolvedValue(1);
-
+    it('adds what it found when asked to', async () => {
+      const { campaign, service, social, targets } = createWorld({
+        config: DISCOVERY,
+      });
+      social.found = { ai: ['1', '2', '3'] };
       await expect(
-        service.discoverTargets('campaign_1', user, {
+        service.discoverTargets('campaign-1', USER, {
           addToCampaign: true,
-          limit: 10,
+          limit: 2,
         }),
-      ).resolves.toEqual({ added: 1, discovered: 1, targets: [] });
-      expect(
-        discoveryService.addDiscoveredTargetsToCampaign,
-      ).toHaveBeenCalledWith(executableCampaign, discoveredTargets);
+      ).resolves.toEqual({ added: 2, discovered: 2, targets: [] });
+      expect(social.asked).toEqual([['ai', 2]]);
+      expect(targets()).toMatchObject([
+        {
+          campaignId: 'campaign-1',
+          data: {
+            authorUsername: 'someone',
+            contentUrl: tweet(1),
+            discoverySource: 'keyword_search',
+            matchedKeyword: 'ai',
+          },
+          externalId: '1',
+          organizationId: 'org-1',
+        },
+        { externalId: '2' },
+      ]);
+      expect(campaign.config).toMatchObject({ totalTargets: 2 });
     });
 
-    it('rejects unavailable capability before provider access', async () => {
-      campaignsService.findOneById.mockResolvedValue(unavailableCampaign);
-
+    it('adds nothing when it found nothing', async () => {
+      const { service } = createWorld({ config: DISCOVERY });
       await expect(
-        service.discoverTargets('campaign_1', user, { limit: 10 }),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(discoveryService.discoverTargets).not.toHaveBeenCalled();
-      expect(
-        discoveryService.addDiscoveredTargetsToCampaign,
-      ).not.toHaveBeenCalled();
+        service.discoverTargets('campaign-1', USER, { addToCampaign: true }),
+      ).resolves.toEqual({ added: 0, discovered: 0, targets: [] });
     });
 
-    it('preserves the missing discovery configuration error before provider access', async () => {
-      campaignsService.findOneById.mockResolvedValue({
-        ...executableCampaign,
-        discoveryConfig: undefined,
+    it('asks for something to look for first', async () => {
+      const { service } = createWorld();
+      await expect(
+        service.discoverTargets('campaign-1', USER, {}),
+      ).rejects.toMatchObject({
+        message:
+          'Campaign has no discovery configuration. Add keywords, hashtags, or subreddits first.',
+        status: 400,
       });
-
-      await expect(
-        service.discoverTargets('campaign_1', user, {}),
-      ).rejects.toThrow(
-        'Campaign has no discovery configuration. Add keywords, hashtags, or subreddits first.',
-      );
-      expect(discoveryService.discoverTargets).not.toHaveBeenCalled();
     });
   });
 
-  describe('previewReply', () => {
-    it('rejects unavailable capability before target access or generation', async () => {
-      campaignsService.findOneById.mockResolvedValue(unavailableCampaign);
+  describe('previewing a reply', () => {
+    const data = { authorUsername: 'ann', contentText: 'Hello' };
 
+    it('writes it for the post and sends nothing', async () => {
+      const { addTarget, service, targets, writer } = createWorld();
+      addTarget({ data, id: 'target-1' });
+      const before = structuredClone(targets());
       await expect(
-        service.previewReply('campaign_1', 'target_1', user),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(targetsService.findById).not.toHaveBeenCalled();
-      expect(executorService.previewReply).not.toHaveBeenCalled();
+        service.previewReply('campaign-1', 'target-1', USER),
+      ).resolves.toMatchObject({
+        replyText: 'A written reply',
+        target: { ...data, id: 'target-1' },
+      });
+      expect(writer.asked).toMatchObject([
+        {
+          organizationId: 'org-1',
+          tweetAuthor: 'ann',
+          tweetContent: 'Hello',
+          userId: 'user-1',
+        },
+      ]);
+      expect(targets()).toEqual(before);
     });
 
-    it('preserves the target not-found category before generation', async () => {
-      targetsService.findById.mockResolvedValue(null);
-
+    it('fills in the template of the campaign', async () => {
+      const { addTarget, service, writer } = createWorld({
+        config: { aiConfig: { templateText: 'Hi {{author}}: {{content}}' } },
+      });
+      addTarget({ data, id: 'target-1' });
       await expect(
-        service.previewReply('campaign_1', 'missing', user),
-      ).rejects.toBeInstanceOf(NotFoundException);
-      expect(executorService.previewReply).not.toHaveBeenCalled();
+        service.previewReply('campaign-1', 'target-1', USER),
+      ).resolves.toMatchObject({ replyText: 'Hi ann: Hello' });
+      expect(writer.asked).toEqual([]);
     });
 
-    it('loads the target in campaign scope before generating a reply', async () => {
-      const target = { id: 'target_1' };
-      targetsService.findById.mockResolvedValue(target);
-      executorService.previewReply.mockResolvedValue('Hello');
-
+    it.each([
+      { campaignId: 'other-campaign' },
+      { id: 'target-2' },
+      { isDeleted: true },
+      { organizationId: 'org-2' },
+    ])('does not find a target with %j', async (row) => {
+      const { addTarget, service, writer } = createWorld();
+      addTarget({ id: 'target-1', ...row });
       await expect(
-        service.previewReply('campaign_1', 'target_1', user),
-      ).resolves.toEqual({ replyText: 'Hello', target });
-      expect(targetsService.findById).toHaveBeenCalledWith(
-        'target_1',
-        organizationId,
-        'campaign_1',
-      );
-      expect(executorService.previewReply).toHaveBeenCalledWith(
-        executableCampaign,
-        target,
-      );
+        service.previewReply('campaign-1', 'target-1', USER),
+      ).rejects.toMatchObject(NOT_FOUND);
+      expect(writer.asked).toEqual([]);
     });
   });
 });

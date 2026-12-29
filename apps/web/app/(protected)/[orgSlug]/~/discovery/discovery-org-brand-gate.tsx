@@ -5,12 +5,13 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
 } from '@genfeedai/contracts/constants';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { TrendingUp } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { type ReactNode, useEffect, useMemo } from 'react';
 import { BrandPickerCard } from '@/features/brands/components/picker/BrandPickerCard';
 
@@ -35,17 +36,21 @@ function getDiscoveryScopedPath(pathname: string, orgSlug: string): string {
  */
 export function DiscoveryOrgBrandGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const query = useSearchParams().toString();
   const { replace } = useRouter();
   const { brands, isReady } = useBrand();
   const { orgSlug } = useOrgUrl();
+  const settingsModalHref = useSettingsModalHref();
 
   const isOrgDiscoveryRoute = Boolean(
     orgSlug && pathname.includes(`/${orgSlug}/~/discovery`),
   );
-  const discoveryPath = useMemo(
-    () => getDiscoveryScopedPath(pathname, orgSlug),
-    [orgSlug, pathname],
-  );
+  const discoveryPath = useMemo(() => {
+    const path = getDiscoveryScopedPath(pathname, orgSlug);
+    return path === APP_ROUTES.DISCOVERY.TRENDS && query
+      ? `${path}?${query}`
+      : path;
+  }, [orgSlug, pathname, query]);
   const brandChoices = useMemo(
     () =>
       brands
@@ -94,7 +99,9 @@ export function DiscoveryOrgBrandGate({ children }: { children: ReactNode }) {
             size={ButtonSize.SM}
             variant={ButtonVariant.SECONDARY}
           >
-            <Link href={`/${orgSlug}/~/settings/brands`}>Open Brands</Link>
+            <Link href={settingsModalHref('organization/brands')}>
+              Open Brands
+            </Link>
           </Button>
         }
         className="mx-auto max-w-xl"

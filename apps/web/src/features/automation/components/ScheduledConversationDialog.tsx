@@ -84,7 +84,7 @@ export function ScheduledConversationDialog({
   onOpenChange,
   onSaved,
 }: ScheduledConversationDialogProps) {
-  const translate = useTranslations('common.automation.scheduled.conversation');
+  const translate = useTranslations('pages.automation.scheduled.conversation');
   const getService = useAuthedService((token: string) =>
     ScheduledConversationsService.getInstance(token),
   );

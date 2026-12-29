@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import {
   OWNED_INBOX_POST_ORDER_BY,
   publishedInboxPostStateFilter,
@@ -18,6 +19,7 @@ export async function listRecentPublishedTexts(
   platform: string,
   limit: number,
 ): Promise<string[]> {
+  assertPlatformAvailable(platform);
   const posts = await prisma.post.findMany({
     orderBy: OWNED_INBOX_POST_ORDER_BY,
     select: { description: true },

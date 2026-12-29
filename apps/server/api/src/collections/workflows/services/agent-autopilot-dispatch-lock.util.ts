@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { AgentStrategyPerformanceSnapshot } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.types';
 import { isAgentStrategyDue } from '@api/collections/agent-strategies/services/agent-strategy-due.util';
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import type {
   AgentStrategyConfig,
   AgentStrategySnapshot,
@@ -35,16 +36,14 @@ export type ProactiveDispatchOwnership = {
   verifyOwned(): Promise<void>;
 };
 
+export type LoadedRunBrief = {
+  brief: ProactiveRunBrief;
+  performanceSnapshot?: AgentStrategyPerformanceSnapshot;
+};
+
 type ProactiveDispatchContext = {
   prisma: PrismaService;
   workflowRunner: Pick<SystemWorkflowRunnerService, 'enqueueWorkflow'>;
-  performanceService: {
-    getPerformanceSnapshot(
-      strategyId: string,
-      organizationId: string,
-      period: 'weekly',
-    ): Promise<AgentStrategyPerformanceSnapshot>;
-  };
   readStrategySnapshot(value: unknown): AgentStrategySnapshot;
   readRecord(value: unknown): Record<string, unknown>;
   parseDate(value: unknown): Date | null;
@@ -52,16 +51,27 @@ type ProactiveDispatchContext = {
     organizationId: string,
     strategyIds: string[],
   ): Prisma.WorkflowExecutionWhereInput;
+  /** False when the person the agent runs for lost its brand; it then pauses. */
+  isAllowedToRun(
+    strategy: AgentStrategySnapshot,
+    ownership: ProactiveDispatchOwnership,
+  ): Promise<boolean>;
   resolveDispatchBudget(
     strategy: AgentStrategySnapshot,
     config: AgentStrategyConfig,
     ownership: ProactiveDispatchOwnership,
   ): Promise<number | null>;
-  buildRunBrief(
+  /** Runs `start` with the budget held to what the agent's limits leave. */
+  startWithinLimits(
+    strategy: AgentStrategySnapshot,
+    creditBudget: number,
+    start: (creditBudget: number | undefined) => Promise<string | null>,
+  ): Promise<string | null>;
+  /** No snapshot comes back when the run's owner may not read its results. */
+  loadRunBrief(
     strategy: AgentStrategySnapshot,
     remainingBudget: number,
-    snapshot: AgentStrategyPerformanceSnapshot,
-  ): Promise<ProactiveRunBrief>;
+  ): Promise<LoadedRunBrief>;
   resolveStrategyThread(
     strategy: AgentStrategySnapshot,
     ownership: ProactiveDispatchOwnership,
@@ -278,17 +288,9 @@ async function enqueueNewProactiveDispatch(
   ownership: ProactiveDispatchOwnership,
 ): Promise<string | null> {
   const { id: strategyId, organizationId, userId, config } = strategy;
-  const performanceSnapshot =
-    await context.performanceService.getPerformanceSnapshot(
-      strategyId,
-      organizationId,
-      'weekly',
-    );
-  ownership.assertOwned();
-  const brief = await context.buildRunBrief(
+  const { brief, performanceSnapshot } = await context.loadRunBrief(
     strategy,
     remainingBudget,
-    performanceSnapshot,
   );
   ownership.assertOwned();
   const thread = await context.resolveStrategyThread(strategy, ownership);
@@ -366,6 +368,7 @@ export async function executeDueProactiveStrategy(
   if (recovery?.status !== PrismaWorkflowExecutionStatus.PENDING)
     recovery = null;
   if (!recovery && !isAgentStrategyDue(strategy.config, now)) return null;
+  if (!(await context.isAllowedToRun(strategy, ownership))) return null;
   const remainingBudget = recovery
     ? null
     : await context.resolveDispatchBudget(strategy, config, ownership);
@@ -426,13 +429,18 @@ export async function executeDueProactiveStrategy(
       return existing.id;
     }
     if (remainingBudget === null) return null;
-    const executionId = await enqueueNewProactiveDispatch(
-      context,
+    const executionId = await context.startWithinLimits(
       strategy,
       remainingBudget,
-      dispatchId,
-      workflowHandoff,
-      ownership,
+      (creditBudget) =>
+        enqueueNewProactiveDispatch(
+          context,
+          strategy,
+          creditBudget ?? remainingBudget,
+          dispatchId,
+          workflowHandoff,
+          ownership,
+        ),
     );
     if (executionId === null) return null;
 
@@ -448,6 +456,17 @@ export async function executeDueProactiveStrategy(
   } catch (error) {
     if (error instanceof ProactiveDispatchOwnershipError) throw error;
     ownership.assertOwned();
+    // Another run took what was left since the budget was read.
+    if (error instanceof AgentCreditLimitError) {
+      await context.scheduleNextRun(
+        strategyId,
+        organizationId,
+        config.runFrequency,
+        undefined,
+        ownership,
+      );
+      return null;
+    }
     const durable = await context.prisma.workflowExecution.findFirst({
       where: scopedWhere(organizationId, { idempotencyKey: dispatchId }),
       select: { id: true },

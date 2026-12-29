@@ -1,9 +1,15 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import { PersonasService } from '@api/collections/personas/services/personas.service';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { extractRequestContext } from '@api/helpers/utils/auth/auth.util';
+import {
+  bindKleinGrants,
+  kleinPreviewIds,
+} from '@api/helpers/utils/credits/klein-reference.util';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { EstimateGenerationCreditsDto } from '@api/services/router/dto/estimate-generation-credits.dto';
 import { SelectModelDto } from '@api/services/router/dto/select-model.dto';
@@ -14,8 +20,13 @@ import {
   RateLimitPresets,
 } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
+import {
+  CLOUD_QUALITY_IMAGE_MODEL_KEY,
+  MODEL_KEYS,
+} from '@genfeedai/contracts/constants';
 import type { AgentGenerationQuote } from '@genfeedai/contracts/interfaces';
 import { AUTO_MODEL_REASONS } from '@genfeedai/contracts/interfaces';
+import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Body, Controller, Post } from '@nestjs/common';
 import {
@@ -34,6 +45,9 @@ export class RouterController {
     private readonly routerService: RouterService,
     private readonly logger: LoggerService,
     private readonly estimateService: AgentGenerationEstimateService,
+    private readonly brandAccess: BrandAccessService,
+    private readonly personas: PersonasService,
+    private readonly config: ConfigService,
   ) {}
 
   @AnyMemberWrite()
@@ -110,7 +124,7 @@ export class RouterController {
         },
         selectedModel: {
           description: 'The recommended model key',
-          example: 'google/imagen-4',
+          example: CLOUD_QUALITY_IMAGE_MODEL_KEY,
           type: 'string',
         },
       },
@@ -193,7 +207,9 @@ export class RouterController {
       organizationId,
     });
 
+    const kleinGrants = await this.previewGrants(body, user);
     const estimate = await this.estimateService.estimate({
+      ...(kleinGrants ? { kleinGrants } : {}),
       aspectRatio: body.aspectRatio,
       autoSelectModel: body.autoSelectModel,
       brandId: body.brandId,
@@ -225,5 +241,32 @@ export class RouterController {
     });
 
     return estimate;
+  }
+
+  private async previewGrants(body: EstimateGenerationCreditsDto, user: User) {
+    if (
+      body.modelKey !==
+        MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B ||
+      !body.referenceUrls?.length
+    )
+      return;
+    const ids = kleinPreviewIds(this.config, body.referenceUrls);
+    const ingredientIds = ids.filter(Boolean);
+    const brandId = body.brandId || user.brandId;
+    if (!brandId || !ingredientIds.length) return;
+    await this.brandAccess.assert(user, brandId);
+    const { grantedAvatarOwners } =
+      await this.personas.resolveCharacterReferences({
+        brandId,
+        ingredientIds,
+        organizationId: user.organizationId,
+        path: 'image',
+      });
+    return bindKleinGrants(
+      brandId,
+      ids,
+      body.referenceUrls,
+      grantedAvatarOwners,
+    );
   }
 }

@@ -31,7 +31,6 @@ import type { Request } from 'express';
 @AutoSwagger()
 @Controller('brands/:brandId/lut')
 @UseGuards(RolesGuard)
-@RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
 export class BrandLutController {
   constructor(
     private readonly brandsService: BrandsService,
@@ -40,6 +39,7 @@ export class BrandLutController {
 
   /** Stores the `.cube` file, replacing the brand's current LUT. */
   @Put()
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @RequiredScopes(ApiKeyScope.BRANDS_WRITE)
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(
@@ -82,6 +82,7 @@ export class BrandLutController {
 
   /** Removes the LUT and turns the grade off. */
   @Delete()
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @RequiredScopes(ApiKeyScope.BRANDS_WRITE)
   async remove(
     @Req() request: Request,

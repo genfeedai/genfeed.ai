@@ -1,4 +1,8 @@
-import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
+import {
+  type StripeCharge,
+  type StripeDispute,
+  StripeService,
+} from '@api/services/integrations/stripe/services/stripe.service';
 import type {
   IStripePaymentRevenueReference,
   IStripeProcessingFee,
@@ -96,6 +100,55 @@ export class StripePaymentRevenueReferenceService {
         currency: balanceTransaction.currency,
         feeMinor: balanceTransaction.fee,
       };
+    } catch (error: unknown) {
+      this.loggerService.error(`${url} failed`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * The charge that settled a payment, with its refunded amount and whether
+   * it was disputed. Null when the payment has no charge, such as a $0
+   * invoice. Pass the invoice id for a subscription payment and the payment
+   * intent otherwise.
+   */
+  async findCharge(
+    payment: { invoiceId: string } | { paymentIntentId: string },
+  ): Promise<StripeCharge | null> {
+    const url = `${StripePaymentRevenueReferenceService.name} ${CallerUtil.getCallerName()}`;
+
+    try {
+      const paymentIntentId =
+        'paymentIntentId' in payment
+          ? payment.paymentIntentId
+          : await this.paymentIntentOfInvoice(payment.invoiceId);
+      if (!paymentIntentId) {
+        return null;
+      }
+      const paymentIntent =
+        await this.stripeService.stripe.paymentIntents.retrieve(
+          paymentIntentId,
+          { expand: ['latest_charge'] },
+        );
+      const charge = paymentIntent.latest_charge;
+      return charge && typeof charge === 'object' ? charge : null;
+    } catch (error: unknown) {
+      this.loggerService.error(`${url} failed`, error);
+      throw error;
+    }
+  }
+
+  /** Every dispute opened on a charge, inquiries included. */
+  async listDisputes(chargeId: string): Promise<StripeDispute[]> {
+    const url = `${StripePaymentRevenueReferenceService.name} ${CallerUtil.getCallerName()}`;
+
+    try {
+      // A charge holds one dispute, rarely a few; one page covers them.
+      const disputes = await this.stripeService.stripe.disputes.list({
+        charge: chargeId,
+        limit: 100,
+      });
+      return disputes.data;
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       throw error;

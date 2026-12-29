@@ -130,7 +130,7 @@ describe('toMetaPublishError', () => {
     [
       'a refusal Meta marks as permanent, whose code is a server fault',
       graphError(400, -1, 2207085, { is_transient: false }),
-      'content_rejected',
+      'provider_refused',
     ],
     [
       'the same refusal on a 500, which proves nothing',

@@ -8,7 +8,8 @@ import {
   isPlaybackSourceUrl,
 } from '@genfeedai/helpers/media/social-media-source.helper';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Button } from '@ui/primitives/button';
 import LoadingOverlay from '@ui/primitives/loading-overlay';
@@ -36,7 +37,7 @@ export default function SocialMediaPlayer({
   ...source
 }: SocialMediaPlayerProps) {
   const translate = useTranslations('ui.discovery');
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const prepareVideo = useTrendVideoPlayback();
   const {
     directUrl,
@@ -182,11 +183,13 @@ export default function SocialMediaPlayer({
             ) : phase === 'upgrade' ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/80 p-4 text-center text-sm">
                 <p>{translate('playbackUpgrade')}</p>
-                <Button asChild size={ButtonSize.SM} withWrapper={false}>
-                  <Link href={orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
-                    {translate('viewPlans')}
-                  </Link>
-                </Button>
+                <BuyerOnly>
+                  <Button asChild size={ButtonSize.SM} withWrapper={false}>
+                    <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+                      {translate('viewPlans')}
+                    </Link>
+                  </Button>
+                </BuyerOnly>
               </div>
             ) : source.contentType === 'video' &&
               isPlayable &&

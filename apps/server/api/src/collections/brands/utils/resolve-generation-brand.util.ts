@@ -5,6 +5,8 @@
  * Callers resolve the brand at the edge in a strict precedence order, with NO
  * "any brand in this org" tail:
  *   1. An explicit brandId param, validated to organizationId + non-deleted.
+ *      One that is not found resolves to nothing: work asked for in one brand
+ *      never lands in another.
  *   2. A context/thread/route brandId (e.g. the URL brand, or an agent
  *      thread's brandId), validated the same way.
  *   3. The acting member's currentBrandId (organizationId + userId) — the
@@ -49,16 +51,10 @@ export async function resolveGenerationBrand(
   } = params;
 
   if (explicitBrandId) {
-    const brand = await brandsService.findOne({
-      id: explicitBrandId,
-      organizationId,
-    });
-    if (brand) {
-      return brand;
-    }
+    return brandsService.findOne({ id: explicitBrandId, organizationId });
   }
 
-  if (contextBrandId && contextBrandId !== explicitBrandId) {
+  if (contextBrandId) {
     const brand = await brandsService.findOne({
       id: contextBrandId,
       organizationId,

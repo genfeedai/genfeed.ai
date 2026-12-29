@@ -255,6 +255,7 @@ const PUBLIC_WORKFLOW_API_CONTRACT_KEYS: Record<
   WorkflowActionContext: ['expectedContextVersion', 'threadId'],
   WorkflowCreditsEstimate: [
     'availableCredits',
+    'estimatedCredits',
     'hasInsufficientCredits',
     'totalCredits',
   ],
@@ -272,7 +273,6 @@ const PUBLIC_WORKFLOW_API_CONTRACT_KEYS: Record<
   WorkflowScheduleInput: ['isScheduleEnabled', 'schedule', 'timezone'],
   WorkflowSummary: [
     'brandId',
-    'cloudSync',
     'createdAt',
     'description',
     'edges',

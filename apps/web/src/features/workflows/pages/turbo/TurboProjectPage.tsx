@@ -1,5 +1,6 @@
 'use client';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import {
   ButtonVariant,
   formatEnumLabel,
@@ -12,12 +13,12 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { IngredientsService } from '@services/content/ingredients.service';
 import CollectionGrid from '@ui/collection/CollectionGrid';
 import CollectionSection from '@ui/collection/CollectionSection';
 import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
 import Container from '@ui/layout/container/Container';
-import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import Field from '@ui/primitives/field';
@@ -47,6 +48,7 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
   const { brandId, selectedBrand, credentials } = useBrand();
   const { genfeedBalance } = useTopbarBalances();
   const { href } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const router = useRouter();
   const isIdeasEnabled = useFeatureFlag('turbo_ideas');
   const {
@@ -58,6 +60,7 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
     retrySave,
     hasUnsavedChanges,
   } = useTurboProject(projectId, brandId);
+  useRegisterBreadcrumbLeaf(projectId, project?.name);
   const getUploads = useAuthedService((token: string) => ({
     images: IngredientsService.getInstance('images', token),
     videos: IngredientsService.getInstance('videos', token),
@@ -190,18 +193,7 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
     }
   }
   return (
-    <Container
-      label={t('title')}
-      right={
-        <SubbarControls
-          secondaryActions={
-            <Button asChild variant={ButtonVariant.SECONDARY}>
-              <Link href={href(APP_ROUTES.STUDIO.TURBO)}>{t('all')}</Link>
-            </Button>
-          }
-        />
-      }
-    >
+    <Container label={t('title')}>
       <div className="flex flex-col gap-6">
         {!isFreshIdeasDraft && (
           <Field label={t('name')}>
@@ -285,7 +277,9 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
               {readiness.reasons.map((reason) => (
                 <li key={reason}>
                   <Button asChild variant={ButtonVariant.LINK}>
-                    <Link href={href(APP_ROUTES.SETTINGS.AGENT)}>{reason}</Link>
+                    <Link href={settingsHref(APP_ROUTES.SETTINGS.AGENT)}>
+                      {reason}
+                    </Link>
                   </Button>
                 </li>
               ))}

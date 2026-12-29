@@ -9,16 +9,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const findAllPublicArticles = vi.fn<() => Promise<Article[]>>();
 const getPublicArticleBySlug = vi.fn<() => Promise<Article | null>>();
+const findArticleGenerations = vi.fn(async (): Promise<unknown[]> => []);
 const findPublicProfileBySlug = vi.fn(async () => null);
 
 vi.mock('@services/core/logger.service', () => ({
   logger: { warn: vi.fn() },
 }));
 
+vi.mock('@public/models/models-loader', () => ({
+  getPublicModels: async () => [],
+}));
+
 vi.mock('@services/external/public.service', () => ({
   PublicService: {
     getInstance: () => ({
       findAllPublicArticles,
+      findArticleGenerations,
       findPublicProfileBySlug,
       getPublicArticleBySlug,
     }),
@@ -379,6 +385,36 @@ describe('ArticleDetailRoute', () => {
 
     expect(articleJsonLd.author.name).toBe('Vincent Tellier');
     expect(detail.props.article.author).toBe('Vincent Tellier');
+  });
+
+  it('gives an embedded generation its permanent address, so the cached page holds no expiring link', async () => {
+    getPublicArticleBySlug.mockResolvedValue(article());
+    findArticleGenerations.mockResolvedValueOnce([
+      {
+        category: 'VIDEO',
+        id: 'clip-1',
+        ingredientUrl:
+          'https://cdn.genfeed.ai/public/media/org/a.mp4?Expires=1&Signature=old',
+        promptText: '',
+      },
+    ]);
+
+    const page = (await resolveAsyncElement(
+      await ArticleDetailRoute({
+        params: Promise.resolve({
+          handle: 'genfeedai',
+          slug: 'how-agents-ship-content',
+        }),
+      }),
+    )) as ReactElement<{ children?: ReactNode }>;
+
+    expect(findArticleDetail(page).props).toMatchObject({
+      generations: {
+        'clip-1': {
+          url: '/@genfeedai/articles/how-agents-ship-content/media/clip-1',
+        },
+      },
+    });
   });
 
   it('never forwards a preview token from the public route', async () => {

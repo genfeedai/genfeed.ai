@@ -103,6 +103,7 @@ describe('OutlierCreatorReaderService', () => {
           id: '1',
           mediaUrls: ['https://cdn.test/1.mp4'],
           metrics: { shares: 0, views: 1_000 },
+          text: '',
           thumbnailUrl: 'https://cdn.test/1.jpeg',
         },
       ],
@@ -119,6 +120,77 @@ describe('OutlierCreatorReaderService', () => {
       saves: null,
       shares: 0,
     });
+  });
+
+  it('hands on a video file only where an official read returned one', async () => {
+    const base = {
+      contentUrl: 'https://example.test/v/1',
+      createdAt: PUBLISHED,
+      id: '1',
+      mediaUrls: ['https://cdn.test/large.mp4'],
+      text: '',
+    };
+    const { service } = reader({
+      account: true,
+      hasBearer: true,
+      instagramPosts: [
+        {
+          ...base,
+          contentType: 'video',
+          platform: SocialSourcePlatform.INSTAGRAM,
+        },
+        {
+          ...base,
+          contentType: 'post',
+          id: '2',
+          platform: SocialSourcePlatform.INSTAGRAM,
+        },
+      ],
+      tiktokPosts: [{ ...base, platform: SocialSourcePlatform.TIKTOK }],
+      xPosts: [
+        {
+          ...base,
+          compactVideoUrl: 'https://cdn.test/small.mp4',
+          contentType: 'video',
+          platform: SocialSourcePlatform.TWITTER,
+        },
+      ],
+    });
+    const linksOf = async (
+      platform: Platform.INSTAGRAM | Platform.TIKTOK | Platform.TWITTER,
+    ) =>
+      (await service.read({ handle: 'maker', platform })).map(
+        ({ videoUrl }) => videoUrl,
+      );
+
+    expect(await linksOf(Platform.INSTAGRAM)).toEqual([
+      'https://cdn.test/large.mp4',
+      null,
+    ]);
+    expect(await linksOf(Platform.TWITTER)).toEqual([
+      'https://cdn.test/small.mp4',
+    ]);
+    expect(await linksOf(Platform.TIKTOK)).toEqual([null]);
+  });
+
+  it('takes the hashtags out of the caption, which is all the platform reads return', async () => {
+    const { service } = reader({
+      tiktokPosts: [
+        {
+          contentUrl: 'https://tiktok.test/v/1',
+          createdAt: PUBLISHED,
+          id: '1',
+          text: 'Leg day #gym #WorkoutMotivation',
+        },
+      ],
+    });
+
+    const [post] = await service.read({
+      handle: 'lifter',
+      platform: Platform.TIKTOK,
+    });
+
+    expect(post.hashtags).toEqual(['gym', 'WorkoutMotivation']);
   });
 
   it('reads TikTok as a platform system read, with no organization to gate it', async () => {

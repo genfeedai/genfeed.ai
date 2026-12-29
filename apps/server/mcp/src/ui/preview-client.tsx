@@ -12,7 +12,6 @@ import type {
   McpCardAction,
   McpCardMedia,
   McpCardView,
-  McpOrganizationSwitcher,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import type {
   BrandListProps,
@@ -58,12 +57,17 @@ import {
   StatusCheckLine,
   StatusText,
 } from '@mcp/ui/card-parts';
-import { cards } from '@mcp/ui/card-preview-data';
+import { readFirstCard, readView } from '@mcp/ui/card-preview-data';
 import {
   CardPreviewDialog,
   hasPromptDialogTrigger,
   mediaPromptDetails,
 } from '@mcp/ui/card-preview-dialog';
+import {
+  ReplyHint,
+  ReplyModeContext,
+  useReplyMode,
+} from '@mcp/ui/card-replies';
 import { ScheduleReviewDetails } from '@mcp/ui/card-schedule-review-details';
 import {
   Description,
@@ -71,6 +75,11 @@ import {
   LEADING_AT_SIGN_PATTERN,
   SummaryCard,
 } from '@mcp/ui/card-summary';
+import {
+  cardToolCall,
+  replyFor,
+  SEPARATE_TOOLS_META_KEY,
+} from '@mcp/ui/card-tool-calls';
 import {
   isPlatformCover,
   mediaUrl,
@@ -130,73 +139,6 @@ import { createRoot } from 'react-dom/client';
 
 /** How long the card waits on an answer before it says the outcome is unknown. */
 const APPROVAL_ANSWER_TIMEOUT_MS = 10 * 60 * 1000;
-function readOrganizations(
-  value: unknown,
-): McpOrganizationSwitcher | undefined {
-  const switcher = record(value);
-  if (!Array.isArray(switcher.choices)) return undefined;
-  return {
-    activeId: text(switcher.activeId),
-    canSwitch: switcher.canSwitch === true,
-    choices: switcher.choices.slice(0, 50).flatMap((entry) => {
-      const choice = record(entry);
-      return text(choice.id)
-        ? [
-            {
-              id: text(choice.id),
-              isActive: choice.isActive === true,
-              label: text(choice.label) || 'Organization',
-            },
-          ]
-        : [];
-    }),
-  };
-}
-function readView(result: unknown): McpCardView | undefined {
-  const data = record(result);
-  const view = record(record(data.structuredContent).genfeedCards);
-  // Only a queued approval attaches cards to an error result.
-  if (!Array.isArray(view.cards) || (data.isError && !view.isApproval))
-    return undefined;
-  const calendar = record(view.calendar);
-  return {
-    organizations: readOrganizations(view.organizations),
-    cards: cards(view.cards),
-    title: text(view.title) || 'Genfeed content',
-    isCountHidden: view.isCountHidden === true,
-    isApproval: view.isApproval === true,
-    isStatusCheck: view.isStatusCheck === true,
-    total:
-      typeof view.total === 'number' && Number.isFinite(view.total)
-        ? Math.max(0, view.total)
-        : view.cards.length,
-    layout: [
-      'posts',
-      'media',
-      'calendar',
-      'organizations',
-      'versions',
-    ].includes(text(view.layout))
-      ? (view.layout as McpCardView['layout'])
-      : 'cards',
-    calendar: {
-      days: Array.isArray(calendar.days)
-        ? calendar.days.map((value) => {
-            const day = record(value);
-            return {
-              date: text(day.date),
-              isGap: day.isGap === true,
-              posts: cards(day.posts),
-            };
-          })
-        : [],
-      draftsCount:
-        typeof calendar.draftsCount === 'number'
-          ? Math.max(0, calendar.draftsCount)
-          : 0,
-    },
-  };
-}
 function formatDate(
   value: string,
   options?: Intl.DateTimeFormatOptions,
@@ -217,6 +159,7 @@ function BrandList({
   selectedId,
   onAction,
 }: BrandListProps) {
+  const isReplyMode = useReplyMode();
   return (
     <Card padding={CardPadding.SM} className="brands col-span-full min-w-0">
       <ul className="flex flex-col divide-y divide-border">
@@ -255,7 +198,7 @@ function BrandList({
               {item.status && item.status.toLowerCase() !== 'active' ? (
                 <StatusText status={item.status} />
               ) : null}
-              {action && (
+              {action && !isReplyMode && (
                 // ui-guard-allow:selection-button -- action button showing a state, not a choice group
                 <Button
                   size={ButtonSize.SM}
@@ -272,6 +215,14 @@ function BrandList({
           );
         })}
       </ul>
+      {isReplyMode && items[0]?.actions?.[0] ? (
+        <div className="pt-3">
+          <ReplyHint
+            lead="To work in a brand, reply with its name, for example:"
+            replies={[replyFor(items[0].actions[0], items[0].title)]}
+          />
+        </div>
+      ) : null}
     </Card>
   );
 }
@@ -333,9 +284,6 @@ function usePendingCard(
     return updated;
   }, [bridge, item, onUpdate]);
   return { current, isUntrackable: !current.id, refresh };
-}
-function readFirstCard(result: unknown): McpCard | undefined {
-  return readView(result)?.cards[0];
 }
 
 function MediaPreview({
@@ -459,6 +407,7 @@ function CardPreview({
   resolvedApprovals,
   leftOutPosts,
   followUpState,
+  followUps,
   isActionPending = false,
   onAction,
   onToggleLeaveOut,
@@ -510,18 +459,20 @@ function CardPreview({
         bridge={bridge}
         isActionPending={isActionPending}
         followUpState={followUpState}
+        followUps={followUps}
         isSelected={Boolean(selectedId) && current.id === selectedId}
         onAction={onAction}
         resolvedDecision={
           approvalId ? resolvedApprovals?.[approvalId] : undefined
         }
         when={when}
-        renderMedia={(item) => (
+        renderMedia={(item, options) => (
           <MediaPreview
             item={item}
             bridge={bridge}
+            isFill={options?.isFill}
             openImage={openImage}
-            onError={onMediaError}
+            onError={options?.onError ?? onMediaError}
           />
         )}
       />
@@ -985,6 +936,8 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     {},
   );
   const [isCheckOpen, setIsCheckOpen] = useState(false);
+  const isSeparate =
+    record(record(result)._meta)[SEPARATE_TOOLS_META_KEY] === true;
   const isSelectingRef = useRef(false);
   const resultView = useMemo(() => readView(result), [result]);
   const view = switched ?? resultView;
@@ -1155,18 +1108,17 @@ function Preview({ result, notice, bridge }: PreviewProps) {
         if (fresh?.cards.length) setSwitched(fresh);
         // The model asked for this review: tell it the outcome, so it neither
         // schedules the posts again nor waits on a card already answered.
-        if (isScheduleReview)
+        if (isScheduleReview) {
+          const content = [
+            { type: 'text', text: reviewOutcomeMessage(action.decision) },
+          ];
           bridge
-            .request('ui/message', {
-              role: 'user',
-              content: [
-                {
-                  type: 'text',
-                  text: reviewOutcomeMessage(action.decision),
-                },
-              ],
-            })
+            .request(
+              isSeparate ? 'ui/update-model-context' : 'ui/message',
+              isSeparate ? { content } : { role: 'user', content },
+            )
             .catch(() => undefined);
+        }
       })
       .catch((error: unknown) =>
         bridge.notify(approvalFailureNotice(error, action, isScheduleReview)),
@@ -1316,7 +1268,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
       </div>
     );
   return (
-    <>
+    <ReplyModeContext value={isSeparate}>
       <div className="p-3 sm:p-4">
         <header
           className={isSingleCard ? 'sr-only' : 'mb-3 flex items-center gap-2'}
@@ -1512,8 +1464,11 @@ function Preview({ result, notice, bridge }: PreviewProps) {
                   resolvedApprovals={resolvedApprovals}
                   leftOutPosts={leftOutPosts}
                   followUpState={followUps.get(item.id)}
+                  followUps={followUps}
                   isActionPending={Boolean(pendingBrandId)}
-                  onAction={(action) => runAction(action, item.id)}
+                  onAction={(action, rowId) =>
+                    runAction(action, rowId ?? item.id)
+                  }
                   onToggleLeaveOut={toggleLeaveOut}
                 />
               </CardBoundary>
@@ -1533,7 +1488,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
         returnFocus={returnFocus}
         onClose={closeImage}
       />
-    </>
+    </ReplyModeContext>
   );
 }
 
@@ -1579,7 +1534,22 @@ export function mount(origins: readonly string[]) {
           reject(error);
         }, options?.timeoutMs ?? 10000);
         pending.set(id, { resolve, reject, timer });
-        send({ id, method, params });
+        send({
+          id,
+          method,
+          params:
+            method === 'tools/call'
+              ? cardToolCall(
+                  {
+                    ...params,
+                    arguments: record(params.arguments),
+                    name: String(params.name),
+                  },
+                  record(record(latest)._meta)[SEPARATE_TOOLS_META_KEY] ===
+                    true,
+                )
+              : params,
+        });
       });
     },
     notify(message) {

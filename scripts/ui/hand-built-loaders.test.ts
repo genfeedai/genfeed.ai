@@ -211,6 +211,19 @@ describe('field control guard', () => {
     expect(rulesFor(element)).toEqual([]);
   });
 
+  it.each([
+    ['input.form', 'FormInput', 'input-restyle'],
+    ['input-group.form', 'FormInputGroupInput', 'input-restyle'],
+    ['textarea.form', 'FormTextarea', 'textarea-restyle'],
+  ])('flags a restyle of the %s wrapper', (module, component, rule) => {
+    expect(
+      scan(
+        fieldControls,
+        `import { ${component} } from '@ui/primitives/${module}';\nexport const A = () => <${component} className="rounded-none" />;`,
+      ),
+    ).toEqual([rule]);
+  });
+
   it('flags a restyle through a barrel import and a named class', () => {
     expect(
       scan(

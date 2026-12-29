@@ -45,7 +45,6 @@ export interface FaqCategoryView {
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 
 const ENGLISH_PAGE_COPY: FaqPageCopy = {
-  bookCall: 'Book a Call',
   contactUs: 'Contact us',
   description: 'Pricing, features, and how to get access to Genfeed',
   getStarted: 'Get Started',

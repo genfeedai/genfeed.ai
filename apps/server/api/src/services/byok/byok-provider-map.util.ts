@@ -1,3 +1,4 @@
+import { isTrainedModelKey } from '@api/collections/models/utils/model-key.util';
 import type { ByokService } from '@api/services/byok/byok.service';
 import type { ModelByokKey } from '@api/services/byok/byok-credential-identity.interface';
 import { ByokProvider, ModelProvider } from '@genfeedai/contracts';
@@ -165,11 +166,18 @@ export function modelKeyToByokProvider(
  * key. Other routes preserve catalog precedence so proxied keys such as
  * `anthropic/*` through OpenRouter do not get mistaken for direct-provider
  * BYOK.
+ *
+ * An organization's trained model has no BYOK route: its version lives in
+ * Genfeed's Replicate account, which the organization's own key can't run.
  */
 export function resolveModelByokProvider(
   modelKey?: string,
   modelProvider?: string,
 ): ByokProvider | undefined {
+  if (isTrainedModelKey(modelKey)) {
+    return undefined;
+  }
+
   const authoritativeProvider = modelKey
     ? AUTHORITATIVE_MODEL_KEY_PREFIX_TO_BYOK.find(([prefix]) =>
         modelKey.startsWith(prefix),

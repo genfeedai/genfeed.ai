@@ -50,6 +50,19 @@ describe('BotAccountLinksService', () => {
     }
   });
 
+  it('sends both codes in the body when Discord or Slack sends the person back', async () => {
+    const { sent, service } = createService(undefined);
+
+    await service.claimApprovedAccount(CODE, 'approval-code');
+
+    expect(sent[0]?.url).toBe('approvals');
+    expect(`${sent[0]?.baseURL}${sent[0]?.url}`).not.toContain(CODE);
+    expect(JSON.parse(String(sent[0]?.data))).toEqual({
+      authorizationCode: 'approval-code',
+      code: CODE,
+    });
+  });
+
   it('names the connection, not an X account, when connecting X', async () => {
     const { sent, service } = createService(undefined);
 

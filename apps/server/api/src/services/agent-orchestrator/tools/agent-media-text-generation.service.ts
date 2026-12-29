@@ -22,10 +22,7 @@ import type {
   BrandedPostsOutcomeV1,
   TextActionFailureV1,
 } from '@api/endpoints/ai-actions/branded-text-actions.types';
-import {
-  AiActionType,
-  type ExecuteAiActionDto,
-} from '@api/endpoints/ai-actions/dto/ai-action.dto';
+import type { ExecuteAiActionDto } from '@api/endpoints/ai-actions/dto/ai-action.dto';
 import { parseReplyVariantsParams } from '@api/endpoints/ai-actions/reply-variants-params.util';
 import { parseTextActionParams } from '@api/endpoints/ai-actions/text-action-params.util';
 import {
@@ -51,6 +48,7 @@ import { ScriptGenerationService } from '@api/services/script-generation/script-
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
 import {
   ActivitySource,
+  AiActionType,
   ContentIntelligencePlatform,
   formatPlatformLabel,
   KnowledgeSourcePurpose,
@@ -217,6 +215,25 @@ function stoppedTextResult(
 function readTextList(value: unknown): string[] | undefined {
   return Array.isArray(value)
     ? value.filter((item): item is string => typeof item === 'string')
+    : undefined;
+}
+
+/** Tells a content agent that its text still has to reach Approvals. */
+function describeHandOver(postId?: string): string {
+  return `This text is not in Approvals yet. Call create_post with it and draftPostId ${postId} to hand it over.`;
+}
+
+/**
+ * The content agent and run a draft counts for. Autopilot cadence adopts its
+ * own draft and keeps its own limits.
+ */
+function readAgentRun({
+  runId,
+  sourceActionId,
+  strategyId,
+}: ToolExecutionContext) {
+  return strategyId && runId && !sourceActionId
+    ? { strategyId, workflowExecutionId: runId }
     : undefined;
 }
 
@@ -842,9 +859,11 @@ export class AgentMediaTextGenerationService {
         )
       : [];
     const isThread = normalizedType === 'thread';
+    const agentRun = readAgentRun(ctx);
     const outcome: BrandedPostsOutcomeV1 =
       await this.brandedContentActions.generateSocial({
         actor,
+        agentRun,
         additionalContext: [
           ...(readTextList(params.additionalContext) ?? []),
           ...observations,
@@ -888,6 +907,7 @@ export class AgentMediaTextGenerationService {
       data: {
         content,
         hashtags: extractHashtags(content),
+        ...(agentRun ? { nextStep: describeHandOver(postId) } : {}),
         postId,
         ...(reviewTurboRunId ? { reviewTurboRunId } : {}),
         receipt: await this.buildReceipt(ctx, {

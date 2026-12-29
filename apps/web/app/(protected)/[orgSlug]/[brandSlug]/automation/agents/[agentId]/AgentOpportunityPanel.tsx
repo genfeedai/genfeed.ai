@@ -18,7 +18,7 @@ export default function AgentOpportunityPanel({
   isOpportunitiesLoading,
 }: AgentOpportunityPanelProps) {
   const translate = useTranslations(
-    'common.automation.agentDetail.opportunityPanel',
+    'pages.automation.agentDetail.opportunityPanel',
   );
   const translateTotal = useTranslations('ui.listTotals');
 

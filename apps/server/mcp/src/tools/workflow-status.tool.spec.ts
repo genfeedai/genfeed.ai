@@ -43,6 +43,25 @@ describe('get_workflow_templates', () => {
     expect(listWorkflowTemplates).toHaveBeenCalledWith(undefined);
   });
 
+  it('answers without the fields only the ChatGPT tool list uses', async () => {
+    const { client } = clientWith([
+      {
+        ...template,
+        effect: 'internal',
+        isDestructive: true,
+        isOpenWorld: true,
+      },
+    ]);
+
+    const result = await handleWorkflowStatusTool(
+      client,
+      'get_workflow_templates',
+      {},
+    );
+
+    expect(result.structuredContent).toEqual({ data: [template] });
+  });
+
   it('tells the agent to generate directly when nothing matches', async () => {
     const { client } = clientWith([]);
 

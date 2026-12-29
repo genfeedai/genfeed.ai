@@ -1,4 +1,5 @@
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { QueueService } from '@api/queues/core/queue.service';
 import {
   DEFAULT_QUEUE,
@@ -41,6 +42,7 @@ interface QueueCapability {
  * Carries `@Cache` so the response-cache path is exercised here too: with no
  * Redis the interceptor fails open and the endpoint still serves, uncached.
  */
+@WithoutBrandLimit('no-record')
 @Controller('queues')
 export class QueueDiagnosticsController {
   constructor(

@@ -3,16 +3,15 @@ import { VoicesQueryDto } from '@api/collections/voices/dto/voices-query.dto';
 import { ExternalVoiceCatalogService } from '@api/collections/voices/services/external-voice-catalog.service';
 import { VoiceLibraryService } from '@api/collections/voices/services/voice-library.service';
 import { VoicesService } from '@api/collections/voices/services/voices.service';
-import { tenantReadQuery } from '@api-test/helpers/tenant-read.fixture';
+import {
+  tenantReadQuery,
+  tenantReadRequest,
+} from '@api-test/helpers/tenant-read.fixture';
 import { VoiceProvider } from '@genfeedai/contracts';
 import { VoiceProvider as DbVoiceProvider } from '@genfeedai/prisma';
 import { TenantIsolationError } from '@libs/prisma/tenant-guard';
 import { HttpStatus } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-
-vi.mock('@api/helpers/utils/sort/sort.util', () => ({
-  handleQuerySort: vi.fn(() => ({ createdAt: -1 })),
-}));
 
 describe('VoiceLibraryService', () => {
   const brandId = 'brand-1';
@@ -50,6 +49,7 @@ describe('VoiceLibraryService', () => {
         providers: [VoiceProvider.ELEVENLABS],
         search: ' narrator ',
       }),
+      tenantReadRequest(user),
     );
 
     expect(voicesService.findAll).toHaveBeenCalledWith(
@@ -59,7 +59,11 @@ describe('VoiceLibraryService', () => {
           AND: [
             {
               OR: expect.arrayContaining([
-                { label: { contains: 'narrator', mode: 'insensitive' } },
+                {
+                  metadata: {
+                    label: { contains: 'narrator', mode: 'insensitive' },
+                  },
+                },
               ]),
             },
           ],
@@ -79,6 +83,77 @@ describe('VoiceLibraryService', () => {
     );
   });
 
+  it.each([
+    ['createdAt: 1', 'asc'],
+    ['createdAt: -1', 'desc'],
+  ])(
+    'applies %s to the catalog while intersecting a selected brand with the member limit',
+    async (sort, direction) => {
+      await service.findAll(
+        { ...user, allowedBrandIds: ['brand-1'] },
+        tenantReadQuery(VoicesQueryDto, { brandId: 'brand-2', sort }),
+        tenantReadRequest(user, { brandId: 'brand-2', sort }),
+      );
+      expect(voicesService.findAll.mock.calls[0][0].where).toMatchObject({
+        organizationId,
+        brandId: 'brand-2',
+        AND: [{ OR: [{ brandId: null }, { brandId: { in: ['brand-1'] } }] }],
+      });
+      expect(voicesService.findAll.mock.calls[0][0].orderBy).toEqual({
+        createdAt: direction === 'asc' ? 1 : -1,
+        id: 1,
+      });
+      await service.findAll(
+        { ...user, allowedBrandIds: ['brand-1'] },
+        tenantReadQuery(VoicesQueryDto, { sort }),
+        tenantReadRequest(user, { sort }),
+      );
+      expect(catalogService.findRange.mock.calls[0][0].orderBy).toEqual([
+        { createdAt: direction },
+        { id: 'asc' },
+      ]);
+    },
+  );
+  it.each([
+    ['eleven', [VoiceProvider.ELEVENLABS]],
+    ['narrator', []],
+  ])('searches %s among the provider names', async (search, matches) => {
+    await service.findAll(
+      user,
+      tenantReadQuery(VoicesQueryDto, { search }),
+      tenantReadRequest(user),
+    );
+    // The database accepts whole providers only, never a part of a name.
+    expect(
+      voicesService.findAll.mock.calls[0][0].where.AND[0].OR,
+    ).toContainEqual({ voiceProvider: { in: matches } });
+  });
+
+  it.each(['findAll', 'findCloned'] as const)(
+    'reads the names of the voices in %s',
+    async (method) => {
+      // Like the database: a relation comes back only when it is asked for.
+      voicesService.findAll.mockImplementation(
+        async ({ include }: { include?: { metadata?: boolean } }) => ({
+          docs: [
+            {
+              id: 'voice-1',
+              ...(include?.metadata ? { metadata: { label: 'Narrator' } } : {}),
+            },
+          ],
+          totalDocs: 1,
+        }),
+      );
+
+      const { docs } = await service[method](
+        user,
+        tenantReadQuery(VoicesQueryDto, {}),
+      );
+
+      expect(docs).toMatchObject([{ metadata: { label: 'Narrator' } }]);
+    },
+  );
+
   it('ignores query attempts to override tenant scope', async () => {
     await service.findAll(user, {
       brand: 'attacker-brand',
@@ -96,6 +171,7 @@ describe('VoiceLibraryService', () => {
     expect(voicesService.findAll).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
+          AND: [],
           category: 'VOICE',
           isCloned: true,
           isDeleted: false,
@@ -193,6 +269,33 @@ describe('VoiceLibraryService', () => {
     providerData: {},
     sampleAudioUrl: null,
     updatedAt: new Date('2026-01-02'),
+  });
+
+  it('returns only voices of the selected brand and its total, with the shared catalog available after clearing', async () => {
+    voicesService.findAll.mockResolvedValue({
+      docs: [{ id: 'brand-voice', brandId }],
+      totalDocs: 1,
+    });
+    catalogService.findRange.mockResolvedValue({
+      docs: [catalogRow('shared')],
+      totalDocs: 1,
+    });
+    const member = { ...user, allowedBrandIds: [brandId] };
+    const result = await service.findAll(
+      member,
+      tenantReadQuery(VoicesQueryDto, { brandId }),
+    );
+    expect(result.docs.map((row) => row.id)).toEqual(['brand-voice']);
+    expect(result.totalDocs).toBe(1);
+    const full = await service.findAll(
+      member,
+      tenantReadQuery(VoicesQueryDto),
+      tenantReadRequest(member),
+    );
+    expect(full.docs.map((row) => row.id)).toEqual(['brand-voice', 'shared']);
+    expect(
+      catalogService.findRange.mock.calls.at(-1)?.[0].orderBy,
+    ).toBeUndefined();
   });
 
   it('lists the catalog after the org voices instead of hiding it', async () => {

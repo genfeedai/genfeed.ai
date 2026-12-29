@@ -7,7 +7,10 @@ import ui from '../../../../../../apps/web/messages/en/ui.json';
 import BrandCompletenessCard from './BrandCompletenessCard';
 
 vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ href: (path: string) => `/acme/brand${path}` }),
+  useOrgUrl: () => ({
+    brandSlug: 'brand',
+    href: (path: string) => `/acme/brand${path}`,
+  }),
 }));
 
 function renderCard(brand: BrandForCompleteness) {
@@ -67,7 +70,7 @@ describe('BrandCompletenessCard', () => {
     expect(panel).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Tone' })).toHaveAttribute(
       'href',
-      '/acme/brand/settings/brand-kit#voice',
+      expect.stringContaining('settings=brand%2Fbrand-kit#voice'),
     );
 
     await user.click(voiceToggle);
@@ -83,7 +86,7 @@ describe('BrandCompletenessCard', () => {
     });
     expect(interviewLink).toHaveAttribute(
       'href',
-      '/acme/brand/settings/brand-kit/setup',
+      expect.stringContaining('settings=brand%2Fbrand-kit%2Fsetup'),
     );
     expect(interviewLink.closest('button')).toBeNull();
     expect(interviewLink).toHaveClass('normal-case', 'focus-visible:ring-2');

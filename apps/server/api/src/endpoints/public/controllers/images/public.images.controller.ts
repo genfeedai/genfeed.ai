@@ -26,7 +26,7 @@ import type {
   JsonApiCollectionResponse,
   JsonApiSingleResponse,
 } from '@genfeedai/contracts/interfaces';
-import { IngredientSerializer } from '@genfeedai/serializers';
+import { PublicIngredientSerializer } from '@genfeedai/serializers';
 import { ConfigService } from '@libs/config/config.service';
 import { Public } from '@libs/decorators/public.decorator';
 import { PrismaWhereQuery } from '@libs/interfaces/query.interface';
@@ -111,7 +111,7 @@ export class PublicImagesController {
     };
 
     const data = await this.imagesService.findAll(aggregate, options);
-    return serializeCollection(request, IngredientSerializer, data);
+    return serializeCollection(request, PublicIngredientSerializer, data);
   }
 
   @Get(':imageId')
@@ -145,7 +145,7 @@ export class PublicImagesController {
       return returnNotFound(this.constructorName, imageId);
     }
 
-    return serializeSingle(request, IngredientSerializer, image);
+    return serializeSingle(request, PublicIngredientSerializer, image);
   }
 
   @Get(':imageId/image.jpg')

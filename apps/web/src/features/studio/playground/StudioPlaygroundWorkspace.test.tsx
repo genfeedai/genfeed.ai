@@ -85,7 +85,7 @@ function ContextSidebarCloseControl() {
       <button
         type="button"
         aria-expanded={contextSidebar?.isOpen}
-        onClick={contextSidebar?.toggle}
+        onClick={contextSidebar?.collapse}
       >
         Collapse sidebar
       </button>
@@ -243,6 +243,7 @@ const characterMentionMocks = vi.hoisted(() => ({
       text,
     }: {
       existingReferenceIds: string[];
+      modelLimit?: { label: string; maxReferences: number };
       text: string;
     }) => ({
       notices: [],
@@ -1361,16 +1362,20 @@ describe('StudioPlaygroundWorkspace', () => {
     );
   });
 
-  it('floats the composer over the gallery like the Agent dock', () => {
+  it('docks the composer below the gallery, which fades out above it', () => {
     render(<StudioPlaygroundWorkspace />);
 
     const container = screen
       .getByTestId('studio-composer')
       .closest('[data-layout-mode]');
 
-    expect(container).toHaveAttribute('data-layout-mode', 'surface-fixed');
+    // A footer with its own height: no image can sit behind it.
+    expect(container).toHaveAttribute('data-layout-mode', 'inflow');
     expect(container).toHaveAttribute('data-max-width', '5xl');
-    expect(container).not.toHaveClass('bg-background');
+    expect(container?.previousElementSibling?.firstElementChild).toHaveClass(
+      'overflow-auto',
+      'scroll-fade-bottom',
+    );
     expect(container).toHaveStyle({ zIndex: '40' });
     expect(container?.querySelector('[data-composer-top-fade]')).toBeNull();
   });
@@ -1569,6 +1574,46 @@ describe('StudioPlaygroundWorkspace', () => {
         videoReferenceIds: [],
       },
       { originalText: 'Use this composition' },
+    );
+  });
+
+  it('sends only the character pictures the selected model takes', () => {
+    const pictures = ['anna-1', 'anna-2', 'anna-3'];
+    characterMentionMocks.resolveSubmit.mockImplementationOnce(
+      ({ modelLimit, text }) => ({
+        notices: [],
+        referenceIds: pictures.slice(0, modelLimit?.maxReferences),
+        text,
+      }),
+    );
+    mocks.models.value = {
+      isLoadingModels: false,
+      models: [
+        {
+          category: ModelCategory.IMAGE,
+          key: 'portrait-one',
+          label: 'Portrait One',
+          maxOutputs: 1,
+          maxReferences: 2,
+        },
+      ],
+    } as unknown as typeof mocks.models.value;
+    mocks.settings.mockReturnValue({
+      settings: {
+        ...getDefaultStudioPlaygroundSettings('image'),
+        modelKey: 'portrait-one',
+      },
+    });
+    render(<StudioPlaygroundWorkspace />);
+    act(() =>
+      mocks.composer.mock.calls.at(-1)?.[0].onPromptChange('@anna walking'),
+    );
+    act(() => mocks.composer.mock.calls.at(-1)?.[0].onSubmit());
+
+    expect(mocks.submit).toHaveBeenCalledWith(
+      '@anna walking',
+      expect.objectContaining({ imageReferenceIds: ['anna-1', 'anna-2'] }),
+      expect.anything(),
     );
   });
 

@@ -1,12 +1,10 @@
 'use client';
 
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import Container from '@ui/layout/container/Container';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { ArrowLeft, TriangleAlert } from 'lucide-react';
-import Link from 'next/link';
+import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import TaskDetailView from '@/features/tasks/components/task-detail/task-detail-view';
 import { useTaskDetail } from '@/features/tasks/hooks/use-task-detail';
@@ -18,21 +16,12 @@ export default function TaskDetailPage({
   useIdentifier = false,
 }: UseTaskDetailParams) {
   const translate = useTranslations('pages.tasks.detail');
-  const { href } = useOrgUrl();
   const model = useTaskDetail({ issueId, useIdentifier });
   const { task } = model;
+  useRegisterBreadcrumbLeaf(issueId, task?.title);
 
   return (
     <Container label={task?.title ?? translate('fallbackTitle')}>
-      <div className="mb-4">
-        <Link
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-          href={href(APP_ROUTES.WORKSPACE.TASKS)}
-        >
-          <ArrowLeft aria-hidden="true" className="size-3.5" />
-          {translate('backToTasks')}
-        </Link>
-      </div>
       {model.isLoading ? (
         <div className="space-y-4" data-testid="task-detail-loading">
           <SkeletonCard showImage={false} />

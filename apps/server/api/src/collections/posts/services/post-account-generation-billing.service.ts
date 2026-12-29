@@ -50,22 +50,17 @@ export class PostAccountGenerationBillingService {
     private readonly logger: LoggerService,
   ) {}
 
-  /** Throws 402 before any placeholder exists when the wallet cannot cover the run. */
-  async reserveRun(params: {
-    dispatchCount: number;
-    model: string;
-    runId: string;
-    scope: AccountGenerationScope;
-  }): Promise<AccountGenerationFunding> {
-    const { dispatchCount, model, runId, scope } = params;
-    const dispatch = await this.textCredits.resolveDispatch(
-      scope.organizationId,
-      [model],
-    );
+  async quote(organizationId: string, model: string): Promise<number> {
+    return (await this.dispatchPrice(organizationId, model)).creditsPerDispatch;
+  }
+
+  private async dispatchPrice(organizationId: string, model: string) {
+    const dispatch = await this.textCredits.resolveDispatch(organizationId, [
+      model,
+    ]);
     const apiKey = textDispatchApiKey(dispatch, model);
     if (dispatch) {
-      this.assertBatchSize(dispatchCount, 0);
-      return { apiKey, creditsPerDispatch: 0, poolReservationId: null };
+      return { apiKey, creditsPerDispatch: 0 };
     }
     const pricedModel = await this.models.findOne({
       key: baseModelKey(model),
@@ -88,6 +83,29 @@ export class PostAccountGenerationBillingService {
     )
       throw new ServiceUnavailableException(
         'account_generation_pricing_invalid',
+      );
+    return { apiKey, creditsPerDispatch };
+  }
+
+  /** Throws 402 before any placeholder exists when the wallet cannot cover the run. */
+  async reserveRun(params: {
+    dispatchCount: number;
+    expectedCredits?: number;
+    model: string;
+    runId: string;
+    scope: AccountGenerationScope;
+  }): Promise<AccountGenerationFunding> {
+    const { dispatchCount, model, runId, scope } = params;
+    const { apiKey, creditsPerDispatch } = await this.dispatchPrice(
+      scope.organizationId,
+      model,
+    );
+    if (
+      params.expectedCredits !== undefined &&
+      params.expectedCredits !== creditsPerDispatch
+    )
+      throw new ConflictException(
+        'The price changed. Check the new price before creating a draft.',
       );
     if (creditsPerDispatch <= 0) {
       this.assertBatchSize(dispatchCount, 0);

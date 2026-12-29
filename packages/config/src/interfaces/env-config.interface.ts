@@ -221,6 +221,9 @@ export interface IEnvConfig {
   MEDIUM_CLIENT_SECRET?: string;
   MEDIUM_REDIRECT_URI?: string;
 
+  MESSENGER_PAGE_ACCESS_TOKEN?: string;
+  MESSENGER_PAGE_ID?: string;
+
   FANVUE_CLIENT_ID?: string;
   FANVUE_CLIENT_SECRET?: string;
   FANVUE_REDIRECT_URI?: string;
@@ -255,21 +258,9 @@ export interface IEnvConfig {
 
   DEVTO_API_URL?: string;
 
-  UNIPILE_API_BASE_URL?: string;
-  UNIPILE_API_KEY?: string;
-  UNIPILE_WEBHOOK_SECRET?: string;
-
   GIPHY_API_KEY?: string;
 
-  FFMPEG_THREADS?: number;
-  FFMPEG_VIDEO_CODEC?: string;
-  FFMPEG_AUDIO_CODEC?: string;
-  FFMPEG_CRF?: string;
-  FFMPEG_PRESET?: string;
-  FFMPEG_PIXEL_FORMAT?: string;
-  FFMPEG_TIMEOUT?: string;
   FFMPEG_MAX_CONCURRENCY?: string;
-  FFMPEG_TEMP_DIR?: string;
   TEMP_DIR?: string;
   WEBSOCKET_URL?: string;
 
@@ -294,6 +285,8 @@ export interface IEnvConfig {
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_BOT_USERNAME?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
+  /** JSON with the Apple push key for the mobile app; push is off without it. */
+  APNS_CREDENTIALS?: string;
   RESEND_API_KEY?: string;
   /** Explicit dev opt-out: hosted-mode API may enforce email verification without a mailer. */
   ALLOW_EMAIL_VERIFICATION_WITHOUT_MAILER?: string;

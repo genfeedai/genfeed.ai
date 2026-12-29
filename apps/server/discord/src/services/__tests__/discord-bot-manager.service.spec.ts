@@ -9,11 +9,13 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
 import { HttpService } from '@nestjs/axios';
 import { Test, TestingModule } from '@nestjs/testing';
+import { BaseGuildTextChannel } from 'discord.js';
 import { of } from 'rxjs';
 
 // Hoist mocks
 const { mockClient, mockRest } = vi.hoisted(() => ({
   mockClient: {
+    channels: { fetch: vi.fn() },
     destroy: vi.fn(),
     login: vi.fn(),
     off: vi.fn(),
@@ -171,6 +173,24 @@ describe('DiscordBotManager', () => {
         REDIS_EVENTS.INTEGRATION_CREATED,
         expect.any(Function),
       );
+    });
+
+    it('starts the remaining integrations when one cannot log in', async () => {
+      (httpService.get as ReturnType<typeof vi.fn>).mockReturnValue(
+        of({
+          data: [
+            toApiIntegration({ ...mockIntegration, id: 'discord-broken' }),
+            toApiIntegration(mockIntegration),
+          ],
+        }),
+      );
+      mockClient.login.mockRejectedValueOnce(
+        new Error('An invalid token was provided.'),
+      );
+
+      await service.initialize();
+
+      expect(service.getActiveCount()).toBe(1);
     });
 
     it('should subscribe to the three integration events plus the channel event', async () => {
@@ -545,6 +565,97 @@ describe('DiscordBotManager', () => {
     });
   });
 
+  describe('sendToChannel', () => {
+    const launch = {
+      channelId: 'channel-1',
+      message: 'Launch day',
+      orgId: 'org-789',
+      requestId: 'req-1',
+    };
+
+    function textChannel(guildId: string, sent: string[]) {
+      return Object.assign(Object.create(BaseGuildTextChannel.prototype), {
+        guildId,
+        send: async ({ content }: { content: string }) => {
+          sent.push(content);
+          return { id: 'message-1' };
+        },
+      });
+    }
+
+    beforeEach(() => {
+      mockClient.login.mockResolvedValue(undefined);
+      mockClient.channels.fetch.mockReset();
+    });
+
+    it("sends through the organization's bot", async () => {
+      const sent: string[] = [];
+      mockClient.channels.fetch.mockResolvedValue(textChannel('guild-1', sent));
+      await service.addIntegration(mockIntegration);
+
+      expect(await service.sendToChannel(launch)).toEqual({
+        messageUrl: 'https://discord.com/channels/guild-1/channel-1/message-1',
+        status: 'delivered',
+      });
+      expect(sent).toEqual(['Launch day']);
+    });
+
+    it('tries the next bot of the organization when the first cannot see the channel', async () => {
+      const sent: string[] = [];
+      mockClient.channels.fetch
+        .mockRejectedValueOnce(new Error('Missing Access'))
+        .mockResolvedValueOnce(textChannel('guild-2', sent));
+      await service.addIntegration(mockIntegration);
+      await service.addIntegration({
+        ...mockIntegration,
+        id: 'discord-integration-2',
+      });
+
+      expect(await service.sendToChannel(launch)).toEqual({
+        messageUrl: 'https://discord.com/channels/guild-2/channel-1/message-1',
+        status: 'delivered',
+      });
+      expect(sent).toEqual(['Launch day']);
+    });
+
+    it('does not try the next bot when the first may already have posted', async () => {
+      const sent: string[] = [];
+      const slow = textChannel('guild-1', sent);
+      slow.send = async ({ content }: { content: string }) => {
+        sent.push(content);
+        throw new Error('The operation was aborted');
+      };
+      mockClient.channels.fetch
+        .mockResolvedValueOnce(slow)
+        .mockResolvedValueOnce(textChannel('guild-1', sent));
+      await service.addIntegration(mockIntegration);
+      await service.addIntegration({
+        ...mockIntegration,
+        id: 'discord-integration-2',
+      });
+
+      expect(await service.sendToChannel(launch)).toEqual({
+        reason: 'The operation was aborted',
+        status: 'unknown',
+      });
+      expect(sent).toEqual(['Launch day']);
+    });
+
+    it("never sends through another organization's bot", async () => {
+      const sent: string[] = [];
+      mockClient.channels.fetch.mockResolvedValue(textChannel('guild-1', sent));
+      await service.addIntegration(mockIntegration);
+
+      expect(
+        await service.sendToChannel({ ...launch, orgId: 'org-other' }),
+      ).toEqual({
+        reason: 'No active bot found for orgId: org-other',
+        status: 'failed',
+      });
+      expect(sent).toEqual([]);
+    });
+  });
+
   describe('interaction handling', () => {
     let interactionHandler: (interaction: unknown) => Promise<void>;
 
@@ -709,30 +820,6 @@ describe('DiscordBotManager', () => {
       );
 
       await service.createBotInstance(mockIntegration);
-    });
-
-    it('should ignore bot messages', async () => {
-      const mockMessage = {
-        attachments: new Map(),
-        author: { bot: true, id: '123456789' },
-        channelId: 'channel-1',
-        content: 'Hello',
-      };
-
-      await messageHandler(mockMessage);
-      // No error thrown = ignored
-    });
-
-    it('should ignore messages from unauthorized users', async () => {
-      const mockMessage = {
-        attachments: new Map(),
-        author: { bot: false, id: 'unauthorized-user' },
-        channelId: 'channel-1',
-        content: 'Hello',
-      };
-
-      await messageHandler(mockMessage);
-      // No error thrown = ignored
     });
 
     it('should ignore messages without active session', async () => {

@@ -12,6 +12,14 @@ import {
   FilesRetryPolicy,
   sendFilesRequest,
 } from '@api/services/files-microservice/client/files-request-retry.util';
+import { selfHostedUploadTarget } from '@api/services/files-microservice/client/self-hosted-upload-target.util';
+import type {
+  OrbitBlockoutParams,
+  SplitScreenParams,
+  TextOverlayParams,
+  TrimVideoParams,
+  VideoEffectResult,
+} from '@api/services/files-microservice/client/video-effect.types';
 import type {
   VideoQaInspection,
   VideoQaInspectionParams,
@@ -109,12 +117,6 @@ function filenameForUpload(contentType: string, filename = 'upload'): string {
       return filename;
   }
 }
-
-type VideoEffectResult = {
-  publicUrl: string;
-  s3Key: string;
-  duration?: number;
-};
 
 @Traced()
 @Injectable()
@@ -410,7 +412,7 @@ export class FilesClientService {
     return response.data;
   }
 
-  async audioOverlay(params: {
+  audioOverlay(params: {
     videoUrl: string;
     audioUrl: string;
     mixMode?: 'replace' | 'mix' | 'background';
@@ -419,60 +421,57 @@ export class FilesClientService {
     fadeIn?: number;
     fadeOut?: number;
     outputKey?: string;
-  }): Promise<{
-    publicUrl: string;
-    s3Key: string;
-    duration?: number;
-  }> {
-    try {
-      const response = await this.send('audioOverlay', () =>
-        this.httpService.post(
-          `${this.filesServiceUrl}/v1/files/processing/audio-overlay`,
-          params,
-          this.requestConfig(FILES_REQUEST_TIMEOUT_MS.HEAVY_PROCESSING),
-        ),
-      );
-      return response.data;
-    } catch (error: unknown) {
-      this.loggerService.error('Failed to overlay audio', error);
-      throw error;
-    }
+  }): Promise<VideoEffectResult> {
+    return this.postVideoEffect('audioOverlay', 'audio-overlay', params);
   }
 
   /** Stack two videos into one frame; `textOverlay` labels one (POST processing/*). */
-  splitScreen(params: {
-    urls: [string, string];
-    layout?: 'horizontal' | 'vertical';
-    width?: number;
-    height?: number;
-    audioFrom?: 'first' | 'none' | 'second';
-    outputKey?: string;
-  }): Promise<VideoEffectResult> {
+  splitScreen(params: SplitScreenParams): Promise<VideoEffectResult> {
     return this.postVideoEffect('splitScreen', 'split-screen', params);
   }
 
-  textOverlay(params: {
+  textOverlay(params: TextOverlayParams): Promise<VideoEffectResult> {
+    return this.postVideoEffect('textOverlay', 'text-overlay', params);
+  }
+
+  /** Cut one video to a time range, accurate to the frame. */
+  trimVideo(params: TrimVideoParams): Promise<VideoEffectResult> {
+    return this.postVideoEffect('trimVideo', 'trim', params);
+  }
+
+  /** Paint the label artwork over the marker on the product in a clip. */
+  labelComposite(params: {
     videoUrl: string;
-    text: string;
-    position?: 'bottom' | 'center' | 'top';
-    fontSize?: number;
-    fontColor?: string;
+    labelUrl: string;
+    markerUrl: string;
+    shape: 'box' | 'can';
     outputKey?: string;
   }): Promise<VideoEffectResult> {
-    return this.postVideoEffect('textOverlay', 'text-overlay', params);
+    return this.postVideoEffect(
+      'labelComposite',
+      'label-composite',
+      params,
+      FILES_REQUEST_TIMEOUT_MS.LABEL_COMPOSITE,
+    );
+  }
+
+  /** Draw a guide video of the camera turning around blocky characters. */
+  orbitBlockout(params: OrbitBlockoutParams): Promise<VideoEffectResult> {
+    return this.postVideoEffect('orbitBlockout', 'orbit-blockout', params);
   }
 
   private async postVideoEffect(
     label: string,
     route: string,
     params: object,
+    timeoutMs: number = FILES_REQUEST_TIMEOUT_MS.HEAVY_PROCESSING,
   ): Promise<VideoEffectResult> {
     try {
       const response = await this.send(label, () =>
         this.httpService.post(
           `${this.filesServiceUrl}/v1/files/processing/${route}`,
           params,
-          this.requestConfig(FILES_REQUEST_TIMEOUT_MS.HEAVY_PROCESSING),
+          this.requestConfig(timeoutMs),
         ),
       );
       return response.data;
@@ -782,7 +781,7 @@ export class FilesClientService {
     key: string,
     type: string,
     contentType: string = 'application/octet-stream',
-    _expiresIn: number = 3600,
+    maxBytes?: number,
     contentLength?: number,
   ): Promise<{
     uploadMethod?: 'POST_JSON' | 'PUT';
@@ -793,13 +792,12 @@ export class FilesClientService {
     // In self-hosted mode (LOCAL + HYBRID), skip S3 presigned URL.
     // Return direct upload URL to the Files service, which uses LocalStorageProvider.
     if (isSelfHostedDeployment()) {
-      const localKey = `ingredients/${type}/${key}`;
-      return {
-        publicUrl: `/local/${localKey}`,
-        s3Key: localKey,
-        uploadMethod: 'POST_JSON',
-        uploadUrl: `${this.filesServiceUrl}/v1/files/upload`,
-      };
+      return selfHostedUploadTarget(this.filesServiceUrl, this.configService, {
+        contentType,
+        key,
+        maxBytes: contentLength ?? maxBytes,
+        type,
+      });
     }
 
     try {

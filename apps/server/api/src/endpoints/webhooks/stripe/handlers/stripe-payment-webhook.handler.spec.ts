@@ -17,6 +17,9 @@ describe('StripePaymentWebhookHandler', () => {
     string,
     { grossAmountMinor: number; revenueObjectId: string }
   >;
+  // The charge that settled pi_1 as Stripe holds it now, and its disputes.
+  let settledCharge: StripeCharge | null;
+  let chargeDisputes: StripeDispute[];
   let isStripeDown: boolean;
   let reversals: unknown[];
   let adjustments: Array<Record<string, unknown>>;
@@ -28,6 +31,8 @@ describe('StripePaymentWebhookHandler', () => {
     paymentReferences = new Map([
       ['pi_1', { grossAmountMinor: 10_000, revenueObjectId: 'cs_1' }],
     ]);
+    settledCharge = null;
+    chargeDisputes = [];
     isStripeDown = false;
     reversals = [];
     adjustments = [];
@@ -46,6 +51,17 @@ describe('StripePaymentWebhookHandler', () => {
         },
       }),
       {
+        findCharge: async (payment: { paymentIntentId?: string }) => {
+          if (isStripeDown) {
+            throw new Error('stripe unavailable');
+          }
+          return payment.paymentIntentId === 'pi_1' ? settledCharge : null;
+        },
+        listDisputes: async (chargeId: string) =>
+          chargeDisputes.filter(
+            (item) =>
+              (item as unknown as { charge: string }).charge === chargeId,
+          ),
         resolve: async (paymentIntentId: string) => {
           if (isStripeDown) {
             throw new Error('stripe unavailable');
@@ -222,5 +238,113 @@ describe('StripePaymentWebhookHandler', () => {
       'stripe unavailable',
     );
     expect(reversals).toEqual([]);
+  });
+
+  describe('reversals that happened before the payment was recorded', () => {
+    const charge = (fields: Partial<StripeCharge>) =>
+      ({
+        amount_refunded: 0,
+        disputed: false,
+        id: 'ch_1',
+        payment_intent: 'pi_1',
+        ...fields,
+      }) as StripeCharge;
+    const disputeOnCharge = (status: string) =>
+      ({ ...dispute(status), charge: 'ch_1' }) as unknown as StripeDispute;
+
+    it('applies a refund and a lost dispute the payment already had', async () => {
+      settledCharge = charge({ amount_refunded: 2_500, disputed: true });
+      chargeDisputes = [disputeOnCharge('lost')];
+
+      await handler.applyEarlierReversals({ paymentIntentId: 'pi_1' });
+
+      expect(adjustments).toEqual([
+        expect.objectContaining({
+          adjustedGrossMinor: 2_500,
+          adjustmentId: 'refund:ch_1',
+          originalStripeObjectId: 'cs_1',
+          source: BillingRevenueSource.REFUND,
+        }),
+        expect.objectContaining({
+          adjustedGrossMinor: 10_000,
+          adjustmentId: 'dispute:dp_1',
+          originalStripeObjectId: 'cs_1',
+          source: BillingRevenueSource.DISPUTE,
+        }),
+      ]);
+      expect(creditMoves).toEqual([
+        {
+          adjustedGrossMinor: 2_500,
+          adjustmentId: 'refund:ch_1',
+          checkoutSessionId: 'cs_1',
+          move: 'withdraw',
+          originalGrossMinor: 10_000,
+        },
+        // Opening and closing take under one id, so the second takes nothing.
+        disputeWithdrawal,
+        disputeWithdrawal,
+      ]);
+      expect(reversals).toEqual([
+        {
+          disputed: false,
+          refundedAmountCents: 2_500,
+          stripePaymentIntentId: 'pi_1',
+        },
+        {
+          disputed: true,
+          refundedAmountCents: 10_000,
+          stripePaymentIntentId: 'pi_1',
+        },
+      ]);
+    });
+
+    it('returns the credits of a dispute already won', async () => {
+      settledCharge = charge({ disputed: true });
+      chargeDisputes = [disputeOnCharge('won')];
+
+      await handler.applyEarlierReversals({ paymentIntentId: 'pi_1' });
+
+      expect(creditMoves).toEqual([
+        disputeWithdrawal,
+        {
+          adjustmentId: 'dispute:dp_1',
+          checkoutSessionId: 'cs_1',
+          move: 'restore',
+        },
+      ]);
+    });
+
+    it('leaves credits alone for an inquiry still open', async () => {
+      settledCharge = charge({ disputed: true });
+      chargeDisputes = [disputeOnCharge('warning_needs_response')];
+
+      await handler.applyEarlierReversals({ paymentIntentId: 'pi_1' });
+
+      expect(creditMoves).toEqual([]);
+      expect(adjustments).toEqual([
+        expect.objectContaining({ adjustmentId: 'dispute:dp_1' }),
+      ]);
+    });
+
+    it.each([
+      ['a charge with no refund or dispute', charge({})],
+      ['a payment with no charge', null],
+    ])('changes nothing for %s', async (_label, current) => {
+      settledCharge = current;
+
+      await handler.applyEarlierReversals({ paymentIntentId: 'pi_1' });
+
+      expect(adjustments).toEqual([]);
+      expect(creditMoves).toEqual([]);
+      expect(reversals).toEqual([]);
+    });
+
+    it('lets a Stripe lookup failure propagate so the payment event is redelivered', async () => {
+      isStripeDown = true;
+
+      await expect(
+        handler.applyEarlierReversals({ paymentIntentId: 'pi_1' }),
+      ).rejects.toThrow('stripe unavailable');
+    });
   });
 });

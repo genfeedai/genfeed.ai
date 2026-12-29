@@ -2,23 +2,29 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { isSelfHostedDeployment } from '@genfeedai/config/deployment';
 import { ButtonVariant, ModalEnum, PageScope } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  MODEL_TRAINING_FEATURE_FLAG,
+} from '@genfeedai/contracts/constants';
 import type { ITraining } from '@genfeedai/contracts/interfaces';
 import { hasTrainingAccess } from '@genfeedai/pricing';
 import { openModal } from '@helpers/ui/modal/modal.helper';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import type { ContentProps } from '@props/layout/content.props';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import { createSummaryRowSidebar } from '@ui/display/table/summary-row-sidebar';
 import AppTable from '@ui/display/table/Table';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
+import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { Cpu, Lock, Plus } from 'lucide-react';
+import { Cpu, Lock, PauseCircle, Plus } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
+import { useFeatureFlag } from '@/hooks/feature-flags/use-feature-flag/use-feature-flag';
 import { buildTrainingsTableActions } from './components/TrainingsTableActions';
 import { buildTrainingsTableColumns } from './components/TrainingsTableColumns';
 import { useTrainingsList } from './useTrainingsList';
@@ -46,7 +52,7 @@ export default function TrainingsList({
 }: ContentProps & {
   onRefreshRegister?: (fn: (() => Promise<void>) | null) => void;
 }) {
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const rowSidebarT = useTranslations('ui.rowSidebar');
   const fieldsT = useTranslations('ui.rowSidebar.fields');
   const trainingT = useTranslations('ui.rowSidebar.training');
@@ -58,6 +64,8 @@ export default function TrainingsList({
     scope === PageScope.SUPERADMIN ||
     selfHostedDeployment ||
     hasTrainingAccess(settings?.subscriptionTier);
+  // New trainings are paused while trained models are fixed (#14049).
+  const isTrainingOpen = useFeatureFlag(MODEL_TRAINING_FEATURE_FLAG);
 
   const {
     trainings,
@@ -183,15 +191,29 @@ export default function TrainingsList({
   );
 
   if (isReady && scope !== PageScope.SUPERADMIN && !canTrain) {
+    // No upgrade offer for a feature that is paused.
+    if (!isTrainingOpen) {
+      return (
+        <EmptyState
+          surface="card"
+          description={emptyT('pausedDescription')}
+          icon={PauseCircle}
+          title={emptyT('pausedTitle')}
+        />
+      );
+    }
+
     return (
       <EmptyState
         surface="card"
         actions={
-          <Button asChild variant={ButtonVariant.DEFAULT} withWrapper={false}>
-            <Link href={orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
-              Get {TRAINING_UPGRADE_TIER_LABEL}
-            </Link>
-          </Button>
+          <BuyerOnly>
+            <Button asChild variant={ButtonVariant.DEFAULT} withWrapper={false}>
+              <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+                Get {TRAINING_UPGRADE_TIER_LABEL}
+              </Link>
+            </Button>
+          </BuyerOnly>
         }
         icon={Lock}
         title={`Unlock trainings with ${TRAINING_UPGRADE_TIER_LABEL}`}
@@ -201,6 +223,13 @@ export default function TrainingsList({
 
   return (
     <>
+      {isTrainingOpen ? null : (
+        <Alert className="mb-4" variant="info">
+          <AlertTitle>{emptyT('pausedTitle')}</AlertTitle>
+          <AlertDescription>{emptyT('pausedDescription')}</AlertDescription>
+        </Alert>
+      )}
+
       <AppTable<ITraining>
         error={
           error
@@ -232,11 +261,13 @@ export default function TrainingsList({
         empty={
           scope !== PageScope.SUPERADMIN
             ? {
-                action: {
-                  icon: Plus,
-                  label: emptyT('action'),
-                  onClick: () => openModal(ModalEnum.TRAINING_UPLOAD),
-                },
+                action: isTrainingOpen
+                  ? {
+                      icon: Plus,
+                      label: emptyT('action'),
+                      onClick: () => openModal(ModalEnum.TRAINING_UPLOAD),
+                    }
+                  : undefined,
                 description: emptyT('description'),
                 icon: Cpu,
                 title: emptyT('title'),

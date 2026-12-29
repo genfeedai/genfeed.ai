@@ -1,5 +1,6 @@
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Prisma } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { traced } from '@libs/tracing/traced';
 
 export interface WorkflowPollStateWrite {
@@ -52,14 +53,16 @@ export const writeWorkflowPollState = traced(
     )`;
 
     // sql-risk-audit: ignore raw-sql-review -- Updates one row by primary key, bound to organizationId and isDeleted = false; no scan, join or aggregate.
-    await prisma.$executeRaw(Prisma.sql`
+    await runHandledRawSql('checked-records', () =>
+      prisma.$executeRaw(Prisma.sql`
       UPDATE "workflows"
       SET "config" = ${nextConfig},
           "updatedAt" = NOW()
       WHERE "id" = ${workflowId}
         AND "organizationId" = ${organizationId}
         AND "isDeleted" = false
-    `);
+    `),
+    );
   },
 );
 

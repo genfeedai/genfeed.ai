@@ -11,6 +11,7 @@ import {
   selectUpdateNodeData,
   useWorkflowStore,
 } from '@genfeedai/workflows/ui/stores';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
@@ -168,8 +169,7 @@ function ReviewGateNodeComponent(props: NodeProps): React.JSX.Element {
         status: WorkflowNodeStatus.IDLE,
       });
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'Failed to approve review';
+      const message = getJsonApiErrorMessage(error, 'Failed to approve review');
       logger.error('Review gate approval failed', {
         approvalId: data.approvalId,
         error,
@@ -212,8 +212,7 @@ function ReviewGateNodeComponent(props: NodeProps): React.JSX.Element {
         status: WorkflowNodeStatus.IDLE,
       });
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'Failed to reject review';
+      const message = getJsonApiErrorMessage(error, 'Failed to reject review');
       logger.error('Review gate rejection failed', {
         approvalId: data.approvalId,
         error,

@@ -21,8 +21,8 @@ import {
   Check,
   ChevronDown,
   MessageSquare,
+  Pencil,
   RefreshCw,
-  Sparkles,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
@@ -223,7 +223,7 @@ export default function PostComposerActions({
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2 pl-3 pr-2">
           <div className="flex items-center gap-1.5 text-xs font-medium text-agent">
-            <Sparkles className="size-3.5" />
+            <Pencil className="size-3.5" />
             <MetaLine
               className="flex items-center gap-1.5"
               isInline
@@ -319,7 +319,7 @@ export default function PostComposerActions({
               withWrapper={false}
               isDisabled={isRunning || !hasTargetContent}
             >
-              <Sparkles className="size-3.5" />
+              <Pencil className="size-3.5" />
               {translate('improve')}
               <ChevronDown className="size-3.5" />
             </Button>

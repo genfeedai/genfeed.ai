@@ -50,6 +50,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useAdminSearchParam } from '@/components/content/admin-filters/useAdminSearchParam';
 import BrandSidebarPanel from '@/features/brands/sidebar-panel/BrandSidebarPanel';
 import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
+import { useCanReadBrandData } from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
 import type { BlockedCharacter } from '@/props/characters/characters-page.props';
 import { readBlockedCharacters } from './blocked-characters.util';
@@ -170,6 +171,7 @@ function BrandsListContent() {
   // One read for every brand of the organization, joined to the page by id,
   // so the table needs no per-row request. A failed read leaves the numbers
   // as "-" and the brand list itself unaffected.
+  const canReadBrandData = useCanReadBrandData();
   const { data: statsPage, refetch: refetchStats } = useQuery({
     queryKey: ['brands-performance', organizationId],
     queryFn: async ({ signal }) => {
@@ -185,14 +187,14 @@ function BrandsListContent() {
         signal,
       );
     },
-    enabled: !!organizationId,
+    enabled: canReadBrandData && !!organizationId,
   });
   const statsByBrandId = useMemo(
     () => new Map((statsPage?.data ?? []).map((stats) => [stats.id, stats])),
     [statsPage],
   );
 
-  const translate = useTranslations('common.settings.brandMove');
+  const translate = useTranslations('pages.settings.brandMove');
   const role = useUserRole();
   const { destinations, isSuperAdmin } =
     useBrandMoveDestinations(organizationId);

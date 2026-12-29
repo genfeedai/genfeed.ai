@@ -9,19 +9,17 @@ import { ModelCategory } from '..';
  * drift apart, or a key the picker would show as invalid could still be
  * accepted (or vice versa).
  */
-export const AGENT_TEXT_OVERRIDE_CATEGORIES: readonly ModelCategory[] = [
+export const AGENT_THINKING_OVERRIDE_CATEGORIES: readonly ModelCategory[] = [
   ModelCategory.TEXT,
 ];
 
-export const AGENT_MEDIA_OVERRIDE_CATEGORIES: readonly ModelCategory[] = [
+export const AGENT_REVIEW_OVERRIDE_CATEGORIES: readonly ModelCategory[] = [
+  ModelCategory.TEXT,
+];
+
+export const AGENT_GENERATION_OVERRIDE_CATEGORIES: readonly ModelCategory[] = [
   ModelCategory.IMAGE,
   ModelCategory.IMAGE_EDIT,
   ModelCategory.VIDEO,
   ModelCategory.VIDEO_EDIT,
 ];
-
-export const AGENT_THINKING_OVERRIDE_CATEGORIES =
-  AGENT_TEXT_OVERRIDE_CATEGORIES;
-export const AGENT_REVIEW_OVERRIDE_CATEGORIES = AGENT_TEXT_OVERRIDE_CATEGORIES;
-export const AGENT_GENERATION_OVERRIDE_CATEGORIES =
-  AGENT_MEDIA_OVERRIDE_CATEGORIES;

@@ -16,6 +16,7 @@ import type {
   ThreadChild,
 } from '@api/services/integrations/publishers/interfaces/publisher.interface';
 import {
+  type ProviderErrorMapper,
   throwAsPublishError,
   withErrorKind,
 } from '@api/services/integrations/publishers/publish-error.util';
@@ -44,6 +45,13 @@ function linkedInSupports(capability: IntegrationProviderCapability): boolean {
     ? providerSupportsCapability(LINKEDIN_PROVIDER, capability)
     : false;
 }
+
+/**
+ * LinkedIn returns a video post's URN while it still processes the video, and
+ * answers 404 to a comment on it until then. No comment was created.
+ */
+const mapLinkedInCommentError: ProviderErrorMapper = ({ httpStatus }) =>
+  httpStatus === 404 ? { kind: PublishErrorKind.RETRY_LATER } : null;
 
 @Traced()
 @Injectable()
@@ -329,16 +337,20 @@ export class LinkedInPublisherService extends BasePublisherService {
       logPrefix: url,
       parentExternalId,
       publishComment: (text, media) =>
-        this.linkedInService.postComment(
-          organizationId,
-          brandId,
-          parentExternalId,
-          text,
-          // Comments go out as the account that posted the parent.
-          context.credential.id,
-          media ? { imageUrl: media.url } : {},
-          'publisher',
-        ),
+        this.linkedInService
+          .postComment(
+            organizationId,
+            brandId,
+            parentExternalId,
+            text,
+            // Comments go out as the account that posted the parent.
+            context.credential.id,
+            media ? { imageUrl: media.url } : {},
+            'publisher',
+          )
+          .catch((error: unknown) =>
+            throwAsPublishError(error, mapLinkedInCommentError),
+          ),
       updateChild: (childId, update) =>
         this.postsService.patch(childId, update),
     });

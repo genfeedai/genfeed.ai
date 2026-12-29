@@ -4,6 +4,7 @@ import type {
   SocialMessage,
   SocialMessageDocument,
 } from '@api/collections/social-inbox/schemas/social-inbox.schema';
+import { isAccountOwnComment } from '@api/collections/social-inbox/services/ingestion/comment-trigger-ingestion';
 import {
   clamp,
   getAvailability,
@@ -15,6 +16,7 @@ import type {
   SocialInboxScope,
   XReplyTargetPost,
 } from '@api/collections/social-inbox/services/social-inbox.types';
+import { receivedOrOwnReply } from '@api/collections/social-inbox/services/social-inbox-brand-scope.util';
 import type { SocialInboxRealtimeService } from '@api/collections/social-inbox/services/social-inbox-realtime.service';
 import { scopedWhere } from '@api/index';
 import type { TwitterInboxTweet } from '@api/services/integrations/twitter/services/twitter-inbox.service';
@@ -22,6 +24,8 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   Platform,
   SocialConversationType,
+  SocialMessageDirection,
+  SocialMessageOrigin,
   SocialMessageType,
   SocialMessageWorkflowTriggerStatus,
 } from '@genfeedai/contracts';
@@ -107,10 +111,16 @@ export type InboundMessageIngestPorts = {
       PrismaService['socialConversation'],
       'findFirst' | 'create' | 'updateMany'
     >;
-    socialMessage: Pick<PrismaService['socialMessage'], 'findFirst' | 'create'>;
+    socialMessage: Pick<
+      PrismaService['socialMessage'],
+      'findFirst' | 'create' | 'updateMany'
+    >;
   };
   realtime: Pick<SocialInboxRealtimeService, 'emit'>;
   hasWorkflowQueue: () => boolean;
+  isByOrganizationAccount: (
+    input: InboundSocialMessageInput,
+  ) => Promise<boolean>;
   queueCommentTrigger: (
     input: InboundSocialMessageInput,
     message: SocialMessage,
@@ -134,6 +144,53 @@ export async function ingestInboundSocialMessage(
     sourceContentId: input.sourceContentId,
   });
 
+  const findStored = () =>
+    ports.prisma.socialMessage.findFirst({
+      // "outbound" before "inbound": the brand's own reply wins.
+      orderBy: { direction: 'desc' },
+      where: scopedWhere(input.organizationId, {
+        ...receivedOrOwnReply({
+          brandId: input.brandId,
+          externalId: input.accountExternalId,
+        }),
+        externalMessageId: input.externalMessageId,
+        platform,
+      }),
+    });
+  const observed = {
+    brandId: input.brandId ?? null,
+    direction: SocialMessageDirection.OBSERVED,
+    externalMessageId: input.externalMessageId,
+    platform,
+  };
+  // The brand's own reply, stored before anything proved who wrote it. The
+  // platform names the author here, so it becomes a sent reply, not a new one.
+  const claimOwnReply = async () => {
+    if (!isAccountOwnComment(input)) return null;
+    const claimed = await ports.prisma.socialMessage.updateMany({
+      data: {
+        credentialId: input.credentialId,
+        direction: SocialMessageDirection.OUTBOUND,
+        isInboxVisible: true,
+        messageType: SocialMessageType.REPLY,
+        status: 'sent',
+      },
+      where: scopedWhere(input.organizationId, observed),
+    });
+    return claimed.count > 0 ? findStored() : null;
+  };
+  const existing = await findStored();
+  // The brand's own reply, read back by a sync: it is already stored, so it
+  // neither opens a thread nor starts a workflow.
+  if (existing?.direction === SocialMessageDirection.OUTBOUND) return existing;
+  const ownReply = existing ? null : await claimOwnReply();
+  if (ownReply) return ownReply;
+
+  // Asked before anything is stored: if it fails, the comment stays unknown and
+  // the next sync brings it back. Once stored, X would not list it again.
+  const mayTriggerWorkflow =
+    ports.hasWorkflowQueue() && !(await ports.isByOrganizationAccount(input));
+
   const conversation = await findOrCreateConversation(
     {
       ...input,
@@ -144,70 +201,78 @@ export async function ingestInboundSocialMessage(
     },
     ports.prisma,
   );
+  const data = {
+    body,
+    brandId: input.brandId,
+    conversationId: conversation.id,
+    createdAt: messageCreatedAt,
+    credentialId: input.credentialId,
+    direction: SocialMessageDirection.INBOUND,
+    externalMessageId: input.externalMessageId,
+    externalParentMessageId: input.externalParentMessageId,
+    isInboxVisible: true,
+    metadata: (input.metadata ?? {}) as Prisma.InputJsonValue,
+    messageType:
+      input.conversationType === SocialConversationType.DM
+        ? SocialMessageType.DM
+        : SocialMessageType.COMMENT,
+    organizationId: input.organizationId,
+    origin: SocialMessageOrigin.SYNC,
+    platform,
+    postId: input.postId,
+    publishedAt: messageCreatedAt,
+    senderAvatarUrl: clamp(input.participantAvatarUrl, 2048),
+    senderExternalId: clamp(input.participantExternalId, 512),
+    senderHandle: clamp(input.participantHandle, 280),
+    senderName: clamp(input.participantName, 280),
+    sourceUrl: clamp(input.sourceContentUrl, 2048),
+    status: 'received',
+    userId: input.userId,
+    workflowTriggerStatus:
+      mayTriggerWorkflow && input.userId
+        ? SocialMessageWorkflowTriggerStatus.PENDING
+        : undefined,
+  };
 
-  const existing = await ports.prisma.socialMessage.findFirst({
-    where: scopedWhere(input.organizationId, {
-      externalMessageId: input.externalMessageId,
-      platform,
-    }),
-  });
+  const returnStored = async (stored: SocialMessageDocument) => {
+    if (
+      mayTriggerWorkflow &&
+      stored.direction !== SocialMessageDirection.OUTBOUND
+    )
+      await ports.queueCommentTrigger(input, stored, conversation);
+    return stored;
+  };
+  if (existing) return returnStored(existing);
 
-  if (existing) {
-    await ports.queueCommentTrigger(input, existing, conversation);
-    return existing;
-  }
-
-  let message: Awaited<ReturnType<typeof ports.prisma.socialMessage.create>>;
+  let message: SocialMessageDocument;
   try {
-    message = await ports.prisma.socialMessage.create({
-      data: {
-        body,
-        brandId: input.brandId,
-        conversationId: conversation.id,
-        createdAt: messageCreatedAt,
-        credentialId: input.credentialId,
-        direction: 'inbound',
-        externalMessageId: input.externalMessageId,
-        externalParentMessageId: input.externalParentMessageId,
-        metadata: (input.metadata ?? {}) as Prisma.InputJsonValue,
-        messageType:
-          input.conversationType === SocialConversationType.DM
-            ? SocialMessageType.DM
-            : SocialMessageType.COMMENT,
-        organizationId: input.organizationId,
-        platform,
-        postId: input.postId,
-        senderAvatarUrl: clamp(input.participantAvatarUrl, 2048),
-        senderExternalId: clamp(input.participantExternalId, 512),
-        senderHandle: clamp(input.participantHandle, 280),
-        senderName: clamp(input.participantName, 280),
-        sourceUrl: clamp(input.sourceContentUrl, 2048),
-        status: 'received',
-        userId: input.userId,
-        workflowTriggerStatus:
-          ports.hasWorkflowQueue() && input.userId
-            ? SocialMessageWorkflowTriggerStatus.PENDING
-            : undefined,
-      },
-    });
+    message = await ports.prisma.socialMessage.create({ data });
   } catch (error) {
-    // Same ingestion race as conversations: unique
-    // (organizationId, platform, externalMessageId) makes the losing
-    // concurrent create throw P2002 — return the winner's row.
+    // A unique external id refused the row. Either a concurrent ingestion won,
+    // so its row is the answer, or the brand had only observed the comment.
     if ((error as { code?: string })?.code !== 'P2002') {
       throw error;
     }
-    const winner = await ports.prisma.socialMessage.findFirst({
-      where: scopedWhere(input.organizationId, {
-        externalMessageId: input.externalMessageId,
-        platform,
+    const winner = await findStored();
+    if (winner) return returnStored(winner);
+    const reported = await claimOwnReply();
+    if (reported) return reported;
+
+    // This is the first time the observed comment reached the brand, so it
+    // counts like a new one. One of two concurrent syncs gets to claim it.
+    // Another brand's sync can claim its own copy first: then that one counts.
+    const claimed = await unlessTaken(
+      ports.prisma.socialMessage.updateMany({
+        data,
+        where: scopedWhere(input.organizationId, observed),
       }),
-    });
-    if (!winner) {
+    );
+    const received = await findStored();
+    if (!received) {
       throw error;
     }
-    await ports.queueCommentTrigger(input, winner, conversation);
-    return winner;
+    if (claimed.count === 0) return returnStored(received);
+    message = received;
   }
 
   // Batches are reverse-chronological: only the newest message advances the
@@ -265,15 +330,25 @@ export async function ingestInboundSocialMessage(
     });
   }
 
-  await ports.queueCommentTrigger(input, message, conversation);
+  if (mayTriggerWorkflow) {
+    await ports.queueCommentTrigger(input, message, conversation);
+  }
 
-  await ports.realtime.emit(
-    input.organizationId,
-    conversation.id,
-    'message-created',
-  );
+  await ports.realtime.emit(conversation, 'message-created');
 
   return message;
+}
+
+/** No rows changed when another brand already holds the organization's one key. */
+async function unlessTaken(
+  update: Promise<{ count: number }>,
+): Promise<{ count: number }> {
+  try {
+    return await update;
+  } catch (error) {
+    if ((error as { code?: string })?.code !== 'P2002') throw error;
+    return { count: 0 };
+  }
 }
 
 async function findOrCreateConversation(
@@ -285,70 +360,79 @@ async function findOrCreateConversation(
   },
   prisma: InboundMessageIngestPorts['prisma'],
 ): Promise<SocialConversationDocument> {
-  const existing = await prisma.socialConversation.findFirst({
-    where: scopedWhere(input.organizationId, {
-      externalConversationId: input.externalConversationId,
-      platform: input.platform,
-    }),
-  });
-
-  if (existing) {
-    return existing;
-  }
-
-  let created: Awaited<ReturnType<typeof prisma.socialConversation.create>>;
-  try {
-    created = await prisma.socialConversation.create({
-      data: {
-        accountExternalId: clamp(input.accountExternalId, 512),
-        accountHandle: clamp(input.accountHandle, 280),
-        accountName: clamp(input.accountName, 280),
-        availability: toPrismaJson(input.availability),
-        automationState: 'manual',
-        brandId: input.brandId,
-        conversationType: input.conversationType,
-        credentialId: input.credentialId,
-        externalConversationId: input.externalConversationId,
-        externalParentId: clamp(input.externalParentId, 512),
-        externalThreadId: clamp(input.externalThreadId, 512),
-        lastInboundAt: input.createdAt,
-        latestMessageAt: input.createdAt,
-        latestMessageText: clamp(input.body, 500),
-        metadata: (input.metadata ?? {}) as Prisma.InputJsonValue,
-        organizationId: input.organizationId,
-        participantAvatarUrl: clamp(input.participantAvatarUrl, 2048),
-        participantExternalId: clamp(input.participantExternalId, 512),
-        participantHandle: clamp(input.participantHandle, 280),
-        participantName: clamp(input.participantName, 280),
-        platform: input.platform,
-        postId: input.postId,
-        sourceContentId: clamp(input.sourceContentId, 512),
-        sourceContentTitle: clamp(input.sourceContentTitle, 500),
-        sourceContentType: clamp(input.sourceContentType, 100),
-        sourceContentUrl: clamp(input.sourceContentUrl, 2048),
-        status: 'open',
-        unreadCount: 0,
-        userId: input.userId,
-      },
-    });
-  } catch (error) {
-    // Concurrent ingestion (webhook + cron) can race the findFirst above;
-    // the unique (organizationId, platform, externalConversationId) makes
-    // the loser throw P2002 — recover by returning the winner's row.
-    if ((error as { code?: string })?.code !== 'P2002') {
-      throw error;
-    }
-    const winner = await prisma.socialConversation.findFirst({
+  // The inbox shows a thread once per organization, so any brand's will do.
+  const findVisible = () =>
+    prisma.socialConversation.findFirst({
       where: scopedWhere(input.organizationId, {
         externalConversationId: input.externalConversationId,
+        isInboxVisible: true,
         platform: input.platform,
       }),
     });
-    if (!winner) {
+  const data = {
+    accountExternalId: clamp(input.accountExternalId, 512),
+    accountHandle: clamp(input.accountHandle, 280),
+    accountName: clamp(input.accountName, 280),
+    availability: toPrismaJson(input.availability),
+    automationState: 'manual',
+    brandId: input.brandId,
+    conversationType: input.conversationType,
+    credentialId: input.credentialId,
+    externalConversationId: input.externalConversationId,
+    externalParentId: clamp(input.externalParentId, 512),
+    externalThreadId: clamp(input.externalThreadId, 512),
+    isInboxVisible: true,
+    lastInboundAt: input.createdAt,
+    latestMessageAt: input.createdAt,
+    latestMessageText: clamp(input.body, 500),
+    metadata: (input.metadata ?? {}) as Prisma.InputJsonValue,
+    organizationId: input.organizationId,
+    participantAvatarUrl: clamp(input.participantAvatarUrl, 2048),
+    participantExternalId: clamp(input.participantExternalId, 512),
+    participantHandle: clamp(input.participantHandle, 280),
+    participantName: clamp(input.participantName, 280),
+    platform: input.platform,
+    postId: input.postId,
+    sourceContentId: clamp(input.sourceContentId, 512),
+    sourceContentTitle: clamp(input.sourceContentTitle, 500),
+    sourceContentType: clamp(input.sourceContentType, 100),
+    sourceContentUrl: clamp(input.sourceContentUrl, 2048),
+    status: 'open',
+    unreadCount: 0,
+    userId: input.userId,
+  };
+
+  const existing = await findVisible();
+  if (existing) return existing;
+
+  try {
+    return await prisma.socialConversation.create({ data });
+  } catch (error) {
+    // A unique external id refused the row. Either a concurrent ingestion
+    // (webhook + cron) won, or the brand has the thread outside the inbox.
+    if ((error as { code?: string })?.code !== 'P2002') {
       throw error;
     }
-    return winner;
-  }
+    const winner = await findVisible();
+    if (winner) return winner;
 
-  return created;
+    // A thread that only held observed comments or the brand's own replies had
+    // no one to answer: the first message to the brand fills that in.
+    await unlessTaken(
+      prisma.socialConversation.updateMany({
+        data,
+        where: scopedWhere(input.organizationId, {
+          brandId: input.brandId ?? null,
+          externalConversationId: input.externalConversationId,
+          isInboxVisible: false,
+          platform: input.platform,
+        }),
+      }),
+    );
+    const opened = await findVisible();
+    if (!opened) {
+      throw error;
+    }
+    return opened;
+  }
 }

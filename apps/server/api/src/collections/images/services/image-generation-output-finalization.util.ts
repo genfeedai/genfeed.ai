@@ -24,6 +24,7 @@ import type { MetadataService } from '@api/collections/metadata/services/metadat
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { isReplicateSubmissionRejected } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import type { MediaGenerationCostService } from '@api/services/media-vendor-cost/media-generation-cost.service';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
@@ -236,6 +237,7 @@ export const handleImageProviderFailure = traced(
     if (
       shouldRetainFunding &&
       !(error instanceof ProviderGenerationFailedError) &&
+      !(error instanceof FalOutOfCreditError) &&
       !isReplicateSubmissionRejected(error)
     ) {
       dependencies.loggerService.error(

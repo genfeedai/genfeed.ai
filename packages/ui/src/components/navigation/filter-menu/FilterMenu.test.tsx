@@ -3,6 +3,7 @@ import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.prop
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { accountFilterOption } from '../../display/connected-account/account-filter-option';
 import FilterMenu from './FilterMenu';
 
 const { useTranslationsMock } = vi.hoisted(() => ({
@@ -40,6 +41,64 @@ async function openFacet(
 }
 
 describe('FilterMenu', () => {
+  it.each([
+    { role: 'menuitemradio', selection: 'single' },
+    { role: 'menuitemcheckbox', selection: 'multiple' },
+  ] as const)(
+    'tells two accounts with one handle apart by name in a $selection list',
+    async ({ role, selection }) => {
+      const user = userEvent.setup();
+      const shared = {
+        key: 'account',
+        label: 'Account',
+        onChange: vi.fn(),
+        options: [
+          accountFilterOption({ handle: 'acme', platform: 'instagram' }, 'one'),
+          accountFilterOption({ handle: 'acme', platform: 'tiktok' }, 'two'),
+        ],
+      };
+      renderMenu([
+        selection === 'single'
+          ? { ...shared, selection, value: '' }
+          : { ...shared, selection, values: [] },
+      ]);
+      await openFacet(user, /^Account/);
+
+      expect(
+        await screen.findByRole(role, { name: '@acme Instagram' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole(role, { name: '@acme TikTok' }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it('keeps its name when it is only an icon', () => {
+    render(
+      <FilterMenu
+        allLabel="All"
+        clearLabel="Clear filters"
+        facets={[
+          {
+            key: 'category',
+            label: 'Category',
+            onChange: vi.fn(),
+            options: OPTIONS,
+            selection: 'multiple',
+            values: [],
+          },
+        ]}
+        getActiveCountLabel={(count) => `${count} active`}
+        isIconOnly
+        label="Filters"
+        onClear={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeVisible();
+    expect(screen.getByText('Filters')).toHaveClass('sr-only');
+  });
+
   it('adds and removes values of a multiple facet and keeps the menu open', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

@@ -167,7 +167,7 @@ describe('ReviewThread (#9948)', () => {
     expect(box).toHaveValue('@Marco ');
 
     const share = screen.getByRole('button', { name: 'Share & send' });
-    expect(share).toHaveClass('capitalize');
+    expect(share).toHaveClass('normal-case');
     await user.click(share);
 
     await waitFor(() =>

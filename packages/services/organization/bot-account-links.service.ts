@@ -63,6 +63,21 @@ export class BotAccountLinksService extends HTTPBaseService {
     await this.instance.post('confirm', { code }, SURFACE_HANDLED_ERRORS);
   }
 
+  /**
+   * Discord or Slack sent the person back with its one-time code; the server
+   * asks the chat app which account approved and attaches it to the link.
+   */
+  async claimApprovedAccount(
+    code: string,
+    authorizationCode: string,
+  ): Promise<void> {
+    await this.instance.post(
+      'approvals',
+      { authorizationCode, code },
+      SURFACE_HANDLED_ERRORS,
+    );
+  }
+
   /** Names the person's own X connection; the server knows the X account. */
   async connectXAccount(credentialId: string): Promise<void> {
     await this.instance.post(

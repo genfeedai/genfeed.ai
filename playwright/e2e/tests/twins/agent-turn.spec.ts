@@ -16,6 +16,24 @@ async function llmCalls(): Promise<number> {
   return (await readJournal({ host: LLM_HOST, twin: 'llm' })).length;
 }
 
+interface LlmCall {
+  seq: number;
+  matched: { id: string } | null;
+  delivery: string;
+}
+
+async function heldCalls(): Promise<LlmCall[]> {
+  const twin = await twinRequest();
+  try {
+    const response = await twin.get(`https://${LLM_HOST}/__twin/calls`);
+    expect(response.ok()).toBe(true);
+    const calls = (await response.json()) as LlmCall[];
+    return calls.filter((call) => call.matched?.id === 'twin-hold');
+  } finally {
+    await twin.dispose();
+  }
+}
+
 interface QueuedTurn {
   executionId: string;
   threadId: string;
@@ -104,7 +122,7 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
     await buyPlan(user);
     const before = (await credits(user)).total;
     const callsBefore = await llmCalls();
-    const { turn } = await startTurn(user, 'twin-fail');
+    await startTurn(user, 'twin-fail');
 
     await expect
       .poll(llmCalls, {
@@ -124,18 +142,25 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
   test('Stop cancels a turn the twin is holding', async () => {
     const user = await signUpTwinUser();
     await buyPlan(user);
-    const callsBefore = await llmCalls();
+    const before = (await credits(user)).total;
+    const previous = new Set((await heldCalls()).map((call) => call.seq));
     const { turn } = await startTurn(user, 'twin-hold');
+    const currentCall = async () =>
+      (await heldCalls()).find((call) => !previous.has(call.seq));
 
     await expect
-      .poll(llmCalls, {
-        message: 'the held turn never reached the twin',
+      .poll(async () => (await currentCall())?.delivery, {
+        message: 'the twin never held the model request',
         timeout: 60000,
       })
-      .toBeGreaterThan(callsBefore);
-    await apiPatch(`/agent/runs/${turn.executionId}`, user, {
-      status: 'CANCELLED',
-    });
+      .toBe('pending');
+    expect((await credits(user)).total).toBeLessThan(before);
+    for (let stop = 0; stop < 2; stop++) {
+      await apiPatch(`/agent/runs/${turn.executionId}`, user, {
+        status: 'CANCELLED',
+      });
+      expect((await credits(user)).total).toBe(before);
+    }
 
     await expect
       .poll(async () => await runsText(user), {
@@ -143,7 +168,15 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
         timeout: 60000,
       })
       .toContain('cancelled');
-    // The twin still lists the held call as pending and the run has already
-    // spent a credit: Stop does not abort the model request yet (#12227).
+    await expect
+      .poll(async () => (await currentCall())?.delivery, {
+        message: 'Stop left the held request open',
+        timeout: 10000,
+      })
+      .toBe('client_aborted');
+    expect((await credits(user)).total).toBe(before);
+    expect(await threadText(user, turn.threadId)).not.toContain(
+      'This reply was held.',
+    );
   });
 });

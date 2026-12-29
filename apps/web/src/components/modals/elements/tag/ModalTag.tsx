@@ -15,9 +15,10 @@ import Modal from '@ui/modals/modal/Modal';
 import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
 import { Form, FormRow } from '@ui/primitives/form';
-import { Input } from '@ui/primitives/input';
-import { SelectField } from '@ui/primitives/select';
-import { Textarea } from '@ui/primitives/textarea';
+import { FormInput } from '@ui/primitives/input.form';
+import { FormSelectField } from '@ui/primitives/select.form';
+import { FormTextarea } from '@ui/primitives/textarea.form';
+
 import {
   TAG_CATEGORY_OPTIONS,
   TAG_SCOPE_COLORS,
@@ -100,7 +101,7 @@ export default function ModalTag({ onConfirm }: ModalTagProps) {
         <ModalFormErrors errors={form.formState.errors} />
 
         <FormControl label={translate('label')}>
-          <Input
+          <FormInput
             type="text"
             name="label"
             control={form.control}
@@ -113,7 +114,7 @@ export default function ModalTag({ onConfirm }: ModalTagProps) {
           label={translate('key')}
           helpText={translate('uniqueIdentifierLowercaseAlphanumericWith')}
         >
-          <Input
+          <FormInput
             type="text"
             name="key"
             control={form.control}
@@ -129,7 +130,7 @@ export default function ModalTag({ onConfirm }: ModalTagProps) {
         </FormControl>
 
         <FormControl label={translate('tagCategory')}>
-          <SelectField
+          <FormSelectField
             name="category"
             control={form.control}
             onChange={handleCategoryChange}
@@ -140,11 +141,11 @@ export default function ModalTag({ onConfirm }: ModalTagProps) {
                 {option.label}
               </option>
             ))}
-          </SelectField>
+          </FormSelectField>
         </FormControl>
 
         <FormControl label={translate('description')}>
-          <Textarea
+          <FormTextarea
             name="description"
             control={form.control}
             onChange={updateModalTag}
@@ -155,7 +156,7 @@ export default function ModalTag({ onConfirm }: ModalTagProps) {
 
         <FormRow>
           <FormControl label={translate('backgroundColor')}>
-            <Input
+            <FormInput
               type="color"
               name="backgroundColor"
               control={form.control}
@@ -165,7 +166,7 @@ export default function ModalTag({ onConfirm }: ModalTagProps) {
           </FormControl>
 
           <FormControl label={translate('textColor')}>
-            <Input
+            <FormInput
               type="color"
               name="textColor"
               control={form.control}

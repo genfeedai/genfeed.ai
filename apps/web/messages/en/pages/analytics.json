@@ -309,7 +309,7 @@
   },
   "trends": {
     "page": {
-      "heading": "Social Media Trends",
+      "heading": "Trends",
       "trendingTopics": "Trending Topics",
       "trendingHashtags": "Trending Hashtags",
       "trendingSounds": "Trending Sounds",
@@ -510,6 +510,8 @@
     "retry": "Try again"
   },
   "winners": {
+    "rankingScope": "Search covers the top 50 winners.",
+    "searchAllPosts": "Search all posts",
     "allPosts": "All posts",
     "columns": {
       "evidence": "Why it won",
@@ -717,7 +719,8 @@
     "totalEngagement": "Total Engagement"
   },
   "insights": {
-    "analyticsInsightsUnavailable": "Analytics insights unavailable"
+    "analyticsInsightsUnavailable": "Analytics insights unavailable",
+    "retry": "Try again"
   },
   "surface": {
     "visibleAnalyticsQuery": "Visible analytics query"

@@ -1,7 +1,4 @@
 {
-  "badges": {
-    "scopePrefix": "scope: {scope}"
-  },
   "brandMissing": "Brand not found.",
   "description": "This brand’s agent runtime profile — structure, delivery knobs, and examples. Scoped to the brand (not org-wide).",
   "fields": {
@@ -18,7 +15,7 @@
       "label": "Anti Examples"
     },
     "bannedPhrases": {
-      "helper": "One disallowed phrase per line.",
+      "helper": "Words and phrases to keep out. Limit one to the platforms it is for.",
       "label": "Banned Phrases"
     },
     "beliefs": {
@@ -42,7 +39,7 @@
       "label": "Good Examples"
     },
     "guardrails": {
-      "helper": "One guardrail per line.",
+      "helper": "What the content must respect. Limit a rule to the platforms it is for.",
       "label": "Guardrails"
     },
     "label": {
@@ -50,7 +47,7 @@
       "label": "Label"
     },
     "lineRules": {
-      "helper": "One formatting rule per line.",
+      "helper": "How lines are written. Limit a rule to the platforms it is for.",
       "label": "Line Rules"
     },
     "longFormSkeleton": {
@@ -61,10 +58,6 @@
       "helper": "One thing this account sells or offers per line.",
       "label": "Offers"
     },
-    "platforms": {
-      "helper": "One platform per line (x, linkedin, instagram, tiktok).",
-      "label": "Platforms"
-    },
     "proofPoints": {
       "helper": "One proof point per line.",
       "label": "Proof Points"
@@ -72,10 +65,6 @@
     "sarcasm": {
       "helper": "How much dry humor to allow.",
       "label": "Sarcasm"
-    },
-    "scope": {
-      "helper": "Locked to brand on this settings page.",
-      "label": "Scope"
     },
     "shortFormSkeleton": {
       "helper": "One beat per line for one-liners and short posts.",
@@ -118,12 +107,13 @@
     "completedRefreshFailed": "The action completed, but status refresh failed. Refresh status before another action.",
     "configVersion": "Config version",
     "conflict": "Status changed or the action conflicted. Review refreshed status before choosing another action.",
+    "connectAccount": "Connect account",
     "consentVersion": "Contribution consent version",
     "decisionId": "Selected decision ID",
-    "description": "Inspect account status and separate descriptor evidence, or explicitly restrict an account with safety controls. Mode alone does not establish an enabled private policy or successful learning.",
+    "description": "Check the learning status of each connected account, and use its safety controls to restrict it.",
     "descriptorHash": "Descriptor hash",
     "drift": "Drift state",
-    "empty": "No connected accounts.",
+    "empty": "No connected accounts",
     "epoch": "Epoch",
     "exclusions": "Unavailable reasons",
     "exposureSource": "Exposure source",
@@ -145,12 +135,10 @@
     "platform": "Platform",
     "readOnly": "Learning status is read-only for your role.",
     "receiving": "Receiving preference",
-    "receivingExplanation": "Receiving shared strategies does not grant contribution consent. These preferences are read-only here.",
     "refresh": "Refresh status",
     "retryAction": "Retry same action",
     "retryLoad": "Retry loading",
     "revision": "Revision",
-    "safetyExplanation": "Pause, shadow and disable send an explicit safety action for this account at its displayed revision. Queued-generation pause fencing is not established by this view.",
     "scopeUnavailable": "Select a resolved organization and matching brand to view learning status.",
     "scopedEvidence": "Descriptor evidence",
     "selectedArm": "Selected arm ID",
@@ -158,7 +146,6 @@
     "selectedStrategy": "Selected strategy",
     "selectionExplanation": "This selected strategy does not establish that it was applied to generation.",
     "selectionUnavailable": "Selection is unavailable.",
-    "threshold": "The 20-sample threshold is informational. Meeting it alone does not mean trained, eligible or applied.",
     "title": "Learning",
     "unauthorized": "You are not authorized to perform this action.",
     "unavailable": "Unavailable",
@@ -173,13 +160,20 @@
   },
   "promote": "Promote winners to memory",
   "promoting": "Promoting…",
+  "rules": {
+    "add": "Add rule",
+    "addTo": "Add rule to {label}",
+    "allPlatforms": "All platforms",
+    "platforms": "Platforms for {label} {position}: {platforms}",
+    "remove": "Remove {label} {position}",
+    "text": "{label} {position}"
+  },
   "save": "Save content rules",
   "saving": "Saving…",
-  "tabs": {
+  "sections": {
     "delivery": "Delivery",
     "examples": "Examples",
     "identity": "Identity",
-    "learning": "Learning",
     "structure": "Structure",
     "thesis": "Thesis"
   },

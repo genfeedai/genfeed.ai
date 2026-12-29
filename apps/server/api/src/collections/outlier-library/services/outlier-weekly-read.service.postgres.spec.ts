@@ -68,8 +68,10 @@ describe.skipIf(!connectionString)(
     const reads = new Map<string, () => OutlierLibraryPostInput[]>();
     const readCalls: string[] = [];
     const listBrandNiches = vi.fn<OutlierBrandNicheService['listNiches']>();
+    const watchVideos = vi.fn();
     const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
     let weeklyRead: OutlierWeeklyReadService;
+    let modelAnswer = 'none, creator';
 
     beforeEach(() => {
       listBrandNiches.mockReset().mockResolvedValue([]);
@@ -99,6 +101,8 @@ describe.skipIf(!connectionString)(
           '20261205210000_outlier_creators_niche_source',
           '20261214110000_outlier_library_x_platform',
           '20261215100000_outlier_post_cover_link',
+          '20261224190000_outlier_creator_posted_by',
+          '20261228120000_outlier_video_analyses',
         ]) {
           let sql = readFileSync(
             path.resolve(
@@ -143,12 +147,13 @@ describe.skipIf(!connectionString)(
           db,
           {
             chatCompletion: async () => ({
-              choices: [{ message: { content: 'none' } }],
+              choices: [{ message: { content: modelAnswer } }],
             }),
           } as never,
           logger as never,
         ),
         { listNiches: listBrandNiches } as never,
+        { run: watchVideos } as never,
         logger as never,
       );
     });
@@ -187,6 +192,21 @@ describe.skipIf(!connectionString)(
       const nextWeek = await weeklyRead.run(NEXT_TUESDAY);
       expect(nextWeek[0]).toMatchObject({ attempted: 2, read: 2 });
       expect(readCalls).toHaveLength(4);
+    });
+
+    it('hands the posts of a read to the video analysis, and a failure there loses no read', async () => {
+      await track('watched');
+      reads.set('watched', () => posts('watched', WEDNESDAY, 9_000));
+      watchVideos.mockRejectedValueOnce(new Error('analysis is down'));
+
+      const totals = await weeklyRead.run(WEDNESDAY);
+
+      expect(totals[0]).toMatchObject({ attempted: 1, read: 1 });
+      const [videos] = watchVideos.mock.lastCall ?? [];
+      expect(videos).toContainEqual({
+        platform: Platform.TIKTOK,
+        post: expect.objectContaining({ externalId: 'watched-win' }),
+      });
     });
 
     it('keeps the last good numbers when a later read comes back empty, and says so', async () => {
@@ -240,6 +260,40 @@ describe.skipIf(!connectionString)(
       expect(failed.readClaimId).toBeNull();
       expect(succeeded.missedReads).toBe(0);
       expect(succeeded.lastReadAt).not.toBeNull();
+    });
+
+    it('gives a niche to a creator already on the list who is not read that day', async () => {
+      const day = new Date('2027-02-03T10:00:00.000Z');
+      const id = await track('listed-before');
+      await library.recordRead(
+        id,
+        posts('listed-before', day, 9_000).map((post) => ({
+          ...post,
+          caption: 'A drink for your next coffee run',
+        })),
+        day,
+      );
+      await prisma.outlierCreator.update({
+        data: { lastReadAttemptAt: day },
+        where: { id },
+      });
+      reads.set('listed-before', () => {
+        throw new Error('must not be read again this week');
+      });
+      modelAnswer = 'food, brand';
+      try {
+        await weeklyRead.run(day);
+      } finally {
+        modelAnswer = 'none, creator';
+      }
+
+      const listed = await library.listOutliers(
+        { niche: ['food'], postedBy: 'brand' },
+        day,
+      );
+      expect(listed.map((post) => post.externalId)).toEqual([
+        'listed-before-win',
+      ]);
     });
 
     it('stops at the weekly budget and leaves the rest due, oldest first', async () => {

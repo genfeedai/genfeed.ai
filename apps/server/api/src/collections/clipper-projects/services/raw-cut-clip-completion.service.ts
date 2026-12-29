@@ -269,6 +269,7 @@ export class RawCutClipCompletionService {
           ? ('center-crop' as const)
           : ('contain-blur' as const),
       height: 1920,
+      isPersistedOutputOnly: true,
       s3Key,
       width: 1080,
     };

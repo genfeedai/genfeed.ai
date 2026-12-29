@@ -34,5 +34,6 @@ export * from './reviewed-rate-hash';
 export * from './reviewed-rates';
 export * from './studio-generation-cost';
 export * from './tier-entitlements';
+export * from './trained-model-pricing';
 export * from './voyager';
 export * from './x-post-credits';

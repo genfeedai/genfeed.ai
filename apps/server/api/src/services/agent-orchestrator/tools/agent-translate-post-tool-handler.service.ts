@@ -62,6 +62,14 @@ export class AgentTranslatePostToolHandler {
       await authorizeSourceDraft(this.agentScopeContextService, ctx, brandId);
 
       const result = await this.postTranslationService.translate({
+        ...(ctx.strategyId
+          ? {
+              agentRun: {
+                strategyId: ctx.strategyId,
+                workflowExecutionId: ctx.runId,
+              },
+            }
+          : {}),
         languages: [...new Set(languages.data)],
         organizationId: ctx.organizationId,
         postId,

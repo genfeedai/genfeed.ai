@@ -1,4 +1,5 @@
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
+import { unwrapFencedJson } from '@genfeedai/helpers';
 /**
  * Articles Content Service
  * Handles AI-powered content generation:
@@ -104,6 +105,13 @@ function toGeneratedArticleSlug(
     normalizeArticleSlug(label) ||
     fallback
   );
+}
+
+/** The model may write `null` or non-strings; the step contract takes labels only. */
+function toDraftTags(tags: unknown): { tags?: string[] } {
+  return Array.isArray(tags)
+    ? { tags: tags.filter((tag): tag is string => typeof tag === 'string') }
+    : {};
 }
 
 @Traced()
@@ -421,7 +429,9 @@ export class ArticlesContentService {
     parseFailureLabel: string,
   ): ArticleGenerationResponse {
     try {
-      return JSON.parse(responseText) as ArticleGenerationResponse;
+      return JSON.parse(
+        unwrapFencedJson(responseText),
+      ) as ArticleGenerationResponse;
     } catch (parseError) {
       this.logger.error(parseFailureLabel, {
         parseError,
@@ -455,7 +465,7 @@ export class ArticlesContentService {
           `article-${Date.now()}-${index}`,
         ),
         summary: generated.summary || '',
-        tags: generated.tags,
+        ...toDraftTags(generated.tags),
       };
     });
   }
@@ -488,7 +498,7 @@ export class ArticlesContentService {
             `x-article-${Date.now()}`,
           ),
           summary: response.summary || '',
-          tags: response.tags,
+          ...toDraftTags(response.tags),
         },
       ],
       wordCount,

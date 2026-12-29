@@ -101,7 +101,9 @@ describe('ContentPreviewCard', () => {
         screen.getByRole('link', { name: 'View receipt' }),
       ).toHaveAttribute(
         'href',
-        expect.stringContaining('/settings/agent/receipts?receiptId=receipt-1'),
+        expect.stringContaining(
+          'receiptId=receipt-1&settings=brand%2Fagent%2Freceipts',
+        ),
       );
     },
   );
@@ -475,6 +477,43 @@ describe('ContentPreviewCard', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Unable to reconcile generated media. Please refresh and try again.',
     );
+  });
+
+  it('neither polls nor gives up on an asset while the tab is hidden', async () => {
+    vi.useFakeTimers();
+    const visibility = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('hidden');
+    const getGeneratedAsset = vi
+      .fn()
+      .mockRejectedValue(new Error('still unavailable'));
+
+    render(
+      <ContentPreviewCard
+        action={{
+          assetId: 'image-hidden',
+          assetKind: 'image',
+          id: 'image-hidden-card',
+          status: 'processing',
+          type: 'content_preview_card',
+          title: 'Draft preview',
+        }}
+        apiService={{ getGeneratedAsset }}
+      />,
+    );
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    });
+    expect(getGeneratedAsset).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    visibility.mockReturnValue('visible');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000);
+    });
+    expect(getGeneratedAsset).toHaveBeenCalledTimes(1);
+    visibility.mockRestore();
   });
 
   it('keeps reconciling a healthy long-running video beyond the image horizon', async () => {

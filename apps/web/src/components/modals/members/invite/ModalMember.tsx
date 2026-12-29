@@ -86,6 +86,7 @@ export default function ModalMember({
     name: 'brandIds',
   });
   const invitedBrandIds = useWatch({ control: form.control, name: 'brandIds' });
+  const invitedRoleId = useWatch({ control: form.control, name: 'roleId' });
 
   const toggleInvitedBrand = (brandId: string, isChecked: boolean) => {
     const current = form.getValues('brandIds');
@@ -95,6 +96,11 @@ export default function ModalMember({
         ? [...new Set([...current, brandId])]
         : current.filter((id) => id !== brandId),
     );
+  };
+
+  // Every brand that exists now: there is no grant that follows later ones.
+  const toggleAllInvitedBrands = (isChecked: boolean) => {
+    form.setValue('brandIds', isChecked ? brands.map((brand) => brand.id) : []);
   };
 
   const closeMemberModal = (isRefreshing = false) => {
@@ -220,7 +226,15 @@ export default function ModalMember({
       id={ModalEnum.MEMBER}
       error={error ?? (member ? null : rolesError)}
       title={member ? 'Edit Member' : 'Invite Member'}
-      onClose={() => setError(null)}
+      onClose={() => {
+        setError(null);
+        // Unsaved ticks must not greet the next opening.
+        if (member) {
+          editForm.reset({
+            brandIds: member.brands?.map((brand) => brand.id) ?? [],
+          });
+        }
+      }}
     >
       {!member ? (
         <InviteForm
@@ -230,10 +244,12 @@ export default function ModalMember({
           roles={roles}
           brands={brands as IBrand[]}
           selectedBrandIds={invitedBrandIds}
+          invitedRoleKey={roles.find((role) => role.id === invitedRoleId)?.key}
           isLoadingRoles={isLoadingRoles}
           isSubmitting={isSubmitting}
           onSubmit={onSubmit}
           onToggleBrand={toggleInvitedBrand}
+          onToggleAllBrands={toggleAllInvitedBrands}
           onSetRole={(value) => form.setValue('roleId', value)}
           onCancel={() => closeMemberModal()}
         />

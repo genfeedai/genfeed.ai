@@ -5,10 +5,7 @@ import { MetadataEntity } from '@api/collections/metadata/entities/metadata.enti
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { toStoredMediaMetadata } from '@api/collections/metadata/utils/stored-media-metadata.util';
 import { VideosService } from '@api/collections/videos/services/videos.service';
-import {
-  discardVideoOutput,
-  requireVideoOutputPath,
-} from '@api/collections/videos/utils/video-processing-result.util';
+import { requireVideoOutputPath } from '@api/collections/videos/utils/video-processing-result.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -122,11 +119,11 @@ export class VideosGifController {
           ingredientData.id,
           `gifs`,
           {
+            discardAfterUpload: true,
             path: output,
             type: FileInputType.FILE,
           },
         );
-        discardVideoOutput(output, this.loggerService);
 
         const isSettled = await settleSharedIngredientGeneration(
           this.ingredientsService,

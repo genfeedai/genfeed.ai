@@ -1,4 +1,5 @@
 import type { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
+import type { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { XActivitySubscriptionService } from '@api/services/reply-bot/x-activity-subscription.service';
 import { X_MENTION_MONTHLY_LIMIT } from '@api/services/reply-bot/x-mention.constants';
 import type { XMentionAlertService } from '@api/services/reply-bot/x-mention-alert.service';
@@ -10,6 +11,7 @@ import type {
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 
 const NOW = new Date('2026-12-20T12:00:00.000Z');
 const WEBHOOK_URL = 'https://api.example.test/v1/webhooks/x-activity';
@@ -39,6 +41,8 @@ function fakeX(options: {
   webhooks?: Array<{ id: string; url: string }>;
 }) {
   const state = {
+    /** Each call with the token it was sent with. */
+    auth: [] as string[],
     calls: [] as string[],
     rows: [...options.rows],
     webhooks: options.webhooks ?? [{ id: 'hook-1', url: WEBHOOK_URL }],
@@ -50,6 +54,8 @@ function fakeX(options: {
     const url = new URL(input);
     const method = init.method ?? 'GET';
     state.calls.push(`${method} ${url.pathname}`);
+    const { Authorization } = (init.headers ?? {}) as Record<string, string>;
+    state.auth.push(`${method} ${url.pathname} ${Authorization}`);
     if (url.pathname === '/2/webhooks') {
       if (method === 'GET') return json({ data: state.webhooks });
       state.webhooks.push({ id: 'hook-1', url: WEBHOOK_URL });
@@ -65,6 +71,10 @@ function fakeX(options: {
       return json({ data: { deleted: true } });
     }
     if (method === 'POST') {
+      // Mentions are a private event: X refuses the app bearer here.
+      if (Authorization !== 'Bearer user-token') {
+        return json({ errors: [{ message: 'OauthAccessTokenRequired' }] }, 400);
+      }
       const body = JSON.parse(String(init.body));
       state.rows.push({ ...body, subscription_id: 'sub-new' });
       return json({ data: { subscription_id: 'sub-new' } });
@@ -93,11 +103,14 @@ function usageOf(deliveredMentions: number): XMentionUsageSnapshot {
 function createHarness(
   options: {
     account?: { credentialId: string; organizationId: string } | null;
+    brandId?: string | null;
     delivered?: number;
     externalId?: string | null;
     isFlagOn?: boolean;
     isIntakeOn?: boolean;
     isResolved?: boolean;
+    /** The mentions account's stored token, or the error renewing it. */
+    userToken?: Error | string | null;
   } = {},
 ) {
   const account =
@@ -106,9 +119,18 @@ function createHarness(
       : options.account;
   const externalId =
     options.externalId === undefined ? '42' : options.externalId;
+  const brandId = options.brandId === undefined ? 'brand-1' : options.brandId;
   const findCredential = vi
     .fn()
-    .mockResolvedValue(externalId ? { externalId } : null);
+    .mockResolvedValue(externalId ? { brandId, externalId } : null);
+  const userToken =
+    options.userToken === undefined ? 'user-token' : options.userToken;
+  const getValidCredential =
+    userToken instanceof Error
+      ? vi.fn().mockRejectedValue(userToken)
+      : vi.fn().mockResolvedValue({
+          accessToken: userToken ? EncryptionUtil.encrypt(userToken) : null,
+        });
   const usage = usageOf(options.delivered ?? 0);
   const alerts = {
     limitReached: vi.fn().mockResolvedValue(undefined),
@@ -138,6 +160,7 @@ function createHarness(
       }),
       logger,
     ),
+    { getValidCredential } as unknown as TwitterService,
     {
       currentMonth: vi.fn().mockResolvedValue(usage),
       recordDelivery: vi.fn().mockResolvedValue(usage),
@@ -145,7 +168,7 @@ function createHarness(
     alerts as unknown as XMentionAlertService,
     logger,
   );
-  return { alerts, findCredential, service, usage };
+  return { alerts, findCredential, getValidCredential, logger, service, usage };
 }
 
 const ids = (rows: Row[]) => rows.map((row) => row.subscription_id);
@@ -185,6 +208,70 @@ describe('XMentionSubscriptionService', () => {
           }),
         }),
       );
+    });
+
+    it('subscribes with the account token and manages the rest with the app bearer', async () => {
+      const x = fakeX({ rows: [OURS], webhooks: [] });
+      const { getValidCredential, service } = createHarness({
+        externalId: '77',
+      });
+      await service.reconcile(NOW);
+
+      expect(x.auth).toEqual([
+        'GET /2/webhooks Bearer app-token',
+        'POST /2/webhooks Bearer app-token',
+        'POST /2/activity/subscriptions Bearer user-token',
+      ]);
+      expect(getValidCredential).toHaveBeenCalledExactlyOnceWith(
+        'org-1',
+        'brand-1',
+        'credential-1',
+      );
+
+      const moved = fakeX({ rows: [OURS] });
+      await service.reconcile(NOW);
+      expect(moved.auth).toEqual([
+        'GET /2/webhooks Bearer app-token',
+        'GET /2/activity/subscriptions Bearer app-token',
+        'DELETE /2/activity/subscriptions/sub-ours Bearer app-token',
+        'POST /2/activity/subscriptions Bearer user-token',
+      ]);
+    });
+
+    it.each<[string, NonNullable<Parameters<typeof createHarness>[0]>]>([
+      ['has no token', { userToken: null }],
+      ['cannot be renewed', { userToken: new Error('refresh refused') }],
+      ['belongs to no brand', { brandId: null }],
+    ])(
+      'skips subscribing, without registering a webhook, when the account %s',
+      async (_label, options) => {
+        const x = fakeX({ rows: [], webhooks: [] });
+        const { alerts, logger, service } = createHarness(options);
+        await service.reconcile(NOW);
+
+        expect(x.calls).toEqual(['GET /2/webhooks']);
+        expect(logger.error).toHaveBeenCalledExactlyOnceWith(
+          expect.stringMatching(/^X mentions not subscribed: /),
+          options.userToken instanceof Error ? options.userToken : undefined,
+          expect.objectContaining({ credentialId: 'credential-1' }),
+        );
+        expect(alerts.unsubscribeFailed).not.toHaveBeenCalled();
+      },
+    );
+
+    it('still unsubscribes with the app bearer when the account token is gone', async () => {
+      const x = fakeX({ rows: [OURS] });
+      const { getValidCredential, service } = createHarness({
+        isFlagOn: false,
+        userToken: new Error('refresh refused'),
+      });
+      await service.reconcile(NOW);
+
+      expect(x.rows).toEqual([]);
+      expect(x.auth.at(-1)).toBe(
+        'DELETE /2/activity/subscriptions/sub-ours Bearer app-token',
+      );
+      expect(getValidCredential).not.toHaveBeenCalled();
     });
 
     it('registers the webhook first when X does not know it', async () => {

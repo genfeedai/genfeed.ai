@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
 import { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
 import { PublishingProviderSetupService } from '@api/collections/publishing-setup/services/publishing-provider-setup.service';
@@ -86,6 +91,38 @@ describe('CredentialPublishingReadinessService', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it('blocks publishing for a Facebook login that shared no Page', async () => {
+    const page = {
+      externalId: '111',
+      externalName: 'Acme Page',
+      id: 'cred-page',
+      platform: CredentialPlatform.FACEBOOK,
+    };
+    const adsOnly = {
+      ...page,
+      externalId: null,
+      externalName: 'Person',
+      id: 'cred-ads',
+    };
+    findMany.mockResolvedValue([buildRow(page), buildRow(adsOnly)]);
+
+    const rows = await build().resolveForBrand(ORGANIZATION_ID, 'brand-1');
+    const single = await build().resolve({
+      credential: Object.assign(buildCredential(), adsOnly),
+      organizationId: ORGANIZATION_ID,
+      platform: CredentialPlatform.FACEBOOK,
+    });
+
+    expect(rows.map((row) => [row.credentialId, row.canSchedule])).toEqual([
+      ['cred-page', true],
+      ['cred-ads', false],
+    ]);
+    expect(single).toMatchObject({ canSchedule: false, state: 'blocked' });
+    expect(publishingProviderReadinessSchema.safeParse(single).success).toBe(
+      true,
+    );
   });
 
   it('leaves quota unknown when the platform is unmetered', async () => {
@@ -615,5 +652,36 @@ describe('CredentialPublishingReadinessService', () => {
         state: 'blocked',
       });
     });
+  });
+
+  describe('YouTube stays in the Genfeed app', () => {
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube channels out of the brand readiness list for %s',
+      async (_name, origin) => {
+        await runWithActionOrigin(origin, () =>
+          build().resolveForBrand(ORGANIZATION_ID, 'brand-1'),
+        );
+
+        expect(findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ platform: { not: 'YOUTUBE' } }),
+          }),
+        );
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still reads YouTube channels for the brand readiness list for %s',
+      async (_name, origin) => {
+        await runWithActionOrigin(origin, () =>
+          build().resolveForBrand(ORGANIZATION_ID, 'brand-1'),
+        );
+
+        const [query] = findMany.mock.calls[0] as [
+          { where: Record<string, unknown> },
+        ];
+        expect(query.where).not.toHaveProperty('platform');
+      },
+    );
   });
 });

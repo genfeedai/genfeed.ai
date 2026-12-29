@@ -525,7 +525,7 @@ Every thumbnail should answer three questions before it is finalized:
 
 ## Genfeed Integration
 
-If you have access to Genfeed tools, use them throughout the warmup:
+YouTube is available only in the Genfeed app. The steps below work when you run inside the app. If you are connected to Genfeed from another assistant, do not call these tools for YouTube: give the user the finished plan, script and brief, and ask them to do the channel steps in the [Genfeed app](https://app.genfeed.ai).
 
 ### `get_insights` with `action: trends` (Platform: YouTube)
 
@@ -546,9 +546,9 @@ Use this during Phase 3 (Days 7-10) to draft the warmup Short brief directly int
 - Include the generated title options, description, and tag set in the post metadata
 - Flag the thumbnail brief as a manual task requiring the user to produce the image
 
-### Publishing through Genfeed
+### Publishing in the Genfeed app
 
-Resolve the chosen brand with `get_context` (`action: brands`) and its connected channel with `check_channel` (`action: readiness`). Call `check_channel` with `action: capabilities`, then `action: validate` and the proposed target in `input` before creating a release with `schedule_release` (`action: create`). Use `control_release` (`action: control`) for an approved publish-now request. A pending approval is not a completed publication; hand the user its review link and wait for their decision.
+Inside the app, resolve the chosen brand with `get_context` (`action: brands`) and its connected channel with `check_channel` (`action: readiness`). Call `check_channel` with `action: capabilities`, then `action: validate` and the proposed target in `input` before creating a release with `schedule_release` (`action: create`). Use `control_release` (`action: control`) for an approved publish-now request. A pending approval is not a completed publication; hand the user its review link and wait for their decision.
 
 Only request scheduling or publishing after the user confirms:
 

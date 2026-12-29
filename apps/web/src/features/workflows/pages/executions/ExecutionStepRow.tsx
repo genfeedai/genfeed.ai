@@ -23,7 +23,7 @@ export default function ExecutionStepRow({
   isAwaitingApproval,
   step,
 }: ExecutionStepRowProps) {
-  const translate = useTranslations('common.automation.workflows.runDetail');
+  const translate = useTranslations('pages.automation.workflows.runDetail');
   const { title, typeLabel } = getExecutionStepLabel(step);
   const elapsedMs = getElapsedMs(step.startedAt, step.completedAt);
   const hasOutput =

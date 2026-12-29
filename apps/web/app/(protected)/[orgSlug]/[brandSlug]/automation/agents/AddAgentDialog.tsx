@@ -18,7 +18,7 @@ export default function AddAgentDialog({
   onCreated,
   onOpenChange,
 }: AddAgentDialogProps) {
-  const translate = useTranslations('common.automation.agentCreation');
+  const translate = useTranslations('pages.automation.agentCreation');
   const { brandId } = useCollectionScope();
   const openAgentConversation = useOpenAgentConversation();
 

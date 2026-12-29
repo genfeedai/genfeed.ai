@@ -4,6 +4,7 @@ import type { MusicStructuredPrompt } from '@genfeedai/contracts/api-types/contr
 import type { GenerationHarnessReceipt } from '@genfeedai/contracts/interfaces';
 import {
   humanizePromptToken,
+  keepWholeSentences,
   normalizeCanonicalStructuredPrompt,
   renderModelWirePrompt,
 } from '@genfeedai/harness';
@@ -67,21 +68,92 @@ export function buildMusicDirection(dto: CreateMusicDto): {
   };
 }
 
+const CLOSED_SENTENCE_PATTERN = /[.!?"]$/;
+const LEADING_STOP_PATTERN = /^\.?\s*/;
+
 /**
- * Raw-mode (`harness: false`) prompt for music: preserves explicit user
- * structured picks via `renderModelWirePrompt`, or falls back cleanly to raw
- * `text` when no structured slots were supplied.
+ * The typed text, exactly as typed, followed by the slots it does not already
+ * mention. The typed text always leads: it can hold words to sing, and no slot
+ * has room for those.
  */
-export function resolveRawMusicDispatchPrompt(
+function composeMusicText(
+  dto: CreateMusicDto,
+  slots: MusicLockedSlots | undefined,
+): string {
+  const render = (music: MusicLockedSlots) =>
+    renderModelWirePrompt(
+      { ...music, assetType: 'music' },
+      { lead: dto.text, supportsNegativePrompt: false },
+    ).prompt;
+  const notes = render(slots ?? {})
+    .slice(render({}).length)
+    .replace(LEADING_STOP_PATTERN, '');
+  // `genre` takes the genre slot, so a style chosen as well needs its own place.
+  const style = dto.genre?.trim() ? clean(dto.style) : undefined;
+  const isStyleMissing =
+    style &&
+    !`${dto.text} ${notes}`.toLowerCase().includes(style.toLowerCase());
+  return joinMusicText(
+    dto.text,
+    [notes, isStyleMissing ? `Style: ${style}.` : ''].filter(Boolean).join(' '),
+  );
+}
+
+function joinMusicText(text: string, notes: string): string {
+  if (!notes) return text;
+  const typed = text.trimEnd();
+  return `${typed}${CLOSED_SENTENCE_PATTERN.test(typed) ? '' : '.'} ${notes}`;
+}
+
+/** The parts of a music prompt, kept apart until the model's limit is known. */
+export interface MusicPromptParts {
+  /** The typed text and the person's own picks: always sent whole. */
+  own: string;
+  /** `own` with what enhancement added. */
+  enhanced: string;
+  brandSound?: string;
+}
+
+/** The person's words lead; enhancement and brand only ever add to them. */
+export function buildMusicPromptParts(
   dto: CreateMusicDto,
   receipt: GenerationHarnessReceipt,
-): string {
-  if (receipt.structuredPrompt) {
-    return renderModelWirePrompt(receipt.structuredPrompt, {
-      lead: dto.text,
-      supportsNegativePrompt: false,
-    }).prompt;
-  }
-  const trimmedStyle = dto.style?.trim();
-  return trimmedStyle ? `${dto.text} (style: ${trimmedStyle})` : dto.text;
+): MusicPromptParts {
+  const own = composeMusicText(dto, buildMusicDirection(dto).lockedSlots);
+  if (
+    receipt.status === 'skipped' ||
+    receipt.enhancedPrompt.trim() === dto.text.trim()
+  )
+    return { enhanced: own, own };
+  const isStructured =
+    receipt.structuredPrompt?.assetType === 'music' &&
+    Object.values(receipt.slotProvenance ?? {}).some(
+      (source) => source !== 'user',
+    );
+  return {
+    brandSound: receipt.brandSound,
+    enhanced: isStructured
+      ? composeMusicText(dto, receipt.structuredPrompt as MusicLockedSlots)
+      : joinMusicText(own, receipt.enhancedPrompt),
+    own,
+  };
+}
+
+/**
+ * The longest version that fits: brand sound shortens first, then enhancement
+ * goes. The person's own part is never shortened; when even that is too long
+ * it comes back whole and the provider check refuses it with a reason.
+ */
+export function fitMusicPrompt(
+  { brandSound, enhanced, own }: MusicPromptParts,
+  maxLength = Number.POSITIVE_INFINITY,
+): { brandSound?: string; prompt: string } {
+  const text = [enhanced, own].find(({ length }) => length <= maxLength);
+  if (text === undefined) return { prompt: own };
+  const sound = brandSound
+    ? keepWholeSentences(brandSound, maxLength - text.length - 2)
+    : '';
+  return sound
+    ? { brandSound: sound, prompt: `${text}\n\n${sound}` }
+    : { prompt: text };
 }

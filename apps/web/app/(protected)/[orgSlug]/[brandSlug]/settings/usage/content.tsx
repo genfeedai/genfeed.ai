@@ -1,12 +1,12 @@
 'use client';
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
-import CostUsagePage from '@/features/settings/cost-usage/CostUsagePage';
+import UsagePages from '@/features/settings/cost-usage/UsagePages';
 
-export default function BrandSettingsCostUsagePage() {
+export default function BrandUsageContent({ subpage }: { subpage?: string }) {
   const { brandId } = useBrand();
   if (!brandId) {
     return null;
   }
-  return <CostUsagePage lockedBrandId={brandId} />;
+  return <UsagePages lockedBrandId={brandId} subpage={subpage} />;
 }

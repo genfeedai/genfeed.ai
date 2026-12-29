@@ -1,4 +1,5 @@
 import type { ActionContractSchemas } from './action-contract.interface';
+import { INITIATING_ACTOR } from './knowledge-source-action-contracts';
 import {
   arraySchema,
   BOOLEAN_SCHEMA,
@@ -9,6 +10,7 @@ import {
   STRING_SCHEMA,
 } from './schema-builders';
 
+/** One discovered post, passed unchanged from discovery to its collect action. */
 const ANALYTICS_POST = closedObjectSchema(
   {
     attemptKey: STRING_SCHEMA,
@@ -16,6 +18,9 @@ const ANALYTICS_POST = closedObjectSchema(
     credentialId: STRING_SCHEMA,
     externalId: STRING_SCHEMA,
     id: STRING_SCHEMA,
+    initiatingActor: INITIATING_ACTOR,
+    isComment: BOOLEAN_SCHEMA,
+    isVideo: BOOLEAN_SCHEMA,
     organizationId: STRING_SCHEMA,
     platform: STRING_SCHEMA,
   },
@@ -49,6 +54,7 @@ const SYNC_ITEM = closedObjectSchema(
     generationId: STRING_SCHEMA,
     hookUsed: STRING_SCHEMA,
     hookVersion: STRING_SCHEMA,
+    impressions: NUMBER_SCHEMA,
     likes: NUMBER_SCHEMA,
     measuredAt: STRING_SCHEMA,
     organizationId: STRING_SCHEMA,
@@ -135,8 +141,10 @@ const AWAITED_COLLECTION = closedObjectSchema(
 const WINDOW = closedObjectSchema(
   {
     brandId: STRING_SCHEMA,
+    isYoutubeExcluded: BOOLEAN_SCHEMA,
     organizationId: STRING_SCHEMA,
     since: STRING_SCHEMA,
+    youtubeSince: STRING_SCHEMA,
   },
   ['organizationId'],
 );
@@ -186,6 +194,7 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
   'analytics.generic.resolve-window': {
     inputSchema: closedObjectSchema({
       brandId: STRING_SCHEMA,
+      isYoutubeExcluded: BOOLEAN_SCHEMA,
       since: STRING_SCHEMA,
     }),
     outputSchema: WINDOW,
@@ -200,6 +209,7 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
     inputSchema: closedObjectSchema(
       {
         analyticsEnabledOnly: BOOLEAN_SCHEMA,
+        isYoutubeExcluded: BOOLEAN_SCHEMA,
         platforms: arraySchema(STRING_SCHEMA),
         postId: STRING_SCHEMA,
       },

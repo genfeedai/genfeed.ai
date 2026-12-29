@@ -52,8 +52,11 @@ vi.mock('@genfeedai/contexts/ui/background-task-context', () => ({
     children,
 }));
 
-vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
+vi.mock('@genfeedai/contexts/user/brand-context/brand-provider', () => ({
   BrandProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+
+vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ organizationId: null, settings: null }),
 }));
 
@@ -177,18 +180,6 @@ describe('ProtectedProviders', () => {
       expect(screen.getByTestId('child')).toBeInTheDocument();
     });
     expect(container.firstChild).toBeTruthy();
-  });
-
-  it('conditionally wraps AssetSelectionProvider', async () => {
-    render(
-      <ProtectedProviders includeAssetSelectionProvider={false}>
-        <span data-testid="child">no-assets</span>
-      </ProtectedProviders>,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByTestId('child')).toHaveTextContent('no-assets');
-    });
   });
 
   it('does not render protected children until a jwt token is available', async () => {

@@ -114,7 +114,8 @@ again. Completed effects are observed by existing identifiers.
 
 Scope: #11252. Desktop only; the web app and hosted agent never get it.
 Ordinary Desktop agent turns are unchanged: Claude Code runs with `--tools ""`,
-Codex with a read-only sandbox, and both act only through Genfeed MCP tools.
+Codex with a read-only sandbox, and both act only through Genfeed MCP tools
+(the Desktop browser below is one of them).
 
 A workspace turn is a Claude Code turn with one extra built-in tool, `Bash`,
 running under Claude Code's operating system sandbox (Seatbelt on macOS,
@@ -148,6 +149,44 @@ Residual risks, stated so they are not mistaken for closed:
   macOS release build, the ADR rule is not in force (see the ADR).
 - Genfeed tools called from a workspace turn bill and gate exactly as in any
   other turn; the sandbox says nothing about them.
+
+## Desktop browser (a local agent on the user's own social logins)
+
+Scope: #14779. Desktop only. A local agent turn may use one browser page that
+is signed in to the user's social accounts. The user can import those logins
+from another browser on the same Mac. Cloud runs never get this browser, and
+scheduled publishing and analytics keep using the connected APIs.
+
+Pages are written by other people, so the agent is assumed to be steerable by
+what it reads. What it may do is decided in Electron main from the page itself,
+never from what the model says it is doing.
+
+| Boundary / attack | Implementation authority | Required behavior |
+| --- | --- | --- |
+| The agent posts, replies, follows, likes or deletes on its own | `canClickWithoutAsking`, `DesktopBrowserService` | Every click asks the user unless the control is known to only read, navigate or open an empty composer; Enter always asks. The card shows the draft that would be sent. There is no "always allow" |
+| The page or draft changes after the user allowed it | `runPageCommand` | The control is compared and used in one step inside the page; any change means nothing is done |
+| The agent reads cookies or runs its own script | `browser-mcp-router.ts` | No tool returns cookies or accepts script. Passwords are never typed or read |
+| Cookies of other sites are imported | `isImportableCookieHost` | Only the listed social sites, plus the three Google hosts YouTube signs in with. Everything else is dropped before it reaches the cookie store |
+| The Google login opens Gmail or Drive to the agent | `isAgentPage` | The agent may not open, read or act on any `google.com` or `gmail.com` page |
+| Logins leave the computer | `DesktopBrowserLoginImportService` | Values stay in the main process. The renderer gets counts and site names. The temporary copy is private and removed |
+| Logins are readable on disk | `electronFuses.enableCookieEncryption` in `apps/desktop/package.json` | Release builds encrypt the cookie store with a Keychain key |
+| One Genfeed account uses the logins of another | `DesktopBrowserService` partition | One cookie store for each server and member; the page closes when the account changes |
+| A page reaches this computer or its network | `parsePublicWebUrl`, `isPrivateAddress` | Local, private and non-web addresses are refused, for redirects and frames too |
+| A web page reaches Genfeed | `DesktopBrowserService` | Own session, sandboxed, no preload and no bridge |
+| Another process or an ended turn uses the browser | `LocalControlPlaneServer` turn token | The token dies with the turn, waiting approvals are cancelled, and one conversation uses the browser at a time |
+
+Residual risks, stated so they are not mistaken for closed:
+
+- What a user approves is what the page calls the control. A hostile page can
+  mislabel its own controls, but it cannot reach another site's session.
+- What the agent reads goes to the model provider of the user's own CLI. That
+  includes private messages, if the user asks it to open them.
+- The name check of a private address happens before the page loads. A server
+  that changes its DNS answer in between is not stopped by it.
+- Social networks may restrict accounts for automated use. LinkedIn's terms
+  forbid it. The approval step does not change that.
+- Development builds use the stock Electron binary, which does not encrypt the
+  cookie store.
 
 ## Rate limiting and availability
 

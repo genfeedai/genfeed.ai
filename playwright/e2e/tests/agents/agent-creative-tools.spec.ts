@@ -15,6 +15,8 @@ const CLIPPER_PROJECT = '000000000000000000001234';
 const MOTION_PROJECT = 'motion-project-1';
 
 const toolPanel = (page: Page) => page.getByTestId('creative-tool-panel');
+const sidePanel = (page: Page) =>
+  page.getByRole('complementary', { name: 'Side Panel' });
 const composer = (page: Page) =>
   page.locator('main [contenteditable="true"]').first();
 
@@ -205,8 +207,8 @@ test.describe('Creative tools beside a conversation', () => {
     ).toBeInViewport({ ratio: 1 });
     await expectConversationKept(page);
 
-    await toolPanel(page)
-      .getByRole('button', { exact: true, name: 'Close' })
+    await sidePanel(page)
+      .getByRole('button', { exact: true, name: 'Close Editor' })
       .click();
     await expect(toolPanel(page)).toBeHidden();
     await expect(page).not.toHaveURL(/tool=/);
@@ -244,6 +246,24 @@ test.describe('Creative tools beside a conversation', () => {
       toolPanel(page).getByRole('textbox', { exact: true, name: 'Prompt' }),
     ).toBeVisible();
     await expectConversationKept(page);
+  });
+
+  test('gives the tool a column of its own from the top of the window', async ({
+    authenticatedPage: page,
+  }) => {
+    await openTool(page, 'Motion');
+    // The consent slot stays in the page once answered; empty, it is no banner.
+    await expect(page.getByTestId('app-banner-shell')).toHaveCount(1);
+    await expect
+      .poll(async () => (await sidePanel(page).boundingBox())?.y)
+      .toBe(0);
+    const close = sidePanel(page).getByRole('button', {
+      exact: true,
+      name: 'Close Motion',
+    });
+    // Its tab closes it from the header row, clear of the panel toggles.
+    await close.click({ trial: true });
+    expect((await close.boundingBox())?.y).toBeLessThan(48);
   });
 
   test('closes the tool when another thread opens', async ({

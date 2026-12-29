@@ -3,22 +3,78 @@ import { isEntityId } from '@api/helpers/validation/entity-id.validator';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
 import {
-  formatPlatformLabel,
   normalizeReviewDecision,
   ReviewDecision,
   TurboRunItemStatus,
 } from '@genfeedai/contracts';
 import { createPublishingApprovalsRoute } from '@genfeedai/contracts/constants';
 import type {
+  AgentSummaryItem,
   AgentToolResult,
   AgentUiAction,
   IReviewInboxItem,
 } from '@genfeedai/contracts/interfaces';
+import { stripHtmlToPlainText } from '@genfeedai/helpers/security/strip-html.helper';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
 
 const TURBO_RUN_ID_LABEL_PATTERN = /^turboRun\s*id\s*/i;
 const LEADING_ID_PUNCTUATION_PATTERN = /^[:#\s-]+/;
+/** A card names what waits; the page shows the whole text. */
+const REVIEW_TITLE_MAX_LENGTH = 280;
+
+/** Rows one card shows; its link opens the rest. */
+const CARD_ITEMS = 5;
+
+function countPosts(count: number): string {
+  return `${count} ${count === 1 ? 'post' : 'posts'}`;
+}
+
+/** Where a post of a batch stands, in the words the review page uses. */
+function reviewStateLabel(decision: ReviewDecision, status: unknown): string {
+  if (decision === ReviewDecision.APPROVED) return 'Approved';
+  if (decision === ReviewDecision.REQUEST_CHANGES) return 'Changes requested';
+  if (decision === ReviewDecision.REJECTED) return 'Rejected';
+  if (status === TurboRunItemStatus.COMPLETED) return 'Ready for review';
+  if (status === TurboRunItemStatus.FAILED) return 'Failed';
+  if (status === TurboRunItemStatus.SKIPPED) return 'Skipped';
+  return 'Being made';
+}
+
+/** A post waiting for review as one row, with the link that opens it there. */
+function toReviewSummaryItem(post: {
+  caption: unknown;
+  format: unknown;
+  id: string;
+  mediaUrl: unknown;
+  platform: unknown;
+  state?: string;
+  turboRunId: string;
+}): AgentSummaryItem {
+  const format = typeof post.format === 'string' ? post.format : '';
+  const caption =
+    typeof post.caption === 'string' ? stripHtmlToPlainText(post.caption) : '';
+  return {
+    details: [
+      ...(format
+        ? [`${format.charAt(0).toUpperCase()}${format.slice(1)}`]
+        : []),
+      ...(post.state ? [post.state] : []),
+    ],
+    href: createPublishingApprovalsRoute({
+      item: post.id,
+      run: post.turboRunId,
+    }),
+    id: post.id,
+    ...(typeof post.mediaUrl === 'string' && post.mediaUrl
+      ? { imageUrl: post.mediaUrl }
+      : {}),
+    ...(typeof post.platform === 'string' && post.platform
+      ? { platform: post.platform }
+      : {}),
+    title: caption.slice(0, REVIEW_TITLE_MAX_LENGTH) || 'No caption yet',
+  };
+}
 
 /**
  * Review-queue tools (`get_review_queue`, `review_turbo_items`).
@@ -142,19 +198,8 @@ export class AgentReviewToolHandler {
     }
     const summaryText =
       visibleItems.length === 0
-        ? 'This batch does not have any items in the current filter.'
-        : `Loaded ${visibleItems.length} item${visibleItems.length === 1 ? '' : 's'} from this batch. ${readyCount} item${readyCount === 1 ? ' is' : 's are'} ready for review right now.`;
-    const outcomeBullets = visibleItems.slice(0, 4).map((item) => {
-      const platformLabel = formatPlatformLabel(item.platform);
-      const formatLabel = typeof item.format === 'string' ? item.format : null;
-      const statusLabel =
-        item.reviewDecision ??
-        (typeof item.status === 'string' ? item.status : null);
-
-      return [platformLabel, formatLabel, statusLabel]
-        .filter((value): value is string => Boolean(value))
-        .join(' · ');
-    });
+        ? 'No post in this batch matches.'
+        : `${countPosts(items.length)} in this batch, ${readyCount} ready for review.`;
 
     return {
       creditsUsed: 0,
@@ -171,7 +216,17 @@ export class AgentReviewToolHandler {
       nextActions: [
         {
           id: `review-queue-${String(turboRun.id)}`,
-          outcomeBullets,
+          items: visibleItems.slice(0, CARD_ITEMS).map((item) =>
+            toReviewSummaryItem({
+              caption: item.caption,
+              format: item.format,
+              id: item.id,
+              mediaUrl: item.mediaUrl,
+              platform: item.platform,
+              state: reviewStateLabel(item.reviewDecision, item.status),
+              turboRunId: String(turboRun.id),
+            }),
+          ),
           primaryCta: {
             href: createPublishingApprovalsRoute({
               run: String(turboRun.id),
@@ -181,7 +236,7 @@ export class AgentReviewToolHandler {
           },
           status: 'completed',
           summaryText,
-          title: 'Reviews loaded',
+          title: 'Posts to review',
           type: 'completion_summary_card',
         },
       ],
@@ -216,29 +271,23 @@ export class AgentReviewToolHandler {
     const pendingCount = inbox.pendingCount ?? 0;
     const gateSummary =
       reviewGates.length > 0
-        ? ` ${reviewGates.length} workflow review ${reviewGates.length === 1 ? 'gate is' : 'gates are'} waiting for a decision.`
+        ? ` ${reviewGates.length} workflow ${reviewGates.length === 1 ? 'run waits' : 'runs wait'} for a decision.`
         : '';
     const summaryText =
       readyCount === 0 && pendingCount === 0 && reviewGates.length === 0
         ? 'Nothing is waiting for review right now.'
-        : `Review inbox: ${readyCount} ready for review, ${pendingCount} still generating${hadInvalidTurboRunId ? ' (ignored an invalid Turbo run id from the model and loaded the full queue).' : '.'}${gateSummary}`;
-
-    const outcomeBullets = recentItems.slice(0, 4).map((item) => {
-      const platformLabel = formatPlatformLabel(item.platform);
-      const formatLabel = typeof item.format === 'string' ? item.format : null;
-      const statusLabel =
-        typeof item.status === 'string' ? item.status : 'ready';
-
-      return [platformLabel, formatLabel, statusLabel]
-        .filter((value): value is string => Boolean(value))
-        .join(' · ');
-    });
+        : `${countPosts(readyCount)} ready for review${pendingCount > 0 ? ` and ${pendingCount} still being made` : ''}.${gateSummary}`;
 
     return {
       creditsUsed: 0,
       data: {
         approvedCount: inbox.approvedCount,
         changesRequestedCount: inbox.changesRequestedCount,
+        ...(hadInvalidTurboRunId
+          ? {
+              note: 'That Turbo run id was not valid, so this is the full queue.',
+            }
+          : {}),
         pendingCount,
         readyCount,
         recentItems: recentItems.map((item) => ({
@@ -260,19 +309,23 @@ export class AgentReviewToolHandler {
         ...this.buildReviewGateCard(ctx, reviewGates),
         {
           id: `review-inbox-${ctx.brandId ?? ctx.organizationId}`,
-          outcomeBullets:
-            outcomeBullets.length > 0
-              ? outcomeBullets
-              : readyCount === 0
-                ? ['Queue is empty']
-                : [`${readyCount} ready for review`],
+          items: recentItems.slice(0, CARD_ITEMS).map((item) =>
+            toReviewSummaryItem({
+              caption: item.summary,
+              format: item.format,
+              id: item.id,
+              mediaUrl: item.mediaUrl,
+              platform: item.platform,
+              turboRunId: item.turboRunId,
+            }),
+          ),
           primaryCta: {
             href: createPublishingApprovalsRoute({ filter: 'ready' }),
             label: 'Open reviews',
           },
           status: 'completed',
           summaryText,
-          title: 'Reviews loaded',
+          title: 'Posts to review',
           type: 'completion_summary_card',
         },
       ],
@@ -314,7 +367,10 @@ export class AgentReviewToolHandler {
         items: gates.map((gate) => ({
           id: gate.id,
           previewUrl: gate.preview.mediaUrl ?? undefined,
-          title: gate.preview.caption ?? gate.actionSummary,
+          title: (gate.preview.caption ?? gate.actionSummary).slice(
+            0,
+            REVIEW_TITLE_MAX_LENGTH,
+          ),
           type: [gate.sourceLabel, gate.brandLabel]
             .filter((value): value is string => Boolean(value))
             .join(' · '),

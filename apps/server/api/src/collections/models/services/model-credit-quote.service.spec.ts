@@ -20,6 +20,234 @@ describe('ModelCreditQuoteService', () => {
     ),
   );
 
+  describe('Klein dispatch pricing', () => {
+    const key = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B;
+    const build = () => {
+      const findFirst = vi.fn();
+      const probeMediaFromUrl = vi.fn();
+      const findAsset = vi.fn();
+      const files = {
+        probeMediaFromUrl,
+        getPresignedDownloadUrlForObjectKey: vi.fn(
+          async () => 'https://storage.example/trusted',
+        ),
+      };
+      const service = new ModelCreditQuoteService(
+        {
+          prisma: {
+            ingredient: { findFirst },
+            asset: { findFirst: findAsset },
+          },
+        } as never,
+        files as never,
+        { cdnUrl: 'https://cdn.example' } as never,
+      );
+      const quote = (images: string[], outputs = 1) =>
+        service.quoteDispatchedModel('replicate', key, {
+          organizationId: 'org',
+          outputs,
+          requests: outputs,
+          width: 1024,
+          height: 1024,
+          providerInput: { images, output_megapixels: '1' },
+        });
+      return { quote, probeMediaFromUrl, findFirst, findAsset };
+    };
+    it('quotes a single fixed target without the old nine-megapixel reference allowance', async () => {
+      expect(await build().quote([])).toMatchObject({
+        credits: 2,
+        providerCostUsd: 0.001,
+        quantities: {
+          inputMegapixels: 0,
+          selectors: { output_megapixels: '1' },
+        },
+      });
+    });
+    it('prices a 24 MP original at four credits even when its signed URL rotates', async () => {
+      const { quote, findAsset, probeMediaFromUrl } = build();
+      findAsset.mockResolvedValue({
+        originalWidth: 6000,
+        originalHeight: 4000,
+      });
+      const original = await quote([
+        'https://cdn.example/references/phone?sig=first',
+      ]);
+      expect(original).toMatchObject({
+        credits: 4,
+        providerCostUsd: 0.025,
+        quantities: { inputMegapixels: 24 },
+      });
+      const renewed = await quote([
+        'https://cdn.example/references/phone?sig=second',
+      ]);
+      expect(renewed.quantities.referenceEvidenceHash).toBe(
+        original.quantities.referenceEvidenceHash,
+      );
+      expect(findAsset.mock.calls[0][0].where).toMatchObject({
+        parentOrgId: 'org',
+        isDeleted: false,
+      });
+      expect(probeMediaFromUrl).not.toHaveBeenCalled();
+    });
+    it('rechecks the grant for opaque signed images and probes only the authorized original', async () => {
+      const { pricingProfile } = await build().quote([]);
+      const shared = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ownerOrganization: {
+            ingredients: [{ s3Key: 'private/avatar', mediaProbe: null }],
+          },
+        })
+        .mockResolvedValue(null);
+      const files = {
+        getPresignedDownloadUrlForObjectKey: vi.fn(
+          async () => 'https://signed.example/original',
+        ),
+        probeMediaFromUrl: vi.fn(async () => ({ width: 6000, height: 4000 })),
+      };
+      const billing = new ModelCreditQuoteService(
+        {
+          findBillablePricingProfile: async () => pricingProfile,
+          prisma: {
+            personaGrant: { findFirst: shared },
+            ingredient: { findFirst: async () => null },
+            asset: { findFirst: async () => null },
+          },
+        } as never,
+        files as never,
+        { cdnUrl: 'https://cdn.example' } as never,
+      );
+      const signed = 'https://cdn.example/opaque/key?signature=first';
+      const quote = (url: string) =>
+        billing.quoteSnapshotByKey(key, {
+          organizationId: 'recipient',
+          kleinGrants: new Map([
+            [
+              signed,
+              { id: 'avatar', owner: 'owning-org', brandId: 'active-brand' },
+            ],
+          ]),
+          providerInput: { images: [url], output_megapixels: '1' },
+        });
+      const snapshot = await quote(signed);
+      expect(snapshot.credits).toBe(4);
+      expect(snapshot.quantities).not.toHaveProperty('kleinGrants');
+      expect(JSON.stringify(snapshot)).not.toContain('owning-org');
+      expect(shared.mock.calls[0][0].where).toMatchObject({
+        ownerOrganizationId: 'owning-org',
+        recipientOrganizationId: 'recipient',
+        revokedAt: null,
+        persona: {
+          is: {
+            isDeleted: false,
+            organizationId: 'owning-org',
+            OR: expect.arrayContaining([
+              { avatarIngredientId: { in: ['avatar'] } },
+            ]),
+          },
+        },
+        OR: expect.arrayContaining([
+          {
+            availabilityMode: 'SELECTED_BRANDS',
+            availableBrandIds: { has: 'active-brand' },
+          },
+        ]),
+      });
+      await expect(quote(signed)).rejects.toThrow(/picture 1/i);
+      await expect(quote('https://cdn.example/opaque/other')).rejects.toThrow(
+        /picture 1/i,
+      );
+      expect(files.getPresignedDownloadUrlForObjectKey.mock.calls).toEqual([
+        ['private/avatar'],
+      ]);
+      expect(files.probeMediaFromUrl.mock.calls).toEqual([
+        ['https://signed.example/original', 'image'],
+      ]);
+    });
+    it('rejects a stale flat row until reviewed pixel rates are active', async () => {
+      modelsService.findBillablePricingProfile.mockResolvedValue(
+        billableProfile({ key, provider: 'replicate', reviewedPricing: null }),
+      );
+      await expect(
+        service.quoteByKey(key, {
+          providerInput: { images: [], output_megapixels: '1' },
+        }),
+      ).rejects.toThrow('reviewed Klein');
+    });
+    it('uses tenant-scoped stored measurements and probes only a missing size on the server', async () => {
+      const { quote, probeMediaFromUrl, findFirst } = build();
+      findFirst
+        .mockResolvedValueOnce({
+          id: 'first',
+          s3Key: 'images/first',
+          mediaProbe: { kind: 'image', width: 2000, height: 2000 },
+        })
+        .mockResolvedValueOnce({
+          id: 'second',
+          s3Key: 'images/second',
+          mediaProbe: null,
+        });
+      probeMediaFromUrl.mockResolvedValue({ width: 2000, height: 1500 });
+      expect(
+        await quote(
+          [
+            'https://cdn.example/images/first',
+            'https://cdn.example/images/second',
+          ],
+          2,
+        ),
+      ).toMatchObject({
+        credits: 3,
+        providerCostUsd: 0.016,
+        quantities: {
+          inputMegapixels: 7,
+          referenceEvidenceHash: expect.any(String),
+        },
+      });
+      expect(findFirst.mock.calls[0][0].where).toMatchObject({
+        organizationId: 'org',
+        isDeleted: false,
+      });
+      expect(probeMediaFromUrl).toHaveBeenCalledExactlyOnceWith(
+        'https://storage.example/trusted',
+        'image',
+      );
+    });
+    it('names an unreadable picture and refuses before charging', async () => {
+      const { quote, findFirst, probeMediaFromUrl } = build();
+      findFirst
+        .mockResolvedValueOnce({
+          s3Key: 'images/a',
+          mediaProbe: { kind: 'image', width: 512, height: 512 },
+        })
+        .mockResolvedValueOnce({ s3Key: 'images/b' });
+      probeMediaFromUrl.mockRejectedValue(new Error('unreadable'));
+      await expect(
+        quote(['https://cdn.example/images/a', 'https://cdn.example/images/b']),
+      ).rejects.toThrow(/picture 2.*upload it again or remove it/i);
+    });
+    it('does not probe arbitrary URLs supplied to a quote', async () => {
+      const { quote, probeMediaFromUrl } = build();
+      await expect(
+        quote(['https://untrusted.example/images/first']),
+      ).rejects.toThrow(/picture 1/i);
+      expect(probeMediaFromUrl).not.toHaveBeenCalled();
+    });
+  });
+  it.each([
+    ['fal', 'fal-ai/nano-banana/edit'],
+    ['replicate', 'google/veo-3'],
+    ['replicate', 'google/imagen-4'],
+    ['replicate', 'google/nano-banana'],
+    ['replicate', 'openai/gpt-image-2'],
+  ])(
+    'rejects direct %s quotes at %s even with a historical price',
+    async (provider, endpoint) => {
+      await expect(
+        service.quoteDispatchedModel(provider, endpoint),
+      ).rejects.toThrow('was retired. Pick a new model');
+    },
+  );
   it('preserves exact versioned identity and organization during raw tariff lookup', async () => {
     modelsService.findBillablePricingProfile.mockResolvedValue(
       billableProfile({ key: 'owner/model:version', cost: 12 }),
@@ -313,6 +541,50 @@ describe('ModelCreditQuoteService', () => {
 
   it('refuses a dispatched model with no reviewed rate and no catalog price', async () => {
     modelsService.findBillablePricingProfile.mockResolvedValue(null);
+
+    await expect(
+      service.quoteDispatchedModel('replicate', 'owner/unpriced'),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it.each([
+    { offer: 'another provider', route: { provider: 'fal' } },
+    { offer: 'another endpoint', route: { endpoint: 'owner/other' } },
+  ])(
+    'refuses a dispatched model the catalog prices on $offer',
+    async ({ route }) => {
+      const dispatch = {
+        endpoint: 'owner/unpriced',
+        executionModelKey: 'owner/unpriced',
+        offerId: 'offer-1',
+        provider: 'replicate',
+        schemaFamily: null,
+      };
+      const resolve = (routedDispatch: typeof dispatch) =>
+        modelsService.findBillablePricingProfile.mockResolvedValue({
+          ...billableProfile({
+            key: 'owner/unpriced',
+            provider: routedDispatch.provider,
+          }),
+          routedDispatch,
+        });
+
+      resolve(dispatch);
+      await expect(
+        service.quoteDispatchedModel('replicate', 'owner/unpriced'),
+      ).resolves.toMatchObject({ credits: 10 });
+
+      resolve({ ...dispatch, ...route });
+      await expect(
+        service.quoteDispatchedModel('replicate', 'owner/unpriced'),
+      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    },
+  );
+
+  it('refuses a dispatched model the catalog holds for another provider', async () => {
+    modelsService.findBillablePricingProfile.mockResolvedValue(
+      billableProfile({ key: 'owner/unpriced', provider: 'fal' }),
+    );
 
     await expect(
       service.quoteDispatchedModel('replicate', 'owner/unpriced'),

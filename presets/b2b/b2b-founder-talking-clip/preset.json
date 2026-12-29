@@ -2,7 +2,7 @@
   "aspectRatio": "9:16",
   "allowedModels": [
     "bytedance/seedance-2.5",
-    "google/veo-3.1"
+    "minimax/h3"
   ],
   "description": "A founder speaking to camera in their own setting.",
   "cover": "https://cdn.genfeed.ai/assets/cards/presets/b2b-founder-talking-clip.webp",

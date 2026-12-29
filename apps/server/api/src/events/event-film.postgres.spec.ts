@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { ProviderGenerationFailedError } from '@api/collections/ingredients/errors/provider-generation-failed.error';
 import { EventCheckoutService } from '@api/events/event-checkout.service';
 import { EventFilmCheckpointService } from '@api/events/event-film-checkpoint.service';
+import { EventFilmDiscountService } from '@api/events/event-film-discount.service';
 import { EventFilmEmailService } from '@api/events/event-film-email.service';
 import { EventFilmFulfilmentService } from '@api/events/event-film-fulfilment.service';
 import {
@@ -74,6 +75,17 @@ if (connectionString) {
   )
     throw new Error('Film proof needs a disposable local database');
 }
+
+const openAtFullPrice = (
+  _discount: unknown,
+  _buyer: unknown,
+  open: (applied: undefined) => Promise<string>,
+) => open(undefined);
+
+/** A check that finds the right people in every picture. */
+const sameCast = {
+  keep: async (_reference: string, drawn: object) => drawn,
+} as never;
 
 describe.skipIf(!connectionString)('anonymous film orders', () => {
   const prisma = new PrismaClient({
@@ -372,6 +384,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
           {} as never,
           {} as never,
           { ingredientsEndpoint: 'https://test.invalid' } as never,
+          sameCast,
         ),
         { send: async () => undefined } as never,
         storage as never,
@@ -447,11 +460,12 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
     const scenes = Array.from({ length: count }, (_, i) => ({
       narration: 'Snow falls.',
       imagePrompt: `snow ${i}`,
-      motionPrompt: null,
+      motionPrompt: 'Snowing',
     }));
     await prisma.eventOrder.update({
       where: { id },
       data: {
+        amountCents: 3999,
         paidAt: new Date(),
         status: 'generating',
         film: {
@@ -459,14 +473,24 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
             phase: 'scenes',
             nextRunAt: new Date(),
             items: {
-              create: {
-                kind: 'script',
-                narration: JSON.stringify({ scenes }),
-                completedAt: new Date(),
-                workflowKey: 'story-film-script',
-                runId: 'script',
-                nodeId: 'script',
-              },
+              create: [
+                {
+                  kind: 'cover',
+                  storageKey: 'ingredients/images/cover.jpg',
+                  completedAt: new Date(),
+                  workflowKey: 'story-film-poster',
+                  runId: 'poster',
+                  nodeId: 'draw',
+                },
+                {
+                  kind: 'script',
+                  narration: JSON.stringify({ scenes }),
+                  completedAt: new Date(),
+                  workflowKey: 'story-film-script',
+                  runId: 'script',
+                  nodeId: 'script',
+                },
+              ],
             },
           },
         },
@@ -510,6 +534,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
         {} as never,
         {} as never,
         { ingredientsEndpoint: 'https://test.invalid' } as never,
+        sameCast,
       ),
       { send: async () => undefined } as never,
       storage as never,
@@ -601,7 +626,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
         scenes: Array.from({ length: count }, (_, i) => ({
           narration: 'Snow falls.',
           imagePrompt: 'snow',
-          motionPrompt: i % 3 === 0 ? 'Snowing' : null,
+          motionPrompt: `Snowing ${i}`,
         })),
       });
       const storage = {
@@ -656,6 +681,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
           }),
         } as never,
         { ingredientsEndpoint: 'https://test.invalid' } as never,
+        sameCast,
       );
       const sent: string[] = [];
       const worker = () =>
@@ -683,6 +709,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       await prisma.eventOrder.update({
         where: { id },
         data: {
+          amountCents: 3999,
           paidAt: new Date(
             Date.parse(CHRISTMAS_FILM.cutoff) + (kids ? 1000 : -13 * 3600_000),
           ),
@@ -731,7 +758,24 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
         where: { orderId: id },
       });
       const clips = rows.filter((row) => row.kind === 'clip');
-      expect(clips).toHaveLength(Math.ceil(count / 3));
+      expect(clips).toHaveLength(count);
+      // Scenes copy the poster's characters.
+      const cover = rows.find((row) => row.kind === 'cover')?.storageKey;
+      const drawings = replicate.state.submissions
+        .filter(
+          ({ model }) => model === MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO,
+        )
+        .map(({ input }) => input as Record<string, unknown>);
+      const drawn = (ratio: string) =>
+        drawings.filter((input) => input.aspect_ratio === ratio);
+      expect(drawn('9:16')).toHaveLength(1);
+      expect(drawn('1:1')).toHaveLength(count);
+      expect(drawings).toHaveLength(count + 1);
+      expect(
+        drawn('1:1').every((input) =>
+          String((input.image_input as string[])[0]).endsWith(String(cover)),
+        ),
+      ).toBe(true);
       // Every still and clip came from the shared service; stills one at a time.
       expect(
         replicate.state.submissions.filter(
@@ -767,10 +811,14 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
     const start = new Date(cutoff - 12 * day);
     const messages: { idempotencyKey: string; text: string; html: string }[] =
       [];
-    const send = new EventFilmEmailService(links, {
-      deliverEmail: async (message: (typeof messages)[number]) =>
-        messages.push(message),
-    } as never);
+    const send = new EventFilmEmailService(
+      links,
+      {
+        deliverEmail: async (message: (typeof messages)[number]) =>
+          messages.push(message),
+      } as never,
+      {} as never,
+    );
     const make = () =>
       new EventFilmRemindersService(
         db,
@@ -878,7 +926,9 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
         },
       } as never,
     );
-    await cleanup.sweep();
+    // Just after this order expired and before any reminder other tests left
+    // is due, so the result does not depend on today's date.
+    await cleanup.sweep(new Date(1));
     expect(removed).toEqual(['expired.jpg']);
     expect(
       await prisma.eventOrder.findUnique({ where: { id: order.id } }),
@@ -922,7 +972,6 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       {
         stripe: {
           products: { retrieve: vi.fn() },
-          customers: { search: async () => ({ data: [{ id: 'buyer' }] }) },
           checkout: { sessions: { create } },
         },
       } as never,
@@ -930,6 +979,8 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       links,
       {} as never,
       { log: vi.fn(), error: vi.fn(), warn: vi.fn() } as never,
+      { readSessionUserId: async () => null } as never,
+      { find: async () => undefined, redeem: openAtFullPrice } as never,
     );
     await checkout.filmCheckout(
       token,
@@ -944,27 +995,55 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
     });
   });
 
-  it('applies only a film discount issued to the buyer and fulfils the discounted payment', async () => {
-    const { token } = await preview(`discount${email}`);
-    const order = await prisma.eventOrder.findFirstOrThrow({
-      where: { tokenHash: links.hashToken(token) },
-    });
-    await prisma.eventFilm.update({
-      where: { orderId: order.id },
-      data: { phase: 'preview' },
-    });
-    const log = { log: vi.fn(), error: vi.fn(), warn: vi.fn() } as never;
-    let codes: { id: string; metadata: Record<string, string> }[] = [
-      { id: 'promo_other', metadata: {} },
-    ];
-    let sessionId = '';
-    const create = vi.fn(async (_params: unknown) => {
-      sessionId = randomUUID();
-      return { id: sessionId, url: 'https://checkout.test' };
-    });
-    const checkout = new EventCheckoutService(
-      db,
-      {
+  it.each([
+    ['signed-in', true, { promotion_code: 'promo_film' }],
+    ['signed-out', false, { coupon: 'coupon_film' }],
+  ])(
+    'applies only a film discount issued to a %s buyer and fulfils the discounted payment',
+    async (kind, signedIn, applied) => {
+      const buyerEmail = `discount-${kind}-${email}`;
+      const { token } = await preview(buyerEmail);
+      const order = await prisma.eventOrder.findFirstOrThrow({
+        where: { tokenHash: links.hashToken(token) },
+      });
+      await prisma.eventFilm.update({
+        where: { orderId: order.id },
+        data: { phase: 'preview' },
+      });
+      const log = { log: vi.fn(), error: vi.fn(), warn: vi.fn() } as never;
+      const code = (id: string, metadata: Record<string, string>) => ({
+        id,
+        metadata,
+        expires_at: null,
+        max_redemptions: null,
+        promotion: {
+          coupon: {
+            id: 'coupon_film',
+            max_redemptions: null,
+            redeem_by: null,
+            valid: true,
+          },
+        },
+        restrictions: { first_time_transaction: false, minimum_amount: null },
+        times_redeemed: 0,
+      });
+      let codes = [code('promo_other', {})];
+      let sessionId = '';
+      const create = vi.fn(async (_params: unknown) => {
+        sessionId = randomUUID();
+        return { id: sessionId, url: 'https://checkout.test' };
+      });
+      const buyer = await prisma.user.create({
+        data: {
+          email: buyerEmail,
+          emailVerified: true,
+          handle: `film-buyer-${randomUUID().slice(0, 8)}`,
+        },
+      });
+      onTestFinished(async () => {
+        await prisma.user.deleteMany({ where: { id: buyer.id } });
+      });
+      const stripe = {
         stripe: {
           products: { retrieve: vi.fn() },
           customers: { search: async () => ({ data: [{ id: 'buyer' }] }) },
@@ -980,39 +1059,110 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
             },
           },
         },
-      } as never,
-      { get: () => 'sk_test_local' } as never,
-      links,
-      {} as never,
-      log,
-    );
-    const start = () =>
-      checkout.filmCheckout(
-        token,
-        { tier: 'classic', addons: [] },
-        { granted: true },
+      } as never;
+      const checkout = new EventCheckoutService(
+        db,
+        stripe,
+        { get: () => 'sk_test_local' } as never,
+        links,
+        {} as never,
+        log,
+        {
+          readSessionUserId: async () => (signedIn ? buyer.id : null),
+        } as never,
+        new EventFilmDiscountService(db, stripe, {} as never, log),
+      );
+      const start = () =>
+        checkout.filmCheckout(
+          token,
+          { tier: 'classic', addons: [] },
+          { granted: true },
+        );
+
+      await start();
+      expect(create.mock.calls[0][0]).toMatchObject({
+        allow_promotion_codes: false,
+      });
+      expect(create.mock.calls[0][0]).not.toHaveProperty('discounts');
+
+      codes = [...codes, code('promo_film', { filmEvent: 'christmas' })];
+      await start();
+      expect(create.mock.calls[1][0]).toMatchObject({
+        discounts: [applied],
+      });
+      expect(create.mock.calls[1][0]).not.toHaveProperty(
+        'allow_promotion_codes',
       );
 
-    await start();
-    expect(create.mock.calls[0][0]).toMatchObject({
-      allow_promotion_codes: false,
-    });
-    expect(create.mock.calls[0][0]).not.toHaveProperty('discounts');
+      const row = await prisma.eventOrderCheckout.findUniqueOrThrow({
+        where: { stripeSessionId: sessionId },
+      });
+      const purchases: unknown[] = [];
+      const worker = new EventFulfilmentService(
+        db,
+        files as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        { capture: vi.fn() } as never,
+        log,
+        {
+          enqueue: async (job: unknown) => {
+            purchases.push(job);
+          },
+        } as never,
+      );
+      const session = {
+        id: sessionId,
+        payment_status: 'paid',
+        payment_intent: randomUUID(),
+        currency: 'eur',
+        amount_total: 100,
+        metadata: { orderId: order.id, checkoutId: row.id },
+      };
+      // An amount that no discount explains is still refused.
+      await expect(
+        worker.handleCheckoutCompleted(session as never),
+      ).rejects.toThrow('Film payment mismatch');
+      expect((await service.view(token)).paid).toBe(false);
 
-    codes = [
-      ...codes,
-      { id: 'promo_film', metadata: { filmEvent: 'christmas' } },
-    ];
-    await start();
-    expect(create.mock.calls[1][0]).toMatchObject({
-      discounts: [{ promotion_code: 'promo_film' }],
-    });
-    expect(create.mock.calls[1][0]).not.toHaveProperty('allow_promotion_codes');
+      await worker.handleCheckoutCompleted({
+        ...session,
+        total_details: { amount_discount: row.amountCents - 100 },
+      } as never);
+      expect(await service.view(token)).toMatchObject({
+        paid: true,
+        amountCents: 100,
+        phase: 'script',
+      });
+      expect(purchases).toEqual([
+        { checkoutId: row.id, orderId: order.id, amountCents: 100 },
+      ]);
+      expect(
+        await prisma.eventOrderCheckout.findUniqueOrThrow({
+          where: { id: row.id },
+        }),
+      ).toMatchObject({ amountCents: 100, status: 'paid' });
+    },
+  );
 
-    const row = await prisma.eventOrderCheckout.findUniqueOrThrow({
-      where: { stripeSessionId: sessionId },
+  it('makes the film of an order whose discount covers the whole price', async () => {
+    const { token } = await preview(`free${email}`);
+    const order = await prisma.eventOrder.findFirstOrThrow({
+      where: { tokenHash: links.hashToken(token) },
     });
-    const purchases: unknown[] = [];
+    const id = randomUUID();
+    const row = await prisma.eventOrderCheckout.create({
+      data: {
+        amountCents: 3990,
+        filmTier: 'classic',
+        metaConsent: { granted: true },
+        orderId: order.id,
+        stripeSessionId: id,
+      },
+    });
+    const log = { log: vi.fn(), error: vi.fn(), warn: vi.fn() } as never;
+    const enqueue = vi.fn();
     const worker = new EventFulfilmentService(
       db,
       files as never,
@@ -1021,43 +1171,33 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       {} as never,
       { capture: vi.fn() } as never,
       log,
-      {
-        enqueue: async (job: unknown) => {
-          purchases.push(job);
-        },
-      } as never,
+      { enqueue } as never,
     );
     const session = {
-      id: sessionId,
-      payment_status: 'paid',
-      payment_intent: randomUUID(),
-      currency: 'eur',
-      amount_total: 100,
-      metadata: { orderId: order.id, checkoutId: row.id },
+      id,
+      amount_total: 0,
+      currency: order.currency,
+      metadata: { checkoutId: row.id, orderId: order.id },
+      payment_intent: null,
+      total_details: { amount_discount: 3990 },
     };
-    // An amount that no discount explains is still refused.
-    await expect(
-      worker.handleCheckoutCompleted(session as never),
-    ).rejects.toThrow('Film payment mismatch');
+    // Unpaid is never free.
+    await worker.handleCheckoutCompleted({
+      ...session,
+      payment_status: 'unpaid',
+    } as never);
     expect((await service.view(token)).paid).toBe(false);
 
     await worker.handleCheckoutCompleted({
       ...session,
-      total_details: { amount_discount: row.amountCents - 100 },
+      payment_status: 'no_payment_required',
     } as never);
     expect(await service.view(token)).toMatchObject({
+      amountCents: 0,
       paid: true,
-      amountCents: 100,
       phase: 'script',
     });
-    expect(purchases).toEqual([
-      { checkoutId: row.id, orderId: order.id, amountCents: 100 },
-    ]);
-    expect(
-      await prisma.eventOrderCheckout.findUniqueOrThrow({
-        where: { id: row.id },
-      }),
-    ).toMatchObject({ amountCents: 100, status: 'paid' });
+    expect(enqueue).not.toHaveBeenCalled();
   });
 
   it('fulfils only the Stripe-confirmed SKU once and disables the film page after a refund', async () => {
@@ -1077,7 +1217,6 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
     const stripe = {
       stripe: {
         products: { retrieve: vi.fn() },
-        customers: { search: async () => ({ data: [{ id: 'buyer' }] }) },
         checkout: { sessions: { create } },
       },
     };
@@ -1089,6 +1228,8 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       links,
       {} as never,
       log,
+      { readSessionUserId: async () => null } as never,
+      { find: async () => undefined, redeem: openAtFullPrice } as never,
     );
     await checkout.filmCheckout(
       token,

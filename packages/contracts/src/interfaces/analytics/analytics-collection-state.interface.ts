@@ -35,6 +35,15 @@ export interface ServerAnalyticsCollectionState {
     failure: AnalyticsCollectionFailure,
   ): Promise<void>;
   markFailedTargets(targets: AnalyticsCollectionFailedTarget[]): Promise<void>;
+  /**
+   * The network answered that the post does not exist. `isAccountReadable` is
+   * asked only when this sighting could confirm the removal.
+   */
+  markMissing(
+    target: AnalyticsCollectionAttemptRef,
+    failure: AnalyticsCollectionFailure,
+    isAccountReadable: () => Promise<boolean>,
+  ): Promise<void>;
   markReady(
     target: AnalyticsCollectionAttemptRef,
     collectedAt?: Date,
@@ -44,3 +53,10 @@ export interface ServerAnalyticsCollectionState {
     collectedAt?: Date,
   ): Promise<void>;
 }
+
+/** Whether a login can still read its own account and media. */
+export type AnalyticsAccountCheck = (
+  organizationId: string,
+  brandId: string,
+  credentialId: string,
+) => Promise<boolean>;

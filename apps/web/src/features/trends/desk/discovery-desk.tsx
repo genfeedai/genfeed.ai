@@ -3,9 +3,15 @@
 import { ContextSidebarPanel } from '@contexts/ui/context-sidebar-context';
 import { useBrandId } from '@contexts/user/brand-context/brand-context';
 import { ButtonVariant, ViewType } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  DISCOVERY_MARKET_TRENDS_HREF,
+  DISCOVERY_TOPICS_HREF,
+} from '@genfeedai/contracts/constants';
 import { AdsPlatform } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import type { ViewOption } from '@props/ui/navigation/view-option.props';
 import { NotificationsService } from '@services/core/notifications.service';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
@@ -26,7 +32,6 @@ import { MetaLine } from '@ui/typography/meta-line';
 import { LayoutGrid, TableProperties, TrendingUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useReducer, useState } from 'react';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import AdsCompetitorSuggestions from '@/features/research/ads/AdsCompetitorSuggestions';
 import { DetailSidebar } from '@/features/research/ads/AdsResearchDetailSidebar';
 import { useAdsResearchWatchlist } from '@/features/research/ads/useAdsResearchWatchlist';
@@ -141,12 +146,13 @@ const PROVEN_VALUES: readonly DeskProvenParam[] = ['all', 'proven'];
  * "Light table" grid.
  */
 function SignalDesk() {
-  const translateDesk = useTranslations('common.trends.desk');
+  const translateDesk = useTranslations('pages.discoveryTrends.desk');
   const translateAds = useTranslations('pages.adsResearch');
   const brandId = useBrandId();
   const [isFollowOpen, setIsFollowOpen] = useState(false);
-  const { brandSlug, href, orgHref } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const { brandSlug, href } = useOrgUrl();
+  const settingsHref = useSettingsHref();
+  const settingsModalHref = useSettingsModalHref();
   const surface = useOptionalResearchWorkSurface();
   const [search, setSearch] = useResearchQueryState();
   const [view, setView] = useResearchSearchParamState<
@@ -429,9 +435,9 @@ function SignalDesk() {
   });
 
   const publishingHref = brandSlug
-    ? connectorsHref('socials')
-    : orgHref(APP_ROUTES.SETTINGS.BRANDS);
-  const sourceHealthHref = href(APP_ROUTES.DISCOVERY.TRENDS);
+    ? settingsModalHref('brand/accounts')
+    : settingsHref(APP_ROUTES.SETTINGS.BRANDS);
+  const sourceHealthHref = href(DISCOVERY_TOPICS_HREF);
 
   const handleRefresh = useCallback(() => {
     refresh().catch(() => {
@@ -551,14 +557,14 @@ function SignalDesk() {
               {translateDesk('overviewDescription')}{' '}
               <a
                 className="underline"
-                href={href(`${APP_ROUTES.DISCOVERY.TRENDS}?relevance=market`)}
+                href={href(DISCOVERY_MARKET_TRENDS_HREF)}
               >
                 {translateDesk('browseMarket')}
               </a>
             </span>,
             <a
               className="underline"
-              href={href(APP_ROUTES.SETTINGS.PROFILE)}
+              href={settingsHref(APP_ROUTES.SETTINGS.PROFILE)}
               key="context"
             >
               {translateDesk('editContext')}
@@ -775,6 +781,7 @@ function SignalDesk() {
  * and source.
  */
 export default function DiscoveryDesk() {
+  const translateDesk = useTranslations('pages.discoveryTrends.desk');
   const [source, setSource] = useResearchSearchParamState<DeskSourceParam>({
     allowedValues: [...SOURCE_VALUES, 'all', 'outliers'],
     defaultValue: 'all',
@@ -790,7 +797,27 @@ export default function DiscoveryDesk() {
   );
 
   return source === 'outliers' ? (
-    <TrendsOutliers onSourceChange={handleSourceChange} />
+    <TrendsOutliers
+      title={translateDesk('title')}
+      sourceFacet={{
+        defaultValue: 'all',
+        key: 'source',
+        label: translateDesk('filters.source'),
+        onChange: handleSourceChange,
+        options: [
+          { label: translateDesk('sourceTabs.all'), value: 'all' },
+          ...[...SOURCE_VALUES, 'outliers' as const].map((option) => ({
+            label:
+              option === 'following'
+                ? translateDesk('following.title')
+                : translateDesk(`sourceTabs.${option}`),
+            value: option,
+          })),
+        ],
+        selection: 'single',
+        value: source,
+      }}
+    />
   ) : (
     <SignalDesk />
   );

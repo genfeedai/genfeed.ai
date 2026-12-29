@@ -51,6 +51,7 @@ function target(
           snapshot: {
             comments: 3,
             engagementRate: 0.14,
+            impressions: 400,
             likes: 12,
             saves: 2,
             shares: 4,

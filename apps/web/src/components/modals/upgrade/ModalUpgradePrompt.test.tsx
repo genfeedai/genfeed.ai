@@ -1,4 +1,9 @@
-import { ModalEnum, QualityTier, SubscriptionTier } from '@genfeedai/contracts';
+import {
+  MemberRole,
+  ModalEnum,
+  QualityTier,
+  SubscriptionTier,
+} from '@genfeedai/contracts';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ModalUpgradePrompt from '@/components/modals/upgrade/ModalUpgradePrompt';
@@ -7,6 +12,18 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
 });
+
+const viewer = vi.hoisted(() => ({
+  memberRole: undefined as string | undefined,
+}));
+
+vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
+  useOptionalUser: () => viewer,
+}));
+vi.mock(
+  '@genfeedai/hooks/data/use-billing-account/use-billing-account',
+  () => ({ useBillingAccount: () => ({ account: null }) }),
+);
 
 const subscriptionState = vi.hoisted(() => ({
   creditsBreakdown: null as unknown,
@@ -61,6 +78,7 @@ describe('ModalUpgradePrompt', () => {
   const originalLocation = window.location;
 
   beforeEach(() => {
+    viewer.memberRole = MemberRole.OWNER;
     mockPlans.pro = 'price_pro';
     subscriptionState.creditsBreakdown = null;
     subscriptionState.isDesktop = false;
@@ -87,8 +105,19 @@ describe('ModalUpgradePrompt', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Buy credits/ }));
     expect(window.location.href).toBe(
-      'https://app.test/acme/~/settings/credits',
+      'https://app.test/acme/~/agent?settings=organization%2Fcredits',
     );
+  });
+
+  it('tells a member who can pay instead of offering a purchase', () => {
+    viewer.memberRole = MemberRole.CREATOR;
+
+    render(<ModalUpgradePrompt reason="credits" />);
+
+    const prompt = screen.getByTestId(ModalEnum.CREDITS_REQUIRED);
+    expect(prompt).toHaveTextContent('Not enough usage left');
+    expect(prompt).toHaveTextContent('An owner or admin can do this.');
+    expect(within(prompt).queryByRole('button')).toBeNull();
   });
 
   it('announces the missing usage as a status notice', () => {
@@ -128,7 +157,7 @@ describe('ModalUpgradePrompt', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Get extra usage/ }));
     expect(window.location.href).toBe(
-      'https://app.test/acme/~/settings/credits',
+      'https://app.test/acme/~/agent?settings=organization%2Fcredits',
     );
   });
 
@@ -157,7 +186,7 @@ describe('ModalUpgradePrompt', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'See plans' }));
     expect(window.location.href).toBe(
-      'https://app.test/acme/~/settings/subscription',
+      'https://app.test/acme/~/agent?settings=organization%2Fsubscription',
     );
   });
 
@@ -212,10 +241,10 @@ describe('ModalUpgradePrompt', () => {
     render(<ModalUpgradePrompt lockedQualityTier={QualityTier.ULTRA} />);
 
     const upgrade = screen.getByRole('button', { name: /Get Pro/ });
-    expect(upgrade).toHaveClass('capitalize');
+    expect(upgrade).toHaveClass('normal-case');
     fireEvent.click(upgrade);
     expect(window.location.href).toBe(
-      'https://app.test/acme/~/settings/subscription',
+      'https://app.test/acme/~/agent?settings=organization%2Fsubscription',
     );
   });
 });

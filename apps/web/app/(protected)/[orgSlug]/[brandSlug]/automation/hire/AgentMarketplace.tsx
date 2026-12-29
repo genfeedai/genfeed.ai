@@ -48,7 +48,7 @@ export default function AgentMarketplace({
   searchQuery,
   submittingPresetId,
 }: AgentMarketplaceProps) {
-  const translate = useTranslations('common.automation.agentCreation');
+  const translate = useTranslations('pages.automation.agentCreation');
   const query = searchQuery.trim().toLowerCase();
 
   const visiblePresets = useMemo(

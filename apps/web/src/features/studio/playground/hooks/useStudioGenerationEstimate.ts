@@ -107,6 +107,19 @@ export function useStudioGenerationEstimate(
     return { credits: null, status: 'loading' };
   const { credits, isAvailable, unavailableReason } = record.quote;
   if (isAvailable && typeof credits === 'number' && Number.isFinite(credits))
-    return { credits, status: 'estimated' };
-  return { credits: null, status: 'unavailable', unavailableReason };
+    return {
+      credits,
+      status: 'estimated',
+      ...(record.quote.maximumCredits !== undefined
+        ? { maximumCredits: record.quote.maximumCredits }
+        : {}),
+    };
+  return {
+    credits: null,
+    status: 'unavailable',
+    unavailableReason,
+    ...(record.quote.unavailableDetail
+      ? { unavailableDetail: record.quote.unavailableDetail }
+      : {}),
+  };
 }

@@ -1,5 +1,6 @@
 import { IMAGE_GENERATION_RESULT_ERROR } from '@api/services/agent-orchestrator/agent-image-generation-result.constant';
 import {
+  readMediaAssetUrl,
   readMediaResponseString,
   readUsableCdnAssetUrl,
 } from '@api/services/agent-orchestrator/tools/agent-media-generation-response-readers';
@@ -77,33 +78,65 @@ export function buildMediaAssetData(
   return url ? { id, status, url } : { id, status };
 }
 
-export function readImageDispatchResult(
+// A job can have a placeholder URL before it finishes. Its persisted
+// status takes precedence over every URL, including provider-specific ones.
+export function readMediaDispatchResult(
   response: Record<string, unknown>,
   endpoint: string,
+  kind: 'image' | 'music' | 'video' | 'voice',
 ): { id: string; cdnUrl?: string } | { id?: string; error: string } {
   const id = readMediaResponseString(response, 'id');
-  if (!id) return { error: IMAGE_GENERATION_RESULT_ERROR.MISSING_ASSET_ID };
   const status = readMediaResponseString(response, 'status')
     ?.trim()
     .toLowerCase();
-  if (
+  const label = {
+    image: 'Image',
+    music: 'Music',
+    video: 'Video',
+    voice: 'Voice',
+  }[kind];
+  const pending =
     status === Status.PROCESSING ||
     status === 'queued' ||
-    status === 'pending'
-  )
-    return { id };
+    status === 'pending' ||
+    status === 'running';
   if (
     status &&
+    !pending &&
     ![
       Status.GENERATED,
       Status.UPLOADED,
       Status.VALIDATED,
       Status.COMPLETED,
     ].some((done) => done === status)
-  )
-    return { id, error: 'Image generation did not complete.' };
-  const cdnUrl = readUsableCdnAssetUrl(response, endpoint);
-  return cdnUrl
-    ? { id, cdnUrl }
-    : { id, error: IMAGE_GENERATION_RESULT_ERROR.UNUSABLE_CDN_URL };
+  ) {
+    return {
+      id,
+      error:
+        readMediaResponseString(response, 'generationError') ??
+        `${label} generation did not complete.`,
+    };
+  }
+  if (!id)
+    return {
+      error:
+        kind === 'image'
+          ? IMAGE_GENERATION_RESULT_ERROR.MISSING_ASSET_ID
+          : `${label} generation returned no asset id.`,
+    };
+  if (pending) return { id };
+  if (kind === 'image') {
+    const cdnUrl = readUsableCdnAssetUrl(response, endpoint);
+    return cdnUrl
+      ? { id, cdnUrl }
+      : { id, error: IMAGE_GENERATION_RESULT_ERROR.UNUSABLE_CDN_URL };
+  }
+  const audioUrl =
+    kind === 'voice' || kind === 'music'
+      ? readMediaResponseString(response, 'audioUrl')
+      : undefined;
+  const cdnUrl = audioUrl ?? readMediaAssetUrl(response, endpoint);
+  if (!cdnUrl && status)
+    return { id, error: `${label} generation finished without a file.` };
+  return { id, cdnUrl };
 }

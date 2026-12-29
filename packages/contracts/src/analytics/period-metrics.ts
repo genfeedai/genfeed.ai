@@ -129,6 +129,23 @@ export function sumEngagement(options: {
   );
 }
 
+/**
+ * What an engagement rate divides by. X counts views only for video plays, so
+ * its posts use impressions and text and video posts stay comparable. Every
+ * other platform uses views: YouTube impressions, for one, count thumbnails.
+ */
+export function engagementExposure(options: {
+  impressions?: number | null;
+  platform?: string | null;
+  views: number;
+}): number {
+  const impressions = options.impressions ?? 0;
+  if (options.platform?.toLowerCase() === 'twitter' && impressions > 0) {
+    return impressions;
+  }
+  return options.views > 0 ? options.views : impressions;
+}
+
 export function derivedEngagementRate(options: {
   comments: number;
   likes: number;

@@ -95,7 +95,7 @@ describe('WorkflowScheduleDialog', () => {
   it('reads the custom schedule placeholder from the schedule catalog', async () => {
     const { translateFromCatalog } = await import('@/../tests/next-intl.stub');
     const translate = translateFromCatalog(
-      'common.automation.workflows.schedule',
+      'pages.automation.workflows.schedule',
     );
 
     expect(cadenceFieldsSource).toContain(

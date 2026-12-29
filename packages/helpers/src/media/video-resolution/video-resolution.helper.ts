@@ -57,6 +57,14 @@ export const videoModelResolutions: VideoModelResolution[] = [
   },
   {
     default: '720p',
+    model: MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_0_MINI,
+    resolutions: [
+      { label: '480p', value: '480p' },
+      { label: '720p', value: '720p' },
+    ],
+  },
+  {
+    default: '720p',
     model: MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6,
     resolutions: [
       { label: '720p', value: '720p' },
@@ -322,6 +330,20 @@ export const videoModelResolutions: VideoModelResolution[] = [
   },
 ];
 
+/**
+ * Models that always render one size and have no resolution input. They offer
+ * no choice, so they stay out of the table above and nothing is dispatched.
+ */
+const FIXED_VIDEO_RESOLUTIONS: Readonly<Record<string, string>> = {
+  [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH]: '720p',
+  [MODEL_KEYS.REPLICATE_MINIMAX_H3_HIGHSPEED]: '768P',
+};
+
+/** The only size a model without a resolution input renders, when known. */
+export function getFixedVideoResolution(model: string): string | undefined {
+  return FIXED_VIDEO_RESOLUTIONS[model];
+}
+
 function findModelConfig(model: string): VideoModelResolution | undefined {
   return videoModelResolutions.find((config) => config.model === model);
 }
@@ -384,4 +406,27 @@ export function resolveModelDefaultResolution(
       ? model.defaultResolution
       : model.resolutions?.[0])
   );
+}
+
+/** Use the provider's spelling when a saved size is valid for this model. */
+export function matchVideoResolution(
+  model: ResolutionModelRow,
+  value: unknown,
+): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  return resolveModelResolutionOptions(model).find(
+    (option) => option.value.toLowerCase() === value.toLowerCase(),
+  )?.value;
+}
+
+/** Missing sizes use model defaults. Leave unlisted models to their reviewed schema. */
+export function videoResolutionError(
+  model: ResolutionModelRow,
+  value: unknown,
+): string | undefined {
+  if (value == null || value === '' || matchVideoResolution(model, value))
+    return undefined;
+  const options = resolveModelResolutionOptions(model);
+  if (!options.length) return undefined;
+  return `Unsupported video resolution "${String(value)}". Choose ${options.map((option) => option.value).join(', ')}.`;
 }

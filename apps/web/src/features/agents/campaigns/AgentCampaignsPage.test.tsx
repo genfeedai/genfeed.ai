@@ -362,7 +362,7 @@ describe('AgentCampaignsPage', () => {
     const springRow = within(screen.getByTestId('campaign-all'))
       .getAllByTestId('campaign-row')
       .find((row) => row.textContent?.includes('Spring Launch'));
-    expect(springRow).toHaveTextContent('2 agents · Last run 2h ago');
+    expect(springRow).toHaveTextContent('2 agents Last run 2h ago');
     expect(
       within(screen.getByTestId('campaign-stats-strip')).getByText('in 3h'),
     ).toBeInTheDocument();

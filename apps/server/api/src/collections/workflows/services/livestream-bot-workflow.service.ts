@@ -1,5 +1,4 @@
 import type { BotDocument } from '@api/collections/bots/schemas/bot.schema';
-import type { LivestreamBotSessionDocument } from '@api/collections/bots/schemas/livestream-bot-session.schema';
 import { BotsService } from '@api/collections/bots/services/bots.service';
 import { BotsLivestreamService } from '@api/collections/bots/services/bots-livestream.service';
 import { BotsRestreamChatService } from '@api/collections/bots/services/bots-restream-chat.service';
@@ -42,8 +41,13 @@ export class LivestreamBotWorkflowService {
     if (this.readRecord(input.state).acquired !== true)
       return { baseInput: { organizationId }, items: [] };
     const service = this.requireLivestreamService();
-    const items =
+    const sessions =
       await service.discoverActiveSessionsForOrganization(organizationId);
+    const items = sessions.map((session) => ({
+      id: session.id,
+      organizationId: session.organizationId,
+      status: session.status,
+    }));
     return { baseInput: { organizationId }, items };
   }
 
@@ -51,29 +55,29 @@ export class LivestreamBotWorkflowService {
     organizationId: string,
     input: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
-    const session = this.readRecord(
-      input.item,
-    ) as unknown as LivestreamBotSessionDocument;
+    const sessionId = String(this.readRecord(input.item).id ?? '');
     try {
       return await this.requireLivestreamService().loadActiveSessionContext(
         organizationId,
-        session,
+        sessionId,
       );
     } catch (error) {
       return {
         error: error instanceof Error ? error.message : String(error),
-        sessionId: session.id,
+        sessionId,
         status: 'failed',
       };
     }
   }
 
   async syncActiveSessionRestream(
+    organizationId: string,
     input: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
     const state = this.readRecord(input.state);
     try {
       return await this.requireLivestreamService().syncActiveSessionRestream(
+        organizationId,
         state,
       );
     } catch (error) {
@@ -85,18 +89,20 @@ export class LivestreamBotWorkflowService {
     }
   }
 
-  discoverActiveSessionTargets(
+  async discoverActiveSessionTargets(
+    organizationId: string,
     input: Record<string, unknown>,
-  ): Record<string, unknown> {
+  ): Promise<Record<string, unknown>> {
     const state = this.readRecord(input.state);
     try {
-      return this.requireLivestreamService().discoverActiveSessionTargets(
+      return await this.requireLivestreamService().discoverActiveSessionTargets(
+        organizationId,
         state,
       );
     } catch (error) {
       return {
         ...state,
-        baseInput: {},
+        baseInput: { organizationId, sessionId: state.sessionId },
         error: error instanceof Error ? error.message : String(error),
         items: [],
         status: 'failed',
@@ -108,7 +114,16 @@ export class LivestreamBotWorkflowService {
     organizationId: string,
     input: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
+    // One delivery per session at a time, so each one reads the limits the
+    // last one wrote.
+    const lockKey = `${AUTOMATION_WORKFLOW_IDS.LIVESTREAM_TARGET}:${organizationId}:${String(input.sessionId)}`;
+    let isLocked = false;
     try {
+      isLocked = await this.cacheService.acquireLock(
+        lockKey,
+        LIVESTREAM_BOT_LOCK_TTL_SECONDS,
+      );
+      if (!isLocked) return { status: 'skipped' };
       return await this.requireLivestreamService().deliverActiveSessionTarget(
         organizationId,
         input,
@@ -118,6 +133,8 @@ export class LivestreamBotWorkflowService {
         error: error instanceof Error ? error.message : String(error),
         status: 'failed',
       };
+    } finally {
+      if (isLocked) await this.cacheService.releaseLock(lockKey);
     }
   }
 
@@ -200,16 +217,9 @@ export class LivestreamBotWorkflowService {
     organizationId: string,
     input: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
-    const botsService = this.resolveProvider(this.botsService, BotsService);
-    if (!botsService) throw new Error('BotsService is unavailable');
     const request = this.readRecord(input.request);
     const botId = this.requiredString(request.botId ?? input.botId, 'botId');
-
-    const bot = await botsService.findOne({
-      id: botId,
-      isDeleted: false,
-      organizationId,
-    });
+    const bot = await this.findBot(organizationId, botId);
 
     if (!bot) {
       return {
@@ -219,25 +229,29 @@ export class LivestreamBotWorkflowService {
         status: 'skipped',
       };
     }
-    return { bot, botId, organizationId, status: 'loaded' };
+    return { botId, organizationId, status: 'loaded' };
   }
 
   async syncRestreamChat(
+    organizationId: string,
     input: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
     const state = this.readRecord(input.state);
     if (state.status !== 'loaded') return state;
+    const bot = await this.findBot(
+      organizationId,
+      this.requiredString(state.botId, 'botId'),
+    );
+    if (!bot) return { ...state, reason: 'bot_not_found', status: 'skipped' };
     const service = this.resolveProvider(
       this.restreamChatService,
       BotsRestreamChatService,
     );
     if (!service) throw new Error('BotsRestreamChatService is unavailable');
-    const result = await service.syncActiveSessionChat(
-      state.bot as BotDocument,
-    );
+    const result = await service.syncActiveSessionChat(bot);
     return {
       ...state,
-      ...result,
+      ingested: result.ingested,
       status: result.ingested > 0 ? 'completed' : 'skipped',
     };
   }
@@ -257,6 +271,15 @@ export class LivestreamBotWorkflowService {
       ...(reason !== undefined ? { reason } : {}),
       status: synced.status ?? loaded.status ?? 'skipped',
     };
+  }
+
+  private findBot(
+    organizationId: string,
+    botId: string,
+  ): Promise<BotDocument | null> {
+    const botsService = this.resolveProvider(this.botsService, BotsService);
+    if (!botsService) throw new Error('BotsService is unavailable');
+    return botsService.findOne({ id: botId, isDeleted: false, organizationId });
   }
 
   private requireLivestreamService(): BotsLivestreamService {

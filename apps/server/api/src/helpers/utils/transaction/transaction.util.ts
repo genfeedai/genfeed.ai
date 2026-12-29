@@ -19,6 +19,7 @@ export type TransactionOperation =
   | 'onboarding.claim'
   | 'onboarding.missions'
   | 'reservation.bind'
+  | 'reservation.owe'
   | 'reservation.recover'
   | 'reservation.release'
   | 'reservation.reserve'
@@ -86,7 +87,10 @@ export class TransactionUtil {
         failure.code === 'INSUFFICIENT_CREDITS';
       if (
         isRefusedHold ||
-        (options.willRetry?.(error) ?? isTransientDatabaseFailure(error))
+        (options.willRetry?.(error) ??
+          // A raw query wraps its serialization failure in a generic code.
+          (failure.reason === 'write_conflict' ||
+            isTransientDatabaseFailure(error)))
       ) {
         this.loggerService.warn(message, context);
       } else {

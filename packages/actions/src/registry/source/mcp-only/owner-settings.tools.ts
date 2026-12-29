@@ -87,7 +87,6 @@ export const MCP_OWNER_SETTINGS_TOOLS: SourceTool[] = [
             isVerifyVideoEnabled: bool,
             isVoiceControlEnabled: bool,
             isWatermarkEnabled: bool,
-            isWhitelabelEnabled: bool,
             quotaInstagram: { type: 'number' },
             quotaTiktok: { type: 'number' },
             quotaTwitter: { type: 'number' },
@@ -198,7 +197,7 @@ export const MCP_OWNER_SETTINGS_TOOLS: SourceTool[] = [
   {
     name: 'manage_content_agent',
     description:
-      "Manage the content agents that work for a brand every day (owner or admin, brand-settings:write, inside the brand limit chosen at consent). list returns the brand's agents with their daily budget and daily video plan. daily_videos changes the credits an agent may spend per day, how many videos it makes per day, or their style; the agent picks topics from the brand, its news and trends, and every video waits for review. pause stops an agent. Starting or raising daily spend changes nothing on the first call: it returns what to confirm, and after the person agrees in this conversation, repeat it with confirmed true. Creating an agent and resuming a paused one are done in the Genfeed app.",
+      "Manage the content agents that work for a brand every day (owner or admin, brand-settings:write, inside the brand limit chosen at consent). list returns the brand's agents with every limit: posts per week and per day, how often they run, daily and weekly credits, channels, whether they may publish on their own, and the daily video plan. daily_videos changes the credits an agent may spend per day, how many videos it makes per day, or their style; the agent picks topics from the brand, its news and trends, and every video waits for review. pause stops an agent. Starting or raising daily spend changes nothing on the first call: it returns what to confirm, and after the person agrees in this conversation, repeat it with confirmed true. Creating an agent and resuming a paused one are done in the Genfeed app.",
     creditCost: 0,
     requiredRole: 'user',
     parameters: {

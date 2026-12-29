@@ -1,5 +1,9 @@
-import { CredentialPlatform, PostFormat } from '@genfeedai/contracts';
-import { getChannelCapability } from '@genfeedai/contracts/api-types/contracts';
+import type { CredentialPlatform } from '@genfeedai/contracts';
+import {
+  getCaptionCeiling,
+  getChannelCapability,
+  hasOpenCaptionLength,
+} from '@genfeedai/contracts/api-types/contracts';
 
 /**
  * Caption limit shown when a channel has no entry in the capability catalog.
@@ -9,35 +13,36 @@ import { getChannelCapability } from '@genfeedai/contracts/api-types/contracts';
 export const DEFAULT_CHAR_LIMIT = 5000;
 
 /**
- * X long-form (Premium) lifts the 280-character post limit. It is a post
- * format rather than a channel, so it cannot live in the capability catalog
- * keyed by platform.
- */
-export const X_LONG_FORM_CHAR_LIMIT = 25_000;
-
-/**
- * Resolve the caption limit the composer counts against for one channel.
- *
- * Reads `CHANNEL_CAPABILITIES` so the counter shown while typing is the same
- * number the publish path validates against in `BasePublisherService`.
+ * The longest caption one channel takes, read from `CHANNEL_CAPABILITIES` so
+ * the composer and the publish path validate against the same number.
  */
 export function resolvePlatformCharLimit(
   platform: CredentialPlatform | string | undefined | null,
-  format?: PostFormat | string,
 ): number {
-  if (
-    platform === CredentialPlatform.TWITTER &&
-    format === PostFormat.LONG_FORM
-  ) {
-    return X_LONG_FORM_CHAR_LIMIT;
-  }
+  const caption = platform
+    ? getChannelCapability(platform)?.caption
+    : undefined;
 
-  if (!platform) {
-    return DEFAULT_CHAR_LIMIT;
-  }
+  return caption ? getCaptionCeiling(caption) : DEFAULT_CHAR_LIMIT;
+}
 
-  return (
-    getChannelCapability(platform)?.caption.maxLength ?? DEFAULT_CHAR_LIMIT
+/**
+ * True when an editor shows the character count alone, as information: the
+ * channel has no length target (X) and the text is within its ceiling. Past the
+ * ceiling, and on every other channel, the limit is named.
+ */
+export function isCharacterCountOnly(
+  platform: CredentialPlatform | string | undefined | null,
+  used: number,
+): boolean {
+  const caption = platform
+    ? getChannelCapability(platform)?.caption
+    : undefined;
+
+  return Boolean(
+    caption &&
+      hasOpenCaptionLength(caption) &&
+      used <= getCaptionCeiling(caption),
   );
 }
 

@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { buildConnectChannelCard } from '@api/services/agent-orchestrator/tools/agent-connect-card.util';
 import { AgentConnectionRequestService } from '@api/services/agent-orchestrator/tools/agent-connection-request.service';
@@ -31,12 +32,15 @@ export class AgentConnectionToolHandler {
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,
   ): Promise<AgentToolResult> {
+    // An outside caller cannot ask whether YouTube is connected.
+    assertPlatformAvailable(params.platform);
     if (this.connectionRequests && (params.connectionId || params.platform)) {
       const result = await this.connectionRequests.status(params, ctx);
       if (!result.success) {
         return result;
       }
       const platform = String(result.data?.platform ?? params.platform ?? '');
+      assertPlatformAvailable(platform);
       const isAuthorized = result.data?.state === 'authorized';
       return {
         ...result,
@@ -98,6 +102,7 @@ export class AgentConnectionToolHandler {
     const platform = String(params.platform || '')
       .trim()
       .toLowerCase();
+    assertPlatformAvailable(platform);
     const returnTo = APP_ROUTES.AGENT.ROOT;
 
     if (platform && this.connectionRequests) {
@@ -170,10 +175,11 @@ export class AgentConnectionToolHandler {
       };
     }
 
-    const credential = await this.credentialsService.findByHandle(
-      handle,
-      ctx.organizationId,
-    );
+    const [credential, ...others] =
+      await this.credentialsService.findConnectedByHandle(
+        handle,
+        ctx.organizationId,
+      );
 
     if (!credential) {
       return {
@@ -182,6 +188,20 @@ export class AgentConnectionToolHandler {
         success: false,
       };
     }
+    if (others.length) {
+      const accounts = [credential, ...others]
+        .map(
+          ({ brandId, id, platform }) =>
+            `${platform} (credentialId ${id}, brandId ${brandId})`,
+        )
+        .join('; ');
+      return {
+        creditsUsed: 0,
+        error: `Several connected accounts use the handle "${handle}": ${accounts}. Ask which account to use.`,
+        success: false,
+      };
+    }
+    assertPlatformAvailable(credential.platform);
 
     return {
       creditsUsed: 0,

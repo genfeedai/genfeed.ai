@@ -52,6 +52,7 @@ export const ANALYTICS_EVENTS = {
   HANDLE_CLAIMED: 'handle_claimed',
   NAVIGATION_BLOCKED: 'navigation_blocked',
   ONBOARDING_COMPLETED: 'onboarding_completed',
+  ONBOARDING_STEP: 'onboarding_step',
   POST_PUBLISHED: 'post_published',
   PUBLIC_YOUTUBE_CLIPPER_PROJECT_CLAIMED:
     'public_youtube_clipper_project_claimed',
@@ -87,6 +88,25 @@ type ExpertOnboardingAnalyticsStep = 'positioning' | 'corpus' | 'first-system';
 
 /** Whether an Expert Path step was finished or deferred to a workspace task. */
 type ExpertOnboardingAnalyticsAction = 'completed' | 'skipped';
+
+/** The screens of the single-step onboarding, then its plans page. */
+export type OnboardingAnalyticsStep =
+  | 'channels'
+  | 'context'
+  | 'desktop'
+  | 'interview'
+  | 'plans'
+  | 'review'
+  | 'trial'
+  | 'url'
+  | 'working';
+
+/** `failed` is a checkout that did not open on the trial or plans step. */
+export type OnboardingAnalyticsAction =
+  | 'completed'
+  | 'entered'
+  | 'failed'
+  | 'skipped';
 
 type ClipperAnalyticsFlow = 'quick' | 'review';
 type ClipperAnalyticsMode = 'avatar' | 'raw-cut';
@@ -244,6 +264,10 @@ export interface AnalyticsEventProperties {
   [ANALYTICS_EVENTS.EXPERT_ONBOARDING_STEP]: {
     readonly action: ExpertOnboardingAnalyticsAction;
     readonly step: ExpertOnboardingAnalyticsStep;
+  };
+  [ANALYTICS_EVENTS.ONBOARDING_STEP]: {
+    readonly action: OnboardingAnalyticsAction;
+    readonly step: OnboardingAnalyticsStep;
   };
   [ANALYTICS_EVENTS.EXPERT_FIRST_SYSTEM_GENERATED]: {
     readonly outcome: AnalyticsOutcome;

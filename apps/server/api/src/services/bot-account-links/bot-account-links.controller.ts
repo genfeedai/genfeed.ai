@@ -3,11 +3,13 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { BotAccountLinksService } from '@api/services/bot-account-links/bot-account-links.service';
 import {
   BotAccountLinkCodeDto,
+  ClaimApprovedAccountDto,
   ConnectXAccountDto,
   StartBotAccountLinkDto,
 } from '@api/services/bot-account-links/dto/bot-account-link.dto';
@@ -51,6 +53,7 @@ function ownerOf(user: User): BotAccountOwner {
 export class BotAccountLinksController {
   constructor(private readonly links: BotAccountLinksService) {}
 
+  @WithoutBrandLimit('own-account')
   @Get()
   @TenantReadPolicy('owner')
   @RequiredScopes(ApiKeyScope.ADMIN)
@@ -62,6 +65,7 @@ export class BotAccountLinksController {
     return this.links.list(ownerOf(user));
   }
 
+  @WithoutBrandLimit('own-account')
   @Post('challenges')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 8, scope: 'ip', windowMs: 60000 })
@@ -74,6 +78,7 @@ export class BotAccountLinksController {
     return this.links.startFromWeb(dto.platform, ownerOf(user));
   }
 
+  @WithoutBrandLimit('own-account')
   @Post('challenges/status')
   @HttpCode(HttpStatus.OK)
   @RequiredScopes(ApiKeyScope.ADMIN)
@@ -87,6 +92,7 @@ export class BotAccountLinksController {
     return this.links.readChallenge(dto.code, ownerOf(user));
   }
 
+  @WithoutBrandLimit('own-account')
   @Post('confirm')
   @HttpCode(HttpStatus.NO_CONTENT)
   @RequiredScopes(ApiKeyScope.ADMIN)
@@ -98,6 +104,26 @@ export class BotAccountLinksController {
     @Body() dto: BotAccountLinkCodeDto,
   ): Promise<void> {
     return this.links.confirm(dto.code, ownerOf(user));
+  }
+
+  @WithoutBrandLimit('own-account')
+  @Post('approvals')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  @RateLimit({ limit: 8, scope: 'ip', windowMs: 60000 })
+  @ApiOperation({
+    summary: 'Answer a one-time link with the chat account that approved it',
+  })
+  @LogMethod({ logEnd: false, logError: true, logStart: false })
+  claimApprovedAccount(
+    @CurrentUser() user: User,
+    @Body() dto: ClaimApprovedAccountDto,
+  ): Promise<void> {
+    return this.links.claimFromApproval(
+      dto.code,
+      dto.authorizationCode,
+      ownerOf(user),
+    );
   }
 
   @Post('x-accounts')
@@ -116,6 +142,7 @@ export class BotAccountLinksController {
     return this.links.connectXAccount(dto.credentialId, ownerOf(user));
   }
 
+  @WithoutBrandLimit('own-account')
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @RequiredScopes(ApiKeyScope.ADMIN)

@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { SocialSourceDocument } from '@api/collections/social-sources/schemas/social-source.schema';
 import {
   buildSocialSourceHistoryImportWorkflowDefinition,
@@ -33,9 +34,9 @@ import { Injectable } from '@nestjs/common';
 const LEADING_AT_SIGN_PATTERN = /^@/;
 
 /** How far back a connect-time import reaches. */
-export const SOCIAL_HISTORY_IMPORT_WINDOW_DAYS = 90;
+const SOCIAL_HISTORY_IMPORT_WINDOW_DAYS = 90;
 /** Upper bound on posts pulled per import, whatever the window holds. */
-export const SOCIAL_HISTORY_IMPORT_LIMIT = 300;
+const SOCIAL_HISTORY_IMPORT_LIMIT = 300;
 const ACTIVITY_SOURCE = 'social-source-history-import';
 
 interface HistoryImportCompletion {
@@ -86,6 +87,7 @@ export class SocialSourceHistoryImportService {
     ) {
       return { skipReason: 'credential_unavailable', status: 'skipped' };
     }
+    assertPlatformAvailable(credential.platform);
     const userId = params.userId ?? credential.userId ?? undefined;
     if (!userId) {
       return { skipReason: 'credential_unavailable', status: 'skipped' };
@@ -365,7 +367,14 @@ export class SocialSourceHistoryImportService {
     source: SocialSourceDocument,
     patch: Partial<SocialSourceHistoryImport>,
   ): Promise<void> {
-    const metadata = readMetadata(source.metadata);
+    const scope = { brandId: source.brandId, id: source.id };
+    // Read again: the caller's copy is as old as the start of the import.
+    const stored = await this.prisma.socialSource.findFirst({
+      select: { metadata: true },
+      where: scopedWhere(source.organizationId, scope),
+    });
+    if (!stored) return;
+    const metadata = readMetadata(stored.metadata);
     const current: SocialSourceHistoryImport = metadata.historyImport ?? {
       credentialId: source.credentialId ?? '',
       requestedAt: new Date().toISOString(),
@@ -379,10 +388,7 @@ export class SocialSourceHistoryImportService {
           historyImport: { ...current, ...patch },
         }),
       },
-      where: scopedWhere(source.organizationId, {
-        brandId: source.brandId,
-        id: source.id,
-      }),
+      where: scopedWhere(source.organizationId, scope),
     });
   }
 

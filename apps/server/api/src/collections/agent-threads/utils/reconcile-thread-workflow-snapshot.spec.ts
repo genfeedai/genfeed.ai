@@ -160,7 +160,10 @@ describe('durable workflow snapshot recovery', () => {
       ]);
 
     const result = await readThreadWorkflowSnapshot(
-      { $queryRaw } as unknown as Pick<PrismaService, '$queryRaw'>,
+      { $queryRaw } as unknown as Pick<
+        PrismaService,
+        '$queryRaw' | 'agentTurnClaim'
+      >,
       current,
     );
 
@@ -208,7 +211,10 @@ describe('durable workflow snapshot recovery', () => {
         .mockResolvedValueOnce([running]);
 
       const result = await readThreadWorkflowSnapshot(
-        { $queryRaw } as unknown as Pick<PrismaService, '$queryRaw'>,
+        { $queryRaw } as unknown as Pick<
+          PrismaService,
+          '$queryRaw' | 'agentTurnClaim'
+        >,
         laneSnapshot(),
       );
 
@@ -304,7 +310,7 @@ describe('durable workflow snapshot recovery', () => {
       const $queryRaw = vi.fn().mockResolvedValue([execution()]);
       const prisma = { $queryRaw } as unknown as Pick<
         PrismaService,
-        '$queryRaw'
+        '$queryRaw' | 'agentTurnClaim'
       >;
       const current = { ...snapshot(), organizationId: `org'雪`, threadId };
       const result = await readThreadWorkflowSnapshot(prisma, current);
@@ -342,7 +348,10 @@ describe('durable workflow snapshot recovery', () => {
   );
   it('returns the original snapshot when the query has no match', async () => {
     const $queryRaw = vi.fn().mockResolvedValue([]);
-    const prisma = { $queryRaw } as unknown as Pick<PrismaService, '$queryRaw'>;
+    const prisma = { $queryRaw } as unknown as Pick<
+      PrismaService,
+      '$queryRaw' | 'agentTurnClaim'
+    >;
     const current = snapshot();
     expect(await readThreadWorkflowSnapshot(prisma, current)).toBe(current);
     expect($queryRaw).toHaveBeenCalledTimes(1);

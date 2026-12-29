@@ -1,3 +1,4 @@
+import automation from '../../messages/en/pages/automation.json';
 import brandAgentContext from '../../messages/en/pages/brandAgentContext.json';
 import brandAgentProfile from '../../messages/en/pages/brandAgentProfile.json';
 import brandAgentSettings from '../../messages/en/pages/brandAgentSettings.json';
@@ -14,9 +15,15 @@ import generationReceipts from '../../messages/en/pages/generationReceipts.json'
 import identityDefaults from '../../messages/en/pages/identityDefaults.json';
 import library from '../../messages/en/pages/library.json';
 import models from '../../messages/en/pages/models.json';
+import settings from '../../messages/en/pages/settings.json';
 import workflows from '../../messages/en/pages/workflows.json';
 
 const messages = {
+  // The status of a run on the usage pages.
+  automation: { workflowExecutions: automation.workflowExecutions },
+  settings: {
+    skills: settings.skills,
+  },
   costUsage,
   generationReceipts,
   identityDefaults,

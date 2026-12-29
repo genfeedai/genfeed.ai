@@ -79,7 +79,8 @@ const HERO_PROOF = (
       },
       {
         label: 'Focus',
-        value: 'One set of connected channels for every agent you use.',
+        value:
+          'One set of connected channels for every agent you use. YouTube is available only in the Genfeed app.',
       },
     ]}
     title="Channel proof"
@@ -113,7 +114,7 @@ export default function IntegrationsContent() {
         heroVisual={HERO_VISUAL}
         compact
         title="Integrations"
-        description="Connect the channels your agent publishes to. It drafts and schedules, you review, and Genfeed publishes to the platforms you connect."
+        description="Connect the channels your agent publishes to. It drafts and schedules, you review, and Genfeed publishes to the platforms you connect. YouTube is available only in the Genfeed app."
       >
         {/* Platform Grid */}
         <section className="gsap-hero max-w-6xl mx-auto py-16 px-6">
@@ -180,7 +181,7 @@ export default function IntegrationsContent() {
                 />
                 <div>
                   <Heading as="h3" className="mb-2" size="2xl">
-                    Your agent, every channel
+                    Your agent, your channels
                   </Heading>
                   <Text as="p" className="mx-auto max-w-lg" color="muted">
                     Connect your agent, then connect your channels. Review

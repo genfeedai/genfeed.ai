@@ -1,4 +1,1 @@
-export const AGENT_PANEL_MIN_WIDTH = 280;
-export const AGENT_PANEL_MAX_WIDTH = 500;
-export const AGENT_PANEL_DEFAULT_WIDTH = 380;
 export const AGENT_PANEL_ICON_STRIP_WIDTH = 48;

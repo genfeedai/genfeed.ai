@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   ],
   brandSlug: 'brand-one',
   getOrganizationsService: vi.fn(),
+  hasNoAssignedBrand: false,
   isLoadingAvatars: false,
   isLoadingCatalog: false,
   loggerError: vi.fn(),
@@ -48,8 +49,10 @@ const mocks = vi.hoisted(() => ({
   ],
 }));
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsHref: () => (path: string) => path.slice(path.indexOf('?')),
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
@@ -57,6 +60,11 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
     organizationId: mocks.organizationId,
   }),
 }));
+
+vi.mock(
+  '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
+  () => ({ useHasNoAssignedBrand: () => mocks.hasNoAssignedBrand }),
+);
 
 vi.mock('@helpers/voice/default-voice-ref.helper', () => ({
   buildDefaultVoiceRefFromVoice: (
@@ -223,14 +231,22 @@ vi.mock('@utils/media/ingredient-type.util', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/',
   useRouter: () => ({
     push: mocks.push,
   }),
 }));
 
+const access = vi.hoisted(() => ({ canManage: true }));
+
+vi.mock('@/features/settings/access/use-can-manage-organization', () => ({
+  useCanManageOrganization: () => access.canManage,
+}));
+
 describe('OrganizationIdentityDefaultsCard', () => {
   beforeEach(() => {
+    access.canManage = true;
     vi.clearAllMocks();
     mocks.avatars = [
       {
@@ -244,6 +260,7 @@ describe('OrganizationIdentityDefaultsCard', () => {
       },
     ];
     mocks.brandSlug = 'brand-one';
+    mocks.hasNoAssignedBrand = false;
     mocks.isLoadingAvatars = false;
     mocks.isLoadingCatalog = false;
     mocks.organizationId = 'org-1';
@@ -300,6 +317,35 @@ describe('OrganizationIdentityDefaultsCard', () => {
     expect(mocks.push).toHaveBeenCalledWith('/org/brand/library/voices');
   });
 
+  it('tells a member without a brand to ask for one and requests no list', async () => {
+    const fetchAvatarPage = vi.fn().mockRejectedValue(new Error('refused'));
+    const fetchVoices = vi.fn().mockRejectedValue(new Error('refused'));
+    mocks.hasNoAssignedBrand = true;
+    mocks.getOrganizationsService.mockResolvedValue({
+      fetchAvatarPage,
+      fetchVoices,
+    });
+    render(<OrganizationIdentityDefaultsCard />, {
+      wrapper: queryClientWrapper(),
+    });
+
+    expect(screen.getByText('Organization Identity')).toBeInTheDocument();
+    expect(
+      await screen.findByText('No brand is assigned to you'),
+    ).toBeInTheDocument();
+    // The small notice: the page-size one is taller than the card it replaces.
+    expect(
+      screen.getByTestId('org-identity-defaults-card').querySelector('svg'),
+    ).toHaveClass('size-6');
+    expect(screen.queryByText(/could not be loaded/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Save Organization Identity' }),
+    ).not.toBeInTheDocument();
+    expect(fetchAvatarPage).not.toHaveBeenCalled();
+    expect(fetchVoices).not.toHaveBeenCalled();
+  });
+
   it('reads an unnamed default avatar as untitled, not as missing', () => {
     mocks.avatars = [{ id: 'avatar-1', metadataLabel: '' }];
     render(<OrganizationIdentityDefaultsCard />, {
@@ -346,7 +392,10 @@ describe('OrganizationIdentityDefaultsCard', () => {
     });
 
     const link = await screen.findByRole('link', { name: 'Reconnect HeyGen' });
-    expect(link).toHaveAttribute('href', '?connectors=providers');
+    expect(link).toHaveAttribute(
+      'href',
+      '?settings=organization%2Fintegrations',
+    );
   });
 
   it('falls back to the CDN placeholder when the avatar has no image', () => {
@@ -428,7 +477,9 @@ describe('OrganizationIdentityDefaultsCard', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Select a Brand to Browse Avatars' }),
     );
-    expect(mocks.push).toHaveBeenCalledWith('/org/settings/brands');
+    expect(mocks.push).toHaveBeenCalledWith(
+      expect.stringContaining('settings=organization%2Fbrands'),
+    );
   });
 
   it('renders empty/loading states and reports save failures', async () => {
@@ -474,6 +525,23 @@ describe('OrganizationIdentityDefaultsCard', () => {
         'Failed to save organization identity defaults',
       );
     });
+  });
+
+  it('keeps the defaults readable but offers no change to a member who cannot save', () => {
+    access.canManage = false;
+    render(<OrganizationIdentityDefaultsCard />, {
+      wrapper: queryClientWrapper(),
+    });
+
+    const controls = screen.getAllByRole('combobox');
+    expect(controls).toHaveLength(2);
+    for (const control of controls) expect(control).toBeDisabled();
+    expect(
+      screen.queryByRole('button', { name: 'Save Organization Identity' }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Browse Avatar Library' }),
+    ).toBeEnabled();
   });
 });
 

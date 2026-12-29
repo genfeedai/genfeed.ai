@@ -95,26 +95,40 @@ describe('scoreTextPublishGate length check', () => {
     expect(gate.isOverPlatformLimit).toBeUndefined();
   });
 
-  it('sends a strong but over-length X draft to revision with a shorten instruction', () => {
+  it.each([281, 2_000])(
+    'approves a stand-alone X draft of %i characters',
+    (length) => {
+      expect(
+        scoreTextPublishGate(
+          strategy,
+          'a'.repeat(length),
+          strongAnalysis,
+          'twitter',
+        ).decision,
+      ).toBe('approved');
+    },
+  );
+
+  it('sends an X draft over the ceiling to revision with a shorten instruction', () => {
     const gate = scoreTextPublishGate(
       strategy,
-      'a'.repeat(281),
+      'a'.repeat(25_001),
       strongAnalysis,
       'twitter',
     );
     expect(gate.decision).toBe('revise');
     expect(gate.isOverPlatformLimit).toBe(true);
     expect(gate.reasons).toContain(
-      'Draft is 281 characters; the twitter limit is 280.',
+      'Draft is 25001 characters; the twitter limit is 25000.',
     );
-    expect(gate.revisionInstructions[0]).toContain('280 characters max');
+    expect(gate.revisionInstructions[0]).toContain('25000 characters max');
   });
 
   it('measures X the way the publisher does: CJK weighs 2, links weigh 23', () => {
     expect(
       scoreTextPublishGate(
         strategy,
-        '日'.repeat(141),
+        '日'.repeat(12_501),
         strongAnalysis,
         'twitter',
       ).isOverPlatformLimit,
@@ -122,7 +136,7 @@ describe('scoreTextPublishGate length check', () => {
     expect(
       scoreTextPublishGate(
         strategy,
-        `${'a'.repeat(250)} https://example.com/${'p'.repeat(200)}`,
+        `${'a'.repeat(24_900)} https://example.com/${'p'.repeat(200)}`,
         strongAnalysis,
         'twitter',
       ).decision,

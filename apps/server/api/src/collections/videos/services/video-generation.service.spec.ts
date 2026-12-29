@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { noCharacterAdmission } from '@api/collections/personas/utils/character-admission.util';
 import { CreateVideoDto } from '@api/collections/videos/dto/create-video.dto';
 import { BeatApiVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/beatapi-video-generation-provider.adapter';
 import { FalVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
@@ -10,9 +11,9 @@ import { ReplicateVideoGenerationProviderAdapter } from '@api/collections/videos
 import { VoyagerVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/voyager-video-generation-provider.adapter';
 import { bindSeedanceVideoReferences } from '@api/collections/videos/services/seedance-reference-evidence.util';
 import { VideoGenerationService } from '@api/collections/videos/services/video-generation.service';
+import type { VideoGenerationContext } from '@api/collections/videos/services/video-generation.types';
 import { VideoGenerationCompletionService } from '@api/collections/videos/services/video-generation-completion.service';
 import { VideoGenerationCreditsService } from '@api/collections/videos/services/video-generation-credits.service';
-import { videoDispatchClaimsFixture } from '@api/collections/videos/services/video-generation-dispatch-claim.fixture';
 import { VideoGenerationExecutionService } from '@api/collections/videos/services/video-generation-execution.service';
 import { VideoGenerationPreparationService } from '@api/collections/videos/services/video-generation-preparation.service';
 import { VideoGenerationProviderDispatchService } from '@api/collections/videos/services/video-generation-provider-dispatch.service';
@@ -22,8 +23,14 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
 import { assertRedactedVideoGenerationBriefEvidence } from '@api/services/generation-brief/redact-generation-brief-evidence';
+import inputSchema from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
+import { buildGenericVideoPrompt } from '@api/services/prompt-builder/builders/replicate/replicate-generic-video.util';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
-import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
+import type {
+  GenerationKind,
+  GenerationKindAccessService,
+} from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import {
   IngredientCategory,
   IngredientOrigin,
@@ -41,1274 +48,1176 @@ import {
   AD_PRESETS,
   adPresetId,
 } from '@genfeedai/contracts/constants/ad-presets.constant';
-import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import { HttpException, HttpStatus } from '@nestjs/common';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ForbiddenException, HttpException, HttpStatus } from '@nestjs/common';
+import { describe, expect, it } from 'vitest';
+
+const ORG = 'org-1';
+const FOREIGN_ORG = 'org-foreign';
+const BRAND = 'brand-resolved';
+const CDN = 'https://cdn.genfeed.ai';
+const FAL_KEY = 'fal/minimax/h3/text-to-video';
+const FAL_ENDPOINT = 'minimax/h3/text-to-video';
+const FAL_KLING = 'fal/kling/v4.5-preview/text-to-video';
+const BATCH_MODEL = MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDREAM_4_5;
+const KLING = MODEL_KEYS.KLINGAI_V2;
+const MINIMAX = MODEL_KEYS.REPLICATE_MINIMAX_H3;
+const PRUNAAI = MODEL_KEYS.REPLICATE_PRUNAAI_P_VIDEO;
+const DEFERRED = { creditsConfig: { deferred: true } };
+
+type Row = Record<string, unknown> & { id: string };
+type Video = Row & {
+  generationHarness: Record<string, unknown>;
+  metadata: { externalId?: string; externalProvider?: string; id: string };
+  providerData: Record<string, unknown>;
+};
+type Job = {
+  input: Record<string, unknown>;
+  model: string;
+  provider: 'fal' | 'klingai' | 'replicate';
+  /** The videos as they were stored when the provider got the job. */
+  stored: Video[];
+};
+type Registration = Record<string, unknown> & {
+  endpoint: string;
+  provider: ModelProvider;
+};
+
+const userOf = (organizationId = ORG): User =>
+  ({
+    brandId: 'brand-from-token',
+    id: 'auth-user-1',
+    organizationId,
+    userId: 'user-1',
+  }) as unknown as User;
+
+const requestWith = (overrides: Record<string, unknown> = {}): ExpressRequest =>
+  ({
+    originalUrl: '/api/videos',
+    params: {},
+    query: {},
+    ...overrides,
+  }) as unknown as ExpressRequest;
+
+const imageUrl = (id: string) => `${CDN}/ingredients/images/${id}`;
+const videoUrl = (id: string) =>
+  `https://s3.example.com/videos/${id}?signed=true`;
+const audioUrl = (key: string) => `https://media.example/${key}`;
+
+const adPreset = (
+  dialogue: string,
+  roles: Array<[token: string, role: string]>,
+) => ({
+  params: {
+    aspectRatio: '9:16',
+    dialogue,
+    lensMm: 24,
+    qualityLook: 'Phone selfie',
+    referenceRoles: roles.map(([token, role]) => ({ role, token })),
+  },
+  presetId: adPresetId(AD_PRESETS[0].key),
+});
 
 /**
- * Focused regression tests for the seven CodeRabbit findings tracked in #853.
- * Each finding is exercised through the public generateVideo() entry point with
- * the collaborators mocked, so the new contracts are pinned without standing up
- * the full NestJS module.
+ * The generation stages on in-memory storage. Preparation, quoting, dispatch
+ * and completion are the real services; providers, tables and queues only keep
+ * what they are given.
  */
-describe('VideoGenerationService', () => {
-  const ORG = 'org-1';
-  const FOREIGN_ORG = 'org-foreign';
-  const RESOLVED_BRAND = 'brand-resolved';
-  const REFERENCE_CDN = 'https://cdn.genfeed.ai';
-  const REFERENCE_INGREDIENTS_ENDPOINT = `${REFERENCE_CDN}/ingredients`;
-  const FAL_SELECTION_KEY = 'fal/minimax/h3/text-to-video';
-  const FAL_ENDPOINT = 'minimax/h3/text-to-video';
-  const BATCH_MODEL = MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDREAM_4_5;
-  const NON_BATCH_MODEL = MODEL_KEYS.KLINGAI_V2;
-  const COMPILED_MODEL_MINIMAX = MODEL_KEYS.REPLICATE_MINIMAX_H3;
-  const COMPILED_MODEL_PRUNAAI = MODEL_KEYS.REPLICATE_PRUNAAI_P_VIDEO;
-  const promptId = testId('prompt');
-  const missingPromptId = testId('prompt', 2);
-
-  const buildUser = (organizationId: string = ORG): User =>
-    ({
-      id: 'auth-user-1',
-      brandId: 'brand-from-token',
-      organizationId,
-      userId: 'user-1',
-    }) as unknown as User;
-
-  const buildRequest = (
-    overrides: Record<string, unknown> = {},
-  ): ExpressRequest =>
-    ({
-      originalUrl: '/api/videos',
-      params: {},
-      query: {},
-      ...overrides,
-    }) as unknown as ExpressRequest;
-
-  const createService = () => {
-    let savedDocCount = 0;
-    const sharedService = {
-      createMediaDocuments: vi.fn().mockImplementation(() => {
-        const n = savedDocCount++;
-        return Promise.resolve({
-          ingredientData: {
-            id: `ing-${n}`,
-            toString: () => `ing-${n}`,
-          },
-          metadataData: { id: `meta-${n}` },
-        });
-      }),
-    };
-
-    const brandsService = {
-      findOne: vi.fn().mockResolvedValue({
-        defaultVideoModel: NON_BATCH_MODEL,
-        description: 'desc',
-        id: RESOLVED_BRAND,
-        label: 'Brand',
-        organizationId: ORG,
-        primaryColor: '#fff',
-        secondaryColor: '#000',
-        text: 'text',
-      }),
-    };
-    const modelRegistrationService = {
-      validateModelForOrg: vi
-        .fn<
-          (
-            model: string,
-            organizationId: string,
-          ) => Promise<
-            | {
-                category?: ModelCategory;
-                endpoint: string;
-                provider: ModelProvider;
-              }
-            | undefined
-          >
-        >()
-        .mockResolvedValue(undefined),
-    };
-    const modelsService = {
-      findOne: vi.fn().mockResolvedValue({ cost: 10 }),
-    };
-    const creditsUtilsService = {
-      checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(true),
-      deductCreditsFromOrganization: vi.fn().mockResolvedValue(undefined),
-      getOrganizationCreditsBalance: vi.fn().mockResolvedValue(1000),
-    };
-    const promptsService = {
-      create: vi.fn().mockResolvedValue({ id: 'prompt-doc' }),
-      findOne: vi.fn(),
-    };
-    const enhancementService = {
-      enhance: vi
-        .fn()
-        .mockImplementation(
-          async (input: {
-            prompt: string;
-            brandId: string;
-            harness?: boolean;
-          }) => ({
-            originalPrompt: input.prompt,
-            enhancedPrompt: input.prompt,
-            brandId: input.brandId,
-            status: input.harness === false ? 'skipped' : 'applied',
-            source: input.harness === undefined ? 'default' : 'request',
-            appliedPacks: [],
-          }),
-        ),
-    };
-    const promptBuilderService = {
-      buildPrompt: vi.fn().mockResolvedValue({
-        input: { prompt: 'built-prompt' },
-        templateUsed: 'template',
-        templateVersion: '1.0.0',
-      }),
-    };
-    const klingAIService = {
-      queueGenerateTextToVideo: vi.fn().mockResolvedValue('kling-gen'),
-    };
-    const replicateService = {
-      generateTextToVideo: vi.fn().mockResolvedValue('replicate-gen'),
-    };
-    const falService = {
-      submitQueuedMedia: vi
-        .fn()
-        .mockResolvedValue('fal-request:fal-ai/video:request-1'),
-    };
-    const higgsFieldService = {
-      generateImageToVideo: vi.fn(),
-      generateMotionTransfer: vi.fn(),
-      waitForCompletion: vi.fn(),
-    };
-    const heyGenService = {
-      submitModelVideo: vi.fn(),
-    };
-    const providerDispatchService = new VideoGenerationProviderDispatchService(
-      new KlingAiVideoGenerationProviderAdapter(klingAIService as never),
-      new FalVideoGenerationProviderAdapter(falService as never),
-      new ReplicateVideoGenerationProviderAdapter(replicateService as never),
-      new HiggsFieldVideoGenerationProviderAdapter(higgsFieldService as never),
-      new HeyGenVideoGenerationProviderAdapter(heyGenService as never),
-      new BeatApiVideoGenerationProviderAdapter({
-        submitVideo: vi.fn(),
-      } as never),
-      new FliqVideoGenerationProviderAdapter({
-        submitVideo: vi.fn(),
-      } as never),
-      new VoyagerVideoGenerationProviderAdapter({
-        submitJob: vi.fn(),
-      } as never),
-    );
-    const metadataService = { patch: vi.fn().mockResolvedValue(undefined) };
-    const videosService = {
-      findOne: vi.fn(),
-      patch: vi.fn().mockResolvedValue(undefined),
-    };
-    const activitiesService = {
-      record: vi.fn().mockResolvedValue({ id: { toString: () => 'act' } }),
-    };
-    const websocketService = {
-      publishBackgroundTaskUpdate: vi.fn().mockResolvedValue(undefined),
-    };
-    const cacheService = {
-      invalidateByTags: vi.fn().mockResolvedValue(0),
-    };
-    const failedGenerationService = {
-      handleFailedVideoGeneration: vi.fn().mockResolvedValue(undefined),
-    };
-    const replicatePollQueueService = {
-      schedule: vi.fn().mockResolvedValue('poll-job-1'),
-    };
-    const routerService = {
-      getDefaultModel: vi.fn().mockResolvedValue(NON_BATCH_MODEL),
-      selectModel: vi.fn(),
-    };
-    const bookmarksService = { addGeneratedIngredient: vi.fn() };
-    const pollingService = {
-      waitForMultipleIngredientsCompletion: vi.fn(),
-    };
-    // Registered-compiler models (MiniMax H3 / PrunaAI P-Video) resolve
-    // reference/end-frame ids through this pair before dispatch. Default to a
-    // resolvable image ingredient so existing reference-free tests are
-    // unaffected; individual brief-compilation tests override these to
-    // simulate an unresolvable reference. Tenant-isolation tests override
-    // via mockTenantIngredients.
-    const assetsService = {
-      findOne: vi.fn().mockResolvedValue(null),
-    };
-    const ingredientsService = {
-      prisma: {
-        preset: {
-          findFirst: vi
-            .fn()
-            .mockResolvedValue({ config: { adPreset: AD_PRESETS[0] } }),
-        },
-      },
-      findOne: vi
-        .fn()
-        .mockImplementation(
-          ({ category, id }: { category: string; id: string }) =>
-            Promise.resolve(
-              category === IngredientCategory.IMAGE ? { id } : null,
-            ),
-        ),
-    };
-    const configService = {
-      cdnUrl: REFERENCE_CDN,
-      ingredientsEndpoint: REFERENCE_INGREDIENTS_ENDPOINT,
-    };
-    const filesClientService = {
-      copyInS3: vi.fn().mockResolvedValue(undefined),
-      getPresignedDownloadUrlForObjectKey: vi
-        .fn()
-        .mockResolvedValue('https://media.example/synthetic-voice.mp3'),
-      getPresignedDownloadUrl: vi
-        .fn()
-        .mockImplementation((id: string) =>
-          Promise.resolve(`https://s3.example.com/videos/${id}?signed=true`),
-        ),
-    };
-    const loggerService = createMockLogger();
-    const personas = personasServiceStub();
-    const preparationService = new VideoGenerationPreparationService(
-      new VideoReferenceUrlService(
-        assetsService as never,
-        configService as never,
-        ingredientsService as never,
-        loggerService as never,
-      ),
-      brandsService as never,
-      configService as never,
-      filesClientService as never,
-      ingredientsService as never,
-      loggerService,
-      modelRegistrationService as never,
-      testMediaTaskModel(),
-      personas,
-      promptBuilderService as never,
-      promptsService as never,
-      routerService as never,
-      sharedService as never,
-      enhancementService as never,
-    );
-    const creditsService = new VideoGenerationCreditsService(
-      creditsUtilsService as never,
-      modelsService as never,
-      {
-        isByokActiveForProvider: vi.fn().mockResolvedValue(false),
-        resolveApiKey: vi.fn().mockResolvedValue(undefined),
-      } as never,
-      testModelCreditQuote(modelsService as never, 'replicate'),
-    );
-    const executionService = new VideoGenerationExecutionService(
-      activitiesService as never,
-      failedGenerationService as never,
-      {
-        bindOutput: vi.fn().mockResolvedValue(undefined),
-        hasPool: vi.fn().mockReturnValue(false),
-        releaseOutput: vi.fn().mockResolvedValue('no-hold'),
-        releasePool: vi.fn().mockResolvedValue(undefined),
-      } as never,
-      loggerService,
-      metadataService as never,
-      providerDispatchService,
-      new VideoGenerationPollSchedulerService(
-        replicatePollQueueService as never,
-        { schedule: vi.fn() } as never,
-        { schedule: vi.fn() } as never,
-        { schedule: vi.fn() } as never,
-        loggerService,
-      ),
-      sharedService as never,
-      videosService as never,
-      websocketService as never,
-      {
-        processMediaForIngredient: vi.fn().mockResolvedValue(undefined),
-      } as never,
-      {
-        open: vi.fn().mockResolvedValue(undefined),
-        recordAccepted: vi.fn().mockResolvedValue(undefined),
-      } as never,
-      videoDispatchClaimsFixture() as never,
-    );
-    const completionService = new VideoGenerationCompletionService(
-      bookmarksService as never,
-      cacheService as never,
-      pollingService as never,
-      loggerService,
-      videosService as never,
-      {
-        bindCancelOnAbort: vi.fn(),
-      } as never,
-    );
-    const crun = {
-      generate: vi.fn().mockResolvedValue({ data: { id: 'crun-video' } }),
-    };
-    const dispatchClaims = videoDispatchClaimsFixture();
-    dispatchClaims.findReplay.mockImplementation(async () => {
-      const existing = await videosService.findOne();
-      return existing ? { ingredientIds: [existing.id] } : null;
-    });
-    const service = new VideoGenerationService(
-      completionService,
-      creditsService,
-      executionService,
-      preparationService,
-      videosService as never,
-      crun as never,
-      dispatchClaims as never,
-    );
-
-    return {
-      dispatchClaims,
-      personas,
-      crun,
-      assetsService,
-      brandsService,
-      cacheService,
-      creditsUtilsService,
-      failedGenerationService,
-      falService,
-      filesClientService,
-      ingredientsService,
-      klingAIService,
-      metadataService,
-      modelRegistrationService,
-      promptBuilderService,
-      promptsService,
-      replicateService,
-      replicatePollQueueService,
-      routerService,
-      service,
-      creditsService,
-      sharedService,
-      enhancementService,
-      videosService,
-    };
+function createWorld() {
+  const videos: Video[] = [];
+  const jobs: Job[] = [];
+  const prompts: Row[] = [];
+  const promptParams: Array<Record<string, unknown>> = [];
+  const enhancements: Array<Record<string, unknown>> = [];
+  const quotes: Array<{ asked: Partial<CreateVideoDto>; evidence: unknown }> =
+    [];
+  const polls: Array<Record<string, unknown>> = [];
+  const invalidatedTags: string[][] = [];
+  const crunJobs: unknown[][] = [];
+  const charges: unknown[] = [];
+  const library: Row[] = [];
+  const claims = new Map<string, string[]>();
+  const registry = new Map<string, Registration>();
+  /** What the provider answers next; after that, a new job id. */
+  const answers: Array<string | null | Error> = [];
+  const world = {
+    /** What a stage throws when the test breaks it. */
+    broken: {} as Partial<
+      Record<'brand' | 'completion' | 'storage', HttpException>
+    >,
+    buildPrompt: (
+      _params: Record<string, unknown>,
+    ): Record<string, unknown> => ({ prompt: 'built-prompt' }),
+    character: noCharacterAdmission(),
+    enhance: (prompt: string) => prompt,
+    isClaimLost: false,
+    kindsOff: [] as GenerationKind[],
+    lostCharacters: new Set<string>(),
+    privateModels: new Map<string, string>(),
+    select: (_asked: {
+      hasImageInput?: boolean;
+      resolution?: string;
+    }): Record<string, unknown> => ({ selectedModel: KLING }),
   };
 
-  it('routes only explicit Crun video through quoted generation before incumbent preparation', async () => {
-    const f = createService();
-    const dto = {
-      model: 'crun/kling/v2-5-turbo-pro',
-      text: 'bird',
-    } as CreateVideoDto;
-    const user = buildUser();
-    const request = buildRequest();
-    await f.service.generateVideo(user, dto, request);
-    expect(f.crun.generate).toHaveBeenCalledWith(user, dto, request);
-    expect(f.sharedService.createMediaDocuments).not.toHaveBeenCalled();
-    expect(f.promptBuilderService.buildPrompt).not.toHaveBeenCalled();
-    await expect(
-      f.service.generateVideo(user, dto, request, async () => undefined),
-    ).rejects.toMatchObject({ response: { code: 'CRUN_INVALID_INPUT' } });
-    expect(f.crun.generate).toHaveBeenCalledTimes(1);
-    await expect(
-      f.service.generateVideo(
+  const fits = (value: unknown, wanted: unknown) =>
+    wanted === undefined ||
+    ((wanted as { in?: unknown[] } | null)?.in?.includes(value) ??
+      value === wanted);
+  const matches = (row: Row, query: Record<string, unknown>) =>
+    (['category', 'id', 'organizationId', 'status'] as const).every((field) =>
+      fits(row[field], query[field]),
+    ) && fits(Boolean(row.isDeleted), query.isDeleted);
+  const findIn = (rows: Row[]) => async (query: Record<string, unknown>) =>
+    rows.find((row) => matches(row, query)) ?? null;
+
+  const submit = async (
+    provider: Job['provider'],
+    model: string,
+    input: Job['input'],
+  ) => {
+    jobs.push({ input, model, provider, stored: structuredClone(videos) });
+    const answer = answers.length ? answers.shift() : `job-${jobs.length}`;
+    if (answer instanceof Error) throw answer;
+    return answer;
+  };
+  const unused = {} as never;
+  const logger = createMockLogger();
+
+  const sharedService = {
+    createMediaDocuments: async (user: User, data: Record<string, unknown>) => {
+      if (world.broken.storage) throw world.broken.storage;
+      const id = `video-${videos.length + 1}`;
+      const metadata = { id: `metadata-${videos.length + 1}` };
+      const video = {
+        ...data,
+        id,
+        metadata,
+        organizationId: user.organizationId,
+        status: IngredientStatus.PROCESSING,
+      } as unknown as Video;
+      videos.push(video);
+      return { ingredientData: { id }, metadataData: metadata };
+    },
+  };
+  const metadataService = {
+    patch: async (id: string, change: object) => {
+      const video = videos.find(({ metadata }) => metadata.id === id);
+      for (const [key, value] of Object.entries(change))
+        if (video && value !== undefined)
+          Object.assign(video.metadata, { [key]: value });
+    },
+  };
+  const videosService = {
+    findOne: findIn(videos),
+    patch: async (id: string, change: object) => {
+      Object.assign(videos.find((video) => video.id === id) ?? {}, change);
+    },
+  };
+  const ingredientsService = {
+    findOne: findIn(library),
+    prisma: {
+      preset: {
+        findFirst: async () => ({ config: { adPreset: AD_PRESETS[0] } }),
+      },
+    },
+  };
+  const configService = {
+    cdnUrl: CDN,
+    ingredientsEndpoint: `${CDN}/ingredients`,
+  };
+  const modelsService = { findOne: async () => ({ cost: 10 }) };
+
+  const preparationService = new VideoGenerationPreparationService(
+    new VideoReferenceUrlService(
+      { findOne: async () => null } as never,
+      configService as never,
+      ingredientsService as never,
+      logger as never,
+    ),
+    {
+      findOne: async () => {
+        if (world.broken.brand) throw world.broken.brand;
+        return {
+          defaultVideoModel: KLING,
+          description: 'desc',
+          id: BRAND,
+          label: 'Brand',
+          organizationId: ORG,
+          primaryColor: '#fff',
+          secondaryColor: '#000',
+          text: 'text',
+        };
+      },
+    } as never,
+    configService as never,
+    {
+      copyInS3: async () => undefined,
+      getPresignedDownloadUrl: async (id: string, folder: string) =>
+        `https://s3.example.com/${folder}/${id}?signed=true`,
+      getPresignedDownloadUrlForObjectKey: async (key: string) => audioUrl(key),
+    } as never,
+    ingredientsService as never,
+    logger,
+    {
+      validateModelForOrg: async (model: string, organizationId: string) => {
+        const modelOwner = world.privateModels.get(model);
+        if (modelOwner && modelOwner !== organizationId)
+          throw new ForbiddenException('Model belongs to someone else');
+        return registry.get(model);
+      },
+    } as never,
+    testMediaTaskModel(),
+    {
+      resolveCharacterHandles: async () => ({
+        characters: [],
+        resolvedIngredientIds: [],
+        unresolvedHandles: [],
+      }),
+      resolveCharacterReferences: async (asked: {
+        brandId: string;
+        ingredientIds: string[];
+      }) => {
+        if (
+          asked.brandId === BRAND &&
+          asked.ingredientIds.some((id) => world.lostCharacters.has(id))
+        )
+          throw new NotFoundException('Reference image');
+        return world.character;
+      },
+    } as never,
+    {
+      buildPrompt: async (_model: string, params: Record<string, unknown>) => {
+        promptParams.push(params);
+        return {
+          input: world.buildPrompt(params),
+          templateUsed: 'template',
+          templateVersion: '1.0.0',
+        };
+      },
+    } as never,
+    {
+      create: async (data: Record<string, unknown>) => {
+        const prompt = { ...data, id: `prompt-${prompts.length + 1}` };
+        prompts.push(prompt);
+        return prompt;
+      },
+      findOne: findIn(prompts),
+    } as never,
+    {
+      getDefaultModel: async () => KLING,
+      selectModel: async (asked: object) => world.select(asked),
+    } as never,
+    sharedService as never,
+    {
+      enhance: async (input: {
+        brandId: string;
+        harness?: boolean;
+        prompt: string;
+      }) => {
+        enhancements.push(input);
+        const isOff = input.harness === false;
+        return {
+          appliedPacks: [],
+          brandId: input.brandId,
+          enhancedPrompt: isOff ? input.prompt : world.enhance(input.prompt),
+          originalPrompt: input.prompt,
+          source: input.harness === undefined ? 'default' : 'request',
+          status: isOff ? 'skipped' : 'applied',
+        };
+      },
+    } as never,
+  );
+
+  class RecordedCredits extends VideoGenerationCreditsService {
+    override async ensureDeferredCredits(
+      ...args: Parameters<
+        VideoGenerationCreditsService['ensureDeferredCredits']
+      >
+    ) {
+      quotes.push({ asked: args[0], evidence: args[5] });
+      return super.ensureDeferredCredits(...args);
+    }
+  }
+  const creditsService = new RecordedCredits(
+    {
+      checkOrganizationCreditsAvailable: async () => true,
+      deductCreditsFromOrganization: async (...charge: unknown[]) => {
+        charges.push(charge);
+      },
+      getOrganizationCreditsBalance: async () => 1_000,
+    } as never,
+    modelsService as never,
+    {
+      isByokActiveForProvider: async () => false,
+      resolveApiKey: async () => undefined,
+    } as never,
+    testModelCreditQuote(modelsService as never, 'replicate'),
+  );
+
+  const dispatchClaims = {
+    bindOutputs: async () => undefined,
+    claim: async (context: VideoGenerationContext) => {
+      const { sourceActionId } = context.createVideoDto;
+      if (world.isClaimLost) return false;
+      if (sourceActionId)
+        claims.set(sourceActionId, context.pendingIngredientIds);
+      return true;
+    },
+    findReplay: async (_organizationId: string, sourceActionId: string) => {
+      const ingredientIds = claims.get(sourceActionId);
+      return ingredientIds ? { ingredientIds } : null;
+    },
+    markSubmissionStarted: async () => undefined,
+    releaseFailed: async () => undefined,
+  };
+  const executionService = new VideoGenerationExecutionService(
+    { record: async () => ({ id: 'activity' }) } as never,
+    {
+      handleFailedVideoGeneration: async (_videos: unknown, id: string) => {
+        await videosService.patch(id, { status: IngredientStatus.FAILED });
+      },
+    } as never,
+    {
+      bindOutput: async () => undefined,
+      hasPool: () => false,
+      releaseOutput: async () => 'no-hold',
+      releasePool: async () => undefined,
+    } as never,
+    logger,
+    metadataService as never,
+    new VideoGenerationProviderDispatchService(
+      new KlingAiVideoGenerationProviderAdapter({
+        queueGenerateTextToVideo: (prompt: string) =>
+          submit('klingai', KLING, { prompt }),
+      } as never),
+      new FalVideoGenerationProviderAdapter({
+        submitQueuedMedia: (endpoint: string, input: Job['input']) =>
+          submit('fal', endpoint, input),
+      } as never),
+      new ReplicateVideoGenerationProviderAdapter({
+        generateTextToVideo: (model: string, input: Job['input']) =>
+          submit('replicate', model, input),
+      } as never),
+      new HiggsFieldVideoGenerationProviderAdapter(unused),
+      new HeyGenVideoGenerationProviderAdapter(unused),
+      new BeatApiVideoGenerationProviderAdapter(unused),
+      new FliqVideoGenerationProviderAdapter(unused),
+      new VoyagerVideoGenerationProviderAdapter(unused),
+    ),
+    new VideoGenerationPollSchedulerService(
+      {
+        schedule: async (poll: Record<string, unknown>) => {
+          polls.push(poll);
+          return 'poll-job';
+        },
+      } as never,
+      { schedule: async () => undefined } as never,
+      { schedule: async () => undefined } as never,
+      { schedule: async () => undefined } as never,
+      logger,
+    ),
+    sharedService as never,
+    videosService as never,
+    { publishBackgroundTaskUpdate: async () => undefined } as never,
+    { processMediaForIngredient: async () => undefined } as never,
+    {
+      open: async () => undefined,
+      recordAccepted: async () => undefined,
+    } as never,
+    dispatchClaims as never,
+  );
+  const completionService = new VideoGenerationCompletionService(
+    { addGeneratedIngredient: async () => undefined } as never,
+    {
+      invalidateByTags: async (tags: string[]) => {
+        if (world.broken.completion) throw world.broken.completion;
+        invalidatedTags.push(tags);
+        return 0;
+      },
+    } as never,
+    unused,
+    logger,
+    videosService as never,
+    unused,
+  );
+  const service = new VideoGenerationService(
+    {
+      assertGenerationKindAllowed: (organizationId, ...kinds) =>
+        generationKindsWithOff(...world.kindsOff).assertGenerationKindAllowed(
+          organizationId,
+          ...kinds,
+        ),
+    } as GenerationKindAccessService,
+    completionService,
+    creditsService,
+    executionService,
+    preparationService,
+    videosService as never,
+    {
+      generate: async (...job: unknown[]) => {
+        crunJobs.push(job);
+        return { data: { id: 'crun-video' } };
+      },
+    } as never,
+    dispatchClaims as never,
+  );
+
+  return Object.assign(world, {
+    answers,
+    charges,
+    claims,
+    crunJobs,
+    enhancements,
+    /** Asks for a video as a person of the test organization would. */
+    generate: (
+      dto: Partial<CreateVideoDto> = {},
+      {
+        onLinked,
+        request = requestWith(),
+        user = userOf(),
+      }: {
+        onLinked?: (id: string) => Promise<void>;
+        request?: ExpressRequest;
+        user?: User;
+      } = {},
+    ) =>
+      service.generateVideo(
         user,
         {
+          height: 1080,
+          model: KLING,
+          text: 'a sunset over the ocean',
+          width: 1920,
           ...dto,
-          adPreset: {
-            presetId: adPresetId(AD_PRESETS[0].key),
-            params: {
-              aspectRatio: '9:16',
-              lensMm: 24,
-              qualityLook: 'Phone selfie',
-              dialogue: 'Synthetic',
-              referenceRoles: [],
-            },
-          },
-        },
+        } as CreateVideoDto,
         request,
+        onLinked,
       ),
+    invalidatedTags,
+    jobs,
+    /** Stores library media the request may refer to. */
+    own: (id: string, row: Record<string, unknown> = {}) => {
+      library.push({
+        category: IngredientCategory.IMAGE,
+        id,
+        organizationId: ORG,
+        status: IngredientStatus.GENERATED,
+        ...row,
+      });
+    },
+    polls,
+    promptParams,
+    prompts,
+    quotes,
+    registry,
+    videos,
+  });
+}
+type World = ReturnType<typeof createWorld>;
+
+/** Nothing was saved, quoted or sent for the request. */
+const expectNothingStarted = (world: World) =>
+  expect({
+    jobs: world.jobs,
+    prompts: world.prompts,
+    quotes: world.quotes,
+    videos: world.videos,
+  }).toEqual({ jobs: [], prompts: [], quotes: [], videos: [] });
+
+const statusesOf = ({ videos }: World) => videos.map(({ status }) => status);
+
+const VIDEO = { category: IngredientCategory.VIDEO };
+const AUDIO = { category: IngredientCategory.VOICE };
+
+describe('VideoGenerationService', () => {
+  it('sends an explicit Crun model to Crun and refuses what Crun cannot take', async () => {
+    const world = createWorld();
+    const crun = { model: 'crun/kling/v2-5-turbo-pro', text: 'bird' };
+
+    await expect(world.generate(crun)).resolves.toEqual({
+      data: { id: 'crun-video' },
+    });
+    await expect(
+      world.generate(crun, { onLinked: async () => undefined }),
+    ).rejects.toMatchObject({ response: { code: 'CRUN_INVALID_INPUT' } });
+    await expect(
+      world.generate({ ...crun, adPreset: adPreset('Synthetic', []) } as never),
     ).rejects.toMatchObject({ response: { code: 'UNSUPPORTED_MODEL' } });
-    expect(f.crun.generate).toHaveBeenCalledTimes(1);
+
+    expect(world.crunJobs).toMatchObject([[userOf(), crun, requestWith()]]);
+    expectNothingStarted(world);
   });
 
-  function mockTenantIngredients(
-    ingredientsService: { findOne: ReturnType<typeof vi.fn> },
-    rows: Array<{ id: string; isDeleted?: boolean; organizationId: string }>,
-  ) {
-    ingredientsService.findOne.mockImplementation(
-      (query: {
-        id?: string;
-        isDeleted?: boolean;
-        organizationId?: string;
-      }) => {
-        const row = rows.find((candidate) => candidate.id === query.id);
-        if (!row) {
-          return Promise.resolve(null);
-        }
-        if (
-          query.organizationId !== undefined &&
-          row.organizationId !== query.organizationId
-        ) {
-          return Promise.resolve(null);
-        }
-        if (query.isDeleted === false && row.isDeleted === true) {
-          return Promise.resolve(null);
-        }
-        return Promise.resolve({ id: row.id });
+  describe('Kling 4.5 on the logical model', () => {
+    const withKling = () => {
+      const world = createWorld();
+      world.registry.set(FAL_KLING, {
+        category: ModelCategory.VIDEO,
+        endpoint: FAL_KLING.slice(4),
+        provider: ModelProvider.FAL,
+      });
+      world.own('start');
+      world.own('end');
+      return world;
+    };
+
+    it.each([true, false])(
+      'keeps sound and both frames with harness %s',
+      async (harness) => {
+        const world = withKling();
+
+        await world.generate({
+          duration: 10,
+          endFrame: 'end',
+          harness,
+          model: FAL_KLING,
+          references: ['start'],
+          resolution: '1080p',
+          sounds: ['waves'],
+          speech: 'Come aboard.',
+        });
+
+        expect(world.jobs).toMatchObject([
+          {
+            input: {
+              duration: 10,
+              end_image_url: imageUrl('end'),
+              resolution: '1080p',
+              start_image_url: imageUrl('start'),
+            },
+            model: 'kling/v4.5-preview/image-to-video',
+            provider: 'fal',
+          },
+        ]);
+        expect(world.jobs[0]?.input.prompt).toContain('waves');
+        expect(world.jobs[0]?.input.prompt).toContain('Come aboard.');
       },
     );
-  }
 
-  const baseDto = (overrides: Partial<CreateVideoDto> = {}): CreateVideoDto =>
-    ({
-      height: 1080,
-      model: NON_BATCH_MODEL,
-      text: 'a sunset over the ocean',
-      width: 1920,
-      ...overrides,
-    }) as CreateVideoDto;
+    it('refuses a silent video before anything starts', async () => {
+      const world = withKling();
 
-  beforeEach(() => {
-    vi.clearAllMocks();
+      await expect(
+        world.generate({ isAudioEnabled: false, model: FAL_KLING }),
+      ).rejects.toThrow('always generates sound');
+      expectNothingStarted(world);
+    });
   });
 
-  it('compiles an ad preset before admission and sends exact dialogue with attached audio', async () => {
-    const {
-      service,
-      ingredientsService,
-      replicateService,
-      enhancementService,
-    } = createService();
-    ingredientsService.findOne.mockImplementation(({ id }) =>
-      Promise.resolve({
-        id,
-        s3Key: `stored/${id}`,
-        metadata: { duration: 6.2 },
-      }),
-    );
-    const dialogue = 'SYNTHETIC dialogue.\nKeep "every" word!';
-    await service.generateVideo(
-      buildUser(),
-      baseDto({
-        text: undefined,
-        model: COMPILED_MODEL_MINIMAX,
-        references: ['person', 'location'],
-        videoReferences: ['driver'],
-        audioReferences: ['voice'],
-        adPreset: {
-          presetId: adPresetId(AD_PRESETS[0].key),
-          params: {
-            aspectRatio: '9:16',
-            lensMm: 24,
-            qualityLook: 'Phone selfie',
-            dialogue,
-            referenceRoles: [
-              { token: '@Image1', role: 'person' },
-              { token: '@Image2', role: 'location' },
-              { token: '@Video1', role: 'facial_driver' },
-              { token: '@Audio1', role: 'voiceover' },
-            ],
-          },
+  describe('a registered model with native sound and no audio switch', () => {
+    const model = 'kwaivgi/kling-v4.5-preview';
+    function approvedVideo() {
+      const world = createWorld();
+      world.registry.set(model, {
+        category: ModelCategory.VIDEO,
+        endpoint: model,
+        hasAudioToggle: false,
+        hasSpeech: true,
+        provider: ModelProvider.REPLICATE,
+        providerInputSchema: inputSchema,
+      });
+      world.buildPrompt = (params) => ({
+        ...buildGenericVideoPrompt(params as never, params.prompt as string),
+      });
+      world.own('start');
+      world.own('end');
+      return world;
+    }
+
+    it.each([
+      { isAudioEnabled: false },
+      { duration: 46 },
+      { resolution: '720p' },
+      { aspectRatio: '4:3' },
+      { endFrame: 'end' },
+      { references: ['missing'] },
+      { endFrame: 'missing', references: ['start'] },
+    ])('refuses %j before credits are held', async (settings) => {
+      const world = approvedVideo();
+
+      await expect(
+        world.generate({ model, ...settings }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect([world.quotes, world.jobs]).toEqual([[], []]);
+    });
+
+    it('sends the frames and the sound direction with the harness off', async () => {
+      const world = approvedVideo();
+
+      await world.generate({
+        aspectRatio: '21:9',
+        duration: 10,
+        endFrame: 'end',
+        harness: false,
+        model,
+        references: ['start'],
+        resolution: '1080p',
+        sounds: ['waves'],
+        speech: 'Come aboard.',
+      });
+
+      expect(world.jobs.map(({ input }) => input)).toEqual([
+        {
+          aspect_ratio: '21:9',
+          duration: 10,
+          end_image: imageUrl('end'),
+          prompt:
+            'a sunset over the ocean\nSound: waves\nDialogue: Come aboard.',
+          resolution: '1080p',
+          start_image: imageUrl('start'),
         },
-      }),
-      buildRequest(),
-    );
-    const dispatch = replicateService.generateTextToVideo.mock.calls[0][1];
-    expect(dispatch.duration).toBe(7);
-    expect(dispatch.prompt.split(dialogue)).toHaveLength(2);
-    expect(dispatch.prompt).toContain('no unchanged-audio guarantee');
-    expect(dispatch.reference_audio_urls).toEqual([
-      'https://media.example/synthetic-voice.mp3',
-    ]);
-    expect(dispatch.reference_video_urls).toEqual([
-      'https://s3.example.com/videos/driver?signed=true',
-    ]);
-    expect(dispatch.reference_image_urls).toEqual([
-      `${REFERENCE_INGREDIENTS_ENDPOINT}/images/person`,
-      `${REFERENCE_INGREDIENTS_ENDPOINT}/images/location`,
-    ]);
-    expect(dispatch).not.toHaveProperty('first_frame_image');
-    expect(dispatch).not.toHaveProperty('last_frame_image');
-    expect(dispatch).not.toHaveProperty('generate_audio');
-    expect(enhancementService.enhance).toHaveBeenCalledWith(
-      expect.objectContaining({ harness: false, brandMode: 'raw' }),
-    );
+      ]);
+    });
+  });
+
+  describe('ad presets', () => {
+    it('sends the exact dialogue with the attached audio', async () => {
+      const world = createWorld();
+      world.own('person');
+      world.own('location');
+      world.own('driver', { ...VIDEO, metadata: { duration: 6.2 } });
+      world.own('voice', {
+        ...AUDIO,
+        metadata: { duration: 6.2 },
+        s3Key: 'stored/voice',
+      });
+      const dialogue = 'SYNTHETIC dialogue.\nKeep "every" word!';
+
+      await world.generate({
+        adPreset: adPreset(dialogue, [
+          ['@Image1', 'person'],
+          ['@Image2', 'location'],
+          ['@Video1', 'facial_driver'],
+          ['@Audio1', 'voiceover'],
+        ]),
+        audioReferences: ['voice'],
+        model: MINIMAX,
+        references: ['person', 'location'],
+        text: undefined,
+        videoReferences: ['driver'],
+      } as never);
+
+      expect(world.jobs).toHaveLength(1);
+      const input = world.jobs[0]?.input as Record<string, unknown> & {
+        prompt: string;
+      };
+      expect(input).toMatchObject({
+        duration: 7,
+        reference_audio_urls: [audioUrl('stored/voice')],
+        reference_image_urls: [imageUrl('person'), imageUrl('location')],
+        reference_video_urls: [videoUrl('driver')],
+      });
+      expect(input.prompt.split(dialogue)).toHaveLength(2);
+      expect(input.prompt).toContain('no unchanged-audio guarantee');
+      expect(input).not.toHaveProperty('first_frame_image');
+      expect(input).not.toHaveProperty('last_frame_image');
+      expect(input).not.toHaveProperty('generate_audio');
+      expect(world.enhancements).toMatchObject([
+        { brandMode: 'raw', harness: false },
+      ]);
+    });
+
+    it('refuses missing dialogue before anything starts', async () => {
+      const world = createWorld();
+      world.own('person');
+      world.own('voice', { ...AUDIO, metadata: { duration: 5 } });
+
+      await expect(
+        world.generate({
+          adPreset: adPreset('', [
+            ['@Image1', 'person'],
+            ['@Audio1', 'voiceover'],
+          ]),
+          audioReferences: ['voice'],
+          model: MINIMAX,
+          references: ['person'],
+        } as never),
+      ).rejects.toMatchObject({ response: { code: 'MISSING_DIALOGUE' } });
+      expectNothingStarted(world);
+    });
   });
 
   describe('source-video edit', () => {
     const KLING_FLASH = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH;
-    const sourceRow = {
-      brandId: RESOLVED_BRAND,
-      category: IngredientCategory.VIDEO,
-      id: 'source',
-      isDeleted: false,
-      metadata: {
-        duration: 5,
-        extension: MetadataExtension.MP4,
-        height: 1280,
-        size: 1_000_000,
-        width: 720,
-      },
-      organizationId: ORG,
-      s3Key: 'video/source',
-      status: IngredientStatus.GENERATED,
-    };
 
-    it('refuses an edit on a model without the Kling edit contract before any output exists', async () => {
-      const { service, replicateService, sharedService } = createService();
+    it('refuses a model that cannot edit a video before anything starts', async () => {
+      const world = createWorld();
+
       await expect(
-        service.generateVideo(
-          buildUser(),
-          baseDto({ model: COMPILED_MODEL_MINIMAX, sourceVideoId: 'source' }),
-          buildRequest(),
-        ),
+        world.generate({ model: MINIMAX, sourceVideoId: 'source' }),
       ).rejects.toThrow('Source-video editing requires a supported edit model');
-      expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-      expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
+      expectNothingStarted(world);
     });
 
-    it('takes length and size from the owned clip and bills its seconds next to the output', async () => {
-      const {
-        creditsService,
-        ingredientsService,
-        modelRegistrationService,
-        replicateService,
-        service,
-      } = createService();
-      modelRegistrationService.validateModelForOrg.mockResolvedValue({
+    it('takes length and size from the clip and quotes its seconds next to the output', async () => {
+      const world = createWorld();
+      world.registry.set(KLING_FLASH, {
         endpoint: KLING_FLASH,
         provider: ModelProvider.REPLICATE,
       });
-      ingredientsService.findOne.mockResolvedValue(sourceRow);
-      const ensureDeferredCredits = vi.spyOn(
-        creditsService,
-        'ensureDeferredCredits',
-      );
-
-      await service.generateVideo(
-        buildUser(),
-        baseDto({
-          duration: 12,
-          model: KLING_FLASH,
-          sourceVideoId: 'source',
-        }),
-        buildRequest(),
-      );
-
-      expect(ensureDeferredCredits.mock.calls[0]?.[0]).toMatchObject({
-        duration: 5,
-        height: 1280,
-        referenceUse: 'identity',
-        width: 720,
-      });
-      expect(ensureDeferredCredits.mock.calls[0]?.[5]).toEqual({
-        inputDuration: 5,
-      });
-      expect(replicateService.generateTextToVideo).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  it('blocks invalid ad dialogue before output creation or provider submission', async () => {
-    const { service, ingredientsService, replicateService, sharedService } =
-      createService();
-    ingredientsService.findOne.mockResolvedValue({ metadata: { duration: 5 } });
-    await expect(
-      service.generateVideo(
-        buildUser(),
-        baseDto({
-          model: COMPILED_MODEL_MINIMAX,
-          references: ['person'],
-          audioReferences: ['voice'],
-          adPreset: {
-            presetId: adPresetId(AD_PRESETS[0].key),
-            params: {
-              aspectRatio: '9:16',
-              lensMm: 24,
-              qualityLook: 'Phone selfie',
-              dialogue: '',
-              referenceRoles: [
-                { token: '@Image1', role: 'person' },
-                { token: '@Audio1', role: 'voiceover' },
-              ],
-            },
-          },
-        }),
-        buildRequest(),
-      ),
-    ).rejects.toMatchObject({ response: { code: 'MISSING_DIALOGUE' } });
-    expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-    expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
-  });
-
-  it('stores why Auto chose the model, and nothing when the request named it', async () => {
-    const { routerService, service, sharedService } = createService();
-    const autoModel = { prioritize: 'balanced', reasons: ['past_results'] };
-    routerService.selectModel.mockResolvedValue({
-      autoModel,
-      reason: 'better recent results',
-      selectedModel: NON_BATCH_MODEL,
-    });
-
-    await service.generateVideo(
-      buildUser(),
-      baseDto({ autoSelectModel: true, model: undefined }),
-      buildRequest(),
-    );
-    await service.generateVideo(
-      buildUser(),
-      baseDto({ model: NON_BATCH_MODEL }),
-      buildRequest(),
-    );
-
-    const receipts = sharedService.createMediaDocuments.mock.calls.map(
-      ([, input]) => input.generationHarness,
-    );
-    expect(receipts.map((receipt) => receipt.autoModel)).toEqual([
-      autoModel,
-      undefined,
-    ]);
-  });
-
-  it('holds and generates at the resolution Auto chose', async () => {
-    const {
-      creditsService,
-      modelRegistrationService,
-      replicateService,
-      routerService,
-      service,
-    } = createService();
-    const model = MODEL_KEYS.REPLICATE_ALIBABA_WAN_3;
-    modelRegistrationService.validateModelForOrg.mockResolvedValue({
-      endpoint: model,
-      provider: ModelProvider.REPLICATE,
-    });
-    routerService.selectModel.mockResolvedValue({
-      reason: 'best match',
-      resolution: '720p',
-      selectedModel: model,
-    });
-    const ensureDeferredCredits = vi.spyOn(
-      creditsService,
-      'ensureDeferredCredits',
-    );
-
-    await service.generateVideo(
-      buildUser(),
-      baseDto({ autoSelectModel: true, duration: 30, model: undefined }),
-      buildRequest(),
-    );
-
-    expect(ensureDeferredCredits.mock.calls[0]?.[0]).toMatchObject({
-      duration: 30,
-      resolution: '720p',
-    });
-    expect(
-      JSON.stringify(replicateService.generateTextToVideo.mock.calls[0]),
-    ).toContain('"resolution":"720p"');
-  });
-
-  it.each([
-    ['a first picture', { references: ['frame'] }],
-    ['a named resolution', { resolution: '768p' }],
-  ])('lets Auto pick a model that fits %s', async (_label, asked) => {
-    const { ingredientsService, routerService, service, sharedService } =
-      createService();
-    mockTenantIngredients(ingredientsService, [
-      { id: 'frame', organizationId: ORG },
-    ]);
-    routerService.selectModel.mockImplementation(
-      async (input: { hasImageInput?: boolean; resolution?: string }) => ({
-        reason: 'best match',
-        selectedModel:
-          input.hasImageInput || input.resolution === '768p'
-            ? COMPILED_MODEL_MINIMAX
-            : NON_BATCH_MODEL,
-      }),
-    );
-
-    for (const settings of [asked, {}]) {
-      await service.generateVideo(
-        buildUser(),
-        baseDto({ autoSelectModel: true, model: undefined, ...settings }),
-        buildRequest(),
-      );
-    }
-
-    expect(
-      sharedService.createMediaDocuments.mock.calls.map(
-        ([, input]) => input.model,
-      ),
-    ).toEqual([COMPILED_MODEL_MINIMAX, NON_BATCH_MODEL]);
-  });
-
-  it('enhances once and stores the exact prompt sent to the video provider', async () => {
-    const { service, enhancementService, klingAIService, sharedService } =
-      createService();
-    enhancementService.enhance.mockResolvedValue({
-      originalPrompt: 'A bicycle',
-      enhancedPrompt: 'Track a red bicycle at dusk',
-      brandId: RESOLVED_BRAND,
-      status: 'applied',
-      source: 'brand',
-      appliedPacks: [],
-    });
-    await service.generateVideo(
-      buildUser(),
-      baseDto({ text: 'A bicycle' }),
-      buildRequest(),
-    );
-    expect(enhancementService.enhance).toHaveBeenCalledTimes(1);
-    const providerPrompt =
-      klingAIService.queueGenerateTextToVideo.mock.calls[0][0];
-    expect(sharedService.createMediaDocuments).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        generationPrompt: providerPrompt,
-        generationHarness: expect.objectContaining({
-          originalPrompt: 'A bicycle',
-          enhancedPrompt: providerPrompt,
-          status: 'applied',
-        }),
-      }),
-    );
-  });
-
-  it('preserves caller bytes through video compilation when disabled', async () => {
-    const { service, klingAIService, sharedService } = createService();
-    const prompt = '  Track THIS bicycle.\n';
-    await service.generateVideo(
-      buildUser(),
-      baseDto({ text: prompt, harness: false, style: 'cinematic' }),
-      buildRequest(),
-    );
-    expect(klingAIService.queueGenerateTextToVideo.mock.calls[0][0]).toBe(
-      prompt,
-    );
-    expect(sharedService.createMediaDocuments).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        generationHarness: expect.objectContaining({
-          originalPrompt: prompt,
-          enhancedPrompt: prompt,
-          status: 'skipped',
-          appliedPacks: [],
-        }),
-        generationSource: 'generation-brief-exemption:raw_prompt_requested',
-        providerData: expect.objectContaining({
-          status: 'exempted',
-          reason: 'raw_prompt_requested',
-        }),
-      }),
-    );
-  });
-
-  it('forwards the explicit raw opt-out to enhancement', async () => {
-    const { service, enhancementService, klingAIService } = createService();
-    await service.generateVideo(
-      buildUser(),
-      baseDto({ text: 'A bicycle', brandMode: 'raw' }),
-      buildRequest(),
-    );
-    expect(enhancementService.enhance).toHaveBeenCalledWith(
-      expect.objectContaining({ brandMode: 'raw', prompt: 'A bicycle' }),
-    );
-    expect(klingAIService.queueGenerateTextToVideo).toHaveBeenCalled();
-  });
-
-  it('returns the accepted source-action asset without dispatching the provider again', async () => {
-    const {
-      klingAIService,
-      service,
-      sharedService,
-      videosService,
-      enhancementService,
-    } = createService();
-    videosService.findOne.mockResolvedValue({
-      id: 'video-accepted',
-      metadata: { externalId: 'provider-job-1' },
-      status: IngredientStatus.PROCESSING,
-    });
-
-    const response = await service.generateVideo(
-      buildUser(),
-      baseDto({
-        sourceActionId: 'generation-card-1',
-        waitForCompletion: false,
-      }),
-      buildRequest(),
-    );
-
-    expect(response).toMatchObject({ data: { id: 'video-accepted' } });
-    expect(enhancementService.enhance).not.toHaveBeenCalled();
-    expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-    expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
-  });
-
-  it('refuses an aged source action without provider acceptance without creating another billable job', async () => {
-    const { klingAIService, service, sharedService, videosService } =
-      createService();
-    videosService.findOne.mockResolvedValue({
-      createdAt: new Date(Date.now() - 10 * 60 * 1000),
-      id: 'video-orphaned',
-      metadata: { externalId: null },
-      status: IngredientStatus.PROCESSING,
-    });
-
-    await expect(
-      service.generateVideo(
-        buildUser(),
-        baseDto({
-          sourceActionId: 'generation-card-orphaned',
-          waitForCompletion: false,
-        }),
-        buildRequest(),
-      ),
-    ).rejects.toMatchObject({
-      response: { code: 'VIDEO_SUBMISSION_UNRESOLVED' },
-    });
-    expect(videosService.patch).not.toHaveBeenCalled();
-    expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-    expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    { status: IngredientStatus.FAILED, isDeleted: false },
-    { status: IngredientStatus.PROCESSING, isDeleted: true },
-  ])(
-    'refuses an unresolved source action after its placeholder changes: %j',
-    async (asset) => {
-      const { service, sharedService, klingAIService, videosService } =
-        createService();
-      videosService.findOne.mockResolvedValue({
-        ...asset,
-        id: 'video-uncertain',
-        createdAt: new Date(Date.now() - 10 * 60 * 1000),
-        metadata: { externalId: null },
-        isGenerationFailureConfirmed: false,
-      });
-      await expect(
-        service.generateVideo(
-          buildUser(),
-          baseDto({
-            sourceActionId: 'generation-card-uncertain',
-            waitForCompletion: false,
-          }),
-          buildRequest(),
-        ),
-      ).rejects.toMatchObject({
-        response: { code: 'VIDEO_SUBMISSION_UNRESOLVED' },
-      });
-      expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-      expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
-    },
-  );
-
-  it('preserves the winning admission when a concurrent request loses its dispatch claim', async () => {
-    const { service, dispatchClaims, sharedService, klingAIService } =
-      createService();
-    dispatchClaims.claim.mockResolvedValue(false);
-    const request = buildRequest({
-      creditsConfig: {
-        reservationId: 'winning-hold',
-        settlement: 'completion',
-      },
-    });
-    await expect(
-      service.generateVideo(
-        buildUser(),
-        baseDto({
-          sourceActionId: 'concurrent-card',
-          waitForCompletion: false,
-        }),
-        request,
-      ),
-    ).rejects.toMatchObject({
-      response: { code: 'VIDEO_SUBMISSION_UNRESOLVED' },
-    });
-    expect(request).toMatchObject({
-      creditsConfig: {
-        reservationId: 'winning-hold',
-        isPoolReleaseDeferred: true,
-      },
-    });
-    expect(sharedService.createMediaDocuments).toHaveBeenCalled();
-    expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
-  });
-
-  it('keeps a fresh unresolved source-action credit hold open without claiming provider acceptance', async () => {
-    const { klingAIService, service, sharedService, videosService } =
-      createService();
-    videosService.findOne.mockResolvedValue({
-      createdAt: new Date(),
-      id: 'video-in-flight',
-      metadata: { externalId: null },
-      status: IngredientStatus.PROCESSING,
-    });
-    const request = buildRequest({
-      creditsConfig: {
-        deferred: true,
-        reservationId: 'hold-in-flight',
-        settlement: 'completion',
-      },
-    });
-
-    await expect(
-      service.generateVideo(
-        buildUser(),
-        baseDto({
-          sourceActionId: 'generation-card-in-flight',
-          waitForCompletion: false,
-        }),
-        request,
-      ),
-    ).rejects.toMatchObject({
-      response: { code: 'VIDEO_SUBMISSION_UNRESOLVED' },
-    });
-    expect(
-      (
-        request as unknown as {
-          creditsConfig?: { isPoolReleaseDeferred?: boolean };
-        }
-      ).creditsConfig?.isPoolReleaseDeferred,
-    ).toBe(true);
-    expect(videosService.patch).not.toHaveBeenCalled();
-    expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-    expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
-  });
-
-  it('awaits durable placeholder linkage before provider dispatch', async () => {
-    const { klingAIService, service, sharedService } = createService();
-    const order: string[] = [];
-    sharedService.createMediaDocuments.mockImplementation(async () => {
-      order.push('placeholder');
-      return {
-        ingredientData: { id: 'ing-linked' },
-        metadataData: { id: 'meta-linked' },
-      };
-    });
-    klingAIService.queueGenerateTextToVideo.mockImplementation(async () => {
-      order.push('provider');
-      return 'kling-gen';
-    });
-
-    await service.generateVideo(
-      buildUser(),
-      baseDto(),
-      buildRequest(),
-      async (ingredientId) => {
-        order.push(`linked:${ingredientId}`);
-      },
-    );
-
-    expect(order.slice(0, 3)).toEqual([
-      'placeholder',
-      'linked:ing-linked',
-      'provider',
-    ]);
-  });
-
-  it('fails the placeholder and skips provider dispatch when linkage rejects', async () => {
-    const { failedGenerationService, klingAIService, service } =
-      createService();
-
-    await expect(
-      service.generateVideo(
-        buildUser(),
-        baseDto(),
-        buildRequest(),
-        async () => {
-          throw new Error('run linkage failed');
+      world.own('source', {
+        ...VIDEO,
+        brandId: BRAND,
+        metadata: {
+          duration: 5,
+          extension: MetadataExtension.MP4,
+          height: 1280,
+          size: 1_000_000,
+          width: 720,
         },
-      ),
-    ).rejects.toMatchObject({
-      cause: { message: 'run linkage failed' },
-      persistedVideoIngredientIds: ['ing-0'],
-    });
+        s3Key: 'video/source',
+      });
 
-    expect(
-      failedGenerationService.handleFailedVideoGeneration,
-    ).toHaveBeenCalled();
-    expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
+      await world.generate({
+        duration: 12,
+        model: KLING_FLASH,
+        sourceVideoId: 'source',
+      });
+
+      expect(world.quotes).toMatchObject([
+        {
+          asked: {
+            duration: 5,
+            height: 1280,
+            referenceUse: 'identity',
+            width: 720,
+          },
+          evidence: { inputDuration: 5 },
+        },
+      ]);
+      expect(world.jobs).toHaveLength(1);
+    });
   });
 
-  // Finding 1 — org model validation must run even without request context.
-  describe('model org validation (finding 1)', () => {
-    it('validates the resolved model against the token org when request context is absent', async () => {
-      const { service, modelRegistrationService } = createService();
+  describe('a model picked by Auto', () => {
+    const auto = { autoSelectModel: true, model: undefined };
 
-      await service.generateVideo(buildUser(), baseDto(), buildRequest());
+    it('stores why it was picked, and nothing when the request named it', async () => {
+      const world = createWorld();
+      const autoModel = { prioritize: 'balanced', reasons: ['past_results'] };
+      world.select = () => ({ autoModel, selectedModel: KLING });
 
-      expect(modelRegistrationService.validateModelForOrg).toHaveBeenCalledWith(
-        NON_BATCH_MODEL,
-        ORG,
-      );
-    });
-
-    it('skips validation for single-tenant deployments without an organization', async () => {
-      const { service, modelRegistrationService } = createService();
-
-      await service.generateVideo(buildUser(''), baseDto(), buildRequest());
+      await world.generate(auto);
+      await world.generate();
 
       expect(
-        modelRegistrationService.validateModelForOrg,
-      ).not.toHaveBeenCalled();
+        world.videos.map((video) => video.generationHarness.autoModel),
+      ).toEqual([autoModel, undefined]);
     });
 
-    it('refuses a registered model of another category before anything is created', async () => {
-      const {
-        service,
-        modelRegistrationService,
-        replicateService,
-        sharedService,
-      } = createService();
-      modelRegistrationService.validateModelForOrg.mockResolvedValue({
-        category: ModelCategory.IMAGE,
-        endpoint: NON_BATCH_MODEL,
+    it('quotes and generates at the resolution it chose', async () => {
+      const world = createWorld();
+      const model = MODEL_KEYS.REPLICATE_ALIBABA_WAN_3;
+      world.registry.set(model, {
+        endpoint: model,
         provider: ModelProvider.REPLICATE,
       });
+      world.select = () => ({ resolution: '720p', selectedModel: model });
 
-      await expect(
-        service.generateVideo(buildUser(), baseDto(), buildRequest()),
-      ).rejects.toMatchObject({ status: 400 });
-      expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-      expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
+      await world.generate({ ...auto, duration: 30 });
+
+      expect(world.quotes).toMatchObject([
+        { asked: { duration: 30, resolution: '720p' } },
+      ]);
+      expect(world.jobs).toMatchObject([
+        { input: { resolution: '720p' }, model },
+      ]);
     });
 
-    it('dispatches a Fal partner selection key to its exact registered endpoint', async () => {
-      const {
-        service,
-        falService,
-        modelRegistrationService,
-        replicateService,
-      } = createService();
-      modelRegistrationService.validateModelForOrg.mockResolvedValue({
+    it.each([
+      ['a first picture', { references: ['frame'] }],
+      ['a named resolution', { resolution: '768p' }],
+    ])('fits %s', async (_label, asked) => {
+      const world = createWorld();
+      world.own('frame');
+      world.select = ({ hasImageInput, resolution }) => ({
+        selectedModel: hasImageInput || resolution === '768p' ? MINIMAX : KLING,
+      });
+
+      await world.generate({ ...auto, ...asked });
+      await world.generate(auto);
+
+      expect(world.videos.map(({ model }) => model)).toEqual([MINIMAX, KLING]);
+    });
+  });
+
+  describe('prompt', () => {
+    it('enhances once and stores the exact prompt the provider got', async () => {
+      const world = createWorld();
+      world.enhance = () => 'Track a red bicycle at dusk';
+
+      await world.generate({ text: 'A bicycle' });
+
+      expect(world.enhancements).toHaveLength(1);
+      const sent = world.jobs[0]?.input.prompt;
+      expect(sent).toContain('Track a red bicycle at dusk');
+      expect(world.videos).toMatchObject([
+        {
+          generationHarness: {
+            enhancedPrompt: sent,
+            originalPrompt: 'A bicycle',
+            status: 'applied',
+          },
+          generationPrompt: sent,
+        },
+      ]);
+    });
+
+    it('sends the words of the caller unchanged with the harness off', async () => {
+      const world = createWorld();
+      const prompt = '  Track THIS bicycle.\n';
+
+      await world.generate({
+        harness: false,
+        style: 'cinematic',
+        text: prompt,
+      });
+
+      expect(world.jobs.map(({ input }) => input.prompt)).toEqual([prompt]);
+      expect(world.videos).toMatchObject([
+        {
+          generationHarness: {
+            appliedPacks: [],
+            enhancedPrompt: prompt,
+            originalPrompt: prompt,
+            status: 'skipped',
+          },
+          generationSource: 'generation-brief-exemption:raw_prompt_requested',
+          providerData: { reason: 'raw_prompt_requested', status: 'exempted' },
+        },
+      ]);
+    });
+
+    it('tells the enhancement that the caller asked for no brand', async () => {
+      const world = createWorld();
+
+      await world.generate({ brandMode: 'raw', text: 'A bicycle' });
+
+      expect(world.enhancements).toMatchObject([
+        { brandMode: 'raw', prompt: 'A bicycle' },
+      ]);
+      expect(world.jobs).toHaveLength(1);
+    });
+
+    it('is stored for the brand it was written for, with its parts', async () => {
+      const world = createWorld();
+      const parts = {
+        action: 'walking through rain',
+        cameraMovement: 'slow push in',
+        lighting: 'neon glow',
+        subject: 'a courier',
+      };
+
+      await world.generate({ ...parts, brandId: 'brand-from-token' });
+
+      expect(world.prompts).toMatchObject([
+        {
+          ...parts,
+          brandId: BRAND,
+          renderedPrompt: expect.any(String),
+          renderTarget: 'prose',
+        },
+      ]);
+    });
+
+    it('is built from the subject and the action, and stored as built', async () => {
+      const world = createWorld();
+      world.registry.set(FAL_KEY, {
         endpoint: FAL_ENDPOINT,
         provider: ModelProvider.FAL,
       });
+      const parts = {
+        action: 'walking toward the camera',
+        subject: 'a courier',
+      };
 
-      await service.generateVideo(
-        buildUser(),
-        baseDto({ model: FAL_SELECTION_KEY }),
-        buildRequest(),
-      );
+      await world.generate({ ...parts, model: FAL_KEY });
 
-      expect(falService.submitQueuedMedia).toHaveBeenCalledWith(
-        FAL_ENDPOINT,
-        expect.any(Object),
-        undefined,
-        expect.any(Function),
-      );
-      expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
-    });
-  });
-
-  // Finding 2 — prompt lookup is org-scoped and fails closed.
-  describe('saved-prompt lookup (finding 2)', () => {
-    it('scopes the prompt lookup to the caller organization', async () => {
-      const { service, promptsService } = createService();
-      promptsService.findOne.mockResolvedValue({
-        id: 'prompt-id',
-        original: 'stored prompt',
-      });
-
-      await service.generateVideo(
-        buildUser(),
-        baseDto({ promptId }),
-        buildRequest(),
-      );
-
-      expect(promptsService.findOne).toHaveBeenCalledWith({
-        id: promptId,
-        organizationId: ORG,
-      });
+      expect(world.promptParams).toMatchObject([parts]);
+      expect(world.jobs).toMatchObject([{ input: { prompt: 'built-prompt' } }]);
+      expect(world.videos).toMatchObject([
+        { generationHarness: { enhancedPrompt: 'built-prompt' } },
+      ]);
     });
 
-    it('throws 404 and does not dispatch when the referenced prompt is missing', async () => {
-      const { service, promptsService, klingAIService } = createService();
-      promptsService.findOne.mockResolvedValue(null);
+    describe('saved earlier', () => {
+      const promptId = testId('prompt');
+      const save = (world: World, organizationId: string) =>
+        world.prompts.push({
+          id: promptId,
+          organizationId,
+          original: 'stored prompt',
+        });
 
-      const error = await service
-        .generateVideo(
-          buildUser(),
-          baseDto({ promptId: missingPromptId }),
-          buildRequest(),
-        )
-        .catch((e) => e);
+      it.each([
+        ['the caller', ORG, ORG],
+        ['anyone, without organizations', FOREIGN_ORG, ''],
+      ])('is used when it belongs to %s', async (_case, promptOrg, userOrg) => {
+        const world = createWorld();
+        save(world, promptOrg);
 
-      expect(error).toBeInstanceOf(HttpException);
-      expect(error.getStatus()).toBe(HttpStatus.NOT_FOUND);
-      expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
-    });
+        await world.generate(
+          { promptId, text: undefined },
+          { user: userOf(userOrg) },
+        );
 
-    it('omits the org filter for single-tenant deployments', async () => {
-      const { service, promptsService } = createService();
-      promptsService.findOne.mockResolvedValue({
-        id: 'prompt-id',
-        original: 'stored prompt',
+        expect(world.jobs).toHaveLength(1);
+        expect(world.jobs[0]?.input.prompt).toContain('stored prompt');
       });
 
-      await service.generateVideo(
-        buildUser(''),
-        baseDto({ promptId }),
-        buildRequest(),
-      );
+      it.each([
+        ['is missing', undefined],
+        ['belongs to someone else', FOREIGN_ORG],
+      ])('answers 404 when it %s', async (_case, promptOrg) => {
+        const world = createWorld();
+        if (promptOrg) save(world, promptOrg);
 
-      expect(promptsService.findOne).toHaveBeenCalledWith({
-        id: promptId,
+        await expect(world.generate({ promptId })).rejects.toMatchObject({
+          status: HttpStatus.NOT_FOUND,
+        });
+        expect([world.jobs, world.videos]).toEqual([[], []]);
       });
     });
   });
 
-  // Finding 3 — persist the prompt against the resolved brand.
-  describe('character admission (#6040)', () => {
-    it('refuses a character the brand lost before any output, prompt or dispatch exists', async () => {
-      const { personas, promptsService, sharedService, service } =
-        createService();
-      vi.mocked(personas.resolveCharacterReferences).mockRejectedValueOnce(
-        new NotFoundException('Reference image'),
+  describe('when video generation is off', () => {
+    const refusal = { kind: 'video', status: 403 };
+
+    it.each([
+      ['a registered model', KLING],
+      ['a Crun model', 'crun/some-video'],
+    ])('refuses %s before anything starts', async (_, model) => {
+      const world = createWorld();
+      world.kindsOff.push('video');
+
+      await expect(world.generate({ model })).rejects.toMatchObject(refusal);
+
+      expectNothingStarted(world);
+      expect(world.crunJobs).toEqual([]);
+      expect(world.enhancements).toEqual([]);
+    });
+
+    it('still returns the video a provider already accepted', async () => {
+      const world = createWorld();
+      const card = {
+        sourceActionId: 'generation-card',
+        waitForCompletion: false,
+      };
+      await world.generate(card);
+      world.kindsOff.push('video');
+
+      await expect(world.generate(card)).resolves.toMatchObject({
+        data: { id: 'video-1' },
+      });
+      expect(world.jobs).toHaveLength(1);
+    });
+  });
+
+  describe('a request that was sent before', () => {
+    const card = {
+      sourceActionId: 'generation-card',
+      waitForCompletion: false,
+    };
+    const unresolved = { response: { code: 'VIDEO_SUBMISSION_UNRESOLVED' } };
+    const heldRequest = () =>
+      requestWith({
+        creditsConfig: { reservationId: 'hold', settlement: 'completion' },
+      });
+    const keepsHold = {
+      creditsConfig: { isPoolReleaseDeferred: true, reservationId: 'hold' },
+    };
+
+    it('returns the video the provider accepted and sends nothing again', async () => {
+      const world = createWorld();
+      await world.generate(card);
+      const request = heldRequest();
+
+      await expect(world.generate(card, { request })).resolves.toMatchObject({
+        data: { id: 'video-1' },
+      });
+
+      expect(world.jobs).toHaveLength(1);
+      expect(world.videos).toHaveLength(1);
+      expect(world.enhancements).toHaveLength(1);
+      expect(request).toMatchObject(keepsHold);
+    });
+
+    it.each([
+      ['has no provider job yet', { metadata: { id: 'metadata-1' } }],
+      ['failed', { status: IngredientStatus.FAILED }],
+      ['was deleted', { isDeleted: true }],
+    ])(
+      'is refused, keeping its hold, when its video %s',
+      async (_case, change) => {
+        const world = createWorld();
+        await world.generate(card);
+        Object.assign(world.videos[0] ?? {}, change);
+        const before = structuredClone(world.videos);
+        const request = heldRequest();
+
+        await expect(world.generate(card, { request })).rejects.toMatchObject(
+          unresolved,
+        );
+
+        expect(world.jobs).toHaveLength(1);
+        expect(world.videos).toEqual(before);
+        expect(request).toMatchObject(keepsHold);
+      },
+    );
+
+    it('is refused, keeping the hold, when a simultaneous one got there first', async () => {
+      const world = createWorld();
+      world.isClaimLost = true;
+      const request = heldRequest();
+
+      await expect(world.generate(card, { request })).rejects.toMatchObject(
+        unresolved,
       );
+
+      expect(world.jobs).toEqual([]);
+      expect(request).toMatchObject(keepsHold);
+    });
+  });
+
+  describe('dispatch', () => {
+    it('links the saved video, with its provider, before the provider gets the job', async () => {
+      const world = createWorld();
+      const linked: Array<[id: string, jobsSoFar: number]> = [];
+
+      await world.generate(
+        {},
+        {
+          onLinked: async (id) => {
+            linked.push([id, world.jobs.length]);
+          },
+        },
+      );
+
+      expect(linked).toEqual([['video-1', 0]]);
+      expect(world.jobs).toMatchObject([
+        {
+          stored: [
+            { id: 'video-1', metadata: { externalProvider: 'klingai' } },
+          ],
+        },
+      ]);
+      expect(world.videos).toMatchObject([
+        { metadata: { externalId: 'job-1' } },
+      ]);
+    });
+
+    it('fails the saved video when it cannot be linked', async () => {
+      const world = createWorld();
 
       await expect(
-        service.generateVideo(
-          buildUser(),
-          baseDto({ endFrame: 'frame-2', references: ['avatar-1'] }),
-          buildRequest(),
+        world.generate(
+          {},
+          {
+            onLinked: async () => {
+              throw new Error('run linkage failed');
+            },
+          },
         ),
-      ).rejects.toBeInstanceOf(NotFoundException);
-
-      expect(personas.resolveCharacterReferences).toHaveBeenCalledWith(
-        expect.objectContaining({
-          brandId: RESOLVED_BRAND,
-          ingredientIds: ['avatar-1', 'frame-2'],
-          path: 'video',
-        }),
-      );
-      expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-      expect(promptsService.create).not.toHaveBeenCalled();
-    });
-
-    it('checks the brand grant of an edit source before any output or dispatch exists', async () => {
-      const { personas, sharedService, service } = createService();
-      vi.mocked(personas.resolveCharacterReferences).mockRejectedValueOnce(
-        new NotFoundException('Reference image'),
-      );
-
-      await expect(
-        service.generateVideo(
-          buildUser(),
-          baseDto({
-            model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
-            sourceVideoId: 'source',
-          }),
-          buildRequest(),
-        ),
-      ).rejects.toBeInstanceOf(NotFoundException);
-
-      expect(personas.resolveCharacterReferences).toHaveBeenCalledWith(
-        expect.objectContaining({ ingredientIds: ['source'], path: 'video' }),
-      );
-      expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-    });
-
-    it('reads a granted character reference from its owning organization and bills the caller (#6037)', async () => {
-      const { ingredientsService, personas, sharedService, service } =
-        createService();
-      vi.mocked(personas.resolveCharacterReferences).mockResolvedValueOnce({
-        availableAvatarIds: new Set(['avatar-g']),
-        grantedAvatarOwners: new Map([['avatar-g', 'org-owner']]),
-        personaId: 'persona-g',
-        personaIdByAssetId: new Map(),
-      });
-      const user = buildUser();
-
-      await service.generateVideo(
-        user,
-        baseDto({ references: ['avatar-g'] }),
-        buildRequest(),
-      );
-
-      const lookups = ingredientsService.findOne.mock.calls.map(
-        ([query]) => query as { id?: string; organizationId?: string },
-      );
-      expect(
-        lookups.find((query) => query.id === 'avatar-g')?.organizationId,
-      ).toBe('org-owner');
-      // The output is created for the generating organization and linked.
-      expect(sharedService.createMediaDocuments).toHaveBeenCalledWith(
-        expect.objectContaining({ organizationId: user.organizationId }),
-        expect.objectContaining({ personaId: 'persona-g' }),
-      );
-    });
-
-    it('records the admitted character on the output', async () => {
-      const { personas, sharedService, service } = createService();
-      vi.mocked(personas.resolveCharacterReferences).mockResolvedValueOnce({
-        availableAvatarIds: new Set(['avatar-1']),
-        grantedAvatarOwners: new Map(),
-        personaId: 'persona-1',
-        personaIdByAssetId: new Map(),
+      ).rejects.toMatchObject({
+        cause: { message: 'run linkage failed' },
+        persistedVideoIngredientIds: ['video-1'],
       });
 
-      await service.generateVideo(
-        buildUser(),
-        baseDto({ references: ['avatar-1'] }),
-        buildRequest(),
-      );
+      expect(statusesOf(world)).toEqual([IngredientStatus.FAILED]);
+      expect(world.jobs).toEqual([]);
+    });
 
-      expect(sharedService.createMediaDocuments).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ personaId: 'persona-1' }),
+    it('refreshes the video lists and leaves charging to the settlement', async () => {
+      const world = createWorld();
+
+      await world.generate();
+
+      expect(world.invalidatedTags).toEqual([['videos']]);
+      expect(world.charges).toEqual([]);
+    });
+
+    it('answers 502 and fails the video when the provider takes no job', async () => {
+      const world = createWorld();
+      world.answers.push(null);
+
+      await expect(world.generate()).rejects.toMatchObject({
+        isFailureConfirmed: true,
+        status: HttpStatus.BAD_GATEWAY,
+      });
+
+      expect(statusesOf(world)).toEqual([IngredientStatus.FAILED]);
+      // The settlement charges on this refresh, so it must not happen.
+      expect(world.invalidatedTags).toEqual([]);
+    });
+
+    it('gives every video of a batch its own place in the one job', async () => {
+      const world = createWorld();
+      world.answers.push('gen');
+
+      await world.generate({ model: BATCH_MODEL, outputs: 3 });
+
+      expect(world.jobs).toHaveLength(1);
+      expect(world.videos.map(({ metadata }) => metadata.externalId)).toEqual([
+        'gen_0',
+        'gen_1',
+        'gen_2',
+      ]);
+      expect(world.polls).toMatchObject(
+        [0, 1, 2].map((outputIndex) => ({
+          externalId: 'gen',
+          ingredientId: `video-${outputIndex + 1}`,
+          outputIndex,
+        })),
       );
     });
-  });
 
-  it('persists the prompt against the resolved brand id (finding 3)', async () => {
-    const { service, promptsService } = createService();
+    it('sends one job per video when the model has no batches', async () => {
+      const world = createWorld();
 
-    await service.generateVideo(
-      buildUser(),
-      baseDto({ brandId: 'brand-from-token' }),
-      buildRequest(),
-    );
+      await world.generate({ outputs: 2 });
 
-    expect(promptsService.create).toHaveBeenCalledWith(
-      expect.objectContaining({ brandId: RESOLVED_BRAND }),
-    );
-  });
+      expect(world.jobs).toHaveLength(2);
+      expect(world.videos.map(({ metadata }) => metadata.externalId)).toEqual([
+        'job-1',
+        'job-2',
+      ]);
+    });
 
-  it('stores the structured slots and the text the model was sent on the prompt', async () => {
-    const { service, promptsService } = createService();
+    it('keeps the accepted video and fails only the one the provider refused', async () => {
+      const world = createWorld();
+      world.answers.push('job-1', null);
 
-    await service.generateVideo(
-      buildUser(),
-      baseDto({
-        action: 'walking through rain',
-        cameraMovement: 'slow push in',
-        lighting: 'neon glow',
-        subject: 'a courier',
-      }),
-      buildRequest(),
-    );
+      await expect(world.generate({ outputs: 2 })).rejects.toMatchObject({
+        status: HttpStatus.BAD_GATEWAY,
+      });
 
-    expect(promptsService.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'walking through rain',
-        cameraMovement: 'slow push in',
-        lighting: 'neon glow',
-        renderTarget: 'prose',
-        renderedPrompt: expect.any(String),
-        subject: 'a courier',
-      }),
-    );
-  });
+      expect(statusesOf(world)).toEqual([
+        IngredientStatus.PROCESSING,
+        IngredientStatus.FAILED,
+      ]);
+    });
 
-  // Finding 4 — a single credit calculation feeds authorization and deduction.
-  describe('credit accounting (finding 4)', () => {
-    it('never deducts directly — deduction is owned by CreditsInterceptor', async () => {
-      const { service, creditsUtilsService } = createService();
+    it('stores what each video was made from', async () => {
+      const world = createWorld();
+      world.own('first');
+      world.own('last');
+      world.own('clip', { ...VIDEO, metadata: { duration: 5 } });
 
-      await service.generateVideo(buildUser(), baseDto(), buildRequest());
+      await world.generate({
+        endFrame: 'last',
+        model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_OMNI_VIDEO,
+        outputs: 2,
+        references: ['first'],
+        videoReferences: ['clip'],
+      });
 
-      expect(
-        creditsUtilsService.deductCreditsFromOrganization,
-      ).not.toHaveBeenCalled();
+      const made = {
+        origin: IngredientOrigin.GENERATED,
+        sourceIds: ['first', 'last', 'clip'],
+      };
+      expect(world.videos).toMatchObject([made, made]);
     });
 
     it.each([
@@ -1318,965 +1227,589 @@ describe('VideoGenerationService', () => {
         resolution: 'pro',
       },
       { model: BATCH_MODEL, outputs: 3, resolution: 'standard' },
+      { model: MINIMAX, resolution: '2K' },
     ])(
-      'blocks a selected variant without reviewed pricing before provider execution',
-      async (selection) => {
-        const { service, creditsUtilsService, replicateService } =
-          createService();
-        await expect(
-          service.generateVideo(
-            buildUser(),
-            baseDto(selection),
-            buildRequest({ creditsConfig: { deferred: true } }),
-          ),
-        ).rejects.toMatchObject({ response: { code: 'PRICING_UNAVAILABLE' } });
-        expect(
-          creditsUtilsService.checkOrganizationCreditsAvailable,
-        ).not.toHaveBeenCalled();
-        expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
+      'sends no job for a variant without a reviewed price: %j',
+      async (dto) => {
+        const world = createWorld();
+        const request = requestWith(structuredClone(DEFERRED));
+
+        await expect(world.generate(dto, { request })).rejects.toMatchObject({
+          persistedVideoIngredientIds: ['video-1'],
+          response: { code: 'PRICING_UNAVAILABLE' },
+        });
+
+        expect(world.jobs).toEqual([]);
+        expect(statusesOf(world)).toEqual([IngredientStatus.FAILED]);
+        expect(request).toMatchObject(DEFERRED);
+      },
+    );
+  });
+
+  describe('model access', () => {
+    it.each([
+      ['refuses', ORG, 0],
+      ['allows, without organizations,', '', 1],
+    ])(
+      '%s a model of another organization',
+      async (_case, organizationId, sent) => {
+        const world = createWorld();
+        world.privateModels.set(KLING, FOREIGN_ORG);
+
+        const result = world.generate({}, { user: userOf(organizationId) });
+
+        if (sent) await result;
+        else await expect(result).rejects.toBeInstanceOf(ForbiddenException);
+        expect(world.jobs).toHaveLength(sent);
+        expect(world.videos).toHaveLength(sent);
       },
     );
 
-    it('throws 502 and cleans up when the first output never starts (no charge)', async () => {
-      const { service, klingAIService, failedGenerationService, cacheService } =
-        createService();
-      klingAIService.queueGenerateTextToVideo.mockResolvedValue(
-        null as unknown as string,
-      );
+    it('refuses a model that makes no videos before anything starts', async () => {
+      const world = createWorld();
+      world.registry.set(KLING, {
+        category: ModelCategory.IMAGE,
+        endpoint: KLING,
+        provider: ModelProvider.REPLICATE,
+      });
 
-      const error = await service
-        .generateVideo(buildUser(), baseDto(), buildRequest())
-        .catch((e) => e);
-
-      expect(error).toBeInstanceOf(HttpException);
-      expect(error.getStatus()).toBe(HttpStatus.BAD_GATEWAY);
-      // The single placeholder is torn down and the success-only cache bust
-      // (which the CreditsInterceptor keys deduction off) is never reached.
-      expect(
-        failedGenerationService.handleFailedVideoGeneration,
-      ).toHaveBeenCalled();
-      expect(cacheService.invalidateByTags).not.toHaveBeenCalled();
+      await expect(world.generate()).rejects.toMatchObject({ status: 400 });
+      expectNothingStarted(world);
     });
   });
 
-  it('persists the selected provider before the external generation call', async () => {
-    const { service, klingAIService, metadataService } = createService();
-    klingAIService.queueGenerateTextToVideo.mockImplementation(async () => {
-      expect(metadataService.patch).toHaveBeenCalledWith(
-        'meta-0',
-        expect.objectContaining({ externalProvider: 'klingai' }),
-      );
-      return 'kling-job';
-    });
+  describe('characters', () => {
+    it.each([
+      ['reference', { references: ['avatar'] }],
+      ['end frame', { endFrame: 'avatar' }],
+      [
+        'edit source',
+        {
+          model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+          sourceVideoId: 'avatar',
+        },
+      ],
+      ['video reference', { videoReferences: ['avatar'] }],
+    ])(
+      'refuses a character the brand lost as %s before anything starts',
+      async (_role, dto) => {
+        const world = createWorld();
+        world.own('avatar');
+        world.lostCharacters.add('avatar');
 
-    await service.generateVideo(buildUser(), baseDto(), buildRequest());
-  });
-
-  // Finding 5 — every batch placeholder gets its own indexed external id.
-  it('patches an indexed external id onto every batch placeholder (finding 5)', async () => {
-    const {
-      service,
-      replicateService,
-      replicatePollQueueService,
-      metadataService,
-    } = createService();
-    replicateService.generateTextToVideo.mockResolvedValue('gen');
-
-    await service.generateVideo(
-      buildUser(),
-      baseDto({ model: BATCH_MODEL, outputs: 3 }),
-      buildRequest(),
-    );
-
-    const externalIds = metadataService.patch.mock.calls.map(
-      ([, entity]) => (entity as { externalId?: string }).externalId,
-    );
-    expect(externalIds).toContain('gen_0');
-    expect(externalIds).toContain('gen_1');
-    expect(externalIds).toContain('gen_2');
-    expect(replicatePollQueueService.schedule).toHaveBeenCalledTimes(3);
-    expect(replicatePollQueueService.schedule).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({
-        externalId: 'gen',
-        ingredientId: 'ing-0',
-        outputIndex: 0,
-      }),
-    );
-  });
-
-  // Finding 6 — non-batch outputs are tracked before the call and fail on null.
-  describe('non-batch multi-output (finding 6)', () => {
-    it('tracks the placeholder before dispatch and cleans it up when the id is null', async () => {
-      const { service, klingAIService, failedGenerationService } =
-        createService();
-      klingAIService.queueGenerateTextToVideo
-        .mockResolvedValueOnce('kling-gen-0')
-        .mockResolvedValueOnce(null);
-
-      const error = await service
-        .generateVideo(buildUser(), baseDto({ outputs: 2 }), buildRequest())
-        .catch((e) => e);
-
-      expect(error).toBeInstanceOf(HttpException);
-      expect(error.getStatus()).toBe(HttpStatus.BAD_GATEWAY);
-
-      const cleanedIds =
-        failedGenerationService.handleFailedVideoGeneration.mock.calls.map(
-          (call) => call[1],
+        await expect(world.generate(dto)).rejects.toBeInstanceOf(
+          NotFoundException,
         );
-      // Preserve the accepted primary; only the unaccepted output fails.
-      expect(cleanedIds).not.toContain('ing-0');
-      expect(cleanedIds).toContain('ing-1');
-    });
+        expectNothingStarted(world);
+      },
+    );
 
-    it('persists the real external id for additional non-batch outputs', async () => {
-      const { service, klingAIService, metadataService } = createService();
-      klingAIService.queueGenerateTextToVideo
-        .mockResolvedValueOnce('kling-gen-0')
-        .mockResolvedValueOnce('kling-gen-1');
+    it('reads a granted character from its owner and saves the video for the caller', async () => {
+      const world = createWorld();
+      world.registry.set(FAL_KEY, {
+        endpoint: FAL_ENDPOINT,
+        provider: ModelProvider.FAL,
+      });
+      world.own('avatar', { organizationId: 'org-owner' });
+      world.character = {
+        ...noCharacterAdmission(),
+        availableAvatarIds: new Set(['avatar']),
+        grantedAvatarOwners: new Map([['avatar', 'org-owner']]),
+        personaId: 'persona-1',
+      };
 
-      await service.generateVideo(
-        buildUser(),
-        baseDto({ outputs: 2 }),
-        buildRequest(),
+      await world.generate({ model: FAL_KEY, references: ['avatar'] });
+
+      expect(JSON.stringify(world.jobs[0]?.input)).toContain(
+        imageUrl('avatar'),
       );
-
-      const externalIds = metadataService.patch.mock.calls.map(
-        ([, entity]) => (entity as { externalId?: string }).externalId,
-      );
-      expect(externalIds).toContain('kling-gen-1');
-      expect(externalIds).not.toContain('');
-    });
-
-    it('preserves every reference role on additional output lineage', async () => {
-      const { ingredientsService, service, sharedService } = createService();
-      ingredientsService.findOne.mockImplementation(
-        ({ category, id }: { category: string; id: string }) =>
-          Promise.resolve(
-            category === IngredientCategory.IMAGE || id === 'video-reference-1'
-              ? {
-                  id,
-                  ...(id === 'video-reference-1'
-                    ? { metadata: { duration: 5 } }
-                    : {}),
-                }
-              : null,
-          ),
-      );
-
-      await service.generateVideo(
-        buildUser(),
-        baseDto({
-          endFrame: 'end-frame-1',
-          model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_OMNI_VIDEO,
-          outputs: 2,
-          references: ['start-frame-1'],
-          videoReferences: ['video-reference-1'],
-        }),
-        buildRequest(),
-      );
-
-      expect(sharedService.createMediaDocuments).toHaveBeenCalledTimes(2);
-      for (const [, payload] of sharedService.createMediaDocuments.mock.calls) {
-        expect(payload.origin).toBe(IngredientOrigin.GENERATED);
-        expect(payload.sourceIds).toEqual([
-          'start-frame-1',
-          'end-frame-1',
-          'video-reference-1',
-        ]);
-      }
+      expect(world.videos).toMatchObject([
+        { organizationId: ORG, personaId: 'persona-1' },
+      ]);
     });
   });
 
-  // Finding 7 — bust the shared video cache tag after the write.
-  it('invalidates the video cache tag (finding 7)', async () => {
-    const { service, cacheService } = createService();
+  describe('references', () => {
+    it.each([
+      ['its own', {}, true],
+      ["another organization's", { organizationId: FOREIGN_ORG }, false],
+      ['a deleted', { isDeleted: true }, false],
+    ])('sends %s picture to Fal: %s', async (_case, row, isSent) => {
+      const world = createWorld();
+      const id = testId('reference');
+      world.own(id, row);
+      world.registry.set(FAL_KEY, {
+        endpoint: FAL_ENDPOINT,
+        provider: ModelProvider.FAL,
+      });
 
-    await service.generateVideo(buildUser(), baseDto(), buildRequest());
+      await world.generate({ model: FAL_KEY, references: [id] });
 
-    expect(cacheService.invalidateByTags).toHaveBeenCalledWith(['videos']);
+      expect(world.promptParams).toMatchObject([
+        { references: isSent ? [imageUrl(id)] : [] },
+      ]);
+      expect(world.jobs).toMatchObject([
+        { model: FAL_ENDPOINT, provider: 'fal' },
+      ]);
+      expect(JSON.stringify(world.jobs[0]?.input).includes(id)).toBe(isSent);
+    });
+
+    it('sends a video as a link the provider can open', async () => {
+      const world = createWorld();
+      world.own('clip', { ...VIDEO, metadata: { duration: 8 } });
+      const model = MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5;
+
+      await world.generate({ model, videoReferences: ['clip'] });
+
+      expect(world.jobs).toMatchObject([
+        { input: { reference_videos: [videoUrl('clip')] }, model },
+      ]);
+    });
   });
 
-  // #3468 — model-aware video briefs: assemble + compile a canonical brief
-  // for registered model families before provider dispatch, and persist a
-  // redacted evidence/generation-source pair alongside every document.
-  describe('video brief compilation (#3468)', () => {
-    it('dispatches image/video/audio together from scoped stored ingredients', async () => {
-      const {
-        creditsService,
-        service,
-        ingredientsService,
-        replicateService,
-        sharedService,
-      } = createService();
-      const ensureDeferredCredits = vi.spyOn(
-        creditsService,
-        'ensureDeferredCredits',
-      );
-      ingredientsService.findOne.mockImplementation(
-        ({ id }: Pick<IIngredient, 'id'>) =>
-          Promise.resolve({
-            id,
-            s3Key: `stored/${id}`,
-            metadata: { duration: 5 },
-          }),
-      );
-      await service.generateVideo(
-        buildUser(),
-        baseDto({
-          model: COMPILED_MODEL_MINIMAX,
-          references: ['frame', 'person'],
-          videoReferences: ['driver'],
-          audioReferences: ['voice'],
-        }),
-        buildRequest(),
-      );
-      expect(replicateService.generateTextToVideo).toHaveBeenCalledWith(
-        COMPILED_MODEL_MINIMAX,
-        expect.objectContaining({
-          reference_audio_urls: ['https://media.example/synthetic-voice.mp3'],
-          reference_video_urls: [
-            'https://s3.example.com/videos/driver?signed=true',
-          ],
-          // The provider rejects a first frame next to audio (E006), so the
-          // frame rides as a reference image.
-          reference_image_urls: [
-            expect.stringContaining('frame'),
-            expect.stringContaining('person'),
-          ],
-        }),
-        undefined,
-        expect.any(Function),
-      );
-      expect(ingredientsService.findOne).toHaveBeenCalledWith(
-        expect.objectContaining({
-          id: 'voice',
-          organizationId: ORG,
-          isDeleted: false,
-        }),
-        expect.any(Array),
-      );
-      expect(
-        sharedService.createMediaDocuments.mock.calls[0][1].sourceIds,
-      ).toContain('voice');
-      // The stored duration of the one reference video (5 s) is what the quote
-      // bills next to the output seconds.
-      expect(ensureDeferredCredits.mock.calls[0]?.[5]).toEqual({
-        inputDuration: 5,
-      });
-    });
-    it('rejects unsupported audio before creating outputs or dispatching', async () => {
-      const { service, sharedService, replicateService } = createService();
-      await expect(
-        service.generateVideo(
-          buildUser(),
-          baseDto({
-            model: COMPILED_MODEL_PRUNAAI,
-            audioReferences: ['voice'],
-          }),
-          buildRequest(),
-        ),
-      ).rejects.toThrow('does not support audio references');
-      expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-      expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
-    });
-    it('rejects missing or foreign audio without dispatch', async () => {
-      const {
-        service,
-        ingredientsService,
-        replicateService,
-        sharedService,
-        enhancementService,
-      } = createService();
-      ingredientsService.findOne.mockImplementation(
-        ({ id }: Pick<IIngredient, 'id'>) =>
-          Promise.resolve(id === 'voice' ? null : { id }),
-      );
-      await expect(
-        service.generateVideo(
-          buildUser(),
-          baseDto({
-            model: COMPILED_MODEL_MINIMAX,
-            references: ['frame'],
-            audioReferences: ['voice'],
-          }),
-          buildRequest(),
-        ),
-      ).rejects.toThrow('known duration from this organization');
-      expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
-      expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-      expect(enhancementService.enhance).not.toHaveBeenCalled();
-    });
-    it('compiles a brief for a registered model family and persists redacted evidence', async () => {
-      const { service, sharedService } = createService();
-
-      await service.generateVideo(
-        buildUser(),
-        baseDto({ model: COMPILED_MODEL_MINIMAX }),
-        buildRequest(),
-      );
-
-      const [, payload] = sharedService.createMediaDocuments.mock.calls[0];
-      expect(payload.generationSource).toBe(buildMinimaxH3GenerationSource());
-      expect(payload.providerData).toMatchObject({
-        compilerId: 'minimax-h3-compiler',
-        mediaKind: 'video',
-        modelKey: COMPILED_MODEL_MINIMAX,
-        profileId: 'minimax-h3-capability',
-        status: 'compiled',
-      });
-      expect(payload.providerData).not.toHaveProperty('prompt');
-      expect(payload.providerData).not.toHaveProperty('dispatch');
-      expect(JSON.stringify(payload.providerData)).not.toMatch(/https?:\/\//);
-    });
-
-    it('compiles a brief for the PrunaAI P-Video family with its own evidence shape', async () => {
-      const { service, sharedService } = createService();
-
-      await service.generateVideo(
-        buildUser(),
-        baseDto({ model: COMPILED_MODEL_PRUNAAI }),
-        buildRequest(),
-      );
-
-      const [, payload] = sharedService.createMediaDocuments.mock.calls[0];
-      expect(payload.generationSource).toBe(
-        buildPrunaaiPVideoGenerationSource(),
-      );
-      expect(payload.providerData).toMatchObject({
-        compilerId: 'prunaai-p-video-compiler',
-        mediaKind: 'video',
-        modelKey: COMPILED_MODEL_PRUNAAI,
-        profileId: 'prunaai-p-video-capability',
-        status: 'compiled',
-        surface: 'studio',
-      });
-    });
-
-    it('bypasses brief compilation for a model without a registered compiler', async () => {
-      const { service, sharedService } = createService();
-
-      await service.generateVideo(
-        buildUser(),
-        baseDto({ model: 'unknown-provider/unknown-video' }),
-        buildRequest(),
-      );
-
-      const [, payload] = sharedService.createMediaDocuments.mock.calls[0];
-      expect(payload.generationSource).toBe(
-        'generation-brief-exemption:unregistered_model',
-      );
-      expect(payload.providerData).toMatchObject({
-        compilerId: null,
-        profileId: null,
-        reason: 'unregistered_model',
-        status: 'exempted',
-        surface: 'studio',
-      });
-    });
-
-    it('resolves first-frame and last-frame references into the compiled provider dispatch', async () => {
-      const { service, replicateService } = createService();
-
-      await service.generateVideo(
-        buildUser(),
-        baseDto({
-          endFrame: 'ref-end',
-          model: COMPILED_MODEL_MINIMAX,
-          references: ['ref-first'],
-        }),
-        buildRequest(),
-      );
-
-      expect(replicateService.generateTextToVideo).toHaveBeenCalledWith(
-        COMPILED_MODEL_MINIMAX,
-        expect.objectContaining({
-          first_frame_image: `${REFERENCE_INGREDIENTS_ENDPOINT}/images/ref-first`,
-          last_frame_image: `${REFERENCE_INGREDIENTS_ENDPOINT}/images/ref-end`,
-        }),
-        undefined,
-        expect.any(Function),
-      );
-    });
-
-    it('dispatches a tenant-scoped video reference through a provider-readable signed URL', async () => {
-      const {
-        filesClientService,
-        ingredientsService,
-        replicateService,
-        service,
-      } = createService();
-      ingredientsService.findOne.mockResolvedValue({
-        id: 'video-reference-1',
-        metadata: { duration: 8 },
+  // Model-aware briefs (#3468): the redacted evidence is the only lasting
+  // record of what was sent.
+  describe('video brief', () => {
+    it('sends pictures, a video and audio together and quotes the video seconds', async () => {
+      const world = createWorld();
+      world.own('frame');
+      world.own('person');
+      world.own('driver', { ...VIDEO, metadata: { duration: 5 } });
+      world.own('voice', {
+        ...AUDIO,
+        metadata: { duration: 5 },
+        s3Key: 'stored/voice',
       });
 
-      await service.generateVideo(
-        buildUser(),
-        baseDto({
-          model: MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
-          videoReferences: ['video-reference-1'],
-        }),
-        buildRequest(),
-      );
+      await world.generate({
+        audioReferences: ['voice'],
+        model: MINIMAX,
+        references: ['frame', 'person'],
+        videoReferences: ['driver'],
+      });
 
-      expect(filesClientService.getPresignedDownloadUrl).toHaveBeenCalledWith(
-        'video-reference-1',
-        'videos',
-      );
-      expect(replicateService.generateTextToVideo).toHaveBeenCalledWith(
-        MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
-        expect.objectContaining({
-          reference_videos: [
-            'https://s3.example.com/videos/video-reference-1?signed=true',
-          ],
-        }),
-        undefined,
-        expect.any(Function),
-      );
+      expect(world.jobs).toMatchObject([
+        {
+          input: {
+            reference_audio_urls: [audioUrl('stored/voice')],
+            // The provider rejects a first frame next to audio (E006), so the
+            // frame rides as a reference image.
+            reference_image_urls: [imageUrl('frame'), imageUrl('person')],
+            reference_video_urls: [videoUrl('driver')],
+          },
+          model: MINIMAX,
+        },
+      ]);
+      expect(world.videos[0]?.sourceIds).toContain('voice');
+      expect(world.quotes).toMatchObject([{ evidence: { inputDuration: 5 } }]);
     });
 
-    it('records an omitted signal when Guided fidelity cannot honor a constraint', async () => {
-      const { service, sharedService } = createService();
+    it('sends the first and the last frame', async () => {
+      const world = createWorld();
+      world.own('first');
+      world.own('last');
 
-      await service.generateVideo(
-        buildUser(),
-        baseDto({
-          blacklist: ['no watermark'],
-          isBrandingEnabled: true,
-          model: COMPILED_MODEL_MINIMAX,
-        }),
-        buildRequest(),
-      );
+      await world.generate({
+        endFrame: 'last',
+        model: MINIMAX,
+        references: ['first'],
+      });
 
-      const [, payload] = sharedService.createMediaDocuments.mock.calls[0];
-      expect(payload.providerData.fidelityMode).toBe('guided');
-      expect(payload.providerData.omittedSignals).toEqual(
-        expect.arrayContaining([
+      expect(world.jobs).toMatchObject([
+        {
+          input: {
+            first_frame_image: imageUrl('first'),
+            last_frame_image: imageUrl('last'),
+          },
+        },
+      ]);
+    });
+
+    it.each([
+      [
+        'audio the model cannot use',
+        { audioReferences: ['voice'], model: PRUNAAI },
+        'does not support audio references',
+        0,
+      ],
+      [
+        'audio of another organization',
+        {
+          audioReferences: ['foreign-voice'],
+          model: MINIMAX,
+          references: ['frame'],
+        },
+        'known duration from this organization',
+        0,
+      ],
+      [
+        'a picture that cannot be found',
+        { model: MINIMAX, references: ['missing'] },
+        '',
+        1,
+      ],
+    ])(
+      'refuses %s before anything starts',
+      async (_case, dto, message, enhanced) => {
+        const world = createWorld();
+        world.own('frame');
+        world.own('voice', { ...AUDIO, metadata: { duration: 5 } });
+        world.own('foreign-voice', {
+          ...AUDIO,
+          metadata: { duration: 5 },
+          organizationId: FOREIGN_ORG,
+        });
+
+        const error = await world.generate(dto).catch((caught) => caught);
+
+        expect(error).toBeInstanceOf(HttpException);
+        expect(error.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+        expect(JSON.stringify([error.message, error.getResponse()])).toContain(
+          message,
+        );
+        expectNothingStarted(world);
+        expect(world.enhancements).toHaveLength(enhanced);
+      },
+    );
+
+    it.each([
+      {
+        evidence: {
+          compilerId: 'minimax-h3-compiler',
+          mediaKind: 'video',
+          modelKey: MINIMAX,
+          profileId: 'minimax-h3-capability',
+          status: 'compiled',
+        },
+        model: MINIMAX,
+        source: buildMinimaxH3GenerationSource(),
+      },
+      {
+        evidence: {
+          compilerId: 'prunaai-p-video-compiler',
+          mediaKind: 'video',
+          modelKey: PRUNAAI,
+          profileId: 'prunaai-p-video-capability',
+          status: 'compiled',
+          surface: 'studio',
+        },
+        model: PRUNAAI,
+        source: buildPrunaaiPVideoGenerationSource(),
+      },
+      {
+        evidence: {
+          compilerId: null,
+          profileId: null,
+          reason: 'unregistered_model',
+          status: 'exempted',
+          surface: 'studio',
+        },
+        model: 'unknown-provider/unknown-video',
+        source: 'generation-brief-exemption:unregistered_model',
+      },
+    ])(
+      'stores redacted evidence with each video of $model',
+      async ({ evidence, model, source }) => {
+        const world = createWorld();
+        world.own('first');
+
+        await world.generate({ model, outputs: 2, references: ['first'] });
+
+        expect(world.videos).toHaveLength(2);
+        for (const { generationSource, providerData } of world.videos) {
+          expect(generationSource).toBe(source);
+          expect(providerData).toMatchObject(evidence);
+          expect(providerData).not.toHaveProperty('prompt');
+          expect(providerData).not.toHaveProperty('dispatch');
+          expect(JSON.stringify(providerData)).not.toMatch(/https?:\/\//);
+          assertRedactedVideoGenerationBriefEvidence(providerData as never);
+        }
+      },
+    );
+
+    it('stores which wishes the model could not honor', async () => {
+      const world = createWorld();
+
+      await world.generate({
+        blacklist: ['no watermark'],
+        isBrandingEnabled: true,
+        model: MINIMAX,
+      });
+
+      expect(world.videos[0]?.providerData).toMatchObject({
+        fidelityMode: 'guided',
+        omittedSignals: expect.arrayContaining([
           {
             field: 'constraints.avoid',
             reason: 'MiniMax H3 has no native negative-prompt field.',
           },
         ]),
-      );
+      });
     });
 
-    // #11030: tone, audience and values are copy concepts; a video model
-    // renders them as scene content, so nothing about writing voice reaches it.
-    it('adds no brand voice text to a compiled video prompt', async () => {
-      const { replicateService, service } = createService();
+    // #11030: a video model renders tone, audience and values as scene content.
+    it('sends no brand voice text', async () => {
+      const world = createWorld();
 
-      await service.generateVideo(
-        buildUser(),
-        baseDto({ brandingMode: 'brand', model: COMPILED_MODEL_MINIMAX }),
-        buildRequest(),
-      );
+      await world.generate({ brandingMode: 'brand', model: MINIMAX } as never);
 
-      const dispatch = replicateService.generateTextToVideo.mock
-        .calls[0]?.[1] as { prompt: string };
-      expect(dispatch.prompt).not.toContain('Brand voice');
-    });
-
-    // A Strict-fidelity brief can only be constructed today by calling the
-    // compiler directly (see compile-minimax-h3-generation-brief.spec.ts /
-    // compile-prunaai-p-video-generation-brief.spec.ts, both of which assert
-    // GenerationBriefCompileError on an unsupported required signal) — no
-    // CreateVideoDto field currently drives resolveVideoGenerationFidelityMode
-    // to 'strict' (it only ever yields 'off' or 'guided'). That DTO-trigger
-    // gap is shared with the parallel image-brief lane (#3467) and is
-    // expected to close alongside the cross-surface wiring in #3469. Until
-    // then, this test proves the reachable half of the ordering guarantee:
-    // a compiled-dispatch reference that cannot be resolved to a source URL
-    // blocks inside prepare() — before ensureDeferredCredits() is ever
-    // reached — exactly the ordering Strict-fidelity blocking depends on.
-    it('blocks before any credit-bearing dispatch when a required reference cannot be resolved', async () => {
-      const {
-        assetsService,
-        creditsUtilsService,
-        ingredientsService,
-        service,
-        sharedService,
-      } = createService();
-      ingredientsService.findOne.mockResolvedValue(null);
-      assetsService.findOne.mockResolvedValue(null);
-
-      const error = await service
-        .generateVideo(
-          buildUser(),
-          baseDto({
-            model: COMPILED_MODEL_MINIMAX,
-            references: ['ref-missing'],
-          }),
-          buildRequest(),
-        )
-        .catch((caught: unknown) => caught);
-
-      expect(error).toBeInstanceOf(HttpException);
-      expect((error as HttpException).getStatus()).toBe(HttpStatus.BAD_REQUEST);
-      expect(
-        creditsUtilsService.checkOrganizationCreditsAvailable,
-      ).not.toHaveBeenCalled();
-      expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-    });
-
-    it('requires a reviewed tariff for the compiled MiniMax resolution before provider execution', async () => {
-      const { service, creditsUtilsService, replicateService } =
-        createService();
-      await expect(
-        service.generateVideo(
-          buildUser(),
-          baseDto({ model: COMPILED_MODEL_MINIMAX, resolution: '2K' }),
-          buildRequest({ creditsConfig: { deferred: true } }),
-        ),
-      ).rejects.toMatchObject({ response: { code: 'PRICING_UNAVAILABLE' } });
-      expect(
-        creditsUtilsService.checkOrganizationCreditsAvailable,
-      ).not.toHaveBeenCalled();
-      expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
-    });
-
-    // Security: the persisted snapshot is the only durable record of what was
-    // dispatched, so it must independently pass the same redaction assertion
-    // the compiler evidence itself is built from — not just the ad hoc
-    // pattern checks above. toRedactedVideoGenerationBriefProviderData()
-    // already throws before persistence if a forbidden key/value slips
-    // through (see redact-generation-brief-evidence.ts); this test proves
-    // the exact object handed to createMediaDocuments() still satisfies that
-    // assertion end to end, for both the primary and an additional output.
-    it('persists a provider-data snapshot that independently satisfies the shared redaction assertion', async () => {
-      const { service, sharedService } = createService();
-
-      await service.generateVideo(
-        buildUser(),
-        baseDto({
-          model: COMPILED_MODEL_MINIMAX,
-          outputs: 2,
-          references: ['ref-first'],
-        }),
-        buildRequest(),
-      );
-
-      for (const call of sharedService.createMediaDocuments.mock.calls) {
-        const [, payload] = call;
-        expect(() =>
-          assertRedactedVideoGenerationBriefEvidence(payload.providerData),
-        ).not.toThrow();
-      }
+      expect(world.jobs).toHaveLength(1);
+      expect(world.jobs[0]?.input.prompt).not.toContain('Brand voice');
     });
   });
 
-  describe('reference image tenant isolation (#3501)', () => {
-    const sameTenantId = testId('reference', 1);
-    const foreignId = testId('reference', 2);
-    const deletedId = testId('reference', 3);
-    const sameTenantUrl = `${REFERENCE_INGREDIENTS_ENDPOINT}/images/${sameTenantId}`;
-
-    async function generateFalVideo(
-      references: string[],
-      rows: Array<{ id: string; isDeleted?: boolean; organizationId: string }>,
-    ) {
-      const created = createService();
-      created.modelRegistrationService.validateModelForOrg.mockResolvedValue({
-        endpoint: FAL_ENDPOINT,
-        provider: ModelProvider.FAL,
-      });
-      mockTenantIngredients(created.ingredientsService, rows);
-      await created.service.generateVideo(
-        buildUser(),
-        baseDto({ model: FAL_SELECTION_KEY, references }),
-        buildRequest(),
-      );
-      return created;
-    }
-
-    it('dispatches a same-tenant reference URL to the provider', async () => {
-      const { falService, ingredientsService, promptBuilderService } =
-        await generateFalVideo(
-          [sameTenantId],
-          [
-            { id: sameTenantId, organizationId: ORG },
-            { id: foreignId, organizationId: FOREIGN_ORG },
-          ],
-        );
-
-      expect(ingredientsService.findOne).toHaveBeenCalledWith(
-        expect.objectContaining({
-          id: sameTenantId,
-          isDeleted: false,
-          organizationId: ORG,
-        }),
-      );
-      expect(promptBuilderService.buildPrompt).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ references: [sameTenantUrl] }),
-        ORG,
-      );
-      expect(JSON.stringify(falService.submitQueuedMedia.mock.calls)).toContain(
-        sameTenantUrl,
-      );
-    });
-
-    it('hands the subject and action to the prompt builder', async () => {
-      const created = createService();
-      created.modelRegistrationService.validateModelForOrg.mockResolvedValue({
-        endpoint: FAL_ENDPOINT,
-        provider: ModelProvider.FAL,
-      });
-
-      await created.service.generateVideo(
-        buildUser(),
-        baseDto({
-          action: 'walking toward the camera',
-          model: FAL_SELECTION_KEY,
-          subject: 'a courier',
-        }),
-        buildRequest(),
-      );
-
-      expect(created.promptBuilderService.buildPrompt).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({
-          action: 'walking toward the camera',
-          subject: 'a courier',
-        }),
-        ORG,
-      );
-    });
-
-    it('does not dispatch a foreign-organization reference id to the provider', async () => {
-      const { falService, ingredientsService, promptBuilderService } =
-        await generateFalVideo(
-          [foreignId],
-          [
-            { id: sameTenantId, organizationId: ORG },
-            { id: foreignId, organizationId: FOREIGN_ORG },
-          ],
-        );
-
-      expect(ingredientsService.findOne).toHaveBeenCalledWith(
-        expect.objectContaining({
-          id: foreignId,
-          isDeleted: false,
-          organizationId: ORG,
-        }),
-      );
-      expect(promptBuilderService.buildPrompt).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ references: [] }),
-        ORG,
-      );
-      expect(falService.submitQueuedMedia).toHaveBeenCalled();
-      expect(
-        JSON.stringify(falService.submitQueuedMedia.mock.calls),
-      ).not.toContain(foreignId);
-    });
-
-    it('does not dispatch a soft-deleted same-tenant reference id', async () => {
-      const { falService, promptBuilderService } = await generateFalVideo(
-        [deletedId],
-        [{ id: deletedId, isDeleted: true, organizationId: ORG }],
-      );
-
-      expect(promptBuilderService.buildPrompt).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ references: [] }),
-        ORG,
-      );
-      expect(falService.submitQueuedMedia).toHaveBeenCalled();
-      expect(
-        JSON.stringify(falService.submitQueuedMedia.mock.calls),
-      ).not.toContain(deletedId);
-    });
-  });
-});
-
-describe('persisted video error identity', () => {
-  it('keeps persisted IDs on post-prepare dispatch rejection', async () => {
+  describe('a failing stage', () => {
     const original = new HttpException(
-      { code: 'PRICING_UNAVAILABLE', detail: 'Unavailable' },
-      422,
+      { code: 'ORIGINAL', detail: 'Original error' },
+      409,
     );
-    const context = {
-      ingredientData: { id: 'persisted-video' },
-      pendingIngredientIds: ['persisted-video', 'pending-output'],
-    };
-    const preparation = {
-      resolve: vi
-        .fn()
-        .mockResolvedValue({ model: 'model', user: { organizationId: 'org' } }),
-      prepare: vi.fn().mockResolvedValue(context),
-    };
-    const execution = {
-      prepareProviderDispatch: vi.fn(() => {
-        throw original;
-      }),
-      failPlaceholderBeforeDispatch: vi.fn().mockRejectedValue(original),
-    };
-    const service = new VideoGenerationService(
-      {} as never,
-      {} as never,
-      execution as never,
-      preparation as never,
-      {} as never,
-      {} as never,
-      videoDispatchClaimsFixture() as never,
+
+    it.each(['brand', 'storage'] as const)(
+      'surfaces the %s error as it is when no video was saved',
+      async (stage) => {
+        const world = createWorld();
+        world.broken[stage] = original;
+
+        await expect(world.generate()).rejects.toBe(original);
+        expect(world.videos).toEqual([]);
+      },
     );
-    const error = await service
-      .generateVideo({} as never, {} as never, {} as never)
-      .catch((caught: unknown) => caught);
-    expect(error).toMatchObject({
-      persistedVideoIngredientIds: context.pendingIngredientIds,
-    });
-    expect((error as HttpException).getStatus()).toBe(422);
-    expect((error as HttpException).getResponse()).toEqual(
-      original.getResponse(),
-    );
-    expect(execution.failPlaceholderBeforeDispatch).toHaveBeenCalledWith(
-      context,
-      original,
+
+    it.each([
+      {
+        cause: 'link',
+        run: (world: World) =>
+          world.generate(
+            { outputs: 2 },
+            {
+              onLinked: async () => {
+                throw original;
+              },
+            },
+          ),
+        saved: ['video-1'],
+      },
+      {
+        cause: 'completion',
+        run: (world: World) => {
+          world.broken.completion = original;
+          return world.generate({ outputs: 2 });
+        },
+        saved: ['video-1', 'video-2'],
+      },
+    ])(
+      'names the saved videos when the $cause fails',
+      async ({ run, saved }) => {
+        const world = createWorld();
+
+        const error = await run(world).catch((caught) => caught);
+
+        expect(error).toMatchObject({
+          cause: original,
+          persistedVideoIngredientIds: saved,
+        });
+        expect(error.getStatus()).toBe(409);
+        expect(error.getResponse()).toEqual(original.getResponse());
+      },
     );
   });
-
-  it.each(['resolve', 'prepare', 'cleanup', 'execute', 'complete'])(
-    'preserves the %s boundary without inventing identity before context',
-    async (stage) => {
-      const original = new HttpException(
-        { code: 'ORIGINAL', detail: 'Original error' },
-        409,
-      );
-      const context = {
-        ingredientData: { id: 'persisted' },
-        pendingIngredientIds: ['persisted'],
-      };
-      const preparation = {
-        resolve: vi.fn().mockResolvedValue({
-          model: 'model',
-          user: { organizationId: 'org' },
-        }),
-        prepare: vi.fn().mockResolvedValue(context),
-      };
-      const execution = {
-        prepareProviderDispatch: vi.fn(),
-        execute: vi.fn().mockResolvedValue(undefined),
-        failPlaceholderBeforeDispatch: vi.fn().mockRejectedValue(original),
-      };
-      const completion = { complete: vi.fn().mockResolvedValue({}) };
-      const credits = {
-        ensureDeferredCredits: vi.fn().mockResolvedValue(undefined),
-      };
-      if (stage === 'resolve' || stage === 'prepare')
-        preparation[stage].mockRejectedValue(original);
-      if (stage === 'cleanup') {
-        execution.prepareProviderDispatch.mockImplementation(() => {
-          throw new Error('dispatch');
-        });
-      }
-      if (stage === 'execute')
-        execution.execute.mockImplementation(async () => {
-          context.pendingIngredientIds.push('second-output');
-          throw original;
-        });
-      if (stage === 'complete') completion.complete.mockRejectedValue(original);
-      const service = new VideoGenerationService(
-        completion as never,
-        credits as never,
-        execution as never,
-        preparation as never,
-        {} as never,
-        {} as never,
-        videoDispatchClaimsFixture() as never,
-      );
-      const error = await service
-        .generateVideo({} as never, {} as never, {} as never)
-        .catch((caught: unknown) => caught);
-      if (stage === 'resolve' || stage === 'prepare')
-        expect(error).toBe(original);
-      else
-        expect(error).toMatchObject({
-          persistedVideoIngredientIds: context.pendingIngredientIds,
-          cause: original,
-        });
-      expect((error as HttpException).getStatus()).toBe(409);
-    },
-  );
 });
 
-describe('native reference proof at the manual dispatch boundary', () => {
-  it.each([
-    'unchanged',
-    'missing-proof',
-    'swapped-url',
-    'swapped-asset',
-    'removed-proof',
-    'stale-bytes',
-  ])(
-    'preserves credits preparation and stops invalid dispatch: %s',
-    async (change) => {
-      const reference = {
-        assetId: 'video-1',
-        organizationId: 'org-1',
-        sourceKey: 'videos/stored.mp4',
-        sourceVersion: 'a'.repeat(64),
-        duration: 4,
-        width: 1280,
-        height: 720,
-        framesPerSecond: 24,
-        sizeBytes: 1_000_000,
-        url: 'https://storage.test/signed',
-      };
-      const endpoint = 'bytedance/seedance-2.5/reference-to-video';
-      const context = {
-        modelEndpoint: endpoint,
-        user: { organizationId: 'org-1' },
-        ingredientData: { id: 'persisted' },
-        pendingIngredientIds: ['persisted'],
-        nativeVideoReferences:
-          change === 'missing-proof' ? undefined : [reference],
-        preparedFalDispatch: {
-          endpoint,
-          input: { video_urls: [reference.url] },
-        },
-      };
-      const failure = new Error('Native reference validation failed');
-      const preparation = {
-        resolve: vi.fn().mockResolvedValue({
-          createVideoDto: {},
-          model: `fal/${endpoint}`,
-          user: context.user,
-        }),
-        prepare: vi.fn().mockResolvedValue(context),
-        assertFreshNativeVideoReferences:
-          change === 'stale-bytes'
-            ? vi.fn().mockRejectedValue(failure)
-            : vi.fn().mockResolvedValue(undefined),
-      };
-      const execution = {
-        prepareProviderDispatch: vi.fn(),
-        execute: vi.fn().mockResolvedValue(undefined),
-        failPlaceholderBeforeDispatch: vi.fn().mockRejectedValue(failure),
-      };
-      const completion = { complete: vi.fn().mockResolvedValue({}) };
-      const credits = {
-        ensureDeferredCredits: vi.fn().mockResolvedValue(undefined),
-      };
-      const service = new VideoGenerationService(
-        completion as never,
-        credits as never,
-        execution as never,
-        preparation as never,
-        {} as never,
-        {} as never,
-        videoDispatchClaimsFixture() as never,
-      );
-      const onCreditsPrepared = async () => {
-        if (change === 'swapped-url')
-          context.preparedFalDispatch.input.video_urls = [
-            'https://caller.test/replacement',
-          ];
-        if (change === 'swapped-asset')
-          context.nativeVideoReferences = [
-            { ...reference, assetId: 'video-2' },
-          ];
-        if (change === 'removed-proof')
-          context.nativeVideoReferences = undefined;
-      };
-      const result = service.generateVideo(
+/**
+ * The coordinator between prepared stages, for contexts that preparation only
+ * builds from measured media. `steps` keeps the stages in the order they ran.
+ */
+function createCoordinator(
+  prepared: object,
+  {
+    execute = async () => undefined,
+    isFresh = true,
+    model = 'model',
+  }: {
+    execute?: () => Promise<void>;
+    isFresh?: boolean;
+    model?: string;
+  } = {},
+) {
+  const steps: string[] = [];
+  const quotes: unknown[][] = [];
+  const context = Object.assign(prepared, {
+    ingredientData: { id: 'persisted' },
+    pendingIngredientIds: ['persisted'],
+    user: { organizationId: ORG },
+  });
+  const service = new VideoGenerationService(
+    generationKindsWithOff(),
+    {
+      complete: async () => {
+        steps.push('complete');
+        return { data: { id: 'persisted' } };
+      },
+    } as never,
+    {
+      ensureDeferredCredits: async (...quote: unknown[]) => {
+        steps.push('quote');
+        quotes.push(quote);
+      },
+    } as never,
+    {
+      execute: async () => {
+        steps.push('execute');
+        await execute();
+      },
+      failPlaceholderBeforeDispatch: async (_: unknown, error: unknown) => {
+        steps.push('fail');
+        throw error;
+      },
+      prepareProviderDispatch: () => undefined,
+    } as never,
+    {
+      assertFreshNativeVideoReferences: async () => {
+        if (!isFresh) throw new Error('The stored clip changed');
+      },
+      prepare: async () => context,
+      resolve: async () => ({ createVideoDto: {}, model, user: context.user }),
+    } as never,
+    {} as never,
+    {} as never,
+    { claim: async () => true, findReplay: async () => null } as never,
+  );
+  return {
+    generate: (onCreditsPrepared?: () => Promise<void>) =>
+      service.generateVideo(
         {} as never,
         {} as never,
         {} as never,
         undefined,
         undefined,
         onCreditsPrepared,
-      );
-      if (change === 'unchanged') {
-        await expect(result).resolves.toEqual({});
-        expect(execution.execute).toHaveBeenCalledTimes(1);
-        expect(execution.execute).toHaveBeenCalledWith(context);
-        expect(
-          preparation.assertFreshNativeVideoReferences,
-        ).toHaveBeenCalledTimes(1);
-        expect(
-          preparation.assertFreshNativeVideoReferences,
-        ).toHaveBeenCalledWith(context);
-        const evidence = bindSeedanceVideoReferences(endpoint, 'org-1', [
-          reference,
-        ]);
-        expect(credits.ensureDeferredCredits).toHaveBeenCalledWith(
-          {},
-          `fal/${endpoint}`,
-          'org-1',
-          {},
-          context.preparedFalDispatch.input,
-          evidence,
-        );
-      } else {
-        await expect(result).rejects.toThrow();
-        expect(execution.execute).not.toHaveBeenCalled();
-        expect(execution.failPlaceholderBeforeDispatch).toHaveBeenCalledTimes(
-          1,
-        );
-      }
-      if (change === 'missing-proof')
-        expect(credits.ensureDeferredCredits).not.toHaveBeenCalled();
-    },
-  );
-});
-
-describe('VideoGenerationService reference video seconds on MiniMax H3', () => {
-  const run = async (model: string, referenceVideoSeconds?: number) => {
-    const context = {
-      ingredientData: { id: 'ingredient-1' },
-      model,
-      pendingIngredientIds: ['ingredient-1'],
-      promptParams: {
-        duration: 4,
-        reference_video_urls: ['https://example.test/ref.mp4'],
-      },
-      referenceVideoSeconds,
-      user: { organizationId: 'org-1' },
-    };
-    const credits = {
-      ensureDeferredCredits: vi.fn().mockResolvedValue(undefined),
-    };
-    const service = new VideoGenerationService(
-      { complete: vi.fn().mockResolvedValue({}) } as never,
-      credits as never,
-      {
-        execute: vi.fn().mockResolvedValue(undefined),
-        failPlaceholderBeforeDispatch: vi.fn(),
-        prepareProviderDispatch: vi.fn(),
-      } as never,
-      {
-        assertFreshNativeVideoReferences: vi.fn(),
-        prepare: vi.fn().mockResolvedValue(context),
-        resolve: vi.fn().mockResolvedValue({ model, user: context.user }),
-      } as never,
-      {} as never,
-      {} as never,
-      videoDispatchClaimsFixture() as never,
-    );
-    await service.generateVideo({} as never, {} as never, {} as never);
-    return credits.ensureDeferredCredits.mock.calls[0]?.[5];
+      ),
+    quotes,
+    steps,
   };
+}
+
+describe('proof of a native video reference', () => {
+  const endpoint = 'bytedance/seedance-2.5/reference-to-video';
+  const reference = {
+    assetId: 'video-1',
+    duration: 4,
+    framesPerSecond: 24,
+    height: 720,
+    organizationId: ORG,
+    sizeBytes: 1_000_000,
+    sourceKey: 'videos/stored.mp4',
+    sourceVersion: 'a'.repeat(64),
+    url: 'https://storage.test/signed',
+    width: 1280,
+  };
+  const contextWith = (nativeVideoReferences?: Array<typeof reference>) => ({
+    modelEndpoint: endpoint,
+    nativeVideoReferences,
+    preparedFalDispatch: { endpoint, input: { video_urls: [reference.url] } },
+  });
+  const model = `fal/${endpoint}`;
+
+  it('is quoted and sent while it stays the same', async () => {
+    const context = contextWith([reference]);
+    const { generate, quotes, steps } = createCoordinator(context, { model });
+
+    await generate();
+
+    expect(steps).toEqual(['quote', 'execute', 'complete']);
+    expect(quotes).toEqual([
+      [
+        {},
+        model,
+        ORG,
+        {},
+        context.preparedFalDispatch.input,
+        bindSeedanceVideoReferences(endpoint, ORG, [reference]),
+      ],
+    ]);
+  });
+
+  it('stops the job before the quote when it is missing', async () => {
+    const { generate, steps } = createCoordinator(contextWith(), { model });
+
+    await expect(generate()).rejects.toThrow();
+    expect(steps).toEqual(['fail']);
+  });
 
   it.each([
-    MODEL_KEYS.REPLICATE_MINIMAX_H3,
-    MODEL_KEYS.REPLICATE_MINIMAX_H3_LITE,
-    MODEL_KEYS.REPLICATE_MINIMAX_H3_HIGHSPEED,
-  ])('quotes the measured reference seconds for %s', async (model) => {
-    await expect(run(model, 15)).resolves.toEqual({ inputDuration: 15 });
+    [
+      'its link is swapped',
+      (context: ReturnType<typeof contextWith>) => {
+        context.preparedFalDispatch.input.video_urls = [
+          'https://caller.test/replacement',
+        ];
+      },
+    ],
+    [
+      'its asset is swapped',
+      (context: ReturnType<typeof contextWith>) => {
+        context.nativeVideoReferences = [{ ...reference, assetId: 'video-2' }];
+      },
+    ],
+    [
+      'it is removed',
+      (context: ReturnType<typeof contextWith>) => {
+        context.nativeVideoReferences = undefined;
+      },
+    ],
+  ])('stops the job when %s after the quote', async (_case, change) => {
+    const context = contextWith([reference]);
+    const { generate, steps } = createCoordinator(context, { model });
+
+    await expect(generate(async () => change(context))).rejects.toThrow();
+    expect(steps).toEqual(['quote', 'fail']);
   });
 
-  it('quotes no reference seconds when the request has none', async () => {
-    await expect(
-      run(MODEL_KEYS.REPLICATE_MINIMAX_H3, undefined),
-    ).resolves.toEqual({ inputDuration: 0 });
-  });
+  it('stops the job when the stored clip changed', async () => {
+    const { generate, steps } = createCoordinator(contextWith([reference]), {
+      isFresh: false,
+      model,
+    });
 
-  it('sends no reference evidence for other models', async () => {
-    await expect(
-      run(MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDREAM_4_5, 15),
-    ).resolves.toBeUndefined();
+    await expect(generate()).rejects.toThrow('The stored clip changed');
+    expect(steps).toEqual(['quote', 'fail']);
   });
 });
+
+describe('seconds of a reference video on MiniMax H3', () => {
+  it.each([
+    [MODEL_KEYS.REPLICATE_MINIMAX_H3, 15, { inputDuration: 15 }],
+    [MODEL_KEYS.REPLICATE_MINIMAX_H3_LITE, 15, { inputDuration: 15 }],
+    [MODEL_KEYS.REPLICATE_MINIMAX_H3_HIGHSPEED, 15, { inputDuration: 15 }],
+    [MODEL_KEYS.REPLICATE_MINIMAX_H3, undefined, { inputDuration: 0 }],
+    [BATCH_MODEL, 15, undefined],
+  ])('quotes %s with %s seconds as %j', async (model, seconds, evidence) => {
+    const { generate, quotes } = createCoordinator(
+      { promptParams: { duration: 4 }, referenceVideoSeconds: seconds },
+      { model },
+    );
+
+    await generate();
+
+    expect(quotes.map((quote) => quote[5])).toEqual([evidence]);
+  });
+});
+
+it.each([true, undefined])(
+  'tells the caller whether the saved jobs can still finish (%s)',
+  async (isFailureConfirmed) => {
+    const { generate } = createCoordinator(
+      { isFailureConfirmed },
+      {
+        execute: async () => {
+          throw new Error('refused');
+        },
+      },
+    );
+
+    await expect(generate()).rejects.toMatchObject({
+      isFailureConfirmed: isFailureConfirmed ?? false,
+      persistedVideoIngredientIds: ['persisted'],
+    });
+  },
+);

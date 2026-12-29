@@ -61,6 +61,7 @@ describe('PlatformSchedulesProcessor', () => {
   const editorRenderBacklog = { publishBacklog: handler() };
   const queueMetrics = { publishQueueMetrics: handler() };
   const credits = {
+    checkProviderBalances: handler(),
     grantLifetimeDealCredits: handler(),
     renewCreatorSubscriptions: handler(),
     resetWeeklyUsage: handler(),
@@ -98,6 +99,8 @@ describe('PlatformSchedulesProcessor', () => {
     reconcilePendingExecutions: handler(),
     recoverWorkspaceTaskRollups: handler(),
     recoverAgentTransfers: handler(),
+    wakeWaitingAgentEvents: handler(),
+    recoverDelayedRuns: handler(),
   };
   const crun = { reconcile: handler(), synchronizeContracts: handler() };
   const logger = { debug: vi.fn(), warn: vi.fn() };
@@ -187,6 +190,10 @@ describe('PlatformSchedulesProcessor', () => {
       [
         PLATFORM_SCHEDULED_TASKS.LIFETIME_DEAL_CREDIT_GRANT,
         credits.grantLifetimeDealCredits,
+      ],
+      [
+        PLATFORM_SCHEDULED_TASKS.PROVIDER_BALANCE_CHECK,
+        credits.checkProviderBalances,
       ],
       [PLATFORM_SCHEDULED_TASKS.USAGE_WEEK_RESET, credits.resetWeeklyUsage],
       [
@@ -319,6 +326,14 @@ describe('PlatformSchedulesProcessor', () => {
       [
         PLATFORM_SCHEDULED_TASKS.AGENT_TRANSFER_RECOVERY,
         workflowSchedules.recoverAgentTransfers,
+      ],
+      [
+        PLATFORM_SCHEDULED_TASKS.AGENT_EVENT_WAITS,
+        workflowSchedules.wakeWaitingAgentEvents,
+      ],
+      [
+        PLATFORM_SCHEDULED_TASKS.WORKFLOW_DELAY_RECOVERY,
+        workflowSchedules.recoverDelayedRuns,
       ],
       [PLATFORM_SCHEDULED_TASKS.X_MENTION_SUBSCRIPTION, xMentions.reconcile],
       [

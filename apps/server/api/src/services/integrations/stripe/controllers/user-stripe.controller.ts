@@ -1,3 +1,4 @@
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 /**
  * User Stripe Controller
  * Handles user-level Stripe payments for consumer apps (getshareable.app).
@@ -48,6 +49,7 @@ import {
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
+@WithoutBrandLimit('billing')
 @AutoSwagger()
 @ApiTags('User Stripe')
 @Controller('users/stripe')
@@ -132,7 +134,7 @@ export class UserStripeController {
       );
 
       // Create checkout session
-      const successUrl = `${origin}${APP_ROUTES.SETTINGS.CREDITS}?credits=success`;
+      const successUrl = `${origin}${APP_ROUTES.SETTINGS.CREDITS}&credits=success`;
       const cancelUrl = `${origin}${APP_ROUTES.SETTINGS.CREDITS}`;
 
       const session = await this.stripeService.createUserPaymentSession({

@@ -1,4 +1,4 @@
-import useIngredientActions from '@genfeedai/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions';
+import { useIngredientActions } from '@genfeedai/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import MasonryConfirmBridge from '@ui/masonry/shared/MasonryConfirmBridge';
@@ -16,7 +16,7 @@ vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
 vi.mock(
   '@genfeedai/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions',
   () => ({
-    default: vi.fn(() => ({
+    useIngredientActions: vi.fn(() => ({
       actionStates: {},
       clearUpscaleConfirm: vi.fn(),
       executeUpscale: vi.fn(),

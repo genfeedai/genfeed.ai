@@ -1,4 +1,10 @@
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
+import {
+  type AgentReplySettlement,
+  type DeductOverflow,
+  releaseAgentRoundHolds,
+  settleAgentReply,
+} from '@api/collections/credits/services/credit-agent-round.util';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { publishAvailableBalance } from '@api/collections/credits/services/credit-balance-event.util';
 import { computeCycleCredits } from '@api/collections/credits/services/credit-cycle-metrics.util';
@@ -19,8 +25,12 @@ import {
 } from '@api/collections/credits/services/credit-reset-retention.util';
 import { retryOnCreditConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import {
+  type AddCreditsCoreInput,
   BALANCE_TX_OPTIONS,
+  type CreditAdditionResult,
+  type CreditDeductionResult,
   creditTransactionOptions,
+  type DeductCreditsCoreInput,
 } from '@api/collections/credits/services/credit-transaction-options';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { readCreditUsage } from '@api/collections/credits/services/credit-usage-summary.util';
@@ -63,34 +73,6 @@ import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { Injectable } from '@nestjs/common';
 
-type DeductCreditsCoreInput = {
-  creditsToDeduct: number;
-  description: string;
-  options: IDeductCreditsOptions | undefined;
-  organizationId: string;
-  source: ActivitySource;
-  url: string;
-  userId: string;
-};
-
-type AddCreditsCoreInput = {
-  creditsToAdd: number;
-  description: string;
-  expiresAt: Date;
-  options: IAddCreditsOptions | undefined;
-  organizationId: string;
-  source: string;
-};
-
-type CreditDeductionResult = {
-  newBalance: number;
-  wasApplied: boolean;
-};
-
-type CreditAdditionResult = CreditDeductionResult & {
-  currentBalance: number;
-};
-
 /**
  * Metered credits utility service — the real ledger, bound when
  * `usesMeteredCredits()` is true (SaaS cloud or licensed self-host). The
@@ -118,9 +100,8 @@ export class CreditsUtilsService implements ICreditsUtilsService {
   private async markOrganizationAsHavingCredits(
     organizationId: string,
   ): Promise<void> {
-    // `OrganizationSetting` has no `isDeleted` column, so `scopedWhere` built a
-    // filter Prisma rejects outright — every credit grant that reached this
-    // point threw PrismaClientValidationError (API-GENFEED-AI-7T).
+    // `OrganizationSetting` has no `isDeleted` column: a `scopedWhere` filter
+    // made every credit grant throw PrismaClientValidationError (API-GENFEED-AI-7T).
     const organizationSettings =
       await this.organizationSettingsService.findOneSelect(
         { organizationId },
@@ -137,7 +118,11 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     }
   }
 
-  // Utitlities
+  /**
+   * Admission runs inside every retry of the balance transaction. Use it to
+   * lock and validate the caller's claim until the debit commits. Throwing
+   * aborts the transaction, so the callback must have no external effects.
+   */
   async deductCreditsFromOrganization(
     organizationId: string,
     userId: string,
@@ -145,6 +130,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     description: string,
     source: ActivitySource = ActivitySource.SCRIPT,
     options?: IDeductCreditsOptions,
+    admission?: CreditReservationAdmission,
   ): Promise<void> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -168,8 +154,9 @@ export class CreditsUtilsService implements ICreditsUtilsService {
 
       const { newBalance, wasApplied } = await retryOnCreditConflict(() =>
         this.transactionUtil.runInTransaction(
-          (tx) =>
-            this.deductCreditsCore(
+          async (tx) => {
+            if (admission) await admission(tx);
+            return this.deductCreditsCore(
               {
                 creditsToDeduct,
                 description,
@@ -180,7 +167,8 @@ export class CreditsUtilsService implements ICreditsUtilsService {
                 userId,
               },
               tx,
-            ),
+            );
+          },
           { ...BALANCE_TX_OPTIONS, operation: 'credits.deduct' },
         ),
       );
@@ -190,23 +178,18 @@ export class CreditsUtilsService implements ICreditsUtilsService {
           idempotencyKey: options?.idempotencyKey,
           organizationId,
         });
-        // Replay of an already-applied deduction: the balance and ledger
-        // entry are untouched, but a prior attempt may have crashed before
-        // reaching cache invalidation below. Invalidate on every replay so a
-        // reaper-driven retry (e.g. referrals.service.ts) can't leave the
-        // access-bootstrap cache stale. Do not re-emit the websocket balance
-        // event or the credits.activity event for a transaction key that was
-        // already applied.
+        // Replay: the balance and ledger entry are untouched, but a prior attempt
+        // may have crashed before the cache invalidation below, so invalidate on
+        // every replay: a reaper-driven retry (e.g. referrals.service.ts) must
+        // not leave access-bootstrap stale. Do not re-emit the balance event or
+        // the credits.activity event.
         await this.accessBootstrapCacheService.invalidateForOrganization(
           organizationId,
         );
         return;
       }
 
-      const websocketUrl = `/credits/${organizationId}`;
-      await this.websocketService.emit(websocketUrl, {
-        balance: newBalance,
-      });
+      await this.emitBalance(organizationId, newBalance);
       await this.accessBootstrapCacheService.invalidateForOrganization(
         organizationId,
       );
@@ -230,7 +213,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
 
   private async deductCreditsCore(
     input: DeductCreditsCoreInput,
-    tx?: PrismaTransactionClient,
+    tx: PrismaTransactionClient,
   ): Promise<CreditDeductionResult> {
     const existingByIdempotencyKey = input.options?.idempotencyKey
       ? await this.findTransactionByIdempotencyKey(
@@ -246,21 +229,13 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     }
 
     if (input.options?.referenceId && input.options.referenceType) {
-      const existingTransaction = tx
-        ? await tx.creditTransaction.findFirst({
-            where: scopedWhere(input.organizationId, {
-              category: CreditTransactionCategory.DEDUCT,
-              referenceId: input.options.referenceId,
-              referenceType: input.options.referenceType,
-            }),
-          })
-        : await this.creditTransactionsService.findOne(
-            scopedWhere(input.organizationId, {
-              category: CreditTransactionCategory.DEDUCT,
-              referenceId: input.options.referenceId,
-              referenceType: input.options.referenceType,
-            }),
-          );
+      const existingTransaction = await tx.creditTransaction.findFirst({
+        where: scopedWhere(input.organizationId, {
+          category: CreditTransactionCategory.DEDUCT,
+          referenceId: input.options.referenceId,
+          referenceType: input.options.referenceType,
+        }),
+      });
 
       if (existingTransaction) {
         this.loggerService.log(
@@ -301,6 +276,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     );
     const account = await this.billingAccountsService.resolveForOrganization(
       input.organizationId,
+      tx,
     );
     const snapshot = await this.creditBalanceService.applyDelta(
       input.organizationId,
@@ -394,9 +370,12 @@ export class CreditsUtilsService implements ICreditsUtilsService {
   async checkOrganizationCreditsAvailable(
     organizationId: string,
     requiredCredits: number,
+    tx?: PrismaTransactionClient,
   ): Promise<boolean> {
-    const currentBalance =
-      await this.getOrganizationCreditsBalance(organizationId);
+    const currentBalance = await this.getOrganizationCreditsBalance(
+      organizationId,
+      tx,
+    );
 
     return currentBalance >= requiredCredits;
   }
@@ -405,26 +384,24 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     organizationId: string,
     tx?: PrismaTransactionClient,
   ): Promise<number> {
-    const snapshot = await this.getWalletSnapshot(organizationId, tx);
-    return snapshot.available;
+    return (await this.getWalletSnapshot(organizationId, tx)).available;
   }
 
   async getWalletSnapshot(
     organizationId: string,
     tx?: PrismaTransactionClient,
   ): Promise<ICreditWalletSnapshot> {
-    const account =
-      await this.billingAccountsService.resolveForOrganization(organizationId);
+    const account = await this.billingAccountsService.resolveForOrganization(
+      organizationId,
+      tx,
+    );
 
     const balance = await this.creditBalanceService.getOrCreateBalance(
       organizationId,
       tx,
       account.id,
     );
-    return {
-      ...this.creditBalanceService.toSnapshot(balance),
-      organizationId,
-    };
+    return { ...this.creditBalanceService.toSnapshot(balance), organizationId };
   }
 
   private async getBillingWalletSnapshot(
@@ -445,23 +422,46 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     const account = await this.billingAccountsService.resolveForOrganization(
       input.organizationId,
     );
-    const request = {
-      ...input,
-      billingAccountId: account.id,
-    };
-    const reservation = admission
-      ? await this.creditReservationService.reserve(request, admission)
-      : await this.creditReservationService.reserve(request);
+    const reservation = await this.creditReservationService.reserve(
+      { ...input, billingAccountId: account.id },
+      admission,
+    );
     await this.publishBalance(input.organizationId);
     return reservation;
   }
 
   async settleReservation(
     input: ISettleCreditReservationInput,
+    admission?: CreditReservationAdmission | AgentReplySettlement,
   ): Promise<ICreditWalletSnapshot> {
-    const snapshot = await this.creditReservationService.settle(input);
-    await this.publishBalance(input.organizationId, snapshot.available);
+    const reservations = this.creditReservationService;
+    const org = input.organizationId;
+    const deduct: DeductOverflow = async (debit, tx) => {
+      await this.deductCreditsCore(debit, tx);
+      return this.getWalletSnapshot(org, tx);
+    };
+    const snapshot =
+      typeof admission === 'object'
+        ? await settleAgentReply(reservations, input, admission, deduct)
+        : await reservations.settle(input, admission);
+    await this.publishBalance(org, snapshot.available);
+    if (typeof admission === 'object' && admission.overflow)
+      await this.accessBootstrapCacheService.invalidateForOrganization(org);
     return snapshot;
+  }
+
+  async releaseAgentRoundHolds(
+    tx: PrismaTransactionClient,
+    organizationId: string,
+    executionId: string,
+  ) {
+    return releaseAgentRoundHolds(
+      this.creditReservationService,
+      tx,
+      organizationId,
+      executionId,
+      () => this.publishBalance(organizationId),
+    );
   }
 
   async releaseReservation(
@@ -470,6 +470,13 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     const snapshot = await this.creditReservationService.release(input);
     await this.publishBalance(input.organizationId, snapshot.available);
     return snapshot;
+  }
+
+  /** Unlike `publishBalance`, a failed publish reaches the credit write. */
+  private emitBalance(organizationId: string, balance: number) {
+    const path = `/credits/${organizationId}`;
+    const everybody = { brandId: null, organizationId };
+    return this.websocketService.emit(path, { balance }, everybody);
   }
 
   private publishBalance(organizationId: string, available?: number) {
@@ -574,9 +581,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     if (creditsToAdd > 0)
       await this.markOrganizationAsHavingCredits(organizationId);
     if (result.wasApplied) {
-      await this.websocketService.emit(`/credits/${organizationId}`, {
-        balance: result.newBalance,
-      });
+      await this.emitBalance(organizationId, result.newBalance);
     }
     await this.accessBootstrapCacheService.invalidateForOrganization(
       organizationId,
@@ -743,10 +748,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
 
       // Balance is persisted to the credit-balance table above (epic #735,
       // Phase C — no legacy auth provider identity write-back).
-      const websocketUrl = `/credits/${organizationId}`;
-      await this.websocketService.emit(websocketUrl, {
-        balance: newBalance,
-      });
+      await this.emitBalance(organizationId, newBalance);
 
       this.loggerService.log(`${url} successfully refunded credits`, {
         creditsToRefund,
@@ -967,10 +969,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
 
       // Balance is persisted to the credit-balance table above (epic #735,
       // Phase C — no legacy auth provider identity write-back).
-      const websocketUrl = `/credits/${organizationId}`;
-      await this.websocketService.emit(websocketUrl, {
-        balance: balanceAfterReset,
-      });
+      await this.emitBalance(organizationId, balanceAfterReset);
       await this.accessBootstrapCacheService.invalidateForOrganization(
         organizationId,
       );

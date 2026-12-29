@@ -16,7 +16,7 @@ export function ErrorLine({
 
   return (
     <div
-      className="mx-4 my-3 flex flex-wrap items-center gap-3 border-l-2 border-destructive py-1 pl-3 text-sm text-foreground/70 sm:mx-5"
+      className="mx-4 my-3 flex flex-wrap items-center gap-3 py-1 text-sm text-foreground/70 sm:mx-5"
       role="alert"
     >
       <TriangleAlert

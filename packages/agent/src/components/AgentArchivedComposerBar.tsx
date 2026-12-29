@@ -3,6 +3,7 @@
 import { AgentThreadUpdateNotice } from '@genfeedai/agent/components/AgentThreadUpdateNotice';
 import { isThreadGoneError } from '@genfeedai/agent/components/agent-thread-list.helpers';
 import { useConversationComposerShell } from '@genfeedai/agent/components/ConversationComposerShellContext';
+import { AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS } from '@genfeedai/agent/constants/conversation-layout.constant';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import PromptBarContainer from '@ui/layout/prompt-bar-container/PromptBarContainer';
@@ -31,6 +32,11 @@ export function AgentArchivedComposerBar({
 }: AgentArchivedComposerBarProps): ReactElement {
   const composerShell = useConversationComposerShell();
   const isPortaled = Boolean(composerShell?.portalTarget);
+  // Like the chat prompt bar: on a full-page thread it is the column footer, so
+  // it takes its own height instead of covering the end of the transcript.
+  const isSurfaceColumn = composerShell?.placement === 'surface' && !isPortaled;
+  const resolvedLayoutMode =
+    isPortaled || isSurfaceColumn ? 'inflow' : layoutMode;
   const [isUnarchiving, setIsUnarchiving] = useState(false);
   const [isMissingThread, setIsMissingThread] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,11 +62,12 @@ export function AgentArchivedComposerBar({
       className={cn(
         'w-full min-w-0 max-w-full',
         isPortaled && 'pointer-events-auto',
-        layoutMode === 'fixed' && 'bottom-2 md:bottom-4',
-        layoutMode === 'surface-fixed' && 'bottom-0',
+        isSurfaceColumn && AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS,
+        resolvedLayoutMode === 'fixed' && 'bottom-2 md:bottom-4',
+        resolvedLayoutMode === 'surface-fixed' && 'bottom-0',
       )}
-      layoutMode={isPortaled ? 'inflow' : layoutMode}
-      maxWidth={isPortaled ? 'full' : '4xl'}
+      layoutMode={resolvedLayoutMode}
+      maxWidth={isPortaled || isSurfaceColumn ? 'full' : '4xl'}
       zIndex={40}
     >
       <PromptBarComposer

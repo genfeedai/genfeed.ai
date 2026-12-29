@@ -54,7 +54,7 @@ export const AGENT_COPY_EN: AgentCopy = {
       detail:
         'Supervised by default. Switch on auto-publish when you trust it, channel by channel.',
       eyebrow: 'Your agent, with Genfeed',
-      footer: 'Publishes to every channel you connect',
+      footer: 'Publishes to the channels your agent supports',
       items: [
         {
           label: 'You say',

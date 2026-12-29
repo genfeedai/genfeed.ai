@@ -2,6 +2,7 @@ import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import { readAgentThreadModelChoices } from '@api/collections/agent-threads/utils/agent-thread-model-choices.util';
 import {
   ActionOrigin,
+  AgentAutonomyMode,
   AgentGenerationMode,
   AgentType,
   BrandInterviewStatus,
@@ -12,7 +13,11 @@ import {
   GenerationEntryChannel,
 } from '@genfeedai/contracts/interfaces/content/generation-entry.interface';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AgentTurnAcceptanceService,
@@ -27,6 +32,8 @@ describe('AgentTurnAcceptanceService', () => {
   };
   const prisma = {
     agentThread: {
+      createMany: vi.fn(),
+      findFirst: vi.fn(),
       findFirstOrThrow: vi.fn(),
       upsert: vi.fn(),
     },
@@ -34,6 +41,8 @@ describe('AgentTurnAcceptanceService', () => {
       updateMany: vi.fn(),
       findFirst: vi.fn(),
     },
+    agentMessage: { findFirst: vi.fn() },
+    workflowExecution: { findFirst: vi.fn() },
   };
   const scopeService = {
     prepareForTurn: vi.fn(),
@@ -49,6 +58,7 @@ describe('AgentTurnAcceptanceService', () => {
   const streamPublisher = { publishTurnAccepted: vi.fn() };
 
   const threadEngine = { getSnapshot: vi.fn(), resolveInputRequest: vi.fn() };
+  const turnClaims = { assertNotRunningLocally: vi.fn() };
   let service: AgentTurnAcceptanceService;
 
   beforeEach(() => {
@@ -62,6 +72,7 @@ describe('AgentTurnAcceptanceService', () => {
       agentMessagesService as never,
       threadEngine as never,
       streamPublisher as never,
+      turnClaims as never,
     );
     scopeService.prepareForTurn.mockResolvedValue({
       initialBrandId: 'brand-1',
@@ -70,12 +81,29 @@ describe('AgentTurnAcceptanceService', () => {
         contextVersion: 1,
       },
     });
-    prisma.agentThread.upsert.mockImplementation(({ create }) =>
-      Promise.resolve({
-        brandId: create.brandId,
-        contextVersion: create.contextVersion,
-      }),
+    // A thread table with its primary key. `upsert` behaves as Prisma runs one
+    // with filters beside the id: a read, then an insert that can lose.
+    const threads = new Map<string, Record<string, unknown>>();
+    prisma.agentThread.createMany.mockImplementation(async ({ data }) => {
+      for (const row of data) {
+        if (!threads.has(row.id)) threads.set(row.id, row);
+      }
+    });
+    prisma.agentThread.findFirst.mockImplementation(
+      async ({ where }) => threads.get(where.id) ?? null,
     );
+    prisma.agentThread.upsert.mockImplementation(async ({ create }) => {
+      const existing = threads.get(create.id);
+      await Promise.resolve();
+      if (existing) return existing;
+      if (threads.has(create.id)) {
+        throw Object.assign(new Error('Unique constraint failed'), {
+          code: 'P2002',
+        });
+      }
+      threads.set(create.id, create);
+      return create;
+    });
     workflowRunner.enqueueWorkflow.mockResolvedValue({
       executionId: 'execution-1',
     });
@@ -95,6 +123,34 @@ describe('AgentTurnAcceptanceService', () => {
     agentMessagesService.addMessage.mockResolvedValue({});
   });
 
+  it('queues nothing while a computer runs a turn in the thread', async () => {
+    scopeService.prepareForTurn.mockResolvedValue({
+      existingScope: { contextVersion: 1, threadId: 'thread-1' },
+    });
+    prisma.agentThread.findFirstOrThrow.mockResolvedValue({
+      brandId: null,
+      contextVersion: 1,
+      id: 'thread-1',
+      status: 'active',
+    });
+    turnClaims.assertNotRunningLocally.mockRejectedValue(
+      new Error('running on a computer'),
+    );
+
+    await expect(
+      service.accept(
+        { clientRequestId: 'r-1', content: 'Hi', threadId: 'thread-1' },
+        { organizationId: 'org-1', userId: 'user-1' },
+      ),
+    ).rejects.toThrow('running on a computer');
+    expect(turnClaims.assertNotRunningLocally).toHaveBeenCalledWith(
+      'thread-1',
+      'org-1',
+    );
+    expect(workflowRunner.enqueueWorkflow).not.toHaveBeenCalled();
+    expect(agentMessagesService.addMessage).not.toHaveBeenCalled();
+  });
+
   it('creates the conversation with the picks made before its first message', async () => {
     await service.accept(
       {
@@ -105,10 +161,125 @@ describe('AgentTurnAcceptanceService', () => {
       { organizationId: 'org-1', userId: 'user-1' },
     );
 
-    const [{ create }] = prisma.agentThread.upsert.mock.calls[0];
+    const [create] = prisma.agentThread.createMany.mock.calls[0][0].data;
     expect(readAgentThreadModelChoices(create.config)).toEqual({
       image: { choiceId: 'hd', modelKey: '' },
     });
+  });
+
+  it('gives two identical sends made at once the same accepted turn', async () => {
+    const send = () =>
+      service.accept(
+        { clientRequestId: 'sent-twice', content: 'A coast' },
+        { organizationId: 'org-1', userId: 'user-1' },
+      );
+
+    const [first, second] = await Promise.all([send(), send()]);
+
+    expect({ ...second, queuedAt: first.queuedAt }).toEqual(first);
+  });
+
+  it('refuses a thread id that is taken by a thread the request cannot read', async () => {
+    prisma.agentThread.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.accept(
+        { clientRequestId: 'taken', content: 'A coast' },
+        { organizationId: 'org-1', userId: 'user-1' },
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(workflowRunner.enqueueWorkflow).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a turn another agent started', true],
+    ['a turn a person sent', undefined],
+  ])('queues %s as such', async (_label, isSubAgent) => {
+    await service.accept(
+      {
+        clientRequestId: 'who-started',
+        content: 'A coast',
+        ...(isSubAgent ? { isSubAgent } : {}),
+      },
+      { organizationId: 'org-1', userId: 'user-1' },
+    );
+
+    const [queued] = workflowRunner.enqueueWorkflow.mock.calls[0];
+    expect(queued.inputValues.request.isSubAgent).toBe(isSubAgent);
+  });
+
+  it('takes a budget only from the server, never from the request', async () => {
+    const context = { organizationId: 'org-1', userId: 'user-1' };
+    await service.accept(
+      {
+        autonomyMode: AgentAutonomyMode.AUTO_PUBLISH,
+        clientRequestId: 'client',
+        content: 'A coast',
+        creditBudget: 1_000,
+      },
+      context,
+    );
+    await service.accept(
+      {
+        clientRequestId: 'helper',
+        content: 'A coast',
+        creditBudget: 1_000,
+        isSubAgent: true,
+      },
+      context,
+      {
+        autonomyMode: AgentAutonomyMode.SUPERVISED,
+        budget: {
+          creditBudget: 20,
+          parentRunId: 'run-1',
+          strategyId: 'strategy-1',
+        },
+      },
+    );
+
+    const [client, helper] = workflowRunner.enqueueWorkflow.mock.calls.map(
+      ([queued]) => queued,
+    );
+    for (const key of ['autonomyMode', 'creditBudget', 'strategyId'])
+      expect(client.inputValues.request).not.toHaveProperty(key);
+    expect(client.source).toBe('AgentTurnAcceptanceService.accept');
+    expect(helper).toMatchObject({
+      inputValues: {
+        request: {
+          autonomyMode: AgentAutonomyMode.SUPERVISED,
+          creditBudget: 20,
+          isSubAgent: true,
+          strategyId: 'strategy-1',
+        },
+      },
+      metadata: { spendRunId: 'run-1', spendStrategyId: 'strategy-1' },
+      source: 'AgentSpawnService.spawnSubAgent',
+    });
+    // Its own key, so it does not read as one of the agent's scheduled runs.
+    expect(helper.metadata).not.toHaveProperty('strategyId');
+  });
+
+  it('takes a helper’s autonomy mode only from the server, with no budget or strategy', async () => {
+    await service.accept(
+      {
+        autonomyMode: AgentAutonomyMode.AUTO_PUBLISH,
+        clientRequestId: 'helper',
+        content: 'A coast',
+        isSubAgent: true,
+      },
+      { organizationId: 'org-1', userId: 'user-1' },
+      { autonomyMode: AgentAutonomyMode.SUPERVISED },
+    );
+
+    const [helper] = workflowRunner.enqueueWorkflow.mock.calls[0];
+    expect(helper).toMatchObject({
+      inputValues: { request: { autonomyMode: AgentAutonomyMode.SUPERVISED } },
+      source: 'AgentSpawnService.spawnSubAgent',
+    });
+    for (const key of ['creditBudget', 'strategyId'])
+      expect(helper.inputValues.request).not.toHaveProperty(key);
+    for (const key of ['spendRunId', 'spendStrategyId'])
+      expect(helper.metadata).not.toHaveProperty(key);
   });
 
   it('captures each invocation entry instead of caller or conversation source labels', async () => {
@@ -581,6 +752,46 @@ describe('AgentTurnAcceptanceService', () => {
     });
   });
 
+  it.each([
+    ['the answer to another question', {}, { answeredInputRequestId: 'ask-a' }],
+    ['a handoff from another thread', { transferId: 'transfer-1' }, {}],
+  ])(
+    'leaves an open question open when the turn carries %s',
+    async (_label, requestFields, contextFields) => {
+      scopeService.prepareForTurn.mockResolvedValue({
+        existingScope: {
+          threadId: 'thread-1',
+          brandId: 'brand-1',
+          contextVersion: 1,
+        },
+      });
+      prisma.agentThread.findFirstOrThrow.mockResolvedValue({
+        id: 'thread-1',
+        brandId: 'brand-1',
+        contextVersion: 1,
+        status: 'active',
+      });
+      threadEngine.getSnapshot.mockResolvedValue({
+        pendingInputRequests: [
+          { requestId: 'ask-b', allowFreeText: true, options: [] },
+        ],
+      });
+
+      const result = await service.accept(
+        {
+          clientRequestId: 'turn-1',
+          content: 'Leads',
+          threadId: 'thread-1',
+          ...requestFields,
+        },
+        { organizationId: 'org-1', userId: 'user-1', ...contextFields },
+      );
+
+      expect(result.status).toBe('queued');
+      expect(threadEngine.resolveInputRequest).not.toHaveBeenCalled();
+    },
+  );
+
   it.each(['Awareness, Sales', 'awareness, SALES', 'Awareness, Sales, sales'])(
     'resolves and deduplicates typed multi-select labels: %s',
     async (content) => {
@@ -722,7 +933,7 @@ describe('AgentTurnAcceptanceService', () => {
         threadId: 'thread-existing',
       }),
     );
-    expect(prisma.agentThread.upsert).not.toHaveBeenCalled();
+    expect(prisma.agentThread.createMany).not.toHaveBeenCalled();
   });
 
   it('refuses to accept a turn on an archived thread', async () => {
@@ -751,6 +962,146 @@ describe('AgentTurnAcceptanceService', () => {
       ),
     ).rejects.toThrow('This thread is archived');
     expect(workflowRunner.enqueueWorkflow).not.toHaveBeenCalled();
+  });
+
+  describe('a turn sent again after its thread was archived', () => {
+    const context = { organizationId: 'org-1', userId: 'user-1' };
+    let threads: Map<string, { status: string }>;
+    let queued: string[];
+    let messages: Array<{ id: string; threadId: string }>;
+
+    beforeEach(() => {
+      threads = new Map();
+      queued = [];
+      messages = [];
+      const runs = new Map<string, { createdAt: Date; id: string }>();
+      const stored = (id: string) => {
+        const thread = threads.get(id);
+        return thread
+          ? { brandId: 'brand-1', contextVersion: 1, ...thread }
+          : null;
+      };
+      prisma.agentThread.createMany.mockImplementation(async ({ data }) => {
+        for (const row of data) {
+          if (!threads.has(row.id)) threads.set(row.id, { status: 'ACTIVE' });
+        }
+      });
+      prisma.agentThread.findFirst.mockImplementation(async ({ where }) =>
+        stored(where.id),
+      );
+      prisma.agentThread.findFirstOrThrow.mockImplementation(
+        async ({ where }) => stored(where.id),
+      );
+      // One run per idempotency key, as the unique index gives.
+      workflowRunner.enqueueWorkflow.mockImplementation(
+        async ({ idempotencyKey }) => {
+          const run = runs.get(idempotencyKey) ?? {
+            createdAt: new Date('2026-12-23T10:00:00.000Z'),
+            id: `execution-${runs.size + 1}`,
+          };
+          runs.set(idempotencyKey, run);
+          queued.push(run.id);
+          return { executionId: run.id };
+        },
+      );
+      prisma.workflowExecution.findFirst.mockImplementation(
+        async ({ where }) => runs.get(where.idempotencyKey) ?? null,
+      );
+      agentMessagesService.addMessage.mockImplementation(
+        async ({ id, room }) => {
+          messages.push({ id, threadId: room });
+        },
+      );
+      prisma.agentMessage.findFirst.mockImplementation(
+        async ({ where }) =>
+          messages.find(
+            (message) =>
+              message.id === where.id && message.threadId === where.threadId,
+          ) ?? null,
+      );
+    });
+
+    const archive = (threadId: string) => {
+      threads.set(threadId, { status: 'ARCHIVED' });
+    };
+
+    const useExistingThread = (threadId: string) => {
+      threads.set(threadId, { status: 'ACTIVE' });
+      scopeService.prepareForTurn.mockResolvedValue({
+        existingScope: { brandId: 'brand-1', contextVersion: 1, threadId },
+        initialScopeFields: {},
+      });
+    };
+
+    it('returns the accepted turn of an existing thread without new work', async () => {
+      useExistingThread('thread-1');
+      const request = {
+        clientRequestId: 'kept',
+        content: 'Continue',
+        threadId: 'thread-1',
+      };
+      const first = await service.accept(request, context);
+      archive('thread-1');
+
+      const retry = await service.accept(request, context);
+
+      expect(retry).toEqual({
+        ...first,
+        queuedAt: '2026-12-23T10:00:00.000Z',
+      });
+      expect(queued).toEqual([first.executionId]);
+      expect(messages).toHaveLength(1);
+    });
+
+    it('returns the accepted turn that started the thread without new work', async () => {
+      const request = { clientRequestId: 'first-send', content: 'A coast' };
+      const first = await service.accept(request, context);
+      archive(first.threadId);
+
+      const retry = await service.accept(request, context);
+
+      expect(retry).toMatchObject({
+        executionId: first.executionId,
+        threadId: first.threadId,
+      });
+      expect(queued).toEqual([first.executionId]);
+    });
+
+    it('refuses to start a turn that was never accepted', async () => {
+      const request = { clientRequestId: 'never-queued', content: 'A coast' };
+      workflowRunner.enqueueWorkflow.mockRejectedValueOnce(
+        new Error('redis unavailable'),
+      );
+      await expect(service.accept(request, context)).rejects.toThrow(
+        'redis unavailable',
+      );
+      const [threadId] = [...threads.keys()];
+      archive(threadId);
+
+      await expect(service.accept(request, context)).rejects.toThrow(
+        'This thread is archived',
+      );
+      expect(queued).toEqual([]);
+      expect(messages).toEqual([]);
+    });
+
+    it('refuses a request id whose accepted turn is in another thread', async () => {
+      useExistingThread('thread-1');
+      await service.accept(
+        { clientRequestId: 'reused', content: 'Go', threadId: 'thread-1' },
+        context,
+      );
+      useExistingThread('thread-2');
+      archive('thread-2');
+
+      await expect(
+        service.accept(
+          { clientRequestId: 'reused', content: 'Go', threadId: 'thread-2' },
+          context,
+        ),
+      ).rejects.toThrow('This thread is archived');
+      expect(queued).toHaveLength(1);
+    });
   });
 
   describe('a turn sent in a thread shared with the sender (#9937)', () => {
@@ -1014,7 +1365,7 @@ describe('AgentTurnAcceptanceService', () => {
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
 
-      expect(prisma.agentThread.upsert).not.toHaveBeenCalled();
+      expect(prisma.agentThread.createMany).not.toHaveBeenCalled();
       expect(workflowRunner.enqueueWorkflow).not.toHaveBeenCalled();
       expect(agentMessagesService.addMessage).not.toHaveBeenCalled();
     });
@@ -1037,7 +1388,7 @@ describe('AgentTurnAcceptanceService', () => {
         ),
       ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(prisma.agentThread.upsert).not.toHaveBeenCalled();
+      expect(prisma.agentThread.createMany).not.toHaveBeenCalled();
       expect(workflowRunner.enqueueWorkflow).not.toHaveBeenCalled();
       expect(agentMessagesService.addMessage).not.toHaveBeenCalled();
     });

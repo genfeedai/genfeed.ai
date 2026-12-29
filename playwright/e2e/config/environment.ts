@@ -1,5 +1,8 @@
 const DEFAULT_API_ENDPOINT = 'http://genfeed.localhost:3010/v1';
 
+/** Live API host baked into CI app builds. Mocked browsers must never reach it. */
+export const liveApiHostname = 'api.genfeed.ai';
+
 function stripTrailingSlashes(value: string): string {
   return value.replace(/\/+$/, '');
 }
@@ -40,7 +43,7 @@ export function createPlaywrightApiRoutePattern(pathPattern = '.+'): RegExp {
 export function createPlaywrightMockApiRoutePattern(
   pathPattern = '.+',
 ): RegExp {
-  const endpoints = [playwrightApiEndpoint, 'https://api.genfeed.ai/v1'];
+  const endpoints = [playwrightApiEndpoint, `https://${liveApiHostname}/v1`];
   return new RegExp(
     `^(?:${endpoints.map(escapeRegExp).join('|')})/${pathPattern.replace(/^\/+/, '')}`,
   );

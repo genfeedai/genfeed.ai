@@ -598,10 +598,7 @@ function EvaluationCardContent({
                 </h4>
                 <ul className="space-y-1.5">
                   {analysis?.strengths?.slice(0, 3).map((s) => (
-                    <li
-                      key={s}
-                      className="text-xs text-foreground/70 pl-3 border-l-2 border-success/20"
-                    >
+                    <li key={s} className="text-xs text-foreground/70">
                       {s}
                     </li>
                   ))}
@@ -615,10 +612,7 @@ function EvaluationCardContent({
                 </h4>
                 <ul className="space-y-1.5">
                   {analysis?.weaknesses?.slice(0, 3).map((w) => (
-                    <li
-                      key={w}
-                      className="text-xs text-foreground/70 pl-3 border-l-2 border-destructive/20"
-                    >
+                    <li key={w} className="text-xs text-foreground/70">
                       {w}
                     </li>
                   ))}

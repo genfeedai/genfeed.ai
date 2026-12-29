@@ -763,7 +763,7 @@ export interface TrainedModelInput extends Record<string, unknown> {
   output_format: string;
   output_quality: number;
   prompt: string;
-  seed: number;
+  seed?: number;
   image?: string;
 }
 

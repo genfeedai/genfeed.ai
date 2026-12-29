@@ -4,6 +4,7 @@ import { PrismaService } from '@libs/prisma/prisma.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CronTranscriptPurgeService } from '@workers/crons/transcript-purge/cron.transcript-purge.service';
 import { TRANSCRIPT_PURGE_RETENTION_DAYS } from '@workers/crons/transcript-purge/transcript-purge.constants';
+import { pagedDelegate } from '@workers/testing/paged-delegate';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const NOW = new Date('2026-08-18T12:00:00.000Z');
@@ -12,12 +13,14 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 type DelegateMocks = {
   findMany: ReturnType<typeof vi.fn>;
+  groupBy: ReturnType<typeof vi.fn>;
   updateMany: ReturnType<typeof vi.fn>;
 };
 
 function createDelegate(): DelegateMocks {
   return {
     findMany: vi.fn().mockResolvedValue([]),
+    groupBy: vi.fn().mockResolvedValue([]),
     updateMany: vi.fn().mockResolvedValue({ count: 0 }),
   };
 }
@@ -188,7 +191,7 @@ describe('CronTranscriptPurgeService', () => {
     let cursor: string | undefined;
     let reads = 0;
 
-    prisma.agentMessage.findMany.mockResolvedValue([
+    prisma.agentMessage.groupBy.mockResolvedValue([
       { organizationId: 'org-1' },
     ]);
     prisma.$transaction.mockImplementation(
@@ -325,9 +328,10 @@ describe('CronTranscriptPurgeService', () => {
         maxWait: 10_000,
         timeout: 180_000,
       });
-      expect(prisma.agentThread.findMany).toHaveBeenCalledExactlyOnceWith({
-        distinct: ['organizationId'],
-        select: { organizationId: true },
+      expect(prisma.agentThread.groupBy).toHaveBeenCalledExactlyOnceWith({
+        by: ['organizationId'],
+        orderBy: { organizationId: 'asc' },
+        take: 100,
         where: { isDeleted: true, updatedAt: { lt: CUTOFF } },
       });
       expect(state.pages.map((ids) => ids.length)).toEqual(
@@ -396,6 +400,26 @@ describe('CronTranscriptPurgeService', () => {
     expect(prisma.$transaction).toHaveBeenCalledOnce();
   });
 
+  it('discovers every organization with expired tombstones, one page at a time', async () => {
+    const threads = pagedDelegate(
+      Array.from({ length: 250 }, (_, index) => ({
+        organizationId: `org-${String(index).padStart(4, '0')}`,
+      })),
+      'organizationId',
+    );
+    prisma.agentThread.groupBy.mockImplementation(threads.groupBy);
+    prisma.agentMessage.groupBy.mockResolvedValue([
+      { organizationId: 'org-0000' },
+      { organizationId: 'org-messages-only' },
+    ]);
+
+    const totals = await service.purgeExpiredTranscripts(NOW);
+
+    expect(totals.organizations).toBe(251);
+    expect(threads.pageSizes).toEqual([100, 100, 50]);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(251);
+  });
+
   it('uses a 30-day retention window', () => {
     expect(TRANSCRIPT_PURGE_RETENTION_DAYS).toBe(30);
     expect(NOW.getTime() - CUTOFF.getTime()).toBe(30 * MS_PER_DAY);
@@ -417,9 +441,7 @@ describe('CronTranscriptPurgeService', () => {
   });
 
   it('purges expired soft-deleted transcript fields per organization', async () => {
-    prisma.agentThread.findMany.mockResolvedValue([
-      { organizationId: 'org-1' },
-    ]);
+    prisma.agentThread.groupBy.mockResolvedValue([{ organizationId: 'org-1' }]);
     tx.agentThread.findMany.mockResolvedValueOnce([{ id: 'thread-expired-1' }]);
     tx.agentMessage.updateMany
       .mockResolvedValueOnce({ count: 2 })
@@ -477,7 +499,7 @@ describe('CronTranscriptPurgeService', () => {
   });
 
   it('does not match live or recently soft-deleted rows in the purge filter', async () => {
-    prisma.agentMessage.findMany.mockResolvedValue([
+    prisma.agentMessage.groupBy.mockResolvedValue([
       { organizationId: 'org-live' },
     ]);
 
@@ -514,7 +536,7 @@ describe('CronTranscriptPurgeService', () => {
     const recentDelete = new Date(NOW.getTime() - 10 * MS_PER_DAY);
     expect(recentDelete.getTime()).toBeGreaterThan(CUTOFF.getTime());
 
-    prisma.agentThreadSnapshot.findMany.mockResolvedValue([
+    prisma.agentThreadSnapshot.groupBy.mockResolvedValue([
       { organizationId: 'org-1' },
     ]);
 
@@ -533,13 +555,11 @@ describe('CronTranscriptPurgeService', () => {
   });
 
   it('scopes every write to organizationId and never widens past the tenant', async () => {
-    prisma.agentThreadEvent.findMany.mockResolvedValue([
+    prisma.agentThreadEvent.groupBy.mockResolvedValue([
       { organizationId: 'org-a' },
       { organizationId: 'org-b' },
     ]);
-    prisma.agentThread.findMany.mockResolvedValue([
-      { organizationId: 'org-a' },
-    ]);
+    prisma.agentThread.groupBy.mockResolvedValue([{ organizationId: 'org-a' }]);
     tx.agentThread.findMany
       .mockResolvedValueOnce([{ id: 'thread-a' }])
       .mockResolvedValueOnce([{ id: 'thread-b' }]);
@@ -565,7 +585,7 @@ describe('CronTranscriptPurgeService', () => {
   });
 
   it('isolates one organization failure and keeps purging the rest', async () => {
-    prisma.agentThread.findMany.mockResolvedValue([
+    prisma.agentThread.groupBy.mockResolvedValue([
       { organizationId: 'org-bad' },
       { organizationId: 'org-ok' },
     ]);

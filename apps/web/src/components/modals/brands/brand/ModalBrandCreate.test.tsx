@@ -61,10 +61,9 @@ vi.mock('@ui/primitives/field', () => ({
   ),
 }));
 
-vi.mock('@ui/primitives/input', () => ({
+vi.mock('@ui/primitives/input.form', () => ({
   __esModule: true,
-  Input: () => <input data-testid="form-input" />,
-  default: () => <input data-testid="form-input" />,
+  FormInput: () => <input data-testid="form-input" />,
 }));
 
 vi.mock('@ui/primitives/alert', () => ({
@@ -171,7 +170,9 @@ describe('ModalBrandCreate', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create brand' }));
 
     await waitFor(() => {
-      expect(pushMock).toHaveBeenCalledWith('/acme-org/acme/settings/profile');
+      expect(pushMock).toHaveBeenCalledWith(
+        '/acme-org/acme/agent?settings=brand%2Fprofile',
+      );
     });
     expect(onConfirm).toHaveBeenCalledWith('brand-created');
   });

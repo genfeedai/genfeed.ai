@@ -41,8 +41,9 @@ vi.mock('@/hooks/pages/use-brand-detail/use-brand-detail', () => ({
   }),
 }));
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
@@ -166,7 +167,6 @@ function connectedInstagram(): BrandDetailSocialConnection {
 
 // Every app is on offer, so no entry point is hidden.
 vi.mock('@/components/shell/use-available-rail-apps', () => ({
-  useHasAppsBeyondDashboard: () => true,
   useIsAppAvailable: () => true,
   useIsHrefAvailable: () => (href: string) =>
     !mocks.hiddenAppPaths.some((path) => href.includes(path)),
@@ -223,7 +223,7 @@ describe('PlatformHomePage', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Open Social settings' }),
-    ).toHaveAttribute('href', '?connectors=socials');
+    ).toHaveAttribute('href', '?settings=brand%2Faccounts');
   });
 
   it('keeps both ways to connect together in the empty state', () => {
@@ -256,7 +256,7 @@ describe('PlatformHomePage', () => {
     );
     expect(
       screen.getByRole('link', { name: 'Open Connection' }),
-    ).toHaveAttribute('href', '?connectors=socials');
+    ).toHaveAttribute('href', '?settings=brand%2Faccounts');
     expect(
       screen.getByRole('link', { name: 'Open Top posts' }),
     ).toHaveAttribute(

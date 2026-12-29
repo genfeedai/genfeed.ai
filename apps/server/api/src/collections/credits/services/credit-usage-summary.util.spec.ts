@@ -185,4 +185,82 @@ describe('readCreditUsage', () => {
       included: { percentUsed: 25 },
     });
   });
+
+  describe('when the last reset granted one week', () => {
+    const lastWeekEndsAt = '2999-02-01T00:00:00.000Z';
+    const earlierWeekEndsAt = '2999-01-22T00:00:00.000Z';
+
+    const readIncluded = async (input: {
+      planResetsAt: Date | null;
+      weekEndsAt: string;
+    }) => {
+      const weeklyReset = {
+        amount: 25,
+        createdAt: new Date(),
+        id: 'reset_1',
+        metadata: {
+          usageWeek: {
+            monthlyCredits: 100,
+            periodEndAt: lastWeekEndsAt,
+            periodMonths: 1,
+            periodStartAt: '2999-01-01T00:00:00.000Z',
+            stripeSubscriptionId: 'sub_1',
+            weekEndsAt: input.weekEndsAt,
+          },
+        },
+        organizationId: 'org_1',
+        source: SubscriptionPlan.MONTHLY,
+      };
+      const tx = {
+        billingAccount: { findFirst: async () => ({ id: 'ba_1' }) },
+        creditTransaction: {
+          findMany: async ({ where }: { where: { category: string } }) =>
+            where.category === CreditTransactionCategory.RESET
+              ? [weeklyReset]
+              : [],
+        },
+        organization: {
+          findFirst: async () => ({ billingAccountId: 'ba_1', id: 'org_1' }),
+        },
+      };
+      const usage = await readCreditUsage({
+        organizationId: 'org_1',
+        planPeriod: {
+          period: 'month',
+          planCredits: 100,
+          resetsAt: input.planResetsAt,
+        },
+        prisma: asPrismaService({
+          $transaction: async (run: (client: typeof tx) => Promise<unknown>) =>
+            await run(tx),
+        }),
+        readWallet: async () => ({ available: 25, earned: 0 }),
+      });
+      return usage.included;
+    };
+
+    it('shows the next week to a cancelled plan that still has one', async () => {
+      expect(
+        await readIncluded({
+          planResetsAt: null,
+          weekEndsAt: earlierWeekEndsAt,
+        }),
+      ).toMatchObject({ period: 'week', resetsAt: earlierWeekEndsAt });
+    });
+
+    it('promises no reset in the last week of a cancelled plan', async () => {
+      expect(
+        await readIncluded({ planResetsAt: null, weekEndsAt: lastWeekEndsAt }),
+      ).toMatchObject({ period: 'week', resetsAt: null });
+    });
+
+    it('shows the renewal in the last week of a plan that renews', async () => {
+      expect(
+        await readIncluded({
+          planResetsAt: new Date(lastWeekEndsAt),
+          weekEndsAt: lastWeekEndsAt,
+        }),
+      ).toMatchObject({ period: 'week', resetsAt: lastWeekEndsAt });
+    });
+  });
 });

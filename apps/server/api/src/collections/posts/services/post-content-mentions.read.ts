@@ -1,3 +1,4 @@
+import { hiddenYoutubeNullableWhere } from '@api/action-origin/youtube-app-only.policy';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import type { AgentContentMentionItem } from '@genfeedai/contracts/interfaces';
@@ -7,7 +8,7 @@ const MAX_CONTENT_MENTION_LIMIT = 100;
 export async function listPostContentMentions(
   prisma: PrismaService,
   organizationId: string,
-  brandId?: string,
+  brandId?: string | { in: string[] },
   limit = 50,
 ): Promise<AgentContentMentionItem[]> {
   if (!organizationId) {
@@ -37,7 +38,10 @@ export async function listPostContentMentions(
       label: true,
     },
     take: safeLimit,
-    where: scopedWhere(organizationId, brandId ? { brandId } : {}),
+    where: scopedWhere(organizationId, {
+      ...(brandId ? { brandId } : {}),
+      ...hiddenYoutubeNullableWhere('youtube'),
+    }),
   });
 
   return posts.map((post) => {

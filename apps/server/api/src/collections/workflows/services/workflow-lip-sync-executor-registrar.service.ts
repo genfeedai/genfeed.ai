@@ -11,7 +11,15 @@ import { HeyGenService } from '@api/services/integrations/heygen/services/heygen
 import { isReplicateSubmissionRejected } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
-import { resolveAssetProcessingUrl } from '@api/services/media-urls/processing-media-url.util';
+import {
+  type ProcessingMediaAsset,
+  resolveAssetProcessingUrl,
+} from '@api/services/media-urls/processing-media-url.util';
+import {
+  presignNamedProviderAudioSource,
+  presignNamedProviderVideoSource,
+} from '@api/services/media-urls/provider-video-source.util';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import {
   IngredientCategory,
   IngredientStatus,
@@ -43,6 +51,7 @@ type LipSyncResolverArgs = Parameters<
 @Injectable()
 export class WorkflowLipSyncExecutorRegistrarService {
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly helper: WorkflowEngineExecutorHelperService,
     private readonly funding: WorkflowLipSyncFundingService,
     @Optional() private readonly heyGenService?: HeyGenService,
@@ -58,6 +67,10 @@ export class WorkflowLipSyncExecutorRegistrarService {
     const executor = new LipSyncExecutor();
     executor.setResolver(
       async (mediaValue, audioValue, options, context, node) => {
+        await this.generationKinds.assertGenerationKindAllowed(
+          context.organizationId,
+          'video',
+        );
         const { audio, isVideo, media, model, personaId } =
           await this.admitSources(
             mediaValue,
@@ -70,10 +83,11 @@ export class WorkflowLipSyncExecutorRegistrarService {
         if (isVideo ? !replicateService : !this.heyGenService) {
           throw new Error('Selected lip-sync provider is unavailable');
         }
-        const [mediaUrl, audioUrl] = await Promise.all([
-          this.processingMediaUrl(context.organizationId, media),
-          this.processingMediaUrl(context.organizationId, audio),
-        ]);
+        const { audioUrl, mediaUrl } = await this.resolveSourceUrls(
+          context.organizationId,
+          { audio, isVideo, media },
+        );
+        const syncMode = options.syncMode ?? 'silence';
         const fundingInput = {
           audioIngredientId: audio.id,
           brandId: media.brandId,
@@ -81,7 +95,13 @@ export class WorkflowLipSyncExecutorRegistrarService {
           userId: context.userId,
         };
         const funding = isVideo
-          ? await this.funding.fundVideoLipSync({ ...fundingInput, model })
+          ? await this.funding.fundVideoLipSync({
+              ...fundingInput,
+              model,
+              syncMode,
+              videoIngredientId: media.id,
+              videoUrl: mediaUrl,
+            })
           : await this.funding.fundPhotoAnimation(fundingInput);
         try {
           const pending = await this.helper.createAndLinkProcessingOutput({
@@ -116,7 +136,7 @@ export class WorkflowLipSyncExecutorRegistrarService {
                         {
                           video: mediaUrl,
                           audio: audioUrl,
-                          sync_mode: options.syncMode ?? 'silence',
+                          sync_mode: syncMode,
                         },
                         funding.apiKey,
                         continuationId,
@@ -240,14 +260,46 @@ export class WorkflowLipSyncExecutorRegistrarService {
     return this.heyGenService;
   }
 
+  /**
+   * The URLs the provider fetches. Stored media has no file extension, and a
+   * Replicate model may read the format from the URL path, so video lip-sync
+   * gets copies named after their format. Access is granted first either way.
+   */
+  private async resolveSourceUrls(
+    organizationId: string,
+    sources: {
+      audio: ProcessingMediaAsset;
+      isVideo: boolean;
+      media: ProcessingMediaAsset;
+    },
+  ): Promise<{ audioUrl: string; mediaUrl: string }> {
+    const { audio, isVideo, media } = sources;
+    const [mediaUrl, audioUrl] = await Promise.all([
+      this.processingMediaUrl(organizationId, media),
+      this.processingMediaUrl(organizationId, audio),
+    ]);
+    const files = this.filesClientService;
+    if (!isVideo || !files) return { audioUrl, mediaUrl };
+    const extension = await this.helper.findStoredExtension(
+      audio.id,
+      organizationId,
+    );
+    const format =
+      extension === MetadataExtension.MP3
+        ? 'mp3'
+        : extension === MetadataExtension.WAV
+          ? 'wav'
+          : undefined;
+    const [namedMediaUrl, namedAudioUrl] = await Promise.all([
+      presignNamedProviderVideoSource(files, media),
+      format ? presignNamedProviderAudioSource(files, audio, format) : audioUrl,
+    ]);
+    return { audioUrl: namedAudioUrl, mediaUrl: namedMediaUrl };
+  }
+
   private processingMediaUrl(
     organizationId: string,
-    asset: {
-      id: string;
-      objectKey?: string;
-      storageKey: string;
-      storageType: string;
-    },
+    asset: ProcessingMediaAsset,
   ): Promise<string> {
     return resolveAssetProcessingUrl(
       {

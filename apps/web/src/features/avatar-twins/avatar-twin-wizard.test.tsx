@@ -20,8 +20,9 @@ const api = vi.hoisted(() => ({
   uploaded: null as Record<string, unknown> | null,
 }));
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
@@ -192,7 +193,6 @@ function renderWizard() {
 
 // Every app is on offer, so no entry point is hidden.
 vi.mock('@/components/shell/use-available-rail-apps', () => ({
-  useHasAppsBeyondDashboard: () => true,
   useIsAppAvailable: () => true,
   useIsHrefAvailable: () => () => true,
 }));
@@ -219,7 +219,7 @@ describe('AvatarTwinWizard', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Open Integrations' }),
-    ).toHaveAttribute('href', '?connectors=providers');
+    ).toHaveAttribute('href', '?settings=organization%2Fintegrations');
     expect(
       screen.queryByRole('button', { name: 'Turn on camera' }),
     ).not.toBeInTheDocument();

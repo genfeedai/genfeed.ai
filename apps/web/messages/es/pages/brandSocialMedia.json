@@ -1,23 +1,18 @@
 {
+  "adsOnly": "Solo Meta Ads",
+  "adsOnlyDescription": "Facebook no compartió ninguna página con esta cuenta, así que solo sirve para Meta Ads. Para publicar y responder, conecta una cuenta que administre una página.",
   "accountDisconnected": "Cuenta desconectada",
-  "accountHealth": "Estado de la cuenta",
-  "accountHealthDescription": "Señales de calentamiento y de riesgo.",
   "accountsTableAccount": "Cuenta",
   "accountsTablePlatform": "Plataforma",
   "accountsTableStatus": "Estado",
-  "addAnotherDescription": "Añade otra cuenta, o un canal nuevo, para esta marca.",
   "brandNotFound": "Marca no encontrada.",
   "cancel": "Cancelar",
-  "channelAvailability": "{connectedCount, plural, one {# cuenta conectada} other {# cuentas conectadas}} · {channelCount} canales disponibles",
-  "checking": "Comprobando",
   "connect": "Conectar",
   "connectAccount": "Conectar cuenta",
   "connectAccountModalDescription": "Elige una plataforma para conectar. Busca o explora por categoría.",
-  "connectAccountsDescription": "Conecta cuentas para mostrarlas aquí.",
   "connectPlatform": "Conectar {platform}",
   "connectPlatformError": "No se pudo conectar {platform}",
   "telegramAddBot": "Añade el bot de Genfeed a tu grupo de Telegram. Esta página se actualiza cuando el grupo esté conectado.",
-  "connectSocialAccountsDescription": "Conecta tus cuentas de redes sociales para mostrarlas aquí.",
   "connected": "Conectado",
   "connectedAccounts": "Cuentas",
   "connectedCount": "{count} conectadas",
@@ -44,13 +39,10 @@
     "viewVideo": "Ver el vídeo en Facebook"
   },
   "goLive": "Emitir en directo",
-  "disconnectAccount": "Desconectar cuenta",
   "disconnectAccountError": "No se pudo desconectar la cuenta",
   "disconnectAccountDescription": "{account} deja de publicar para esta marca. Las demás cuentas de {platform} no se ven afectadas y podrás reconectarla más tarde.",
-  "disconnectNamed": "Desconectar {account}",
   "dmReconnectBadge": "MD: requiere reconexión",
   "dmReconnectHint": "Esta cuenta de X no tiene acceso a los mensajes directos. Haz clic para reconectarla y activarlos.",
-  "empty": "Aún no hay cuentas de redes sociales conectadas.",
   "emptyAccountsDescription": "Conecta una cuenta social para publicar y hacer seguimiento de esta marca desde un solo lugar.",
   "emptyAccountsTitle": "Aún no hay cuentas conectadas",
   "apiKeyConnect": {
@@ -105,7 +97,6 @@
     "accountAgeVerified": "{publishedPosts, plural, one {# publicación publicada} other {# publicaciones publicadas}} en {connectedDays, plural, one {# día conectado} other {# días conectados}}."
   },
   "linked": "Vinculada",
-  "manage": "Gestionar",
   "needsReconnect": "Requiere reconexión",
   "reconnectReason": {
     "partialScopes": "Faltan permisos. Vuelve a conectar.",
@@ -114,9 +105,7 @@
     "noIdentity": "El inicio de sesión no se completó. Haz clic para reconectar."
   },
   "noPlatformsFound": "No se encontraron plataformas.",
-  "openProfile": "Abrir {account}",
-  "openProfileAria": "Abrir {account} en {platform}",
-  "settings": "Ajustes",
+  "openProfile": "Abrir perfil",
   "settingsSections": {
     "health": "Estado",
     "import": "Importación",
@@ -128,16 +117,49 @@
   "importOnConnectConfirm": "Importar publicaciones",
   "profilePictureAlt": "Imagen de perfil de {account}",
   "reconnect": "Reconectar",
-  "score": "{platform} · puntuación {score}",
+  "score": "Puntuación {score}",
   "searchPlatforms": "Buscar plataformas",
-  "socialMedia": "Redes sociales",
-  "socialMediaDescription": "Conecta los canales de esta marca y revisa los perfiles ya vinculados.",
   "state": {
     "healthy": "Saludable",
     "notStarted": "Sin empezar",
     "risky": "Arriesgada",
     "warming": "Calentándose"
   },
-  "socialsTitle": "Redes sociales",
-  "invalidBrandId": "ID de marca no válido."
+  "invalidBrandId": "ID de marca no válido.",
+  "accountsTitle": "Cuentas",
+  "readiness": {
+    "summary": "{count, plural, one {# cuenta} other {# cuentas}}",
+    "needsAttention": "{count, plural, one {# requiere atención} other {# requieren atención}}",
+    "showDetails": "Detalles de {account}",
+    "accountSettings": "Ajustes de la cuenta",
+    "copyDiagnostics": "Copiar diagnóstico",
+    "couldNotBeLoaded": "No se pudo comprobar esta cuenta. Recarga la página para reintentarlo.",
+    "readyToPublish": "Lista para publicar.",
+    "status": {
+      "ready": "Lista",
+      "reconnect": "Reconectar",
+      "checking": "Comprobando",
+      "unavailable": "Sin comprobar",
+      "blocked": "No puede publicar",
+      "setup": "Revisar configuración",
+      "token": "Revisar acceso",
+      "callback": "Revisar callback",
+      "permissions": "Revisar permisos",
+      "appReview": "Revisar aprobación",
+      "quota": "Revisar cuota"
+    },
+    "checks": {
+      "token": "Token",
+      "callback": "Callback",
+      "permissions": "Permisos",
+      "appReview": "Aprobación de la app",
+      "quota": "Cuota"
+    },
+    "checkStatus": {
+      "pass": "correcto",
+      "warn": "aviso",
+      "fail": "fallido",
+      "unknown": "sin comprobar"
+    }
+  }
 }

@@ -87,7 +87,10 @@ describe('ContentOrchestrationService', () => {
         },
       ),
       runDefinition: vi.fn(
-        async (definition: SystemWorkflowGraphDefinition) => {
+        async (
+          definition: SystemWorkflowGraphDefinition,
+          run?: { runtimeContext?: unknown },
+        ) => {
           const outputs = new Map<string, unknown>();
           for (const node of definition.definition.nodes ?? []) {
             const actionId = String(node.data.config.actionId);
@@ -123,6 +126,7 @@ describe('ContentOrchestrationService', () => {
                   workflowId: 'workflow-1',
                   workflowLabel: definition.label,
                 },
+                runtimeContext: run?.runtimeContext,
               }),
             );
           }
@@ -252,6 +256,16 @@ describe('ContentOrchestrationService', () => {
           ([, context]) => context.workloadId,
         ),
       ).toEqual(['execution-1:0', 'execution-1:1']);
+    });
+
+    it('charges each step against the caller charge scope, so a retried run settles to the same charges', async () => {
+      await service.generateAndPublish(baseConfig, { chargeScope: 'item-1' });
+
+      expect(
+        mockStepExecutorService.execute.mock.calls.map(
+          ([, context]) => context.workloadId,
+        ),
+      ).toEqual(['item-1:0', 'item-1:1']);
     });
 
     it('resolves semantic references once and threads the same set through every step', async () => {

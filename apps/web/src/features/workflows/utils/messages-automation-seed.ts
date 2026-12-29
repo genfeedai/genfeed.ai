@@ -1,3 +1,4 @@
+import { Platform } from '@genfeedai/contracts';
 import type {
   CommentTriggerNodeData,
   NodeType,
@@ -10,7 +11,8 @@ const REPLY_NODE_ID = 'messages-post-reply';
 
 /**
  * The workflow an Inbox "Automate" link opens: a Comment Trigger on the
- * conversation's post wired to an auto-sent Post Social Reply. The trigger
+ * conversation's post wired to a Post Social Reply, which
+ * sends itself except on YouTube, where a member approves each reply. The trigger
  * listens to every commenter on that post, not only the conversation the link
  * came from; the reply goes to each matching comment.
  */
@@ -26,7 +28,7 @@ export function buildMessagesAutomationSeed(
   }
 
   const credentialId = searchParams.get('credentialId') ?? '';
-  const platform = searchParams.get('platform') ?? 'youtube';
+  const platform = searchParams.get('platform') ?? Platform.YOUTUBE;
   const sourceContentId = searchParams.get('sourceContentId') ?? '';
 
   const triggerData: CommentTriggerNodeData = {
@@ -44,7 +46,7 @@ export function buildMessagesAutomationSeed(
     label: 'Post Social Reply',
     parameters: {
       ...(credentialId ? { credentialId } : {}),
-      isAutoSendEnabled: true,
+      isAutoSendEnabled: platform !== Platform.YOUTUBE,
       platform,
     },
     status: 'idle',

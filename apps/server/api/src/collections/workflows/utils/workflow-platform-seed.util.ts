@@ -87,6 +87,26 @@ export function isPlatformScheduledTemplate(
   return typeof template.schedule === 'string' && template.schedule.length > 0;
 }
 
+/**
+ * Measurement the platform runs itself for every organization that publishes
+ * (`PlatformWorkflowSchedulesService`). Copies of these were once installed in
+ * organizations; an untouched copy no longer runs, so the work happens once.
+ */
+const PLATFORM_RUN_TEMPLATE_IDS: ReadonlySet<string> = new Set(
+  [
+    ...PLATFORM_SEED_TEMPLATE_SETS.analyticsSync.templates,
+    ...PLATFORM_SEED_TEMPLATE_SETS.contentLoopAutopilot.templates,
+  ].map(({ id }) => id),
+);
+
+/** Whether a row is an untouched copy of work the platform already runs. */
+export function isPlatformRunCopy(workflow: PlatformSeedCandidate): boolean {
+  return (
+    PLATFORM_RUN_TEMPLATE_IDS.has(workflow.platformSeedKey ?? '') &&
+    isCanonicalPlatformSeed(workflow)
+  );
+}
+
 let templatesByKey: ReadonlyMap<string, SeedableWorkflowTemplate> | undefined;
 const hashesByKey = new Map<string, string | null>();
 

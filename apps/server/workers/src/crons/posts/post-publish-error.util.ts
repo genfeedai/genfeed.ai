@@ -10,6 +10,7 @@ import {
   ActivityEntityModel,
   ActivityKey,
   ActivitySource,
+  formatPlatformLabel,
   PublishErrorKind,
   TargetExecutionState,
 } from '@genfeedai/contracts';
@@ -78,6 +79,8 @@ function codeForKind(kind: PublishErrorKind): string {
       return 'token_must_refresh';
     case PublishErrorKind.CONTENT_REJECTED:
       return 'content_rejected';
+    case PublishErrorKind.PROVIDER_REFUSED:
+      return 'provider_refused';
     case PublishErrorKind.PROVIDER_CREDITS_DEPLETED:
       return 'provider_credits_depleted';
     case PublishErrorKind.CHANNEL_DISCONNECTED:
@@ -221,9 +224,12 @@ export function createPublishUnverifiedActivity(
   post: PostEntity,
   attemptStartedAt: Date,
 ): RecordActivityInput {
-  const platform = readPostString(post, ['platform']) ?? 'its channel';
+  const platform =
+    formatPlatformLabel(readPostString(post, ['platform'])) ?? 'its channel';
+  const credentialId = readPostString(post, ['credentialId']);
   const summary = `We could not confirm whether this post went out to ${platform}. It may already be live. Check your ${platform} account before posting it again.`;
   const payload: AlertEmailNotificationPayload = {
+    ...(credentialId ? { credentialId: credentialId } : {}),
     event: 'publish_unverified',
     kind: 'alert_email',
     label: describePostForAlert(post),

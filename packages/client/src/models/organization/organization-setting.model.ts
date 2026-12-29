@@ -9,7 +9,6 @@ export class OrganizationSetting
   extends BaseEntity
   implements IOrganizationSetting
 {
-  declare public isWhitelabelEnabled: boolean;
   declare public isVoiceControlEnabled: boolean;
 
   declare public isNotificationsDiscordEnabled: boolean;
@@ -32,11 +31,13 @@ export class OrganizationSetting
   declare public isBrandVisionChecksEnabled?: boolean;
   declare public isLinkTrackingEnabled?: boolean;
   declare public isMcpApprovalRequired?: boolean;
+  declare public isMarketplaceMemberPurchaseEnabled?: boolean;
   declare public isFleetNsfwVisible: boolean;
 
   declare public isWebhookEnabled: boolean;
   declare public webhookEndpoint?: string;
   declare public webhookSecret?: string;
+  declare public readonly hasWebhookSecret?: boolean;
   declare public webhookEventTypes?: string[];
   declare public webhookDeliveryStatus?: IOrganizationSetting['webhookDeliveryStatus'];
 
@@ -80,7 +81,8 @@ export class OrganizationSetting
     preview?: string | null;
   } | null;
   declare public isByokEnabled?: boolean;
-  declare public byokOpenrouterApiKey?: string;
+  declare public readonly hasByokKeys?: boolean;
+  declare public readonly hasByokOpenrouterApiKey?: boolean;
   declare public onboardingJourneyMissions?: IOnboardingJourneyMissionState[];
   declare public onboardingJourneyCompletedAt?: string | Date | null;
 

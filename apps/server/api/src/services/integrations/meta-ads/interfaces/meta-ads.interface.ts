@@ -100,6 +100,8 @@ export interface CreateAdSetParams {
   lifetimeBudget?: number;
   billingEvent: string;
   optimizationGoal: string;
+  /** The pixel event to optimize for. */
+  promotedObject?: { pixelId: string; customEventType: 'PURCHASE' };
   startTime?: string;
   endTime?: string;
 }
@@ -220,4 +222,13 @@ export interface MetaImageUploadResponse {
 
 export interface MetaVideoUploadResponse {
   videoId: string;
+}
+
+export interface MetaGraphAd {
+  account_id?: string;
+  adset_id?: string;
+  creative?: MetaGraphAdCreative;
+  id: string;
+  name: string;
+  status: string;
 }

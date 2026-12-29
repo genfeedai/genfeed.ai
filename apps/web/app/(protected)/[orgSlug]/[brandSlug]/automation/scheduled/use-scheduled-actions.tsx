@@ -13,7 +13,7 @@ export function useScheduledActions({
   onEditWorkflowSchedule,
   onToggle,
 }: Omit<ScheduledItemActionsProps, 'onRunNow'>): CollectionOverflowAction[] {
-  const translate = useTranslations('common.automation.scheduled');
+  const translate = useTranslations('pages.automation.scheduled');
   const itemHref = useScheduledItemHref();
   const isPaused = item.status === 'paused';
   const ToggleIcon = isPaused ? Play : CirclePause;

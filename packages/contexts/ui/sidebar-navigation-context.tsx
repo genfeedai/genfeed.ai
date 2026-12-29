@@ -130,7 +130,14 @@ interface SidebarNavigationProviderProps {
   children: ReactNode;
   /** The surrounding shell permanently owns visible page identity. */
   hasCanonicalPageIdentity?: boolean;
+  /** Left out in a shell with no menu of its own: then it reads no query. */
+  items?: MenuItemConfig[];
+}
+
+interface SidebarNavigationStateProviderProps
+  extends SidebarNavigationProviderProps {
   items: MenuItemConfig[];
+  searchParams: URLSearchParams;
 }
 
 interface NestedGroupOverride {
@@ -138,19 +145,49 @@ interface NestedGroupOverride {
   nestedGroupId: string | null;
 }
 
+const NO_ITEMS: MenuItemConfig[] = [];
+const NO_SEARCH_PARAMS = new URLSearchParams();
+
+/**
+ * Reading the query takes a page out of the server's HTML, and only menu items
+ * can match one, so a shell without items does not read it.
+ */
 export function SidebarNavigationProvider({
-  breadcrumb,
-  children,
-  hasCanonicalPageIdentity = false,
   items,
+  ...props
 }: SidebarNavigationProviderProps) {
-  const pathname = usePathname();
-  const rawSearchParams = useSearchParams();
-  const searchParamsString = rawSearchParams?.toString() ?? '';
+  return items ? (
+    <SidebarNavigationQueryProvider {...props} items={items} />
+  ) : (
+    <SidebarNavigationStateProvider
+      {...props}
+      items={NO_ITEMS}
+      searchParams={NO_SEARCH_PARAMS}
+    />
+  );
+}
+
+function SidebarNavigationQueryProvider(
+  props: Omit<SidebarNavigationStateProviderProps, 'searchParams'>,
+) {
+  const searchParamsString = useSearchParams()?.toString() ?? '';
   const searchParams = useMemo(
     () => new URLSearchParams(searchParamsString),
     [searchParamsString],
   );
+  return (
+    <SidebarNavigationStateProvider {...props} searchParams={searchParams} />
+  );
+}
+
+function SidebarNavigationStateProvider({
+  breadcrumb,
+  children,
+  hasCanonicalPageIdentity = false,
+  items,
+  searchParams,
+}: SidebarNavigationStateProviderProps) {
+  const pathname = usePathname();
 
   const groups = useMemo<GroupedMenu[]>(() => {
     const result: GroupedMenu[] = [];

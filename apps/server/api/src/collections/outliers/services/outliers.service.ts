@@ -1,4 +1,8 @@
 import { createHash } from 'node:crypto';
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import { OutlierConfigurationService } from '@api/collections/outliers/services/outlier-configuration.service';
 import { OutlierInputsService } from '@api/collections/outliers/services/outlier-inputs.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -266,6 +270,7 @@ export class OutliersService {
     return snapshot;
   }
   async list(scope: OutlierAccountScope, query: OutlierListQuery) {
+    assertPlatformAvailable(query.platform);
     const account = await this.inputs.authorize(scope);
     const { page, limit } = this.pagination(query.page, query.limit);
     const where = {
@@ -300,6 +305,7 @@ export class OutliersService {
     query: OutlierRankedPostsQuery,
   ) {
     const { page, limit } = this.pagination(query.page, query.limit);
+    assertPlatformAvailable(query.platform);
     if (query.accountId || query.accountType) {
       if (!query.brandId || !query.accountId || !query.accountType) {
         throw new BadRequestException(
@@ -330,7 +336,9 @@ export class OutliersService {
       ...(query.brandId ? { brandId: query.brandId } : {}),
       ...(query.accountType ? { accountType: query.accountType } : {}),
       ...(query.accountId ? { accountId: query.accountId } : {}),
-      ...(query.platform ? { platform: query.platform } : {}),
+      ...(query.platform
+        ? { platform: query.platform }
+        : hiddenYoutubeWhere('youtube')),
       ...(query.contentType ? { contentType: query.contentType } : {}),
       ...(query.windowSize ? { windowSize: query.windowSize } : {}),
     };
@@ -364,7 +372,9 @@ export class OutliersService {
       isDeleted: false,
       baselineSnapshotId: { in: latestIds },
       outlierRatio: { not: null },
-      ...(query.platform ? { platform: query.platform } : {}),
+      ...(query.platform
+        ? { platform: query.platform }
+        : hiddenYoutubeWhere('youtube')),
       ...(query.tier
         ? query.tier === 'breakout'
           ? { outlierTier: 'breakout' }

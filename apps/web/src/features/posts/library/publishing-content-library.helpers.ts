@@ -4,7 +4,10 @@ import {
   IngredientCategory,
   Platform,
   PostFormat,
+  TargetExecutionState,
 } from '@genfeedai/contracts';
+import { isRefusedSchedule } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { needsLiveCheck } from '@genfeedai/contracts/constants';
 import type {
   ICredential,
   IIngredient,
@@ -12,9 +15,11 @@ import type {
   IReleaseGroup,
 } from '@genfeedai/contracts/interfaces';
 import { toConnectedAccount } from '@genfeedai/helpers/publisher/connected-account.helper';
+import { isPostAwaitingReview } from '@helpers/content/post-review.helper';
 import { stripHtmlToSingleLine } from '@helpers/security/strip-html.helper';
 import type { Article } from '@models/content/article.model';
 import type { Newsletter } from '@models/content/newsletter.model';
+import { needsPostAttention } from '@/features/posts/list/post-attention.helpers';
 import type {
   PublishingContentAccount,
   PublishingContentFormat,
@@ -34,10 +39,17 @@ export interface PublishingContentLibraryItem {
   format?: PublishingContentFormat;
   /** Every channel is a draft the provider holds: delivered, not a live post. */
   isProviderDraft?: boolean;
+  /** Set once no network it went out on still has it: when the last one lost it. */
+  removedFromPlatformAt?: string | null;
+  /** Its owner has to say whether a post still exists. */
+  needsLiveCheck?: boolean;
+  /** A draft someone still has to approve or reject. */
+  isAwaitingReview?: boolean;
   /** First media item of a social post; `null` when the post is text only. */
   media?: PublishingContentMedia | null;
   release?: IReleaseGroup;
   targetError?: IPost['targetError'];
+  targetExecutionState?: IPost['targetExecutionState'];
   publishedAt?: string | null;
   scheduledAt?: string | null;
   channel: string;
@@ -73,23 +85,6 @@ export const IN_FLIGHT_REFETCH_MS = 5_000;
 
 /** Safety cap matching `MAX_COLLECTED_PAGES` in BaseService / ReleaseGroupsService. */
 export const MAX_COLLECTED_RELEASE_PAGES = 50;
-
-/**
- * A post that is being published changes status within seconds, so a list
- * loaded in that window would keep saying "Publishing" for a post that is
- * already live. The library re-reads while this is true.
- */
-export function hasPublishingInFlight({
-  posts,
-  releases,
-}: {
-  posts: readonly IPost[];
-  releases: readonly IReleaseGroup[];
-}): boolean {
-  return [...releases, ...posts].some((entry) =>
-    IN_FLIGHT_STATUSES.has(normalizedStatus(entry.status)),
-  );
-}
 
 export function getInFlightPublishingIds({
   posts,
@@ -136,6 +131,42 @@ function isProviderDraftOnlyRelease(release: IReleaseGroup): boolean {
   return (
     targets.length > 0 && targets.every((target) => target.isProviderDraft)
   );
+}
+
+/** When the last channel lost its post; `null` while any still has it. */
+function releaseRemovedAt(release: IReleaseGroup): string | null {
+  const targets = Array.isArray(release.targets) ? release.targets : [];
+  const removedAt = targets
+    .flatMap((target) => target.removedFromPlatformAt ?? [])
+    .sort();
+  return removedAt.length === targets.length
+    ? (removedAt.at(-1) ?? null)
+    : null;
+}
+
+/** A failed or refused post waits for its owner. */
+export function isPublishingItemAttention(
+  item: PublishingContentLibraryItem,
+): boolean {
+  return (
+    item.type === 'post' &&
+    (needsPostAttention(item) ||
+      Boolean(
+        item.release?.targets?.some(
+          (target) =>
+            target.executionState === TargetExecutionState.FAILED ||
+            isRefusedSchedule(target.executionState, target.error),
+        ),
+      ))
+  );
+}
+
+/** The one platform every channel of this row is on, if there is one. */
+export function sharedPlatform(
+  item: PublishingContentLibraryItem,
+): string | undefined {
+  const platforms = new Set(item.channels ?? [item.channel]);
+  return platforms.size === 1 ? [...platforms][0] : undefined;
 }
 
 function newestFirst(
@@ -363,6 +394,18 @@ export function createPublishingContentLibraryItems({
       createdAt: release.createdAt,
       id: release.id,
       isProviderDraft: isProviderDraftOnlyRelease(release),
+      removedFromPlatformAt: releaseRemovedAt(release),
+      needsLiveCheck: (Array.isArray(release.targets)
+        ? release.targets
+        : []
+      ).some(needsLiveCheck),
+      isAwaitingReview: (Array.isArray(release.targets)
+        ? release.targets
+        : []
+      ).some((target) => {
+        const post = postsById.get(target.id);
+        return post !== undefined && isPostAwaitingReview(post);
+      }),
       media: toReleaseMedia(
         release.media,
         ingredientsByAssetId,
@@ -400,7 +443,11 @@ export function createPublishingContentLibraryItems({
       format: resolvePostFormat(post),
       id: post.id,
       targetError: post.targetError,
+      targetExecutionState: post.targetExecutionState,
       isProviderDraft: post.isProviderDraft === true,
+      removedFromPlatformAt: post.removedFromPlatformAt ?? null,
+      needsLiveCheck: needsLiveCheck(post),
+      isAwaitingReview: isPostAwaitingReview(post),
       media: toPostMedia(firstLiveIngredient(post.ingredients)),
       publishedAt: post.publishedAt
         ? new Date(post.publishedAt).toISOString()

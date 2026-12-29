@@ -15,11 +15,12 @@ import ModalFormErrors from '@ui/modals/form-errors/ModalFormErrors';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
-import { Input } from '@ui/primitives/input';
-import { SelectField } from '@ui/primitives/select';
+import { FormInput } from '@ui/primitives/input.form';
+import { FormSelectField } from '@ui/primitives/select.form';
 import { Switch } from '@ui/primitives/switch';
 import { Textarea } from '@ui/primitives/textarea';
-import { Sparkles } from 'lucide-react';
+import { isCharacterCountOnly } from '@ui-constants/platform-char-limit.constant';
+import { Pencil } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 import BrandRuleProposals from '@/components/brand-rules/BrandRuleProposals';
@@ -52,6 +53,7 @@ export default function ModalPostSimpleFields({
   charLimit,
   currentLength,
   isOverLimit,
+  isLongPostLikelyRefused,
   isTitleRequired,
   isTitleError,
   composer,
@@ -133,7 +135,7 @@ export default function ModalPostSimpleFields({
         ) : null}
         {!isEditMode && !composer && (
           <FormControl label={translate('platform')}>
-            <SelectField
+            <FormSelectField
               name="platform"
               control={form.control}
               isDisabled={isSubmitting}
@@ -151,7 +153,7 @@ export default function ModalPostSimpleFields({
                   {channel.label}
                 </option>
               ))}
-            </SelectField>
+            </FormSelectField>
           </FormControl>
         )}
         {!composer && (!isEditMode || !form.watch('credentialId')) && (
@@ -159,7 +161,7 @@ export default function ModalPostSimpleFields({
             label={translate('account')}
             error={form.formState.errors.credentialId?.message}
           >
-            <SelectField
+            <FormSelectField
               name="credentialId"
               onChange={(event) => {
                 if (!event.target.value) {
@@ -180,12 +182,12 @@ export default function ModalPostSimpleFields({
                   {getConnectedAccountText(toConnectedAccount(account)).primary}
                 </option>
               ))}
-            </SelectField>
+            </FormSelectField>
           </FormControl>
         )}
         <div className="space-y-4">
           <Button
-            icon={<Sparkles className="size-4" />}
+            icon={<Pencil className="size-4" />}
             isDisabled={isSubmitting}
             label={composerTranslate(
               isDraftOpen ? 'hideDraftWithAi' : 'draftWithAi',
@@ -225,7 +227,7 @@ export default function ModalPostSimpleFields({
                     : form.formState.errors.label?.message
                 }
               >
-                <Input
+                <FormInput
                   name="label"
                   control={form.control}
                   placeholder={
@@ -247,7 +249,10 @@ export default function ModalPostSimpleFields({
                   <span
                     className={`text-xs ${isOverLimit ? 'text-destructive' : 'text-foreground/60'}`}
                   >
-                    {currentLength} / {charLimit}
+                    {isCharacterCountOnly(selectedPlatform, currentLength) &&
+                    !isOverLimit
+                      ? currentLength
+                      : `${currentLength} / ${charLimit}`}
                   </span>
                 </div>
               }
@@ -285,6 +290,12 @@ export default function ModalPostSimpleFields({
               edited={form.watch('description') || ''}
             />
 
+            {isLongPostLikelyRefused ? (
+              <Alert role="status" size="sm" variant="warning">
+                {composerTranslate('longPostsUnavailable')}
+              </Alert>
+            ) : null}
+
             {composer?.hasXTarget ? (
               <div className="space-y-1">
                 <Switch
@@ -301,11 +312,6 @@ export default function ModalPostSimpleFields({
                       })
                     : composerTranslate('splitIntoThreadHelp')}
                 </p>
-                {composer.isLongPost ? (
-                  <p className="text-xs text-foreground/60">
-                    {composerTranslate('longPostHelp')}
-                  </p>
-                ) : null}
                 {composer.hasLinkCost ? (
                   <Alert role="status" size="sm" variant="warning">
                     {composerTranslate('linkCostHelp')}
@@ -320,13 +326,13 @@ export default function ModalPostSimpleFields({
                   label={translateText('visibility')}
                   error={form.formState.errors.visibility?.message}
                 >
-                  <SelectField name="visibility" control={form.control}>
+                  <FormSelectField name="visibility" control={form.control}>
                     {getPostVisibilityOptions().map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
                       </option>
                     ))}
-                  </SelectField>
+                  </FormSelectField>
                 </FormControl>
               )}
           </div>

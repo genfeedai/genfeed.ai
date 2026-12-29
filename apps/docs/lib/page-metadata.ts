@@ -22,7 +22,7 @@ import path from 'node:path';
 
 const MARKDOWN_IMAGE_PATTERN = /!\[[^\]]*\]\([^)]*\)/g;
 const MARKDOWN_LINK_PATTERN = /\[([^\]]+)\]\([^)]*\)/g;
-const HTML_TAGS_PATTERN = /<[^>]+>/g;
+const HTML_TAGS_PATTERN = /<[^<>]+>/g;
 const MARKDOWN_INLINE_CODE_PATTERN = /`([^`]+)`/g;
 const MARKDOWN_BOLD_PATTERN = /\*\*([^*]+)\*\*/g;
 const MARKDOWN_ITALIC_PATTERN = /\*([^*]+)\*/g;

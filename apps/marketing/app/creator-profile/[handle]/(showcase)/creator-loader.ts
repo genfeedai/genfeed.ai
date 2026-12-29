@@ -97,27 +97,33 @@ export const getPublicReferralCode = cache(
   },
 );
 
-/** The creator's lifetime totals, or null when there are none to show. */
-export const getPublicReach = cache(
-  async (brandId: string): Promise<IPublicBrandReach | null> => {
-    try {
-      return await PublicService.getInstance().findPublicReach(brandId);
-    } catch {
-      return null;
-    }
-  },
+const readPublicAnalytics = cache(
+  (brandId: string): Promise<IPublicBrandAnalytics | null> =>
+    PublicService.getInstance().findPublicAnalytics(brandId),
 );
 
-/** The creator's reach by platform, or null when the brand has Public analytics off. */
-export const getPublicAnalytics = cache(
-  async (brandId: string): Promise<IPublicBrandAnalytics | null> => {
-    try {
-      return await PublicService.getInstance().findPublicAnalytics(brandId);
-    } catch {
-      return null;
-    }
-  },
-);
+export async function getPublicAnalytics(
+  brandId: string,
+): Promise<IPublicBrandAnalytics | null> {
+  return readPublicAnalytics(brandId).catch(() => null);
+}
+
+async function getProfileReach(brandId: string) {
+  try {
+    const analytics = await readPublicAnalytics(brandId);
+    // A null response means analytics are hidden. Never retry it via reach.
+    return {
+      hasAnalytics: analytics !== null,
+      reach: analytics?.totals ?? null,
+    };
+  } catch {
+    // When analytics is unavailable, the public totals may still be available.
+    const reach = await PublicService.getInstance()
+      .findPublicReach(brandId)
+      .catch(() => null);
+    return { hasAnalytics: false, reach };
+  }
+}
 
 /**
  * The referral code for a handle's sign-up links. Unknown handles, an outage
@@ -135,38 +141,45 @@ export const getPublicReferralCodeBySlug = cache(
   },
 );
 
-/**
- * How much of each kind a creator has published. A kind that fails to load
- * reads as none, so one slow listing never takes the profile down.
- */
-export const getCreatorCounts = cache(
-  async (brandId: string): Promise<CreatorTabCounts> => {
-    const publicService = PublicService.getInstance();
-    const mediaQuery = {
-      brand: brandId,
-      limit: 1,
-      page: 1,
-      scope: AssetScope.PUBLIC,
-    };
-    const listQuery = { brand: brandId, limit: 1, page: 1 };
+// Metadata and the page share one set of reads per brand and render.
+// Keep only totals and the indexing decision, even for large sitemaps.
+const getCreatorSummary = cache(async (brandId: string) => {
+  const publicService = PublicService.getInstance();
+  const mediaQuery = {
+    brand: brandId,
+    limit: 1,
+    page: 1,
+    scope: AssetScope.PUBLIC,
+  };
+  const listQuery = { brand: brandId, limit: 1, page: 1 };
 
-    const [articles, images, posts, videos] = await Promise.allSettled([
-      publicService.findPublicArticlesPage(listQuery),
-      publicService.findPublicImagesPage(mediaQuery),
-      publicService.findPublicPostsPage(listQuery),
-      publicService.findPublicVideosPage(mediaQuery),
-    ]);
-    const total = (result: PromiseSettledResult<{ total: number }>): number =>
-      result.status === 'fulfilled' ? result.value.total : 0;
+  const listings = await Promise.allSettled([
+    publicService.findPublicArticlesPage(listQuery),
+    publicService.findPublicImagesPage(mediaQuery),
+    publicService.findPublicPostsPage(listQuery),
+    publicService.findPublicVideosPage(mediaQuery),
+  ]);
+  const [articles, images, posts, videos] = listings;
+  const total = (result: PromiseSettledResult<{ total: number }>): number =>
+    result.status === 'fulfilled' ? result.value.total : 0;
 
-    return {
+  return {
+    counts: {
       articles: total(articles),
       images: total(images),
       posts: total(posts),
       videos: total(videos),
-    };
-  },
-);
+    },
+    // A failed listing reads as zero on the page but cannot rule out content.
+    hasContent: listings.some(
+      (result) => result.status === 'rejected' || result.value.total > 0,
+    ),
+  };
+});
+
+async function getCreatorCounts(brandId: string): Promise<CreatorTabCounts> {
+  return (await getCreatorSummary(brandId)).counts;
+}
 
 /** The kind of a page that failed to load: empty, never an error. */
 async function settledPage<T>(
@@ -306,50 +319,10 @@ export async function readAllPages<T>(
   return items;
 }
 
-/**
- * Whether the profile has anything published. A profile
- * with nothing on it is thin content: it stays out of the index and the
- * sitemap until its first item is published. A listing that cannot be loaded
- * reads as "has content", so an outage never takes a real profile out of the
- * index.
- */
-export const hasPublicContent = cache(
-  async (brandId: string): Promise<boolean> => {
-    const publicService = PublicService.getInstance();
-    const mediaQuery = {
-      brand: brandId,
-      limit: 1,
-      page: 1,
-      scope: AssetScope.PUBLIC,
-    };
-    const totals: Record<
-      keyof CreatorTabCounts,
-      () => Promise<IPaginatedResponse<unknown>>
-    > = {
-      articles: () =>
-        publicService.findPublicArticlesPage({
-          brand: brandId,
-          limit: 1,
-          page: 1,
-        }),
-      images: () => publicService.findPublicImagesPage(mediaQuery),
-      posts: () =>
-        publicService.findPublicPostsPage({
-          brand: brandId,
-          limit: 1,
-          page: 1,
-        }),
-      videos: () => publicService.findPublicVideosPage(mediaQuery),
-    };
-    const results = await Promise.allSettled(
-      Object.values(totals).map((read) => read()),
-    );
-
-    return results.some(
-      (result) => result.status === 'rejected' || result.value.total > 0,
-    );
-  },
-);
+/** Empty profiles stay out of the index and sitemap until their first item. */
+export async function hasPublicContent(brandId: string): Promise<boolean> {
+  return (await getCreatorSummary(brandId)).hasContent;
+}
 
 /** The brand, its lifetime reach and how much of each kind it has published. */
 export const getCreatorProfileData = cache(
@@ -360,17 +333,16 @@ export const getCreatorProfileData = cache(
       return null;
     }
 
-    const [counts, reach, analytics, isClaimable] = await Promise.all([
+    const [counts, { hasAnalytics, reach }, isClaimable] = await Promise.all([
       getCreatorCounts(brand.id),
-      getPublicReach(brand.id),
-      getPublicAnalytics(brand.id),
+      getProfileReach(brand.id),
       fetchProfileClaimable(brand.id),
     ]);
 
     return {
       brand,
       counts,
-      hasAnalytics: analytics !== null,
+      hasAnalytics,
       isClaimable,
       reach,
     };

@@ -2,6 +2,7 @@ import { EnvironmentService } from '@genfeedai/services/core/environment.service
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { createRef } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 afterEach(() => {
@@ -317,6 +318,67 @@ describe('VideoPlayer', () => {
     expect(
       screen.queryByRole('button', { name: 'Play video' }),
     ).not.toBeInTheDocument();
+  });
+
+  describe('events fired before hydration', () => {
+    /** Server markup in the page, with the media already in `state`, then hydrated. */
+    function hydrateWith(
+      element: React.ReactElement,
+      state: { error?: object; readyState?: number },
+    ) {
+      const container = document.createElement('div');
+      document.body.append(container);
+      container.innerHTML = renderToString(element);
+      const video = container.querySelector('video');
+      Object.defineProperty(video, 'error', { value: state.error ?? null });
+      Object.defineProperty(video, 'readyState', {
+        value: state.readyState ?? 0,
+      });
+      render(element, { container, hydrate: true });
+    }
+
+    it('shows the error state when the video had already failed', () => {
+      hydrateWith(<VideoPlayer src="https://cdn.test/expired.mp4" />, {
+        error: { code: 4 },
+      });
+
+      expect(screen.getByAltText('Video unavailable')).toBeInTheDocument();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('group', { name: 'Video controls' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('uncovers a video that was already ready, thumbnail or not', () => {
+      hydrateWith(
+        <VideoPlayer ariaLabel="Plain" src="https://cdn.test/a.mp4" />,
+        { readyState: 4 },
+      );
+      hydrateWith(
+        <VideoPlayer
+          ariaLabel="Covered"
+          src="https://cdn.test/b.mp4"
+          thumbnail="https://cdn.test/b.jpg"
+        />,
+        { readyState: 4 },
+      );
+
+      expect(screen.getByLabelText('Plain')).toHaveClass('opacity-100');
+      expect(screen.getByLabelText('Covered')).toHaveClass('opacity-100');
+      expect(screen.queryByAltText('Video thumbnail')).not.toBeInTheDocument();
+    });
+
+    it('keeps the thumbnail while only the metadata is there', () => {
+      hydrateWith(
+        <VideoPlayer
+          src="https://cdn.test/b.mp4"
+          thumbnail="https://cdn.test/b.jpg"
+        />,
+        { readyState: 1 },
+      );
+
+      expect(screen.getByAltText('Video thumbnail')).toBeInTheDocument();
+    });
   });
 
   describe('total duration when metadata is already loaded (#7682)', () => {

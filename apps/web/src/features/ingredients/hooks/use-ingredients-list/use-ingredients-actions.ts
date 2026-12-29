@@ -30,7 +30,7 @@ import { openModal } from '@helpers/ui/modal/modal.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useCharacterReferenceDeleteWarning } from '@hooks/data/personas/use-character-reference-delete-warning/use-character-reference-delete-warning';
 import type { VideoUpscaleSelection } from '@hooks/ui/ingredient/use-enhance-upscale/use-enhance-upscale';
-import useIngredientActions from '@hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions';
+import { useIngredientActions } from '@hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions';
 import { useSocketManager } from '@hooks/utils/use-socket-manager/use-socket-manager';
 import VideoUpscaleConfirmControls, {
   getDefaultVideoUpscaleSelection,

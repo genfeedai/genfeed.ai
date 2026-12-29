@@ -19,7 +19,6 @@ import {
   filterPublishingContentLibraryItems,
   formatPublishingContentFormat,
   getInFlightPublishingIds,
-  hasPublishingInFlight,
   MAX_COLLECTED_RELEASE_PAGES,
   type PublishingContentLibraryItem,
   parsePublishingContentSort,
@@ -237,6 +236,34 @@ describe('publishing content library federation', () => {
         release([{ isProviderDraft: true }, { isProviderDraft: false }]),
       ]),
     ).toBe(false);
+  });
+
+  it('dates a release as removed only once every channel lost its post', () => {
+    const gone = '2026-12-23T12:00:00.000Z';
+    const later = '2026-12-24T12:00:00.000Z';
+    const flagOf = (...removedAt: Array<string | null>) =>
+      createPublishingContentLibraryItems({
+        articles: [],
+        newsletters: [],
+        posts: [],
+        releases: [
+          {
+            createdAt: '2026-12-01T10:00:00Z',
+            id: 'group-removed',
+            status: 'published',
+            targets: removedAt.map((removedFromPlatformAt, index) => ({
+              id: `t${index}`,
+              platform: Platform.INSTAGRAM,
+              removedFromPlatformAt,
+            })),
+            title: 'Release',
+          } as unknown as IReleaseGroup,
+        ],
+      })[0]?.removedFromPlatformAt;
+
+    expect(flagOf(gone, later)).toBe(later);
+    expect(flagOf(gone, null)).toBeNull();
+    expect(flagOf(null)).toBeNull();
   });
 
   it('applies type, channel, lifecycle, and search filters together', () => {
@@ -620,38 +647,7 @@ describe('release targets and their connected account', () => {
   });
 });
 
-describe('hasPublishingInFlight', () => {
-  it.each([
-    [
-      'a publishing release',
-      { releases: [{ status: 'publishing' }], posts: [] },
-    ],
-    ['a processing post', { releases: [], posts: [{ status: 'PROCESSING' }] }],
-  ])('is true for %s', (_name, input) => {
-    expect(
-      hasPublishingInFlight(
-        input as unknown as { posts: IPost[]; releases: IReleaseGroup[] },
-      ),
-    ).toBe(true);
-  });
-
-  it.each([
-    ['nothing', { releases: [], posts: [] }],
-    [
-      'finished and waiting posts',
-      {
-        posts: [{ status: 'DRAFT' }],
-        releases: [{ status: 'published' }, { status: 'scheduled' }],
-      },
-    ],
-  ])('is false for %s', (_name, input) => {
-    expect(
-      hasPublishingInFlight(
-        input as unknown as { posts: IPost[]; releases: IReleaseGroup[] },
-      ),
-    ).toBe(false);
-  });
-
+describe('publishing library refresh', () => {
   it('extracts only in-flight post and release IDs for targeted polling', () => {
     const ids = getInFlightPublishingIds({
       posts: [

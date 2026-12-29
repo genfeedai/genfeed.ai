@@ -17,6 +17,7 @@ import { toPublishError } from '@api/services/integrations/publishers/publish-er
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { DISCORD_EXTENSION_BY_CONTENT_TYPE } from '@libs/security/discord-media-attachment';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
@@ -29,16 +30,6 @@ const DISCORD_MAX_FILE_BYTES = 20 * 1024 * 1024;
 
 /** `<webhook id>/<webhook token>`, as stored at connect. */
 const WEBHOOK_PATH_PATTERN = /^\d+\/[\w-]+$/;
-
-const FILE_EXTENSION_BY_CONTENT_TYPE: Readonly<Record<string, string>> = {
-  'image/gif': 'gif',
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-  'video/mp4': 'mp4',
-  'video/quicktime': 'mov',
-  'video/webm': 'webm',
-};
 
 class FileTooLargeError extends Error {
   constructor() {
@@ -178,7 +169,7 @@ export class DiscordPublisherService extends BasePublisherService {
       files.push({
         bytes,
         contentType,
-        filename: `media-${index + 1}.${FILE_EXTENSION_BY_CONTENT_TYPE[contentType] ?? 'bin'}`,
+        filename: `media-${index + 1}.${DISCORD_EXTENSION_BY_CONTENT_TYPE[contentType] ?? 'bin'}`,
       });
     }
     return files;

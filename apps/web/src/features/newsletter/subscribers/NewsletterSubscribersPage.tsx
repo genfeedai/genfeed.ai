@@ -3,14 +3,12 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
-  APP_ROUTES,
   BRAND_SUBSCRIBER_SOURCES,
   BRAND_SUBSCRIBER_STATUSES,
   isBrandSubscriberStatus,
 } from '@genfeedai/contracts/constants';
 import type { IBrandSubscriberImportSummary } from '@genfeedai/contracts/interfaces';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { TableColumn } from '@props/ui/display/table.props';
 import type { BrandSubscriberRecord } from '@services/content/newsletter-module.service';
 import { logger } from '@services/core/logger.service';
@@ -27,15 +25,7 @@ import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
-import {
-  Download,
-  MailCheck,
-  MailPlus,
-  Settings2,
-  Trash2,
-  Upload,
-} from 'lucide-react';
-import NextLink from 'next/link';
+import { Download, MailCheck, MailPlus, Trash2, Upload } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -63,7 +53,6 @@ export default function NewsletterSubscribersPage() {
   const translateTotal = useTranslations('ui.listTotals');
   const { brandId } = useCollectionScope();
   const { selectedBrand } = useBrand();
-  const { href } = useOrgUrl();
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -295,16 +284,6 @@ export default function NewsletterSubscribersPage() {
         <SubbarControls
           secondaryActions={
             <>
-              <Button
-                asChild
-                size={ButtonSize.SM}
-                variant={ButtonVariant.SECONDARY}
-              >
-                <NextLink href={href(APP_ROUTES.NEWSLETTER.SETTINGS)}>
-                  <Settings2 className="size-4" />
-                  {translate('subscribers.settings')}
-                </NextLink>
-              </Button>
               <Button
                 icon={<Upload className="size-4" />}
                 label={translate('subscribers.import')}

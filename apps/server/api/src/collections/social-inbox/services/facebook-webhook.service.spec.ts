@@ -106,12 +106,21 @@ describe('FacebookWebhookService.verifyChallenge', () => {
   });
 });
 
-describe('FacebookWebhookService.receiveEvent', () => {
+/** What the webhook route does with a delivery. */
+async function receive(
+  service: FacebookWebhookService,
+  body: unknown,
+  signature: string | undefined,
+) {
+  return service.syncInboxes(service.readPayload(body, signature));
+}
+
+describe('FacebookWebhookService deliveries', () => {
   it('rejects a delivery with an invalid signature', async () => {
     const { enqueued, service } = createService({ credentials: [CREDENTIAL] });
 
     await expect(
-      service.receiveEvent(BODY, sign(BODY, 'someone-elses-secret')),
+      receive(service, BODY, sign(BODY, 'someone-elses-secret')),
     ).rejects.toThrow(UnauthorizedException);
     expect(enqueued).toEqual([]);
   });
@@ -119,7 +128,7 @@ describe('FacebookWebhookService.receiveEvent', () => {
   it('rejects a delivery with no signature', async () => {
     const { service } = createService({ credentials: [CREDENTIAL] });
 
-    await expect(service.receiveEvent(BODY, undefined)).rejects.toThrow(
+    await expect(receive(service, BODY, undefined)).rejects.toThrow(
       UnauthorizedException,
     );
   });
@@ -128,7 +137,7 @@ describe('FacebookWebhookService.receiveEvent', () => {
     const { service } = createService();
 
     await expect(
-      service.receiveEvent({ object: 'page' }, sign(BODY)),
+      receive(service, { object: 'page' }, sign(BODY)),
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -137,7 +146,7 @@ describe('FacebookWebhookService.receiveEvent', () => {
       credentials: [CREDENTIAL],
     });
 
-    await expect(service.receiveEvent(BODY, sign(BODY))).resolves.toEqual({
+    await expect(receive(service, BODY, sign(BODY))).resolves.toEqual({
       enqueued: 1,
       pages: 1,
     });
@@ -185,7 +194,7 @@ describe('FacebookWebhookService.receiveEvent', () => {
     );
     const { enqueued, service } = createService({ credentials: [CREDENTIAL] });
 
-    await expect(service.receiveEvent(body, sign(body))).resolves.toEqual({
+    await expect(receive(service, body, sign(body))).resolves.toEqual({
       enqueued: 1,
       pages: 1,
     });
@@ -200,7 +209,7 @@ describe('FacebookWebhookService.receiveEvent', () => {
       isDebounced: true,
     });
 
-    await expect(service.receiveEvent(BODY, sign(BODY))).resolves.toEqual({
+    await expect(receive(service, BODY, sign(BODY))).resolves.toEqual({
       enqueued: 0,
       pages: 1,
     });
@@ -210,7 +219,7 @@ describe('FacebookWebhookService.receiveEvent', () => {
   it('accepts a delivery for a Page Genfeed does not know', async () => {
     const { service } = createService({ credentials: [] });
 
-    await expect(service.receiveEvent(BODY, sign(BODY))).resolves.toEqual({
+    await expect(receive(service, BODY, sign(BODY))).resolves.toEqual({
       enqueued: 0,
       pages: 1,
     });

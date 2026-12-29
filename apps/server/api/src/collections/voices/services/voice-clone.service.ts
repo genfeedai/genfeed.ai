@@ -26,6 +26,7 @@ import {
   VoiceCloneStatus,
   VoiceProvider,
 } from '@genfeedai/contracts';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -424,9 +425,7 @@ export class VoiceCloneService {
         voiceId,
       );
       if (voice.status !== 'pending' || Date.now() >= deadline) return voice;
-      await new Promise((resolve) =>
-        setTimeout(resolve, HEYGEN_CLONE_POLL_INTERVAL_MS),
-      );
+      await sleep(HEYGEN_CLONE_POLL_INTERVAL_MS);
     }
   }
 

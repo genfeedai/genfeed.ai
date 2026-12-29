@@ -17,13 +17,14 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { closeModal } from '@genfeedai/helpers/ui/modal/modal.helper';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import Card from '@ui/card/Card';
 import ModalActions from '@ui/modals/actions/ModalActions';
 import Modal from '@ui/modals/modal/Modal';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
-import { ArrowRight, Check, Coins, Minus, Sparkles } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, Coins, Minus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import { getAccountUsage } from '@/components/topbars/credits-bar/account-usage';
@@ -124,26 +125,28 @@ function PaymentPrompt({
           <AlertDescription>{body}</AlertDescription>
         </Alert>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Button
-            variant={ButtonVariant.DEFAULT}
-            onClick={() => navigateTo(APP_ROUTES.SETTINGS.CREDITS)}
-            isDisabled={isNavigating}
-            isLoading={isNavigating}
-            className="w-full"
-          >
-            {buyLabel}
-            <ArrowRight className="size-4" />
-          </Button>
-          <Button
-            variant={ButtonVariant.SECONDARY}
-            onClick={() => navigateTo(APP_ROUTES.SETTINGS.SUBSCRIPTION)}
-            isDisabled={isNavigating}
-            className="w-full"
-          >
-            {plansLabel}
-          </Button>
-        </div>
+        <BuyerOnly>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Button
+              variant={ButtonVariant.DEFAULT}
+              onClick={() => navigateTo(APP_ROUTES.SETTINGS.CREDITS)}
+              isDisabled={isNavigating}
+              isLoading={isNavigating}
+              className="w-full"
+            >
+              {buyLabel}
+              <ArrowRight className="size-4" />
+            </Button>
+            <Button
+              variant={ButtonVariant.SECONDARY}
+              onClick={() => navigateTo(APP_ROUTES.SETTINGS.SUBSCRIPTION)}
+              isDisabled={isNavigating}
+              className="w-full"
+            >
+              {plansLabel}
+            </Button>
+          </div>
+        </BuyerOnly>
       </div>
     </Modal>
   );
@@ -313,7 +316,10 @@ function PlanUpgradePrompt({
           >
             <div>
               {isRecommended ? (
-                <Badge icon={<Sparkles aria-hidden="true" />} variant="default">
+                <Badge
+                  icon={<ArrowUpRight aria-hidden="true" />}
+                  variant="default"
+                >
                   {translate('recommended')}
                 </Badge>
               ) : (
@@ -369,21 +375,23 @@ function PlanUpgradePrompt({
         <Button onClick={handleDismiss} variant={ButtonVariant.GHOST}>
           {translate('notNow')}
         </Button>
-        <Button
-          isDisabled={isNavigating}
-          isLoading={isNavigating}
-          onClick={handleUpgrade}
-          variant={ButtonVariant.DEFAULT}
-        >
-          {isNavigating ? (
-            translate('redirecting')
-          ) : (
-            <>
-              {translate('upgradeTo', { plan: TIER_LABELS[requiredTier] })}
-              <ArrowRight aria-hidden="true" className="size-4" />
-            </>
-          )}
-        </Button>
+        <BuyerOnly>
+          <Button
+            isDisabled={isNavigating}
+            isLoading={isNavigating}
+            onClick={handleUpgrade}
+            variant={ButtonVariant.DEFAULT}
+          >
+            {isNavigating ? (
+              translate('redirecting')
+            ) : (
+              <>
+                {translate('upgradeTo', { plan: TIER_LABELS[requiredTier] })}
+                <ArrowRight aria-hidden="true" className="size-4" />
+              </>
+            )}
+          </Button>
+        </BuyerOnly>
       </ModalActions>
     </Modal>
   );

@@ -280,4 +280,13 @@ describe('byok-provider-map.util', () => {
       ).resolves.toBeUndefined();
     });
   });
+
+  it("never runs an organization's trained model on the organization's own key", () => {
+    expect(
+      resolveModelByokProvider(
+        'genfeedai/acme/flower-style',
+        ModelProvider.REPLICATE,
+      ),
+    ).toBeUndefined();
+  });
 });

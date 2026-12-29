@@ -13,12 +13,11 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { ErrorBoundary } from '@ui/display/error-boundary/ErrorBoundary';
 import { Button } from '@ui/primitives/button';
 import { PageHeaderSlotContext } from '@ui/primitives/page-header-slot.context';
-import { ExternalLink, PanelRight, X } from 'lucide-react';
+import { ExternalLink, PanelRight } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
-import { useOutputContextOpen } from '@/components/workspace-shell/use-output-context-open';
 import { WorkspaceContextSidebarRail } from '@/components/workspace-shell/WorkspaceContextSidebar';
 import { useModalHeaderSlot } from '@/features/settings/modal/SettingsModalFrame';
 import type { CreativeToolProps } from './creative-tool-panel.props';
@@ -71,38 +70,28 @@ function CreativeToolFrame({
   project,
 }: CreativeToolProps): ReactElement {
   const { activeHref } = useOrgUrl();
-  const translateApp = useTranslations('common.appRail');
   const translatePanel = useTranslations('common.sidePanel');
-  const translateIcon = useTranslations('ui.iconLabels');
   const contextSidebar = useContextSidebar();
   const { refs, slot } = useModalHeaderSlot();
   // What the tool has selected has its own pane here: the app's side panel is
-  // showing the tool. Like a split page, only a record the person picked opens
-  // it by itself.
+  // showing the tool. Only a record the person picked opens it by itself.
   const selection = contextSidebar?.selection ?? null;
-  const [isDetailsRequested, setIsDetailsRequested] = useOutputContextOpen(
-    `${project.tool}:${project.projectId}`,
-    Boolean(selection),
-    contextSidebar,
-  );
-  const isDetailsOpen = Boolean(
-    isDetailsRequested && selection && contextSidebar?.isOpen,
-  );
+  const isDetailsOpen = Boolean(selection && contextSidebar?.isOpen);
 
   return (
     <div
       className="@container flex min-h-0 flex-1 flex-col"
       data-testid="creative-tool-panel"
     >
-      <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border py-1.5 pl-4 pr-2">
-        {/* A tool that titles its page names this header; the Editor doesn't. */}
+      <div
+        className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-4 py-1.5"
+        data-testid="creative-tool-panel-toolbar"
+      >
+        {/* The panel's tab names the tool; this is the title of its page. */}
         <div
-          className="peer min-w-0 truncate empty:hidden [&_h1]:truncate [&_h1]:text-sm [&_h1]:font-medium"
+          className="min-w-0 max-w-full truncate empty:hidden [&_h1]:truncate [&_h1]:text-sm [&_h1]:font-medium"
           ref={refs.titleElement}
         />
-        <h2 className="hidden shrink-0 text-sm font-medium text-foreground peer-empty:block">
-          {translateApp(`${project.tool}.label`)}
-        </h2>
         <div
           className="flex items-center gap-2 empty:hidden"
           ref={refs.iconActionsElement}
@@ -129,12 +118,11 @@ function CreativeToolFrame({
               aria-pressed={isDetailsOpen}
               ariaLabel={selection.title}
               icon={<PanelRight className="size-4" />}
-              onClick={() => {
-                if (!isDetailsOpen) {
-                  contextSidebar?.reveal();
-                }
-                setIsDetailsRequested(!isDetailsOpen);
-              }}
+              onClick={
+                isDetailsOpen
+                  ? contextSidebar?.collapse
+                  : contextSidebar?.reveal
+              }
               size={ButtonSize.ICON}
               tooltip={selection.title}
               variant={ButtonVariant.GHOST}
@@ -155,15 +143,6 @@ function CreativeToolFrame({
               <ExternalLink aria-hidden="true" className="size-4" />
             </Link>
           </Button>
-          <Button
-            ariaLabel={translateIcon('close')}
-            icon={<X className="size-4" />}
-            onClick={close}
-            size={ButtonSize.ICON}
-            tooltip={translateIcon('close')}
-            variant={ButtonVariant.GHOST}
-            withWrapper={false}
-          />
         </div>
       </div>
       <PageHeaderSlotContext.Provider value={slot}>
@@ -193,7 +172,7 @@ function CreativeToolFrame({
 
 /**
  * A creative tool on the right of a conversation. It is the same surface the
- * tool's own page renders; the page header's controls fill this header, and
+ * tool's own page renders; the page header's controls fill a toolbar under its title, and
  * the conversation keeps its place beside it.
  */
 export default function CreativeToolPanel(): ReactElement | null {
@@ -206,7 +185,7 @@ export default function CreativeToolPanel(): ReactElement | null {
   return (
     <AgentOutputHostContext.Provider value={null}>
       <AppPageIntlProvider pages={messages}>
-        <ContextSidebarProvider>
+        <ContextSidebarProvider isHoldingAutomaticSelections>
           <CreativeToolFrame
             close={close}
             key={`${project.tool}:${project.projectId}`}

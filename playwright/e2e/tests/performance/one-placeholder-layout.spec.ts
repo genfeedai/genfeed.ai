@@ -52,21 +52,29 @@ async function openWithSettingsHeld(page: Page) {
 const pendingRows = (sidebar: Locator) =>
   sidebar.locator('[data-testid^="app-sidebar-page-pending-"]');
 
+/** Each page the settings can switch off keeps its place until they arrive. */
+async function expectHeldPlaces(sidebar: Locator): Promise<void> {
+  await expect(pendingRows(sidebar)).toHaveCount(3);
+  for (const id of ['approvals', 'publishing', 'analytics']) {
+    await expect(
+      sidebar.getByTestId(`app-sidebar-page-pending-${id}`),
+    ).toBeVisible();
+  }
+}
+
 const pageLink = (sidebar: Locator, name: string) =>
   sidebar.getByTestId('app-sidebar-pages').getByRole('link', { name });
 
 /** Where the rows below Calendar and Analytics start. */
 async function rowsBelow(sidebar: Locator): Promise<number[]> {
   return Promise.all(
-    ['app-sidebar-page-workspace', 'app-sidebar-more', 'app-sidebar-body'].map(
-      async (testId) => {
-        const box = await sidebar.getByTestId(testId).boundingBox();
-        if (!box) {
-          throw new Error(`${testId} has no layout box`);
-        }
-        return Math.round(box.y);
-      },
-    ),
+    ['app-sidebar-more', 'app-sidebar-body'].map(async (testId) => {
+      const box = await sidebar.getByTestId(testId).boundingBox();
+      if (!box) {
+        throw new Error(`${testId} has no layout box`);
+      }
+      return Math.round(box.y);
+    }),
   );
 }
 
@@ -80,7 +88,7 @@ async function rowsBelow(sidebar: Locator): Promise<number[]> {
 test.describe('Workspace overview — one placeholder layout', () => {
   test.setTimeout(90_000);
 
-  test('the frame placeholder lands where the real sidebar, top bar and panel are', async ({
+  test('the frame placeholder lands where the real sidebar, page and page header are', async ({
     authenticatedPage: page,
   }) => {
     await mockAnalyticsData(page);
@@ -118,7 +126,7 @@ test.describe('Workspace overview — one placeholder layout', () => {
         return { height: rect.height, width: rect.width, x: rect.x, y: rect.y };
       };
       return {
-        panel: boxOfPart('workspace-frame-skeleton-panel'),
+        page: boxOfPart('workspace-frame-skeleton-page'),
         sidebar: boxOfPart('workspace-frame-skeleton-sidebar'),
         topbar: boxOfPart('workspace-frame-skeleton-topbar'),
       };
@@ -128,12 +136,15 @@ test.describe('Workspace overview — one placeholder layout', () => {
     await expect(page.getByTestId('app-content-shell')).toBeVisible();
     await expect(page.getByTestId('workspace-frame-skeleton')).toHaveCount(0);
 
-    expectSamePlace(placeholder.topbar, await boxOf(page, 'app-topbar-shell'));
+    expectSamePlace(
+      placeholder.topbar,
+      await boxOf(page, 'app-protected-topbar-inner'),
+    );
     expectSamePlace(
       placeholder.sidebar,
       await boxOf(page, 'desktop-sidebar-rail'),
     );
-    expectSamePlace(placeholder.panel, await boxOf(page, 'app-content-panel'));
+    expectSamePlace(placeholder.page, await boxOf(page, 'app-main-content'));
     expect(
       await page.evaluate(
         () =>
@@ -243,11 +254,12 @@ test.describe('Workspace overview — one placeholder layout', () => {
     );
     const held = await openWithSettingsHeld(page);
     const sidebar = await openMainMenu(page);
-    await expect(pendingRows(sidebar)).toHaveCount(2);
+    await expectHeldPlaces(sidebar);
 
     held.release();
     await expect(pendingRows(sidebar)).toHaveCount(0);
     await expect(pageLink(sidebar, 'Library')).toBeVisible();
+    await expect(pageLink(sidebar, 'Approvals')).toHaveCount(0);
     await expect(pageLink(sidebar, 'Calendar')).toHaveCount(0);
     await expect(pageLink(sidebar, 'Analytics')).toHaveCount(0);
   });
@@ -263,11 +275,12 @@ test.describe('Workspace overview — one placeholder layout', () => {
     }
     const held = await openWithSettingsHeld(page);
     const sidebar = await openMainMenu(page);
-    await expect(pendingRows(sidebar)).toHaveCount(2);
+    await expectHeldPlaces(sidebar);
 
     held.release();
     await expect(pendingRows(sidebar)).toHaveCount(0, { timeout: 30_000 });
     await expect(pageLink(sidebar, 'Library')).toBeVisible();
+    await expect(pageLink(sidebar, 'Approvals')).toHaveCount(0);
     await expect(pageLink(sidebar, 'Calendar')).toHaveCount(0);
   });
 

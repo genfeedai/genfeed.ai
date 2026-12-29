@@ -6,8 +6,8 @@ import {
   BRAND_KIT_LOGO_SLOTS,
 } from '@genfeedai/contracts/constants';
 import type { IBrandKitDraft } from '@genfeedai/contracts/interfaces';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { BrandsService } from '@services/social/brands.service';
 import BrandCompletenessCard from '@ui/card/brand-completeness-card/BrandCompletenessCard';
 import Container from '@ui/layout/container/Container';
@@ -53,7 +53,7 @@ export default function BrandKitPage() {
   const canManage = role === MemberRole.OWNER || role === MemberRole.ADMIN;
   const [refreshKey, setRefreshKey] = useState(0);
   const [workflow, setWorkflow] = useState<'scan' | 'manual' | null>(null);
-  const { href } = useOrgUrl();
+  const href = useSettingsHref();
   const getBrandsService = useAuthedService((token: string) =>
     BrandsService.getInstance(token),
   );
@@ -121,7 +121,7 @@ export default function BrandKitPage() {
             onManualImport={() => setWorkflow('manual')}
             onRefreshBrand={() => handleRefreshBrand()}
             guidedSetupHref={href(APP_ROUTES.SETTINGS.BRAND_KIT_SETUP)}
-            contentRulesHref={href(APP_ROUTES.SETTINGS.BRAND_KIT_RULES)}
+            contentRulesHref={href(APP_ROUTES.SETTINGS.CONTENT_RULES)}
             overview={
               <div className="space-y-3">
                 <BrandCompletenessCard brand={brand} />
@@ -212,13 +212,17 @@ export default function BrandKitPage() {
         <DialogContent showCloseButton={workflow !== 'scan'} size="lg">
           <BrandKitReviewActionsProvider>
             {workflow === 'scan' ? (
-              <DialogHeader className="flex-row items-start gap-3 text-left">
-                <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-3">
-                  <DialogTitle className="shrink-0">{t('scan')}</DialogTitle>
+              <>
+                <DialogHeader className="flex-row items-center gap-3 text-left">
+                  <DialogTitle className="min-w-0 flex-1">
+                    {t('scan')}
+                  </DialogTitle>
+                  <DialogHeaderClose />
+                </DialogHeader>
+                <div className="px-6 empty:hidden">
                   <BrandKitReviewApplyBar />
                 </div>
-                <DialogHeaderClose />
-              </DialogHeader>
+              </>
             ) : (
               <DialogHeader className="pr-10 text-left">
                 <DialogTitle>{t('manualImport')}</DialogTitle>

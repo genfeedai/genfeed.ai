@@ -85,7 +85,7 @@ describe('BrandVoiceCorpusService', () => {
           isDeleted: false,
           organizationId,
           quoteTweetId: null,
-          ...PUBLISHED_AND_LIVE_WHERE,
+          AND: [PUBLISHED_AND_LIVE_WHERE],
         },
       }),
     );

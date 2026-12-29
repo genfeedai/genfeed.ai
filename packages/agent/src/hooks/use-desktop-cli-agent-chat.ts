@@ -2,8 +2,11 @@
 
 import type { SendStreamMessageOptions } from '@genfeedai/agent/hooks/agent-chat-stream.types';
 import { resolveDefaultDesktopRuntimeKey } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
+import { restoreActiveThread } from '@genfeedai/agent/hooks/use-agent-shared-thread-sync';
+import { canSendToComputer } from '@genfeedai/agent/hooks/use-agent-thread-computer';
 import { useDesktopLocalTools } from '@genfeedai/agent/hooks/use-desktop-local-tools';
 import { useDesktopRuntimeCapabilities } from '@genfeedai/agent/hooks/use-desktop-runtime-capabilities';
+import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { selectActiveRun } from '@genfeedai/agent/stores/agent-chat.store.run';
 import {
@@ -19,8 +22,9 @@ import {
   type DesktopCliAgentTurnHandleRef,
   runDesktopCliAgentTurn,
 } from '@genfeedai/agent/utils/desktop-cli-agent-turn.util';
-import type { DraftModelChoicesSaver } from '@genfeedai/agent/utils/draft-model-choices.util';
+import { sendRemoteMessage } from '@genfeedai/agent/utils/send-remote-message.util';
 import type { AgentExternalRuntimeKey } from '@genfeedai/contracts/constants';
+import type { IAgentThreadComputer } from '@genfeedai/contracts/interfaces';
 import { useTranslations } from 'next-intl';
 import { useCallback, useRef } from 'react';
 
@@ -58,8 +62,11 @@ export interface DesktopCliAgentChat {
  */
 export function useDesktopCliAgentChat({
   apiService,
+  threadComputer = null,
 }: {
-  apiService: DraftModelChoicesSaver;
+  apiService: AgentApiService;
+  /** The computer the open thread runs on, when this is not that computer. */
+  threadComputer?: IAgentThreadComputer | null;
 }): DesktopCliAgentChat {
   const { isResolved: isDetectionResolved, tools: desktopTools } =
     useDesktopLocalTools();
@@ -100,16 +107,35 @@ export function useDesktopCliAgentChat({
     : isDetectionResolved
       ? resolveDesktopCliRuntimeBlocker(runtimeKey, desktopTools)
       : DESKTOP_CLI_RUNTIME_CHECKING_MESSAGE;
-  const blockedReason = webRuntimeKey
-    ? translate('webBlocked', {
-        runtime: getDesktopCliRuntimeOption(webRuntimeKey).label,
-      })
-    : desktopBlockedReason;
+  const isSentToComputer =
+    webRuntimeKey !== null && canSendToComputer(threadComputer);
+  const blockedReason = isSentToComputer
+    ? null
+    : webRuntimeKey
+      ? translate('webBlocked', {
+          runtime: getDesktopCliRuntimeOption(webRuntimeKey).label,
+        })
+      : desktopBlockedReason;
 
   const sendMessage = useCallback(
     async (content: string, options?: SendStreamMessageOptions) => {
       if (blockedReason) {
         useAgentChatStore.getState().setError(blockedReason);
+        return;
+      }
+
+      if (isSentToComputer && activeThreadId) {
+        await sendRemoteMessage({
+          apiService,
+          content,
+          describe: (problem) =>
+            translate(`remote.problems.${problem}`, {
+              computer: threadComputer?.computer?.name ?? '',
+            }),
+          onStarted: () => restoreActiveThread(apiService),
+          options,
+          threadId: activeThreadId,
+        });
         return;
       }
 
@@ -133,7 +159,16 @@ export function useDesktopCliAgentChat({
         supportsWorkspaceFolder,
       });
     },
-    [apiService, blockedReason, runtimeKey, supportsWorkspaceFolder],
+    [
+      activeThreadId,
+      apiService,
+      blockedReason,
+      isSentToComputer,
+      runtimeKey,
+      supportsWorkspaceFolder,
+      threadComputer,
+      translate,
+    ],
   );
 
   const cancelActiveTurn = useCallback((): boolean => {

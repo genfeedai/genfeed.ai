@@ -1,3 +1,4 @@
+import { parseContractInput } from '@api/shared/utils/parse-contract-input.util';
 import { CredentialPlatform, parsePlatform } from '@genfeedai/contracts';
 import type {
   PersistRssSourceInput,
@@ -9,8 +10,7 @@ import {
   rssTargetChannelSchema,
   updateRssSourceInputSchema,
 } from '@genfeedai/contracts/api-types/contracts/rss-sources.contract';
-import { BadRequestException } from '@nestjs/common';
-import type { ZodError, ZodType } from 'zod';
+import { readRecord } from '@genfeedai/utils/data/extract.util';
 
 export type StoredRssSourceRow = {
   approvalMode: string;
@@ -40,30 +40,6 @@ export type StoredPostingSignatureRow = {
   isEnabled: boolean;
   platforms: string[];
 };
-
-function badRequestFromZod(
-  error: ZodError,
-  title: string,
-): BadRequestException {
-  return new BadRequestException({
-    detail: error.issues
-      .map((issue) => `${issue.path.join('.') || 'body'}: ${issue.message}`)
-      .join('; '),
-    title,
-  });
-}
-
-function parseContractInput<T>(
-  schema: ZodType<T>,
-  value: unknown,
-  title: string,
-): T {
-  const parsed = schema.safeParse(value);
-  if (!parsed.success) {
-    throw badRequestFromZod(parsed.error, title);
-  }
-  return parsed.data;
-}
 
 export function parseCreateRssSourceInput(
   value: unknown,
@@ -102,6 +78,35 @@ export function toCredentialPlatform(
   return parsePlatform(value);
 }
 
-export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Unknown RSS poll error';
+/** The text of an error, or of the failure a workflow step hands on. */
+export function errorMessage(failure: unknown): string {
+  if (failure instanceof Error) return failure.message;
+  const { error } = readRecord(failure);
+  return typeof error === 'string' && error ? error : 'Unknown RSS poll error';
+}
+
+/** Counts what became of each entry of a feed, from its workflow's results. */
+export function summarizeItemRuns(results: unknown): {
+  failed: number;
+  firstError: string | null;
+  imported: number;
+  skipped: number;
+} {
+  const summary = {
+    failed: 0,
+    firstError: null as string | null,
+    imported: 0,
+    skipped: 0,
+  };
+  for (const run of Array.isArray(results) ? results : []) {
+    const { result, status } = readRecord(run);
+    if (status === 'failed') {
+      summary.failed += 1;
+      summary.firstError ??= errorMessage(run);
+      continue;
+    }
+    const { outcome } = readRecord(result);
+    if (outcome === 'imported' || outcome === 'skipped') summary[outcome] += 1;
+  }
+  return summary;
 }

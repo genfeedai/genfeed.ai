@@ -1,3 +1,4 @@
+import { isSavedWorkflowId, type McpWorkflowEffect } from '@genfeedai/actions';
 import type { WorkflowTemplateEstimate } from '@genfeedai/contracts/constants/workflow-template-summary.constant';
 import {
   workflowReviewAssetIds,
@@ -45,12 +46,13 @@ function resourceId(resource: JsonApiResource | undefined): string {
   return String(resource?.id ?? attrs.id ?? '');
 }
 
-const SAVED_WORKFLOW_ID_PATTERN =
-  /^(?:[0-9a-f]{24}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
-
-/** Saved workflow ids are UUIDs or 24-character hex ids; anything else is a catalog key. */
+/** Anything that is not a saved workflow id is a catalog key. */
 export function isCatalogKey(id: string): boolean {
-  return !SAVED_WORKFLOW_ID_PATTERN.test(id);
+  return !isSavedWorkflowId(id);
+}
+
+function readWorkflowEffect(value: unknown): McpWorkflowEffect {
+  return value === 'internal' || value === 'external' ? value : 'unknown';
 }
 
 function mapWorkflowTemplate(value: unknown): WorkflowTemplate {
@@ -59,6 +61,7 @@ function mapWorkflowTemplate(value: unknown): WorkflowTemplate {
   return {
     category: asString(template.category) ?? 'general',
     description: asString(template.description) ?? 'No description available',
+    effect: readWorkflowEffect(template.effect),
     estimate: {
       credits: asNumber(estimate.credits) ?? null,
       ...(asNumber(estimate.oneVariationCredits) !== undefined
@@ -73,6 +76,9 @@ function mapWorkflowTemplate(value: unknown): WorkflowTemplate {
     },
     id: asString(template.key) ?? asString(template.id) ?? '',
     inputs: asArray(template.inputs) as WorkflowTemplate['inputs'],
+    // Unread means yes, never understated.
+    isDestructive: template.isDestructive !== false,
+    isOpenWorld: template.isOpenWorld !== false,
     name: asString(template.name) ?? 'Untitled template',
     outputs: asArray(template.outputs).filter(
       (name): name is string => typeof name === 'string',
@@ -192,8 +198,6 @@ export class WorkflowClient {
   constructor(private readonly base: BaseApiClient) {}
 
   createWorkflow(params: WorkflowCreateParams): Promise<WorkflowResponse> {
-    this.base.logger.debug('Creating workflow', { params });
-
     return this.base.request(
       'creating workflow',
       async (http) => {
@@ -231,12 +235,11 @@ export class WorkflowClient {
         };
       },
       this.base.failWithDetail('Failed to create workflow'),
+      { debugArguments: params },
     );
   }
 
   getWorkflowStatus(workflowId: string): Promise<WorkflowResponse> {
-    this.base.logger.debug(`Getting workflow status for ID: ${workflowId}`);
-
     return this.base.request(
       'getting workflow status',
       async (http) => {
@@ -250,8 +253,6 @@ export class WorkflowClient {
   }
 
   inspectWorkflow(workflowId: string): Promise<WorkflowResponse> {
-    this.base.logger.debug(`Inspecting workflow ID: ${workflowId}`);
-
     return this.base.request(
       'inspecting workflow',
       async (http) => {
@@ -271,8 +272,6 @@ export class WorkflowClient {
    * one run, without creating a copy. A saved workflow id is not a catalog key.
    */
   inspectWorkflowTemplate(templateKey: string): Promise<WorkflowTemplate> {
-    this.base.logger.debug(`Inspecting workflow template: ${templateKey}`);
-
     return this.base.request(
       'inspecting workflow template',
       async (http) => {
@@ -286,8 +285,6 @@ export class WorkflowClient {
   }
 
   duplicateWorkflow(workflowId: string): Promise<WorkflowResponse> {
-    this.base.logger.debug(`Duplicating workflow ID: ${workflowId}`);
-
     return this.base.request(
       'duplicating workflow',
       async (http) => {
@@ -306,10 +303,6 @@ export class WorkflowClient {
     workflowId: string,
     params: WorkflowScheduleParams,
   ): Promise<WorkflowScheduleResponse> {
-    this.base.logger.debug(`Updating workflow schedule for ID: ${workflowId}`, {
-      params,
-    });
-
     return this.base.request(
       'updating workflow schedule',
       async (http) => {
@@ -341,12 +334,11 @@ export class WorkflowClient {
         };
       },
       this.base.failWithDetail('Failed to update workflow schedule'),
+      { debugArguments: params },
     );
   }
 
   listWorkflows(params: WorkflowListParams = {}): Promise<WorkflowResponse[]> {
-    this.base.logger.debug('Listing workflows', { params });
-
     return this.base.request(
       'listing workflows',
       async (http) => {
@@ -370,14 +362,13 @@ export class WorkflowClient {
         );
       },
       this.base.failWith('Failed to list workflows'),
+      { debugArguments: params },
     );
   }
 
   listWorkflowRuns(
     params: WorkflowRunListParams = {},
   ): Promise<WorkflowRunResponse[]> {
-    this.base.logger.debug('Listing workflow runs', { params });
-
     return this.base.request(
       'listing workflow runs',
       async (http) => {
@@ -399,9 +390,11 @@ export class WorkflowClient {
           .map(mapWorkflowRunResource);
       },
       this.base.failWithDetail('Failed to list workflow runs'),
+      { debugArguments: params },
     );
   }
 
+  /** Call only with a person's verified answer: the API trusts it as theirs. */
   submitWorkflowReview(
     workflowId: string,
     runId: string,
@@ -413,6 +406,13 @@ export class WorkflowClient {
         const response = await http.post(
           `/workflows/${encodeURIComponent(workflowId)}/executions/${encodeURIComponent(runId)}/approve`,
           decision,
+          {
+            headers: this.base.workflowReviewProofHeaders(
+              runId,
+              decision.nodeId,
+              decision.approved,
+            ),
+          },
         );
         return this.base.unwrapData<{
           executionId: string;
@@ -425,8 +425,6 @@ export class WorkflowClient {
   }
 
   getWorkflowRun(runId: string): Promise<WorkflowRunResponse> {
-    this.base.logger.debug(`Getting workflow run ID: ${runId}`);
-
     return this.base.request(
       'getting workflow run',
       async (http) => {
@@ -480,8 +478,6 @@ export class WorkflowClient {
   listSystemWorkflowCatalog(
     params: SystemWorkflowCatalogListParams = {},
   ): Promise<SystemWorkflowCatalogEntry[]> {
-    this.base.logger.debug('Listing system workflow catalog', { params });
-
     return this.base.request(
       'listing system workflow catalog',
       async (http) => {
@@ -499,6 +495,7 @@ export class WorkflowClient {
           .filter((entry) => !params.installedOnly || entry.installed);
       },
       this.base.failWithDetail('Failed to list system workflow catalog'),
+      { debugArguments: params },
     );
   }
 
@@ -509,8 +506,6 @@ export class WorkflowClient {
   installSystemWorkflow(
     params: SystemWorkflowInstallParams,
   ): Promise<WorkflowResponse> {
-    this.base.logger.debug('Installing system workflow', { params });
-
     return this.base.request(
       'installing system workflow',
       async (http) => {
@@ -524,13 +519,12 @@ export class WorkflowClient {
         );
       },
       this.base.failWithDetail('Failed to install system workflow'),
+      { debugArguments: params },
     );
   }
 
   /** The catalog, or the workflows that match a deliverable such as "youtube thumbnail". */
   listWorkflowTemplates(query?: string): Promise<WorkflowTemplate[]> {
-    this.base.logger.debug('Listing workflow templates', { query });
-
     return this.base.request(
       'listing workflow templates',
       async (http) => {

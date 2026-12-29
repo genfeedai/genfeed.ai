@@ -64,7 +64,11 @@ import {
   PersistedReviewDecision,
   PostCategory,
 } from '@genfeedai/contracts';
-import { getPlatformTextLimit } from '@genfeedai/helpers/content/platform-text-length.helper';
+import { OPEN_POST_LENGTH } from '@genfeedai/contracts/api-types/contracts/channel-caption.contract';
+import {
+  describePlatformTextLimit,
+  getPlatformTextLimit,
+} from '@genfeedai/helpers/content/platform-text-length.helper';
 import { toPrismaJson } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -450,7 +454,12 @@ export class AgentStrategyAutopilotExecutionService {
         content: input.draftContent,
         contentType: 'caption',
         goals: ['engagement', 'reach'],
-        maxLength: getPlatformTextLimit(input.platform),
+        // Within an open-length channel, the ceiling must not read as a target.
+        maxLength:
+          !input.gate.isOverPlatformLimit &&
+          describePlatformTextLimit(input.platform) === OPEN_POST_LENGTH
+            ? undefined
+            : getPlatformTextLimit(input.platform),
         platform: input.platform,
       },
       input.organizationId,

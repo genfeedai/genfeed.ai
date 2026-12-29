@@ -1,4 +1,5 @@
 import { readRecordOrEmpty as readRecord } from '@api/shared/utils/object/read-record-or-empty.util';
+import { uniqueViolationIndex } from '@api/shared/utils/unique-violation.util';
 import {
   SocialWarmupEnrollmentState,
   SocialWarmupEventAction,
@@ -46,6 +47,15 @@ const LINKEDIN_REQUIRED_WARMUP_SCOPES = [
   'openid',
   'profile',
   'w_member_social',
+] as const;
+/**
+ * Scopes LinkedIn evidence reports on but the member login never requests
+ * (see `buildLinkedInAuthScopes`), so reconnecting cannot grant them.
+ */
+const LINKEDIN_UNREQUESTED_SCOPES = [
+  'r_member_social',
+  'r_organization_social',
+  'w_organization_social',
 ] as const;
 
 const ENROLLMENT_UNIQUE_CONSTRAINT =
@@ -141,17 +151,11 @@ function socialWarmupSignalStatusFromStorage(
 }
 
 export function isEnrollmentUniqueViolation(error: unknown): boolean {
-  return isNamedUniqueViolation(error, ENROLLMENT_UNIQUE_CONSTRAINT, [
-    'organizationId',
-    'credentialId',
-  ]);
+  return uniqueViolationIndex(error) === ENROLLMENT_UNIQUE_CONSTRAINT;
 }
 
 export function isSignalUniqueViolation(error: unknown): boolean {
-  return isNamedUniqueViolation(error, SIGNAL_UNIQUE_CONSTRAINT, [
-    'enrollmentId',
-    'key',
-  ]);
+  return uniqueViolationIndex(error) === SIGNAL_UNIQUE_CONSTRAINT;
 }
 
 export function completedItemIdsFromEvents(
@@ -240,18 +244,20 @@ export function hasPartialSocialWarmupScopes(warmupSignals: unknown): boolean {
     hasPartialAuthorizedSnapshot(
       readRecord(stored[LINKEDIN_AUTHORIZED_STORAGE_KEY]),
       LINKEDIN_REQUIRED_WARMUP_SCOPES,
+      LINKEDIN_UNREQUESTED_SCOPES,
     )
   );
 }
 
+/**
+ * Whether a reconnect would restore missing permissions. The snapshot's
+ * `partial` state is not enough: it also covers provider failures.
+ */
 function hasPartialAuthorizedSnapshot(
   snapshot: Record<string, unknown>,
   requiredScopes: readonly string[],
+  unrequestedScopes: readonly string[] = [],
 ): boolean {
-  if (snapshot.state === 'partial') {
-    return true;
-  }
-
   const grantedScopes = Array.isArray(snapshot.grantedScopes)
     ? snapshot.grantedScopes.filter((scope) => typeof scope === 'string')
     : [];
@@ -265,7 +271,15 @@ function hasPartialAuthorizedSnapshot(
   const evidence = Array.isArray(snapshot.evidence) ? snapshot.evidence : [];
   return evidence.some((item) => {
     const record = readRecord(item);
-    return record.status === 'permission_limited';
+    if (record.status !== 'permission_limited') {
+      return false;
+    }
+    const { missing } = readRecord(record.scope);
+    return !(
+      Array.isArray(missing) &&
+      missing.length > 0 &&
+      missing.every((scope) => unrequestedScopes.includes(scope))
+    );
   });
 }
 
@@ -436,31 +450,6 @@ function daysFromEvidence(evidence: unknown, now: Date): number | null {
 function eventTime(value: Date | string): number {
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? 0 : date.getTime();
-}
-
-function isNamedUniqueViolation(
-  error: unknown,
-  constraint: string,
-  fields: readonly string[],
-): boolean {
-  const candidate = error as {
-    code?: unknown;
-    meta?: { target?: unknown };
-  };
-  if (candidate?.code !== 'P2002') {
-    return false;
-  }
-
-  const target = candidate.meta?.target;
-  if (typeof target === 'string') {
-    return (
-      target === constraint || fields.every((field) => target.includes(field))
-    );
-  }
-
-  return (
-    Array.isArray(target) && fields.every((field) => target.includes(field))
-  );
 }
 
 function readUnixSeconds(value: unknown): number | undefined {

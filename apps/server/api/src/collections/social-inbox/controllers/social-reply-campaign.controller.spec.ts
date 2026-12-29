@@ -1,11 +1,13 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { SocialReplyCampaignController } from '@api/collections/social-inbox/controllers/social-reply-campaign.controller';
+import { ConfirmedReplyCampaignDto } from '@api/collections/social-inbox/dto/social-reply-campaign.dto';
 import { SocialReplyCampaignService } from '@api/collections/social-inbox/services/social-reply-campaign.service';
 import { API_KEY_SCOPES_KEY } from '@api/helpers/guards/api-key/api-key.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { UnauthorizedException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
+import { validate } from 'class-validator';
 import type { Request } from 'express';
 
 vi.mock('@api/helpers/utils/response/response.util', () => ({
@@ -30,6 +32,7 @@ const SCOPE = {
 describe('SocialReplyCampaignController', () => {
   let controller: SocialReplyCampaignController;
   let campaignService: {
+    previewAudience: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
     get: ReturnType<typeof vi.fn>;
     list: ReturnType<typeof vi.fn>;
@@ -41,6 +44,7 @@ describe('SocialReplyCampaignController', () => {
 
   beforeEach(async () => {
     campaignService = {
+      previewAudience: vi.fn().mockResolvedValue({ count: 2, total: 2 }),
       create: vi.fn().mockResolvedValue({ id: 'campaign-1' }),
       get: vi.fn().mockResolvedValue({ id: 'campaign-1' }),
       list: vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } }),
@@ -69,6 +73,40 @@ describe('SocialReplyCampaignController', () => {
     vi.clearAllMocks();
   });
 
+  it('accepts a confirmed choice without ids and enforces pacing, a token and a retry key', async () => {
+    const dto = Object.assign(new ConfirmedReplyCampaignDto(), {
+      platform: 'instagram',
+      messageType: 'reply',
+      name: 'Launch',
+      bodyTemplate: 'Hello',
+      requestId: 'b85490c6-e62f-4e75-8699-b4085d349762',
+      audienceToken: 'a'.repeat(64),
+    });
+    expect(
+      await validate(dto, { whitelist: true, forbidNonWhitelisted: true }),
+    ).toEqual([]);
+    Object.assign(dto, {
+      maxPerDay: 2001,
+      maxPerHour: 501,
+      minDelaySeconds: 4,
+      requestId: '',
+      audienceToken: '',
+      conversationIds: ['invalid'],
+    });
+    const errors = await validate(dto, {
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    });
+    expect(errors.map((error) => error.property).sort()).toEqual([
+      'audienceToken',
+      'conversationIds',
+      'maxPerDay',
+      'maxPerHour',
+      'minDelaySeconds',
+      'requestId',
+    ]);
+  });
+
   describe('routing', () => {
     it('lives on its own top-level path so /messages/:conversationId cannot swallow it', () => {
       expect(Reflect.getMetadata('path', SocialReplyCampaignController)).toBe(
@@ -84,6 +122,26 @@ describe('SocialReplyCampaignController', () => {
       await controller.list(REQUEST, USER, query as never);
 
       expect(campaignService.list).toHaveBeenCalledWith(SCOPE, query);
+    });
+
+    it('applies assigned brands across the organization and refuses a brand outside the assignment', async () => {
+      const member = { ...USER, allowedBrandIds: ['brand-1', 'brand-2'] };
+      const choice = { platform: 'instagram', messageType: 'reply' };
+      await controller.previewAudience(member, choice as never);
+      expect(campaignService.previewAudience).toHaveBeenCalledWith(
+        {
+          ...SCOPE,
+          brandId: undefined,
+          allowedBrandIds: member.allowedBrandIds,
+        },
+        choice,
+      );
+      await expect(
+        controller.createFromAudience(REQUEST, member, {
+          ...choice,
+          brandId: 'other',
+        } as never),
+      ).rejects.toThrow('Brand access denied');
     });
 
     it('creates a campaign from the validated body', async () => {

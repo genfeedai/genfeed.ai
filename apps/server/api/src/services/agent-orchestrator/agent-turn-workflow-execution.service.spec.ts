@@ -3,6 +3,11 @@ import {
   runWithActionOrigin,
 } from '@api/action-origin/action-origin.context';
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
+import { SYSTEM_WORKFLOW_PRINCIPAL_ID } from '@api/collections/workflows/system-workflow.contract';
+import {
+  AGENT_RUNTIME_TURN_SOURCE,
+  HELPER_AGENT_TURN_SOURCE,
+} from '@api/collections/workflows/system-workflow-definition';
 import type { SystemWorkflowActionExecutor } from '@api/collections/workflows/system-workflow-runner.service';
 import { AgentTurnWorkflowExecutionService } from '@api/services/agent-orchestrator/agent-turn-workflow-execution.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
@@ -12,6 +17,7 @@ import {
   AgentMessageRole,
   AgentThreadMode,
 } from '@genfeedai/contracts';
+import { evaluateAgentAutoPublishPolicy } from '@genfeedai/contracts/api-types/contracts/agent-auto-publish.contract';
 import {
   GenerationEntryAttribution,
   GenerationEntryChannel,
@@ -26,7 +32,15 @@ function setup(
   threadOwnerUserId = 'user',
 ) {
   const countMessages = vi.fn().mockResolvedValue(priorMessageCount);
+  const getMessagesByRoom = vi.fn().mockResolvedValue([
+    {
+      role: AgentMessageRole.ASSISTANT,
+      content: 'Completed',
+      metadata: {},
+    },
+  ]);
   const prisma = {
+    $queryRaw: vi.fn().mockResolvedValue([{ allocated: 0, charged: 0 }]),
     agentThread: {
       findFirst: vi.fn().mockResolvedValue({
         brandId: 'brand',
@@ -39,6 +53,7 @@ function setup(
     workflowExecution: {
       findFirst: vi.fn().mockResolvedValue({
         result: { metadata: { source, strategyId: 'strategy' } },
+        workflow: { organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID },
       }),
     },
   };
@@ -87,13 +102,7 @@ function setup(
     {
       addMessage: vi.fn(),
       countMessages,
-      getMessagesByRoom: vi.fn().mockResolvedValue([
-        {
-          role: AgentMessageRole.ASSISTANT,
-          content: 'Completed',
-          metadata: {},
-        },
-      ]),
+      getMessagesByRoom,
     },
     { checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(true) },
     {
@@ -113,12 +122,16 @@ function setup(
       runExclusive: vi.fn(async (_id: string, run: () => Promise<void>) =>
         run(),
       ),
+      runHostedTurn: vi.fn(async (_turn: unknown, run: () => Promise<void>) =>
+        run(),
+      ),
     },
     { upsertBinding: vi.fn() },
     workflows,
   ]) as AgentTurnWorkflowExecutionService;
   return {
     countMessages,
+    getMessagesByRoom,
     service,
     prisma,
     plan,
@@ -143,6 +156,44 @@ const request = {
   creditBudget: 5,
   autonomyMode: AgentAutonomyMode.SUPERVISED,
 };
+
+describe('a turn stopped before its reply (#14755)', () => {
+  const chat = { content: 'Hello', source: 'agent', threadId: 'thread' };
+  const earlierReply = {
+    content: 'The previous answer',
+    metadata: { totalCreditsUsed: 3 },
+    role: AgentMessageRole.ASSISTANT,
+  };
+  const runTurn = async (messages: unknown[], isStopped: boolean) => {
+    const { getMessagesByRoom, prisma, service, stream } = setup('agent');
+    getMessagesByRoom.mockResolvedValue(messages);
+    const prepared = await service.prepare(chat, workflowContext);
+    stream.runStreamLoop.mockImplementation(async () => {
+      prisma.workflowExecution.findFirst.mockResolvedValue({
+        status: isStopped ? 'CANCELLED' : 'RUNNING',
+      });
+    });
+    return service.execute(prepared.state);
+  };
+
+  it.each([
+    ['the first message of a chat', []],
+    ['a later message', [earlierReply]],
+  ])('ends without a reply or a failure on %s', async (_label, messages) => {
+    await expect(runTurn(messages, true)).resolves.toMatchObject({
+      content: '',
+      creditsUsed: 0,
+      summary: '',
+      threadId: 'thread',
+    });
+  });
+
+  it('still fails a turn that ran to its end without a reply', async () => {
+    await expect(runTurn([], false)).rejects.toThrow(
+      'Agent turn completed without an assistant message',
+    );
+  });
+});
 
 describe('trusted proactive turn limits and memory routing', () => {
   it('executes configured cadence through the active workflow before paid chat inference', async () => {
@@ -279,11 +330,46 @@ describe('trusted proactive turn limits and memory routing', () => {
     );
     prisma.workflowExecution.findFirst.mockResolvedValue({
       result: { metadata: { source: 'proactive', strategyId: 'strategy' } },
+      workflow: { organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID },
     });
     prisma.agentStrategy.findFirst.mockResolvedValue(null as never);
     await expect(service.prepare(request, workflowContext)).rejects.toThrow(
       'trusted internal',
     );
+  });
+  it('runs a campaign or event turn under its strategy limits', async () => {
+    const { service } = setup(AGENT_RUNTIME_TURN_SOURCE);
+    const prepared = await service.prepare(
+      { ...request, source: 'agent' },
+      workflowContext,
+    );
+    expect(prepared.state.request).toMatchObject({
+      autonomyMode: AgentAutonomyMode.SUPERVISED,
+      creditBudget: 5,
+    });
+  });
+  it.each([AGENT_RUNTIME_TURN_SOURCE, 'proactive'])(
+    'honours the %s mark only on a run of a server-owned workflow',
+    async (source) => {
+      const { service, prisma } = setup();
+      prisma.workflowExecution.findFirst.mockResolvedValue({
+        result: { metadata: { source, strategyId: 'strategy' } },
+        workflow: { organizationId: 'org' },
+      });
+      await expect(service.prepare(request, workflowContext)).rejects.toThrow(
+        'trusted internal',
+      );
+    },
+  );
+  it('refuses a server-started turn that names no strategy of its own', async () => {
+    const { service, prisma } = setup();
+    prisma.workflowExecution.findFirst.mockResolvedValue({
+      result: { metadata: { source: AGENT_RUNTIME_TURN_SOURCE } },
+      workflow: { organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID },
+    });
+    await expect(
+      service.prepare({ ...request, source: 'agent' }, workflowContext),
+    ).rejects.toThrow('trusted internal');
   });
   it('projects trusted limits and uses assembled memory while bypassing deterministic paths', async () => {
     const { service, stream, plan, turboRun, recurring } = setup();
@@ -335,7 +421,7 @@ describe('trusted proactive turn limits and memory routing', () => {
     });
   });
   it('rejects agent brief targets outside a trusted proactive run', async () => {
-    const { service } = setup('campaign');
+    const { service } = setup(AGENT_RUNTIME_TURN_SOURCE);
     await expect(
       service.prepare(
         {
@@ -359,14 +445,246 @@ describe('trusted proactive turn limits and memory routing', () => {
     await service.execute(prepared.state);
     expect(stream.runStreamLoop.mock.calls[0][10]).toBe('');
   });
+  it.each([
+    ['a turn another agent started', true],
+    ['a person’s follow-up', undefined],
+  ])('tells the tools of %s who started it', async (_label, isSubAgent) => {
+    const { service, stream } = setup('agent');
+    const prepared = await service.prepare(
+      {
+        content: 'Draft a thread',
+        threadId: 'thread',
+        source: 'agent',
+        ...(isSubAgent ? { isSubAgent } : {}),
+      },
+      workflowContext,
+    );
+    await service.execute(prepared.state);
+
+    expect(stream.runStreamLoop.mock.calls[0][0].isSubAgent).toBe(isSubAgent);
+  });
+  it('holds a retried turn to what its retry was given, not to the budget it first had', async () => {
+    const { service, stream, prisma } = setup('proactive');
+    const prepared = await service.prepare(request, workflowContext);
+    // The first attempt charged 3 of 5 credits; the retry was given 1 more.
+    prisma.workflowExecution.findFirst.mockResolvedValue({
+      result: { metadata: { retryCreditAllowance: 4 } },
+      strategyId: 'strategy',
+    } as never);
+    prisma.$queryRaw.mockResolvedValue([{ allocated: 0, charged: 3 }]);
+
+    await service.execute(prepared.state);
+
+    expect(stream.runStreamLoop.mock.calls[0]?.[0]).toMatchObject({
+      creditBudget: 1,
+    });
+  });
+  describe('a helper given part of a run’s budget', () => {
+    const helperRequest = { ...request, isSubAgent: true, source: 'agent' };
+    const trustHelper = (
+      prisma: ReturnType<typeof setup>['prisma'],
+      metadata: Record<string, unknown> = {},
+      organizationId = SYSTEM_WORKFLOW_PRINCIPAL_ID,
+    ) =>
+      prisma.workflowExecution.findFirst.mockResolvedValue({
+        result: {
+          metadata: {
+            source: HELPER_AGENT_TURN_SOURCE,
+            spendStrategyId: 'strategy',
+            ...metadata,
+          },
+        },
+        workflow: { organizationId },
+      } as never);
+
+    it('runs under the limits the server gave it', async () => {
+      const { service, prisma } = setup();
+      trustHelper(prisma);
+
+      const prepared = await service.prepare(helperRequest, workflowContext);
+
+      expect(prepared.state.request).toMatchObject({
+        autonomyMode: AgentAutonomyMode.SUPERVISED,
+        creditBudget: 5,
+      });
+    });
+
+    it.each([
+      ['a chat turn', { source: 'AgentTurnAcceptanceService.accept' }, {}],
+      ['a helper of another agent', { spendStrategyId: 'other' }, {}],
+      ['a helper of no agent', { spendStrategyId: undefined }, {}],
+      ['a turn no agent started', {}, { isSubAgent: undefined }],
+      ['a proactive turn', {}, { source: 'proactive' }],
+      ['a helper without a budget', {}, { creditBudget: undefined }],
+    ])('refuses limits on %s', async (_label, metadata, overrides) => {
+      const { service, prisma } = setup();
+      trustHelper(prisma, metadata);
+
+      await expect(
+        service.prepare({ ...helperRequest, ...overrides }, workflowContext),
+      ).rejects.toThrow('trusted internal');
+    });
+
+    it('is honoured only on a run of a server-owned workflow', async () => {
+      const { service, prisma } = setup();
+      trustHelper(prisma, {}, 'org');
+
+      await expect(
+        service.prepare(helperRequest, workflowContext),
+      ).rejects.toThrow('trusted internal');
+    });
+
+    it.each([
+      [AgentAutonomyMode.SUPERVISED, AgentAutonomyMode.AUTO_PUBLISH],
+      [AgentAutonomyMode.AUTO_PUBLISH, AgentAutonomyMode.SUPERVISED],
+    ])(
+      'is supervised when its parent is %s and its own mode is %s',
+      async (autonomyMode, ownMode) => {
+        const { service, prisma, context, stream } = setup();
+        trustHelper(prisma);
+        context.resolveSystemPromptAndModel.mockResolvedValue({
+          model: 'model',
+          policy: { autonomyMode: ownMode },
+          preparedScope: { existingScope: { brandId: 'brand' } },
+        } as never);
+        const prepared = await service.prepare(
+          { ...helperRequest, autonomyMode },
+          workflowContext,
+        );
+
+        await service.execute(prepared.state);
+
+        const [turnContext, , , , , policy] =
+          stream.runStreamLoop.mock.calls[0];
+        expect(turnContext.autonomyMode).toBe(AgentAutonomyMode.SUPERVISED);
+        expect(policy.autonomyMode).toBe(AgentAutonomyMode.SUPERVISED);
+      },
+    );
+  });
+  describe('a helper of a run without a budget', () => {
+    const helperRequest = {
+      autonomyMode: AgentAutonomyMode.SUPERVISED,
+      content: 'Draft a post',
+      isSubAgent: true,
+      source: 'agent',
+      threadId: 'thread',
+    };
+    const queueAs = (
+      prisma: ReturnType<typeof setup>['prisma'],
+      source: string,
+      organizationId = SYSTEM_WORKFLOW_PRINCIPAL_ID,
+    ) =>
+      prisma.workflowExecution.findFirst.mockResolvedValue({
+        // The strategy its spend counts toward gives it none of its trust.
+        result: { metadata: { source, spendStrategyId: 'strategy' } },
+        workflow: { organizationId },
+      } as never);
+
+    const { SUPERVISED, AUTO_PUBLISH } = AgentAutonomyMode;
+    it.each([
+      [SUPERVISED, AUTO_PUBLISH, true],
+      [AUTO_PUBLISH, SUPERVISED, true],
+      [SUPERVISED, SUPERVISED, true],
+      [AUTO_PUBLISH, AUTO_PUBLISH, false],
+    ])(
+      'of a %s parent, with %s of its own, has its posts wait for review: %s',
+      async (autonomyMode, ownMode, requiresApproval) => {
+        const { service, prisma, context, stream } = setup();
+        queueAs(prisma, HELPER_AGENT_TURN_SOURCE);
+        context.resolveSystemPromptAndModel.mockResolvedValue({
+          model: 'model',
+          policy: { autonomyMode: ownMode },
+          preparedScope: { existingScope: { brandId: 'brand' } },
+        } as never);
+
+        const prepared = await service.prepare(
+          { ...helperRequest, autonomyMode },
+          workflowContext,
+        );
+        await service.execute(prepared.state);
+
+        const [turnContext, , , , , policy] =
+          stream.runStreamLoop.mock.calls[0];
+        for (const mode of [turnContext.autonomyMode, policy.autonomyMode])
+          expect(
+            evaluateAgentAutoPublishPolicy({
+              autonomyMode: mode,
+              brandAutoPublishEnabled: true,
+              channel: 'instagram',
+            }).requiresApproval,
+          ).toBe(requiresApproval);
+        expect(turnContext).not.toHaveProperty('strategyId');
+        expect(turnContext).not.toHaveProperty('creditBudget');
+      },
+    );
+
+    it.each([
+      ['a strategy', { strategyId: 'strategy' }],
+      ['a budget', { creditBudget: 5 }],
+      ['proactive targets', { agentBrief: { contentTypes: ['image'] } }],
+      ['a proactive source', { source: 'proactive' }],
+      ['no agent that started it', { isSubAgent: undefined }],
+    ])('is refused with %s', async (_label, overrides) => {
+      const { service, prisma } = setup();
+      queueAs(prisma, HELPER_AGENT_TURN_SOURCE);
+
+      await expect(
+        service.prepare({ ...helperRequest, ...overrides }, workflowContext),
+      ).rejects.toThrow();
+    });
+
+    it.each([
+      ['a chat turn', 'AgentTurnAcceptanceService.accept', undefined],
+      ['a workflow of an organization', HELPER_AGENT_TURN_SOURCE, 'org'],
+    ])('is refused on %s', async (_label, source, organizationId) => {
+      const { service, prisma } = setup();
+      queueAs(prisma, source, organizationId);
+
+      await expect(
+        service.prepare(helperRequest, workflowContext),
+      ).rejects.toThrow('trusted internal');
+    });
+
+    it('leaves a person’s follow-up in its thread to that turn’s own mode', async () => {
+      const { service, context, stream } = setup('agent');
+      context.resolveSystemPromptAndModel.mockResolvedValue({
+        model: 'model',
+        policy: { autonomyMode: AUTO_PUBLISH },
+        preparedScope: { existingScope: { brandId: 'brand' } },
+      } as never);
+      const prepared = await service.prepare(
+        { content: 'Post it', source: 'agent', threadId: 'thread' },
+        workflowContext,
+      );
+
+      await service.execute(prepared.state);
+
+      expect(stream.runStreamLoop.mock.calls[0][5].autonomyMode).toBe(
+        AUTO_PUBLISH,
+      );
+    });
+  });
+  it('takes earlier charges and helpers’ budgets off a turn that is run again', async () => {
+    const { service, stream, prisma } = setup('proactive');
+    const prepared = await service.prepare(request, workflowContext);
+    prisma.workflowExecution.findFirst.mockResolvedValue(null as never);
+    prisma.$queryRaw.mockResolvedValueOnce([{ allocated: 1, charged: 2 }]);
+
+    await service.execute(prepared.state);
+
+    expect(stream.runStreamLoop.mock.calls[0]?.[0]).toMatchObject({
+      allocatedCredits: 1,
+      creditBudget: 3,
+    });
+  });
   it('preserves ordinary interactive routing', async () => {
     const { service, plan, turboRun, recurring, prisma } = setup('api');
     const prepared = await service.prepare(
       { content: 'Create a weekly task', threadId: 'thread', source: 'agent' },
       workflowContext,
     );
-    await service.execute(prepared.state);
     expect(prisma.workflowExecution.findFirst).not.toHaveBeenCalled();
+    await service.execute(prepared.state);
     expect(plan.tryHandlePlanModeTurnStream).toHaveBeenCalledOnce();
     expect(turboRun.tryHandleTurboRunTurnStream).toHaveBeenCalledOnce();
     expect(

@@ -1,6 +1,6 @@
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
-import { of } from 'rxjs';
+import { type Observable, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { InstagramAnalyticsService } from './instagram-analytics.service';
 
@@ -59,4 +59,93 @@ describe('InstagramAnalyticsService v26 contracts', () => {
       expect(result.reach).toBe(10);
     },
   );
+
+  it.each([
+    [{ data: [{ id: 'reply-1' }, { id: 'reply-2' }] }, 2],
+    [undefined, 0],
+  ])(
+    'measures a comment by its likes and replies only',
+    async (replies, count) => {
+      // Graph answers 400 when a comment is asked for a field only media has.
+      const get = vi.fn(
+        (_url: string, { params }: { params: { fields: string } }) => {
+          if (/comments_count|media_type|insights/.test(params.fields))
+            throw new Error(
+              'Tried accessing nonexisting field (comments_count)',
+            );
+          return of({ data: { id: 'comment', like_count: 4, replies } });
+        },
+      );
+      const service = new InstagramAnalyticsService(
+        { get } as unknown as HttpService,
+        createMockLogger(),
+        'https://graph.facebook.com',
+        'v26.0',
+        async () => ({ id: 'credential', accessToken: 'token' }),
+      );
+
+      const result = await service.getCommentAnalytics(
+        'org',
+        'brand',
+        'comment',
+        'credential',
+      );
+
+      expect(result).toMatchObject({ comments: count, likes: 4 });
+      expect(result).not.toHaveProperty('views');
+      expect(result.learningMetrics?.metrics).toMatchObject({
+        comments: { availability: 'observed', value: count },
+        likes: { availability: 'observed', value: 4 },
+        views: { availability: 'unavailable' },
+      });
+    },
+  );
+});
+
+describe('InstagramAnalyticsService.isAccountReadable', () => {
+  function createService(
+    response: Observable<unknown>,
+    externalId: string | undefined = 'account',
+  ) {
+    const get = vi.fn().mockReturnValue(response);
+    const service = new InstagramAnalyticsService(
+      { get } as unknown as HttpService,
+      createMockLogger(),
+      'https://graph.facebook.com',
+      'v26.0',
+      async () => ({ accessToken: 'token', externalId, id: 'credential' }),
+    );
+    return { get, service };
+  }
+
+  it('is true when the login reads its own account and media', async () => {
+    const { get, service } = createService(of({ data: { id: 'account' } }));
+
+    await expect(
+      service.isAccountReadable('org', 'brand', 'credential'),
+    ).resolves.toBe(true);
+    expect(get).toHaveBeenCalledWith(
+      'https://graph.facebook.com/v26.0/account',
+      expect.objectContaining({
+        params: expect.objectContaining({ fields: 'id,media.limit(1){id}' }),
+      }),
+    );
+  });
+
+  it('is false when the account cannot be read', async () => {
+    const { service } = createService(throwError(() => new Error('refused')));
+
+    await expect(
+      service.isAccountReadable('org', 'brand', 'credential'),
+    ).resolves.toBe(false);
+  });
+
+  it('is false for a login without an account id', async () => {
+    const { get, service } = createService(of({ data: {} }), '');
+
+    await expect(
+      service.isAccountReadable('org', 'brand', 'credential'),
+    ).resolves.toBe(false);
+    expect(get).not.toHaveBeenCalled();
+  });
 });

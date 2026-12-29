@@ -1,3 +1,4 @@
+import { toTranscriptSegment } from '@api/services/whisper/transcript-segment.util';
 import type { WhisperService } from '@api/services/whisper/whisper.service';
 
 export type ClipperAnalysisTranscription = Awaited<
@@ -69,8 +70,9 @@ export function readSavedClipTranscription(
   return {
     duration: transcription.duration,
     language: transcription.language,
-    segments:
-      transcription.segments as ClipperAnalysisTranscription['segments'],
+    segments: (
+      transcription.segments as ClipperAnalysisTranscription['segments']
+    ).map(toTranscriptSegment),
     srt: transcription.srt,
     text: transcription.text,
   };

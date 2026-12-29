@@ -18,8 +18,10 @@ import {
   type PublishResult,
   scopedWhere,
 } from '@api/index';
+import { PUBLISH_DESTINATION_DISCONNECTED_MESSAGE } from '@api/publish-approvals/publish-destination-disconnected.constants';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { isDatabaseClientText } from '@api/services/agent-orchestrator/tools/agent-tool-failure.util';
+import { BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE } from '@api/services/brand-publish-policy/brand-policy-check.constants';
 import { EmailMediaUrlService } from '@api/services/email-media/email-media-url.service';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
 import {
@@ -46,6 +48,7 @@ import { ScheduledPostDeliveryService } from '@workers/services/scheduled-post-d
 import { ScheduledPostDiscoveryService } from '@workers/services/scheduled-post-discovery.service';
 import { ScheduledPostExecutionGuardService } from '@workers/services/scheduled-post-execution-guard.service';
 import { ScheduledPostFailureService } from '@workers/services/scheduled-post-failure.service';
+import { retryPolicyCheck } from '@workers/services/scheduled-post-policy-check';
 import { deferKeptUnsettledApproval } from '@workers/services/scheduled-post-unsettled-approval';
 
 type ScheduledPostClaim = {
@@ -579,11 +582,20 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
     if (!post) {
       return { reason: 'not_eligible', skipped: true };
     }
-    // A run whose approval was superseded (e.g. by Publish Now) or already
-    // published must not fail the post another run owns.
+    // A run whose approval was superseded (e.g. by Publish Now), approved again
+    // for a new operation or already published must not fail the post another
+    // run owns.
+    // Refusing a disconnected account clears the approval, so that run finds a
+    // post without one and is the only place that still knows the reason.
+    const reason = toWorkflowFailureReason(workflowError);
+    const isClearedByDisconnect =
+      !post.publishApproval &&
+      reason === PUBLISH_DESTINATION_DISCONNECTED_MESSAGE;
     if (
-      post.publishApproval?.id !== request.approvalId ||
-      post.publishApproval?.status === PublishApprovalStatus.PUBLISHED
+      !isClearedByDisconnect &&
+      (post.publishApproval?.id !== request.approvalId ||
+        post.publishApproval?.operationId !== request.operationId ||
+        post.publishApproval?.status === PublishApprovalStatus.PUBLISHED)
     ) {
       this.logger.warn('Skipped failing a post owned by another approval', {
         activeApprovalId: post.publishApproval?.id ?? null,
@@ -593,7 +605,18 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
       });
       return { reason: 'not_eligible', skipped: true };
     }
-    const reason = toWorkflowFailureReason(workflowError);
+    if (reason === BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE) {
+      return retryPolicyCheck(
+        {
+          delivery: this.deliveryService,
+          failures: this.postFailureService,
+          logger: this.logger,
+          prisma: this.prisma,
+        },
+        post,
+        new Error(reason),
+      );
+    }
     return this.deliveryService.failTerminalValidation(
       post,
       new Error(isDatabaseClientText(reason) ? UNKNOWN_FAILURE_REASON : reason),

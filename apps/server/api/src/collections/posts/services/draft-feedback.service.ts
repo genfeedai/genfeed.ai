@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -47,10 +48,11 @@ export class DraftFeedbackService {
         targetExecutionState: 'draft',
         isDeleted: false,
       },
-      select: { updatedAt: true, description: true },
+      select: { updatedAt: true, description: true, platform: true },
     });
     if (!post?.description.trim())
       throw new NotFoundException('Draft feedback link');
+    assertPlatformAvailable(post.platform);
     const tenant = Buffer.from(target.organizationId).toString('base64url');
     const token = `${tenant}.${randomBytes(32).toString('hex')}`;
     const expiresAt = new Date(Date.now() + hours * 3600000);

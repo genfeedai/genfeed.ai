@@ -17,11 +17,5 @@ runs:
         file: docker/Dockerfile.server
         build-args: NODE_VERSION=${{ steps.node.outputs.version }}
         push: false
+        # Read existing layers without making PRs wait for a cache upload.
         cache-from: type=gha,scope=server-image-pr
-        # PR validation needs a successful image build, not an unbounded
-        # export of every intermediate layer. Exact-head baseline runs spent
-        # 6-26 minutes exporting the mode=max cache after the build itself
-        # had finished. Keep the smaller final-image cache useful for later
-        # commits on the same PR, but cap cache-service latency and never
-        # convert a successful build into a cache-infrastructure failure.
-        cache-to: type=gha,mode=min,scope=server-image-pr,timeout=3m,ignore-error=true

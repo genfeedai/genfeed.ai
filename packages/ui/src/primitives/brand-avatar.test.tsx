@@ -42,6 +42,17 @@ describe('BrandAvatar', () => {
     expect(logoFrame?.classList.contains('outline-media')).toBe(true);
   });
 
+  it('shows the initials when the next name has no logo', async () => {
+    const { rerender } = render(
+      <BrandAvatar alt="Vitality" name="Vitality" src="/logo.png" />,
+    );
+    await screen.findByRole('img', { name: 'Vitality' });
+
+    rerender(<BrandAvatar name="Garden" />);
+
+    expect(screen.getByText('G')).toBeTruthy();
+  });
+
   it('keeps the frame border when the logo fails to load', async () => {
     const { container } = render(
       <BrandAvatar name="Shayla" src="/broken.png" />,

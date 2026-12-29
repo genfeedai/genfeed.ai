@@ -112,7 +112,7 @@ describe('ModalExport', () => {
     expect(screen.getByText('Fields · 23 of 23')).toBeInTheDocument();
 
     const clear = screen.getByRole('button', { name: 'Clear all' });
-    expect(clear).toHaveClass('capitalize');
+    expect(clear).toHaveClass('normal-case');
     fireEvent.click(clear);
     expect(screen.getByText('Fields · 0 of 23')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Export CSV' })).toBeDisabled();

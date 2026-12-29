@@ -38,7 +38,7 @@ const mockClipboardService = {
 
 vi.mock('next/navigation', () => ({
   useParams: vi.fn(() => ({ orgSlug: 'acme', slug: 'brand-1' })),
-  usePathname: vi.fn(() => '/settings/brands/brand-1'),
+  usePathname: vi.fn(() => '/acme/brand-1/library/assets'),
   useRouter: vi.fn(() => ({
     push: vi.fn(),
     replace: (...args: unknown[]) => mockReplace(...args),
@@ -316,8 +316,9 @@ describe('useBrandDetail', () => {
       return hook;
     }
 
-    it('saves the normalized handle and moves the page to the new route', async () => {
-      vi.mocked(usePathname).mockReturnValue('/acme/brand-1/settings/profile');
+    it('saves the normalized handle and moves to the new address with Settings still open', async () => {
+      vi.mocked(usePathname).mockReturnValue('/acme/brand-1/library/assets');
+      window.history.replaceState({}, '', '?settings=brand%2Fprofile');
       mockPatch.mockResolvedValue({
         id: 'brand-1',
         links: [],
@@ -331,7 +332,7 @@ describe('useBrandDetail', () => {
 
       expect(mockPatch).toHaveBeenCalledWith('brand-1', { slug: 'acme-labs' });
       expect(mockReplace).toHaveBeenCalledWith(
-        '/acme/acme-labs/settings/profile',
+        '/acme/acme-labs/library/assets?settings=brand%2Fprofile',
       );
       expect(mockRefreshBrands).toHaveBeenCalledOnce();
     });
@@ -738,7 +739,6 @@ describe('useBrandDetail', () => {
       expect(result.current.brand).not.toBeNull();
     });
 
-    expect(result.current.connectedPlatformsCount).toBe(1);
     expect(result.current.socialConnections).toHaveLength(1);
     expect(result.current.socialConnections[0]).toEqual(
       expect.objectContaining({
@@ -774,9 +774,7 @@ describe('useBrandDetail', () => {
     });
 
     // A lapsed connection is not deleted, so it stays visible — the accounts
-    // table (and this hook's own compact-variant consumers) derive Needs
-    // reconnect from `isConnected: false` here.
-    expect(result.current.connectedPlatformsCount).toBe(0);
+    // table derives Needs reconnect from `isConnected: false` here.
     expect(result.current.socialConnections).toHaveLength(1);
     expect(result.current.socialConnections[0]).toEqual(
       expect.objectContaining({
@@ -815,43 +813,6 @@ describe('useBrandDetail', () => {
     expect(result.current.socialConnections).toHaveLength(0);
   });
 
-  it('excludes a connected-but-unidentified credential from connectedPlatformsCount', async () => {
-    // Regression: `connectedPlatformsCount` used to be a raw
-    // `isConnected === true` tally, which counted this credential even
-    // though it has no `externalId` — `getAccountConnectionStatus` reads it
-    // as Needs reconnect, and the count must agree.
-    mockFindOne.mockResolvedValue({
-      credentials: [
-        {
-          externalHandle: 'acme',
-          externalId: 'ext-1',
-          id: 'cred-1',
-          isConnected: true,
-          platform: 'instagram',
-        },
-        {
-          id: 'cred-2',
-          isConnected: true,
-          platform: 'tiktok',
-        },
-      ],
-      id: 'brand-1',
-      links: [],
-      scope: AssetScope.BRAND,
-    } as unknown as IBrand);
-
-    const { result } = renderHook(() => useBrandDetail(), {
-      wrapper: queryClientWrapper(),
-    });
-
-    await waitFor(() => {
-      expect(result.current.brand).not.toBeNull();
-    });
-
-    expect(result.current.connectedPlatformsCount).toBe(1);
-    expect(result.current.socialConnections).toHaveLength(2);
-  });
-
   describe('brand id in the route', () => {
     const brandContext = {
       brands: [createBrand({ id: 'brand-1', slug: 'brand-1' })],
@@ -877,7 +838,7 @@ describe('useBrandDetail', () => {
         orgSlug: 'acme',
         slug: 'brand-1',
       });
-      vi.mocked(usePathname).mockReturnValue('/settings/brands/brand-1');
+      vi.mocked(usePathname).mockReturnValue('/acme/brand-1/library/assets');
     });
 
     it('keeps a non-settings route that reads the brand where it is', async () => {
@@ -895,28 +856,6 @@ describe('useBrandDetail', () => {
 
       expect(mockReplace).not.toHaveBeenCalled();
     });
-
-    it('still moves a settings route that names the brand by id to its slug', async () => {
-      vi.mocked(useBrand).mockReturnValue({
-        brands: [createBrand({ id: 'brand-1', slug: 'acme-labs' })],
-        refreshBrands: vi.fn(),
-      } as unknown as ReturnType<typeof useBrand>);
-      vi.mocked(useParams).mockReturnValue({
-        brandSlug: 'brand-1',
-        orgSlug: 'acme',
-      });
-      vi.mocked(usePathname).mockReturnValue(
-        '/acme/brand-1/settings/brand-kit',
-      );
-
-      renderHook(() => useBrandDetail(), { wrapper: queryClientWrapper() });
-
-      await waitFor(() => {
-        expect(mockReplace).toHaveBeenCalledWith(
-          '/acme/acme-labs/settings/brand-kit',
-        );
-      });
-    });
   });
 
   describe('a page with no organization or brand in its URL', () => {
@@ -929,7 +868,7 @@ describe('useBrandDetail', () => {
         orgSlug: 'acme',
         slug: 'brand-1',
       });
-      vi.mocked(usePathname).mockReturnValue('/settings/brands/brand-1');
+      vi.mocked(usePathname).mockReturnValue('/acme/brand-1/library/assets');
     });
 
     function selectBrand(): void {
@@ -941,10 +880,10 @@ describe('useBrandDetail', () => {
       } as unknown as ReturnType<typeof useBrand>);
     }
 
-    it('reads the selected brand, so the Connectors modal opened over /settings/help has one', async () => {
+    it('reads the selected brand, so the Settings modal opened over Apps has one', async () => {
       selectBrand();
       vi.mocked(useParams).mockReturnValue({});
-      vi.mocked(usePathname).mockReturnValue('/settings/help');
+      vi.mocked(usePathname).mockReturnValue('/apps');
 
       const { result } = renderHook(() => useBrandDetail(), {
         wrapper: queryClientWrapper(),

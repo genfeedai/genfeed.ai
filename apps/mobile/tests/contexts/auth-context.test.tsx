@@ -13,7 +13,7 @@ const authService = vi.hoisted(() => ({
 }));
 
 const notificationsServiceMock = vi.hoisted(() => ({
-  getExpoPushToken: vi.fn<() => string | null>(() => null),
+  getDeviceToken: vi.fn<() => string | null>(() => null),
   unregisterToken: vi.fn(async () => undefined),
 }));
 
@@ -224,9 +224,7 @@ describe('MobileAuthProvider', () => {
     });
     authService.refreshSession.mockResolvedValue(storedUser);
     authService.getJwt.mockResolvedValue('jwt-token');
-    notificationsServiceMock.getExpoPushToken.mockReturnValue(
-      'ExponentPushToken[abc123]',
-    );
+    notificationsServiceMock.getDeviceToken.mockReturnValue('a1b2');
 
     const { result } = renderHook(() => useMobileAuth(), { wrapper });
     await waitFor(() => expect(result.current.isSignedIn).toBe(true));

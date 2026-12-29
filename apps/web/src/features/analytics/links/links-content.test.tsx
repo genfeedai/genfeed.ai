@@ -151,6 +151,16 @@ describe('LinksContent', () => {
     });
   });
 
+  it('leaves the page title to the page header', async () => {
+    renderLinks();
+    await screen.findByText('https://s.test/abc');
+
+    // The analytics header already names the page "Short links"; a second
+    // heading inside the page repeated it.
+    expect(screen.queryByRole('heading', { name: 'Short links' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'New link' })).toBeVisible();
+  });
+
   it('offers a retry when the results cannot be loaded', async () => {
     mocks.getResults.mockRejectedValueOnce(new Error('down'));
     renderLinks();

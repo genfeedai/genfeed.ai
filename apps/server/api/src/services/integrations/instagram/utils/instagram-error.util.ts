@@ -239,6 +239,20 @@ export function isInstagramProfessionalAccountError(error: unknown): boolean {
 }
 
 /**
+ * The answer for media that is gone. Meta sends the same one when the login may
+ * not read the media, so a single answer does not prove a removal. Code 100
+ * without this subcode is any invalid parameter, such as an unknown field.
+ */
+export function isInstagramMediaMissingError(error: unknown): boolean {
+  const graphError = getInstagramGraphError(error);
+  return (
+    graphError?.type === 'GraphMethodException' &&
+    graphError.code === 100 &&
+    graphError.error_subcode === 33
+  );
+}
+
+/**
  * Instagram answered the request with a client error (HTTP 400), the answer to
  * a parameter it does not accept. Rate limits and authorization failures have
  * their own checks and are not this.

@@ -3,6 +3,7 @@ export * from '@serializers/server/billing/avatar-generation-quote.serializer';
 export * from '@serializers/server/billing/billing-account.serializer';
 export * from '@serializers/server/billing/cost-report-entry.serializer';
 export * from '@serializers/server/billing/cost-report-summary.serializer';
+export * from '@serializers/server/billing/cost-report-workflow-run.serializer';
 export * from '@serializers/server/billing/credit-transaction.serializer';
 export * from '@serializers/server/billing/credit-usage.serializer';
 export * from '@serializers/server/billing/economics-cost-report.serializer';
@@ -10,6 +11,7 @@ export * from '@serializers/server/billing/economics-coverage-report.serializer'
 export * from '@serializers/server/billing/economics-overview-report.serializer';
 export * from '@serializers/server/billing/economics-revenue-report.serializer';
 export * from '@serializers/server/billing/last-purchase-baseline.serializer';
+export * from '@serializers/server/billing/provider-balance-report.serializer';
 export * from '@serializers/server/billing/referral-admin-reward.serializer';
 export * from '@serializers/server/billing/referral-program.serializer';
 export * from '@serializers/server/billing/referral-reward.serializer';

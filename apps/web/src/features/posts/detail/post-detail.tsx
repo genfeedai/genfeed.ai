@@ -6,6 +6,7 @@ import {
 } from '@contexts/ui/context-sidebar-context';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { usePostRepurposeModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import {
   ButtonSize,
   ButtonVariant,
@@ -19,9 +20,12 @@ import {
   APP_ROUTES,
   createPublishingApprovalsRoute,
   getPostEditCapability,
+  isPostTextEditableOnPlatform,
+  needsLiveCheck,
 } from '@genfeedai/contracts/constants';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { toConnectedAccount } from '@genfeedai/helpers/publisher/connected-account.helper';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import {
   getPostsPlatformLabel,
   getPublishingPostHref,
@@ -42,7 +46,6 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import TargetPreview from '@/components/previews/TargetPreview';
 import RecordFactLine from '@/components/record-detail/RecordFactLine';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import PostDetailSidebar from '@/features/posts/components/posts/post-detail-sidebar/PostDetailSidebar';
 import PostDetailComments, {
   type PostDetailComment,
@@ -167,6 +170,7 @@ export default function PostDetail({
     handleDraftThread,
     handleSetGrokQuestion,
     handleDeletePost,
+    handleAnswerLiveCheck,
     handleEditOnPlatform,
     handleDeleteChild,
     handleChangeMedia,
@@ -195,6 +199,13 @@ export default function PostDetail({
     refreshPost,
     updateActivePost,
   } = hookData;
+  useRegisterBreadcrumbLeaf(
+    postId,
+    presentation === 'page' && post?.id === postId
+      ? stripHtmlToPlainText(post.label).trim() ||
+          stripHtmlToPlainText(post.description)
+      : undefined,
+  );
   const pathname = usePathname();
   // The editor page and a post selected on a Publishing list hand the agent
   // this post. Elsewhere (Library, Analytics) the page's own surface keeps it.
@@ -533,7 +544,7 @@ export default function PostDetail({
   );
 
   const editorHref = href(getPublishingPostHref(postId));
-  const connectChannelHref = useConnectorsModalHref()('socials');
+  const connectChannelHref = useSettingsModalHref()('brand/accounts');
 
   // A draft with no channel can be pointed at any connected account of the
   // brand; the server resolves the platform from the account.
@@ -563,10 +574,16 @@ export default function PostDetail({
             onHiddenFromProfileChange: (isHidden) =>
               void handleHiddenFromProfileChange(isHidden),
             platformEdit:
-              platformEditCapability && post.externalId
+              platformEditCapability &&
+              post.externalId &&
+              !post.removedFromPlatformAt
                 ? {
                     description: post.description ?? '',
                     hasTitle: platformEditCapability.title,
+                    isTextEditable: isPostTextEditableOnPlatform(
+                      post.platform,
+                      post.externalId,
+                    ),
                     label: post.label ?? '',
                     onSave: handleEditOnPlatform,
                     platformLabel: getPostsPlatformLabel(
@@ -613,6 +630,7 @@ export default function PostDetail({
     return (
       <PostDetailSidebar
         publishedPage={publishedPage}
+        onAnswerLiveCheck={handleAnswerLiveCheck}
         preview={preview}
         {...(presentation === 'sidebar'
           ? {
@@ -661,6 +679,7 @@ export default function PostDetail({
     credential,
     descriptionDraft,
     threadPreview,
+    handleAnswerLiveCheck,
     handleScheduleChange,
     handleScoreSeo,
     publishNow,
@@ -688,6 +707,26 @@ export default function PostDetail({
   const contextLabel =
     labelDraft?.trim() || post?.label?.trim() || 'Untitled post';
 
+  const needsYou = post ? (
+    <PostDetailNeedsYou
+      scheduleCheckedAt={hookData.scheduleCheckedAt}
+      className={presentation === 'sidebar' ? undefined : 'mb-6'}
+      isPublished={isPublished}
+      onApproveHeld={handleApproveHeld}
+      onPublishNow={publishNow}
+      failedTargets={failedTargets}
+      onRetryPublish={retryPublish}
+      onRetryTarget={(targetId) => void retryTarget(targetId)}
+      retryingTargetId={retryingTargetId}
+      onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
+      onDelete={handleDeletePost}
+      onOpenDraft={(id) => router.push(href(getPublishingPostHref(id)))}
+      getPostHref={(id) => href(getPublishingPostHref(id))}
+      isPublishing={isSavingSchedule || isPublishBlocked}
+      post={post}
+    />
+  ) : null;
+
   if (presentation === 'sidebar') {
     let panelBody: ReactNode;
     if (error) {
@@ -711,17 +750,7 @@ export default function PostDetail({
     } else {
       panelBody = (
         <div className="space-y-4 p-4">
-          <PostDetailNeedsYou
-            isPublished={isPublished}
-            onApproveHeld={handleApproveHeld}
-            onPublishNow={publishNow}
-            failedTargets={failedTargets}
-            onRetryPublish={retryPublish}
-            onRetryTarget={(targetId) => void retryTarget(targetId)}
-            retryingTargetId={retryingTargetId}
-            onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
-            post={post}
-          />
+          {needsYou}
           {sidebar}
         </div>
       );
@@ -837,18 +866,7 @@ export default function PostDetail({
               />
             ) : null}
 
-            <PostDetailNeedsYou
-              className="mb-6"
-              isPublished={isPublished}
-              onApproveHeld={handleApproveHeld}
-              onPublishNow={publishNow}
-              failedTargets={failedTargets}
-              onRetryPublish={retryPublish}
-              onRetryTarget={(targetId) => void retryTarget(targetId)}
-              retryingTargetId={retryingTargetId}
-              onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
-              post={post}
-            />
+            {needsYou}
           </>
         ) : null}
 
@@ -885,7 +903,13 @@ export default function PostDetail({
                       ) : null
                     }
                     isProviderDraftDelivered={isProviderDraftDelivered(post)}
+                    platform={post.platform}
                     post={threadPreview}
+                    removedAt={post.removedFromPlatformAt}
+                    onAnswerLiveCheck={
+                      needsLiveCheck(post) ? handleAnswerLiveCheck : undefined
+                    }
+                    url={post.platformUrl}
                   />
                 ) : (
                   <PostDetailContent

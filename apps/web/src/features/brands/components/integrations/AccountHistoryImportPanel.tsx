@@ -97,7 +97,7 @@ export default function AccountHistoryImportPanel({
         {translate('description')}
       </p>
 
-      <div className="flex flex-col gap-2 rounded-md border border-border p-3">
+      <div className="flex flex-col gap-2">
         {isLoading ? (
           <p className="text-xs text-muted-foreground">
             {translate('loading')}

@@ -30,6 +30,11 @@ const cloud: IDesktopRuntimeContext = {
   selectedApiEndpoint: 'https://api.genfeed.ai/v1',
   generationExecution: 'remote',
 };
+// A job this large says what share of the wallet it takes, which needs both the
+// quote and the loaded wallet. An ordinary job shows nothing.
+const QUOTED_CREDITS = 200;
+const WALLET_CREDITS = 500;
+const LARGE_USAGE_NOTE = 'Uses about 40% of your remaining usage';
 type FixtureWindow = Window & {
   genfeedDesktop: Pick<IGenfeedDesktopBridge, 'app'>;
   desktopRuntimeEmit: (context: IDesktopRuntimeContext) => void;
@@ -255,7 +260,7 @@ async function mockComposer(page: Page, options: ComposerFixtureOptions = {}) {
               label: 'Imagen 4',
               category: 'image',
               provider: 'replicate',
-              cost: 8,
+              cost: QUOTED_CREDITS,
               pricingType: 'flat',
               isActive: true,
               isDeleted: false,
@@ -275,7 +280,7 @@ async function mockComposer(page: Page, options: ComposerFixtureOptions = {}) {
       ...settings,
       // Simple mode resets a saved model pick to Auto, which has no quote
       // until routing selects a model. Advanced keeps the explicit Imagen 4
-      // pick whose 8-credit estimate this suite asserts.
+      // pick whose estimate this suite asserts.
       isAdvancedMode: true,
       // Account preference sync overrides localStorage after hydration.
       ...(options.theme ? { theme: options.theme } : {}),
@@ -327,7 +332,7 @@ const walletBody = {
       segments: [
         {
           provider: 'genfeed',
-          balance: 500,
+          balance: WALLET_CREDITS,
           status: 'available',
           label: 'Genfeed',
           currencyOrUnit: 'credits',
@@ -349,7 +354,7 @@ for (const theme of ['light', 'dark'] as const)
         );
         await mockComposer(page, {
           quote: {
-            credits: 8,
+            credits: QUOTED_CREDITS,
             isAvailable: true,
             modelKey: MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4,
           },
@@ -404,12 +409,10 @@ for (const theme of ['light', 'dark'] as const)
         );
         await expect.poll(() => walletRequests).toBe(1);
         summary = await openGenerationSummary(page);
-        const estimate = summary.getByRole('status', {
-          name: 'Estimated 8 credits',
-          exact: true,
-        });
-        await expect(estimate).toBeVisible();
-        await expect(estimate).toHaveText('~8');
+        // Ready to run, but the wallet has not answered yet: nothing to compare.
+        await expect(generate).toBeEnabled();
+        await expect(summary.getByRole('status')).toHaveCount(0);
+        await expect(summary).not.toContainText(/credit/i);
         await generate.press('Escape');
         await expect(summary).toHaveCount(0);
         await page.evaluate(
@@ -454,12 +457,8 @@ for (const theme of ['light', 'dark'] as const)
         await expect.poll(() => walletRequests).toBe(2);
         releaseWallet();
         summary = await openGenerationSummary(page);
-        const balance = summary.getByRole('status', {
-          name: '500 available',
-          exact: true,
-        });
-        await expect(balance).toBeVisible();
-        await expect(balance).toHaveText('500');
+        await expect(summary.getByRole('status')).toHaveText(LARGE_USAGE_NOTE);
+        await expect(summary).not.toContainText(/credit/i);
         await generate.press('Escape');
         await expect(summary).toHaveCount(0);
         expect(

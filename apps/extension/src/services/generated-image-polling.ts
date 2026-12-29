@@ -1,4 +1,5 @@
 import type { ExtensionWorkspaceSnapshot } from '@genfeedai/contracts/interfaces';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { assertWorkspace } from '~services/workspace.service';
 
 const GENERATED_IMAGE_POLL_INTERVAL_MS = 250;
@@ -33,11 +34,6 @@ export async function waitForGeneratedImage(
       return null;
     }
 
-    await new Promise((resolve) =>
-      setTimeout(
-        resolve,
-        Math.min(GENERATED_IMAGE_POLL_INTERVAL_MS, remainingMs),
-      ),
-    );
+    await sleep(Math.min(GENERATED_IMAGE_POLL_INTERVAL_MS, remainingMs));
   }
 }

@@ -5,10 +5,10 @@ import {
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { SettingsPage } from '../../pages/settings.page';
-import { orgPath } from '../../utils/app-chrome';
+import { brandPath, orgPath } from '../../utils/app-chrome';
 
 /**
- * Settings opens as a modal over the page, like Connectors: a titled bar, a
+ * Settings opens as a modal over the page: a titled bar, a
  * menu with the scope's name, a search field and its pages, and the open page
  * named in the page title. One gear opens one scope: the organization's gear
  * its organization pages, the avatar menu the account pages. The modal never
@@ -51,37 +51,33 @@ test.describe('Settings modal', () => {
     ).toHaveText('General');
   });
 
-  test('aligns the Usage heading, sections, export and close controls in one row', async ({
+  test('keeps the Usage controls in the page toolbar, not the window header', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.setViewportSize({ width: 1716, height: 1100 });
     await new SettingsPage(authenticatedPage).open(SETTINGS_ROUTE);
     await authenticatedPage
       .getByTestId('settings-modal-menu')
-      .getByRole('button', { name: 'Usage' })
+      .getByRole('button', { name: 'Overview' })
       .click();
     const header = authenticatedPage.getByTestId('settings-modal-header');
     const title = header.getByTestId('settings-modal-title');
-    await expect(title).toHaveText('Usage');
-    const exportButton = header.getByRole('button', {
-      name: /export credits/i,
-    });
-    await expect(exportButton).toBeVisible();
+    await expect(title).toHaveText('Overview');
     const close = header.getByRole('button', { name: 'Close', exact: true });
-    const center = (node: Element) => {
-      const { top, height } = node.getBoundingClientRect();
-      return top + height / 2;
-    };
+    await expect(close).toBeVisible();
+
     const page = authenticatedPage.getByTestId('settings-modal-page');
     await expect(page.getByTestId('metric-card-grid')).toBeVisible();
-    const tabs = header.getByRole('radiogroup', { name: 'Sections' });
-    await expect(tabs).toBeVisible();
-    const midpoint = await header.evaluate(center);
-    for (const control of [title, tabs, exportButton, close]) {
-      expect(
-        Math.abs((await control.evaluate(center)) - midpoint),
-      ).toBeLessThanOrEqual(1);
-    }
+    const toolbar = page.getByTestId('page-toolbar');
+    await expect(
+      toolbar.getByRole('button', { name: /^Filters/ }),
+    ).toBeVisible();
+    // Every page is a menu entry, so no page brings tabs of its own.
+    await expect(page.getByRole('radiogroup')).toHaveCount(0);
+    // The header holds the window's title and close, nothing else.
+    await expect(header.getByRole('button')).toHaveCount(1);
+    await expect(header.getByRole('radiogroup')).toHaveCount(0);
+
     await close.click();
     await expect(authenticatedPage.getByTestId('settings-modal')).toHaveCount(
       0,
@@ -137,7 +133,7 @@ test.describe('Settings modal', () => {
     await expect(authenticatedPage).not.toHaveURL(/settings=/);
   });
 
-  test('names its scope in the menu and has no organization or brand switchers', async ({
+  test('names its scope in the menu, as a label when there is no other to go to', async ({
     authenticatedPage,
   }) => {
     const settingsPage = new SettingsPage(authenticatedPage);
@@ -151,12 +147,29 @@ test.describe('Settings modal', () => {
     await expect(
       authenticatedPage
         .getByTestId('settings-modal')
-        .getByTestId('organization-switcher-trigger'),
+        .getByTestId('settings-scope-switcher'),
     ).toHaveCount(0);
-    await expect(
-      authenticatedPage
-        .getByTestId('settings-modal')
-        .getByTestId('brand-switcher-trigger'),
-    ).toHaveCount(0);
+  });
+
+  test('opens every brand agent page from the menu', async ({
+    authenticatedPage,
+  }) => {
+    await new SettingsPage(authenticatedPage).open(
+      `${brandPath(APP_ROUTES.WORKSPACE.OVERVIEW)}?${SETTINGS_MODAL_PARAM}=brand%2Fagent`,
+    );
+    const menu = authenticatedPage.getByTestId('settings-modal-menu');
+    for (const [name, page] of [
+      ['Context', 'context'],
+      ['Learning', 'learning'],
+      ['Receipts', 'receipts'],
+    ]) {
+      await menu.getByRole('button', { name, exact: true }).click();
+      await expect(authenticatedPage).toHaveURL(
+        new RegExp(`workspace/overview\\?.*settings=brand%2Fagent%2F${page}$`),
+      );
+      await expect(
+        authenticatedPage.getByTestId('settings-modal-title'),
+      ).toHaveText(name);
+    }
   });
 });

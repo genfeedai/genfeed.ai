@@ -28,9 +28,10 @@ export const CDN_BASE_URL = 'https://cdn.genfeed.ai';
  *   docs/*                   documentation screenshots and demos
  *   app-catalog/*, look-previews/*, storyboard-presets/*
  *   workflow-previews/pictures/<id>.webp  the own picture of each system workflow
- *   email/platforms/*        platform marks in trend digests
+ *   models/<slug>.webp       the cover of each model in `MODEL_COVER_SLUGS`
+ *   email/platforms/*        platform marks in alert emails and trend digests
  *   og/<id>.jpg              link-preview artwork rendered by the website OG routes
- *   og/<id>.mp4              link-preview video (og:video), opens on the same card
+ *   og/<id>.mp4              link-preview video (og:video), opens on the same card; a new name per version
  *
  * User-generated media lives outside assets/ (ingredients/, banners/, logos/,
  * exports/) and is owned by the API, not by this tree.

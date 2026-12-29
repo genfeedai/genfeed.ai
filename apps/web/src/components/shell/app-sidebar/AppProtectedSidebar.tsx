@@ -27,18 +27,22 @@ import {
   ADMIN_RAIL_APP,
   ADMIN_RAIL_BACK_APP,
   ADMIN_RAIL_CATEGORIES,
+  APPROVALS_SIDEBAR_PAGE,
   getActiveAppId,
   getAppRailHref,
   isAppRailItemLocked,
 } from '@/components/shell/app-rail/app-rail.registry';
 import RailAccount from '@/components/shell/app-rail/RailAccount';
 import AppSidebarCommands from '@/components/shell/app-sidebar/AppSidebarCommands';
+import AppSidebarCustomize from '@/components/shell/app-sidebar/AppSidebarCustomize';
 import AppSidebarFrame from '@/components/shell/app-sidebar/AppSidebarFrame';
 import AppSidebarMore from '@/components/shell/app-sidebar/AppSidebarMore';
 import { SidebarCloseContext } from '@/components/shell/app-sidebar/sidebar-close.context';
 import {
   setSidebarPageKept,
+  setSidebarPageOrder,
   useSidebarKeptPages,
+  useSidebarPageOrder,
 } from '@/components/shell/app-sidebar/sidebar-pages.store';
 import { useSidebarBootRecord } from '@/components/shell/app-sidebar/use-sidebar-boot-record';
 import {
@@ -46,11 +50,11 @@ import {
   useUnseenGenerationCount,
 } from '@/components/shell/generation-unseen.store';
 import { resolveShellScope } from '@/components/shell/shell-scope';
+import { useApprovalsCount } from '@/components/shell/use-approvals-count';
 import { useAvailableRailApps } from '@/components/shell/use-available-rail-apps';
 import { useMessagesUnreadCount } from '@/components/shell/use-messages-unread-count';
 import { useAgentThreadDirectory } from '@/components/workspace-shell/agent-thread-directory.provider';
 import DirectoryThreadsPanel from '@/components/workspace-shell/DirectoryThreadsPanel';
-import { useAgentThreadGroups } from '@/components/workspace-shell/use-agent-thread-groups';
 import { useWorkspaceInboxCount } from '@/hooks/data/tasks/use-workspace-inbox-count';
 import { useKeepRoutesPrefetched } from '@/hooks/navigation/use-keep-routes-prefetched/use-keep-routes-prefetched';
 import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
@@ -64,9 +68,9 @@ import {
 } from '@/lib/navigation/operator-shell';
 import { resolveWorkspaceSurfaceLaunch } from '@/lib/workspace-shell/workspace-surface-launcher';
 import type {
+  AccountAdminLink,
   AppProtectedSidebarProps,
   AppSidebarBadge,
-  AppSidebarMoreLink,
   AppSidebarMorePage,
   AppSidebarPage,
 } from '@/props/ui/app-sidebar.props';
@@ -76,12 +80,47 @@ const CALENDAR_APP_ID = 'publishing';
 const LIBRARY_APP_ID = 'library';
 const MESSAGES_APP_ID = 'messages';
 
-/** The pages that come first, in this order; the rest follow the registry. */
-const LEADING_APP_IDS = [LIBRARY_APP_ID, CALENDAR_APP_ID, 'analytics'];
+/** The pages that come first until the person reorders them. */
+const LEADING_APP_IDS = [
+  APPROVALS_SIDEBAR_PAGE.id,
+  LIBRARY_APP_ID,
+  CALENDAR_APP_ID,
+  'analytics',
+];
 
-function getPageRank(appId: string): number {
-  const rank = LEADING_APP_IDS.indexOf(appId);
-  return rank === -1 ? LEADING_APP_IDS.length : rank;
+/** Approvals belongs to Publishing, and is there when Publishing is. */
+function withApprovals(
+  apps: readonly AppRailItemConfig[],
+): readonly AppRailItemConfig[] {
+  return apps.some((app) => app.id === CALENDAR_APP_ID)
+    ? [APPROVALS_SIDEBAR_PAGE, ...apps]
+    : apps;
+}
+
+/**
+ * The person's order, then the leading pages, then the registry's order. An
+ * order saved before Approvals had a row does not push it down the list.
+ */
+function toSidebarPages(
+  apps: readonly AppRailItemConfig[],
+  pageOrder: readonly string[],
+): AppRailItemConfig[] {
+  const order = [
+    ...new Set([
+      ...(pageOrder.includes(APPROVALS_SIDEBAR_PAGE.id)
+        ? []
+        : [APPROVALS_SIDEBAR_PAGE.id]),
+      ...pageOrder,
+      ...LEADING_APP_IDS,
+    ]),
+  ];
+  const getRank = (appId: string) => {
+    const rank = order.indexOf(appId);
+    return rank === -1 ? order.length : rank;
+  };
+  return apps
+    .filter((app) => app.id !== AGENT_APP_ID)
+    .toSorted((a, b) => getRank(a.id) - getRank(b.id));
 }
 
 function AppProtectedSidebarContent({
@@ -95,7 +134,6 @@ function AppProtectedSidebarContent({
   const translate = useTranslations('common.appSidebar');
   const translateRail = useTranslations('common.appRail');
   const translateMessages = useTranslations('common.messages');
-  const translateThreads = useTranslations('common.agentThreads');
   const translateSidebar = useTranslations('common.sidebar');
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -126,10 +164,14 @@ function AppProtectedSidebarContent({
     });
 
   const { apps, possibleApps } = useAvailableRailApps();
+  const pageApps = withApprovals(apps);
+  const possiblePageApps = withApprovals(possibleApps);
   // Its pages answer 404 while the module is off, except to a super admin.
   const isAgentAvailable =
     isSuperAdmin || apps.some((app) => app.id === AGENT_APP_ID);
   const keptPages = useSidebarKeptPages();
+  const pageOrder = useSidebarPageOrder();
+  const [isCustomizing, setIsCustomizing] = useState(false);
   const workspaceCount = useWorkspaceInboxCount();
   const unseenGenerations = useUnseenGenerationCount();
   const libraryCount = pathname?.includes(APP_ROUTES.LIBRARY.ASSETS)
@@ -137,31 +179,39 @@ function AppProtectedSidebarContent({
     : unseenGenerations;
   // Until the brand in the URL has loaded the scope is unknown; the org-wide
   // count would show a wrong number first.
-  const messagesBrand = effectiveBrandSlug
+  const routeBrand = effectiveBrandSlug
     ? brands.find((brand) => brand.slug === effectiveBrandSlug)
     : undefined;
   const messagesUnreadCount = useMessagesUnreadCount(
-    messagesBrand ? getBrandEntityId(messagesBrand) || undefined : undefined,
-    !effectiveBrandSlug || Boolean(messagesBrand),
+    routeBrand ? getBrandEntityId(routeBrand) || undefined : undefined,
+    !effectiveBrandSlug || Boolean(routeBrand),
+  );
+
+  const approvalsCount = useApprovalsCount(
+    routeBrand ? getBrandEntityId(routeBrand) || undefined : undefined,
+    pageApps.length > apps.length &&
+      (!effectiveBrandSlug || Boolean(routeBrand)),
   );
 
   const threads = useAgentChatStore((state) => state.threads);
-  const { agentApiService, buildThreadHref, lastConversationHref, resolution } =
+  const { agentApiService, buildThreadHref, resolution } =
     useAgentThreadDirectory();
-  const { groups } = useAgentThreadGroups(threads, brandId || null, '');
-  const needsYouCount = groups.needsYou.length;
 
-  const activeAppId = getActiveAppId(apps, pathname) ?? null;
+  const activeAppId = getActiveAppId(pageApps, pathname) ?? null;
   // A page that may still turn out to be there holds its place, so the rows
   // under it do not move once it is known.
-  const possibleActiveAppId = getActiveAppId(possibleApps, pathname);
+  const possibleActiveAppId = getActiveAppId(possiblePageApps, pathname);
   // A page's own menu takes the place of the main menu until the person goes
   // back to it, and again once they open a page.
   const sectionKey = possibleActiveAppId ?? pathname;
   const [isMainMenuShownOver, setIsMainMenuShownOver] = useState(false);
   useResetOnChange([sectionKey], () => setIsMainMenuShownOver(false));
+  // Approvals is a row of the main menu, so that menu stays while it is open.
   const isModuleMenuShown =
-    Boolean(moduleMenu) && (isAdminRoute || !isMainMenuShownOver);
+    Boolean(moduleMenu) &&
+    (isAdminRoute ||
+      (possibleActiveAppId !== APPROVALS_SIDEBAR_PAGE.id &&
+        !isMainMenuShownOver));
 
   const assistantHref = activeHref(APP_ROUTES.AGENT.ROOT);
   const newThreadHref = activeHref(APP_ROUTES.AGENT.NEW);
@@ -219,6 +269,10 @@ function AppProtectedSidebarContent({
   };
 
   const badges: Record<string, AppSidebarBadge> = {
+    [APPROVALS_SIDEBAR_PAGE.id]: {
+      count: approvalsCount,
+      label: translate('approvalsBadge', { count: approvalsCount }),
+    },
     [LIBRARY_APP_ID]: {
       count: libraryCount,
       kind: 'dot',
@@ -266,52 +320,39 @@ function AppProtectedSidebarContent({
     };
   };
 
-  const morePages: AppSidebarMorePage[] = apps
-    .filter((app) => app.id !== AGENT_APP_ID)
-    .toSorted((a, b) => getPageRank(a.id) - getPageRank(b.id))
-    .map((app) => ({
-      ...toPage(app, app.id === activeAppId),
-      isKept: keptPages[app.id] ?? false,
-    }));
+  const allPages: AppSidebarMorePage[] = toSidebarPages(
+    pageApps,
+    pageOrder,
+  ).map((app) => ({
+    ...toPage(app, app.id === activeAppId),
+    isKept: keptPages[app.id] ?? false,
+  }));
 
-  const sidebarPages = possibleApps
-    .filter((app) => app.id !== AGENT_APP_ID)
-    .toSorted((a, b) => getPageRank(a.id) - getPageRank(b.id))
-    .filter((app) => keptPages[app.id] || app.id === possibleActiveAppId)
+  // Only what the person keeps. Opening another page marks More instead of
+  // adding a row, so the rows never change by themselves.
+  const sidebarPages = toSidebarPages(possiblePageApps, pageOrder)
+    .filter((app) => keptPages[app.id])
     .map(
       (app) =>
-        morePages.find((page) => page.id === app.id) ?? {
+        allPages.find(({ id }) => id === app.id) ?? {
           id: app.id,
           isPending: true as const,
         },
     );
 
-  const openLastConversation = () => {
-    router.push(lastConversationHref ?? assistantHref);
-  };
-
-  const handleKeepChange = (pageId: string, isKept: boolean) => {
-    setSidebarPageKept(pageId, isKept);
-    if (!isKept && pageId === MESSAGES_APP_ID && activeAppId === pageId) {
-      openLastConversation();
-      onClose?.();
-    }
-  };
-
-  const adminPages: AppSidebarMoreLink[] = showAdmin
-    ? [
-        {
-          ...toPage(ADMIN_RAIL_APP, false),
-          onOpen: (event) => {
-            if (!isAdminInBrowser) return;
-            event.preventDefault();
-            void getDesktopBridge()?.app.openExternalPath(
-              resolveHref(ADMIN_RAIL_APP),
-            );
-          },
+  const adminLink: AccountAdminLink | undefined = showAdmin
+    ? {
+        href: resolveHref(ADMIN_RAIL_APP),
+        label: translateRail(ADMIN_RAIL_APP.label),
+        onOpen: (event) => {
+          if (!isAdminInBrowser) return;
+          event.preventDefault();
+          void getDesktopBridge()?.app.openExternalPath(
+            resolveHref(ADMIN_RAIL_APP),
+          );
         },
-      ]
-    : [];
+      }
+    : undefined;
 
   // The drawer closes once a link in it is followed. Messages is the
   // exception: its conversations are the next thing to pick, and they are here.
@@ -319,7 +360,7 @@ function AppProtectedSidebarContent({
     if (!onClose || !(event.target instanceof Element)) return;
     const link = event.target.closest('a[href]');
     if (!link) return;
-    const messagesHref = morePages.find(
+    const messagesHref = allPages.find(
       (page) => page.id === MESSAGES_APP_ID,
     )?.href;
     if (link.getAttribute('href') !== messagesHref) onClose();
@@ -365,7 +406,7 @@ function AppProtectedSidebarContent({
     />
   );
 
-  const footer = <RailAccount orientation="row" />;
+  const footer = <RailAccount admin={adminLink} orientation="row" />;
   const search = onClose ? (
     <SidebarSearchTrigger label={translateSidebar('search')} />
   ) : undefined;
@@ -405,19 +446,6 @@ function AppProtectedSidebarContent({
     <div className="contents" onClickCapture={closeDrawerOnNavigation}>
       {commands}
       <AppSidebarFrame
-        assistant={
-          isAgentAvailable
-            ? {
-                href: assistantHref,
-                isActive: agentPath === APP_ROUTES.AGENT.ROOT,
-                label: translateThreads('assistant'),
-                subtitle:
-                  needsYouCount > 0
-                    ? translate('needYou', { count: needsYouCount })
-                    : translateThreads('assistantHint'),
-              }
-            : undefined
-        }
         back={
           isModuleMenuShown
             ? {
@@ -426,24 +454,26 @@ function AppProtectedSidebarContent({
               }
             : undefined
         }
+        customize={
+          isCustomizing ? (
+            <AppSidebarCustomize
+              onDone={() => setIsCustomizing(false)}
+              onKeepChange={setSidebarPageKept}
+              onOrderChange={setSidebarPageOrder}
+              pages={allPages}
+            />
+          ) : undefined
+        }
         footer={footer}
         label={translate('navigation')}
         more={
           <AppSidebarMore
-            extraPages={adminPages}
-            onKeepChange={handleKeepChange}
-            pages={morePages}
+            onCustomize={() => setIsCustomizing(true)}
+            onKeepChange={setSidebarPageKept}
+            pages={allPages}
           />
         }
-        newThread={
-          isAgentAvailable
-            ? {
-                href: newThreadHref,
-                isActive: agentPath === APP_ROUTES.AGENT.NEW,
-                label: translate('newThread'),
-              }
-            : undefined
-        }
+        onUnpinPage={(pageId) => setSidebarPageKept(pageId, false)}
         pages={sidebarPages}
         search={search}
       >
@@ -452,8 +482,12 @@ function AppProtectedSidebarContent({
         ) : agentApiService ? (
           <DirectoryThreadsPanel
             apiService={agentApiService}
+            assistantHref={isAgentAvailable ? assistantHref : undefined}
             brandId={brandId || null}
             getThreadHref={buildThreadHref}
+            isAssistantOpen={agentPath === APP_ROUTES.AGENT.ROOT}
+            isNewThreadOpen={agentPath === APP_ROUTES.AGENT.NEW}
+            newThreadHref={isAgentAvailable ? newThreadHref : undefined}
             onReopenThread={resolution.reopenThread}
             onResolveThread={resolution.resolveThread}
             openThreadId={extractAgentConversationId(pathname)}

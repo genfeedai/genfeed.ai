@@ -4,8 +4,8 @@
  * Admin → Automation → Models reads this to show where each model is used by
  * the system, where it is pinned in code and whether it is due an upgrade. The
  * text roles reference `LLM_DEFAULTS` directly so a pin cannot drift from the
- * role it describes. The other keys are string literals because the code that
- * pins them keeps its own copy; a test checks each key against the catalog.
+ * role it describes. Media pins share keys with their callers. A test checks
+ * which identifiers are outside the seeded catalog.
  *
  * `status` and `note` are an audit result, valid on `SYSTEM_MODEL_PINS_CHECKED_ON`
  * and checked against `checkedAgainst`. They do not update themselves: re-check
@@ -13,8 +13,16 @@
  */
 import { ModelProvider, SystemModelPinStatus } from '../enums/model.enum';
 import { LLM_DEFAULTS } from './agent-chat-models.constant';
+import { MODEL_KEYS } from './model-keys.constant';
 
-export const SYSTEM_MODEL_PINS_CHECKED_ON = '2026-12-04';
+// The transcription ledger identifier is not a selectable catalog entry.
+export const TRANSCRIPTION_MODEL_KEY = 'victor-upmeet/whisperx';
+
+// Watches outlier videos for the platform. Google may retire it from 7 May 2027;
+// its named replacement is Gemini 3.5 Flash-Lite. Not a selectable catalog entry.
+export const OUTLIER_VIDEO_ANALYSIS_MODEL_KEY = 'google/gemini-3.1-flash-lite';
+
+export const SYSTEM_MODEL_PINS_CHECKED_ON = '2026-12-26';
 
 /** Lower rank means more urgent, so a model shows its most urgent pin. */
 export const SYSTEM_MODEL_PIN_STATUS_RANK: Record<
@@ -45,6 +53,9 @@ export interface SystemModelPin {
   status: SystemModelPinStatus;
   usedBy: string;
 }
+
+export const EXTENSION_REPLY_IMAGE_MODEL =
+  MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_LITE;
 
 export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
   {
@@ -182,7 +193,7 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     area: 'Embeddings',
     checkedAgainst: 'OpenRouter embeddings list',
     id: 'embeddings',
-    modelKey: 'baai/bge-large-en-v1.5',
+    modelKey: MODEL_KEYS.OPENROUTER_BAAI_BGE_LARGE_EN_V1_5,
     modelLabel: 'BGE Large EN v1.5',
     note: 'Works and still listed, but an older open model. Newer options exist (Gemini Embedding 2, Cohere Embed 5, Voyage 4). Moving means a new vector size and re-embedding every stored context.',
     operation: 'Context and knowledge embeddings',
@@ -196,7 +207,7 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     area: 'Image',
     checkedAgainst: 'Replicate',
     id: 'sketch',
-    modelKey: 'black-forest-labs/flux-2-klein-4b',
+    modelKey: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B,
     modelLabel: 'FLUX.2 klein 4B',
     note: 'Current on Replicate and the right size for cheap drafts.',
     operation: 'Storyboard sketch stills',
@@ -210,7 +221,7 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     area: 'Image',
     checkedAgainst: 'Replicate',
     id: 'slides',
-    modelKey: 'google/nano-banana-2.1',
+    modelKey: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_1,
     modelLabel: 'Nano Banana 2.1',
     note: 'Updated two weeks ago on Replicate. No newer version found.',
     operation: 'Slideshow slides',
@@ -224,7 +235,7 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     area: 'Image',
     checkedAgainst: 'Replicate',
     id: 'edit',
-    modelKey: 'black-forest-labs/flux-3-image-edit',
+    modelKey: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE_EDIT,
     modelLabel: 'FLUX.3 Edit',
     note: 'FLUX.3 is the newest FLUX line on Replicate.',
     operation: 'Instruction image edit',
@@ -238,7 +249,7 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     area: 'Image',
     checkedAgainst: 'Not checked',
     id: 'edit-mask',
-    modelKey: 'ideogram-ai/ideogram-4-5',
+    modelKey: MODEL_KEYS.REPLICATE_IDEOGRAM_AI_IDEOGRAM_4_5,
     modelLabel: 'Ideogram 4.5',
     note: 'Not checked against Ideogram or Replicate pages in this audit.',
     operation: 'Mask edit and seeded edit',
@@ -252,7 +263,7 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     area: 'Image',
     checkedAgainst: 'Genfeed model catalog',
     id: 'skill-schnell',
-    modelKey: 'black-forest-labs/flux-schnell',
+    modelKey: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_SCHNELL,
     modelLabel: 'FLUX.1 Schnell',
     note: 'Our own catalog marks it legacy. Hard-coded outside the catalog.',
     operation: 'Image skill fallback',
@@ -266,19 +277,18 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
   },
   {
     area: 'Image',
-    checkedAgainst: 'Google AI Studio models page',
-    id: 'skill-imagen',
-    modelKey: 'google/imagen-4',
-    modelLabel: 'Imagen 4',
-    note: 'An older generation. Gemini 3.1 Flash Image and Nano Banana 2.1 are the current Google image models.',
-    operation: 'Image skill fallback',
+    checkedAgainst: 'Reviewed image catalog and provider rate sheet',
+    id: 'skill-image',
+    modelKey: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_1,
+    modelLabel: 'Nano Banana 2.1',
+    note: 'Image generation skill, explicit Google image option.',
+    operation: 'Image skill',
     pinnedIn:
       'apps/server/api/src/services/skill-executor/handlers/image-generation.handler.ts',
     provider: ModelProvider.REPLICATE,
     route: 'Replicate',
-    status: SystemModelPinStatus.UPGRADE,
-    usedBy:
-      'Image generation skill when the chosen provider is out of capacity',
+    status: SystemModelPinStatus.CURRENT,
+    usedBy: 'Image generation skill with the Google image option',
   },
   {
     area: 'Image',
@@ -300,7 +310,7 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     area: 'Image',
     checkedAgainst: 'Replicate',
     id: 'flux-pro',
-    modelKey: 'black-forest-labs/flux-2-pro',
+    modelKey: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_PRO,
     modelLabel: 'FLUX.2 Pro',
     note: 'Still on Replicate. FLUX.3 Image is the newer line. Hard-coded outside the catalog.',
     operation: 'Workflow and recurring-content image default',
@@ -313,46 +323,46 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
   },
   {
     area: 'Image',
-    checkedAgainst: 'OpenAI models page',
+    checkedAgainst:
+      'Replicate Nano Banana 2 Lite and the image registry, 2026-12-25',
     id: 'extension',
-    modelKey: 'gpt-image-1',
-    modelLabel: 'GPT Image 1',
-    note: 'OpenAI now lists GPT-Image-2.5 and 2.6, and our catalog already has GPT Image 2.5 Flare and Sunburst. Hard-coded in the extension, so an old extension keeps asking for it.',
+    modelKey: EXTENSION_REPLY_IMAGE_MODEL,
+    modelLabel: 'Nano Banana 2 Lite',
+    note: 'One square reply image. Older extensions send an unregistered model key.',
     operation: 'Extension reply image',
     pinnedIn: 'apps/extension/src/background.ts',
-    provider: ModelProvider.GENFEED_AI,
+    provider: ModelProvider.REPLICATE,
     route: 'Genfeed API',
-    status: SystemModelPinStatus.UPGRADE,
+    status: SystemModelPinStatus.CURRENT,
     usedBy: 'Chrome extension reply with image',
   },
   {
-    area: 'Video and avatar',
-    checkedAgainst: 'Google AI Studio video docs',
-    id: 'veo-direct',
-    modelKey: 'veo-3.1-generate-preview',
-    modelLabel: 'Veo 3.1 Preview',
-    note: 'Google says the Veo 3.1 Preview models were shut down on 22 Oct 2026 and points to Gemini Omni Flash. This pin is likely dead.',
-    operation: 'Google direct video',
-    pinnedIn:
-      'apps/server/api/src/services/integrations/direct-media/google/google-direct.contract.ts',
-    provider: ModelProvider.GOOGLE,
-    route: 'Google',
-    status: SystemModelPinStatus.UPGRADE,
-    usedBy: 'Direct Google media route',
+    area: 'Research',
+    checkedAgainst: 'Google pricing and deprecations pages, OpenRouter list',
+    id: 'outlier-video-analysis',
+    modelKey: OUTLIER_VIDEO_ANALYSIS_MODEL_KEY,
+    modelLabel: 'Gemini 3.1 Flash-Lite',
+    note: 'Google may shut it down from 7 May 2027 and names Gemini 3.5 Flash-Lite as the replacement. Limited to 35 videos and $0.25 a week.',
+    operation: 'Outlier video format and breakdown',
+    pinnedIn: 'packages/contracts/src/constants/system-model-pins.constant.ts',
+    provider: ModelProvider.OPENROUTER,
+    route: 'OpenRouter',
+    status: SystemModelPinStatus.CURRENT,
+    usedBy: 'Trends formats and breakdowns',
   },
   {
     area: 'Video and avatar',
     checkedAgainst: 'Google AI Studio models page',
     id: 'omni-direct',
-    modelKey: 'gemini-omni-1.1-flash',
-    modelLabel: 'Gemini Omni 1.1 Flash',
-    note: 'Gemini Omni 1.2 Flash is listed and also the one Google recommends in the video docs.',
+    modelKey: 'gemini-omni-1.2-flash',
+    modelLabel: 'Gemini Omni 1.2 Flash',
+    note: 'Direct synchronous video requests use the current Omni endpoint.',
     operation: 'Google direct clip video and edit',
     pinnedIn:
       'apps/server/api/src/services/integrations/direct-media/google/google-direct.contract.ts',
     provider: ModelProvider.GOOGLE,
     route: 'Google',
-    status: SystemModelPinStatus.UPGRADE,
+    status: SystemModelPinStatus.CURRENT,
     usedBy: 'Direct Google media route',
   },
   {
@@ -402,23 +412,9 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
   },
   {
     area: 'Video and avatar',
-    checkedAgainst: 'Google AI Studio video docs',
-    id: 'mcp-video',
-    modelKey: 'google/veo-2',
-    modelLabel: 'Veo 2',
-    note: 'Two Veo generations behind and hard-coded. Every MCP video request asks for it.',
-    operation: 'MCP create video',
-    pinnedIn: 'apps/server/mcp/src/services/client/media.client.ts',
-    provider: ModelProvider.GENFEED_AI,
-    route: 'Genfeed API',
-    status: SystemModelPinStatus.UPGRADE,
-    usedBy: 'MCP server video creation',
-  },
-  {
-    area: 'Video and avatar',
     checkedAgainst: 'Web search (third-party)',
     id: 'a-roll',
-    modelKey: 'heygen/avatar-iv',
+    modelKey: MODEL_KEYS.HEYGEN_AVATAR_IV,
     modelLabel: 'HeyGen Avatar IV',
     note: 'HeyGen describes Avatar IV as its current avatar model, but only third-party pages say so. Not confirmed on HeyGen docs.',
     operation: 'Storyboard A-roll avatar',
@@ -433,7 +429,7 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     area: 'Video and avatar',
     checkedAgainst: 'Not checked',
     id: 'replace',
-    modelKey: 'higgsfield/genjutsu/motion-transfer/v1.0',
+    modelKey: MODEL_KEYS.HIGGSFIELD_GENJUTSU,
     modelLabel: 'Higgsfield Genjutsu v1.0',
     note: 'Not checked against Higgsfield docs in this audit.',
     operation: 'Storyboard character replace',
@@ -475,34 +471,19 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
   },
   {
     area: 'Audio and vision',
-    checkedAgainst: 'Replicate speech-to-text collection',
-    id: 'whisper',
-    modelKey: 'openai/whisper',
-    modelLabel: 'Whisper',
-    note: 'Pinned by a version hash (8099696689d2…). Replicate lists openai/whisper as two years old, and newer options exist (WhisperX, GPT-4o Transcribe). The version hash is not tied to a model name in code, and three ledger rows call it openai/whisper without checking.',
-    operation: 'Transcription and captions',
-    pinnedIn:
-      'apps/server/api/src/services/integrations/replicate/services/replicate.service.ts',
-    provider: ModelProvider.REPLICATE,
-    route: 'Replicate',
-    status: SystemModelPinStatus.REVIEW,
-    usedBy:
-      'Caption generation, media perception, ad dialogue check, localization',
-  },
-  {
-    area: 'Audio and vision',
     checkedAgainst: 'Replicate model page and version schema',
     id: 'whisperx',
-    modelKey: 'victor-upmeet/whisperx',
+    modelKey: TRANSCRIPTION_MODEL_KEY,
     modelLabel: 'WhisperX',
-    note: 'Pinned by a version hash (655845d6190e…). Used because the pinned Whisper version returns no word times. It returns segments without words for a language it cannot align, and the call then fails.',
-    operation: 'Word timings for avatar videos',
+    note: 'Pinned by a version hash (655845d6190e…). Replaced openai/whisper, which took 440 seconds for a 19-minute recording that WhisperX read in 21. It returns no word times for a language it cannot align; transcripts then estimate line times, and avatar word timings fail.',
+    operation: 'Transcription, captions and word timings',
     pinnedIn:
-      'apps/server/api/src/services/integrations/replicate/services/replicate.service.ts',
+      'apps/server/api/src/services/integrations/replicate/helpers/replicate-word-transcription.util.ts',
     provider: ModelProvider.REPLICATE,
     route: 'Replicate',
     status: SystemModelPinStatus.CURRENT,
-    usedBy: 'Avatar videos without stored speech timings',
+    usedBy:
+      'Clipper, caption generation, media perception, ad dialogue check, localization, avatar word timings',
   },
   {
     area: 'Audio and vision',
@@ -553,7 +534,7 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     area: 'Audio and vision',
     checkedAgainst: 'Not checked',
     id: 'trainer',
-    modelKey: 'replicate/fast-flux-trainer',
+    modelKey: MODEL_KEYS.REPLICATE_FAST_FLUX_TRAINER,
     modelLabel: 'Fast FLUX trainer',
     note: 'Pinned by version hash (f463fbfc9738…). Trains FLUX.1 LoRAs while the catalog moves to FLUX.2 and FLUX.3. Not checked whether a newer trainer exists.',
     operation: 'LoRA training',
@@ -566,23 +547,9 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
   },
   {
     area: 'Stale defaults',
-    checkedAgainst: 'Genfeed catalog',
-    id: 'agent-hosted',
-    modelKey: 'meta/meta-llama-3.1-405b-instruct',
-    modelLabel: 'Llama 3.1 405B',
-    note: 'Same old default as the workflow editor, and the agent is the surface people use most.',
-    operation: 'Hosted Replicate agent runtime',
-    pinnedIn: 'packages/agent/src/utils/agent-runtime-options.util.ts',
-    provider: ModelProvider.REPLICATE,
-    route: 'Replicate',
-    status: SystemModelPinStatus.UPGRADE,
-    usedBy: 'Agent runtime picker',
-  },
-  {
-    area: 'Stale defaults',
     checkedAgainst: 'Google AI Studio video docs',
     id: 'cli-imagen',
-    modelKey: 'google/imagen-4',
+    modelKey: MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4,
     modelLabel: 'Imagen 4',
     note: 'Default image model of the CLI.',
     operation: 'CLI defaults',
@@ -596,7 +563,7 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     area: 'Stale defaults',
     checkedAgainst: 'Google AI Studio video docs',
     id: 'cli-veo3',
-    modelKey: 'google/veo-3',
+    modelKey: MODEL_KEYS.REPLICATE_GOOGLE_VEO_3,
     modelLabel: 'Veo 3',
     note: 'Veo 3 is older than the 3.1 previews Google has already shut down. Default video model of the CLI.',
     operation: 'CLI defaults',

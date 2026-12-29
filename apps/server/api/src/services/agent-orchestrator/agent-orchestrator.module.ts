@@ -104,6 +104,7 @@ import { AgentOrchestratorUiActionConfirmedToolService } from '@api/services/age
 import { AgentOrchestratorUiActionFinalizerService } from '@api/services/agent-orchestrator/agent-orchestrator-ui-action-finalizer.service';
 import { AgentOrchestratorUiActionMutationService } from '@api/services/agent-orchestrator/agent-orchestrator-ui-action-mutation.service';
 import { AgentOrchestratorUiActionPlanService } from '@api/services/agent-orchestrator/agent-orchestrator-ui-action-plan.service';
+import { AgentPublishApprovalController } from '@api/services/agent-orchestrator/agent-publish-approval.controller';
 import { AgentStreamEffectsService } from '@api/services/agent-orchestrator/agent-stream-effects.service';
 import { AgentStreamPublisherModule } from '@api/services/agent-orchestrator/agent-stream-publisher.module';
 import { AgentStudioHandoffController } from '@api/services/agent-orchestrator/agent-studio-handoff.controller';
@@ -115,6 +116,7 @@ import { AgentTurnAcceptanceService } from '@api/services/agent-orchestrator/age
 import { AgentTurnRoundRunnerService } from '@api/services/agent-orchestrator/agent-turn-round-runner.service';
 import { AgentTurnWorkflowExecutionService } from '@api/services/agent-orchestrator/agent-turn-workflow-execution.service';
 import { AgentUntrustedContentGateService } from '@api/services/agent-orchestrator/agent-untrusted-content-gate.service';
+import { AgentAdVersionsToolHandler } from '@api/services/agent-orchestrator/tools/agent-ad-versions-tool-handler.service';
 import { AgentAdsResearchToolHandler } from '@api/services/agent-orchestrator/tools/agent-ads-research-tool-handler.service';
 import { AgentAnalyticsToolHandler } from '@api/services/agent-orchestrator/tools/agent-analytics-tool-handler.service';
 import { AgentAvatarTwinToolHandler } from '@api/services/agent-orchestrator/tools/agent-avatar-twin-tool-handler.service';
@@ -151,6 +153,7 @@ import { AgentPostTimeSuggestionService } from '@api/services/agent-orchestrator
 import { AgentPrepBriefToolHandler } from '@api/services/agent-orchestrator/tools/agent-prep-brief-tool-handler.service';
 import { AgentPrepareToolHandler } from '@api/services/agent-orchestrator/tools/agent-prepare-tool-handler.service';
 import { AgentProactiveToolHandler } from '@api/services/agent-orchestrator/tools/agent-proactive-tool-handler.service';
+import { AgentPublishApprovalService } from '@api/services/agent-orchestrator/tools/agent-publish-approval.service';
 import { AgentPublishToolHandler } from '@api/services/agent-orchestrator/tools/agent-publish-tool-handler.service';
 import { AgentQualityToolHandler } from '@api/services/agent-orchestrator/tools/agent-quality-tool-handler.service';
 import { AgentRepurposeToolHandler } from '@api/services/agent-orchestrator/tools/agent-repurpose-tool-handler.service';
@@ -223,6 +226,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     AgentBrandContextController,
     AgentOrchestratorController,
     AgentStudioHandoffController,
+    AgentPublishApprovalController,
     AgentToolsController,
   ],
   exports: [
@@ -403,6 +407,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     AgentTranslatePostToolHandler,
     AgentQualityToolHandler,
     AgentReviewToolHandler,
+    AgentAdVersionsToolHandler,
     AgentStoryboardToolHandler,
     AgentStoryboardVideoTool,
     AgentNewsToolHandler,
@@ -430,6 +435,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     AgentThreadEventRecorderService,
     AgentTurnAcceptanceService,
     AgentToolExecutorService,
+    AgentPublishApprovalService,
     AgentToolMutationAuthorizationService,
     AgentWorkObjectService,
     {
@@ -465,9 +471,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     // imports AgentOrchestratorModule for AgentTurnAcceptanceService, so
     // importing AgentTransfersModule here would form a cycle. It is a
     // stateless service, so it is duplicate-provided in this branch of the
-    // module graph instead — the same pattern already used for
-    // AgentTurnAcceptanceService across agent-orchestrator.module.ts and
-    // workers-domain.module.ts.
+    // module graph.
     AgentArtifactReferenceService,
     AgentTransfersService,
     { provide: SERVER_TOKENS.logger, useExisting: LoggerService },

@@ -17,6 +17,7 @@ import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
+import { registerRunOrganizationActions } from '@api/collections/workflows/utils/run-organization-action.util';
 import { scopedWhere } from '@api/index';
 import {
   buildCampaignDmBatchWorkflowDefinition,
@@ -85,34 +86,22 @@ export class DmCampaignExecutorService implements OnModuleInit {
     this.systemWorkflowRunner.registerWorkflow(
       buildCampaignDmBatchWorkflowDefinition(),
     );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_DM_ACTION_IDS.DISCOVER_TARGETS,
-      (request) => this.discoverTargetsAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_DM_ACTION_IDS.CLAIM,
-      (request) => this.claimTargetAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_DM_ACTION_IDS.RESOLVE_CONTEXT,
-      (request) => this.resolveContextAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_DM_ACTION_IDS.GENERATE,
-      (request) => this.generateDmAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_DM_ACTION_IDS.RESERVE,
-      (request) => this.reserveDmAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_DM_ACTION_IDS.SEND,
-      (request) => this.sendDmAction(request),
-    );
-    this.systemWorkflowRunner.registerAction(
-      CAMPAIGN_DM_ACTION_IDS.FINALIZE,
-      (request) => this.finalizeDmAction(request),
-    );
+    const actions = [
+      [
+        CAMPAIGN_DM_ACTION_IDS.DISCOVER_TARGETS,
+        this.discoverTargetsAction.bind(this),
+      ],
+      [CAMPAIGN_DM_ACTION_IDS.CLAIM, this.claimTargetAction.bind(this)],
+      [
+        CAMPAIGN_DM_ACTION_IDS.RESOLVE_CONTEXT,
+        this.resolveContextAction.bind(this),
+      ],
+      [CAMPAIGN_DM_ACTION_IDS.GENERATE, this.generateDmAction.bind(this)],
+      [CAMPAIGN_DM_ACTION_IDS.RESERVE, this.reserveDmAction.bind(this)],
+      [CAMPAIGN_DM_ACTION_IDS.SEND, this.sendDmAction.bind(this)],
+      [CAMPAIGN_DM_ACTION_IDS.FINALIZE, this.finalizeDmAction.bind(this)],
+    ] as const;
+    registerRunOrganizationActions(this.systemWorkflowRunner, actions);
   }
 
   /**
@@ -418,10 +407,16 @@ export class DmCampaignExecutorService implements OnModuleInit {
         )
       : null;
     if (!credential) throw new Error('Campaign DM credential is unavailable');
+    const { campaign } = await this.loadWorkflowRecords(state);
     const sendResult = await this.botActionExecutorService.sendDm(
       credential,
       this.requiredString(state.recipientUserId, 'recipientUserId'),
       this.requiredString(state.dmText, 'dmText'),
+      {
+        actorUserId: resolveCampaignScope(campaign).userId,
+        brandId: credential.brandId,
+        organizationId: state.organizationId,
+      },
     );
     return { ...state, sendResult };
   }
@@ -475,10 +470,11 @@ export class DmCampaignExecutorService implements OnModuleInit {
   }> {
     const [campaign, target] = await Promise.all([
       this.campaignsService.findOneById(state.campaignId, state.organizationId),
-      this.campaignTargetsService.findOne({
-        id: state.targetId,
-        organizationId: state.organizationId,
-      }),
+      this.campaignTargetsService.findById(
+        state.targetId,
+        state.organizationId,
+        state.campaignId,
+      ),
     ]);
     if (!campaign) throw new Error(`Campaign ${state.campaignId} not found`);
     if (!target) throw new Error(`Campaign target ${state.targetId} not found`);
@@ -532,10 +528,11 @@ export class DmCampaignExecutorService implements OnModuleInit {
     state: CampaignDmWorkflowState,
     error: string,
   ): Promise<void> {
-    const target = await this.campaignTargetsService.findOne({
-      id: state.targetId,
-      organizationId: state.organizationId,
-    });
+    const target = await this.campaignTargetsService.findById(
+      state.targetId,
+      state.organizationId,
+      state.campaignId,
+    );
     await this.campaignTargetsService.markAsFailed(
       state.targetId,
       state.organizationId,

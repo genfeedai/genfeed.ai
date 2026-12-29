@@ -1,3 +1,4 @@
+import { loadMarkup } from '@api/shared/utils/load-markup/load-markup.util';
 import type { LinkPreview } from '@genfeedai/contracts/interfaces';
 import {
   readRecord,
@@ -6,7 +7,6 @@ import {
 import { getYouTubeVideoId } from '@helpers/utm/youtube-url.helper';
 import { safeFetch } from '@libs/security/destination-guard';
 import { traced } from '@libs/tracing/traced';
-import * as cheerio from 'cheerio';
 
 /** How much of the page is read; Open Graph tags sit in the document head. */
 const PREVIEW_MAX_BYTES = 512 * 1024;
@@ -146,7 +146,7 @@ export const resolveLinkPreview = traced(
       return null;
     }
 
-    const $ = cheerio.load(html);
+    const $ = loadMarkup(html);
     const meta = (...selectors: string[]): string | null => {
       for (const selector of selectors) {
         const value = $(selector).attr('content')?.trim();

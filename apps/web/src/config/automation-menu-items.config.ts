@@ -18,6 +18,7 @@ export const AUTOMATION_MENU_ITEMS: MenuItemConfig[] = [
   {
     group: '',
     href: APP_ROUTES.AUTOMATION.OVERVIEW,
+    isExactMatch: true,
     label: 'Overview',
     matchPaths: [APP_ROUTES.AUTOMATION.ROOT, APP_ROUTES.AUTOMATION.OVERVIEW],
     outline: Gauge,
@@ -49,7 +50,11 @@ export const AUTOMATION_MENU_ITEMS: MenuItemConfig[] = [
     group: '',
     href: APP_ROUTES.AUTOMATION.AGENTS,
     label: 'Agents',
-    matchPaths: [APP_ROUTES.AUTOMATION.AGENTS],
+    // `/automation/library/:type` is the Agent Library.
+    matchPaths: [
+      APP_ROUTES.AUTOMATION.AGENTS,
+      `${APP_ROUTES.AUTOMATION.ROOT}/library`,
+    ],
     outline: Bot,
     solid: Bot,
   },

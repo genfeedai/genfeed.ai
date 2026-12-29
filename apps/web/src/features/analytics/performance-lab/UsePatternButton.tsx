@@ -5,7 +5,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { usePrefetchOnIntent } from '@hooks/navigation/use-prefetch-on-intent/use-prefetch-on-intent';
 import { Button } from '@ui/primitives/button';
-import { Sparkles } from 'lucide-react';
+import { Repeat2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
@@ -43,7 +43,7 @@ export default function UsePatternButton({ pattern }: UsePatternButtonProps) {
       onClick={createWorkflowFromPattern}
       {...getIntentProps(workflowHref)}
     >
-      <Sparkles className="size-3.5" />
+      <Repeat2 className="size-3.5" />
       {translate('remixWithThis')}
     </Button>
   );

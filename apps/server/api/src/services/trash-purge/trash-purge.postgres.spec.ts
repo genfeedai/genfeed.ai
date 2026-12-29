@@ -232,7 +232,7 @@ describe.skipIf(!connectionString)(
             `ingredients/thumbnails/own-${suffix}`,
           ].sort(),
         );
-        expect((await row('old')).storagePurgedAt).toEqual(NOW);
+        expect((await row('old')).storagePurgedAt).toBeInstanceOf(Date);
         expect(totals).toEqual({ failed: 0, purged: 1 });
       });
 
@@ -274,7 +274,7 @@ describe.skipIf(!connectionString)(
         const totals = await service.sweep(NOW);
 
         expect(totals.purged).toBe(1);
-        expect((await row('exempt')).storagePurgedAt).toEqual(NOW);
+        expect((await row('exempt')).storagePurgedAt).toBeInstanceOf(Date);
         expect((await row('exempt-live')).storagePurgedAt).toBeNull();
       });
 
@@ -344,7 +344,17 @@ describe.skipIf(!connectionString)(
         const second = await service.sweep(NOW);
 
         expect(second).toEqual({ failed: 0, purged: 1 });
-        expect((await row('flaky')).storagePurgedAt).toEqual(NOW);
+        expect((await row('flaky')).storagePurgedAt).toBeInstanceOf(Date);
+      });
+
+      it('stamps when it claims the item, not when the run started', async () => {
+        await item('late', 40);
+        const before = Date.now();
+
+        await service.sweep(new Date(before - 60 * 60 * 1000));
+
+        const { storagePurgedAt } = await row('late');
+        expect(storagePurgedAt?.getTime()).toBeGreaterThanOrEqual(before);
       });
 
       it('does not purge an item twice', async () => {

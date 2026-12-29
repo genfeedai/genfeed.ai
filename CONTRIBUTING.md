@@ -346,7 +346,7 @@ to accept the new version before your next contribution. Commits do not need a
 Use package names from each workspace's `package.json`:
 
 ```bash
-bunx biome check --write <changed-paths>
+bun run biome check --write <changed-paths>
 bunx turbo run lint --filter=@genfeedai/<workspace>
 bunx turbo run type-check --filter=@genfeedai/<workspace>
 bunx turbo run test --filter=@genfeedai/<workspace>
@@ -359,8 +359,14 @@ workspace provides them and always run:
 git diff --check
 ```
 
-Git hooks live in `.husky/`. Point git at them once per clone with
-`git config core.hooksPath .husky`. `pre-commit` runs Biome and the secret scan
+Local `bun install` warns when Git isn't using `.husky/` or a hook is missing
+or not executable. It never installs hooks or changes Git settings. To opt in,
+review any existing hooks and run `git config --worktree core.hooksPath .husky`.
+This applies to the whole clone unless `extensions.worktreeConfig` is enabled.
+If a hook is missing or not executable, check `git diff -- .husky` and restore
+the tracked file or its executable bit.
+
+`pre-commit` runs Biome and the secret scan
 on staged files, and scans added Markdown for private addresses, numbers, chat
 links and console terms. `commit-msg` rejects a message with the same kind of
 text or a competitor name; the PR Text Gate check

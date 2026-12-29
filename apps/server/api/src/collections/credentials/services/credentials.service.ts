@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { isBootstrapCredentialWrite } from '@api/collections/brands/utils/brand-bootstrap-credentials.util';
 import { networkAccountsWhere } from '@api/collections/brands/utils/genfeed-profile-channel.util';
 import { runFencedLearningMutation } from '@api/collections/content-learning/services/learning-fenced-mutation.util';
@@ -23,13 +24,19 @@ import {
   removeCredentialWithLearning,
 } from '@api/collections/credentials/services/credential-learning-mutation.util';
 import { ProviderAccountPurgeService } from '@api/collections/credentials/services/provider-account-purge.service';
+import {
+  connectedHandleWhere,
+  refuseHiddenOnlyMatch,
+} from '@api/collections/credentials/utils/connected-handle-match.util';
 import { patchCredentialIfUnchanged } from '@api/collections/credentials/utils/credential-conditional-patch.util';
 import {
+  accountlessConnectionData,
   hashOAuthRequestToken,
-  REAPED_PENDING_CREDENTIAL_DATA,
   requireCredentialRelationId,
+  retireStalePendingCredentials,
 } from '@api/collections/credentials/utils/credential-persistence.util';
 import { emitCredentialConnectionSettled } from '@api/collections/credentials/utils/credential-profile-event.util';
+import { createAndAttachCredentialTag } from '@api/collections/credentials/utils/credential-tag.util';
 import {
   buildPendingOAuthFilter,
   claimedPendingOAuthFilter,
@@ -48,25 +55,27 @@ import { scopedWhere } from '@api/index';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  type BaseDocument,
   BaseService,
-  type PopulateInput,
 } from '@api/shared/services/base/base.service';
+import type {
+  PopulateInput,
+  PrismaFilter,
+} from '@api/shared/services/base/base-query-normalization.adapter';
 import { paginatedQueryCacheTag } from '@api/shared/utils/query-cache/query-cache.util';
 import {
   CredentialPlatform,
   FileInputType,
   fromPrismaCredentialPlatform,
-  toPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
-import { type Prisma, TagCategory } from '@genfeedai/prisma';
+import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
 export type { ResolveBrandAccountOptions } from '@api/collections/credentials/credential.types';
-
-const LEADING_AT_SIGN_PATTERN = /^@/;
 
 /** Reconnect intent lives on warmupSignals, never in the OAuth state nonce. */
 const OAUTH_CONNECT_INTENT_STORAGE_KEY = 'oauthConnectIntent';
@@ -324,6 +333,30 @@ export class CredentialsService
     return { modifiedCount: result.modifiedCount };
   }
 
+  /** YouTube channels stay in the Genfeed app: outside callers are refused. */
+  override async findOne(
+    params: PrismaFilter,
+    populate: PopulateInput = [],
+  ): Promise<CredentialDocument | null> {
+    const credential = await super.findOne(params, populate);
+    if (credential) assertPlatformAvailable(credential.platform);
+    return credential;
+  }
+
+  override async findOneSelect<
+    K extends keyof (CredentialDocument & BaseDocument) & string,
+  >(
+    params: PrismaFilter,
+    select: Record<K, true>,
+  ): Promise<Pick<CredentialDocument & BaseDocument, K> | null> {
+    const credential = await super.findOneSelect(params, {
+      ...select,
+      platform: true,
+    });
+    if (credential) assertPlatformAvailable(credential.platform);
+    return credential;
+  }
+
   override async remove(id: string): Promise<CredentialDocument | null> {
     if (!id) throw new ValidationException('Document ID is required');
     const removed = await runFencedLearningMutation(this.prisma, (tx, scope) =>
@@ -353,14 +386,17 @@ export class CredentialsService
     organizationId: string,
     signals: Record<string, unknown>,
   ): Promise<void> {
-    await this.prisma.$executeRaw`
+    await runHandledRawSql(
+      'checked-records',
+      () => this.prisma.$executeRaw`
       UPDATE "credentials"
       SET "warmupSignals" = COALESCE("warmupSignals", '{}'::jsonb) || ${JSON.stringify(signals)}::jsonb,
           "updatedAt" = NOW()
       WHERE "id" = ${id}
         AND "organizationId" = ${organizationId}
         AND "isDeleted" = false
-    `;
+    `,
+    );
   }
 
   countConnected(organizationId: string, brandId?: string): Promise<number> {
@@ -369,17 +405,15 @@ export class CredentialsService
     });
   }
 
-  findByHandle(
+  /** Connected accounts that use exactly this handle; several may. */
+  async findConnectedByHandle(
     handle: string,
     organizationId: string,
-  ): Promise<CredentialDocument | null> {
-    const normalizedHandle = handle.replace(LEADING_AT_SIGN_PATTERN, '');
-
-    return this.findOne(
-      scopedWhere(organizationId, {
-        externalHandle: { contains: normalizedHandle, mode: 'insensitive' },
-        isConnected: true,
-      }),
+  ): Promise<CredentialDocument[]> {
+    return refuseHiddenOnlyMatch(
+      await this.find(
+        scopedWhere(organizationId, connectedHandleWhere(handle)),
+      ),
     );
   }
 
@@ -449,36 +483,18 @@ export class CredentialsService
     } as unknown as CreateCredentialDto);
   }
 
-  /**
-   * Retire the caller's own abandoned connect attempts for this brand and
-   * platform so they cannot accumulate. Only rows that never reached the
-   * provider callback qualify: unidentified, unconnected, and older than the
-   * OAuth state TTL.
-   */
+  /** Retire the caller's own abandoned connect attempts for this platform. */
   private async reapStalePendingCredentials(
     brandId: string,
     organizationId: string,
     userId: string,
     platform: CredentialPlatform,
   ): Promise<void> {
-    const prismaPlatform = toPrismaCredentialPlatform(platform);
-
-    if (!prismaPlatform) {
-      return;
-    }
-
-    await this.prisma.credential.updateMany({
-      data: REAPED_PENDING_CREDENTIAL_DATA,
-      where: {
-        brandId,
-        externalId: null,
-        isConnected: false,
-        isDeleted: false,
-        organizationId,
-        platform: prismaPlatform,
-        updatedAt: { lt: new Date(Date.now() - OAUTH_STATE_TTL_MS) },
-        userId,
-      },
+    await retireStalePendingCredentials(this.prisma, {
+      brandId,
+      organizationId,
+      platform,
+      userId,
     });
   }
 
@@ -782,51 +798,13 @@ export class CredentialsService
     userId: string,
     createTagDto: CreateTagDto,
   ): Promise<CredentialDocument> {
-    return this.prisma.$transaction(async (tx) => {
-      const credential = await tx.credential.findFirst({
-        select: { brandId: true, id: true },
-        where: {
-          id: credentialId,
-          isDeleted: false,
-          organizationId,
-        },
-      });
-
-      if (!credential) {
-        throw new NotFoundException('Credential', credentialId);
-      }
-
-      const tag = await tx.tag.create({
-        data: {
-          ...(createTagDto.backgroundColor !== undefined && {
-            backgroundColor: createTagDto.backgroundColor,
-          }),
-          brandId: credential.brandId,
-          category: TagCategory.CREDENTIAL,
-          ...(createTagDto.description !== undefined && {
-            description: createTagDto.description,
-          }),
-          ...(createTagDto.key !== undefined && { key: createTagDto.key }),
-          label: createTagDto.label,
-          organizationId,
-          ...(createTagDto.textColor !== undefined && {
-            textColor: createTagDto.textColor,
-          }),
-          userId,
-        },
-        select: { id: true },
-      });
-
-      return tx.credential.update({
-        data: { tags: { connect: { id: tag.id } } },
-        include: { tags: true },
-        where: {
-          id: credential.id,
-          isDeleted: false,
-          organizationId,
-        },
-      });
-    });
+    return createAndAttachCredentialTag(
+      this.prisma,
+      credentialId,
+      organizationId,
+      userId,
+      createTagDto,
+    );
   }
 
   /**
@@ -855,7 +833,7 @@ export class CredentialsService
    * storage, and reconcile the row against the accounts this brand already
    * holds on the platform.
    *
-   * This is the only place `externalId` is written, which makes it the only
+   * This is the only place an `externalId` is assigned, which makes it the only
    * safe moment to settle account identity: the provider has just told us
    * *which* account was authorized, something connect could not know. A brand
    * may hold many accounts on one platform, so the answer decides whether this
@@ -870,6 +848,25 @@ export class CredentialsService
     profile: ExternalCredentialProfile,
   ): Promise<CredentialDocument> {
     return this.prepareConnectedAccount(credentialId, organizationId, profile);
+  }
+
+  /** Persist a login the provider bound to no account, such as ads only. */
+  async connectWithoutAccount(
+    credentialId: string,
+    organizationId: string,
+    person: { id: string; name: string },
+    connection: Record<string, unknown>,
+  ): Promise<CredentialDocument> {
+    const credential = await this.findOne({ id: credentialId, organizationId });
+
+    if (!credential) {
+      throw new Error(`Credential ${credentialId} not found`);
+    }
+
+    return this.patch(
+      credential.id,
+      accountlessConnectionData(credential, person, connection),
+    );
   }
 
   private async prepareConnectedAccount(

@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   isReady: true,
   orgSlug: 'acme',
   pathname: '/acme/~/discovery/feed',
+  query: '',
   replace: vi.fn(),
 }));
 
@@ -48,6 +49,7 @@ vi.mock('next/image', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(mocks.query),
   usePathname: () => mocks.pathname,
   useRouter: () => ({ replace: mocks.replace }),
 }));
@@ -81,6 +83,7 @@ describe('DiscoveryOrgBrandGate', () => {
     mocks.isReady = true;
     mocks.orgSlug = 'acme';
     mocks.pathname = '/acme/~/discovery/feed';
+    mocks.query = '';
   });
 
   it('renders children on brand-scoped discovery routes', () => {
@@ -106,6 +109,30 @@ describe('DiscoveryOrgBrandGate', () => {
     );
 
     expect(mocks.replace).toHaveBeenCalledWith('/acme/moonrise/discovery/feed');
+  });
+
+  it('keeps the market source through the single-brand redirect', () => {
+    mocks.pathname = '/acme/~/discovery/trends';
+    mocks.query = 'source=trends&relevance=market';
+    mocks.brands = [{ id: 'brand-1', label: 'Moonrise', slug: 'moonrise' }];
+    render(<DiscoveryOrgBrandGate>{null}</DiscoveryOrgBrandGate>);
+    expect(mocks.replace).toHaveBeenCalledWith(
+      '/acme/moonrise/discovery/trends?source=trends&relevance=market',
+    );
+  });
+
+  it('keeps an outlier niche through brand selection', () => {
+    mocks.pathname = '/acme/~/discovery/trends';
+    mocks.query = 'source=outliers&niche=ai';
+    mocks.brands = [
+      { id: 'brand-1', label: 'Moonrise', slug: 'moonrise' },
+      { id: 'brand-2', label: 'Paperclip', slug: 'paperclip' },
+    ];
+    render(<DiscoveryOrgBrandGate>{null}</DiscoveryOrgBrandGate>);
+    expect(screen.getByRole('link', { name: /Moonrise/ })).toHaveAttribute(
+      'href',
+      '/acme/moonrise/discovery/trends?source=outliers&niche=ai',
+    );
   });
 
   it('lists brands when more than one brand exists', () => {
@@ -154,7 +181,7 @@ describe('DiscoveryOrgBrandGate', () => {
 
     const [moonrise, paperclip] = screen.getAllByTestId('discovery-brand-card');
 
-    expect(moonrise).toHaveTextContent('@moonrise · 2 platforms');
+    expect(moonrise).toHaveTextContent('@moonrise 2 platforms');
     expect(paperclip).toHaveTextContent('@paperclip');
     expect(paperclip).not.toHaveTextContent('platform');
     // No logo: the avatar frame shows the initials, never an empty box.
@@ -192,7 +219,7 @@ describe('DiscoveryOrgBrandGate', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Brands' })).toHaveAttribute(
       'href',
-      '/acme/~/settings/brands',
+      expect.stringContaining('settings=organization%2Fbrands'),
     );
   });
 });

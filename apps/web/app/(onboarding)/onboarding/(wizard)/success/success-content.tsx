@@ -11,11 +11,11 @@ import CardIcon from '@ui/card/icon/CardIcon';
 import { Button } from '@ui/primitives/button';
 import { Toggle } from '@ui/primitives/toggle';
 import {
+  ArrowRight,
   CircleCheck,
   ImageIcon,
   Music,
   ScanFace,
-  Sparkles,
   Video,
 } from 'lucide-react';
 import Image from 'next/image';
@@ -144,7 +144,7 @@ export default function SuccessContent() {
         <Button
           variant={ButtonVariant.DEFAULT}
           onClick={handleEnterWorkspace}
-          icon={<Sparkles className="size-4" />}
+          icon={<ArrowRight className="size-4" />}
           label={translate('enterWorkspace')}
         />
       </div>

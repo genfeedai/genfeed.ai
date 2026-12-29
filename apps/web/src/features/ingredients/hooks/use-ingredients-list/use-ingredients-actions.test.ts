@@ -111,7 +111,7 @@ vi.mock(
         upscaleConfirmData: ingredientActionsState.upscaleConfirmData,
       };
     });
-    return { default: fn, useIngredientActions: fn };
+    return { useIngredientActions: fn };
   },
 );
 

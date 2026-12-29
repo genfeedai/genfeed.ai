@@ -1,3 +1,4 @@
+import { isReviewedFalVideoTarget } from '@api/collections/videos/services/providers/fal-video-mode-endpoint.util';
 import { modelBillableQuoteSnapshotSchema } from '@api/helpers/utils/credits/model-billable-quote.schema';
 import { z } from 'zod';
 
@@ -149,7 +150,7 @@ export const workflowGenerationDispatchSchema = z
     if (
       output.provider === 'fal' &&
       (prepared.actionId !== 'videoGen' ||
-        output.target.endpoint !== output.endpoint)
+        !isReviewedFalVideoTarget(output.endpoint, output.target.endpoint))
     )
       context.addIssue({
         code: 'custom',
@@ -215,11 +216,16 @@ export const workflowGenerationNodeAllocationSchema = z
         code: 'custom',
         message: 'Dispatch target differs from reviewed output target',
       });
+    // A video step is priced by the offer that runs it, which can belong to
+    // another supplier than the one its input was prepared for.
+    const quotedProvider =
+      (allocation.actionId === 'videoGen'
+        ? allocation.quote?.routedDispatch?.provider
+        : undefined) ?? allocation.dispatch.provider;
     if (
       allocation.quote &&
       (allocation.quote.pricingProfile.key !== allocation.dispatch.modelKey ||
-        allocation.quote.pricingProfile.provider !==
-          allocation.dispatch.provider)
+        allocation.quote.pricingProfile.provider !== quotedProvider)
     )
       context.addIssue({
         code: 'custom',
@@ -239,7 +245,7 @@ export const workflowGenerationNodeAllocationSchema = z
       allocation.quote &&
       (allocation.quote.quantities.outputs !== 1 ||
         allocation.quote.quantities.requests !== 1 ||
-        allocation.quote.provider !== allocation.dispatch.provider ||
+        allocation.quote.provider !== quotedProvider ||
         allocation.quote.modelKey !== allocation.dispatch.modelKey)
     )
       context.addIssue({
@@ -287,6 +293,7 @@ const intent = {
   observedAt: z.iso.datetime(),
 };
 const completion = dimensions.extend({
+  reportedUnits: z.number().finite().positive().optional(),
   completedOutputs: z.literal(1),
   successfulRequests: z.literal(1),
 });
@@ -348,6 +355,7 @@ export const workflowExecutionGenerationBillingSchema = z
     reservationId: identity.nullable(),
     expiresAt: z.iso.datetime(),
     dispatchClosed: z.boolean(),
+    resumedAt: z.iso.datetime().optional(),
     operations: z.array(workflowGenerationOperationEvidenceSchema),
   })
   .superRefine((plan, context) => {

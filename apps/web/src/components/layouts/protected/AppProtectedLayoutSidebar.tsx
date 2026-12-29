@@ -12,7 +12,6 @@ import AppSidebar from '@/components/shell/menus/AppSidebar';
 import { ADS_MENU_ITEMS } from '@/config/ads-menu-items.config';
 import { translateMenuLabel } from '@/config/menu-labels';
 import { NEWSLETTER_MENU_ITEMS } from '@/config/newsletter-menu-items.config';
-import type { SettingsScope } from '@/config/settings-menu-items.config';
 import type {
   MenuPrimaryActionConfig,
   MenuSharedProps,
@@ -42,23 +41,17 @@ type Props = {
   isAnalyticsRoute: boolean;
   isLibraryRoute: boolean;
   isMessagesRoute?: boolean;
-  isOrgRoute: boolean;
   isPublishingRoute: boolean;
   isDiscoveryRoute: boolean;
-  isSettingsRoute: boolean;
   isStudioRoute: boolean;
   isAutomationRoute: boolean;
-  /** Settings sidebar scope — brand routes omit the redundant "Settings" header. */
-  settingsScope?: SettingsScope;
   adminMenuItems: MenuItemConfig[];
   analyticsMenuItems: MenuItemConfig[];
   libraryMenuItems: MenuItemConfig[];
   menuItems: MenuItemConfig[];
-  orgMenuItems: MenuItemConfig[];
   publishingMenuItems: MenuItemConfig[];
   discoveryMenuItems: MenuItemConfig[];
   secondaryMenuItems: MenuItemConfig[];
-  settingsMenuItems: MenuItemConfig[];
   studioMenuItems: MenuItemConfig[];
   automationMenuItems: MenuItemConfig[];
   messagesMenuItems: MenuItemConfig[];
@@ -80,21 +73,17 @@ export default function AppProtectedLayoutSidebar({
   isAnalyticsRoute,
   isLibraryRoute,
   isMessagesRoute = false,
-  isOrgRoute,
   isPublishingRoute,
   isDiscoveryRoute,
-  isSettingsRoute,
   isStudioRoute,
   isAutomationRoute,
   adminMenuItems,
   analyticsMenuItems,
   libraryMenuItems,
   menuItems,
-  orgMenuItems,
   publishingMenuItems,
   discoveryMenuItems,
   secondaryMenuItems,
-  settingsMenuItems,
   studioMenuItems,
   automationMenuItems,
   messagesMenuItems,
@@ -200,20 +189,6 @@ export default function AppProtectedLayoutSidebar({
         currentApp,
         items: discoveryMenuItems,
         sectionLabel: APP_DISPLAY_LABELS.discovery,
-      },
-      {
-        active: isOrgRoute,
-        currentApp,
-        items: orgMenuItems,
-        sectionLabel: 'Organization',
-      },
-      {
-        active: isSettingsRoute,
-        currentApp,
-        items: settingsMenuItems,
-        // No top-level "Settings" title. Group labels (Organization / Access,
-        // Brand / Automation) are enough. The brand switcher is in the topbar.
-        sectionLabel: undefined,
       },
     ] satisfies AppSidebarSurface[]
   ).find(({ active }) => active);

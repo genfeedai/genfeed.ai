@@ -44,8 +44,8 @@ export default function ScheduledPage({
   controls,
   onNewConversation,
 }: SchedulesViewProps) {
-  const translatePage = useTranslations('common.automation.runsPage');
-  const translate = useTranslations('common.automation.scheduled');
+  const translatePage = useTranslations('pages.automation.runsPage');
+  const translate = useTranslations('pages.automation.scheduled');
   const collectionScope = useCollectionScope();
   const router = useRouter();
   const pathname = usePathname();

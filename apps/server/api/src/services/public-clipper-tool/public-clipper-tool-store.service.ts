@@ -21,7 +21,8 @@ import {
 import type Redis from 'ioredis';
 
 const SESSION_TTL_SECONDS = 2 * 60 * 60;
-const DUPLICATE_TTL_SECONDS = 30 * 60;
+/** One upload feeds one session, so a second run waits for the first to end. */
+const DUPLICATE_TTL_SECONDS = SESSION_TTL_SECONDS;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const WORKER_PROJECT_PATTERN =
   /^public-youtube-clipper-session-([a-f0-9]{64})$/;
@@ -136,6 +137,8 @@ export interface StoredPublicYoutubeHighlight {
 
 export interface StoredPublicYoutubePreview
   extends IPublicYoutubeClipperPreview {
+  /** Set while `jobId` is the vertical conversion that follows the cut. */
+  readonly isVerticalJob?: boolean;
   readonly jobId?: string;
   readonly s3Key?: string;
 }
@@ -157,13 +160,16 @@ export interface StoredPublicYoutubeClipperSession {
   readonly transcriptSegments: IPublicYoutubeTranscriptSegment[];
   readonly transcriptSrt?: string;
   readonly transcriptText?: string;
+  /** Temporary upload to keep when the session is claimed into a workspace. */
+  readonly uploadArtifactId?: string;
 }
 
 export interface CreatePublicYoutubeSessionInput {
   readonly idempotencyKey?: string;
   readonly language: string;
+  readonly sourceArtifact: ClipperSourceArtifact & { storageKey: string };
   readonly sourceFingerprint: string;
-  readonly sourceVideoUrl: string;
+  readonly uploadArtifactId: string;
 }
 
 export interface CreatedPublicYoutubeSession {
@@ -202,10 +208,13 @@ export class PublicClipperToolStoreService {
         language: input.language,
         preview: { status: 'available' },
         progress: 0,
+        sourceArtifact: input.sourceArtifact,
         sourceFingerprint: input.sourceFingerprint,
-        sourceVideoUrl: input.sourceVideoUrl,
+        sourceVideoS3Key: input.sourceArtifact.storageKey,
+        sourceVideoUrl: input.sourceArtifact.mediaUrl,
         status: 'queued',
         transcriptSegments: [],
+        uploadArtifactId: input.uploadArtifactId,
       };
       const idempotencyHash = hashToken(
         `${input.sourceFingerprint}:${input.idempotencyKey ?? previewToken}`,
@@ -465,6 +474,13 @@ export class PublicClipperToolStoreService {
         ...(parsed.transcriptText === undefined
           ? {}
           : { transcriptText: this.readString(parsed.transcriptText) }),
+        ...(parsed.uploadArtifactId === undefined
+          ? {}
+          : {
+              uploadArtifactId: this.readNonEmptyString(
+                parsed.uploadArtifactId,
+              ),
+            }),
       };
     } catch (error) {
       this.logger.warn('Invalid public YouTube clip session', {
@@ -512,6 +528,7 @@ export class PublicClipperToolStoreService {
   private readPreview(value: unknown): StoredPublicYoutubePreview {
     const preview = this.readRecord(value);
     return {
+      ...(preview.isVerticalJob === true ? { isVerticalJob: true } : {}),
       ...(preview.jobId === undefined
         ? {}
         : { jobId: this.readNonEmptyString(preview.jobId) }),

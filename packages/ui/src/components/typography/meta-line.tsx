@@ -11,9 +11,8 @@ function hasContent(item: ReactNode): boolean {
 }
 
 /**
- * A line of short facts joined by a dot: `Image · 1080×1350 · 2 days ago`.
- * Empty items are dropped, so callers pass conditions straight in. The dot is
- * hidden from screen readers.
+ * A line of short facts spaced by layout gap rather than punctuation separators.
+ * Empty items are dropped, so callers pass conditions straight in.
  */
 function MetaLine({
   items,
@@ -36,19 +35,19 @@ function MetaLine({
       size={size ?? (isInline ? null : 'xs')}
       color={color ?? (isInline ? 'inherit' : 'muted')}
       weight={null}
-      className={cn(isTruncated && 'block min-w-0 truncate', className)}
+      data-slot="meta-line"
+      className={cn(
+        'inline-flex items-center gap-x-2.5 gap-y-0.5',
+        isTruncated ? 'min-w-0 max-w-full overflow-hidden' : 'flex-wrap',
+        className,
+      )}
       {...props}
     >
       {shown.map((item, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a static line with no identity beyond position
         <Fragment key={index}>
-          {index > 0 ? (
-            <>
-              {' '}
-              <span aria-hidden="true">·</span>{' '}
-            </>
-          ) : null}
-          {item}
+          {index > 0 ? ' ' : null}
+          <span className={cn(isTruncated && 'min-w-0 truncate')}>{item}</span>
         </Fragment>
       ))}
     </Text>

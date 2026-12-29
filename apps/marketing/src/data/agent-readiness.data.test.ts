@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { IS_YOUTUBE_OUTLIERS_PAUSED } from '@genfeedai/contracts';
 import { buildConnectOnboardingPrompt } from '@genfeedai/helpers/integrations/connect-genfeed.helper';
 import { describe, expect, it } from 'vitest';
 import { GENFEED_PUBLIC_MCP_URL } from './agent-clients.data';
@@ -64,9 +65,11 @@ describe('agent readiness metadata', () => {
     expect(HOMEPAGE_AGENT_MARKDOWN).toContain(
       'https://genfeed.ai/tools/youtube-long-form',
     );
-    expect(HOMEPAGE_AGENT_MARKDOWN).toContain(
-      'https://genfeed.ai/tools/youtube-outliers',
-    );
+    expect(
+      HOMEPAGE_AGENT_MARKDOWN.includes(
+        'https://genfeed.ai/tools/youtube-outliers',
+      ),
+    ).toBe(!IS_YOUTUBE_OUTLIERS_PAUSED);
     expect(HOMEPAGE_AGENT_MARKDOWN).toContain('https://genfeed.ai/vs/buffer');
     expect(HOMEPAGE_AGENT_MARKDOWN.match(/## Free tools/g)).toHaveLength(1);
     expect(HOMEPAGE_AGENT_MARKDOWN.match(/## Comparisons/g)).toHaveLength(1);

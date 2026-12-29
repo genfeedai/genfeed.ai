@@ -1,10 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import type { WorkflowDocument } from '@api/collections/workflows/schemas/workflow.schema';
-import {
-  extractReviewMediaPreview,
-  extractReviewMediaUrls,
-} from '@api/collections/workflows/services/review-gate-media.util';
+import { extractReviewMediaPreview } from '@api/collections/workflows/services/review-gate-media.util';
 import { refreshReviewMediaUrls } from '@api/collections/workflows/services/review-gate-media-refresh.util';
 import type { ReviewGateNotificationService } from '@api/collections/workflows/services/review-gate-notification.service';
 import { WorkflowEngineAdapterService } from '@api/collections/workflows/services/workflow-engine-adapter.service';
@@ -22,10 +19,17 @@ import {
   WorkflowExecutorDocumentService,
 } from '@api/collections/workflows/services/workflow-executor-document.service';
 import {
-  buildRevokedWorkflowActorMessage,
   requireRecordedWorkflowActor,
   type WorkflowActorMembershipVerifier,
 } from '@api/collections/workflows/services/workflow-resume-actor.util';
+import { isKeptActiveBy } from '@api/collections/workflows/utils/keeps-workflow-active.util';
+import {
+  type RenewWorkflowFunding,
+  renewFundingForApproval,
+  resolveUnansweredReview,
+} from '@api/collections/workflows/utils/review-gate-funding.util';
+import { buildReviewGateNodeOutput } from '@api/collections/workflows/utils/review-gate-node-output.util';
+import { isYoutubeWorkflow } from '@api/collections/workflows/utils/youtube-workflow.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { WorkflowExecutionStatus, WorkflowStatus } from '@genfeedai/contracts';
 import type {
@@ -88,6 +92,7 @@ export class WorkflowReviewGateService {
     private readonly notifier?: ReviewGateNotificationService,
     private readonly continueWorkflowGraph?: ContinueWorkflowGraph,
     private readonly refreshMediaUrls?: (urls: string[]) => Promise<string[]>,
+    private readonly renewFunding?: RenewWorkflowFunding,
   ) {}
 
   @Traced()
@@ -118,12 +123,17 @@ export class WorkflowReviewGateService {
       executionId,
       execution.userId,
     );
-    // Approval resumes the graph as the recorded actor; a removed member must
-    // not keep spending credits or writing under their identity. Rejection
-    // spends nothing, so it stays available to close the paused run.
-    const isActorRevoked =
-      approved &&
-      !(await this.actorMembership.isActiveMember(organizationId, actorUserId));
+    // Approval resumes the graph as the recorded actor; a member who was
+    // removed or lost the run's brand must not keep spending credits or writing
+    // under their identity. Rejection spends nothing, so it stays available to
+    // close the paused run.
+    const refusal = approved
+      ? await this.actorMembership.findResumeRefusal(
+          execution,
+          organizationId,
+          actorUserId,
+        )
+      : undefined;
     let normalizedWorkflowDoc: WorkflowDocument | null;
     try {
       normalizedWorkflowDoc = await this.documentService.findPinnedWorkflow(
@@ -187,18 +197,16 @@ export class WorkflowReviewGateService {
     let reviewResult: ReviewGateApprovalResult;
     try {
       const result =
-        !approved || isActorRevoked
+        !approved || refusal
           ? await this.rejectReviewGate({
               approvedAt,
               approvedAtIso,
               execution,
               executionId,
-              keepsWorkflowActive: execution.metadata?.isSystemAction === true,
+              keepsWorkflowActive: this.keepsWorkflowActive(execution),
               nodeId,
               pendingApproval,
-              rejectionReason: isActorRevoked
-                ? buildRevokedWorkflowActorMessage(executionId)
-                : rejectionReason,
+              rejectionReason: refusal ?? rejectionReason,
               userId,
               workflowId,
               workflowLabel,
@@ -227,12 +235,10 @@ export class WorkflowReviewGateService {
         .catch(() => false);
       throw error;
     }
-    if (isActorRevoked) {
+    if (refusal) {
       // The run is already failed and its claim settled; surface the typed
       // denial to the approver instead of reporting a successful approval.
-      throw new ForbiddenException(
-        buildRevokedWorkflowActorMessage(executionId),
-      );
+      throw new ForbiddenException(refusal);
     }
     return reviewResult;
   }
@@ -269,16 +275,19 @@ export class WorkflowReviewGateService {
       return null;
     }
 
-    const approved = pending.autoApproveIfNoResponse;
     try {
-      const result = await this.submitReviewGateApproval(
-        workflowId,
-        executionId,
-        REVIEW_GATE_SYSTEM_ACTOR,
-        organizationId,
-        nodeId,
-        approved,
-        approved ? undefined : 'Review timed out with no reviewer response',
+      const result = await resolveUnansweredReview(
+        pending.autoApproveIfNoResponse,
+        (approved, rejectionReason) =>
+          this.submitReviewGateApproval(
+            workflowId,
+            executionId,
+            REVIEW_GATE_SYSTEM_ACTOR,
+            organizationId,
+            nodeId,
+            approved,
+            rejectionReason,
+          ),
       );
 
       return {
@@ -345,7 +354,7 @@ export class WorkflowReviewGateService {
       ),
       webhookUrl: this.readStringConfig(config.webhookUrl),
     };
-    const output = this.buildReviewGateNodeOutput(
+    const output = buildReviewGateNodeOutput(
       pendingApproval,
       input.executionId,
       'pending',
@@ -375,13 +384,15 @@ export class WorkflowReviewGateService {
       pendingApproval,
     });
 
-    // Fan out reviewer notifications for the configured channels. Failures are
-    // swallowed inside the notifier so a flaky channel never blocks the pause.
-    if (this.notifier && pendingApproval.notifyChannels.length > 0) {
+    // Every pause reaches the owner's bell; the configured channels come on top.
+    // Failures are swallowed inside the notifier so a flaky channel never
+    // blocks the pause.
+    if (this.notifier) {
       const { taskId } = await this.notifier.dispatchPendingNotifications(
         pendingApproval,
         {
           executionId: input.executionId,
+          isYoutubeWorkflow: isYoutubeWorkflow(input.workflow),
           organizationId: input.workflow.organizationId,
           ownerUserId: input.userId,
           workflowId: input.workflow.id,
@@ -397,19 +408,18 @@ export class WorkflowReviewGateService {
       }
     }
 
-    if (input.workflow.emitSharedEvents !== false) {
-      await this.progressService.emitEvent(
-        input.workflow.id,
-        'review-gate-pending',
-        {
-          approvalId: input.executionId,
-          executionId: input.executionId,
-          inputCaption: pendingApproval.inputCaption,
-          inputMedia: pendingApproval.inputMedia,
-          nodeId: input.node.id,
-        },
-      );
-    }
+    await this.progressService.emitEvent(
+      input.workflow,
+      input.userId,
+      'review-gate-pending',
+      {
+        approvalId: input.executionId,
+        executionId: input.executionId,
+        inputCaption: pendingApproval.inputCaption,
+        inputMedia: pendingApproval.inputMedia,
+        nodeId: input.node.id,
+      },
+    );
 
     await this.progressService.updateExecutionEta(
       input.executionId,
@@ -462,7 +472,7 @@ export class WorkflowReviewGateService {
       error: rejectionMessage,
       nodeId: input.nodeId,
       nodeType: 'reviewGate',
-      output: this.buildReviewGateNodeOutput(
+      output: buildReviewGateNodeOutput(
         input.pendingApproval,
         input.executionId,
         'rejected',
@@ -482,6 +492,7 @@ export class WorkflowReviewGateService {
       },
     });
     await this.notifier?.resolvePendingTask(
+      input.execution.organizationId,
       input.pendingApproval.taskId,
       'rejected',
     );
@@ -526,18 +537,27 @@ export class WorkflowReviewGateService {
   private async approveReviewGate(
     input: ApproveReviewGateInput,
   ): Promise<ReviewGateApprovalResult> {
-    const keepsWorkflowActive =
-      input.execution.metadata?.isSystemAction === true;
+    const keepsWorkflowActive = this.keepsWorkflowActive(input.execution);
     // The review may have waited past the life of the presigned URLs the
     // media arrived with, so sign them again before they are handed on.
     const pendingApproval = await this.withFreshMedia(input.pendingApproval);
     const approvedOutput = this.buildReviewGateApprovedOutput(pendingApproval);
+    const { executableWorkflow, remainingNodeIds } =
+      this.prepareApprovedWorkflow(input, approvedOutput);
+    // Before the approval is recorded: a run that cannot be paid for must stay
+    // at its gate instead of failing at the next step.
+    if (remainingNodeIds.length > 0)
+      await renewFundingForApproval(
+        this.renewFunding,
+        input.executionId,
+        input.execution.organizationId,
+      );
 
     await this.executionsService.updateNodeResult(input.executionId, {
       completedAt: input.approvedAt,
       nodeId: input.nodeId,
       nodeType: 'reviewGate',
-      output: this.buildReviewGateNodeOutput(
+      output: buildReviewGateNodeOutput(
         pendingApproval,
         input.executionId,
         'approved',
@@ -555,12 +575,10 @@ export class WorkflowReviewGateService {
       },
     });
     await this.notifier?.resolvePendingTask(
+      input.execution.organizationId,
       input.pendingApproval.taskId,
       'approved',
     );
-
-    const { executableWorkflow, remainingNodeIds } =
-      this.prepareApprovedWorkflow(input, approvedOutput);
 
     if (remainingNodeIds.length === 0) {
       const result = this.buildReviewGateRunResult(
@@ -792,6 +810,14 @@ export class WorkflowReviewGateService {
     });
   }
 
+  /** The reviewer decides on one run; the next scheduled one must still start. */
+  private keepsWorkflowActive(execution: ReviewGateExecution): boolean {
+    return (
+      isKeptActiveBy(execution.trigger) ||
+      execution.metadata?.isSystemAction === true
+    );
+  }
+
   private getPendingReviewGateState(
     metadata: Record<string, unknown> | undefined,
     nodeId: string,
@@ -867,49 +893,6 @@ export class WorkflowReviewGateService {
       (channel): channel is string =>
         typeof channel === 'string' && channel.length > 0,
     );
-  }
-
-  private buildReviewGateNodeOutput(
-    pendingApproval: PendingReviewGateState,
-    approvalId: string,
-    approvalStatus: 'approved' | 'pending' | 'rejected',
-    approvedBy?: string,
-    approvedAt?: string,
-    rejectionReason?: string,
-  ): Record<string, unknown> {
-    return {
-      approvalId,
-      approvalStatus,
-      approvedAt: approvedAt ?? null,
-      approvedBy: approvedBy ?? null,
-      inputCaption: pendingApproval.inputCaption,
-      inputMedia: pendingApproval.inputMedia,
-      inputMediaUrls: extractReviewMediaUrls(pendingApproval.rawMedia),
-      ...(pendingApproval.rawMedia &&
-      typeof pendingApproval.rawMedia === 'object' &&
-      typeof (pendingApproval.rawMedia as Record<string, unknown>).audioUrl ===
-        'string'
-        ? { inputType: 'audio' }
-        : {}),
-      outputCaption:
-        approvalStatus === 'approved'
-          ? (pendingApproval.rawCaption ?? null)
-          : null,
-      outputMedia:
-        approvalStatus === 'approved'
-          ? (pendingApproval.rawMedia ?? null)
-          : null,
-      rejectionReason: rejectionReason ?? null,
-      // The handles a continuation reads in memory (`caption`, `media`) are
-      // also stored, so a run resumed from this saved result, such as a
-      // provider callback, sees the approved values on the same handles.
-      ...(approvalStatus === 'approved'
-        ? {
-            caption: pendingApproval.rawCaption ?? null,
-            media: pendingApproval.rawMedia ?? null,
-          }
-        : {}),
-    };
   }
 
   private withFreshMedia(

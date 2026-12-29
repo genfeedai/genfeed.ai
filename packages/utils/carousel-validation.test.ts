@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 const instagram = 'instagram' as CredentialPlatform;
 const tiktok = 'tiktok' as CredentialPlatform;
-const unsupported = 'youtube' as CredentialPlatform;
+const unsupported = 'facebook' as CredentialPlatform;
 
 describe('carousel-validation', () => {
   describe('validateCarouselCount', () => {
@@ -43,6 +43,7 @@ describe('carousel-validation', () => {
       ['twitter', 2, 4, 'X (Twitter)'],
       ['linkedin', 2, 20, 'LinkedIn'],
       ['threads', 2, 20, 'Threads'],
+      ['youtube', 2, 10, 'YouTube'],
     ])(
       'reads %s limits from the channel catalog',
       (platform, min, max, name) => {

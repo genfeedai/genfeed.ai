@@ -5,8 +5,8 @@ import {
   type TrustProxySetting,
 } from '@genfeedai/config/deployment';
 import { createWideEventMiddleware } from '@libs/logger/wide-event/wide-event.http';
-import type { WideEventSink } from '@libs/logger/wide-event/wide-event.lifecycle';
 import { resolveServiceIdentity } from '@libs/logger/wide-event/wide-event.trace';
+import type { WideEventHttpSink } from '@libs/logger/wide-event/wide-event.webhook-rejection';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import * as dotenv from 'dotenv';
 import type { Request, Response } from 'express';
@@ -41,7 +41,7 @@ export interface ServiceShellOptions {
    * Where each request's wide event is emitted (the service's `LoggerService`).
    * Every HTTP service passes it; the service name comes from `SERVICE_NAME`.
    */
-  wideEventSink?: WideEventSink;
+  wideEventSink?: WideEventHttpSink;
 }
 
 /**
@@ -106,24 +106,11 @@ export function bootstrap(options: BootstrapOptions): void {
 }
 
 /**
- * Setup graceful shutdown handlers.
- * Note: Uses console because Logger may not be available during shutdown.
- */
-export function setupGracefulShutdown(): void {
-  const handleShutdown = (signal: string) => {
-    console.warn(`Received ${signal}, shutting down gracefully`);
-    process.exit(0);
-  };
-
-  process.on('SIGTERM', () => handleShutdown('SIGTERM'));
-  process.on('SIGINT', () => handleShutdown('SIGINT'));
-}
-
-/**
  * Configure the standard Nest service shell used by most Genfeed services.
  *
- * This captures the repeated trust-proxy, shutdown hook, and root health
- * redirect setup while still allowing service-specific redirect targets.
+ * This captures the repeated trust-proxy and root health redirect setup while
+ * still allowing service-specific redirect targets. Signals are handled by
+ * `registerGracefulDrain`, not here.
  */
 export function setupServiceShell(
   app: NestExpressApplication,
@@ -137,7 +124,6 @@ export function setupServiceShell(
   } = options;
 
   app.set('trust proxy', trustProxy);
-  app.enableShutdownHooks();
 
   if (wideEventSink) {
     app.use(

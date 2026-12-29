@@ -9,8 +9,10 @@ import {
 } from '@genfeedai/contracts';
 import type { BrandRemixStoryboardScene } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
 import type { Video } from '@genfeedai/models/ingredients/video.model';
+import { isVoiceOfBrand } from '@helpers/voice/voice-brand.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { VideosService } from '@services/ingredients/videos.service';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
@@ -66,7 +68,7 @@ export default function StoryboardRunScenes({
   const voiceOptions = voices
     .filter(
       (voice) =>
-        voice.brandId === run.brandId &&
+        isVoiceOfBrand(voice, run.brandId) &&
         (voice.externalVoiceId || voice.sampleAudioUrl),
     )
     .map((voice) => ({
@@ -158,7 +160,7 @@ export default function StoryboardRunScenes({
   });
   const libraryError =
     isPickerOpen && libraryQuery.error
-      ? libraryQuery.error.message || t('libraryError')
+      ? getJsonApiErrorMessage(libraryQuery.error, t('libraryError'))
       : undefined;
   const patch = (index: number, edit: Partial<BrandRemixStoryboardScene>) =>
     setStoryboard((current) =>

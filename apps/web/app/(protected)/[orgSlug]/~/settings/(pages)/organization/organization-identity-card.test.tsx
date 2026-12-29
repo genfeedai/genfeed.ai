@@ -34,7 +34,7 @@ vi.mock(
   () => ({ clearClientProtectedBootstrapCache: boundary.clearCache }),
 );
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/genfeed/~/settings/general',
+  usePathname: () => '/genfeed/~/library/assets',
   useRouter: () => ({ replace: boundary.replace }),
 }));
 vi.mock('@services/core/logger.service', () => ({
@@ -64,8 +64,15 @@ function commitEdit(label: string, value: string) {
   fireEvent.keyDown(input, { key: 'Enter' });
 }
 
+const access = vi.hoisted(() => ({ canManage: true }));
+
+vi.mock('@/features/settings/access/use-can-manage-organization', () => ({
+  useCanManageOrganization: () => access.canManage,
+}));
+
 describe('OrganizationIdentityCard', () => {
   beforeEach(() => {
+    access.canManage = true;
     vi.clearAllMocks();
     boundary.getService.mockResolvedValue({
       generateLogo: boundary.generateLogo,
@@ -185,16 +192,17 @@ describe('OrganizationIdentityCard', () => {
     expect(boundary.replace).not.toHaveBeenCalled();
   });
 
-  it('navigates to the saved handle on the same settings surface', async () => {
+  it('moves to the saved handle on the same page, with Settings still open', async () => {
     boundary.patch.mockResolvedValue({
       label: 'Genfeed.ai',
       slug: 'new-handle',
     });
+    window.history.replaceState({}, '', '?settings=organization%2Fgeneral');
     render(<OrganizationIdentityCard organizationId="org-1" />);
     commitEdit('Edit organization handle', '@New-Handle');
     await waitFor(() =>
       expect(boundary.replace).toHaveBeenCalledWith(
-        '/new-handle/~/settings/general',
+        '/new-handle/~/library/assets?settings=organization%2Fgeneral',
       ),
     );
     expect(boundary.patch).toHaveBeenCalledWith('org-1', {
@@ -231,7 +239,7 @@ describe('OrganizationIdentityCard', () => {
     },
   );
 
-  it('keeps identity read-only for a non-owner', () => {
+  it('keeps the name and handle read-only for an admin who is not the owner, but not the logo', () => {
     const context = routedOrganization();
     routedOrganization.mockReturnValue({
       ...context,
@@ -247,9 +255,9 @@ describe('OrganizationIdentityCard', () => {
     expect(
       screen.getByRole('button', { name: 'Edit organization handle' }),
     ).toBeDisabled();
-    expect(
-      screen.getByRole('button', { name: 'Generate logo' }),
-    ).toBeDisabled();
+    // The logo follows the role, not the recorded owner.
+    expect(screen.getByRole('button', { name: 'Upload logo' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Generate logo' })).toBeEnabled();
   });
 
   it('does not report an accepted patch as failed if refreshing the switcher fails', async () => {
@@ -315,5 +323,14 @@ describe('OrganizationIdentityCard', () => {
     expect(boundary.replace).not.toHaveBeenCalled();
     expect(refreshOrganizations).not.toHaveBeenCalled();
     expect(screen.getByText('@other')).toBeInTheDocument();
+  });
+
+  it('offers a member who cannot manage the organization no logo controls', () => {
+    access.canManage = false;
+    render(<OrganizationIdentityCard organizationId="org-1" />);
+
+    expect(screen.getByText('Genfeed.ai')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Upload logo' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Generate logo' })).toBeNull();
   });
 });

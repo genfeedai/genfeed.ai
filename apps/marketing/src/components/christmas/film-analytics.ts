@@ -21,6 +21,20 @@ export function filmFailure(error: unknown): FilmFunnelProperties['reason'] {
   return error instanceof TypeError ? 'network' : 'unknown';
 }
 
+/**
+ * A failed or refused step outside the questionnaire: in the photo flow, or
+ * paying on a film's order page. Under the same consent rule.
+ */
+export function trackOrderFailure(properties: FilmFunnelProperties) {
+  if (!isWebsiteAnalyticsEnabled()) return;
+  withFilmConsent(() =>
+    captureWebsiteAnalyticsEvent(
+      WEBSITE_ANALYTICS_EVENTS.FILM_QUESTIONNAIRE,
+      properties,
+    ),
+  );
+}
+
 export function useFilmAnalytics(
   locale: MarketingLocale,
   step: number,

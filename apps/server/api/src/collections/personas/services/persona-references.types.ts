@@ -15,6 +15,8 @@ export interface PersonaReferenceRow {
  * rollout fallback.
  */
 export interface PersonaWithReferences {
+  /** Absent when the reader did not select it; treated as live. */
+  avatarIngredient?: { isDeleted: boolean } | null;
   avatarIngredientId: string | null;
   references?: readonly PersonaReferenceRow[];
 }

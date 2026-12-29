@@ -50,6 +50,7 @@
     "budget": "Budget",
     "spend": "Dépenses",
     "impressions": "Impressions",
+    "reach": "Couverture",
     "clicks": "Clics",
     "ctr": "CTR",
     "conversions": "Conversions",
@@ -157,5 +158,284 @@
     "list": "Impossible de charger cette liste",
     "results": "Impossible de charger les résultats. Vos publicités restent listées ci-dessous.",
     "retry": "Réessayer"
+  },
+  "creatives": {
+    "title": "Créations publicitaires",
+    "sort": "Classer par",
+    "open": "Ouvrir {name}",
+    "remix": "Remixer",
+    "video": "Vidéo",
+    "total": "publicités",
+    "noPreview": "La plateforme publicitaire n’a renvoyé aucune image pour cette publicité.",
+    "rankedBy": "Toutes les publicités diffusées à ces dates, {metric} : de la plus haute à la plus basse valeur.",
+    "rankedMetrics": {
+      "spend": "dépenses",
+      "roas": "ROAS",
+      "conversions": "conversions",
+      "clicks": "clics"
+    },
+    "rankedByCtr": "Toutes les publicités diffusées à ces dates, du CTR le plus élevé au plus bas. Celles de moins de {minimum} impressions sont à la fin, car leur taux relève surtout du hasard.",
+    "empty": {
+      "title": "Aucune publicité diffusée à ces dates",
+      "description": "Choisissez une période plus longue ou un autre compte publicitaire."
+    },
+    "errors": {
+      "results": "Impossible de charger les résultats de ces publicités",
+      "previews": "Impossible de charger les images des publicités. Les résultats restent affichés ci-dessous."
+    }
+  },
+  "overview": {
+    "title": "Aperçu des publicités",
+    "accounts": "Comptes publicitaires",
+    "currency": "Devise",
+    "compared": "Par rapport aux {days} jours précédents.",
+    "notCompared": "Pas de comparaison : les résultats de la période précédente n’ont pas pu être lus pour tous les comptes.",
+    "nothingBefore": "Aucune publicité n’a été diffusée dans les {days} jours précédents ; il n’y a donc rien à comparer.",
+    "openCampaigns": "Ouvrir les campagnes de {name}",
+    "openCreatives": "Ouvrir {name} dans Créations",
+    "perDay": {
+      "spend": "Dépenses par jour",
+      "clicks": "Clics par jour",
+      "empty": "Aucune publicité diffusée à ces dates"
+    },
+    "highlights": {
+      "strongest": "Meilleures publicités",
+      "weakest": "Publicités les plus faibles",
+      "basis": "Selon le CTR, parmi les publicités d’au moins {minimum} impressions.",
+      "empty": "Pas assez de publicités avec autant d’impressions"
+    },
+    "notes": {
+      "failedLogins": "Il manque des comptes publicitaires : {platforms} n’a pas pu être lu.",
+      "failedAccounts": "Les résultats de {accounts} n’ont pas pu être chargés ; les totaux ne les comptent pas.",
+      "tooMany": "{shown} comptes publicitaires affichés sur {total}. Choisissez-en d’autres dans les filtres.",
+      "currency": "Les totaux, tendances et graphiques couvrent les comptes en {currency}. Les montants dans d’autres devises ne sont pas additionnés.",
+      "withoutDays": "Absents des graphiques, car la plateforme ne donne pas de résultats par jour ici : {accounts}.",
+      "failedDays": "Absents des graphiques, car leurs résultats quotidiens n’ont pas pu être chargés : {accounts}.",
+      "failedAds": "Les publicités de {accounts} n’ont pas pu être classées."
+    },
+    "failed": {
+      "title": "Impossible de charger les résultats de vos publicités",
+      "description": "Réessayez. Si le problème persiste, reconnectez la plateforme publicitaire."
+    },
+    "noAccounts": {
+      "title": "Aucun compte publicitaire sur vos connexions",
+      "description": "Demandez l’accès à un compte sur la plateforme publicitaire, puis actualisez cette page."
+    }
+  },
+  "create": {
+    "title": "Nouvelle publicité",
+    "action": "Nouvelle publicité",
+    "intro": "Une nouvelle publicité Meta dans {account}. Elle est créée en pause : rien n'est dépensé tant que vous ne l'activez pas dans Meta.",
+    "role": {
+      "title": "Seuls les propriétaires et administrateurs peuvent créer des publicités",
+      "description": "Demandez à un propriétaire ou administrateur de votre organisation de créer cette publicité."
+    },
+    "unavailable": {
+      "title": "Impossible de préparer une nouvelle publicité",
+      "description": "Réessayez. Si le problème persiste, reconnectez Facebook."
+    },
+    "sections": {
+      "content": "Ce que les gens voient",
+      "delivery": "Audience et budget"
+    },
+    "account": {
+      "title": "Compte publicitaire",
+      "label": "Pour quel compte publicitaire est cette publicité ?",
+      "placeholder": "Choisissez un compte publicitaire",
+      "option": "{name} ({currency})",
+      "help": "Cette connexion donne accès à plusieurs comptes publicitaires. La publicité est créée dans celui que vous choisissez, et son budget est dans la devise de ce compte."
+    },
+    "goal": {
+      "label": "Objectif",
+      "SALES": {
+        "title": "Ventes",
+        "description": "Meta montre la publicité aux personnes susceptibles d’acheter sur votre site."
+      },
+      "TRAFFIC": {
+        "title": "Trafic",
+        "description": "Meta montre la publicité aux personnes susceptibles d’ouvrir votre lien."
+      }
+    },
+    "pixel": {
+      "label": "Pixel de suivi",
+      "placeholder": "Choisissez un pixel",
+      "help": "Meta apprend qui achète grâce aux achats que ce pixel signale.",
+      "lastEvent": "Dernier événement, tous types confondus : {date}.",
+      "noEvent": "Meta ne signale aucun événement de ce pixel. Vérifiez d’abord qu’il fonctionne sur votre site.",
+      "none": {
+        "title": "Ce compte publicitaire n’a pas de pixel",
+        "description": "Une publicité de ventes en a besoin pour signaler les achats. Ajoutez un pixel à ce compte dans le Gestionnaire d’événements Meta, ou choisissez Trafic."
+      },
+      "unavailable": {
+        "title": "Impossible de charger les pixels de ce compte publicitaire",
+        "description": "Une publicité de ventes en a besoin. Réessayez, ou choisissez Trafic.",
+        "retry": "Réessayer"
+      }
+    },
+    "mediaHelp": "Choisissez de 1 à 10 images ou vidéos. Chacune est combinée avec chaque titre et chaque texte.",
+    "name": "Nom",
+    "nameHelp": "Vous seul voyez ce nom.",
+    "headline": "Titre",
+    "body": "Texte",
+    "linkUrl": "Lien",
+    "linkPlaceholder": "https://",
+    "category": "Catégorie publicitaire spéciale",
+    "categoryPlaceholder": "Choisissez",
+    "categoryHelp": "Meta demande d'indiquer si la publicité porte sur l'un de ces sujets. Sinon, choisissez Aucune.",
+    "categories": {
+      "NONE": "Aucune",
+      "EMPLOYMENT": "Emploi",
+      "FINANCIAL_PRODUCTS_SERVICES": "Produits et services financiers",
+      "HOUSING": "Logement",
+      "ISSUES_ELECTIONS_POLITICS": "Enjeux sociaux, élections ou politique"
+    },
+    "dailyBudget": "Budget quotidien ({currency})",
+    "budgetAccount": "Payé par {account} en {currency}.",
+    "budgetHelp": "Meta accepte {minimum} par jour ou plus pour ce compte publicitaire.",
+    "countries": {
+      "label": "Pays",
+      "add": "Ajouter un pays",
+      "search": "Rechercher un pays",
+      "empty": "Aucun pays ne correspond",
+      "remove": "Retirer {name}"
+    },
+    "ageMin": "Âge minimum",
+    "ageMax": "Âge maximum",
+    "agesLocked": "Meta montre les publicités de cette catégorie à toutes les personnes de 18 à 65+ ans.",
+    "submit": "Vérifier la publicité",
+    "incomplete": "Corrigez les champs signalés, puis vérifiez à nouveau la publicité.",
+    "refused": "Meta n'a pas accepté cette publicité et rien n'a été créé. Vérifiez le formulaire et réessayez.",
+    "adCount": "{count, plural, one {# publicité} other {# publicités}}",
+    "invalid": {
+      "media": "Choisissez au moins une image ou une vidéo.",
+      "name": "Saisissez un nom",
+      "headline": "Saisissez un titre",
+      "body": "Saisissez un texte",
+      "linkUrl": "Saisissez un lien complet qui commence par https://",
+      "category": "Choisissez une catégorie ou Aucune",
+      "budget": "Saisissez un montant supérieur à zéro",
+      "budgetMinimum": "Saisissez {minimum} ou plus",
+      "countries": "Choisissez de 1 à 25 pays",
+      "ages": "L'âge maximum ne peut pas être inférieur à l'âge minimum",
+      "tooMany": "Cela créerait {count} publicités. Le maximum est de {maximum} : retirez des médias, des titres ou des textes.",
+      "duplicate": "Déjà dans la liste",
+      "goal": "Choisissez Ventes ou Trafic",
+      "pixel": "Choisissez un pixel"
+    },
+    "review": {
+      "title": "{count, plural, one {Créer cette publicité ?} other {Créer ces # publicités ?}}",
+      "description": "Tout est créé en pause. Rien n'est dépensé tant que vous ne l'activez pas dans le Gestionnaire de publicités Meta.",
+      "account": "Compte publicitaire",
+      "currency": "Devise",
+      "ads": "Création de",
+      "budget": "Budget",
+      "budgetValue": "{amount} par jour au total, une fois activée",
+      "ages": "Âges",
+      "back": "Retour",
+      "confirm": "{count, plural, one {Créer la publicité en pause} other {Créer # publicités en pause}}",
+      "progress": "{count} publicités créées sur {total}. Gardez cette page ouverte."
+    },
+    "result": {
+      "complete": {
+        "title": "{count, plural, one {La publicité est créée et en pause} other {# publicités sont créées et en pause}}",
+        "description": "Vérifiez-la dans le Gestionnaire de publicités Meta et activez-la quand vous êtes prêt."
+      },
+      "partial": {
+        "title": "{count} publicités créées sur {total} pour le moment",
+        "description": "Meta s'est arrêté en cours de route. Ce qui existe est en pause. Réessayez pour la terminer ; rien n'est créé deux fois."
+      },
+      "review_required": {
+        "title": "Vérifiez cette publicité dans le Gestionnaire de publicités Meta",
+        "description": "Meta n'a pas confirmé clairement la dernière étape. Genfeed s'est arrêté pour ne pas la créer deux fois. Ce qui existe est en pause."
+      },
+      "unknown": {
+        "title": "Impossible de confirmer la création de la publicité",
+        "description": "Ce qui existe est en pause. Réessayez pour la terminer ; rien n'est créé deux fois."
+      },
+      "retry": "Réessayer",
+      "view": "Voir les campagnes",
+      "open": "Ouvrir dans le Gestionnaire de publicités Meta",
+      "another": "Créer une autre publicité"
+    },
+    "addHeadline": "Ajouter un titre",
+    "addBody": "Ajouter un texte",
+    "removeText": "Retirer {name}",
+    "makes": "Cela crée {count} publicités : une par combinaison."
+  },
+  "accounts": {
+    "title": "Comptes publicitaires",
+    "reconnect": "Reconnecter",
+    "currency": "Devise",
+    "timezone": "Fuseau horaire",
+    "table": "Comptes publicitaires de cette connexion {platform}",
+    "states": {
+      "checking": {
+        "label": "Vérification",
+        "description": "Demande des comptes publicitaires à {platform}…"
+      },
+      "disconnected": {
+        "label": "Déconnecté",
+        "description": "Cette connexion {platform} a pris fin. Reconnectez-la pour voir ses comptes publicitaires."
+      },
+      "failed": {
+        "label": "Ne fonctionne pas",
+        "description": "{platform} n’a pas renvoyé les comptes publicitaires. Actualisez pour réessayer. Si le problème persiste, reconnectez."
+      },
+      "noAccess": {
+        "label": "Aucun accès aux publicités",
+        "description": "Cette connexion ne peut pas lire les publicités. Reconnectez-la et autorisez l’accès aux publicités."
+      },
+      "viewOnly": {
+        "label": "Lecture seule",
+        "description": "Vous pouvez voir ces publicités. Reconnectez et autorisez leur gestion pour les modifier ou les mettre en pause ici."
+      },
+      "working": {
+        "label": "Fonctionne"
+      }
+    },
+    "metaStates": {
+      "disabled": "Désactivé",
+      "unsettled": "Paiement dû",
+      "riskReview": "En cours d’examen",
+      "settlement": "Paiement en attente",
+      "gracePeriod": "Paiement en retard",
+      "closing": "En cours de fermeture",
+      "closed": "Fermé"
+    },
+    "connect": "Connecter"
+  },
+  "recommendations": {
+    "title": "Recommandations",
+    "error": "Impossible de calculer les recommandations",
+    "basis": "D’après les 7 derniers jours complets. Les publicités avec moins de {minimum} impressions sont exclues. Rien ne change sans votre confirmation.",
+    "conflict": "Le budget de {name} a changé sur la plateforme publicitaire, rien n’a donc été enregistré. Consultez la nouvelle recommandation.",
+    "empty": {
+      "title": "Rien à changer pour le moment",
+      "description": "Sur les 7 derniers jours complets, aucune publicité active ni aucun budget ne se démarque. Les publicités avec moins de {minimum} impressions sont exclues."
+    },
+    "columns": {
+      "action": "Que faire",
+      "reason": "Pourquoi"
+    },
+    "levels": {
+      "ad": "{hasParent, select, true {Publicité · {parent}} other {Publicité}}",
+      "adset": "{hasParent, select, true {Ensemble de publicités · {parent}} other {Ensemble de publicités}}",
+      "campaign": "Campagne"
+    },
+    "lower": {
+      "action": "Réduire à {amount} par jour",
+      "title": "Réduire le budget de {name} ?",
+      "confirm": "Réduire le budget"
+    },
+    "reasons": {
+      "clicks": "Peu de personnes cliquent : {ctr}, moins de la moitié des {account} de l’ensemble des publicités de ce compte.",
+      "loss": "Cela rapporte moins que cela ne coûte. Le ROAS est de {roas}.",
+      "strong": "Le budget est entièrement utilisé et le rendement est bon. Le ROAS est de {roas}."
+    },
+    "raise": {
+      "action": "Passer à {amount} par jour",
+      "title": "Augmenter le budget de {name} ?",
+      "confirm": "Augmenter le budget"
+    }
   }
 }

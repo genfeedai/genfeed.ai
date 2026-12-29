@@ -196,6 +196,24 @@ describe('registerWellKnownRoutes', () => {
     });
   });
 
+  it('serves the ChatGPT endpoint its own protected-resource metadata', async () => {
+    vi.stubEnv('GENFEEDAI_MCP_PUBLIC_URL', 'https://mcp.genfeed.ai');
+    ({ baseUrl, server } = await listen());
+
+    const [chatgpt, standard] = await Promise.all(
+      ['/mcp/chatgpt', '/mcp'].map(async (path) =>
+        (
+          await fetch(`${baseUrl}/.well-known/oauth-protected-resource${path}`)
+        ).json(),
+      ),
+    );
+
+    expect(chatgpt).toEqual({
+      ...standard,
+      resource: 'https://mcp.genfeed.ai/mcp/chatgpt',
+    });
+  });
+
   it('serves the OpenAI domain challenge from the environment as exactly the token in plain text, unauthenticated', async () => {
     vi.stubEnv('OPENAI_APPS_CHALLENGE_TOKEN', 'challenge-token-from-ssm');
     ({ baseUrl, server } = await listen());

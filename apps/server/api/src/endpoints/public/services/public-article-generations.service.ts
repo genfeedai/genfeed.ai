@@ -14,7 +14,7 @@ import { Injectable } from '@nestjs/common';
 /** Enough blocks for a long tutorial; a page never fans out further. */
 const MAX_GENERATION_BLOCKS = 24;
 
-const GENERATION_FIGURE_PATTERN = /<figure\b[^>]*>/gi;
+const GENERATION_FIGURE_PATTERN = /<figure\b[^<>]*>/gi;
 const KIND_PATTERN = /\bdata-genfeed-generation\s*=\s*(["'])(image|video)\1/i;
 const INGREDIENT_ID_PATTERN = /\bdata-ingredient-id\s*=\s*(["'])([\w-]+)\1/i;
 const HIDDEN_PROMPT_PATTERN = /\bdata-prompt\s*=\s*(["'])hidden\1/i;

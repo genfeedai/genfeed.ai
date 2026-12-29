@@ -1,6 +1,7 @@
 import type { AgentThreadSnapshotDocument } from '@api/services/agent-threading/schemas/agent-thread-snapshot.schema';
 import {
   AGENT_RUNTIME_STATE_THREAD_RUN_STATUS,
+  AgentRuntimeState,
   resolveAgentRuntimeState,
 } from '@genfeedai/contracts';
 import type { AgentThreadRunState } from '@genfeedai/contracts/interfaces';
@@ -14,6 +15,15 @@ export type WorkflowExecutionRecord = {
   id: string;
   status: string;
 };
+
+/** A run in one of these states is listed while its activity is recent. */
+export const AGENT_RUN_STOPPED_STATES: ReadonlySet<AgentRuntimeState> = new Set(
+  [
+    AgentRuntimeState.FAILED,
+    AgentRuntimeState.INTERRUPTED,
+    AgentRuntimeState.CANCELLED,
+  ],
+);
 
 export function readStringField(
   value: Record<string, unknown> | undefined,

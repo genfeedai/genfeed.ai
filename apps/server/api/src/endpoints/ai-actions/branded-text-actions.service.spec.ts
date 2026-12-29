@@ -93,7 +93,7 @@ describe('BrandedTextActionsService', () => {
       result: {
         hasBrandVoice: true,
         isReplayed: false,
-        maxCharacters: 280,
+        maxCharacters: 25_000,
         mode: 'rewrite',
         platform: 'twitter',
         receiptId: 'receipt-1',
@@ -143,7 +143,10 @@ describe('BrandedTextActionsService', () => {
 
     expect(seam.acceptText('Fresh take @ada https://a.co')).toBe(true);
     expect(seam.acceptText('Fresh take @ada')).toBe(false);
-    expect(seam.acceptText(`@ada https://a.co ${'x'.repeat(280)}`)).toBe(false);
+    expect(seam.acceptText(`@ada https://a.co ${'x'.repeat(280)}`)).toBe(true);
+    expect(seam.acceptText(`@ada https://a.co ${'x'.repeat(25_000)}`)).toBe(
+      false,
+    );
   });
 
   it('saves the exact accepted text as a draft bound to the request', async () => {
@@ -399,7 +402,7 @@ describe('BrandedTextActionsService', () => {
       code: 'limit_exceeded',
       kind: 'failed',
       hasNewDispatch: true,
-      message: 'The result did not fit the 280-character limit. Try again.',
+      message: 'The result did not fit the 25000-character limit. Try again.',
       receiptId: 'receipt-1',
     });
   });
@@ -672,5 +675,24 @@ describe('BrandedTextActionsService', () => {
       ).toMatchObject({ code: 'unsupported_platform', kind: 'failed' });
       expect(ctx.branded.generate).not.toHaveBeenCalled();
     });
+  });
+
+  it('names no X ceiling and sizes the output budget by the draft', async () => {
+    ctx.branded.generate.mockResolvedValue({
+      hasNewDispatch: true,
+      kind: 'completed',
+      postId: 'post-1',
+      receipt: receipt(),
+      text: 'Fresh',
+    });
+
+    await ctx.service.run(request);
+
+    const seam = ctx.branded.generate.mock
+      .calls[0][0] as BrandedTextGenerationRequestV1;
+    expect(seam.input.originalPrompt).not.toMatch(/280|25000/);
+    expect(
+      Number(seam.input.generationParameters?.maxTokens),
+    ).toBeLessThanOrEqual(4_000);
   });
 });

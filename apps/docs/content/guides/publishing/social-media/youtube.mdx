@@ -9,6 +9,14 @@ Connect your YouTube channel to Genfeed.ai to publish and manage videos.
 This page is connector reference: prerequisites, channel connection, supported
 formats, publishing features, analytics, and troubleshooting.
 
+YouTube is available only in the Genfeed app: web, desktop, mobile and the
+in-app agent. MCP clients, API keys, the CLI and linked chat apps cannot read
+YouTube data or schedule, publish, edit or reply on YouTube. Open Genfeed to
+work with YouTube there.
+
+In Clipper, a YouTube link works for videos on a channel you connected. For any
+other video, upload the file.
+
 ## Prerequisites
 
 - A YouTube channel (create one at youtube.com if needed)
@@ -43,6 +51,13 @@ formats, publishing features, analytics, and troubleshooting.
 - **Aspect Ratio**: 9:16 (vertical required)
 - **Resolution**: 1920x1080 recommended
 - **Features**: Auto-added to Shorts shelf
+
+### Community Image & Carousel Posts
+
+- **Images**: 1 to 10 images per post (swipeable carousel in slide order)
+- **File Size**: Up to 16 MiB per image
+- **Formats**: JPEG, PNG, GIF, or WebP
+- **API**: Published via YouTube Data API v3 `posts.imageUpload` and `posts.insert` (requires Google Cloud project access to the YouTube `posts` API)
 
 ## Publishing Features
 

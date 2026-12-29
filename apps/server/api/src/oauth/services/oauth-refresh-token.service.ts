@@ -213,6 +213,14 @@ export class OAuthRefreshTokenService {
     ) {
       throw invalidGrant();
     }
+    // Checked before the claim, so a refused grant leaves the token unspent.
+    const organizationId =
+      await this.apiKeysService.resolveEffectiveOrganizationId(apiKey);
+    if (
+      !(await this.apiKeysService.isActiveMember(apiKey.userId, organizationId))
+    ) {
+      throw invalidGrant();
+    }
 
     const lineage = readMcpOAuthSessionLineage(apiKey.metadata, apiKey.id);
     const accessMode = mostRestrictiveMcpAccessMode(

@@ -5,11 +5,7 @@ import {
   installMockFetch,
   resourceDocument,
 } from '@services/__mocks__/http.mock';
-import { ContextsService } from '@services/ai/contexts.service';
-import { OptimizersService } from '@services/ai/optimizers.service';
-import { ProfilesService } from '@services/ai/profiles.service';
 import { SubscriptionAttributionService } from '@services/analytics/subscription-attribution.service';
-import { SmartSchedulerService } from '@services/automation/schedules.service';
 import { WorkflowExecutionsService } from '@services/automation/workflow-executions.service';
 import {
   clearRequestOrganizationId,
@@ -36,31 +32,6 @@ const rawFetchClients: Array<{
   payload: unknown;
   send: () => Promise<unknown>;
 }> = [
-  {
-    name: 'ContextsService',
-    payload: collectionDocument([{ id: 'ctx_1', label: 'Docs' }]),
-    send: () => ContextsService.getInstance(token).listContexts(),
-  },
-  {
-    name: 'OptimizersService',
-    payload: { overall: 80 },
-    send: () =>
-      OptimizersService.getInstance(token).analyzeContent({
-        content: 'Draft',
-        type: 'post',
-      }),
-  },
-  {
-    name: 'ProfilesService',
-    payload: collectionDocument([{ id: 'tone_1', name: 'Warm' }]),
-    send: () => ProfilesService.getInstance(token).getToneProfiles(),
-  },
-  {
-    name: 'SmartSchedulerService',
-    payload: resourceDocument({ status: 'running' }, { id: 'exec_1' }),
-    send: () =>
-      SmartSchedulerService.getInstance(token).getExecutionStatus('exec_1'),
-  },
   {
     name: 'SubscriptionAttributionService',
     payload: { subscriptions: 1 },

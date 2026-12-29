@@ -1,0 +1,284 @@
+{
+  "key": "blockout-character-orbit",
+  "label": "Blockout Character Orbit",
+  "category": "generation",
+  "version": 1,
+  "description": "Turn one picture of your characters into a vertical 10-second video in which they walk in, the camera goes once around them as they turn after it, and they walk out. First a gray-box blockout is drawn with every angle centered on the characters and the turn always in the same direction. You check those angles, then the video model follows the blockout with your characters and scene. Choose snapped angles, quick cuts or one smooth turn. Drawing the blockout uses no generation model; the final video is the paid step.",
+  "icon": "video",
+  "inputVariables": [
+    {
+      "key": "castImage",
+      "label": "Main Characters",
+      "description": "One picture with everyone the camera should circle, full body and side by side. Use people you have permission to show.",
+      "type": "image",
+      "required": true
+    },
+    {
+      "key": "characters",
+      "label": "How Many Characters",
+      "description": "The number of people in the picture. The camera turns around the middle of the group.",
+      "type": "select",
+      "required": true,
+      "defaultValue": "1",
+      "validation": {
+        "options": [
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    {
+      "key": "cameraMove",
+      "label": "Camera Move",
+      "description": "All three go once around the characters. snap holds each of eight angles and whips to the next, cuts jumps between them, smooth is one steady turn.",
+      "type": "select",
+      "required": true,
+      "defaultValue": "snap",
+      "validation": {
+        "options": [
+          "snap",
+          "cuts",
+          "smooth"
+        ]
+      }
+    },
+    {
+      "key": "scene",
+      "label": "Scene",
+      "description": "Where the characters are, their attitude and the look. Leave out the camera and where people walk: the blockout sets both.",
+      "type": "text",
+      "required": true,
+      "defaultValue": "A rain-soaked city crossing at night, neon signs reflected in the puddles, steam rising from the street. They move with swagger, like a music video, with wind in their hair and clothes. Photorealistic, moody, high contrast."
+    }
+  ],
+  "nodes": [
+    {
+      "id": "input-cast-image",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Main Characters",
+        "config": {
+          "inputName": "castImage",
+          "inputType": "image",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-characters",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 150
+      },
+      "data": {
+        "label": "How Many Characters",
+        "config": {
+          "inputName": "characters",
+          "inputType": "text",
+          "required": true,
+          "defaultValue": "1"
+        }
+      }
+    },
+    {
+      "id": "input-camera-move",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 300
+      },
+      "data": {
+        "label": "Camera Move",
+        "config": {
+          "inputName": "cameraMove",
+          "inputType": "text",
+          "required": true,
+          "defaultValue": "snap"
+        }
+      }
+    },
+    {
+      "id": "input-scene",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 450
+      },
+      "data": {
+        "label": "Scene",
+        "config": {
+          "inputName": "scene",
+          "inputType": "text",
+          "required": true,
+          "defaultValue": "A rain-soaked city crossing at night, neon signs reflected in the puddles, steam rising from the street. They move with swagger, like a music video, with wind in their hair and clothes. Photorealistic, moody, high contrast."
+        }
+      }
+    },
+    {
+      "id": "blockout",
+      "type": "genfeedAction",
+      "position": {
+        "x": 350,
+        "y": 225
+      },
+      "data": {
+        "label": "Camera Blockout",
+        "config": {
+          "actionId": "orbitBlockout",
+          "parameters": {
+            "duration": 10,
+            "width": 720,
+            "height": 1280
+          }
+        }
+      }
+    },
+    {
+      "id": "review-blockout",
+      "type": "reviewGate",
+      "position": {
+        "x": 700,
+        "y": 225
+      },
+      "data": {
+        "label": "Check the camera angles before paying for the video",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        }
+      }
+    },
+    {
+      "id": "video-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1050,
+        "y": 450
+      },
+      "data": {
+        "label": "Video Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "@Video1 is a gray-box blockout. Follow its camera and its action exactly from the first frame to the last: the path, angles, framing, cuts, speed and timing. The camera makes one full turn around the main characters, always in the same direction, so the background behind them changes at every angle.\n\nThe characters do what the figures in @Video1 do, at the same moments. The picture opens without them. They walk in from the right, then step round together after the camera, looking into the lens, and at the end they walk out of the picture. Each character faces exactly where its figure faces: when @Video1 shows a figure's face, show that character's face, never the back. The camera and the characters go round together, so it is the setting behind them that changes most. They move naturally, with real weight, swinging arms and moving clothes.\n\n@Image1 shows the main characters. Keep their faces, hair, clothes and proportions the same from every angle. From the side and from behind, each character wears exactly the clothes shown in @Image1 and nothing over them. Once the figures in @Video1 have walked in, they stand in the same left-to-right order as the characters in @Image1: match them by that order and follow each one to the end. They keep that order all the way round and never swap places. The colors of the figures are only labels and never appear on clothes or anything else.\n\nScene: {{scene}}\n\nThe real scene fills the whole picture. The gray buildings in @Video1 only mark where the background stands: draw a finished, detailed part of that setting in each place. Show no flat colored figures, grid lines, text overlays or watermarks.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "final-video",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1400,
+        "y": 225
+      },
+      "data": {
+        "label": "Final Video",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "fal/bytedance/seedance-2.0/mini/reference-to-video",
+            "resolution": "720p",
+            "duration": 10,
+            "width": 720,
+            "height": 1280,
+            "aspectRatio": "9:16"
+          }
+        }
+      }
+    },
+    {
+      "id": "output-video",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1750,
+        "y": 225
+      },
+      "data": {
+        "label": "Finished Video",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "video"
+          }
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-characters",
+      "source": "input-characters",
+      "target": "blockout",
+      "targetHandle": "characters",
+      "sourceHandle": "value"
+    },
+    {
+      "id": "edge-camera-move",
+      "source": "input-camera-move",
+      "target": "blockout",
+      "targetHandle": "move",
+      "sourceHandle": "value"
+    },
+    {
+      "id": "edge-review-media",
+      "source": "blockout",
+      "target": "review-blockout",
+      "targetHandle": "media",
+      "sourceHandle": "videoUrl"
+    },
+    {
+      "id": "edge-review-scene",
+      "source": "input-scene",
+      "target": "review-blockout",
+      "targetHandle": "caption",
+      "sourceHandle": "value"
+    },
+    {
+      "id": "edge-scene",
+      "source": "review-blockout",
+      "target": "video-prompt",
+      "targetHandle": "scene",
+      "sourceHandle": "caption"
+    },
+    {
+      "id": "edge-prompt",
+      "source": "video-prompt",
+      "target": "final-video",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-cast",
+      "source": "input-cast-image",
+      "target": "final-video",
+      "targetHandle": "image",
+      "sourceHandle": "value"
+    },
+    {
+      "id": "edge-guide",
+      "source": "review-blockout",
+      "target": "final-video",
+      "targetHandle": "videoReference",
+      "sourceHandle": "media"
+    },
+    {
+      "id": "edge-output",
+      "source": "final-video",
+      "target": "output-video",
+      "targetHandle": "video",
+      "sourceHandle": "videoUrl"
+    }
+  ]
+}

@@ -1,41 +1,39 @@
-import { CredentialPlatform, PostFormat } from '@genfeedai/contracts';
+import { CredentialPlatform } from '@genfeedai/contracts';
 import {
   DEFAULT_CHAR_LIMIT,
+  isCharacterCountOnly,
   resolvePlatformCharLimit,
   resolvePlatformLabel,
-  X_LONG_FORM_CHAR_LIMIT,
 } from '@ui-constants/platform-char-limit.constant';
 import { describe, expect, it } from 'vitest';
 
 describe('resolvePlatformCharLimit', () => {
-  it('reads the limit from the channel capability catalog', () => {
-    expect(resolvePlatformCharLimit(CredentialPlatform.TWITTER)).toBe(280);
+  it('reads the longest caption from the channel capability catalog', () => {
+    expect(resolvePlatformCharLimit(CredentialPlatform.TWITTER)).toBe(25_000);
     expect(resolvePlatformCharLimit(CredentialPlatform.LINKEDIN)).toBe(3000);
     expect(resolvePlatformCharLimit(CredentialPlatform.FACEBOOK)).toBe(63_206);
     expect(resolvePlatformCharLimit(CredentialPlatform.THREADS)).toBe(500);
   });
 
-  it('lifts the X limit for long-form posts', () => {
-    expect(
-      resolvePlatformCharLimit(
-        CredentialPlatform.TWITTER,
-        PostFormat.LONG_FORM,
-      ),
-    ).toBe(X_LONG_FORM_CHAR_LIMIT);
-  });
-
-  it('keeps the long-form lift specific to X', () => {
-    expect(
-      resolvePlatformCharLimit(
-        CredentialPlatform.LINKEDIN,
-        PostFormat.LONG_FORM,
-      ),
-    ).toBe(3000);
-  });
-
   it('falls back when no channel is selected or catalogued', () => {
     expect(resolvePlatformCharLimit(undefined)).toBe(DEFAULT_CHAR_LIMIT);
     expect(resolvePlatformCharLimit('not-a-channel')).toBe(DEFAULT_CHAR_LIMIT);
+  });
+});
+
+describe('isCharacterCountOnly', () => {
+  it('counts an X post past 280 without naming a limit', () => {
+    expect(isCharacterCountOnly(CredentialPlatform.TWITTER, 281)).toBe(true);
+  });
+
+  it('names the X ceiling once it is passed', () => {
+    expect(isCharacterCountOnly(CredentialPlatform.TWITTER, 25_001)).toBe(
+      false,
+    );
+  });
+
+  it('keeps the limit on every other channel', () => {
+    expect(isCharacterCountOnly(CredentialPlatform.THREADS, 281)).toBe(false);
   });
 });
 

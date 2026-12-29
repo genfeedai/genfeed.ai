@@ -254,14 +254,11 @@ const observedTemplates = [
   '/v1/post-groups/{id}',
   '/v1/posting-cadences',
   '/v1/presets',
-  '/v1/profiles',
-  '/v1/profiles/{profileId}',
   '/v1/prompts/{promptId}',
   '/v1/remotion-compositions/{id}',
   '/v1/reply-bot-configs/author-reply/inbox',
   '/v1/reply-bot-configs/{id}',
   '/v1/saved-ads',
-  '/v1/services/facebook/pages',
   '/v1/services/google-ads/ad-groups/{id}/insights',
   '/v1/services/google-ads/campaigns',
   '/v1/services/google-ads/campaigns/{id}/metrics',
@@ -273,24 +270,12 @@ const observedTemplates = [
   '/v1/services/meta-ads/accounts',
   '/v1/services/meta-ads/ads/{id}/insights',
   '/v1/services/meta-ads/adsets/{id}/insights',
-  '/v1/services/meta-ads/bulk/jobs',
-  '/v1/services/meta-ads/bulk/jobs/{id}',
   '/v1/services/meta-ads/campaigns',
   '/v1/services/meta-ads/campaigns/compare',
   '/v1/services/meta-ads/campaigns/{id}/insights',
   '/v1/services/meta-ads/creatives',
-  '/v1/services/meta-ads/optimization/audit-logs',
-  '/v1/services/meta-ads/optimization/config',
-  '/v1/services/meta-ads/optimization/recommendations',
   '/v1/services/meta-ads/top-performers',
-  '/v1/services/unipile/accounts',
-  '/v1/services/unipile/calendar/events',
-  '/v1/services/unipile/emails',
-  '/v1/services/unipile/messages',
-  '/v1/services/unipile/status',
-  '/v1/services/whatsapp/status/{messageSid}',
   '/v1/skills/{slug}',
-  '/v1/sync/status',
   '/v1/tags/library',
   '/v1/tasks/by-identifier/{identifier}',
   '/v1/tasks/inbox/read-state',
@@ -336,22 +321,22 @@ const observedTemplates = [
 ] as const;
 
 describe('combined tenant read policy registry', () => {
-  it('conserves exactly247 original canonical routes,73 prefixes and125 distinct owned controllers', () => {
-    expect(routes).toHaveLength(249);
-    expect(new Set(routes.map((entry) => entry.route)).size).toBe(249);
+  it('covers the exact canonical routes, prefixes and distinct owned controllers', () => {
+    expect(routes).toHaveLength(234);
+    expect(new Set(routes.map((entry) => entry.route)).size).toBe(234);
     expect(new Set(routes.map((entry) => entry.route.split('/')[2])).size).toBe(
-      73,
+      71,
     );
-    expect(new Set(routes.map((entry) => entry.controller)).size).toBe(124);
+    expect(new Set(routes.map((entry) => entry.controller)).size).toBe(117);
     expect(routes.map((entry) => entry.route).sort()).toEqual(
       [...observedTemplates].sort(),
     );
-    expect(cohorts.map((cohort) => cohort.length)).toEqual([55, 62, 132]);
+    expect(cohorts.map((cohort) => cohort.length)).toEqual([53, 62, 119]);
     expect(
       cohorts.map(
         (cohort) => new Set(cohort.map((entry) => entry.controller)).size,
       ),
-    ).toEqual([25, 32, 67]);
+    ).toEqual([24, 32, 61]);
     const owners = new Map<object, number>();
     cohorts.forEach((cohort, index) => {
       cohort.forEach((entry) => {

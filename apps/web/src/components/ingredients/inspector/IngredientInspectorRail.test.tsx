@@ -227,7 +227,6 @@ const ingredient = {
 } as IIngredient;
 
 vi.mock('@/components/shell/use-available-rail-apps', () => ({
-  useHasAppsBeyondDashboard: () => true,
   useIsAppAvailable: () => true,
   useIsHrefAvailable: () => () => true,
 }));
@@ -335,6 +334,14 @@ describe('IngredientInspectorRail', () => {
       prompt.compareDocumentPosition(screen.getByTestId('tags-control')) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('fades the details at both ends of the rail', () => {
+    render(<IngredientInspectorRail ingredient={ingredient} />);
+
+    expect(
+      screen.getByRole('complementary', { name: 'Asset details' }),
+    ).toHaveClass('scroll-fade-y');
   });
 
   it('contains the whole image in a bounded preview', () => {

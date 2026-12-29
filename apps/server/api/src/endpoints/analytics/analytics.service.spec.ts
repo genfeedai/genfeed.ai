@@ -1,3 +1,5 @@
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
+
 // canonicalPrismaMock()'s Prisma.sql/raw/empty tagged-template implementation
 // is algorithmically equivalent to the hand-rolled version this replaces (both
 // walk `strings`/`values`, flatten nested sql fragments, join with `?`
@@ -26,6 +28,12 @@ function isSqlFragment(value: unknown): value is SqlFragmentMock {
   );
 }
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AnalyticsMetric, CredentialPlatform } from '@genfeedai/contracts';
@@ -236,6 +244,18 @@ describe('AnalyticsService', () => {
       mockPrismaService.organization.count.mockResolvedValue(5);
       mockPrismaService.brand.count.mockResolvedValue(10);
       mockPrismaService.$queryRaw.mockResolvedValue([]);
+    });
+
+    it('derives the overview rate from exposures, not video plays', async () => {
+      mockPrismaService.$queryRaw.mockResolvedValue([
+        { rate_exposures: '200', total_likes: '18', total_views: '112' },
+      ]);
+
+      const result = typed<Record<string, unknown>>(
+        await service.getOverview('2025-01-01', '2025-01-31'),
+      );
+
+      expect(result).toMatchObject({ avgEngagementRate: 9, totalViews: 112 });
     });
 
     it('should return overview analytics', async () => {
@@ -523,6 +543,78 @@ describe('AnalyticsService', () => {
         'p."organizationId" IS NOT DISTINCT FROM pa."organizationId" AND p."brandId" IS NOT DISTINCT FROM pa."brandId"',
       );
       expect(queries[0].sql).toContain('p."isDeleted" = false');
+    });
+
+    it('returns numeric ranks and match totals from the paged projection', async () => {
+      captureQueryRawCalls([
+        [
+          {
+            id: 'p',
+            post_id: 'p',
+            platform: 'TWITTER',
+            global_rank: 103n,
+            match_count: 60n,
+          },
+        ],
+      ]);
+      const rows = await service.getTopContent(
+        undefined,
+        undefined,
+        12,
+        AnalyticsMetric.VIEWS,
+        undefined,
+        undefined,
+        'org-1',
+        undefined,
+        { page: 3 },
+      );
+      expect(rows).toEqual([
+        expect.objectContaining({ postId: 'p', rank: 103, matchCount: 60 }),
+      ]);
+    });
+    it('ranks both sources within the assigned brands before search and page slicing', async () => {
+      const queries = captureQueryRawCalls();
+      const request = {
+        page: 6,
+        search: 'launch_100%',
+        credentialId: 'allowed',
+      };
+      await runWithBrandLimit(['brand-1'], () =>
+        service.getTopContent(
+          undefined,
+          undefined,
+          12,
+          AnalyticsMetric.VIEWS,
+          undefined,
+          undefined,
+          'org-1',
+          undefined,
+          request,
+        ),
+      );
+      const { sql, values } = queries[0];
+      expect(sql.indexOf('UNION ALL')).toBeLessThan(
+        sql.indexOf('ROW_NUMBER() OVER'),
+      );
+      expect(sql.indexOf('ROW_NUMBER() OVER')).toBeLessThan(
+        sql.indexOf('COUNT(*) OVER'),
+      );
+      expect(sql).toContain('OFFSET ?');
+      expect(values).toEqual(
+        expect.arrayContaining([
+          60,
+          12,
+          'org-1',
+          'allowed',
+          'launch_100%',
+          ['brand-1'],
+        ]),
+      );
+      expect(
+        values.filter(
+          (value) => Array.isArray(value) && value.includes('brand-1'),
+        ).length,
+      ).toBeGreaterThanOrEqual(2);
     });
 
     it('should enforce max limit of 100', async () => {
@@ -1098,6 +1190,119 @@ describe('AnalyticsService', () => {
         for (const query of analyticsQueries) {
           expect(query.sql).toMatch(/WHERE (pa\.)?"isDeleted" = false/);
         }
+      },
+    );
+  });
+
+  describe('YouTube is available only in the Genfeed app', () => {
+    const range = ['2025-01-01', '2025-01-31'] as const;
+    const reads: Array<
+      [string, (service: AnalyticsService) => Promise<unknown>]
+    > = [
+      [
+        'getBestPostingTimes',
+        (s) => s.getBestPostingTimes(...range, 'brand-1', 'org-1'),
+      ],
+      [
+        'getTopContent',
+        (s) =>
+          s.getTopContent(
+            ...range,
+            5,
+            AnalyticsMetric.VIEWS,
+            'brand-1',
+            undefined,
+            'org-1',
+          ),
+      ],
+      [
+        'getViralHooks',
+        (s) => s.getViralHooks(...range, 'brand-1', 'org-1', 'outlier'),
+      ],
+    ];
+
+    const runReads = async (
+      read: (service: AnalyticsService) => Promise<unknown>,
+      context?: Parameters<typeof runWithActionOrigin>[0],
+    ): Promise<string[]> => {
+      const capturedQueries = captureQueryRawCalls();
+      await (context
+        ? runWithActionOrigin(context, () => read(service))
+        : read(service));
+      return capturedQueries
+        .filter((query) => query.sql.includes('"post_analytics"'))
+        .map((query) => query.sql);
+    };
+
+    describe.each(reads)('%s', (_name, read) => {
+      it.each(OUTSIDE_CALLERS)(
+        'leaves YouTube out of the query for %s',
+        async (_caller, context) => {
+          const queries = await runReads(read, context);
+          expect(queries.length).toBeGreaterThan(0);
+          for (const sql of queries) {
+            expect(sql).toContain(`<> 'youtube'`);
+          }
+        },
+      );
+
+      it.each(IN_APP_CALLERS)(
+        'keeps YouTube in the query for %s',
+        async (_caller, context) => {
+          for (const sql of await runReads(read, context)) {
+            expect(sql).not.toContain(`'youtube'`);
+          }
+        },
+      );
+
+      it('keeps YouTube in the query with no caller context', async () => {
+        for (const sql of await runReads(read)) {
+          expect(sql).not.toContain(`'youtube'`);
+        }
+      });
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'leaves unmeasured posts on a YouTube channel out of top content for %s',
+      async (_caller, context) => {
+        const [query] = await runReads(reads[1][1], context);
+        expect(query).toContain('FROM "credentials" AS youtube_channel');
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses an explicit YouTube top-content request for %s',
+      async (_caller, context) => {
+        captureQueryRawCalls();
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.getTopContent(
+              ...range,
+              5,
+              AnalyticsMetric.VIEWS,
+              'brand-1',
+              CredentialPlatform.YOUTUBE,
+              'org-1',
+            ),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses an explicit YouTube engagement breakdown for %s',
+      async (_caller, context) => {
+        captureQueryRawCalls();
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.getEngagementBreakdown(
+              ...range,
+              'brand-1',
+              CredentialPlatform.YOUTUBE,
+              'org-1',
+            ),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
       },
     );
   });

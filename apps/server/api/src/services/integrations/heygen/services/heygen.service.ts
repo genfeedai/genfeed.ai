@@ -1,7 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { ApiKeyHelperService } from '@api/services/api-key/api-key-helper.service';
 import { ByokService } from '@api/services/byok/byok.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
+import { postHeyGenAudio } from '@api/services/integrations/heygen/helpers/heygen-audio-request';
 import {
   buildAvatar6Fields,
   buildHeyGenAvatarEngineFields,
@@ -20,18 +22,14 @@ import { getHeyGenLookUnusableReason } from '@api/services/integrations/heygen/h
 import {
   buildHeyGenSpeechBody,
   countHeyGenSpeechCharacters,
-  HEYGEN_SPEECH_MAX_ATTEMPTS,
-  HEYGEN_SPEECH_RETRY_BASE_DELAY_MS,
-  HEYGEN_SPEECH_RETRYABLE_STATUSES,
   HEYGEN_SPEECH_TIMEOUT_MS,
   HEYGEN_SPEECH_URL,
-  mapHeyGenSpeechFailure,
-  readHeyGenErrorEnvelope,
-  readHeyGenRetryAfter,
+  HEYGEN_VOICE_CHANGE_TIMEOUT_MS,
+  HEYGEN_VOICE_CHANGE_URL,
   readHeyGenSpeech,
 } from '@api/services/integrations/heygen/helpers/heygen-speech';
 import {
-  buildHeyGenVideoCreateBody,
+  buildModelVideoBody,
   HEYGEN_API_ORIGIN,
   HEYGEN_VIDEO_CREATE_PATH,
   type HeyGenVideoCreateBody,
@@ -56,6 +54,7 @@ import {
   isHeyGenPlatformKeyEnabled,
 } from '@api/services/integrations/heygen/heygen-platform-access';
 import type {
+  HeyGenAudioRequest,
   HeyGenSpeechInput as HeyGenSpeechRequest,
   HeyGenSpeechResult,
 } from '@api/services/integrations/heygen/heygen-speech.types';
@@ -79,7 +78,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { HttpService } from '@nestjs/axios';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { isAxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
 import { z } from 'zod';
@@ -103,7 +102,15 @@ export class HeyGenService {
     private readonly httpService: HttpService,
     private readonly apiKeyHelperService: ApiKeyHelperService,
     private readonly byokService: ByokService,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
+
+  recordSubmissionStatus(apiKey: string, status: number) {
+    if (!this.creditAlerts || !apiKey || apiKey !== this.getApiKey()) return;
+    if (status === 402) void this.creditAlerts.refused('heygen');
+    else if (status >= 200 && status < 300)
+      void this.creditAlerts.recovered('heygen');
+  }
 
   private getApiKey(): string {
     return this.apiKeyHelperService.getApiKey(ApiKeyCategory.HEYGEN);
@@ -320,6 +327,7 @@ export class HeyGenService {
           timeout: 30_000,
         }),
       );
+      this.recordSubmissionStatus(apiKey, response.status);
       if (response.status === 402) throw new HeyGenSubmissionRejectedError();
       if (response.status !== 200)
         throw new Error('HeyGen API returned non-200 status');
@@ -331,8 +339,10 @@ export class HeyGenService {
       this.loggerService.error(`${caller} error`, {
         errorType: error instanceof Error ? error.name : 'Unknown',
       });
-      if (isAxiosError(error) && error.response?.status === 402)
+      if (isAxiosError(error) && error.response?.status === 402) {
+        this.recordSubmissionStatus(apiKey, 402);
         throw new HeyGenSubmissionRejectedError();
+      }
       throw error;
     }
   }
@@ -365,55 +375,66 @@ export class HeyGenService {
       params.apiKeyOverride,
       params.organizationId,
     );
-    const characters = countHeyGenSpeechCharacters(body.text);
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    for (let attempt = 1; ; attempt += 1) {
-      let status: number;
-      let data: unknown;
-      let retryAfter: number | undefined;
-      try {
-        const response = await firstValueFrom(
-          this.httpService.post<unknown>(HEYGEN_SPEECH_URL, body, {
-            headers: this.getHeaders(apiKey),
-            timeout: HEYGEN_SPEECH_TIMEOUT_MS,
-          }),
-        );
-        if (response.status >= 200 && response.status < 300)
-          return readHeyGenSpeech(response.data, characters);
-        status = response.status;
-        data = response.data;
-        retryAfter = readHeyGenRetryAfter(response.headers);
-      } catch (error: unknown) {
-        if (!isAxiosError(error) || !error.response) {
-          this.loggerService.error(`${caller} error`, {
-            errorType: error instanceof Error ? error.name : 'Unknown',
-          });
-          throw error;
-        }
-        status = error.response.status;
-        data = error.response.data;
-        retryAfter = readHeyGenRetryAfter(error.response.headers);
-      }
-      if (
-        HEYGEN_SPEECH_RETRYABLE_STATUSES.has(status) &&
-        attempt < HEYGEN_SPEECH_MAX_ATTEMPTS
-      ) {
-        await this.delay(
-          HEYGEN_SPEECH_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1),
-        );
-        continue;
-      }
-      const { code, param } = readHeyGenErrorEnvelope(data);
-      this.loggerService.error(`${caller} error`, {
-        code: code ?? null,
-        status,
-      });
-      throw mapHeyGenSpeechFailure(status, code, param, retryAfter);
-    }
+    return readHeyGenSpeech(
+      await this.postAudioModel(
+        HEYGEN_SPEECH_URL,
+        body,
+        {
+          headers: this.getHeaders(apiKey),
+          timeout: HEYGEN_SPEECH_TIMEOUT_MS,
+        },
+        apiKey,
+      ),
+      countHeyGenSpeechCharacters(body.text),
+    );
   }
 
-  private delay(milliseconds: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, milliseconds));
+  /**
+   * `POST /v3/models/audio/sts`: the same words and timing in another voice.
+   * Only instant voices work. One key per call, so the retries inside it
+   * return the first result without a second charge.
+   */
+  public async changeVoice(params: {
+    apiKey: string;
+    speechUrl: string;
+    voiceId: string;
+  }): Promise<string> {
+    const { audioUrl } = readHeyGenSpeech(
+      await this.postAudioModel(
+        HEYGEN_VOICE_CHANGE_URL,
+        {
+          audio: { type: 'url', url: params.speechUrl },
+          voice_id: params.voiceId,
+        },
+        {
+          headers: {
+            ...this.getHeaders(params.apiKey),
+            'Idempotency-Key': randomUUID(),
+          },
+          timeout: HEYGEN_VOICE_CHANGE_TIMEOUT_MS,
+        },
+        params.apiKey,
+      ),
+      0,
+    );
+    return audioUrl;
+  }
+
+  private postAudioModel(
+    url: string,
+    body: unknown,
+    options: HeyGenAudioRequest['options'],
+    apiKey: string,
+  ): Promise<unknown> {
+    return postHeyGenAudio({
+      body,
+      caller: `${this.constructorName} ${CallerUtil.getCallerName()}`,
+      http: this.httpService,
+      logger: this.loggerService,
+      onStatus: (status) => this.recordSubmissionStatus(apiKey, status),
+      options,
+      url,
+    });
   }
 
   public async getVoices(
@@ -867,40 +888,12 @@ export class HeyGenService {
     videoUrls?: readonly string[];
   }): Promise<string> {
     const apiKey = await this.resolveApiKey(params.apiKeyOverride);
-    const body = this.buildModelVideoBody(params);
+    const body = buildModelVideoBody(params);
     return this.createModelVideo(
       apiKey,
       body,
       params.onProviderSubmissionStarted,
     );
-  }
-
-  private buildModelVideoBody(params: {
-    aspectRatio?: string;
-    duration?: number;
-    imageUrls?: readonly string[];
-    prompt: string;
-    resolution?: string;
-    seed?: number;
-    videoUrls?: readonly string[];
-  }): HeyGenVideoCreateBody {
-    try {
-      return buildHeyGenVideoCreateBody({
-        aspectRatio: params.aspectRatio,
-        duration: params.duration,
-        imageUrls: params.imageUrls ?? [],
-        prompt: params.prompt,
-        resolution: params.resolution,
-        seed: params.seed,
-        videoUrls: params.videoUrls ?? [],
-      });
-    } catch (error: unknown) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : 'Invalid HeyGen Video request.';
-      throw new BadRequestException(message);
-    }
   }
 
   private async createModelVideo(
@@ -927,10 +920,12 @@ export class HeyGenService {
       if (!videoId) {
         throw new Error('HeyGen Video submission returned no video id.');
       }
+      this.recordSubmissionStatus(apiKey, response.status);
       this.loggerService.log(`${caller} submitted ${videoId}`);
       return videoId;
     } catch (error: unknown) {
       if (isAxiosError(error) && error.response?.status === 402) {
+        this.recordSubmissionStatus(apiKey, 402);
         throw new HeyGenSubmissionRejectedError();
       }
       if (error instanceof HeyGenSubmissionRejectedError) {

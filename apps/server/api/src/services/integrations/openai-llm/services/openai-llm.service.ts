@@ -1,4 +1,5 @@
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { buildOpenAiSamplingParams } from '@api/services/integrations/llm/model-sampling.util';
 import type {
   OpenRouterChatCompletionParams,
@@ -11,8 +12,8 @@ import { normalizeMediaResponse } from '@api/services/integrations/openrouter/se
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable } from '@nestjs/common';
-import OpenAI, { toFile } from 'openai';
+import { Injectable, Optional } from '@nestjs/common';
+import type OpenAI from 'openai';
 import type {
   ChatCompletionContentPart,
   ChatCompletionMessageParam,
@@ -32,6 +33,7 @@ export class OpenAiLlmService {
   constructor(
     private readonly configService: ConfigService,
     private readonly loggerService: LoggerService,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
 
   private resolveApiKey(apiKeyOverride?: string): string {
@@ -44,8 +46,10 @@ export class OpenAiLlmService {
     return String(apiKey);
   }
 
-  private createClient(apiKey: string): OpenAI {
-    return new OpenAI({ apiKey });
+  /** The SDK loads on the first call, so an unused provider costs no memory. */
+  private async createClient(apiKey: string): Promise<OpenAI> {
+    const { default: OpenAIClient } = await import('openai');
+    return new OpenAIClient({ apiKey });
   }
 
   private toTextContent(
@@ -147,7 +151,7 @@ export class OpenAiLlmService {
     params: OpenRouterChatCompletionParams,
     apiKeyOverride?: string,
   ): Promise<OpenRouterChatCompletionResponse> {
-    const client = this.createClient(this.resolveApiKey(apiKeyOverride));
+    const client = await this.createClient(this.resolveApiKey(apiKeyOverride));
 
     try {
       // Strip the `openai/` provider prefix from the model name
@@ -188,8 +192,10 @@ export class OpenAiLlmService {
 
       const response = await client.chat.completions.create(
         requestParams as unknown as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming,
+        { signal: params.signal },
       );
 
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('openai');
       const choice = response.choices[0];
 
       const toolCalls: OpenRouterToolCallResponse[] | undefined =
@@ -241,6 +247,8 @@ export class OpenAiLlmService {
         },
       };
     } catch (error: unknown) {
+      if (!apiKeyOverride) this.creditAlerts?.llmFailure('openai', error);
+      params.signal?.throwIfAborted();
       this.loggerService.error(
         `${this.constructorName}.chatCompletion failed`,
         this.getSafeErrorDetails(error),
@@ -268,10 +276,11 @@ export class OpenAiLlmService {
       params.media.video_url.slice(MP4_DATA_URL_PREFIX.length),
       'base64',
     );
-    const client = this.createClient(this.resolveApiKey(apiKeyOverride));
+    const client = await this.createClient(this.resolveApiKey(apiKeyOverride));
     let fileId: string | undefined;
 
     try {
+      const { toFile } = await import('openai');
       const file = await client.files.create({
         expires_after: {
           anchor: 'created_at',
@@ -310,8 +319,10 @@ export class OpenAiLlmService {
         request as unknown as OpenAI.Responses.ResponseCreateParamsNonStreaming,
       );
 
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('openai');
       return normalizeMediaResponse(response);
     } catch (error: unknown) {
+      if (!apiKeyOverride) this.creditAlerts?.llmFailure('openai', error);
       this.loggerService.error(
         `${this.constructorName}.videoCompletion failed`,
         this.getSafeErrorDetails(error),
@@ -342,7 +353,7 @@ export class OpenAiLlmService {
     params: OpenRouterChatCompletionParams,
     apiKeyOverride?: string,
   ): Promise<ReadableStream<string>> {
-    const client = this.createClient(this.resolveApiKey(apiKeyOverride));
+    const client = await this.createClient(this.resolveApiKey(apiKeyOverride));
 
     try {
       const model = params.model.replace(OPENAI_MODEL_PREFIX_PATTERN, '');
@@ -365,8 +376,9 @@ export class OpenAiLlmService {
         requestParams as unknown as OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming,
       );
 
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('openai');
       return new ReadableStream<string>({
-        async start(controller) {
+        start: async (controller) => {
           try {
             for await (const chunk of stream) {
               const delta = chunk.choices[0]?.delta;
@@ -376,11 +388,13 @@ export class OpenAiLlmService {
             }
             controller.close();
           } catch (error) {
+            if (!apiKeyOverride) this.creditAlerts?.llmFailure('openai', error);
             controller.error(error);
           }
         },
       });
     } catch (error: unknown) {
+      if (!apiKeyOverride) this.creditAlerts?.llmFailure('openai', error);
       this.loggerService.error(
         `${this.constructorName}.streamChatCompletion failed`,
         this.getSafeErrorDetails(error),
@@ -399,7 +413,7 @@ export class OpenAiLlmService {
     apiKeyOverride?: string,
     onToken?: OpenRouterStreamTokenHandler,
   ): Promise<OpenRouterChatCompletionResponse> {
-    const client = this.createClient(this.resolveApiKey(apiKeyOverride));
+    const client = await this.createClient(this.resolveApiKey(apiKeyOverride));
 
     try {
       const model = params.model.replace(OPENAI_MODEL_PREFIX_PATTERN, '');
@@ -421,8 +435,10 @@ export class OpenAiLlmService {
 
       const stream = await client.chat.completions.create(
         requestParams as unknown as OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming,
+        { signal: params.signal },
       );
 
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('openai');
       let content = '';
       let reasoningContent: string | null = null;
       let finishReason = 'stop';
@@ -503,6 +519,8 @@ export class OpenAiLlmService {
         }
       }
 
+      // A stopped SDK stream can end iteration without throwing.
+      params.signal?.throwIfAborted();
       const toolCalls = this.toToolCalls(toolCallsByIndex);
 
       return {
@@ -522,6 +540,8 @@ export class OpenAiLlmService {
         usage,
       };
     } catch (error: unknown) {
+      if (!apiKeyOverride) this.creditAlerts?.llmFailure('openai', error);
+      params.signal?.throwIfAborted();
       this.loggerService.error(
         `${this.constructorName}.streamChatCompletionAggregated failed`,
         this.getSafeErrorDetails(error),

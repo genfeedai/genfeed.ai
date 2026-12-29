@@ -192,7 +192,7 @@ export class GoogleAdsController {
       throw new HttpException(
         {
           detail:
-            'This Google login has no Google Ads account with campaigns. A manager account has none of its own: create a client account in Google Ads, then connect again.',
+            'This Google login has no Google Ads account with campaigns. A manager account has none of its own: create a client account in Google Ads, or connect with a Google login that has access to one.',
           title: 'No Google Ads account to connect',
         },
         HttpStatus.BAD_REQUEST,
@@ -235,6 +235,7 @@ export class GoogleAdsController {
   /** The accounts a pending connection can still choose from. */
   @TenantReadPolicy('owner')
   @Get(':credentialId/accounts')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   async listAccounts(
     @CurrentUser() user: User,

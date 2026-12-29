@@ -62,7 +62,7 @@ describe('OrganizationsSettingsController', () => {
   const mockOrganizationSettings = {
     createdAt: new Date(),
     id: testId('setting'),
-    isWhitelabelEnabled: false,
+    isVoiceControlEnabled: false,
     organizationId: testId('org'),
     updatedAt: new Date(),
   };
@@ -87,6 +87,7 @@ describe('OrganizationsSettingsController', () => {
   };
 
   const mockOrganizationSettingsService = {
+    prisma: { member: { findFirst: vi.fn() } },
     ensureForOrganization: vi.fn(),
     findOne: vi.fn(),
     patch: vi.fn(),
@@ -339,11 +340,95 @@ describe('OrganizationsSettingsController', () => {
       expect(
         organizationSettingsService.ensureForOrganization,
       ).toHaveBeenCalledWith(organizationId, { includePaidHint: true });
-      expect(result).toEqual(mockOrganizationSettings);
+      expect(result).toEqual({
+        ...mockOrganizationSettings,
+        hasByokKeys: false,
+        hasByokOpenrouterApiKey: false,
+        hasWebhookSecret: false,
+      });
+    });
+
+    it('reports secrets as set without returning them', async () => {
+      mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue({
+        ...mockOrganizationSettings,
+        byokKeys: { openrouter: { apiKey: 'encrypted-provider-key' } },
+        byokOpenrouterApiKey: 'encrypted-openrouter-key',
+        webhookSecret: 'signing-secret',
+      });
+
+      const result = await controller.getSettings(
+        memberRequest(organizationId),
+        organizationId,
+      );
+
+      expect(result).toStrictEqual({
+        ...mockOrganizationSettings,
+        hasByokKeys: true,
+        hasByokOpenrouterApiKey: true,
+        hasWebhookSecret: true,
+      });
     });
   });
 
   describe('updateSettings', () => {
+    it.each(['owner', 'admin'])(
+      'accepts a marketplace spending change from a workspace %s',
+      async (role) => {
+        const organizationId = testId('org');
+        mockOrganizationSettingsService.prisma.member.findFirst.mockResolvedValueOnce(
+          {
+            organization: { isDeleted: false, settings: null },
+            user: { handle: 'sam', banned: false, isDeleted: false },
+            role: { key: role, isDeleted: false },
+            brands: [],
+          },
+        );
+        mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
+          mockOrganizationSettings,
+        );
+        const change = { isMarketplaceMemberPurchaseEnabled: true };
+        mockOrganizationSettingsService.patch.mockResolvedValue({
+          ...mockOrganizationSettings,
+          ...change,
+        });
+        await controller.updateSettings(
+          {
+            context: { organizationId },
+            user: { id: 'user-1', userId: 'user-1', organizationId },
+          } as unknown as Request,
+          organizationId,
+          change,
+        );
+        expect(mockOrganizationSettingsService.patch).toHaveBeenCalledWith(
+          mockOrganizationSettings.id,
+          expect.objectContaining(change),
+        );
+      },
+    );
+
+    it('denies marketplace spending changes without a live workspace management role', async () => {
+      const organizationId = testId('org');
+      mockOrganizationSettingsService.prisma.member.findFirst.mockResolvedValueOnce(
+        {
+          organization: { isDeleted: false, settings: null },
+          user: { handle: 'sam', banned: false, isDeleted: false },
+          role: { key: 'creator', isDeleted: false },
+          brands: [{ id: 'brand' }],
+        },
+      );
+      await expect(
+        controller.updateSettings(
+          {
+            context: { isSuperAdmin: true, organizationId },
+            user: { userId: 'user-1', organizationId },
+          } as unknown as Request,
+          organizationId,
+          { isMarketplaceMemberPurchaseEnabled: true },
+        ),
+      ).rejects.toMatchObject({ status: 403 });
+      expect(mockOrganizationSettingsService.patch).not.toHaveBeenCalled();
+    });
+
     it.each(['onboardingJourneyMissions', 'onboardingJourneyCompletedAt'])(
       'rejects externally authored %s before creating or updating settings',
       async (field) => {
@@ -429,7 +514,7 @@ describe('OrganizationsSettingsController', () => {
 
     const organizationId = testId('org');
     const updateDto = {
-      isWhitelabelEnabled: true,
+      isVoiceControlEnabled: true,
     };
 
     it('starts the free trial (grants trial credits) when onboarding is skipped', async () => {
@@ -470,7 +555,7 @@ describe('OrganizationsSettingsController', () => {
           user: { id: 'user-1', organizationId, userId: 'user-1' },
         } as unknown as Request,
         organizationId,
-        { isFirstLogin: true, isWhitelabelEnabled: true },
+        { isFirstLogin: true, isVoiceControlEnabled: true },
       );
 
       expect(mockEventEmitter.emitAsync).not.toHaveBeenCalled();
@@ -499,10 +584,35 @@ describe('OrganizationsSettingsController', () => {
         updateDto,
       );
       expect(result).toEqual({
+        hasByokKeys: false,
+        hasByokOpenrouterApiKey: false,
+        hasWebhookSecret: false,
         ...mockOrganizationSettings,
         ...updateDto,
         enabledModelIds: ['model_1'],
       });
+    });
+
+    it('never echoes a saved webhook secret back', async () => {
+      mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
+        mockOrganizationSettings,
+      );
+      mockOrganizationSettingsService.patch.mockResolvedValue({
+        ...mockOrganizationSettings,
+        webhookSecret: 'replacement-secret',
+      });
+
+      const result = await controller.updateSettings(
+        {
+          context: { organizationId },
+          user: { id: 'user-1', organizationId, userId: 'user-1' },
+        } as unknown as Request,
+        organizationId,
+        { webhookSecret: 'replacement-secret' } as never,
+      );
+
+      expect(result).not.toHaveProperty('webhookSecret');
+      expect(result).toHaveProperty('hasWebhookSecret', true);
     });
 
     describe('billing-controlled fields', () => {
@@ -519,7 +629,7 @@ describe('OrganizationsSettingsController', () => {
             controller.updateSettings(
               memberRequest(organizationA),
               organizationA,
-              { isWhitelabelEnabled: true, ...billingPatch },
+              { isVoiceControlEnabled: true, ...billingPatch },
             ),
           ).rejects.toMatchObject({ status: 400 });
           expect(
@@ -948,7 +1058,7 @@ describe('OrganizationsSettingsController', () => {
 
       await expect(
         controller.updateSettings(memberRequest(organizationA), organizationA, {
-          isWhitelabelEnabled: true,
+          isVoiceControlEnabled: true,
         }),
       ).rejects.toBeInstanceOf(ForbiddenException);
 
@@ -968,7 +1078,7 @@ describe('OrganizationsSettingsController', () => {
         memberRequest(organizationA),
         organizationA,
         {
-          isWhitelabelEnabled: true,
+          isVoiceControlEnabled: true,
         },
       );
 
@@ -1019,7 +1129,7 @@ describe('OrganizationsSettingsController', () => {
       await controller.updateSettings(
         memberRequest(organizationA),
         organizationA,
-        { isWhitelabelEnabled: true },
+        { isVoiceControlEnabled: true },
       );
 
       await expectOnlyOrganizationASnapshotDropped();

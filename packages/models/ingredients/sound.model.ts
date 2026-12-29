@@ -6,8 +6,8 @@ export class Sound extends Ingredient implements ISound {
   public readonly category =
     IngredientCategory.AUDIO as IngredientCategory.AUDIO;
 
-  public label?: string;
-  public description?: string;
+  declare public label?: string;
+  declare public description?: string;
   declare public isPlatformDefault?: boolean;
   declare public sortOrder?: number;
 }

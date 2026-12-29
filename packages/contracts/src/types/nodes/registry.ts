@@ -1,4 +1,9 @@
-import { MODEL_KEYS } from '../../constants/model-keys.constant';
+import { DEFAULT_AGENT_CHAT_MODEL_KEY } from '../../constants/agent-chat-models.constant';
+import {
+  MODEL_KEYS,
+  workflowModelShortKey,
+} from '../../constants/model-keys.constant';
+import type { VideoGenNodeData } from './ai-nodes';
 import type { NodeCategory, NodeType } from './base';
 import type { HandleDefinition, VisualHandleDefinition } from './handles';
 import type { WorkflowNodeData } from './union';
@@ -27,6 +32,14 @@ export interface VisualNodeDefinition {
   inputs: VisualHandleDefinition[];
   outputs: VisualHandleDefinition[];
 }
+
+export const VIDEO_NODE_DEFAULTS = {
+  aspectRatio: '16:9',
+  duration: 8,
+  generateAudio: true,
+  model: MODEL_KEYS.REPLICATE_MINIMAX_H3,
+  resolution: '2K',
+} as const satisfies Partial<VideoGenNodeData>;
 
 export const NODE_DEFINITIONS: Record<NodeType, NodeDefinition> = {
   animation: {
@@ -131,7 +144,7 @@ export const NODE_DEFINITIONS: Record<NodeType, NodeDefinition> = {
       inputPrompt: null,
       jobId: null,
       label: 'Image Generator',
-      model: 'nano-banana-pro',
+      model: workflowModelShortKey(MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO),
       outputFormat: 'jpg',
       outputImage: null,
       outputImages: [],
@@ -202,7 +215,7 @@ export const NODE_DEFINITIONS: Record<NodeType, NodeDefinition> = {
       inputVideo: null,
       jobId: null,
       label: 'Lip Sync',
-      model: 'sync/lipsync-2',
+      model: MODEL_KEYS.REPLICATE_SYNC_LIPSYNC_2,
       outputVideo: null,
       status: 'idle',
       syncMode: 'loop',
@@ -227,7 +240,7 @@ export const NODE_DEFINITIONS: Record<NodeType, NodeDefinition> = {
       jobId: null,
       label: 'LLM',
       maxTokens: 1024,
-      model: 'meta-llama-3.1-405b-instruct',
+      model: DEFAULT_AGENT_CHAT_MODEL_KEY,
       outputText: null,
       status: 'idle',
       systemPrompt:
@@ -235,7 +248,7 @@ export const NODE_DEFINITIONS: Record<NodeType, NodeDefinition> = {
       temperature: 0.7,
       topP: 0.9,
     },
-    description: 'Generate text with meta-llama',
+    description: 'Generate text with a language model',
     icon: 'Brain',
     inputs: [{ id: 'prompt', label: 'Prompt', required: true, type: 'text' }],
     label: 'LLM',
@@ -562,22 +575,18 @@ export const NODE_DEFINITIONS: Record<NodeType, NodeDefinition> = {
   videoGen: {
     category: 'ai',
     defaultData: {
-      aspectRatio: '16:9',
-      duration: 8,
-      generateAudio: true,
+      ...VIDEO_NODE_DEFAULTS,
       inputImage: null,
       inputPrompt: null,
       jobId: null,
       label: 'Video Generator',
       lastFrame: null,
-      model: 'veo-3.1-fast',
       negativePrompt: '',
       outputVideo: null,
       referenceImages: [],
-      resolution: '1080p',
       status: 'idle',
     },
-    description: 'Generate videos with veo-3.1 models',
+    description: 'Generate video from a prompt or a starting frame',
     icon: 'Video',
     inputs: [
       { id: 'prompt', label: 'Prompt', required: true, type: 'text' },

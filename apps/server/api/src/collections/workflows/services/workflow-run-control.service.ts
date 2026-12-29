@@ -1,6 +1,8 @@
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { type WorkflowExecutionDocument } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
+import { withoutHiddenYoutubeRunData } from '@api/collections/workflow-executions/utils/hidden-youtube-run.util';
 import { type WorkflowDocument } from '@api/collections/workflows/schemas/workflow.schema';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
@@ -18,8 +20,7 @@ import type {
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
-import { ByokService } from '@api/services/byok/byok.service';
-import { ByokProvider, WorkflowExecutionStatus } from '@genfeedai/contracts';
+import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import type {
   CreditEstimate,
   ExecutableNode,
@@ -29,6 +30,7 @@ import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import {
   isAvatarClaimAbort,
   isWorkflowExecutionResumable,
+  isWorkflowFundingClosed,
 } from './workflow-claim-reconciliation.util';
 
 /**
@@ -47,8 +49,6 @@ export class WorkflowRunControlService {
     private readonly creditsUtilsService?: CreditsUtilsService,
     @Optional()
     private readonly workflowAdmissionPlan?: WorkflowGenerationAdmissionPlanService,
-    @Optional()
-    private readonly byokService?: ByokService,
   ) {}
 
   /**
@@ -149,19 +149,29 @@ export class WorkflowRunControlService {
     }
 
     if (!isWorkflowExecutionResumable(failedRun)) {
-      throw new BadRequestException('No failed node ID recorded');
+      throw new BadRequestException(
+        isWorkflowFundingClosed(failedRun)
+          ? 'This run cannot be resumed because its credits were settled when it failed. Start a new run instead.'
+          : 'No failed node ID recorded',
+      );
     }
 
-    const result = await this.workflowExecutorService.continueExistingExecution(
-      runId,
-      {
+    const result = await this.workflowExecutorService
+      .continueExistingExecution(runId, {
         data: failedRun.inputValues ?? {},
         organizationId,
         platform: 'manual',
         type: 'resume',
         userId,
-      },
-    );
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof AgentCreditLimitError)) throw error;
+        throw new BusinessLogicException(
+          error.message,
+          { isHeldByActiveRuns: error.isHeldByActiveRuns, limit: error.limit },
+          'AGENT_CREDIT_LIMIT_REACHED',
+        );
+      });
 
     return {
       message: isAvatarClaimAbort(failedRun)
@@ -220,24 +230,10 @@ export class WorkflowRunControlService {
       ({ id }) => nodeIds.length === 0 || nodeIds.includes(id),
     );
     const creditCosts = resolveWorkflowCreditCosts(workflow.metadata);
-    const pricedSteps = nodes.map((node) => ({
+    const steps = nodes.map((node) => ({
       nodeId: node.id,
       ...resolveWorkflowStepPricing(node, creditCosts),
     }));
-    // Speech on the organization's own ElevenLabs key is not charged.
-    const isSpeechOnOwnKey =
-      pricedSteps.some(({ nodeType }) => nodeType === 'textToSpeech') &&
-      Boolean(
-        await this.byokService?.resolveApiKey(
-          organizationId,
-          ByokProvider.ELEVENLABS,
-        ),
-      );
-    const steps = pricedSteps.map((step) =>
-      isSpeechOnOwnKey && step.nodeType === 'textToSpeech'
-        ? { ...step, pricing: 0 }
-        : step,
-    );
 
     // One step without a known price already makes the total unknown.
     const quotedCredits =
@@ -257,7 +253,7 @@ export class WorkflowRunControlService {
       if (pricing !== 'quoted') {
         return pricing;
       }
-      const credits = quotedCredits?.get(nodeId);
+      const credits = quotedCredits?.steps.get(nodeId);
       // A media step that the quote leaves out does not run, so it is free.
       return credits === undefined && quotedCredits ? 0 : (credits ?? null);
     };
@@ -275,6 +271,9 @@ export class WorkflowRunControlService {
     return {
       availableCredits,
       breakdown,
+      ...(quotedCredits?.hasUsage && totalCredits !== null
+        ? { estimatedCredits: totalCredits }
+        : {}),
       hasInsufficientCredits:
         totalCredits !== null && totalCredits > availableCredits,
       totalCredits,
@@ -286,7 +285,10 @@ export class WorkflowRunControlService {
     workflow: WorkflowDocument,
     input: WorkflowCreditEstimateInput,
     inputValues: Record<string, unknown>,
-  ): Promise<Map<string, WorkflowStepCredits> | null> {
+  ): Promise<{
+    steps: Map<string, WorkflowStepCredits>;
+    hasUsage: boolean;
+  } | null> {
     const { actorScopes, actorUserId, apiKeyId, nodeIds = [] } = input;
     if (
       !this.workflowAdmissionPlan ||
@@ -315,7 +317,12 @@ export class WorkflowRunControlService {
         workflowId: input.workflowId,
         workflowVersionId: workflow.versionId,
       });
-      return new Map(breakdown.map(({ credits, nodeId }) => [nodeId, credits]));
+      return {
+        steps: new Map(
+          breakdown.map(({ credits, nodeId }) => [nodeId, credits]),
+        ),
+        hasUsage: breakdown.some((step) => step.estimatedCredits !== undefined),
+      };
     } catch (error: unknown) {
       // The workflow is not ready to run yet, for example without a prompt.
       if (
@@ -337,15 +344,16 @@ export class WorkflowRunControlService {
     runId: string,
     organizationId: string,
   ): Promise<Record<string, unknown>> {
-    const execution = await this.workflowExecutionsService.findOne({
+    const stored = await this.workflowExecutionsService.findOne({
       id: runId,
       organizationId: organizationId,
       workflowId: workflowId,
     });
 
-    if (!execution) {
+    if (!stored) {
       throw new NotFoundException('Execution run', runId);
     }
+    const execution = withoutHiddenYoutubeRunData(stored);
 
     return {
       completedAt: execution.completedAt,

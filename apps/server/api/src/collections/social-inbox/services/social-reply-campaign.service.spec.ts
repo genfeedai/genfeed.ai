@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import {
   buildRecipientIdempotencyKey,
   SocialReplyCampaignService,
@@ -29,9 +34,13 @@ type StoreRecipient = Record<string, unknown> & {
 };
 
 type StoreConversation = {
+  brand?: { organizationId: string; isDeleted: boolean };
+  latestMessageAt?: Date;
+  createdAt?: Date;
   brandId: string | null;
   id: string;
   isDeleted: boolean;
+  isInboxVisible: boolean;
   organizationId: string;
   platform: string;
 };
@@ -53,6 +62,16 @@ function matchesWhere<T extends Record<string, unknown>>(
 
     if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
       const operator = value as Record<string, unknown>;
+      if ('is' in operator) {
+        const related = item[key];
+        return (
+          Boolean(related) &&
+          matchesWhere(
+            related as Record<string, unknown>,
+            operator.is as Record<string, unknown>,
+          )
+        );
+      }
       if ('in' in operator && Array.isArray(operator.in)) {
         return operator.in.includes(item[key]);
       }
@@ -98,6 +117,7 @@ function createContext(): {
       brandId: 'brand-1',
       id: 'conversation-1',
       isDeleted: false,
+      isInboxVisible: true,
       organizationId: 'org-1',
       platform: 'youtube',
     },
@@ -105,6 +125,7 @@ function createContext(): {
       brandId: 'brand-1',
       id: 'conversation-2',
       isDeleted: false,
+      isInboxVisible: true,
       organizationId: 'org-1',
       platform: 'youtube',
     },
@@ -112,6 +133,7 @@ function createContext(): {
       brandId: 'brand-1',
       id: 'conversation-3',
       isDeleted: false,
+      isInboxVisible: true,
       organizationId: 'org-1',
       platform: 'instagram',
     },
@@ -137,14 +159,14 @@ function createContext(): {
         description: data.description ?? null,
         dispatchCursor: 0,
         failedCount: 0,
-        id: `campaign-${++campaignCounter}`,
+        id: data.id ?? `campaign-${++campaignCounter}`,
         isDeleted: false,
         lastDispatchedAt: null,
         lastError: null,
         maxPerDay: data.maxPerDay,
         maxPerHour: data.maxPerHour,
         messageType: data.messageType,
-        metadata: {},
+        metadata: data.metadata ?? {},
         minDelaySeconds: data.minDelaySeconds,
         name: data.name,
         nextRunAt: null,
@@ -161,6 +183,8 @@ function createContext(): {
         workflowExecutionId: null,
         workflowId: null,
       };
+      if (campaigns.some((row) => row.id === campaign.id))
+        throw Object.assign(new Error('duplicate'), { code: 'P2002' });
       campaigns.push(campaign);
       return Promise.resolve(campaign);
     }),
@@ -259,15 +283,26 @@ function createContext(): {
           callback(prisma),
       ),
     socialConversation: {
-      findMany: vi
-        .fn()
-        .mockImplementation(({ where }) =>
-          Promise.resolve(
-            conversations
-              .filter((item) => matchesWhere(item, where))
-              .map((item) => ({ id: item.id })),
-          ),
-        ),
+      findMany: vi.fn(async ({ where, skip = 0, take, orderBy }) => {
+        const rows = conversations.filter((item) => matchesWhere(item, where));
+        if (orderBy)
+          rows.sort((a, b) => {
+            for (const field of orderBy) {
+              const key = Object.keys(field)[0] as keyof StoreConversation;
+              const left = a[key],
+                right = b[key];
+              if (left === right) continue;
+              if (left == null || right == null) return left == null ? 1 : -1;
+              const diff =
+                left instanceof Date && right instanceof Date
+                  ? left.getTime() - right.getTime()
+                  : String(left).localeCompare(String(right));
+              if (diff) return field[key] === 'asc' ? diff : -diff;
+            }
+            return 0;
+          });
+        return rows.slice(skip, take ? skip + take : undefined);
+      }),
     },
     socialReplyCampaign,
     socialReplyCampaignRecipient,
@@ -303,6 +338,197 @@ async function seedCampaign(
 }
 
 describe('SocialReplyCampaignService', () => {
+  describe('confirmed audience', () => {
+    const choice = { platform: 'instagram', messageType: 'reply' } as const;
+    const draft = {
+      ...choice,
+      name: 'Launch',
+      bodyTemplate: 'Hello',
+      requestId: 'b85490c6-e62f-4e75-8699-b4085d349762',
+    };
+    function conversation(index: number) {
+      return {
+        ...SCOPE,
+        id: String(index).padStart(5, '0'),
+        isDeleted: false,
+        brand: { organizationId: SCOPE.organizationId, isDeleted: false },
+        isInboxVisible: true,
+        status: 'open',
+        platform: 'instagram',
+        conversationType: 'comment',
+        externalParentId: 'comment',
+        availability: {},
+      };
+    }
+    it('freezes the newest 500 of 620, leaving existing recipients untouched on concurrent creation and retry', async () => {
+      const context = createContext();
+      await seedCampaign(context);
+      const old = structuredClone(context.recipients);
+      context.conversations.push(
+        ...Array.from({ length: 620 }, (_, i) => conversation(i)),
+      );
+      const preview = await context.service.previewAudience(SCOPE, choice);
+      expect(preview).toMatchObject({ count: 500, total: 620 });
+      const create = () =>
+        context.service.createFromAudience(SCOPE, {
+          ...draft,
+          audienceToken: preview.audienceToken,
+        });
+      const [first, second] = await Promise.all([create(), create()]);
+      expect(first.id).toBe(second.id);
+      context.conversations.push(conversation(621));
+      expect((await create()).id).toBe(first.id);
+      expect(context.campaigns).toHaveLength(2);
+      expect(context.recipients.slice(0, 2)).toEqual(old);
+      expect(
+        context.recipients.slice(2).map((row) => row.conversationId),
+      ).toEqual(
+        Array.from({ length: 500 }, (_, i) => conversation(619 - i).id),
+      );
+      expect(first.status).toBe('draft');
+    });
+    it('orders by recent activity before id and detects changes beyond the first batch', async () => {
+      const context = createContext();
+      const rows = Array.from({ length: 1001 }, (_, i) => ({
+        ...conversation(i),
+        latestMessageAt: new Date(1001 - i),
+      }));
+      context.conversations.push(...rows);
+      const preview = await context.service.previewAudience(SCOPE, choice);
+      expect(preview.total).toBe(1001);
+      context.conversations.pop();
+      await expect(
+        context.service.createFromAudience(SCOPE, {
+          ...draft,
+          audienceToken: preview.audienceToken,
+        }),
+      ).rejects.toThrow('Audience changed');
+      const current = await context.service.previewAudience(SCOPE, choice);
+      await context.service.createFromAudience(SCOPE, {
+        ...draft,
+        audienceToken: current.audienceToken,
+      });
+      expect(context.recipients.map((r) => r.conversationId)).toEqual(
+        rows.slice(0, 500).map((row) => row.id),
+      );
+    });
+
+    it('refuses another organization’s brand for preview and creation, even for an inconsistent conversation reference', async () => {
+      const context = createContext();
+      const foreign = {
+        ...conversation(1),
+        brandId: 'foreign',
+        brand: { organizationId: 'other', isDeleted: false },
+      };
+      context.conversations.push(foreign, {
+        ...foreign,
+        id: 'other',
+        organizationId: 'other',
+      });
+      const selected = { ...SCOPE, brandId: foreign.brandId };
+      const preview = await context.service.previewAudience(selected, {
+        ...choice,
+        brandId: foreign.brandId,
+      });
+      expect(preview.count).toBe(0);
+      await expect(
+        context.service.createFromAudience(selected, {
+          ...draft,
+          brandId: foreign.brandId,
+          audienceToken: preview.audienceToken,
+        }),
+      ).rejects.toThrow('No eligible conversations');
+      expect(context.campaigns).toEqual([]);
+      expect(context.recipients).toEqual([]);
+    });
+
+    it('enrolls all 135 visible matches and excludes other brands, tenants, deleted, hidden, archived and unavailable threads', async () => {
+      const context = createContext();
+      const scope = {
+        organizationId: SCOPE.organizationId,
+        userId: SCOPE.userId,
+        allowedBrandIds: ['brand-1', 'brand-2'],
+      };
+      const eligible = Array.from({ length: 135 }, (_, i) => ({
+        ...conversation(i),
+        brandId: i % 2 ? 'brand-1' : 'brand-2',
+      }));
+      context.conversations.push(
+        ...eligible,
+        ...[
+          { brandId: 'other' },
+          { organizationId: 'other' },
+          { isDeleted: true },
+          { isInboxVisible: false },
+          { status: 'archived' },
+          { availability: { canPostReply: false } },
+          { platform: 'facebook' },
+        ].map((fields, i) => ({ ...conversation(200 + i), ...fields })),
+      );
+      const preview = await context.service.previewAudience(scope, choice);
+      expect(preview).toMatchObject({ count: 135, total: 135 });
+      await context.service.createFromAudience(scope, {
+        ...draft,
+        audienceToken: preview.audienceToken,
+      });
+      expect(context.recipients.map((r) => r.conversationId)).toEqual(
+        eligible.reverse().map((c) => c.id),
+      );
+    });
+    it('rejects an empty audience and refuses both count changes and equal-size substitutions', async () => {
+      const context = createContext();
+      for (const rows of [[], [conversation(1)], [conversation(2)]]) {
+        const preview = await context.service.previewAudience(SCOPE, choice);
+        context.conversations.splice(0, context.conversations.length, ...rows);
+        await expect(
+          context.service.createFromAudience(SCOPE, {
+            ...draft,
+            audienceToken: preview.audienceToken,
+          }),
+        ).rejects.toThrow();
+      }
+      expect(context.campaigns).toEqual([]);
+      expect(context.recipients).toEqual([]);
+    });
+    it('checks Messenger windows again and excludes read-only and approval-only platforms', async () => {
+      const context = createContext();
+      const dm = {
+        ...conversation(1),
+        platform: 'facebook',
+        conversationType: 'dm',
+        credentialId: 'page',
+        participantExternalId: 'person',
+        lastInboundAt: new Date(),
+      };
+      context.conversations.push(
+        dm,
+        ...['tiktok', 'youtube'].map((platform) => ({
+          ...conversation(2),
+          platform,
+        })),
+      );
+      const filter = { platform: 'facebook', messageType: 'dm' } as const;
+      const preview = await context.service.previewAudience(SCOPE, filter);
+      expect(preview.count).toBe(1);
+      dm.lastInboundAt = new Date(0);
+      await expect(
+        context.service.createFromAudience(SCOPE, {
+          ...draft,
+          ...filter,
+          audienceToken: preview.audienceToken,
+        }),
+      ).rejects.toThrow();
+      for (const platform of ['tiktok', 'youtube'] as const)
+        expect(
+          (
+            await context.service.previewAudience(SCOPE, {
+              ...choice,
+              platform,
+            })
+          ).count,
+        ).toBe(0);
+    });
+  });
   describe('create', () => {
     it('materializes recipients in enrollment order with deterministic keys', async () => {
       const context = createContext();
@@ -350,12 +576,30 @@ describe('SocialReplyCampaignService', () => {
       expect(context.recipients).toHaveLength(0);
     });
 
+    it('rejects a thread that is kept out of the inbox', async () => {
+      const context = createContext();
+      context.conversations.push({
+        brandId: 'brand-1',
+        id: 'conversation-hidden',
+        isDeleted: false,
+        isInboxVisible: false,
+        organizationId: 'org-1',
+        platform: 'youtube',
+      });
+
+      await expect(
+        seedCampaign(context, ['conversation-1', 'conversation-hidden']),
+      ).rejects.toThrow(BadRequestException);
+      expect(context.recipients).toHaveLength(0);
+    });
+
     it('rejects a conversation belonging to another tenant', async () => {
       const context = createContext();
       context.conversations.push({
         brandId: 'brand-9',
         id: 'conversation-foreign',
         isDeleted: false,
+        isInboxVisible: true,
         organizationId: 'org-2',
         platform: 'youtube',
       });
@@ -673,6 +917,48 @@ describe('SocialReplyCampaignService', () => {
 
       expect(page.total).toBe(1);
       expect(otherTenant.total).toBe(0);
+    });
+  });
+
+  describe('YouTube campaigns', () => {
+    const seedBoth = async () => {
+      const context = createContext();
+      const youtube = await seedCampaign(context, ['conversation-1']);
+      const instagram = await context.service.create(SCOPE, {
+        bodyTemplate: 'Hi {{name}}',
+        conversationIds: ['conversation-3'],
+        name: 'Instagram follow-up',
+        platform: 'instagram',
+      });
+      return { context, instagram, youtube };
+    };
+
+    it.each(OUTSIDE_CALLERS)('are closed to %s', async (_name, caller) => {
+      const { context, instagram, youtube } = await seedBoth();
+      const appOnly = { response: { code: 'youtube_app_only' } };
+      await runWithActionOrigin(caller, async () => {
+        await expect(
+          seedCampaign(context, ['conversation-1']),
+        ).rejects.toMatchObject(appOnly);
+        await expect(
+          context.service.get(SCOPE, youtube.id),
+        ).rejects.toMatchObject(appOnly);
+        await expect(
+          context.service.list(SCOPE, { platform: 'youtube' }),
+        ).rejects.toMatchObject(appOnly);
+        const listed = await context.service.list(SCOPE, {});
+        expect(listed.docs.map((item) => item.id)).toEqual([instagram.id]);
+      });
+    });
+
+    it.each(IN_APP_CALLERS)('stay open to %s', async (_name, caller) => {
+      const { context, youtube } = await seedBoth();
+      await runWithActionOrigin(caller, async () => {
+        await expect(
+          context.service.get(SCOPE, youtube.id),
+        ).resolves.toMatchObject({ id: youtube.id });
+        expect((await context.service.list(SCOPE, {})).docs).toHaveLength(2);
+      });
     });
   });
 });

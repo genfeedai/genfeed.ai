@@ -3,7 +3,8 @@
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
 import { CardGap, CardVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import Card from '@ui/card/Card';
 import { Progress } from '@ui/primitives/progress';
 import { DollarSign } from 'lucide-react';
@@ -16,8 +17,8 @@ interface CreditsBalanceCardProps {
 export function CreditsBalanceCard({
   action,
 }: CreditsBalanceCardProps): ReactElement {
-  const { orgHref } = useOrgUrl();
-  const billingHref = orgHref(APP_ROUTES.SETTINGS.CREDITS);
+  const settingsHref = useSettingsHref();
+  const billingHref = settingsHref(APP_ROUTES.SETTINGS.CREDITS);
   const usagePercent = action.usagePercent ?? 0;
   const usageLabel = action.usageLabel ?? `${usagePercent}% used`;
 
@@ -50,27 +51,29 @@ export function CreditsBalanceCard({
         </div>
       )}
 
-      {action.ctas && action.ctas.length > 0 ? (
-        <div className="flex gap-2">
-          {action.ctas.map((cta) => (
-            <a
-              key={cta.label}
-              href={cta.href}
-              className="flex flex-1 items-center justify-center gap-1.5 bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-            >
-              {cta.label}
-            </a>
-          ))}
-        </div>
-      ) : (
-        <a
-          href={billingHref}
-          className="flex w-full items-center justify-center gap-1.5 bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-        >
-          <DollarSign className="size-4" />
-          Top up
-        </a>
-      )}
+      <BuyerOnly>
+        {action.ctas && action.ctas.length > 0 ? (
+          <div className="flex gap-2">
+            {action.ctas.map((cta) => (
+              <a
+                key={cta.label}
+                href={cta.href}
+                className="flex flex-1 items-center justify-center gap-1.5 bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                {cta.label}
+              </a>
+            ))}
+          </div>
+        ) : (
+          <a
+            href={billingHref}
+            className="flex w-full items-center justify-center gap-1.5 bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            <DollarSign className="size-4" />
+            Top up
+          </a>
+        )}
+      </BuyerOnly>
     </Card>
   );
 }

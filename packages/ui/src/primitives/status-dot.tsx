@@ -18,7 +18,7 @@ export const statusDotVariants = cva('inline-block shrink-0', {
   variants: {
     isPulsing: {
       false: '',
-      true: 'animate-pulse motion-reduce:animate-none',
+      true: '',
     },
     shape: {
       /** Thin text caret that blinks while content streams in. */

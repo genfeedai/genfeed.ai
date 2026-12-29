@@ -253,11 +253,14 @@ describe('Stripe billing HTTP composition', () => {
         { provide: UsersService, useValue: { findOne: async () => null } },
         { provide: LifecycleEmailService, useValue: {} },
         { provide: AccessBootstrapCacheService, useValue: {} },
+        {
+          provide: StripePaymentWebhookHandler,
+          useValue: { applyEarlierReversals: async () => undefined },
+        },
         ...[
           EventFulfilmentService,
           StripeCheckoutWebhookHandler,
           StripeCustomerWebhookHandler,
-          StripePaymentWebhookHandler,
         ].map((provide) => ({ provide, useValue: {} })),
       ],
     })

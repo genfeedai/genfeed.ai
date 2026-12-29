@@ -11,7 +11,12 @@ import { VoyagerPollQueueService } from '@api/queues/voyager-poll/voyager-poll-q
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
+import {
+  ActivityKey,
+  IngredientCategory,
+  IngredientOrigin,
+  IngredientStatus,
+} from '@genfeedai/contracts';
 import { REPLICATE_POLL_MAX_ATTEMPTS } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
 import { PrismaService } from '@libs/prisma/prisma.service';
@@ -191,14 +196,9 @@ describe('CronIngredientsService', () => {
         const result = { modifiedCount: ids.length, modifiedIds: ids };
         ingredientsService.patchAll.mockResolvedValue(result);
         Object.assign(activitiesService, {
-          findByActionValue: async (
-            _key: string,
-            id: string,
-            userId: string,
-            organizationId: string,
-          ) =>
-            userId === 'user-test' && organizationId === 'org-test'
-              ? { id, value: '{}' }
+          findFailableGeneration: async (id: string, organizationId: string) =>
+            organizationId === 'org-test'
+              ? { id, key: ActivityKey.VIDEO_PROCESSING, value: '{}' }
               : null,
         });
         await service.checkStuckProcessingIngredients();
@@ -218,6 +218,56 @@ describe('CronIngredientsService', () => {
         expect(cacheService.releaseLock).toHaveBeenCalled();
       },
     );
+
+    it('closes the activity of a voice that hung', async () => {
+      const activity = {
+        id: 'activity-voice',
+        key: ActivityKey.VOICE_PROCESSING,
+        value: JSON.stringify({
+          ingredientId: 'voice-1',
+          resultId: 'voice-1',
+          resultType: 'VOICE',
+        }),
+      };
+      ingredientsService.findAll
+        .mockResolvedValue({
+          docs: [],
+        } as unknown as AggregatePaginateResult<IngredientEntity>)
+        .mockResolvedValueOnce({
+          docs: [
+            {
+              category: IngredientCategory.VOICE,
+              createdAt: new Date(Date.now() - 45 * 60 * 1000),
+              id: 'voice-1',
+              organizationId: 'org-test',
+              status: IngredientStatus.PROCESSING,
+              userId: 'user-test',
+            },
+          ],
+        } as unknown as AggregatePaginateResult<IngredientEntity>);
+      ingredientsService.patchAll.mockResolvedValue({
+        modifiedCount: 1,
+        modifiedIds: ['voice-1'],
+      });
+      Object.assign(activitiesService, {
+        findFailableGeneration: async (id: string) =>
+          activity.value.includes(id) ? { ...activity } : null,
+      });
+      activitiesService.update.mockImplementation(
+        async (_row: unknown, change: Partial<typeof activity>) =>
+          Object.assign(activity, change),
+      );
+
+      await service.checkStuckProcessingIngredients();
+
+      expect(activity.key).toBe(ActivityKey.VOICE_FAILED);
+      expect(JSON.parse(activity.value)).toEqual({
+        error: 'Processing timed out',
+        ingredientId: 'voice-1',
+        resultId: 'voice-1',
+        resultType: 'VOICE',
+      });
+    });
 
     it('should find and mark stuck ingredients as FAILED', async () => {
       ingredientsService.findAll.mockResolvedValue(
@@ -291,15 +341,28 @@ describe('CronIngredientsService', () => {
     });
 
     it.each([
-      ['a Replicate upscale', 'replicate', []],
-      ['a fal generation', 'fal', []],
-      ['a HeyGen lip sync', 'heygen', []],
-      ['a job with no saved provider', null, ['workflow-video']],
+      ['spares a Replicate upscale', 'replicate', 45 * 60 * 1000, []],
+      ['spares a fal generation', 'fal', 45 * 60 * 1000, []],
+      ['spares a HeyGen lip sync', 'heygen', 45 * 60 * 1000, []],
+      [
+        'fails a job with no saved provider',
+        null,
+        45 * 60 * 1000,
+        ['workflow-video'],
+      ],
+      [
+        'fails a fal generation nobody asks about after 14 days',
+        'fal',
+        15 * 24 * 60 * 60 * 1000,
+        ['workflow-video'],
+      ],
     ])(
-      'after 30 minutes, fails %s only when nothing names its provider',
-      async (_case, externalProvider, failedIds) => {
+      'past the 30-minute timeout, %s',
+      async (_case, externalProvider, ageMs, failedIds) => {
+        const createdAt = new Date(Date.now() - ageMs);
         interface AcceptedVideoFilter {
           category?: string;
+          createdAt?: { gte: Date };
           metadata?: {
             is: {
               externalId: { not: null };
@@ -312,8 +375,9 @@ describe('CronIngredientsService', () => {
           where: { NOT?: AcceptedVideoFilter[] };
         }) => {
           const isSpared = query.where.NOT?.some(
-            ({ category, metadata }) =>
+            ({ category, createdAt: window, metadata }) =>
               category === IngredientCategory.VIDEO &&
+              (!window || createdAt >= window.gte) &&
               externalProvider !== null &&
               metadata?.is.externalProvider?.in.includes(externalProvider),
           );
@@ -324,7 +388,7 @@ describe('CronIngredientsService', () => {
                 ? [
                     {
                       category: IngredientCategory.VIDEO,
-                      createdAt: new Date(Date.now() - 45 * 60 * 1000),
+                      createdAt,
                       id: 'workflow-video',
                       metadata: { externalId: 'job-1', externalProvider },
                       status: IngredientStatus.PROCESSING,
@@ -488,6 +552,7 @@ describe('CronIngredientsService', () => {
             category: IngredientCategory.VIDEO,
             cron: 'ingredient-processing-timeout',
             model: 'bytedance/seedance-2.5',
+            origin: 'unknown',
             provider: 'replicate',
           },
         },
@@ -504,9 +569,73 @@ describe('CronIngredientsService', () => {
             category: IngredientCategory.IMAGE,
             cron: 'ingredient-processing-timeout',
             model: 'unknown',
+            origin: 'unknown',
             provider: 'unknown',
           },
         }),
+      );
+    });
+
+    it('leaves a direct upload alone for the hour its caller was given', async () => {
+      ingredientsService.findAll.mockResolvedValue({
+        docs: [],
+      } as unknown as AggregatePaginateResult<IngredientEntity>);
+
+      await service.checkStuckProcessingIngredients();
+
+      const [{ where }] = ingredientsService.findAll.mock
+        .calls[0] as unknown as [
+        {
+          where: {
+            NOT: Array<{ createdAt: { gte: Date }; origin?: IngredientOrigin }>;
+          };
+        },
+      ];
+      const kept = where.NOT.filter(
+        (clause) => clause.origin === IngredientOrigin.UPLOADED,
+      ).map((clause) =>
+        Math.round((Date.now() - clause.createdAt.gte.getTime()) / 60_000),
+      );
+      expect(kept).toEqual([60]);
+    });
+
+    it('reports a stalled generation, not an upload nobody finished', async () => {
+      const image = (id: string, origin: IngredientOrigin) => ({
+        category: IngredientCategory.IMAGE,
+        id,
+        metadata: null,
+        organizationId: 'org-test',
+        origin,
+        status: IngredientStatus.PROCESSING,
+      });
+      ingredientsService.findAll.mockResolvedValue({
+        docs: [
+          image('upload-1', IngredientOrigin.UPLOADED),
+          image('generation-1', IngredientOrigin.GENERATED),
+        ],
+      } as unknown as AggregatePaginateResult<IngredientEntity>);
+      ingredientsService.patchAll.mockResolvedValue({
+        modifiedCount: 2,
+        modifiedIds: ['upload-1', 'generation-1'],
+      });
+
+      await service.checkStuckProcessingIngredients();
+
+      const reports = vi
+        .mocked(Sentry.captureMessage)
+        .mock.calls.map(([, context]) => {
+          const { extra, tags } = context as {
+            extra: { ingredientIds: string[] };
+            tags: { origin: string };
+          };
+          return [tags.origin, extra.ingredientIds];
+        });
+      expect(reports).toEqual([[IngredientOrigin.GENERATED, ['generation-1']]]);
+      // The upload is still closed.
+      expect(ingredientsService.patchAll).toHaveBeenCalledWith(
+        expect.objectContaining({ id: { in: ['upload-1', 'generation-1'] } }),
+        expect.anything(),
+        expect.anything(),
       );
     });
 

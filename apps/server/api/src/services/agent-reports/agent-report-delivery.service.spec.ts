@@ -3,6 +3,33 @@ import { AgentReportDeliveryService } from '@api/services/agent-reports/agent-re
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
+type DraftClause = {
+  credential?: { is: { platform: { not: string } } };
+  credentialId?: null;
+  platform?: null | { notIn: string[] };
+};
+
+function matchesDraft(
+  draft: {
+    credential: { platform: string } | null;
+    credentialId: string | null;
+    platform: string | null;
+  },
+  clause: DraftClause,
+): boolean {
+  if (clause.credentialId === null) return draft.credentialId === null;
+  if (clause.platform === null) return draft.platform === null;
+  if (clause.platform) {
+    return (
+      draft.platform !== null && !clause.platform.notIn.includes(draft.platform)
+    );
+  }
+  return (
+    draft.credential !== null &&
+    draft.credential.platform !== clause.credential?.is.platform.not
+  );
+}
+
 function fixture() {
   const binding = {
     enabled: true,
@@ -130,6 +157,64 @@ describe('opted-in agent report delivery', () => {
         }),
       }),
     );
+  });
+  it('leaves YouTube drafts out of the chat report and keeps the others', async () => {
+    const f = fixture();
+    const updatedAt = new Date('2026-09-24');
+    // More YouTube drafts than the report holds, all older than the others.
+    const drafts = [
+      ...Array.from({ length: 5 }, (_, index) => ({
+        credential: { platform: 'YOUTUBE' },
+        credentialId: 'channel',
+        id: `yt-${index}`,
+        label: 'Video',
+        platform: index % 2 ? 'YOUTUBE' : 'youtube',
+        updatedAt,
+      })),
+      {
+        credential: { platform: 'YOUTUBE' },
+        credentialId: 'channel',
+        id: 'yt-channel',
+        label: 'Short',
+        platform: null,
+        updatedAt,
+      },
+      {
+        credential: { platform: 'LINKEDIN' },
+        credentialId: 'page',
+        id: 'li',
+        label: 'LinkedIn',
+        platform: 'linkedin',
+        updatedAt,
+      },
+      {
+        credential: null,
+        credentialId: null,
+        id: 'plain',
+        label: 'Plain',
+        platform: null,
+        updatedAt,
+      },
+    ];
+    // Applies the filters and the limit the way the database would.
+    f.prisma.post.findMany.mockImplementation(async ({ take, where }) =>
+      drafts
+        .filter((draft) =>
+          (where.AND ?? []).every(({ OR }: { OR: DraftClause[] }) =>
+            OR.some((clause) => matchesDraft(draft, clause)),
+          ),
+        )
+        .slice(0, take),
+    );
+
+    await f.service.deliver(f.input);
+
+    const message = f.http.post.mock.calls[0]?.[1];
+    expect(
+      message.reply_markup.inline_keyboard.map(
+        ([approve]: Array<{ text: string }>) => approve?.text,
+      ),
+    ).toEqual(['Approve LinkedIn', 'Approve Plain']);
   });
   it('skips revoked access and fails closed when tokens cannot persist', async () => {
     const f = fixture();

@@ -222,7 +222,16 @@ export function createMarkup(html: string): { __html: string } {
   return { __html: sanitizeHtml(html) };
 }
 
-const HTML_TAG_PATTERN = /<\/?[a-z][^>]*>/i;
+const TAG_OPENING_PATTERN = /<\/?[a-z]/i;
+
+/** A tag name after `<`, with a `>` somewhere after it. */
+function containsHtmlTag(text: string): boolean {
+  const opening = TAG_OPENING_PATTERN.exec(text);
+  return (
+    opening !== null &&
+    text.indexOf('>', opening.index + opening[0].length) !== -1
+  );
+}
 
 function textToParagraphs(text: string): string {
   return text
@@ -244,7 +253,7 @@ export function plainTextToHtml(value?: string | null): string {
   if (!text) {
     return '';
   }
-  if (HTML_TAG_PATTERN.test(text)) {
+  if (containsHtmlTag(text)) {
     return sanitizeHtml(text);
   }
   return textToParagraphs(text);
@@ -262,7 +271,7 @@ export function plainTextToEditorHtml(value?: string | null): string {
   if (!text) {
     return '';
   }
-  if (HTML_TAG_PATTERN.test(text)) {
+  if (containsHtmlTag(text)) {
     return text;
   }
   return textToParagraphs(text);

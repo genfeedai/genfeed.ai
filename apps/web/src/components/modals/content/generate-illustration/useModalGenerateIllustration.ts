@@ -8,7 +8,10 @@ import {
   ModelCategory,
   Platform,
 } from '@genfeedai/contracts';
-import { VIDEO_FORMAT_DIMENSIONS } from '@genfeedai/contracts/constants';
+import {
+  stripHtmlTags,
+  VIDEO_FORMAT_DIMENSIONS,
+} from '@genfeedai/contracts/constants';
 import type { IImage, IModel } from '@genfeedai/contracts/interfaces';
 import { closeModal } from '@genfeedai/helpers/ui/modal/modal.helper';
 import { useAuthedQuery } from '@genfeedai/hooks/auth/use-authed-query/use-authed-query';
@@ -20,11 +23,11 @@ import { EnvironmentService } from '@genfeedai/services/core/environment.service
 import { logger } from '@genfeedai/services/core/logger.service';
 import { ImagesService } from '@genfeedai/services/ingredients/images.service';
 import { resolvePendingIds } from '@genfeedai/utils/network/generation.util';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useModalAutoOpen } from '@/hooks/ui/use-modal-auto-open/use-modal-auto-open';
 import { useGenerationListener } from '@/hooks/utils/use-generation-listener/use-generation-listener';
 
-const HTML_TAGS_PATTERN = /<[^>]+>/g;
 const EMPTY_MODELS: IModel[] = [];
 const IMAGE_MODELS_QUERY = {
   category: ModelCategory.IMAGE,
@@ -81,7 +84,7 @@ function stripTags(html: string): string {
   let previous: string;
   do {
     previous = current;
-    current = current.replace(HTML_TAGS_PATTERN, '');
+    current = stripHtmlTags(current);
   } while (current !== previous);
   return current;
 }
@@ -216,9 +219,7 @@ export function useModalGenerateIllustration({
       logger.error('Generation failed', {
         error: error instanceof Error ? error.message : error.toString(),
       });
-      resetGenerationState(
-        error instanceof Error ? error.message : 'Generation failed',
-      );
+      resetGenerationState(getJsonApiErrorMessage(error, 'Generation failed'));
     },
     onSuccess: async (resolvedId) => {
       logger.info('Generation completed successfully', { resolvedId });
@@ -328,7 +329,7 @@ export function useModalGenerateIllustration({
       listenForGeneration(pendingIds, IngredientCategory.IMAGE);
     } catch (err) {
       resetGenerationState(
-        err instanceof Error ? err.message : 'Failed to generate image',
+        getJsonApiErrorMessage(err, 'Failed to generate image'),
       );
     }
   }, [

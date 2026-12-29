@@ -115,10 +115,6 @@
     "title": "Trash",
     "body": "Deleted assets stay here until they are purged. Restore anything you still need."
   },
-  "settingsModules": {
-    "title": "Modules",
-    "body": "Hiding a module removes its app for everyone in your organization. Work through the API and MCP keeps running, and existing projects stay readable and exportable."
-  },
   "studioPlayground": {
     "title": "Playground",
     "body": "Create images, video, audio, and copy from a prompt. Results land in the Library and can go straight to a post."
@@ -161,7 +157,7 @@
   },
   "discoveryTrends": {
     "title": "Trends",
-    "body": "Topics, viral videos, hashtags, and sounds gaining traction across platforms, with the health of each trend source."
+    "body": "Compare caption openings and posts that beat each creator’s usual views. For topics, videos, hashtags, sounds and source health, choose Filters → Source → Public trends."
   },
   "discoveryNews": {
     "title": "News",

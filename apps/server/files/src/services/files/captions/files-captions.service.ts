@@ -1,4 +1,4 @@
-import { execFile, spawn } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { ConfigService } from '@files/config/config.service';
@@ -8,12 +8,14 @@ import {
   guardFfmpegArgs,
   guardFfprobeArgs,
 } from '@files/services/ffmpeg/helpers/ffmpeg-input-guard.helper';
+import {
+  FFPROBE_TIMEOUT_MS,
+  runMediaProcess,
+} from '@files/services/ffmpeg/helpers/media-process.helper';
 import { FilesService } from '@files/services/files/files.service';
-import { FileRuntimeSettingsService } from '@files/services/runtime-settings/file-runtime-settings.service';
 import { SlideText, Word } from '@files/shared/interfaces/caption.interface';
 import { FFprobeData } from '@files/shared/interfaces/ffmpeg.interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
-import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import ffmpegPath from 'ffmpeg-static';
 
@@ -25,29 +27,23 @@ const WHITESPACE_RUN_PATTERN = /\s+/;
 @Injectable()
 export class FilesCaptionsService extends FilesService {
   constructor(
-    runtimeSettings: FileRuntimeSettingsService,
     public readonly configService: ConfigService,
     public readonly loggerService: LoggerService,
-    public readonly httpService: HttpService,
   ) {
-    super(runtimeSettings, configService, loggerService, httpService);
+    super(configService, loggerService);
   }
 
   private readonly execFileAsync = promisify(execFile);
 
   private async executeFfmpeg(args: string[]): Promise<void> {
-    const guardedArgs = await guardFfmpegArgs(args);
-    return new Promise((resolve, reject) => {
-      const proc = spawn(ffmpegPath || '', guardedArgs);
-      proc.on('close', (code: unknown) => {
-        if (code === 0) {
-          resolve();
-        } else {
-          reject(new Error(`ffmpeg exited with code ${code}`));
-        }
-      });
-      proc.on('error', reject);
+    const { code } = await runMediaProcess({
+      args: await guardFfmpegArgs(args),
+      command: ffmpegPath || '',
+      isProgressWatched: true,
     });
+    if (code !== 0) {
+      throw new Error(`ffmpeg exited with code ${code}`);
+    }
   }
 
   private async probeVideo(filePath: string): Promise<FFprobeData> {
@@ -64,6 +60,7 @@ export class FilesCaptionsService extends FilesService {
         ],
         filePath,
       ),
+      { killSignal: 'SIGKILL', timeout: FFPROBE_TIMEOUT_MS },
     );
     return JSON.parse(stdout) as FFprobeData;
   }

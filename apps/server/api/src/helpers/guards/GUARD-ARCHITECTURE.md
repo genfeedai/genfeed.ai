@@ -19,7 +19,7 @@ CombinedAuthGuard (global APP_GUARD)
 
 1. **Public routes**: `CombinedAuthGuard` checks for `IS_PUBLIC_KEY` metadata via `Reflector`. If `@Public()` is present on the handler or class, the request passes with no auth.
 
-2. **Local mode**: Self-hosted/local deployments can skip cloud auth and receive the default local org/user/brand identity. Routes annotated with `@RequiresCloudAuth()` still require a valid cloud token.
+2. **Local mode**: Self-hosted/local deployments can skip cloud auth and receive the default local org/user/brand identity.
 
 3. **API key (`gf_` prefix)**: Token extracted from `Authorization: Bearer gf_...` header. `ApiKeyAuthGuard` validates the key against the database, checks IP restrictions, rate limits, and required scopes (via `@ApiKeyScopes()` decorator). Attaches synthetic `request.user` with org/scopes context.
 

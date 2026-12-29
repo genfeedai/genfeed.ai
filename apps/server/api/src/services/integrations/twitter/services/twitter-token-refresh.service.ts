@@ -7,12 +7,11 @@ import {
   type ServerCredentialStore,
 } from '@api/server.dependencies';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import { createChannelDisconnectedActivity } from '@api/services/activity-recording/channel-disconnected-activity.util';
 import {
   isTwitterRefreshTokenRejectedError,
   readTwitterHttpStatus,
 } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
-import type { AlertEmailNotificationPayload } from '@api/services/notifications/workflow-notifications/workflow-notification.constants';
-import { ActivityKey, ActivitySource } from '@genfeedai/contracts';
 import { buildGrantedScopesCredentialPatch } from '@genfeedai/helpers';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -250,25 +249,11 @@ export class TwitterTokenRefreshService {
     brandId: string,
     reason: string,
   ): Promise<void> {
-    const handle =
-      credentials.externalHandle ?? credentials.externalName ?? 'X account';
-    const alertPayload: AlertEmailNotificationPayload = {
-      event: 'channel_disconnected',
-      kind: 'alert_email',
-      label: handle,
-      summary: `X refused to renew the connection (${reason}). Posts scheduled on this account will fail until you reconnect it.`,
-      version: 1,
-    };
-
-    // Create activity for social integration disconnection
-    await this.activityRecorder.record({
-      alert: { payload: alertPayload },
-      brandId: brandId,
-      key: ActivityKey.SOCIAL_INTEGRATION_DISCONNECTED,
-      organizationId: organizationId,
-      source: ActivitySource.SOCIAL_INTEGRATION,
-      userId: credentials.userId ?? undefined,
-      value: `Twitter integration disconnected: ${reason}`,
-    });
+    await this.activityRecorder.record(
+      createChannelDisconnectedActivity(
+        { ...credentials, brandId, organizationId },
+        reason,
+      ),
+    );
   }
 }

@@ -1,12 +1,8 @@
 import { ModelsService } from '@api/collections/models/services/models.service';
-import { baseModelKey } from '@api/collections/models/utils/model-key.util';
 import { TrendIdea } from '@api/collections/trends/dto/trend-ideas.dto';
 import { TrendEntity } from '@api/collections/trends/entities/trend.entity';
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
-import {
-  calculateSettledTextCredits,
-  type ReportedTextUsage,
-} from '@api/helpers/utils/text-pricing/text-pricing.util';
+import { calculateDefaultTextCharge } from '@api/helpers/utils/text-pricing/default-text-charge.util';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import {
   createLenientTrendContentIdeasSchema,
@@ -164,7 +160,12 @@ The ideas field contains creative, engaging, platform-appropriate ideas.`;
           onAttempt: onBilling
             ? async (input, output, usage) => {
                 onBilling(
-                  await this.calculateDefaultTextCharge(input, output, usage),
+                  await calculateDefaultTextCharge(
+                    this.modelsService,
+                    input,
+                    output,
+                    usage,
+                  ),
                 );
               }
             : undefined,
@@ -261,23 +262,5 @@ ${list}`;
       });
     }
     return angles;
-  }
-
-  private async calculateDefaultTextCharge(
-    input: Record<string, unknown>,
-    output: string,
-    usage: ReportedTextUsage | undefined,
-  ): Promise<number> {
-    const model = await this.modelsService.findOne({
-      key: baseModelKey(DEFAULT_TEXT_MODEL),
-    });
-
-    if (!model) {
-      throw new Error(
-        `Model pricing is not configured for ${DEFAULT_TEXT_MODEL}`,
-      );
-    }
-
-    return calculateSettledTextCredits(model, input, output, usage);
   }
 }

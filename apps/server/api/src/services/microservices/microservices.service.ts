@@ -3,6 +3,7 @@ import {
   FILES_REQUEST_TIMEOUT_MS,
   sendFilesRequest,
 } from '@api/services/files-microservice/client/files-request-retry.util';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { filesServiceAuthHeaders } from '@libs/auth/files-service-key';
 import { ConfigService } from '@libs/config/config.service';
 import type {
@@ -499,7 +500,7 @@ export class MicroservicesService implements OnModuleInit, HealthContributor {
         this.loggerService.warn(
           `${url} services not ready (attempt ${attempt}/${maxRetries}): ${serviceNames}. Retrying in ${delay}ms...`,
         );
-        await new Promise((resolve) => setTimeout(resolve, delay));
+        await sleep(delay);
       } else {
         // Final attempt failed in production. Boot anyway (#3565): an ECS cold
         // start can leave a peer unregistered in Cloud Map for longer than the

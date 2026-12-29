@@ -55,6 +55,113 @@ describe('AgentGenerationEstimateService parity with charging', () => {
     setRuntimeMarginMultiplier(1);
   });
 
+  it('prepares HeyGen Video 1 first frame and sound before comparing offers', async () => {
+    const modelKey = 'fal/heygen/heygen-video/text-to-video';
+    validateModelForOrg.mockResolvedValue({
+      key: modelKey,
+      category: 'video',
+      provider: 'fal',
+      endpoint: modelKey.slice(4),
+      isActive: true,
+    });
+    const quoteSnapshotByKey = vi.fn().mockResolvedValue({ credits: 74 });
+    const estimator = new AgentGenerationEstimateService(
+      { selectModel } as never,
+      { validateModelForOrg } as never,
+      { warn: vi.fn(), error: vi.fn() } as never,
+      { quoteSnapshotByKey } as never,
+      { buildPrompt } as never,
+      testMediaTaskModel(),
+    );
+    const frame = 'https://example.org/a.png';
+    await estimator.estimate({
+      category: 'video',
+      modelKey,
+      organizationId: 'org-1',
+      prompt: 'He says "Hello".',
+      duration: 10,
+      resolution: '1080p',
+      referenceUrls: [frame],
+    });
+    expect(quoteSnapshotByKey.mock.calls[0]?.[1].providerInput).toEqual({
+      duration: 10,
+      resolution: '1080p',
+      prompt: 'He says "Hello".',
+      image_url: frame,
+      prompt_enhancement: 'disabled',
+    });
+  });
+  it('prepares Gemini Omni Flash first frame before comparing offers', async () => {
+    const modelKey = 'fal/google/gemini-omni-flash';
+    validateModelForOrg.mockResolvedValue({
+      key: modelKey,
+      category: 'video',
+      provider: 'fal',
+      endpoint: 'google/gemini-omni-flash/v1.2/text-to-video',
+      isActive: true,
+    });
+    const quoteSnapshotByKey = vi.fn().mockResolvedValue({ credits: 74 });
+    const estimator = new AgentGenerationEstimateService(
+      { selectModel } as never,
+      { validateModelForOrg } as never,
+      { warn: vi.fn(), error: vi.fn() } as never,
+      { quoteSnapshotByKey } as never,
+      { buildPrompt } as never,
+      testMediaTaskModel(),
+    );
+    const frame = 'https://example.org/a.png';
+    await estimator.estimate({
+      category: 'video',
+      modelKey,
+      organizationId: 'org-1',
+      prompt: 'He says "Hello".',
+      duration: 10,
+      resolution: '1080p',
+      referenceUrls: [frame],
+    });
+    expect(quoteSnapshotByKey.mock.calls[0]?.[1].providerInput).toEqual({
+      duration: 10,
+      resolution: '1080p',
+      prompt: 'He says "Hello".',
+      image_url: frame,
+    });
+  });
+  it('prepares Kling 4.5 frames and draft resolution before comparing offers', async () => {
+    const modelKey = 'fal/kling/v4.5-preview/text-to-video';
+    validateModelForOrg.mockResolvedValue({
+      key: modelKey,
+      category: 'video',
+      provider: 'fal',
+      endpoint: modelKey.slice(4),
+      isActive: true,
+    });
+    const quoteSnapshotByKey = vi.fn().mockResolvedValue({ credits: 74 });
+    const estimator = new AgentGenerationEstimateService(
+      { selectModel } as never,
+      { validateModelForOrg } as never,
+      { warn: vi.fn(), error: vi.fn() } as never,
+      { quoteSnapshotByKey } as never,
+      { buildPrompt } as never,
+      testMediaTaskModel(),
+    );
+    const frame = 'https://example.org/a.png';
+    await estimator.estimate({
+      category: 'video',
+      modelKey,
+      organizationId: 'org-1',
+      prompt: 'Waves',
+      duration: 10,
+      resolution: '480p',
+      referenceUrls: [frame],
+    });
+    expect(quoteSnapshotByKey.mock.calls[0]?.[1].providerInput).toEqual({
+      duration: 10,
+      resolution: '480p',
+      prompt: 'Waves',
+      start_image_url: frame,
+      enable_safety_checker: true,
+    });
+  });
   it.each(GENERATION_CREDIT_PARITY_CASES)(
     'quotes $expectedCredits credits — $name',
     async (parityCase) => {
@@ -178,4 +285,109 @@ describe('AgentGenerationEstimateService parity with charging', () => {
       });
     },
   );
+
+  /** Seedance 2.6 with the captured 2.5 schema for the same kind of request. */
+  function mockStoredSeedance(
+    kind: 'image-to-video' | 'reference-to-video',
+    providerSchemaFamily: FalSchemaFamily,
+  ): string {
+    const fixtures = JSON.parse(
+      readFileSync(
+        new URL(
+          '../../../../workers/test/fixtures/fal/seedance-contracts.json',
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    ) as Array<{ endpoint: string; contract: { inputSchema: FalJsonSchema } }>;
+    const schema = fixtures.find(
+      (row) => row.endpoint === `bytedance/seedance-2.5/${kind}`,
+    )?.contract.inputSchema;
+    if (!schema) throw new Error('Missing captured provider schema');
+    const endpoint = `bytedance/seedance-2.6/${kind}`;
+    const key = `fal/${endpoint}`;
+    validateModelForOrg.mockResolvedValue({
+      category: 'video',
+      key,
+      endpoint,
+      provider: 'fal',
+      providerInputSchema: schema,
+      providerSchemaFamily,
+      isActive: true,
+      isDeleted: false,
+      isFree: false,
+      organizationId: null,
+      pricingType: 'conditional',
+      providerCostUsd: null,
+      cost: 0,
+      requiredSelectorKeys: ['resolution'],
+      rateVersion: 'captured-native-v1',
+      reviewedPricing: {
+        version: 'captured-native-v1',
+        currency: 'USD',
+        sourceUrl: `https://fal.ai/models/${endpoint}`,
+        verifiedAt: '2026-12-18T00:00:00.000Z',
+        reviewStatus: 'approved',
+        invariantSelectors: ['generate_audio'],
+        rates: [
+          {
+            component: 'output',
+            unit: 'video-token',
+            unitPriceUsd: 2.26e-5,
+            when: { resolution: '720p' },
+            isPerOutput: true,
+          },
+        ],
+      },
+    });
+    return key;
+  }
+
+  it('prices an image-to-video model before its picture is chosen', async () => {
+    const key = mockStoredSeedance(
+      'image-to-video',
+      FalSchemaFamily.VIDEO_IMAGE,
+    );
+    buildPrompt.mockResolvedValue({ input: {} });
+    const request = {
+      category: 'video' as const,
+      modelKey: key,
+      organizationId: 'org-1',
+      prompt: 'A slow pan',
+      duration: 5,
+    };
+
+    const withPicture = await service.estimate({
+      ...request,
+      referenceUrls: ['https://example.org/a.png'],
+    });
+    const beforePicture = await service.estimate(request);
+
+    expect(withPicture.credits).toBeGreaterThan(0);
+    expect(beforePicture).toEqual(withPicture);
+  });
+
+  it('names the length limit when a clip is longer than the model makes', async () => {
+    const key = mockStoredSeedance(
+      'reference-to-video',
+      FalSchemaFamily.VIDEO_REFERENCE,
+    );
+    buildPrompt.mockRejectedValue(new Error('Unsupported video duration.'));
+
+    const quote = await service.estimate({
+      category: 'video',
+      modelKey: key,
+      organizationId: 'org-1',
+      prompt: 'A slow pan',
+      duration: 45,
+    });
+
+    expect(quote).toMatchObject({
+      credits: null,
+      isAvailable: false,
+      unavailableReason: AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
+    });
+    expect(quote.unavailableDetail).toContain('45 seconds were requested');
+    expect(quote.unavailableDetail).toMatch(/up to \d+ seconds/);
+  });
 });

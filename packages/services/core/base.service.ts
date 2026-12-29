@@ -145,10 +145,11 @@ export abstract class BaseService<
    * `'undefined'` (the last leaks in from query-string coercion). Pass
    * `{ excludeId: true }` for POST requests, which must never carry an `id`
    * — the serializer would otherwise echo it back into the create payload.
+   * Pass `{ keepNull: true }` for updates, where `null` clears a stored value.
    */
   protected static cleanBody<TBody>(
     body: TBody,
-    options: { excludeId?: boolean } = {},
+    options: { excludeId?: boolean; keepNull?: boolean } = {},
   ): Record<string, unknown> {
     const cleanedBody: Record<string, unknown> = {};
 
@@ -158,9 +159,14 @@ export abstract class BaseService<
       }
 
       const value = body[key];
-      if (value !== undefined && value !== null && value !== 'undefined') {
-        cleanedBody[key] = value;
+      if (value === undefined || value === 'undefined') {
+        continue;
       }
+      if (value === null && !options.keepNull) {
+        continue;
+      }
+
+      cleanedBody[key] = value;
     }
 
     return cleanedBody;
@@ -436,7 +442,8 @@ export abstract class BaseService<
   }
 
   /**
-   * Update an existing resource
+   * Update an existing resource. `null` clears a stored field; `undefined`
+   * leaves it unchanged.
    *
    * @param id - The resource ID
    * @param body - The update payload (typed as TUpdate when specified)
@@ -452,8 +459,7 @@ export abstract class BaseService<
    * ```
    */
   public patch(id: string, body: TUpdate): Promise<T> {
-    // Clean body similar to POST, but keep id (it's the patch target).
-    const cleanedBody = BaseService.cleanBody(body);
+    const cleanedBody = BaseService.cleanBody(body, { keepNull: true });
 
     return this.executeWithErrorHandling(
       `PATCH ${this.baseURL}/${id}`,

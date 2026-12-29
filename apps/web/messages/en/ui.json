@@ -113,6 +113,45 @@
       "openImage": "Review image",
       "queued": "Draft added to Approvals.",
       "draftError": "The draft could not be created. Click again to retry."
+    },
+    "newsFeeds": {
+      "rssFeeds": "RSS feeds",
+      "pollNow": "Check now",
+      "delete": "Delete",
+      "addFeed": "Add feed",
+      "addFeedTitle": "Add RSS feed",
+      "addFeedDescription": "Turn new items from a feed into posts for your channels.",
+      "feedUrl": "Feed URL",
+      "feedUrlPlaceholder": "https://example.com/feed.xml",
+      "feedName": "Name",
+      "feedNamePlaceholder": "Industry news",
+      "newItems": "New items",
+      "saveDrafts": "Saved as drafts",
+      "publishScheduled": "Publish automatically after 5 min",
+      "publishNow": "Publish automatically",
+      "targetChannels": "Target channels",
+      "connectFirst": "Connect an account before adding a feed.",
+      "brandNotFound": "Brand not found.",
+      "cancel": "Cancel",
+      "channelsColumn": "Channels",
+      "createFailed": "Could not add the feed.",
+      "deleteFailed": "Could not delete the feed.",
+      "deleted": "Feed deleted.",
+      "enableFeed": "Enable {label}",
+      "enabledColumn": "Enabled",
+      "importedCount": "{count, plural, one {# item imported} other {# items imported}}",
+      "invalidBrandId": "Invalid brand ID.",
+      "lastCheckedColumn": "Last checked",
+      "neverChecked": "Never",
+      "emptyDescription": "Add a feed and new items become posts for your channels.",
+      "emptyTitle": "No RSS feeds yet",
+      "pollFailed": "Could not check the feed.",
+      "pollStarted": "Checking the feed for new items.",
+      "saved": "Feed added.",
+      "feedColumn": "Feed",
+      "updateFailed": "Could not update the feed.",
+      "searchFeeds": "Search feeds",
+      "noMatches": "No feeds match your search."
     }
   },
   "platformStatus": {
@@ -128,6 +167,7 @@
     "submitting": "Submitting"
   },
   "promptBarSubmitSlot": {
+    "voiceInput": "Voice input: 1 credit per {seconds} seconds, up to {minutes} minutes",
     "stop": "Stop"
   },
   "postDraft": {
@@ -180,7 +220,7 @@
     "splitIntoThread": "Split into thread",
     "splitIntoThreadHelp": "Publishes to X as a linked thread, split into posts of 280 characters or fewer.",
     "threadCount": "{count} posts in this thread",
-    "longPostHelp": "Over 280 characters, X publishes this as a long post.",
+    "longPostsUnavailable": "This X account does not have long posts, so X will probably refuse this post. Your text is kept as written.",
     "linkCostHelp": "A link in an X post uses more credits to publish than a post without one.",
     "titleOptional": "Title",
     "createThread": "Create Thread",
@@ -353,6 +393,7 @@
     "on": "On",
     "organization": "Organization",
     "organizationHint": "Applies to every brand unless a brand overrides it.",
+    "organizationManagersOnly": "Only owners and admins can change this for the whole workspace.",
     "organizationLabel": "Organization prompt enhancement",
     "palette": {
       "absent": "Not found",
@@ -496,6 +537,8 @@
     "repostVariantTooltip": "Make a new version to repost",
     "translate": "Translate",
     "translateTooltip": "Dub this video into other languages",
+    "multiply": "Multiply",
+    "multiplyTooltip": "Make versions with other avatars and languages, and compare them",
     "resizeFormats": {
       "landscape": "Landscape",
       "portrait": "Portrait",
@@ -536,6 +579,8 @@
     "outputs": "{count} of {total} ready"
   },
   "usageCostNote": {
+    "bounds": "Up to {maximum} credits. Unused credits are returned.",
+    "workflowEstimate": "Estimated {estimate} credits. Price checked again at launch.",
     "large": "Uses about {percent}% of your remaining usage",
     "notEnough": "Not enough usage left"
   },
@@ -652,6 +697,8 @@
     "trainings": {
       "action": "Create training",
       "description": "Train a model on your own images so it can generate content in your style.",
+      "pausedDescription": "We're fixing trained models. Your models are kept, and trainings already running will finish.",
+      "pausedTitle": "New trainings are paused",
       "title": "No trainings yet"
     }
   },
@@ -680,9 +727,23 @@
     "evaluationFailed": "Evaluation failed. Please try again.",
     "evaluatedPrefix": "Evaluated "
   },
-  "organizationSwitcher": {
+  "scopeSwitcher": {
     "createUnavailable": "Organization creation is unavailable. Check your account and network access.",
-    "switchFailed": "Could not switch organization. You are still in the previous one."
+    "switchFailed": "Could not switch organization. You are still in the previous one.",
+    "organization": "Organization",
+    "organizations": "Organizations",
+    "brands": "Brands",
+    "allBrands": "All brands",
+    "trigger": "Switch brand or organization, {scope}",
+    "newOrganization": "New organization",
+    "newBrand": "New brand",
+    "manageBrands": "Manage brands",
+    "noOrganizations": "No organizations",
+    "untitledBrand": "Untitled",
+    "search": "Search brands and organizations",
+    "clearBrand": "Clear brand selection",
+    "openSettings": "Open {name} settings",
+    "openPublicProfile": "Open {name} public profile"
   },
   "agentModelLockNotice": {
     "freePlan": "Free plans run every agent on {model}. <upgrade>Upgrade</upgrade> to choose any model."
@@ -864,7 +925,11 @@
       "updatedAt": "Updated At"
     }
   },
+  "buyerOnly": {
+    "askOwner": "An owner or admin can do this."
+  },
   "creditsStatus": {
+    "askOwner": "Ask an owner or admin",
     "buyCredits": "Buy credits",
     "lowLabel": "Usage running low",
     "lowMessage": "Top up so generations and automations do not get blocked.",
@@ -1035,7 +1100,7 @@
     "messageOne": "Delete \"{label}\" from Genfeed? This cannot be undone.",
     "messageMany": "Delete {count} posts from Genfeed? This cannot be undone.",
     "publishedNotice": "A published post stays live on its social network unless you also delete it there.",
-    "deleteOnPlatform": "Also delete it on its social network. Works on X and Mastodon; on any other network the post stays live and you remove it there.",
+    "deleteOnPlatform": "Also delete it on its social network. Works on X, Mastodon and Facebook Pages; on any other network the post stays live and you remove it there.",
     "platformSummary": "Also deleted on the network: {count}.",
     "includeMedia": "Also delete the Library media these posts use. Media another post uses is kept.",
     "confirm": "Delete",
@@ -1098,6 +1163,18 @@
     "askAgent": "Ask agent"
   },
   "postDetailInspector": {
+    "removed": {
+      "label": "Deleted",
+      "description": "This post was gone from {platform} on {date}. It is off your public Genfeed pages, and its views still count in your totals. If the post returns on {platform}, it returns here too."
+    },
+    "unreachable": {
+      "label": "Can't check",
+      "description": "Genfeed has not been able to read this post on {platform} for several days. Is it still there?",
+      "open": "Open on {platform}",
+      "deleted": "It's deleted",
+      "live": "It's still live",
+      "unknownPlatform": "the network"
+    },
     "tabsLabel": "Post sections",
     "tabs": {
       "publish": "Publish",
@@ -1528,6 +1605,7 @@
     "showPrompt": "Show prompt"
   },
   "iconLabels": {
+    "back": "Back",
     "clearReference": "Clear reference",
     "close": "Close",
     "removeEffect": "Remove effect",
@@ -1576,7 +1654,6 @@
     "autoDescription": "Genfeed matches each request to the right choice.",
     "autoUsesDefault": "Auto uses your default, {choice}.",
     "brandModels": "Brand models",
-    "changeChoices": "Change choices…",
     "choices": {
       "article": {
         "draft": "Fast and cheap, for trying angles.",
@@ -1671,29 +1748,25 @@
     "typesAria": "What to make"
   },
   "creditTopUp": {
-    "amountLabel": "Amount",
     "chooseAmountPrompt": "Choose an amount to continue.",
-    "creditsCount": "{count} credits",
-    "creditsUnit": "credits",
     "customAmountGroup": "Custom amount in dollars",
     "customAmountInput": "Custom credit top-up amount in dollars",
     "customAmountLabel": "Custom amount",
-    "customAmountRange": "Whole dollars from {min} to {max}. $1 buys {rate} credits.",
+    "customAmountRange": "Whole dollars from {min} to {max}.",
     "customErrorMax": "The maximum is {max}. Contact support for more.",
     "customErrorMin": "The minimum is {min}.",
     "customErrorWholeDollars": "Enter a whole-dollar amount.",
     "customTileLabel": "Custom credit amount",
-    "customTileRange": "{min} to {max}",
     "customTileTitle": "Custom",
     "decreaseAmount": "Decrease amount by {amount}",
     "description": "Credits land within a few minutes. They last up to one year.",
     "enterAmountPrompt": "Enter an amount to continue.",
-    "forAmount": "for {amount}",
     "increaseAmount": "Increase amount by {amount}",
+    "oneTimePayment": "One-time payment of {amount}",
     "openingCheckout": "Opening checkout...",
-    "paymentBody": "Checkout opens Stripe securely. Card details are collected there — not stored in Genfeed.",
-    "paymentLabel": "Payment",
-    "submitLabel": "Add credit",
+    "paymentBody": "You pay on Stripe. Genfeed never stores your card.",
+    "submitAmount": "Add {amount}",
+    "submitLabel": "Add credits",
     "title": "Add credits"
   },
   "roleModal": {
@@ -1873,18 +1946,11 @@
     "key": "Key",
     "lowercaseWithHyphens": "lowercase-with-hyphens",
     "uniqueIdentifierLowercaseAlphanumericWith": "Unique identifier (lowercase, alphanumeric with hyphens)",
-    "type": "Type",
-    "selectAType": "Select a type",
-    "video": "Video",
-    "image": "Image",
-    "textVoice": "Text/Voice",
-    "music": "Music",
     "description": "Description",
     "enterDescriptionOptional": "Enter description (optional)",
     "automaticallySelectThisSound": "Automatically select this sound",
     "whenEnabledThisSoundWill": "When enabled, this sound will be pre-selected in the prompt bar",
-    "cancel": "Cancel",
-    "modelTypeThisSoundApplies": "Model type this sound applies to"
+    "cancel": "Cancel"
   },
   "modalTraining": {
     "label": "Label",
@@ -1930,7 +1996,12 @@
     "editMemberBrands": "Edit Member Brands",
     "brands": "Brands",
     "save": "Save",
-    "assignAccountsTo": "Assign accounts to <strong>{name}</strong>"
+    "assignAccountsTo": "Assign brands to <strong>{name}</strong>",
+    "allBrands": "All brands",
+    "newBrandsHint": "Brands you add later are not included. Assign them to the member afterwards.",
+    "pickBrand": "Pick at least one brand.",
+    "adminBrandsHint": "Owners and admins can access all brands.",
+    "selfHostedBrandsHint": "Every member can access all brands on this installation."
   },
   "modalPostFields": {
     "connectAccountToEnable": "Connect account to enable",
@@ -1988,8 +2059,6 @@
     "unsupported": "{property}: {channel} accepts {limit}. This video is {actual}.",
     "convert": "Convert for {channel}",
     "convertAgain": "Convert again",
-    "always": "Always convert automatically for {channel}",
-    "copyNote": "Makes a copy for this channel only. Your original stays the same.",
     "autoNote": "A copy for this channel will be made when you schedule the post. Your original stays the same.",
     "notConvertible": "Converting cannot fix this without changing the content. Choose or export another version.",
     "unavailable": "Videos cannot be converted for this channel yet. Choose or export another version.",
@@ -2004,9 +2073,6 @@
     "failed": "The post will not be sent with the original.",
     "failedAttached": "The post will not be sent with the original. Convert again, then schedule the post again.",
     "convertError": "The conversion could not be started. Try again.",
-    "settingError": "The setting could not be saved. Try again.",
-    "settingLabel": "Convert videos automatically",
-    "settingDescription": "When a video is over this channel’s limits, a copy that fits is made when you schedule the post. Your original stays the same.",
     "properties": {
       "aspectRatio": "Shape",
       "audioCodec": "Audio format",
@@ -2025,13 +2091,10 @@
     "agents": "{count, plural, one {agent} other {agents}}",
     "announcements": "{count, plural, one {announcement} other {announcements}}",
     "approvals": "{count, plural, one {approval} other {approvals}}",
-    "articles": "{count, plural, one {article} other {articles}}",
     "bots": "{count, plural, one {bot} other {bots}}",
     "brands": "{count, plural, one {brand} other {brands}}",
     "campaigns": "{count, plural, one {campaign} other {campaigns}}",
     "captions": "{count, plural, one {caption} other {captions}}",
-    "characters": "{count, plural, one {character} other {characters}}",
-    "elements": "{count, plural, one {element} other {elements}}",
     "entries": "{count, plural, one {entry} other {entries}}",
     "folders": "{count, plural, one {folder} other {folders}}",
     "images": "{count, plural, one {image} other {images}}",
@@ -2047,6 +2110,7 @@
     "posts": "{count, plural, one {post} other {posts}}",
     "programs": "{count, plural, one {program} other {programs}}",
     "projects": "{count, plural, one {project} other {projects}}",
+    "references": "{count, plural, one {reference} other {references}}",
     "responses": "{count, plural, one {response} other {responses}}",
     "rewards": "{count, plural, one {reward} other {rewards}}",
     "roles": "{count, plural, one {role} other {roles}}",

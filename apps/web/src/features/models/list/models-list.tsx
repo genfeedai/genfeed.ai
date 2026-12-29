@@ -23,6 +23,7 @@ import type { ModelCategoryGroupKey } from './components/models-catalog-overview
 import { useModelsList } from './useModelsList';
 
 export default function ModelsList({
+  customerOrganizationId,
   type,
   category,
   scope = PageScope.ORGANIZATION,
@@ -34,6 +35,7 @@ export default function ModelsList({
   rowActions,
   isModelPinned,
   beforeList,
+  dateRange,
   onRefresh,
   usage,
 }: ModelsListProps) {
@@ -65,6 +67,7 @@ export default function ModelsList({
     handleSearchChange,
     openConfirm,
   } = useModelsList({
+    customerOrganizationId,
     type,
     category,
     scope,
@@ -321,6 +324,7 @@ export default function ModelsList({
     <AdminModelsToolbar
       category={category}
       overflow={renderOverflow?.(models)}
+      dateRange={dateRange}
       isRefreshing={isRefreshing}
       onRefresh={() => void handleRefresh()}
       onSearch={handleSearchChange}

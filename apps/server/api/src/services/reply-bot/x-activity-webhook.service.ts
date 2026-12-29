@@ -82,6 +82,12 @@ export class XActivityWebhookService {
    * CRC challenge for webhook registration (always available when secret set).
    */
   handleCrcChallenge(crcToken: string): { response_token: string } {
+    // Challenges and deliveries are signed with the same key, so only sign
+    // input that cannot be read as an event: every event is a JSON object.
+    if (crcToken.includes('{')) {
+      throw new BadRequestException('crc_token is not a challenge token');
+    }
+
     const secret = this.getConsumerSecret();
     if (!secret) {
       throw new Error(

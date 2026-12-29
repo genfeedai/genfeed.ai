@@ -5,6 +5,7 @@ import { CreateCheckoutSessionDto } from '@api/collections/subscriptions/dto/cre
 import { UsersService } from '@api/collections/users/services/users.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -33,6 +34,7 @@ import {
 } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ApiKeyScope, BillingAccountMemberRole } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   type ISubscriptionsService,
   SUBSCRIPTIONS_SERVICE,
@@ -139,6 +141,7 @@ export class StripeController {
     });
   }
 
+  @WithoutBrandLimit('billing')
   @RateLimit(RateLimitPresets.checkout)
   @Post('checkout')
   @RequiredScopes(ApiKeyScope.ADMIN)
@@ -190,8 +193,8 @@ export class StripeController {
 
       const userId = dbUser.id.toString();
 
-      const stripeCustomerId =
-        await this.checkoutCustomerService.resolveStripeCustomerId({
+      const { canManageBilling, stripeCustomerId } =
+        await this.checkoutCustomerService.resolveCustomer({
           billingEmail: email,
           organizationId: user.organizationId,
           userId,
@@ -207,7 +210,7 @@ export class StripeController {
         origin,
         quantity,
         redirectUrls,
-        { organizationId: user.organizationId },
+        { canManageBilling, organizationId: user.organizationId },
         offer,
       );
 
@@ -238,6 +241,7 @@ export class StripeController {
     }
   }
 
+  @WithoutBrandLimit('billing')
   @RateLimit(RateLimitPresets.checkout)
   @Post('credits/checkout')
   @RequiredScopes(
@@ -286,15 +290,16 @@ export class StripeController {
         emailAddresses: [{ emailAddress: email }],
       },
       {
-        cancelUrl: `${appUrl}/settings/credits`,
+        cancelUrl: `${appUrl}${APP_ROUTES.SETTINGS.CREDITS}`,
         quantity: dto.credits,
         stripePriceId,
-        successUrl: `${appUrl}/settings/credits?credits=success`,
+        successUrl: `${appUrl}${APP_ROUTES.SETTINGS.CREDITS}&credits=success`,
       },
       checkoutRequest,
     );
   }
 
+  @WithoutBrandLimit('billing')
   @Get('portal')
   async getBillingPortalUrl(
     @CurrentUser() user: User,

@@ -1,7 +1,6 @@
 import type { FaqCategoriesBuilder, FaqPageCopy } from './faq-types';
 
 export const FAQ_PAGE_COPY_FR: FaqPageCopy = {
-  bookCall: 'Réserver un appel',
   contactUs: 'Nous contacter',
   description: 'Tarifs, fonctionnalités et accès à Genfeed',
   getStarted: 'Commencer',
@@ -62,7 +61,7 @@ export const buildFaqCategoriesFr: FaqCategoriesBuilder = (t) => ({
       },
       {
         answer:
-          'Genfeed permet la publication multiplateforme sur YouTube, TikTok, Instagram, X (Twitter), LinkedIn et d’autres. Connectez vos comptes dans Genfeed, puis relisez et planifiez vos publications sur les canaux pris en charge.',
+          'Genfeed permet la publication multiplateforme sur YouTube, TikTok, Instagram, X (Twitter), LinkedIn et d’autres. Connectez vos comptes dans Genfeed, puis relisez et planifiez vos publications sur les canaux pris en charge. YouTube est disponible uniquement dans l’application Genfeed.',
         question: 'Sur quelles plateformes puis-je publier ?',
       },
     ],

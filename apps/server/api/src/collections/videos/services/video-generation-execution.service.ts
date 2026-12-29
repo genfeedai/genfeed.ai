@@ -5,8 +5,6 @@ import {
 import { transitionIngredientStatus } from '@api/collections/ingredients/utils/ingredient-status-transition.util';
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
-import { assertProviderOfferAvailable } from '@api/collections/models/utils/assert-provider-offer-available.util';
-import { mapProviderOfferInput } from '@api/collections/models/utils/provider-offer-input.util';
 import type {
   CreateVideoPlaceholderActivityParams,
   DispatchVideoGenerationParams,
@@ -29,7 +27,10 @@ import {
   videoGenerationStartDetail,
 } from '@api/collections/videos/services/video-generation-output.util';
 import { VideoGenerationProviderDispatchService } from '@api/collections/videos/services/video-generation-provider-dispatch.service';
-import { assertRoutedOfferCurrent } from '@api/collections/videos/services/video-generation-routed-offer.util';
+import {
+  dispatchRoutedVideo,
+  type RoutedVideoDispatchParams,
+} from '@api/collections/videos/services/video-generation-routed-offer.util';
 import {
   type SubmissionAttemptOutcome,
   VideoGenerationSubmissionTracker,
@@ -42,7 +43,6 @@ import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { toRedactedVideoGenerationBriefProviderData } from '@api/services/generation-brief';
-import { BeatApiSubmissionUncertainError } from '@api/services/integrations/beatapi/beatapi.service';
 import { bindFliqVideoCredential } from '@api/services/integrations/fliq/fliq-video-credential';
 import { isCinemaStudioModel } from '@api/services/integrations/higgsfield/helpers/higgsfield.catalog';
 import {
@@ -64,7 +64,6 @@ import {
   MetadataExtension,
 } from '@genfeedai/contracts';
 import { MODEL_OUTPUT_CAPABILITIES } from '@genfeedai/contracts/constants';
-import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { getUserRoomName } from '@libs/websockets/room-name.util';
@@ -167,8 +166,10 @@ export class VideoGenerationExecutionService {
                 outputErrors?.get(id) ?? error,
               ),
           )
-        )
+        ) {
+          context.isFailureConfirmed = true;
           await this.releaseClaim(context);
+        }
       }
       throw toVideoDispatchException(error, accepted.size);
     }
@@ -556,100 +557,41 @@ export class VideoGenerationExecutionService {
       context.request as unknown as DeferredCreditsRequest | undefined
     )?.creditsConfig?.modelQuote;
     const routed = quote?.routedDispatch;
-    if (routed && quote) {
-      const nativeInput = context.promptParams;
-      const targets = [
+    if (routed && quote)
+      return dispatchRoutedVideo({
+        abortSignal: context.abortSignal,
+        hasOwnKey: Boolean(this.resolveByokApiKeyOverride(context)),
+        ingredientId: context.ingredientData.id.toString(),
+        logger: this.loggerService,
+        model: context.model,
+        nativeInput: context.preparedFalDispatch?.input ?? context.promptParams,
+        organizationId: context.user.organizationId,
+        preparedFalDispatch: context.preparedFalDispatch,
+        prisma: this.metadataService.prisma,
+        quote,
         routed,
-        ...(routed.fallback && !this.resolveByokApiKeyOverride(context)
-          ? [routed.fallback]
-          : []),
-      ];
-      for (const [index, target] of targets.entries()) {
-        const registration = await assertProviderOfferAvailable(
-          this.metadataService.prisma,
-          target.offerId,
-          target.provider,
-          context.user.organizationId,
-        );
-        assertRoutedOfferCurrent(registration, target, quote.rateVersion);
-        const input =
-          target.executionModelKey === context.model
-            ? nativeInput
-            : mapProviderOfferInput(
-                registration.providerInputSchema,
-                {
-                  ...quote.quantities,
-                  providerInput: nativeInput,
-                },
-                { endpoint: target.endpoint, provider: target.provider },
-              );
-        if (!input)
-          throw new HttpException(
-            'Provider input is incompatible with this quote.',
-            HttpStatus.CONFLICT,
-          );
-        if (target.provider === 'higgsfield' || target.provider === 'beatapi') {
-          await this.metadataService.patch(
-            metadataId,
-            new MetadataEntity({ externalProvider: target.provider }),
-          );
-        }
-        const attempt: SubmissionAttemptOutcome = { started: false };
-        this.submissions.recordAttempt(context, ingredientIds, attempt);
-        try {
-          const dispatchPromise = this.providerDispatchService.dispatch({
-            ...this.dispatchParams(context),
-            idempotencyKey: this.idempotencyKey(ingredientIds),
-            isRoutedOffer: true,
-            model: target.executionModelKey,
-            modelEndpoint: target.endpoint,
-            modelProvider: target.provider,
-            modelInputSchema: isRecord(registration.providerInputSchema)
-              ? registration.providerInputSchema
-              : undefined,
-            modelSchemaFamily: target.schemaFamily ?? undefined,
-            promptParams: input,
-            preparedFalDispatch:
-              target.provider === 'fal'
-                ? { endpoint: target.endpoint, input }
-                : undefined,
-            onProviderSubmissionStarted: () =>
-              this.beginProviderSubmission(context, ingredientIds, attempt),
-            onProviderJobQueued: (externalRef) =>
-              this.storeQueuedJobRef(metadataId, externalRef),
-          });
-          onDispatchStarted?.();
-          const result = await dispatchPromise;
-          if (!result.externalId) throw this.generationStartError(output);
-          context.modelProvider = result.provider;
-          return { ...result, externalId: result.externalId };
-        } catch (error: unknown) {
-          attempt.error = error;
+        submit: async (offerParams, target) => {
           if (
-            error instanceof BeatApiSubmissionUncertainError ||
-            (target.provider === 'higgsfield' &&
-              this.submissions.hasUncertainCinemaSubmission(
-                context,
-                ingredientIds,
-                error,
-              )) ||
-            context.abortSignal?.aborted ||
-            index === targets.length - 1 ||
-            (error instanceof HttpException && error.getStatus() < 500)
-          )
-            throw error;
-          this.loggerService.warn(
-            'Retrying generation on the next reviewed provider offer',
-            {
-              ingredientId: context.ingredientData.id,
-              failedProvider: target.provider,
-              nextProvider: targets[index + 1]?.provider,
-            },
+            target.provider === 'higgsfield' ||
+            target.provider === 'beatapi'
+          ) {
+            await this.metadataService.patch(
+              metadataId,
+              new MetadataEntity({ externalProvider: target.provider }),
+            );
+          }
+          const result = await this.submitAttempt(
+            context,
+            ingredientIds,
+            metadataId,
+            offerParams,
+            output,
+            onDispatchStarted,
           );
-        }
-      }
-      throw this.generationStartError(output);
-    }
+          context.modelProvider = result.provider;
+          return result;
+        },
+      });
     const externalProvider = this.providerDispatchService.providerFor(
       context.model,
       context.modelProvider,
@@ -660,11 +602,31 @@ export class VideoGenerationExecutionService {
         new MetadataEntity({ externalProvider }),
       );
     }
+    return this.submitAttempt(
+      context,
+      ingredientIds,
+      metadataId,
+      {},
+      output,
+      onDispatchStarted,
+    );
+  }
+
+  /** One provider POST and its recorded outcome. */
+  private async submitAttempt(
+    context: VideoGenerationContext,
+    ingredientIds: readonly string[],
+    metadataId: string,
+    offerParams: Partial<RoutedVideoDispatchParams>,
+    output?: number,
+    onDispatchStarted?: () => void,
+  ): Promise<StartedVideoGeneration> {
     const attempt: SubmissionAttemptOutcome = { started: false };
     this.submissions.recordAttempt(context, ingredientIds, attempt);
     try {
       const dispatchPromise = this.providerDispatchService.dispatch({
         ...this.dispatchParams(context),
+        ...offerParams,
         idempotencyKey: this.idempotencyKey(ingredientIds),
         onProviderSubmissionStarted: () =>
           this.beginProviderSubmission(context, ingredientIds, attempt),
@@ -803,7 +765,6 @@ export class VideoGenerationExecutionService {
             ingredientId: pendingId,
             organizationId: context.user.organizationId,
             userId: context.user.userId,
-            websocketMethod: 'publishMediaFailed',
             websocketUrl: WebSocketPaths.video(pendingId),
             websocketMessage: failureReason,
           });

@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { CredentialPublishingOperationsService } from '@api/collections/credentials/services/credential-publishing-operations.service';
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import type { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
@@ -200,6 +206,61 @@ describe('CredentialPublishingOperationsService', () => {
           status: HttpStatus.BAD_REQUEST,
         });
         expect(instagramService.listAudio).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  describe('YouTube stays in the Genfeed app', () => {
+    const youtube = {
+      externalHandle: '@channel',
+      id: testId('youtube'),
+      platform: 'YOUTUBE',
+    };
+    const twitter = {
+      externalHandle: '@genfeed',
+      id: testId('twitter'),
+      platform: 'TWITTER',
+    };
+
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube out of the mentions for %s',
+      async (_name, origin) => {
+        credentialsService.find.mockResolvedValue([youtube, twitter]);
+
+        const result = await runWithActionOrigin(origin, () =>
+          service.getMentions(organizationId),
+        );
+
+        expect(result.mentions.map((mention) => mention.platform)).toEqual([
+          CredentialPlatform.TWITTER,
+        ]);
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still lists YouTube in the mentions for %s',
+      async (_name, origin) => {
+        credentialsService.find.mockResolvedValue([youtube, twitter]);
+
+        const result = await runWithActionOrigin(origin, () =>
+          service.getMentions(organizationId),
+        );
+
+        expect(result.mentions).toHaveLength(2);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses the quota of a YouTube channel for %s',
+      async (_name, origin) => {
+        credentialsService.findOne.mockResolvedValue(youtube);
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.getQuotaStatus(youtube.id, organizationId),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(quotaService.checkQuota).not.toHaveBeenCalled();
       },
     );
   });

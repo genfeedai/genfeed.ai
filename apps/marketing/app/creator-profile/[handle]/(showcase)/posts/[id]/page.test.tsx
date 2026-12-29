@@ -1,5 +1,6 @@
 import type { Post } from '@models/content/post.model';
 import type { Brand } from '@models/organization/brand.model';
+import { EnvironmentService } from '@services/core/environment.service';
 import { render, screen, within } from '@testing-library/react';
 import { metaLineText } from '@ui/typography/meta-line.testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -78,6 +79,32 @@ describe('CreatorPostPage', () => {
       images: [{ url: 'https://cdn.test/clip.jpg' }],
     });
     expect(meta.twitter?.images).toEqual(['https://cdn.test/clip.jpg']);
+  });
+
+  it('shares an image post under its permanent picture address, never a signed link', async () => {
+    getCreatorPost.mockResolvedValue({
+      brand: { bannerUrl: 'https://cdn.test/banner.jpg' },
+      handle: 'sam',
+      post: {
+        id: 'post-1',
+        description: 'My picture',
+        ingredients: [
+          {
+            id: 'still',
+            category: 'IMAGE',
+            ingredientUrl:
+              'https://cdn.test/public/media/org/still.png?Expires=1&Signature=old',
+          },
+        ],
+      },
+    });
+    const meta = await generateMetadata({
+      params: Promise.resolve({ handle: 'sam', id: 'post-1' }),
+    });
+    const image = `${EnvironmentService.apps.website}/@sam/posts/post-1/media/still/1280.webp`;
+
+    expect(meta.openGraph).toMatchObject({ images: [{ url: image }] });
+    expect(meta.twitter?.images).toEqual([image]);
   });
 
   it('keeps an unavailable post out of search and returns a 404', async () => {

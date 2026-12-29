@@ -325,6 +325,28 @@ describe('ActivityRecorderService', () => {
     expect(logger.warn).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['the person and the owner', 'user-1', ['user-1', 'owner-1']],
+    ['the owner once when it is their own', 'owner-1', ['owner-1']],
+  ])(
+    'tells %s about a failed run the owner can fix',
+    async (_who, userId, told) => {
+      const { deliveries, recorder } = makeRecorder();
+
+      await recorder.record({
+        ...base,
+        alert: { isOwnerAlerted: true },
+        key: ActivityKey.WORKFLOW_EXECUTION_FAILED,
+        source: ActivitySource.WORKFLOW_EXECUTION,
+        userId,
+      });
+
+      expect(
+        deliveries.map(({ channel, userId }) => ({ channel, userId })),
+      ).toEqual(told.map((userId) => ({ channel: 'in_app', userId })));
+    },
+  );
+
   it('skips an operator channel that has no rendered message', async () => {
     const { deliveries, logger, recorder } = makeRecorder();
 
@@ -620,5 +642,29 @@ describe('ActivityRecorderService', () => {
     expect(
       disabledPush.deliveries.filter((delivery) => delivery.channel === 'push'),
     ).toEqual([]);
+  });
+
+  it('pushes a published or failed post, and trends only after an opt-in', async () => {
+    const pushedTopics = async (key: ActivityKey, alert?: object) => {
+      const made = makeRecorder({ pushDeviceUsers: ['user-1'] });
+      await made.recorder.record({ ...base, alert, key, value: 'value' });
+      return made.deliveries
+        .filter((delivery) => delivery.channel === 'push')
+        .map((delivery) => delivery.topic);
+    };
+
+    await expect(pushedTopics(ActivityKey.POST_PUBLISHED)).resolves.toEqual([
+      'publishing.published',
+    ]);
+    await expect(pushedTopics(ActivityKey.POST_FAILED)).resolves.toEqual([
+      'publishing.status',
+    ]);
+    // A failed generation records the same key for the bell only.
+    await expect(
+      pushedTopics(ActivityKey.POST_FAILED, { channels: ['in_app'] }),
+    ).resolves.toEqual([]);
+    await expect(
+      pushedTopics(ActivityKey.TREND_SUMMARY_READY),
+    ).resolves.toEqual([]);
   });
 });

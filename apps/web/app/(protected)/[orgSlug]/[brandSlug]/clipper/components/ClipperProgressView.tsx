@@ -9,6 +9,7 @@ import type {
   HookClipApprovalAction,
   HookClipApprovalStatus,
 } from '@genfeedai/contracts/interfaces';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import Card from '@ui/card/Card';
 import CollectionGrid from '@ui/collection/CollectionGrid';
 import { Alert } from '@ui/primitives/alert';
@@ -17,7 +18,7 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 import { Progress } from '@ui/primitives/progress';
 import Spinner from '@ui/primitives/spinner';
 import { Textarea } from '@ui/primitives/textarea';
-import { Check, Film, Sparkles, X } from 'lucide-react';
+import { Check, Film, Scissors, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { ClipperProgressViewProps } from '@/props/studio/clipper.props';
@@ -68,9 +69,7 @@ export default function ClipperProgressView({
         setFeedback('');
       }
     } catch (error: unknown) {
-      setDecisionError(
-        error instanceof Error ? error.message : t('hookDecisionFailed'),
-      );
+      setDecisionError(getJsonApiErrorMessage(error, t('hookDecisionFailed')));
     } finally {
       setIsDecisionSubmitting(false);
     }
@@ -249,7 +248,7 @@ export default function ClipperProgressView({
               isDisabled={isDecisionSubmitting || feedback.trim().length === 0}
               isLoading={isDecisionSubmitting}
               onClick={() => void submitDecision('request_changes')}
-              icon={<Sparkles className="size-3.5" />}
+              icon={<Scissors className="size-3.5" />}
             >
               {t('requestChanges')}
             </Button>

@@ -1,9 +1,11 @@
+import { isYoutubeHiddenFrom } from '@api/action-origin/youtube-app-only.policy';
 import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { selectCurrentBootstrapBrands } from '@api/collections/brands/utils/bootstrap-brand-reuse.util';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
+import { toPublicOrganizationSettings } from '@api/collections/organization-settings/utils/to-public-organization-settings.util';
 import { StreaksService } from '@api/collections/streaks/services/streaks.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
@@ -28,6 +30,10 @@ import { isCloudDeployment } from '@genfeedai/config';
 import { MemberRole } from '@genfeedai/contracts';
 import type { IAnalytics, IBrand } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
+import {
+  BrandGuardedMap,
+  mayShareCache,
+} from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 import { toPlainJson } from '@serializers/helpers/plain-json.helper';
@@ -72,7 +78,7 @@ const OVERVIEW_BOOTSTRAP_CACHE_MAX_ENTRIES = 100;
 @Traced()
 @Injectable()
 export class AuthBootstrapService {
-  private readonly overviewBootstrapCache = new Map<
+  private readonly overviewBootstrapCache = new BrandGuardedMap<
     string,
     OverviewBootstrapCacheEntry
   >();
@@ -117,9 +123,13 @@ export class AuthBootstrapService {
       (request.context?.brandId ?? user?.brandId ?? '');
     const userId = request.context?.userId ?? user?.userId ?? user?.id ?? '';
 
-    return [organizationId, brandId || 'no-brand', userId || 'no-user'].join(
-      ':',
-    );
+    // The app's overview may hold YouTube data an outside caller never gets.
+    return [
+      organizationId,
+      brandId || 'no-brand',
+      userId || 'no-user',
+      ...(isYoutubeHiddenFrom() ? ['without-youtube'] : []),
+    ].join(':');
   }
 
   private getCachedOverviewBootstrap(
@@ -265,10 +275,10 @@ export class AuthBootstrapService {
         ? await this.brandsService.brandAccessService.resolve(cloudActor)
         : null;
     if (userId && organizationId) {
-      const cached = await this.accessBootstrapCacheService.get(
-        userId,
-        organizationId,
-      );
+      // The entry is the user's, shared with their brand-limited keys.
+      const cached = mayShareCache()
+        ? await this.accessBootstrapCacheService.get(userId, organizationId)
+        : null;
       // A payload cached before `isNeverPaid` existed lacks it: rebuild it, or
       // onboarding would read a never-paid organization as paid.
       if (cached && typeof cached.access.isNeverPaid === 'boolean') {
@@ -358,6 +368,7 @@ export class AuthBootstrapService {
         getBrandId(brands[0]) ||
         (isCloudDeployment() ? '' : brandId)
       : '';
+    const settingsRecord = this.serializeRecord(organizationSettings);
 
     return {
       access: {
@@ -380,9 +391,10 @@ export class AuthBootstrapService {
       currentUser: this.serializeRecord(
         dbUser,
       ) as AccessBootstrapCachePayload['currentUser'],
-      settings: this.serializeRecord(
-        organizationSettings,
-      ) as AccessBootstrapCachePayload['settings'],
+      settings: (settingsRecord &&
+        toPublicOrganizationSettings(
+          settingsRecord,
+        )) as AccessBootstrapCachePayload['settings'],
     };
   }
 
@@ -432,7 +444,7 @@ export class AuthBootstrapService {
       streak,
     };
 
-    if (userId && organizationId) {
+    if (userId && organizationId && mayShareCache()) {
       await this.accessBootstrapCacheService.set(
         userId,
         organizationId,

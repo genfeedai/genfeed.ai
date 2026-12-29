@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   getTrendsService: vi.fn(),
   getViralVideos: vi.fn(),
   push: vi.fn(),
+  source: 'trends' as string | undefined,
   scanNiche: vi.fn().mockResolvedValue(undefined),
   scanStatus: undefined as
     | {
@@ -52,12 +53,50 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
+const isDesktopNavigationMock = vi.fn(() => true);
+vi.mock(
+  '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation',
+  () => ({
+    useIsDesktopNavigation: () => isDesktopNavigationMock(),
+  }),
+);
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
+    brandSlug: 'brand',
     href: (path: string) => `/org-1/brand-1${path}`,
     orgHref: (path: string) => `/org-1${path}`,
   }),
 }));
+
+vi.mock('@/features/trends/outliers/trends-outliers', () => ({
+  default: () => <h3>Caption openings</h3>,
+}));
+
+vi.mock(
+  '@/features/research/work-surface/ResearchWorkSurfaceProvider',
+  async (importOriginal) => {
+    const original =
+      await importOriginal<
+        typeof import('@/features/research/work-surface/ResearchWorkSurfaceProvider')
+      >();
+    return {
+      ...original,
+      useResearchSearchParamState: ({
+        defaultValue,
+        key,
+      }: {
+        defaultValue: string;
+        key: string;
+      }) =>
+        original.useResearchSearchParamState({
+          defaultValue:
+            key === 'source' ? (mocks.source ?? defaultValue) : defaultValue,
+          key,
+        }),
+    };
+  },
+);
 
 vi.mock('@/features/trends/desk/use-niche-scan', () => ({
   useNicheScan: () => ({
@@ -368,6 +407,7 @@ describe('DiscoveryTrends', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.scanStatus = undefined;
+    mocks.source = 'trends';
     mocks.scope = {
       brandId: 'brand-1',
       isReady: true,
@@ -399,13 +439,22 @@ describe('DiscoveryTrends', () => {
     return { ...rendered, queryClient };
   }
 
-  it('loads trend surfaces and routes interactive trend content', async () => {
+  it.each([undefined, 'outliers'])('shows openings for source %s', (source) => {
+    mocks.source = source;
+    renderDiscoveryTrends();
+    expect(
+      screen.getByRole('heading', { name: 'Caption openings' }),
+    ).toBeInTheDocument();
+    expect(mocks.getTrendsDiscovery).not.toHaveBeenCalled();
+  });
+
+  it('loads trend surfaces and routes interactive trend content for source=trends', async () => {
     renderDiscoveryTrends();
 
     expect(
       screen.getByRole('heading', {
         level: 1,
-        name: 'Social Media Trends',
+        name: 'Trends',
       }),
     ).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
@@ -675,6 +724,26 @@ describe('DiscoveryTrends', () => {
     ).toBeInTheDocument();
   });
 
+  it('moves calm source health into the "..." menu on a phone', async () => {
+    isDesktopNavigationMock.mockReturnValue(false);
+    const user = userEvent.setup();
+    renderDiscoveryTrends();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'More actions' }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Source health' }),
+    );
+    expect(
+      screen.getByRole('dialog', { name: 'Source health' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'No collection recorded' }),
+    ).not.toBeInTheDocument();
+    isDesktopNavigationMock.mockReturnValue(true);
+  });
+
   it('shows corpus health as unavailable when its request fails', async () => {
     mocks.getCorpusFreshnessHealth.mockRejectedValue(
       new Error('corpus health failed'),
@@ -798,7 +867,10 @@ describe('DiscoveryTrends', () => {
     const limitAlert = screen.getByTestId('research-scan-limit');
     expect(
       within(limitAlert).getByRole('link', { name: 'See plans' }),
-    ).toHaveAttribute('href', '/org-1/settings/subscription');
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=organization%2Fsubscription'),
+    );
     expect(
       within(screen.getByTestId('shared-trends-fallback')).queryByRole('link', {
         name: 'See plans',
@@ -838,7 +910,10 @@ describe('DiscoveryTrends', () => {
     expect(fallback).toHaveTextContent('Showing shared market trends');
     expect(
       within(fallback).getByRole('link', { name: 'Set niche keywords' }),
-    ).toHaveAttribute('href', '/org-1/brand-1/settings/profile');
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=brand%2Fprofile'),
+    );
     expect(
       screen.queryByRole('link', { name: 'See plans' }),
     ).not.toBeInTheDocument();

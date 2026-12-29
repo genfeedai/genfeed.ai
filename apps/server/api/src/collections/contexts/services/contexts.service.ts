@@ -1,3 +1,5 @@
+import { visibleMemoryEntrySql } from '@api/action-origin/youtube-app-only.memories';
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { WorkflowInitiatingActor } from '@api/authorization/brand-access/workflow-actor.util';
 import { AddEntryDto } from '@api/collections/contexts/dto/add-entry.dto';
 import { AutoCreateContextDto } from '@api/collections/contexts/dto/autocreate.dto';
@@ -47,6 +49,7 @@ import type { KnowledgeRetrievalCitation } from '@genfeedai/contracts/interfaces
 import type { ContextEmbeddingBackfillInput } from '@genfeedai/contracts/interfaces/knowledge-base/context-embedding.interface';
 import { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -138,7 +141,8 @@ export class ContextsService {
       return;
     }
 
-    await this.prisma.$executeRaw(Prisma.sql`
+    await runHandledRawSql('checked-records', () =>
+      this.prisma.$executeRaw(Prisma.sql`
       UPDATE "context_bases"
       SET "data" = jsonb_set(
         COALESCE("data", '{}'::jsonb),
@@ -148,7 +152,8 @@ export class ContextsService {
       WHERE "organizationId" = ${organizationId}
         AND "isDeleted" = false
         AND "id" IN (${Prisma.join(contextBaseIds)})
-    `);
+    `),
+    );
   }
 
   @HandleErrors('create context base', 'contexts')
@@ -420,10 +425,12 @@ export class ContextsService {
         where: scopedWhere(organizationId, { id: entryId }),
         data: { isDeleted: true, embeddingGeneration: { increment: 1 } },
       });
-      await tx.$executeRaw(Prisma.sql`UPDATE "context_bases"
+      await runHandledRawSql('checked-records', () =>
+        tx.$executeRaw(Prisma.sql`UPDATE "context_bases"
         SET "data" = jsonb_set(COALESCE("data", '{}'::jsonb), ARRAY['entryCount'],
           to_jsonb(GREATEST(0, COALESCE("data"->>'entryCount', '0')::int - 1)))
-        WHERE "id" = ${contextBaseId} AND "organizationId" = ${organizationId} AND "isDeleted" = false`);
+        WHERE "id" = ${contextBaseId} AND "organizationId" = ${organizationId} AND "isDeleted" = false`),
+      );
     });
   }
 
@@ -537,6 +544,7 @@ export class ContextsService {
     userId?: string,
     admissionPrincipal?: ContextEmbeddingAdmissionPrincipal,
   ): Promise<ContextBase> {
+    assertPlatformAvailable(dto.platform);
     try {
       const contextBase = await this.create(
         {
@@ -837,6 +845,10 @@ export class ContextsService {
     minSimilarity: number,
     options: ContextSimilarityQueryOptions = {},
   ): Promise<ContextEntrySimilarityRow[]> {
+    const memoryFilter = await visibleMemoryEntrySql(
+      this.prisma,
+      organizationId,
+    );
     return this.measureRetrievalStage(
       'similarity_sql',
       () => {
@@ -849,14 +861,16 @@ export class ContextsService {
             this.logger.debug('hnsw.iterative_scan unavailable');
           }
 
-          return tx.$queryRaw<ContextEntrySimilarityRow[]>(
-            buildContextSimilarityQuery(
-              organizationId,
-              contextBaseIds,
-              queryEmbedding,
-              limit,
-              minSimilarity,
-              options,
+          return runHandledRawSql('brand-filtered', () =>
+            tx.$queryRaw<ContextEntrySimilarityRow[]>(
+              buildContextSimilarityQuery(
+                organizationId,
+                contextBaseIds,
+                queryEmbedding,
+                limit,
+                minSimilarity,
+                { ...options, memoryFilter },
+              ),
             ),
           );
         });

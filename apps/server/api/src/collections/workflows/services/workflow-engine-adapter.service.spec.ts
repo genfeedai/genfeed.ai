@@ -21,12 +21,20 @@ import { WorkflowTrendPublishExecutorRegistrarService } from '@api/collections/w
 import { WorkflowVideoEffectExecutorRegistrarService } from '@api/collections/workflows/services/workflow-video-effect-executor-registrar.service';
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import { isPersistableWorkflowNodeType } from '@api/collections/workflows/workflow-version-definition';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
+import { MemberRole } from '@genfeedai/contracts';
 import type { ExecutableNode } from '@genfeedai/workflows/engine';
 import { getWorkflowActionIdForNodeType } from '@genfeedai/workflows/nodes';
 import { testId } from '@helpers/testing/test-id.helper';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const runtime = vi.hoisted(() => ({ cloud: false }));
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => runtime.cloud,
+}));
 
 /**
  * A persisted editor node whose `data` also carries the flat editor fields
@@ -85,6 +93,7 @@ function createWorkflowEngineAdapterForTest(
     dependency(40),
     dependency(11),
     dependency(24),
+    dependency(47),
   );
   const mediaProcessing = new WorkflowMediaProcessingExecutorRegistrarService(
     helper,
@@ -101,6 +110,7 @@ function createWorkflowEngineAdapterForTest(
     dependency(44),
   );
   const mediaGeneration = new WorkflowMediaGenerationExecutorRegistrarService(
+    generationKindsWithOff(),
     helper,
     dependency(1),
     new WorkflowMediaProviderPlanService(
@@ -112,8 +122,13 @@ function createWorkflowEngineAdapterForTest(
     ),
     dependency(17),
     dependency(19),
+    undefined,
+    undefined,
+    undefined,
+    dependency(19),
   );
   const lipSync = new WorkflowLipSyncExecutorRegistrarService(
+    generationKindsWithOff(),
     helper,
     {} as never,
     dependency(16),
@@ -170,6 +185,7 @@ function createWorkflowEngineAdapterForTest(
       dependency(1),
     ),
     new WorkflowStoryExecutorRegistrarService(
+      generationKindsWithOff(),
       dependency(1),
       dependency(1),
       dependency(1),
@@ -540,6 +556,34 @@ describe('WorkflowEngineAdapterService', () => {
       );
     });
 
+    it('refuses a system action until system workflows are registered', async () => {
+      const executed: string[] = [];
+      service.registerExecutor('review-gate.timeout.discover', async () => {
+        executed.push('discover');
+        return { items: [] };
+      });
+
+      const result = await service.executeWorkflow(
+        convertActionGraph(service, {
+          id: 'wf-system-action',
+          nodes: [
+            {
+              data: { config: { actionId: 'review-gate.timeout.discover' } },
+              id: 'n1',
+              type: 'genfeedAction',
+            },
+          ],
+          organizationId: 'org-1',
+          userId: 'user-1',
+        } as WorkflowFixture),
+      );
+
+      expect(result.error).toContain(
+        'Action review-gate.timeout.discover is not available in this workflow',
+      );
+      expect(executed).toEqual([]);
+    });
+
     it('routes workflow social replies through the social inbox when a conversation is present', async () => {
       const socialInboxService = {
         postWorkflowReply: vi.fn().mockResolvedValue({
@@ -587,7 +631,6 @@ describe('WorkflowEngineAdapterService', () => {
         },
         'conversation-1',
         expect.objectContaining({
-          hasMemberConsent: false,
           idempotencyKey: 'workflow:execution-1:reply-node',
           isAutoSendEnabled: true,
           text: 'Thanks for watching',
@@ -706,6 +749,80 @@ describe('WorkflowEngineAdapterService', () => {
       expect(result.error).toBe('Social inbox action service is not available');
       expect(replyToPost).not.toHaveBeenCalled();
     });
+
+    describe.each(['postReply', 'sendDm'] as const)(
+      'hosted %s outside the inbox',
+      (nodeType) => {
+        beforeEach(() => {
+          runtime.cloud = true;
+        });
+        afterEach(() => {
+          runtime.cloud = false;
+        });
+
+        it.each([
+          ['is assigned the brand', ['brand-1'], 'completed'],
+          ['is not assigned the brand', ['brand-2'], 'failed'],
+        ])('runs for a person who %s', async (_label, brandIds, status) => {
+          const send = vi.fn().mockResolvedValue({
+            messageId: 'message-1',
+            replyId: 'reply-1',
+            replyUrl: 'https://social.example.com/reply-1',
+          });
+          const args = new Array(48).fill(undefined);
+          args[0] = { cdnUrl: 'https://cdn.example.com' };
+          args[1] = loggerService;
+          args[SOCIAL_ADAPTER_FACTORY_INDEX] = {
+            getAdapter: vi.fn().mockReturnValue({
+              createDmSender: () => send,
+              createReplyPublisher: () => send,
+            }),
+            getSupportedPlatforms: vi.fn().mockReturnValue(['instagram']),
+          };
+          args[47] = {
+            member: {
+              findFirst: async () => ({
+                brands: brandIds.map((id) => ({ id })),
+                role: { key: MemberRole.CREATOR },
+              }),
+            },
+          };
+          const adapter = createWorkflowEngineAdapterForTest(...args);
+          const workflow = convertActionGraph(adapter, {
+            id: 'wf-hosted-send',
+            nodes: [
+              {
+                data: {
+                  config: {
+                    brandId: 'brand-1',
+                    platform: 'instagram',
+                    text: 'Thanks',
+                    ...(nodeType === 'postReply'
+                      ? { postId: 'comment-1' }
+                      : { recipientId: 'recipient-1' }),
+                  },
+                  label: 'Send',
+                },
+                id: 'send-node',
+                type: nodeType,
+              },
+            ],
+            organizationId: 'org-1',
+            userId: 'user-1',
+          });
+
+          const result = await adapter.executeWorkflow(workflow, {
+            executionId: 'execution-1',
+          });
+
+          expect(result.error ?? '').toContain(
+            status === 'completed' ? '' : 'Brand access denied',
+          );
+          expect(result.status).toBe(status);
+          expect(send).toHaveBeenCalledTimes(status === 'completed' ? 1 : 0);
+        });
+      },
+    );
 
     it('executes a 1-node prompt workflow from editor node data', async () => {
       const workflow = convertActionGraph(service, {
@@ -869,10 +986,13 @@ describe('WorkflowEngineAdapterService', () => {
       expectCompleted(result);
       expect(result.nodeResults.get('analytics')?.output).toEqual(
         expect.objectContaining({
-          bestPlatform: null,
           topTopics: [],
           weekOverWeekDirection: 'stable',
         }),
+      );
+      // Absent, so an edge from this handle stays closed.
+      expect(result.nodeResults.get('analytics')?.output).not.toHaveProperty(
+        'bestPlatform',
       );
     });
 

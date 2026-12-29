@@ -8,7 +8,8 @@ import { scopedWhere } from '@api/index';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { isCloudDeployment } from '@genfeedai/config';
+import { APP_ROUTES, hasAllBrandAccess } from '@genfeedai/contracts/constants';
 import type { InvitationStatus } from '@genfeedai/contracts/interfaces';
 import {
   buildSystemEmailHtml,
@@ -17,6 +18,7 @@ import {
 import type { Invitation, Member, Prisma, User } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -195,6 +197,12 @@ export class InvitationService {
     }
 
     await this.assertNoActiveMember(email, input.organizationId);
+    await this.assertInvitationGrantsBrand(
+      input.organizationId,
+      role.roleKey,
+      input.brandIds ?? [],
+      'Pick at least one brand for this role',
+    );
 
     const token = generateInvitationToken();
     const tokenHash = hashToken(token);
@@ -207,6 +215,8 @@ export class InvitationService {
       const lockKey = `invitation:create:${input.organizationId}:${email}`;
       // sql-risk-audit: ignore raw-sql-review -- Takes a transaction-scoped advisory lock on a per-org-email key; no table, tenant data or index is read.
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))::text`;
+
+      await this.assertReplacesOwnInvitation(tx, input.organizationId, email);
 
       await tx.invitation.updateMany({
         data: { isDeleted: true, revokedAt: new Date(), status: 'canceled' },
@@ -329,7 +339,7 @@ export class InvitationService {
     invitationId: string,
     organizationId: string,
   ): Promise<InvitationView> {
-    const invitation = await this.getInvitationForOrganization(
+    const invitation = await this.getInvitationToChange(
       invitationId,
       organizationId,
     );
@@ -353,8 +363,10 @@ export class InvitationService {
     invitationId: string;
     organizationId: string;
     invitedByUserId: string;
+    /** Brands for an invitation that grants none; the caller has validated them. */
+    brandIds?: string[];
   }): Promise<InvitationView> {
-    const invitation = await this.getInvitationForOrganization(
+    const invitation = await this.getInvitationToChange(
       input.invitationId,
       input.organizationId,
     );
@@ -376,11 +388,23 @@ export class InvitationService {
       throw new NotFoundException('Organization');
     }
 
+    const brandIds =
+      invitation.brandIds.length > 0
+        ? invitation.brandIds
+        : (input.brandIds ?? []);
+    await this.assertInvitationGrantsBrand(
+      input.organizationId,
+      invitation.roleKey,
+      brandIds,
+      'This invitation has no brand. Invite this person again and pick at least one.',
+    );
+
     const token = generateInvitationToken();
     const tokenHash = hashToken(token);
     const expiresAt = new Date(Date.now() + INVITATION_EXPIRY_MS);
     const rotateResult = await this.prisma.invitation.updateMany({
       data: {
+        brandIds,
         expiresAt,
         invitedByUserId: input.invitedByUserId,
         status: 'pending',
@@ -400,6 +424,7 @@ export class InvitationService {
 
     const rotatedInvitation: InvitationWithOrganization = {
       ...invitation,
+      brandIds,
       expiresAt,
       invitedByUserId: input.invitedByUserId,
       organization,
@@ -496,7 +521,7 @@ export class InvitationService {
   }
 
   buildAcceptUrl(token: string): string {
-    const url = new URL('/accept-invitation', this.getApiBaseUrl());
+    const url = new URL('/v1/accept-invitation', this.getApiBaseUrl());
     url.searchParams.set('token', token);
     return url.toString();
   }
@@ -515,6 +540,40 @@ export class InvitationService {
       url.searchParams.set('org', organizationId);
     }
     return url.toString();
+  }
+
+  /**
+   * A hosted member outside the owner and admin roles reaches only the brands
+   * they are given, so an invitation without one would join them to nothing.
+   * An organization with no brand yet has none to give.
+   */
+  private async assertInvitationGrantsBrand(
+    organizationId: string,
+    roleKey: string | null,
+    brandIds: string[],
+    detail: string,
+  ): Promise<void> {
+    if (hasAllBrandAccess(roleKey) || !isCloudDeployment()) {
+      return;
+    }
+
+    if (brandIds.length > 0) {
+      const granted = await this.prisma.brand.findFirst({
+        select: { id: true },
+        where: scopedWhere(organizationId, { id: { in: brandIds } }),
+      });
+      if (granted) {
+        return;
+      }
+    }
+
+    const brand = await this.prisma.brand.findFirst({
+      select: { id: true },
+      where: scopedWhere(organizationId),
+    });
+    if (brand) {
+      throw new BadRequestException({ detail, title: 'Brands required' });
+    }
   }
 
   private async resolveRoleAssignment(
@@ -589,6 +648,61 @@ export class InvitationService {
     return invitation;
   }
 
+  /**
+   * A new invitation replaces the open one for the same person, so a caller
+   * held to some brands may send it only if they could revoke that one.
+   */
+  private async assertReplacesOwnInvitation(
+    tx: InvitationTransaction,
+    organizationId: string,
+    email: string,
+  ): Promise<void> {
+    if (!getBrandLimit()) return;
+    const open = await tx.invitation.findFirst({
+      select: { brandIds: true },
+      where: scopedWhere(organizationId, {
+        acceptedAt: null,
+        email,
+        expiresAt: { gt: new Date() },
+        revokedAt: null,
+      }),
+    });
+    if (open && this.isOutsideBrandLimit(open)) {
+      throw new ConflictException(
+        'This person already has an open invitation to other brands. Ask an owner or admin to change it.',
+      );
+    }
+  }
+
+  private isOutsideBrandLimit(
+    invitation: Pick<Invitation, 'brandIds'>,
+  ): boolean {
+    const limit = getBrandLimit();
+    return (
+      limit !== undefined &&
+      (invitation.brandIds.length === 0 ||
+        invitation.brandIds.some((id) => !limit.includes(id)))
+    );
+  }
+
+  /**
+   * The invitation for a caller about to change it. A caller limited to some
+   * brands may only change one that gives access to nothing else.
+   */
+  private async getInvitationToChange(
+    invitationId: string,
+    organizationId: string,
+  ): Promise<Invitation> {
+    const invitation = await this.getInvitationForOrganization(
+      invitationId,
+      organizationId,
+    );
+    if (this.isOutsideBrandLimit(invitation)) {
+      throw new NotFoundException('Invitation');
+    }
+    return invitation;
+  }
+
   private assertInvitationAcceptable(invitation: Invitation): void {
     if (invitation.acceptedAt) {
       throw new GoneException('Invitation has already been accepted');
@@ -601,6 +715,10 @@ export class InvitationService {
     }
   }
 
+  /**
+   * Whoever accepts joins a workspace that already has its brand, so their
+   * onboarding is over: left open, it would send them to build a new one.
+   */
   private async findOrCreateAcceptedUser(
     tx: InvitationTransaction,
     invitation: Invitation,
@@ -615,6 +733,7 @@ export class InvitationService {
         data: {
           emailVerified: true,
           isInvited: false,
+          isOnboardingCompleted: true,
           lastUsedOrganizationId: invitation.organizationId,
         },
         where: { id: existing.id },
@@ -632,6 +751,7 @@ export class InvitationService {
         firstName: invitation.firstName,
         handle: generateHandle(invitation.email),
         isInvited: false,
+        isOnboardingCompleted: true,
         lastName: invitation.lastName,
         lastUsedOrganizationId: invitation.organizationId,
         name: name || null,

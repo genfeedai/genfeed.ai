@@ -3,6 +3,7 @@ import { VoiceGenerationService } from '@api/collections/voices/services/voice-g
 import { resolveVideoQuoteResolution } from '@api/helpers/utils/credits/video-quote-selectors.util';
 import { interactiveUserId } from '@api/services/agent-orchestrator/tools/agent-media-model.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { resolveAgentVideoPriority } from '@api/services/agent-orchestrator/tools/agent-video-priority.util';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { VideoLengthGateService } from '@api/services/router/video-length-gate.service';
@@ -13,6 +14,7 @@ import {
   voiceSpeechModelKeysFor,
 } from '@genfeedai/contracts/constants';
 import {
+  type AgentGenerationQuote,
   AgentGenerationQuoteUnavailableReason,
   type AgentToolResult,
 } from '@genfeedai/contracts/interfaces';
@@ -148,11 +150,13 @@ export class AgentGenerationCostToolHandler {
       // FLUX.3 names its tiers in lower case, so the Studio default "1K" is
       // not one of them.
       resolution:
-        resolution.value === undefined &&
-        concreteModelKey &&
-        isFlux3ImageModel(concreteModelKey)
-          ? '1k'
-          : resolvedResolution,
+        type === 'video'
+          ? resolution.value
+          : resolution.value === undefined &&
+              concreteModelKey &&
+              isFlux3ImageModel(concreteModelKey)
+            ? '1k'
+            : resolvedResolution,
       type,
       width: dimensions.width,
     });
@@ -191,25 +195,7 @@ export class AgentGenerationCostToolHandler {
       });
       return this.result(
         balance,
-        quote.isAvailable && quote.credits !== null
-          ? {
-              credits: quote.credits,
-              ...(isAutoPick && quote.modelKey
-                ? { isAutoPick: true, modelKey: quote.modelKey }
-                : {}),
-              status: 'estimated',
-            }
-          : {
-              credits: null,
-              ...(isAutoPick && quote.modelKey
-                ? { modelKey: quote.modelKey }
-                : {}),
-              status: 'unavailable',
-              ...(quote.unavailableDetail
-                ? { unavailableDetail: quote.unavailableDetail }
-                : {}),
-              unavailableReason: quote.unavailableReason,
-            },
+        this.displayEstimate(quote, Boolean(isAutoPick)),
       );
     } catch (error: unknown) {
       // Invalid output counts reject; the tool still answers with the balance.
@@ -274,7 +260,10 @@ export class AgentGenerationCostToolHandler {
           : { hasImageInput: params.hasImageInput === true }),
         organizationId: ctx.organizationId,
         // The priority `generate` routes with, so both land on one model.
-        prioritize: ctx.generationPriority || RouterPriority.QUALITY,
+        prioritize:
+          type === 'video'
+            ? resolveAgentVideoPriority(ctx)
+            : ctx.generationPriority || RouterPriority.QUALITY,
         ...(prompt ? { prompt } : {}),
         threadId: ctx.threadId,
         userId: interactiveUserId(ctx),
@@ -424,6 +413,35 @@ export class AgentGenerationCostToolHandler {
     } catch {
       return null;
     }
+  }
+
+  private displayEstimate(
+    quote: AgentGenerationQuote,
+    isAutoPick: boolean,
+  ): StudioGenerationCostEstimate {
+    const picked =
+      isAutoPick && quote.modelKey ? { modelKey: quote.modelKey } : undefined;
+    if (!quote.isAvailable || quote.credits === null)
+      return {
+        credits: null,
+        ...picked,
+        status: 'unavailable',
+        ...(quote.unavailableDetail
+          ? { unavailableDetail: quote.unavailableDetail }
+          : {}),
+        unavailableReason: quote.unavailableReason,
+      };
+    return {
+      credits: quote.credits,
+      ...(quote.maximumCredits !== undefined
+        ? {
+            estimatedCredits: quote.credits,
+            maximumCredits: quote.maximumCredits,
+          }
+        : {}),
+      ...(picked ? { ...picked, isAutoPick: true } : {}),
+      status: 'estimated',
+    };
   }
 
   private result(

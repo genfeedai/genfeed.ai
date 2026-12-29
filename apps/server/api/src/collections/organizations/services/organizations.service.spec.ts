@@ -53,6 +53,16 @@ describe('OrganizationsService', () => {
     );
   });
 
+  it('does not load the webhook secret with an organization', async () => {
+    organizationDelegate.findFirst.mockResolvedValue({ id: 'org_1' });
+
+    await service.findOne({ _id: 'org_1' });
+
+    const [{ include }] = organizationDelegate.findFirst.mock.calls[0];
+    expect(include.settings.select).toHaveProperty('webhookEndpoint', true);
+    expect(include.settings.select).not.toHaveProperty('webhookSecret');
+  });
+
   it('normalizes app organization category values before create', async () => {
     organizationDelegate.create.mockResolvedValue({
       category: 'BUSINESS',

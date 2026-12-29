@@ -61,7 +61,7 @@ function resolveSeedSummary(
 }
 
 export function useContentPlansColumns() {
-  const translate = useTranslations('common.automation.contentPlans');
+  const translate = useTranslations('pages.automation.contentPlans');
 
   const columns = useMemo<TableColumn<IContentPlan>[]>(
     () => [

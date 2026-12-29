@@ -1,4 +1,13 @@
 import { createHash } from 'node:crypto';
+import {
+  assertYoutubeAvailable,
+  isYoutubeHiddenFrom,
+  namesYoutube,
+  runWithYoutubeExclusion,
+  youtubeExclusionInput,
+  youtubeExclusionKeySuffix,
+} from '@api/action-origin/youtube-app-only.policy';
+import { hasHiddenYoutubeHistory } from '@api/action-origin/youtube-app-only.records';
 import { PerformanceSummaryService } from '@api/collections/content-performance/services/performance-summary.service';
 import { GetForecastDto } from '@api/collections/insights/dto/forecast.dto';
 import { PredictViralDto } from '@api/collections/insights/dto/predict-viral.dto';
@@ -7,17 +16,12 @@ import {
   INSIGHT_GENERATION_ACTION_IDS,
 } from '@api/collections/insights/services/insight-generation-workflow-definition';
 import { ModelsService } from '@api/collections/models/services/models.service';
-import { baseModelKey } from '@api/collections/models/utils/model-key.util';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
-import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import { insightDraftsTokenLimit } from '@api/constants/text-generation-limits.constant';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
-import {
-  calculateSettledTextCredits,
-  type ReportedTextUsage,
-} from '@api/helpers/utils/text-pricing/text-pricing.util';
+import { calculateDefaultTextCharge } from '@api/helpers/utils/text-pricing/default-text-charge.util';
 import { scopedWhere } from '@api/index';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { LlmStructuredOutputError } from '@api/services/integrations/llm/llm-structured-output.error';
@@ -36,11 +40,13 @@ import {
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import type { InsightGenerationWorkflowInput } from '@genfeedai/contracts/interfaces';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
-import type { Forecast, Insight } from '@genfeedai/prisma';
+import { type Forecast, type Insight, Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   type OnModuleInit,
   Optional,
@@ -50,6 +56,17 @@ import type { ZodType } from 'zod';
 
 /** Brands whose performance grounds an organisation-level insight prompt. */
 const INSIGHT_GROUNDING_BRAND_LIMIT = 3;
+
+/**
+ * Stored insights and forecasts are computed from every brand's performance,
+ * so a brand-limited request must not read or change them.
+ */
+function assertSeesWholeOrganization(): void {
+  if (!getBrandLimit()) return;
+  throw new ForbiddenException(
+    'This covers the whole organization. Ask an owner or admin.',
+  );
+}
 
 const INSIGHTS_TEXT_MODEL = LLM_DEFAULTS.planning;
 
@@ -69,6 +86,8 @@ type InsightData = {
   expiresAt?: string | null;
   impact?: string;
   isDismissed?: boolean;
+  /** Generated for outside callers, without YouTube. */
+  isFromOutsideApp?: boolean;
   isRead?: boolean;
   relatedMetrics?: string[];
   title?: string;
@@ -76,6 +95,8 @@ type InsightData = {
 
 type InsightGenerationPlan = {
   existingIds: string[];
+  /** Set for a run an outside caller started: it reads and writes no YouTube. */
+  isYoutubeExcluded?: true;
   missingCount: number;
   organizationId: string;
 };
@@ -110,15 +131,21 @@ export class InsightsService implements OnModuleInit {
   onModuleInit(): void {
     this.workflowRunner.registerAction(
       INSIGHT_GENERATION_ACTION_IDS.LOAD,
-      ({ input }) =>
-        this.loadInsightGenerationContext(
-          input.request as InsightGenerationWorkflowInput,
-        ),
+      ({ input }) => {
+        const request = input.request as InsightGenerationWorkflowInput;
+        return runWithYoutubeExclusion(request.isYoutubeExcluded === true, () =>
+          this.loadInsightGenerationContext(request),
+        );
+      },
     );
     this.workflowRunner.registerAction(
       INSIGHT_GENERATION_ACTION_IDS.GENERATE,
-      ({ input }) =>
-        this.generateInsightDrafts(input.plan as InsightGenerationPlan),
+      ({ input }) => {
+        const plan = input.plan as InsightGenerationPlan;
+        return runWithYoutubeExclusion(plan.isYoutubeExcluded === true, () =>
+          this.generateInsightDrafts(plan),
+        );
+      },
     );
     this.workflowRunner.registerAction(
       INSIGHT_GENERATION_ACTION_IDS.PERSIST,
@@ -138,8 +165,34 @@ export class InsightsService implements OnModuleInit {
     return Math.min(Math.max(limit, 1), 50);
   }
 
-  private activeInsightFilters(now: Date) {
+  /**
+   * An insight keeps no list of its sources. Once an organization has YouTube
+   * history, outside callers get only the insights generated without it, and
+   * the app keeps its own list.
+   */
+  private async activeInsightFilters(
+    organizationId: string,
+    now: Date,
+  ): Promise<Prisma.InsightWhereInput> {
+    const path = ['isFromOutsideApp'];
+    const isExcluded: Prisma.InsightWhereInput = {
+      data: { equals: true, path },
+    };
+    const hasHiddenHistory = await hasHiddenYoutubeHistory(
+      this.prisma,
+      organizationId,
+    );
     return {
+      AND: hasHiddenHistory
+        ? [isExcluded]
+        : [
+            {
+              OR: [
+                { data: { equals: Prisma.AnyNull, path } },
+                { NOT: [isExcluded] },
+              ],
+            },
+          ],
       isDismissed: false,
       isRead: false,
       OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
@@ -180,6 +233,7 @@ export class InsightsService implements OnModuleInit {
     dto: GetForecastDto,
     organizationId: string,
   ): Promise<Forecast[]> {
+    assertSeesWholeOrganization();
     this.logger.debug('Generating forecasts', {
       metrics: dto.metrics,
       organizationId,
@@ -243,8 +297,10 @@ export class InsightsService implements OnModuleInit {
     organizationId: string,
     limit: number = 5,
   ): Promise<Insight[]> {
+    if (getBrandLimit()) return [];
     try {
       const cappedLimit = this.capInsightLimit(limit);
+      const isHidden = isYoutubeHiddenFrom();
       this.logger.debug('Getting insights', {
         limit: cappedLimit,
         organizationId,
@@ -252,14 +308,19 @@ export class InsightsService implements OnModuleInit {
 
       const rows = await this.prisma.insight.findMany({
         orderBy: { createdAt: 'desc' },
-        take: cappedLimit,
+        // An insight has no platform column, so an outside caller's page is cut
+        // after the ones that name YouTube are gone.
+        ...(isHidden ? {} : { take: cappedLimit }),
         where: scopedWhere(
           organizationId,
-          this.activeInsightFilters(new Date()),
+          await this.activeInsightFilters(organizationId, new Date()),
         ),
       });
+      const visible = isHidden
+        ? rows.filter((row) => !namesYoutube(row.data)).slice(0, cappedLimit)
+        : rows;
 
-      return rows.map((row) => this.toInsightDocument(row));
+      return visible.map((row) => this.toInsightDocument(row));
     } catch (error: unknown) {
       this.logger.error('Failed to get insights', { error });
       throw error;
@@ -270,13 +331,19 @@ export class InsightsService implements OnModuleInit {
     organizationId: string,
     limit: number = 5,
   ): Promise<void> {
+    if (getBrandLimit()) return;
     if (!(await this.moduleAccess.canStartWork(organizationId, 'analytics')))
       return;
     if (!(await this.needsInsightGeneration(organizationId, limit))) {
       return;
     }
 
+    const hasHiddenHistory = await hasHiddenYoutubeHistory(
+      this.prisma,
+      organizationId,
+    );
     const request: InsightGenerationWorkflowInput = {
+      ...(hasHiddenHistory ? youtubeExclusionInput() : {}),
       limit: this.capInsightLimit(limit),
       organizationId,
     };
@@ -289,7 +356,7 @@ export class InsightsService implements OnModuleInit {
         organizationId,
         source: 'insights-fill',
       },
-      `insight-generate-${organizationId}`,
+      `insight-generate-${organizationId}${hasHiddenHistory ? youtubeExclusionKeySuffix() : ''}`,
       {
         attempts: 3,
         dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
@@ -303,7 +370,10 @@ export class InsightsService implements OnModuleInit {
   ): Promise<boolean> {
     const cappedLimit = this.capInsightLimit(limit);
     const activeCount = await this.prisma.insight.count({
-      where: scopedWhere(organizationId, this.activeInsightFilters(new Date())),
+      where: scopedWhere(
+        organizationId,
+        await this.activeInsightFilters(organizationId, new Date()),
+      ),
     });
 
     return activeCount < cappedLimit;
@@ -319,11 +389,12 @@ export class InsightsService implements OnModuleInit {
       take: limit,
       where: scopedWhere(
         request.organizationId,
-        this.activeInsightFilters(new Date()),
+        await this.activeInsightFilters(request.organizationId, new Date()),
       ),
     });
     return {
       existingIds: existing.map(({ id }) => id),
+      ...(request.isYoutubeExcluded ? { isYoutubeExcluded: true } : {}),
       missingCount: Math.max(0, limit - existing.length),
       organizationId: request.organizationId,
     };
@@ -340,6 +411,7 @@ export class InsightsService implements OnModuleInit {
     organizationId: string,
     dto: { isDismissed?: boolean; isRead?: boolean },
   ): Promise<Insight> {
+    assertSeesWholeOrganization();
     try {
       this.logger.debug('Updating insight', { insightId, organizationId });
 
@@ -349,8 +421,12 @@ export class InsightsService implements OnModuleInit {
       });
 
       if (!existing) throw new Error('Insight not found');
-
       const data = (existing.data as InsightData) ?? {};
+      const isUnproven =
+        data.isFromOutsideApp !== true &&
+        (await hasHiddenYoutubeHistory(this.prisma, organizationId));
+      if (isUnproven || namesYoutube(data)) assertYoutubeAvailable();
+
       const insight = await this.prisma.insight.update({
         where: scopedWhere(organizationId, { id: insightId }),
         data: {
@@ -652,6 +728,7 @@ to act on it, and the metrics it relates to.`;
           expiresAt: expiresAt.toISOString(),
           isDismissed: false,
           isRead: false,
+          ...(plan.isYoutubeExcluded ? { isFromOutsideApp: true } : {}),
         },
         expiresAt,
         isDismissed: false,
@@ -696,7 +773,8 @@ to act on it, and the metrics it relates to.`;
           model: INSIGHTS_TEXT_MODEL,
           onAttempt: async (response) => {
             onBilling?.(
-              await this.calculateDefaultTextCharge(
+              await calculateDefaultTextCharge(
+                this.modelsService,
                 { max_completion_tokens: maxTokens, prompt },
                 response.choices?.[0]?.message?.content ?? '',
                 response.usage,
@@ -722,23 +800,5 @@ to act on it, and the metrics it relates to.`;
         'Analytics insight generation is temporarily unavailable',
       );
     }
-  }
-
-  private async calculateDefaultTextCharge(
-    input: Record<string, unknown>,
-    output: string,
-    usage: ReportedTextUsage | undefined,
-  ): Promise<number> {
-    const model = await this.modelsService.findOne({
-      key: baseModelKey(DEFAULT_TEXT_MODEL),
-    });
-
-    if (!model) {
-      throw new Error(
-        `Model pricing is not configured for ${DEFAULT_TEXT_MODEL}`,
-      );
-    }
-
-    return calculateSettledTextCredits(model, input, output, usage);
   }
 }

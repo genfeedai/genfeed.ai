@@ -46,6 +46,7 @@ import type {
 import type { Prisma, ReferralCode } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runAcrossBrands } from '@libs/prisma/brand-limit.context';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -234,12 +235,15 @@ export class ReferralsService {
   ): Promise<IReferralCode> {
     const account = await this.resolveActorAccount(actor);
     await this.ensureCode(actor, account.id);
-    const held = await this.prisma.referralCode.count({
-      where: {
-        ownerUserId: actor.userId,
-        rewardBillingAccountId: account.id,
-      },
-    });
+    // A per-owner cap, whichever brand each code is shared with.
+    const held = await runAcrossBrands(() =>
+      this.prisma.referralCode.count({
+        where: {
+          ownerUserId: actor.userId,
+          rewardBillingAccountId: account.id,
+        },
+      }),
+    );
     if (held >= REFERRAL_CODES_PER_OWNER_LIMIT) {
       throw new BadRequestException(
         `You can hold up to ${REFERRAL_CODES_PER_OWNER_LIMIT} affiliate codes.`,

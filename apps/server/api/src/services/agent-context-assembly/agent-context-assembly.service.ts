@@ -1,3 +1,7 @@
+import {
+  hiddenYoutubeNullableWhere,
+  isYoutubeHiddenFrom,
+} from '@api/action-origin/youtube-app-only.policy';
 import { BrandMemoryService } from '@api/collections/brand-memory/services/brand-memory.service';
 import { BrandOsRevisionsService } from '@api/collections/brands/services/brand-os-revisions.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
@@ -8,6 +12,7 @@ import { KnowledgeContextCoverageService } from '@api/collections/contexts/servi
 import { describeContextCoverage } from '@api/collections/contexts/utils/context-coverage.util';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { MembersService } from '@api/collections/members/services/members.service';
+import { findWritingModelKey } from '@api/collections/models/utils/non-writing-models.util';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { SCOPED_CACHE_TAGS } from '@api/common/constants/cache-patterns.constants';
 import { scopedWhere } from '@api/index';
@@ -58,6 +63,7 @@ import {
 } from './brand-context-fields.util';
 import {
   applyBrandGuidance,
+  hideVoiceSamples,
   withApprovedBrandVoice,
 } from './brand-voice-source.util';
 import { rankByQueryOverlap } from './text-overlap.util';
@@ -202,6 +208,7 @@ export class AgentContextAssemblyService {
       // The scoped tag lets brand-kit writes bust every brand-ctx variant for
       // the org without a keyspace SCAN.
       {
+        brandId: effectiveBrandId,
         tags: [SCOPED_CACHE_TAGS.BRAND_CONTEXT(organizationId)],
         ttl: CACHE_TTL_BRAND,
       },
@@ -219,7 +226,7 @@ export class AgentContextAssemblyService {
         this.cacheService.generateKey('brand-assets', organizationId, brandId),
         async () =>
           this.brandsService.resolveBrandKitAssets(brandId, organizationId),
-        { ttl: CACHE_TTL_BRAND },
+        { brandId, ttl: CACHE_TTL_BRAND },
       ),
       this.cacheService.getOrSet(
         this.cacheService.generateKey('org-settings', organizationId),
@@ -227,7 +234,7 @@ export class AgentContextAssemblyService {
           this.organizationSettingsService.findOne({
             organizationId: organizationId,
           }),
-        { ttl: CACHE_TTL_BRAND },
+        { isBrandNeutral: true, ttl: CACHE_TTL_BRAND },
       ),
     ]);
     const effectiveBrandAgentConfig = withApprovedBrandVoice(
@@ -243,6 +250,11 @@ export class AgentContextAssemblyService {
       brandKitAssets,
       effectiveBrandAgentConfig,
       layers.brandGuidance,
+    );
+    await hideVoiceSamples(this.prisma, organizationId, brandId, context);
+    context.defaultModel = await findWritingModelKey(
+      this.prisma,
+      context.defaultModel,
     );
     // Brand-owned like saved memory: only for an explicit brand scope, never
     // for the member's cosmetic fallback brand.
@@ -678,10 +690,15 @@ export class AgentContextAssemblyService {
     context: AssembledBrandContext,
   ): Promise<void> {
     const insights = await this.cacheService.getOrSet(
-      this.cacheService.generateKey('brand-mem', organizationId, brandId),
+      this.cacheService.generateKey(
+        'brand-mem',
+        organizationId,
+        brandId,
+        ...(isYoutubeHiddenFrom() ? ['without-youtube'] : []),
+      ),
       async () =>
         this.brandMemoryService.getInsights(organizationId, brandId, 10),
-      { ttl: CACHE_TTL_MEMORY },
+      { brandId, ttl: CACHE_TTL_MEMORY },
     );
 
     if (insights?.length) {
@@ -838,6 +855,7 @@ export class AgentContextAssemblyService {
       brandId,
       platform || 'all',
       query?.trim() || 'recency',
+      ...(isYoutubeHiddenFrom() ? ['without-youtube'] : []),
     );
 
     const summaries = await this.cacheService.getOrSet(
@@ -850,7 +868,7 @@ export class AgentContextAssemblyService {
           RECENT_POSTS_LIMIT,
           query,
         ),
-      { ttl: CACHE_TTL_POSTS },
+      { brandId, ttl: CACHE_TTL_POSTS },
     );
 
     if (summaries?.length) {
@@ -960,6 +978,8 @@ export class AgentContextAssemblyService {
         brandId,
         createdAt: { gte: cutoff },
         ...(platform ? { platform } : {}),
+        // Drafts with no network yet stay in, so null platforms are kept.
+        ...hiddenYoutubeNullableWhere('youtube'),
       }),
     });
 

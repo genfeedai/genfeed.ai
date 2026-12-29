@@ -11,6 +11,7 @@ import { YoutubeAnalyticsService } from '@api/services/integrations/youtube/serv
 import { YoutubeAuthService } from '@api/services/integrations/youtube/services/modules/youtube-auth.service';
 import { YoutubeCommentsService } from '@api/services/integrations/youtube/services/modules/youtube-comments.service';
 import { YoutubeMetadataService } from '@api/services/integrations/youtube/services/modules/youtube-metadata.service';
+import { YoutubePostsService } from '@api/services/integrations/youtube/services/modules/youtube-posts.service';
 import { YoutubeUploadService } from '@api/services/integrations/youtube/services/modules/youtube-upload.service';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import { YoutubeAuthorizedSignalsService } from '@api/services/integrations/youtube/services/youtube-authorized-signals.service';
@@ -42,6 +43,7 @@ const BaseModule = createServiceModule(YoutubeService, {
     YOUTUBE_UPLOADS_PROVIDER,
     YoutubeAnalyticsService,
     YoutubeCommentsService,
+    YoutubePostsService,
   ],
 });
 

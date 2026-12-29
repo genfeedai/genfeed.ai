@@ -13,7 +13,6 @@ describe('WorkflowStepChargeService', () => {
   it.each([
     ['iterativeSeoRefine', 15],
     ['talkingHeadScript', 3],
-    ['textToSpeech', 3],
   ] as const)('charges a finished %s once, at %i', async (actionId, price) => {
     const ledger = createStepChargeLedger();
 
@@ -35,12 +34,16 @@ describe('WorkflowStepChargeService', () => {
     };
 
     await expect(
-      ledger.stepCharge.run('textToSpeech', stepRun, fail),
+      ledger.stepCharge.run('talkingHeadScript', stepRun, fail),
     ).rejects.toThrow('provider down');
     expect(ledger.charges).toEqual([]);
     expect(ledger.heldCredits()).toBe(0);
 
-    await ledger.stepCharge.run('textToSpeech', stepRun, async () => 'audio');
+    await ledger.stepCharge.run(
+      'talkingHeadScript',
+      stepRun,
+      async () => 'script',
+    );
     expect(ledger.balance()).toBe(97);
   });
 
@@ -110,7 +113,11 @@ describe('WorkflowStepChargeService', () => {
       { ...stepRun, executionId: 'execution-2' },
       { ...stepRun, nodeId: 'step-2' },
     ]) {
-      await ledger.stepCharge.run('textToSpeech', target, async () => 'audio');
+      await ledger.stepCharge.run(
+        'talkingHeadScript',
+        target,
+        async () => 'script',
+      );
     }
     expect(ledger.charges).toEqual([3, 3, 3]);
   });
@@ -129,7 +136,11 @@ describe('WorkflowStepChargeService', () => {
       },
       async () => 'post',
     );
-    await ledger.stepCharge.run('textToSpeech', stepRun, async () => 'audio');
+    await ledger.stepCharge.run(
+      'talkingHeadScript',
+      stepRun,
+      async () => 'script',
+    );
 
     expect(ledger.charges).toEqual([2, 3]);
   });

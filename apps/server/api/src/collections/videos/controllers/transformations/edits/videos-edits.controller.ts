@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { settleSharedIngredientGeneration } from '@api/collections/ingredients/utils/ingredient-status-transition.util';
@@ -195,6 +194,7 @@ export class VideosEditsController {
             ingredientData.id,
             `videos`,
             {
+              discardAfterUpload: true,
               path: output,
               type: FileInputType.FILE,
             },
@@ -213,15 +213,6 @@ export class VideosEditsController {
             meta.s3Key,
             WebSocketEventType.VIDEO_TRIMMED,
           );
-
-          try {
-            fs.unlinkSync(output);
-          } catch (error: unknown) {
-            this.loggerService.warn(
-              `Failed to cleanup temp file: ${output}`,
-              error,
-            );
-          }
         })
         .catch(async (error: unknown) => {
           this.loggerService.error(`${url} trimVideo failed`, error);
@@ -350,7 +341,11 @@ export class VideosEditsController {
           const meta = await this.filesClientService.uploadToS3(
             ingredientData.id,
             `videos`,
-            { path: output, type: FileInputType.FILE },
+            {
+              discardAfterUpload: true,
+              path: output,
+              type: FileInputType.FILE,
+            },
           );
 
           await this.metadataService.patch(metadataData.id, {
@@ -367,15 +362,6 @@ export class VideosEditsController {
             meta.s3Key,
             WebSocketEventType.VIDEO_REVERSED,
           );
-
-          try {
-            fs.unlinkSync(output);
-          } catch (error: unknown) {
-            this.loggerService.warn(
-              `Failed to cleanup temp file: ${output}`,
-              error,
-            );
-          }
         })
         .catch((error: unknown) => {
           this.loggerService.error(`${url} addTextOverlay failed`, error);

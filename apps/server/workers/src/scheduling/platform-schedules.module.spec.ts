@@ -7,9 +7,16 @@ vi.hoisted(() => {
 });
 
 import { CreditsModule } from '@api/collections/credits/credits.module';
+import { WorkflowDelayRecoveryService } from '@api/collections/workflows/services/workflow-delay-recovery.service';
+import { WorkflowsModule } from '@api/collections/workflows/workflows.module';
+import { AdminEconomicsModule } from '@api/endpoints/admin/economics/economics.module';
+import { ProviderBalancesModule } from '@api/endpoints/admin/economics/provider-balances.module';
+import { ProviderBalancesService } from '@api/endpoints/admin/economics/provider-balances.service';
 import { WebhooksMediaModule } from '@api/endpoints/webhooks/webhooks-media.module';
+import { AgentEventWaitService } from '@api/services/agent-event-run/agent-event-wait.service';
 import { ByokModule } from '@api/services/byok/byok.module';
 import { CacheModule } from '@api/services/cache/cache.module';
+import { ProviderCreditAlertsModule } from '@api/services/integrations/_shared/provider-credit-alerts.module';
 import { CrunContractImportService } from '@api/services/integrations/crun/contracts/crun-contract-import.service';
 import { CrunModule } from '@api/services/integrations/crun/crun.module';
 import { CrunClient } from '@api/services/integrations/crun/crun-client.service';
@@ -26,6 +33,7 @@ import {
   SELF_DECLARED_DEPS_METADATA,
 } from '@nestjs/common/constants';
 import { Test } from '@nestjs/testing';
+import { CronCreditsModule } from '@workers/crons/credits/cron.credits.module';
 import { PlatformMediaSchedulesService } from '@workers/scheduling/platform-media-schedules.service';
 import { PlatformSchedulesModule } from '@workers/scheduling/platform-schedules.module';
 import { CrunReconcileService } from '@workers/services/crun-reconcile.service';
@@ -40,6 +48,24 @@ function providerToken(provider: Provider): unknown {
 }
 
 describe('PlatformSchedulesModule', () => {
+  it('shares the balance service without registering admin routes in workers', () => {
+    const imports = (owner: object): unknown[] =>
+      Reflect.getMetadata(MODULE_METADATA.IMPORTS, owner) ?? [];
+    expect(imports(PlatformSchedulesModule)).toContain(CronCreditsModule);
+    expect(imports(CronCreditsModule)).toContain(ProviderBalancesModule);
+    expect(imports(CronCreditsModule)).not.toContain(AdminEconomicsModule);
+    expect(imports(AdminEconomicsModule)).toContain(ProviderBalancesModule);
+    expect(
+      Reflect.getMetadata(MODULE_METADATA.EXPORTS, ProviderBalancesModule),
+    ).toContain(ProviderBalancesService);
+    expect(
+      Reflect.getMetadata(
+        MODULE_METADATA.CONTROLLERS,
+        ProviderBalancesModule,
+      ) ?? [],
+    ).toEqual([]);
+  });
+
   it('resolves reconciliation through the real Crun module export boundary', async () => {
     const module = await Test.createTestingModule({
       imports: [CrunModule],
@@ -49,6 +75,8 @@ describe('PlatformSchedulesModule', () => {
       ],
     })
       .overrideModule(ByokModule)
+      .useModule(EmptyDependencyFixtureModule)
+      .overrideModule(ProviderCreditAlertsModule)
       .useModule(EmptyDependencyFixtureModule)
       .overrideModule(CacheModule)
       .useModule(EmptyDependencyFixtureModule)
@@ -98,6 +126,21 @@ describe('PlatformSchedulesModule', () => {
       Reflect.getMetadata(MODULE_METADATA.EXPORTS, VideoCompletionCoreModule),
     ).toContain(VideoCompletionService);
   });
+
+  it.each([
+    ['waiting agent events (#14337)', AgentEventWaitService],
+    ['delayed runs (#14345)', WorkflowDelayRecoveryService],
+  ])('reaches the sweep over %s through WorkflowsModule', (_name, sweep) => {
+    const read = (key: string, target: object): unknown[] =>
+      Reflect.getMetadata(key, target) ?? [];
+
+    expect(read(MODULE_METADATA.IMPORTS, PlatformSchedulesModule)).toContain(
+      WorkflowsModule,
+    );
+    expect(read(MODULE_METADATA.PROVIDERS, WorkflowsModule)).toContain(sweep);
+    expect(read(MODULE_METADATA.EXPORTS, WorkflowsModule)).toContain(sweep);
+  });
+
   it('registers every BullMQ queue its providers inject', () => {
     const imports: unknown[] =
       Reflect.getMetadata(MODULE_METADATA.IMPORTS, PlatformSchedulesModule) ??

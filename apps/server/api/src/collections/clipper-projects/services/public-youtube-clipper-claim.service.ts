@@ -1,12 +1,22 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
 import type { ClipperProjectDocument } from '@api/collections/clipper-projects/schemas/clipper-project.schema';
+import {
+  claimedClipperSource,
+  PublicYoutubeClipperLibraryService,
+} from '@api/collections/clipper-projects/services/public-youtube-clipper-library.service';
 import { buildClipperProjectReadiness } from '@api/collections/clipper-shared/clipper-terminal-contract.util';
+import { WorkflowArtifactLifecycleService } from '@api/collections/workflows/services/workflow-artifact-lifecycle.service';
+import { PUBLIC_LONG_FORM_ORGANIZATION_ID } from '@api/collections/workflows/services/youtube-long-form-workflow.constants';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
-import { PublicClipperToolStoreService } from '@api/services/public-clipper-tool/public-clipper-tool-store.service';
+import {
+  PublicClipperToolStoreService,
+  type StoredPublicYoutubeClipperSession,
+  type StoredPublicYoutubeHighlight,
+  type StoredPublicYoutubePreview,
+} from '@api/services/public-clipper-tool/public-clipper-tool-store.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { CLIPPER_SOURCE_SCHEMA_VERSION } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { ConflictException, GoneException, Injectable } from '@nestjs/common';
@@ -21,7 +31,9 @@ interface ClaimPublicYoutubeClipperInput {
 @Injectable()
 export class PublicYoutubeClipperClaimService {
   constructor(
+    private readonly artifacts: WorkflowArtifactLifecycleService,
     private readonly clipperProjectsService: ClipperProjectsService,
+    private readonly library: PublicYoutubeClipperLibraryService,
     private readonly prisma: PrismaService,
     private readonly store: PublicClipperToolStoreService,
   ) {}
@@ -69,6 +81,7 @@ export class PublicYoutubeClipperClaimService {
       : undefined;
     const terminalAt = preview ? new Date() : null;
     const projectStatus = preview ? 'completed' : 'analyzed';
+    const resultId = `public-youtube-clipper-result-${tokenHash}`;
 
     try {
       await this.prisma.$transaction(async (transaction) => {
@@ -85,13 +98,24 @@ export class PublicYoutubeClipperClaimService {
           }
         }
 
+        if (session.uploadArtifactId) {
+          // Keep the uploaded video: unclaimed uploads are deleted after a day.
+          await this.artifacts.markPromoted({
+            artifactId: session.uploadArtifactId,
+            organizationId: PUBLIC_LONG_FORM_ORGANIZATION_ID,
+            targetId: projectId,
+            targetType: 'clipper-project',
+            userId,
+          });
+        }
+
         await transaction.clipperProject.create({
           data: {
             ...(input.brandId ? { brandId: input.brandId } : {}),
             config: this.toJsonValue({
               highlights: session.highlights,
               language: session.language,
-              name: 'Free YouTube clip project',
+              name: 'Free clip project',
               publicTool: {
                 claimedAt: new Date().toISOString(),
                 previewIncluded: Boolean(preview),
@@ -105,24 +129,7 @@ export class PublicYoutubeClipperClaimService {
                 minDuration: 15,
                 mode: 'raw-cut',
               },
-              ...(session.sourceArtifact
-                ? {
-                    source: {
-                      artifact: session.sourceArtifact,
-                      fingerprint: session.sourceFingerprint,
-                      flow: 'review',
-                      kind: 'youtube',
-                      maxRetries: 3,
-                      retryCount: 0,
-                      schemaVersion: CLIPPER_SOURCE_SCHEMA_VERSION,
-                      status: 'completed',
-                      updatedAt: new Date().toISOString(),
-                    },
-                  }
-                : {}),
-              ...(session.sourceVideoS3Key
-                ? { sourceVideoS3Key: session.sourceVideoS3Key }
-                : {}),
+              ...this.projectSource(session),
               sourceVideoUrl: session.sourceVideoUrl,
               transcriptSegments: session.transcriptSegments,
               ...(session.transcriptSrt
@@ -153,20 +160,8 @@ export class PublicYoutubeClipperClaimService {
         if (preview && highlight) {
           await transaction.clipperResult.create({
             data: {
-              data: {
-                clipType: highlight.clip_type,
-                duration: highlight.end_time - highlight.start_time,
-                endTime: highlight.end_time,
-                index: 0,
-                providerName: 'public-youtube-clipper-tool',
-                publicPreview: true,
-                startTime: highlight.start_time,
-                summary: highlight.summary,
-                tags: highlight.tags,
-                title: highlight.title,
-                videoUrl: preview.url,
-              },
-              id: `public-youtube-clipper-result-${tokenHash}`,
+              data: this.clipData(preview, highlight),
+              id: resultId,
               isSelected: true,
               mode: 'raw-cut',
               organizationId,
@@ -207,11 +202,50 @@ export class PublicYoutubeClipperClaimService {
     }
 
     await this.store.deleteSession(input.previewToken);
+    // Only the claim that created the project gets here, so a repeated or
+    // concurrent claim never adds a second Library item.
+    await this.library.save({
+      brandId: input.brandId,
+      clipperResultId: preview && highlight ? resultId : undefined,
+      projectId,
+      session,
+      user: input.user,
+    });
     const claimed = await this.findOwnedProject(projectId, organizationId);
     if (!claimed) {
       throw this.alreadyClaimed();
     }
     return claimed;
+  }
+
+  private clipData(
+    preview: StoredPublicYoutubePreview,
+    highlight: StoredPublicYoutubeHighlight,
+  ) {
+    return {
+      clipType: highlight.clip_type,
+      duration: highlight.end_time - highlight.start_time,
+      endTime: highlight.end_time,
+      index: 0,
+      providerName: 'public-youtube-clipper-tool',
+      publicPreview: true,
+      startTime: highlight.start_time,
+      summary: highlight.summary,
+      tags: highlight.tags,
+      title: highlight.title,
+      ...(preview.s3Key ? { videoS3Key: preview.s3Key } : {}),
+      videoUrl: preview.url,
+    };
+  }
+
+  private projectSource(session: StoredPublicYoutubeClipperSession) {
+    const source = claimedClipperSource(session);
+    return {
+      ...(source ? { source } : {}),
+      ...(session.sourceVideoS3Key
+        ? { sourceVideoS3Key: session.sourceVideoS3Key }
+        : {}),
+    };
   }
 
   private findOwnedProject(

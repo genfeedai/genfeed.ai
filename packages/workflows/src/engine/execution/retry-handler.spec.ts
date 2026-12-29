@@ -9,7 +9,6 @@ import {
   calculateRetryDelay,
   createRetryHandler,
   isRetryableError,
-  sleep,
   withRetry,
 } from './retry-handler';
 
@@ -40,14 +39,6 @@ describe('calculateRetryDelay', () => {
       maxDelayMs: 5000,
     });
     expect(delay).toBeLessThanOrEqual(5000);
-  });
-});
-
-describe('sleep', () => {
-  it('resolves after delay', async () => {
-    const start = Date.now();
-    await sleep(50);
-    expect(Date.now() - start).toBeGreaterThanOrEqual(40);
   });
 });
 

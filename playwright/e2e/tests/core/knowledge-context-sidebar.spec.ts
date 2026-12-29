@@ -1,10 +1,11 @@
 import { waitRealTime } from '@e2e/utils/real-time';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { brandPath } from '../../utils/app-chrome';
 
-const ROUTE = brandPath('/settings/knowledge');
+const ROUTE = brandPath(APP_ROUTES.SETTINGS.KNOWLEDGE);
 const RELOAD_DELAY_MS = 800;
 
 function source(id: string, title: string) {
@@ -85,9 +86,11 @@ test.describe('Knowledge context sidebar', () => {
   }) => {
     await page.setViewportSize({ height: 900, width: 1440 });
     await mockKnowledge(page);
-    await page.goto(`${ROUTE}?sourceId=source-a`);
+    await page.goto(`${ROUTE}&sourceId=source-a`);
 
-    const sidebar = page.getByTestId('context-sidebar');
+    const sidebar = page
+      .getByTestId('settings-modal-sidebar')
+      .getByTestId('context-sidebar');
     const detail = page.getByTestId('knowledge-source-detail');
     await expect(detail).toContainText('Detail text for source-a');
 
@@ -97,7 +100,9 @@ test.describe('Knowledge context sidebar', () => {
       win.__sidebarGaps = 0;
       new MutationObserver(() => {
         const hasRail = Boolean(
-          document.querySelector('[data-testid="context-sidebar"]'),
+          document.querySelector(
+            '[data-testid="settings-modal-sidebar"] [data-testid="context-sidebar"]',
+          ),
         );
         const hasDetail = Boolean(
           document.querySelector('[data-testid="knowledge-source-detail"]'),

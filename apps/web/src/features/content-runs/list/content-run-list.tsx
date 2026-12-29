@@ -30,7 +30,7 @@ import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagina
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { CirclePlay, Sparkles } from 'lucide-react';
+import { CirclePlay, Play } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -78,7 +78,7 @@ function getPublishCount(run: ContentRunRecord): number {
 }
 
 export default function ContentRunListPage() {
-  const translate = useTranslations('common.automation.contentRuns');
+  const translate = useTranslations('pages.automation.contentRuns');
   const translateMenu = useTranslations('ui.filtersButton');
   const translateTotal = useTranslations('ui.listTotals');
   const collectionScope = useCollectionScope();
@@ -218,7 +218,7 @@ export default function ContentRunListPage() {
           ) : (
             <EmptyState
               surface="card"
-              icon={Sparkles}
+              icon={Play}
               preview="rows"
               title={
                 search

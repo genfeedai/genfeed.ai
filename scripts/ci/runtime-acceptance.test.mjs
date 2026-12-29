@@ -17,6 +17,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 
 import {
@@ -28,6 +29,7 @@ import {
   buildEvidence,
   buildLearningRedisReceipt,
   CRUN_SOURCE_CONTRACT,
+  captureCommand,
   cleanupFinalCrunResources,
   cleanupFinalOwnedDatabase,
   collectConnectedEvidence,
@@ -107,6 +109,7 @@ import {
   verifyVisualScenarioSources,
   visualProtocolFiles,
   visualSelection,
+  waitForPostgres,
   workBudget,
 } from './runtime-acceptance.mjs';
 
@@ -588,6 +591,82 @@ test('dataset entrypoints route smoke, profile and weekly scale to one bounded j
   }
 });
 
+const IMPORT_SPECIFIER_PATTERN =
+  /(?:\b(?:import|export)\b[^;'"`]*?\bfrom\s*|\bimport\s*\(?\s*)(['"])([^'"\n]+)\1/g;
+
+async function importClosure(entry) {
+  const files = new Set();
+  const bare = new Set();
+  const pending = [entry];
+  while (pending.length) {
+    const file = pending.pop();
+    if (files.has(file)) continue;
+    files.add(file);
+    const source = await readFile(file, 'utf8');
+    for (const [, , specifier] of source.matchAll(IMPORT_SPECIFIER_PATTERN)) {
+      if (specifier.startsWith('.'))
+        pending.push(path.resolve(path.dirname(file), specifier));
+      else if (!specifier.startsWith('node:')) bare.add(specifier);
+    }
+  }
+  return { files: [...files], bare: [...bare] };
+}
+
+test('dataset frozen controller carries every file it imports and runs from an empty directory', async (t) => {
+  const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
+  const shared = await readFile(DATASET_WORKFLOW, 'utf8');
+  const freeze = shared
+    .split('- name: Validate control identity and freeze controller\n')[1]
+    .split('\n      - name:')[0]
+    .split('        run: |\n')[1]
+    .replace(/^ {10}/gm, '')
+    .split('\n')
+    .filter(
+      (line) => !line.startsWith('node scripts/ci/runtime-acceptance.mjs'),
+    )
+    .join('\n');
+  const runnerTemp = await fixture(t);
+  const controlDir = path.join(runnerTemp, 'runtime-acceptance-control');
+  const frozen = spawnSync('bash', ['-c', freeze], {
+    encoding: 'utf8',
+    cwd: repoRoot,
+    env: {
+      ...process.env,
+      CONTROL_DIR: controlDir,
+      RUNNER_TEMP: runnerTemp,
+    },
+  });
+  assert.equal(frozen.status, 0, frozen.stderr);
+
+  const controller = fileURLToPath(CLI_PATH);
+  const relativeController = path.relative(repoRoot, controller);
+  const closure = await importClosure(controller);
+  assert.deepEqual(closure.bare, []);
+  assert.ok(
+    closure.files.some((file) => file.endsWith('visual-code/protocol.mjs')),
+  );
+  for (const file of closure.files) {
+    const relative = path.relative(repoRoot, file);
+    assert.deepEqual(
+      await readFile(path.join(controlDir, relative)),
+      await readFile(file),
+      `${relative} is imported by the controller but not frozen with it`,
+    );
+  }
+  assert.ok(
+    shared.includes(
+      `CONTROL_RUNNER=$RUNNER_TEMP/runtime-acceptance-control/${relativeController}`,
+    ),
+  );
+  const loaded = spawnSync(
+    process.execPath,
+    [path.join(controlDir, relativeController), 'unsupported'],
+    { encoding: 'utf8', cwd: await fixture(t) },
+  );
+  assert.equal(loaded.stderr, 'runtime-acceptance INVALID_COMMAND\n');
+  assert.equal(loaded.status, 1);
+});
+
 test('dataset group boundary accepts only three groups before creating deadline or state metadata', async (t) => {
   const shared = await readFile(DATASET_WORKFLOW, 'utf8');
   const anchor = shared
@@ -632,7 +711,7 @@ test('dataset group boundary accepts only three groups before creating deadline 
       );
       assert.ok(
         metadata.includes(
-          `CONTROL_RUNNER=${root}/runtime-acceptance-control.mjs\n`,
+          `CONTROL_RUNNER=${root}/runtime-acceptance-control/scripts/ci/runtime-acceptance.mjs\n`,
         ),
       );
     } else {
@@ -681,7 +760,7 @@ test('shared dataset job keeps control, candidate and guarded evidence boundarie
   assert.match(preflight, /id: preflight/);
   assert.match(
     preflight,
-    /preflight --repo "\$ACCEPTANCE_REPO" --state "\$ACCEPTANCE_STATE" --candidate-sha "\$CANDIDATE_SHA" --control-sha "\$CONTROL_SHA" --group "\$DATASET_GROUP"\n {10}test ! -e "\$CONTROL_RUNNER"\n {10}umask 077\n {10}cp scripts\/ci\/runtime-acceptance.mjs "\$CONTROL_RUNNER"\n {10}cp -R \.github\/actions\/setup-bun-env "\$RUNNER_TEMP\/setup-bun-env-control"/,
+    /preflight --repo "\$ACCEPTANCE_REPO" --state "\$ACCEPTANCE_STATE" --candidate-sha "\$CANDIDATE_SHA" --control-sha "\$CONTROL_SHA" --group "\$DATASET_GROUP"\n {10}test ! -e "\$CONTROL_DIR"\n {10}umask 077\n(?: {10}.+\n)+? {10}cp -R \.github\/actions\/setup-bun-env "\$RUNNER_TEMP\/setup-bun-env-control"/,
   );
   assert.match(
     step('Build packages'),
@@ -1315,10 +1394,10 @@ test('timeout terminates owned descendants before cleanup and retains the timeou
   const root = await fixture(t);
   const pidFile = path.join(root, 'descendant.pid');
   let cleaned = false;
-  const source = `const {spawn}=require('node:child_process');const fs=require('node:fs');const child=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'inherit'});fs.writeFileSync(process.argv[1],String(child.pid));setInterval(()=>{},1000);`;
+  // Start the descendant before the 500 ms deadline even on a busy runner.
   const result = await runBounded({
-    executable: process.execPath,
-    args: ['-e', source, pidFile],
+    executable: '/bin/sh',
+    args: ['-c', 'sleep 60 & echo $! > "$1"; wait', 'fixture', pidFile],
     cwd: root,
     env: process.env,
     stdoutPath: path.join(root, 'stdout'),
@@ -1402,6 +1481,13 @@ async function preflightFixture(t) {
 
 test('preflight exclusively creates private identity and later commands must reuse it', async (t) => {
   const { options, env } = await preflightFixture(t);
+  if (process.platform !== 'linux' || !/^v26\./.test(process.version)) {
+    await assert.rejects(createState(options, env), {
+      code: 'HOST_PREREQUISITE',
+    });
+    await assert.rejects(lstat(options.state), { code: 'ENOENT' });
+    return;
+  }
   const value = await createState(options, env);
   assert.equal(value.phase, 'prepared');
   assert.equal((await lstat(options.state)).mode & 0o777, 0o700);
@@ -2008,6 +2094,12 @@ test('actual dataset preflight remains qualified and preparation-only seal retai
   const output = path.join(options.repo, 'cli.output');
   const testEnv = { ...env, GITHUB_OUTPUT: output };
   const prepared = actualCli('preflight', options, testEnv);
+  if (process.platform !== 'linux' || !/^v26\./.test(process.version)) {
+    assertCliFailure(prepared, 'HOST_PREREQUISITE');
+    await assert.rejects(lstat(options.state), { code: 'ENOENT' });
+    await assert.rejects(lstat(output), { code: 'ENOENT' });
+    return;
+  }
   assert.ifError(prepared.error);
   assert.equal(prepared.status, 0, prepared.stderr);
   assert.match(await readFile(output, 'utf8'), /prepared=true/);
@@ -2176,6 +2268,13 @@ test('actual dataset preflight rejects missing credentials before state or prepa
 
 test('actual dataset execution rejects missing credentials before prepared identity mutation', async (t) => {
   const { options, env } = await preflightFixture(t);
+  if (process.platform !== 'linux' || !/^v26\./.test(process.version)) {
+    await assert.rejects(createState(options, env), {
+      code: 'HOST_PREREQUISITE',
+    });
+    await assert.rejects(lstat(options.state), { code: 'ENOENT' });
+    return;
+  }
   await createState(options, env);
   const before = await snapshotState(options.state);
   const childEnv = { ...env };
@@ -3410,7 +3509,7 @@ test('prepared owner revisions retain only the exact approved source hashes', ()
   );
   assert.equal(
     AGENT_PRODUCTION_FILES[0].sha256,
-    'bceb9cdecfce6190617220c57dfecd3d350ed593d40958f6f2f769b258376f79',
+    'b6ed539f41d9d324c920359f5712b19bb5c4dd670a6f1a6fb51f544d53b03cd2',
   );
   assert.equal(
     AGENT_PRODUCTION_FILES[1].sha256,
@@ -3459,6 +3558,7 @@ test('migration diagnostics helper is an exact frozen dependency for learning an
       'apps/server/api/vitest.learning-runtime.config.ts',
       'apps/server/api/test/helpers/migration-deploy-diagnostics.ts',
       'apps/server/api/test/helpers/controller-owned-migration-database.ts',
+      'apps/server/api/test/helpers/wait-for-blocked-session.ts',
     ],
   );
   assert.deepEqual(BRAND_SOURCE_CONTRACT.sourceInputs, [
@@ -4046,6 +4146,49 @@ function finalDatabaseFixture() {
     },
   };
 }
+test('the Postgres wait outlasts the socket-only server that runs during initialisation', async () => {
+  let probes = 0;
+  // Stands in for the container: TCP opens only once initialisation is over.
+  const exec = async (args) => {
+    probes += 1;
+    if (args.includes('127.0.0.1') && probes < 3)
+      throw new Error('no response');
+  };
+  await waitForPostgres(exec, 5, 0);
+  assert.equal(probes, 3);
+  await assert.rejects(
+    waitForPostgres(
+      async () => {
+        throw new Error('no response');
+      },
+      2,
+      0,
+    ),
+    (error) => error.code === 'SERVICE_NOT_READY',
+  );
+});
+test('a failed setup command names itself and the reason, not its arguments', async () => {
+  const fails = (script, timeoutMs, detail) =>
+    assert.rejects(
+      captureCommand(
+        process.execPath,
+        ['-e', script, 'private-value'],
+        process.cwd(),
+        process.env,
+        timeoutMs,
+      ),
+      (error) =>
+        error.code === 'PREPARATION_FAILED' &&
+        error.detail === `${path.basename(process.execPath)} ${detail}`,
+    );
+  await fails('process.exit(3)', 15000, 'exited with 3');
+  await fails('setInterval(() => {}, 1000)', 200, 'timed out after 200ms');
+  await fails(
+    "process.stdout.write('x'.repeat(20000)); setInterval(() => {}, 1000)",
+    15000,
+    'printed more than 16384 bytes',
+  );
+});
 test('final lost CREATE response stays eligible for exact owned disposal while preserving original failure', async () => {
   const value = finalDatabaseFixture(),
     error = Object.assign(new Error('lost response'), {
@@ -4283,6 +4426,21 @@ for (const mediaKind of ['image', 'video'])
         value.adapters,
         Date.now() + 2000,
       );
+      // macOS redirects /tmp to /private/tmp. The ownership check must
+      // refuse that alias before any destructive cleanup runs.
+      if (
+        process.platform === 'darwin' &&
+        (await realpath('/tmp')) !== '/tmp'
+      ) {
+        assert.equal(result.passed, false);
+        assert.deepEqual(result.failures, [
+          { stage: 'ownership', code: 'CRUN_OWNERSHIP' },
+        ]);
+        assert.deepEqual(value.calls, []);
+        assert.ok((await lstat(value.resource.directory)).isDirectory());
+        assert.ok((await lstat(value.resource.manifest)).isFile());
+        return;
+      }
       assert.equal(result.passed, kind === 'success');
       assert.equal(original.message, 'original fixture failure');
       if (['invalid', 'unterminated'].includes(kind)) {
@@ -4935,6 +5093,39 @@ for (const mediaKind of ['image', 'video'])
       0o600,
     );
   });
+test('group shutdown waits for absence after a transient EPERM probe', async (t) => {
+  let exiting = false;
+  t.mock.method(process, 'kill', (_group, signal) => {
+    if (signal === 'SIGTERM') {
+      exiting = true;
+      setImmediate(() => {
+        exiting = false;
+      });
+      return true;
+    }
+    throw Object.assign(new Error('group probe'), {
+      code: exiting ? 'EPERM' : 'ESRCH',
+    });
+  });
+  await stopVisualGroups([12345], {
+    term: 100,
+    kill: 100,
+    deadline: Date.now() + 1000,
+  });
+  assert.equal(exiting, false);
+});
+
+test('group shutdown never accepts persistent EPERM as absence', async (t) => {
+  t.mock.method(process, 'kill', (_group, signal) => {
+    if (signal !== 0) return true;
+    throw Object.assign(new Error('permission'), { code: 'EPERM' });
+  });
+  await assert.rejects(
+    stopVisualGroups([12345], { term: 0, kill: 0, deadline: Date.now() }),
+    { code: 'TERMINATION_UNCONFIRMED' },
+  );
+});
+
 for (const mediaKind of ['image', 'video'])
   test(`direct child close with surviving same-group descendant still requires actual group termination (${mediaKind})`, async (t) => {
     const directory = await fixture(t),
@@ -6801,7 +6992,7 @@ test('actual execution returns its persisted failure outcome after an expired wo
 test('learning fixture inventory freezes canonical persisted target execution state source', () => {
   assert.equal(
     LEARNING_SOURCE_CONTRACT.sourceInputs[0].sha256,
-    '273da989e29dce37b1c54bcdb8fbd1b3fc7296660d5d3bce18616e5a51842b66',
+    '6c4883f6fe2226d340e467a9509bbe1f3422fb76a2700a2d9d80831a8a38aa76',
   );
 });
 

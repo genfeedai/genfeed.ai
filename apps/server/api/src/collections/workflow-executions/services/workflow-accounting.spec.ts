@@ -39,6 +39,30 @@ function fixture() {
     workflowNodeContinuation: { findMany: vi.fn().mockResolvedValue([]) },
   };
 }
+type Projection = {
+  include?: Record<string, unknown>;
+  select?: Record<string, unknown>;
+};
+
+/** Applies a Prisma `include`/`select` to a stored row, as the database would. */
+function project(
+  row: Record<string, unknown>,
+  args: Projection,
+): Record<string, unknown> {
+  if (!args.select) return row;
+  return Object.fromEntries(
+    Object.entries(args.select).map(([key, value]) => {
+      const stored = row[key];
+      return [
+        key,
+        Array.isArray(stored) && typeof value === 'object' && value
+          ? stored.map((child) => project(child, value as Projection))
+          : stored,
+      ];
+    }),
+  );
+}
+
 const scope = {
   organizationId: 'org',
   workflowExecutionId: 'run',
@@ -122,6 +146,52 @@ describe('workflow accounting', () => {
       where: { id: 'run', organizationId: 'org', isDeleted: false },
       select: { id: true },
     });
+  });
+  it('reads retry evidence without loading node input or output', async () => {
+    const db = fixture();
+    const stored = {
+      id: 'run',
+      status: 'COMPLETED',
+      costEstimate: null,
+      result: { marker: 'run-payload' },
+      nodeResults: [
+        {
+          nodeId: 'node',
+          retryCount: 1,
+          input: { marker: 'node-input-payload' },
+          output: { marker: 'node-output-payload' },
+        },
+      ],
+    };
+    let loaded = '';
+    db.workflowExecution.findMany.mockImplementation(
+      async (args: Projection) => {
+        const rows = [project(stored, args)];
+        loaded = JSON.stringify(rows);
+        return rows;
+      },
+    );
+    db.llmVendorCost.findMany.mockResolvedValue([
+      {
+        workflowExecutionId: 'run',
+        workflowNodeId: 'node',
+        vendorCostMicros: 0,
+        costEvidence: 'pending',
+        model: 'model',
+        provider: 'replicate',
+      },
+    ]);
+
+    const accounting = await readWorkflowAccounting(
+      asPrismaService(db),
+      'org',
+      'run',
+    );
+
+    expect(accounting?.nodes[0]?.unresolvedReasons).toContain(
+      'retry_reconciliation_required',
+    );
+    expect(loaded).not.toContain('payload');
   });
   it('keeps a refund without its debit indeterminate until debit evidence arrives', async () => {
     const db = fixture();
@@ -298,6 +368,99 @@ describe('workflow accounting', () => {
       (await readWorkflowAccounting(asPrismaService(db), 'org', 'run'))
         ?.actualCredits,
     ).toBe(1.25);
+  });
+
+  describe('steps without a billing record', () => {
+    const quote = (nodeId: string, estimatedCredits: number | null) => ({
+      estimatedCredits,
+      estimatedProviderCostMicros: null,
+      model: null,
+      nodeId,
+      nodeType: 'action',
+      pricing: null,
+      pricingFingerprint: null,
+      provider: null,
+      quantity: null,
+      unresolvedReason: estimatedCredits === null ? 'runtime_inputs' : null,
+    });
+    const read = async (
+      nodes: ReturnType<typeof quote>[],
+      ran: string[],
+      arrange: (db: ReturnType<typeof fixture>) => void = () => undefined,
+    ) => {
+      const db = fixture();
+      db.workflowExecution.findMany.mockResolvedValue([
+        {
+          costEstimate: {
+            brandId: null,
+            capturedAt: '2026-12-01T00:00:00.000Z',
+            estimatedCredits: null,
+            estimatedProviderCostMicros: null,
+            knownEstimatedCredits: 0,
+            knownEstimatedProviderCostMicros: 0,
+            nodes,
+            version: 1,
+          },
+          id: 'run',
+          nodeResults: ran.map((nodeId) => ({ nodeId })),
+          status: 'FAILED',
+        },
+      ]);
+      db.creditTransaction.findMany.mockResolvedValue([
+        {
+          amount: 8,
+          category: 'deduct',
+          workflowExecutionId: 'run',
+          workflowNodeId: 'image',
+        },
+      ]);
+      arrange(db);
+      return readWorkflowAccounting(asPrismaService(db), 'org', 'run');
+    };
+
+    it('totals a run whose other steps are priced at zero', async () => {
+      const result = await read(
+        [quote('image', 8), quote('save', 0)],
+        ['image', 'save'],
+      );
+      expect(result?.actualCredits).toBe(8);
+    });
+
+    it('totals a run that stopped before a paid step started', async () => {
+      const result = await read(
+        [quote('image', 8), quote('video', 89)],
+        ['image'],
+      );
+      expect(result?.actualCredits).toBe(8);
+    });
+
+    it('keeps the total open when a paid step ran without a record', async () => {
+      const result = await read(
+        [quote('image', 8), quote('video', 89)],
+        ['image', 'video'],
+      );
+      expect(result?.actualCredits).toBeNull();
+      expect(result?.knownActualCredits).toBe(8);
+    });
+
+    it('keeps the total open when a step priced at zero spent at a provider', async () => {
+      const result = await read(
+        [quote('image', 8), quote('save', 0)],
+        ['image', 'save'],
+        (db) =>
+          db.llmVendorCost.findMany.mockResolvedValue([
+            {
+              costEvidence: 'observed',
+              model: 'm',
+              provider: 'p',
+              vendorCostMicros: 10,
+              workflowExecutionId: 'run',
+              workflowNodeId: 'save',
+            },
+          ]),
+      );
+      expect(result?.actualCredits).toBeNull();
+    });
   });
 
   it('does not declare avatar credits free before its debit receipt arrives', async () => {

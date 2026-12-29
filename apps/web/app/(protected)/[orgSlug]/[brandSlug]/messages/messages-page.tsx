@@ -26,13 +26,15 @@ import {
 import type {
   SocialConversationStatus,
   SocialInboxSyncRealtimeEvent,
-  SocialPlatform,
 } from '@genfeedai/contracts/interfaces';
+import { isAdsOnlyConnection } from '@genfeedai/helpers/oauth/ads-only-connection.helper';
 import type { SocialMessageModel } from '@genfeedai/models/social/social-message.model';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { replaceSearchParams } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import { SocialMessagesService } from '@services/social/messages.service';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
@@ -45,13 +47,13 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import {
+  BotMessageSquare,
   CircleCheck,
   ExternalLink,
   Flag,
   LockKeyhole,
   MessageSquare,
   RotateCcw,
-  Sparkles,
   Zap,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -59,7 +61,10 @@ import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useRefreshInboxIndicators } from '@/components/shell/use-messages-unread-count';
+import {
+  useMessagesUnreadCount,
+  useRefreshInboxIndicators,
+} from '@/components/shell/use-messages-unread-count';
 import { useWorkspaceNavPanel } from '@/components/workspace-shell/WorkspaceNavPanelContext';
 import DirectMessageReconnectNotice from '@/features/messages/components/DirectMessageReconnectNotice';
 import { usePlatformOAuthConnect } from '@/hooks/auth/use-platform-oauth-connect/use-platform-oauth-connect';
@@ -76,6 +81,7 @@ import MessagesMessageBubble from './messages-message-bubble';
 import {
   ALL_BRANDS_FILTER,
   getDirectMessageReconnectAccounts,
+  isMessagesStatusTab,
   MESSAGE_CREDENTIAL_PLATFORMS,
   parseMessagesInboxView,
   parseMessagesSurface,
@@ -103,6 +109,7 @@ function StatusPill({ status }: { status: string }) {
 export default function MessagesPage() {
   const translate = useTranslations('common.messages');
   const { brandSlug, href, orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const translateModules = useTranslations(
     'common.settings.organizationModules',
   );
@@ -166,12 +173,13 @@ export default function MessagesPage() {
         : !moduleAccess.isAllowed && moduleAccess.reason === 'unreleased'
           ? translateModules('unreleasedHelp')
           : undefined;
-  const blockedSettingsHref =
-    !moduleAccess.isAllowed && moduleAccess.reason === 'subscription-required'
-      ? orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)
-      : !moduleAccess.isAllowed && moduleAccess.reason === 'disabled'
-        ? orgHref(APP_ROUTES.SETTINGS.MODULES)
-        : undefined;
+  const isSubscriptionRequired =
+    !moduleAccess.isAllowed && moduleAccess.reason === 'subscription-required';
+  const blockedSettingsHref = isSubscriptionRequired
+    ? settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)
+    : !moduleAccess.isAllowed && moduleAccess.reason === 'disabled'
+      ? orgHref(APP_ROUTES.APPS.ORGANIZATION)
+      : undefined;
   const workspaceNavPanel = useWorkspaceNavPanel();
   const searchParams = useSearchParams();
   const getMessagesService = useAuthedService((token: string) =>
@@ -230,6 +238,7 @@ export default function MessagesPage() {
           (credential) =>
             credential.isConnected === true &&
             !credential.isDeleted &&
+            !isAdsOnlyConnection(credential) &&
             MESSAGE_CREDENTIAL_PLATFORMS.has(
               String(credential.platform).toLowerCase() as Platform,
             ),
@@ -255,20 +264,6 @@ export default function MessagesPage() {
     [filteredAccounts, filters.credentialId],
   );
   const hasConnectedAccounts = connectedAccounts.length > 0;
-  const connectedPlatforms = useMemo(() => {
-    const seen = new Set<SocialPlatform>();
-    const list: SocialPlatform[] = [];
-    for (const credential of connectedAccounts) {
-      const normalized = String(
-        credential.platform,
-      ).toLowerCase() as SocialPlatform;
-      if (normalized !== Platform.UNIPILE && !seen.has(normalized)) {
-        seen.add(normalized);
-        list.push(normalized);
-      }
-    }
-    return list;
-  }, [connectedAccounts]);
   const markAllReadFilter = useMemo(
     () => ({
       ...(filters.brandFilter === ALL_BRANDS_FILTER
@@ -324,6 +319,10 @@ export default function MessagesPage() {
     searchParams.get(MESSAGES_CONVERSATION_QUERY_PARAM) ?? null;
 
   const refreshInboxIndicators = useRefreshInboxIndicators();
+  const unreadCount = useMessagesUnreadCount(
+    filters.brandFilter === ALL_BRANDS_FILTER ? undefined : filters.brandFilter,
+    filters.query !== null,
+  );
 
   const syncResultHandlerRef = useRef<
     ((event: SocialInboxSyncRealtimeEvent) => void) | null
@@ -385,9 +384,11 @@ export default function MessagesPage() {
     selectConversation(null);
     replaceSearchParams((params) => {
       params.delete(MESSAGES_TYPE_QUERY_PARAM);
-      params.delete(MESSAGES_STATUS_QUERY_PARAM);
+      if (!isMessagesStatusTab(filters.inboxView)) {
+        params.delete(MESSAGES_STATUS_QUERY_PARAM);
+      }
     });
-  }, [filters.clearFilters, selectConversation]);
+  }, [filters.clearFilters, filters.inboxView, selectConversation]);
 
   // Social references ride the dock conversation: an existing thread must be
   // bound to the conversation's brand; a new one binds to the selected brand.
@@ -565,7 +566,6 @@ export default function MessagesPage() {
       brandFilter={filters.brandFilter}
       brandOptions={brandOptions}
       busyAction={busyAction}
-      connectedPlatforms={connectedPlatforms}
       conversations={conversations}
       conversationType={filters.conversationType}
       credentialId={filters.credentialId}
@@ -596,6 +596,7 @@ export default function MessagesPage() {
       platform={filters.platform}
       search={filters.search}
       selectedId={selectedId}
+      unreadCount={unreadCount}
       view={filters.inboxView}
       writeBlockedReason={writeBlockedReason}
     />
@@ -603,6 +604,15 @@ export default function MessagesPage() {
   const isConversationNavProjected = Boolean(
     workspaceNavPanel?.portalTargets.length,
   );
+  const blockedSettingsLink = blockedSettingsHref ? (
+    <Button asChild size={ButtonSize.SM} variant={ButtonVariant.LINK}>
+      <Link href={blockedSettingsHref}>
+        {translateModules(
+          isSubscriptionRequired ? 'manageSubscription' : 'manageModules',
+        )}
+      </Link>
+    </Button>
+  ) : null;
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
       <h1 className="sr-only">{translate('title')}</h1>
@@ -617,22 +627,13 @@ export default function MessagesPage() {
                 </p>
               ) : null}
             </AlertDescription>
-            {blockedSettingsHref ? (
+            {blockedSettingsLink ? (
               <AlertActions>
-                <Button
-                  asChild
-                  size={ButtonSize.SM}
-                  variant={ButtonVariant.LINK}
-                >
-                  <Link href={blockedSettingsHref}>
-                    {translateModules(
-                      !moduleAccess.isAllowed &&
-                        moduleAccess.reason === 'subscription-required'
-                        ? 'manageSubscription'
-                        : 'manageModules',
-                    )}
-                  </Link>
-                </Button>
+                {isSubscriptionRequired ? (
+                  <BuyerOnly>{blockedSettingsLink}</BuyerOnly>
+                ) : (
+                  blockedSettingsLink
+                )}
               </AlertActions>
             ) : null}
           </Alert>
@@ -718,7 +719,10 @@ export default function MessagesPage() {
                     </div>
                     <div className="flex flex-wrap items-baseline gap-2">
                       <h2 className="truncate text-base font-semibold text-foreground">
-                        {getParticipantLabel(selectedConversation)}
+                        {getParticipantLabel(
+                          selectedConversation,
+                          translate('conversation.unknownSender'),
+                        )}
                       </h2>
                       <MetaLine
                         items={[
@@ -736,7 +740,7 @@ export default function MessagesPage() {
                       <Button
                         ariaLabel={translate('agent.askConversation')}
                         data-testid="messages-ask-agent"
-                        icon={<Sparkles className="size-4" />}
+                        icon={<BotMessageSquare className="size-4" />}
                         isDisabled={!canAttachReferences}
                         onClick={handleAskAgentAboutConversation}
                         size={ButtonSize.ICON}
@@ -811,7 +815,7 @@ export default function MessagesPage() {
                 </div>
               </div>
 
-              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
+              <div className="scroll-fade-y min-h-0 flex-1 space-y-3 overflow-y-auto px-5 pt-4">
                 {!isDmThread &&
                 (selectedConversation.sourceContentTitle ||
                   selectedConversation.sourceContentUrl) ? (

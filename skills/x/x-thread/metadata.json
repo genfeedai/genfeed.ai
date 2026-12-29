@@ -1,6 +1,6 @@
 {
   "name": "x-thread",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Write an X (Twitter) thread of 2 to 15 posts with a hook, a value chain and a closing CTA.",
   "author": "genfeedai",
   "license": "MIT",

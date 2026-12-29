@@ -1,6 +1,6 @@
 import { AnalyticsProvider } from '@contexts/analytics/analytics-context';
 import { createPageMetadata } from '@helpers/media/metadata/page-metadata.helper';
-import ErrorBoundary from '@ui/display/error-boundary/ErrorBoundary';
+import { ErrorBoundary } from '@ui/display/error-boundary/ErrorBoundary';
 import Container from '@ui/layout/container/Container';
 import FeatureGate from '@/components/guards/feature/FeatureGate';
 import AnalyticsOrganizationOverview from '@/features/analytics/organization-overview/analytics-organization-overview';

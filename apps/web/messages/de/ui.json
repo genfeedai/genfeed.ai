@@ -113,6 +113,45 @@
       "openImage": "Bild prüfen",
       "queued": "Entwurf zu den Freigaben hinzugefügt.",
       "draftError": "Der Entwurf konnte nicht erstellt werden. Klicken Sie erneut, um es noch einmal zu versuchen."
+    },
+    "newsFeeds": {
+      "rssFeeds": "RSS-Feeds",
+      "pollNow": "Jetzt abrufen",
+      "delete": "Löschen",
+      "addFeed": "Feed hinzufügen",
+      "addFeedTitle": "RSS-Feed hinzufügen",
+      "addFeedDescription": "Machen Sie aus neuen Einträgen eines Feeds Beiträge für Ihre Kanäle.",
+      "feedUrl": "Feed-URL",
+      "feedUrlPlaceholder": "https://example.com/feed.xml",
+      "feedName": "Name",
+      "feedNamePlaceholder": "Branchennews",
+      "newItems": "Neue Einträge",
+      "saveDrafts": "Als Entwürfe gespeichert",
+      "publishScheduled": "Nach 5 Min. automatisch veröffentlichen",
+      "publishNow": "Automatisch veröffentlichen",
+      "targetChannels": "Zielkanäle",
+      "connectFirst": "Verbinden Sie ein Konto, bevor Sie einen Feed hinzufügen.",
+      "brandNotFound": "Marke nicht gefunden.",
+      "cancel": "Abbrechen",
+      "channelsColumn": "Kanäle",
+      "createFailed": "Der Feed konnte nicht hinzugefügt werden.",
+      "deleteFailed": "Der Feed konnte nicht gelöscht werden.",
+      "deleted": "Feed gelöscht.",
+      "enableFeed": "{label} aktivieren",
+      "enabledColumn": "Aktiv",
+      "importedCount": "{count, plural, one {# Eintrag importiert} other {# Einträge importiert}}",
+      "invalidBrandId": "Ungültige Marken-ID.",
+      "lastCheckedColumn": "Zuletzt abgerufen",
+      "neverChecked": "Nie",
+      "emptyDescription": "Fügen Sie einen Feed hinzu, und neue Einträge werden zu Beiträgen für Ihre Kanäle.",
+      "emptyTitle": "Noch keine RSS-Feeds",
+      "pollFailed": "Der Feed konnte nicht abgerufen werden.",
+      "pollStarted": "Der Feed wird auf neue Einträge geprüft.",
+      "saved": "Feed hinzugefügt.",
+      "feedColumn": "Feed",
+      "updateFailed": "Der Feed konnte nicht aktualisiert werden.",
+      "searchFeeds": "Feeds durchsuchen",
+      "noMatches": "Keine Feeds passen zu Ihrer Suche."
     }
   },
   "platformStatus": {
@@ -128,6 +167,7 @@
     "submitting": "Wird übermittelt"
   },
   "promptBarSubmitSlot": {
+    "voiceInput": "Spracheingabe: 1 Credit pro {seconds} Sekunden, bis zu {minutes} Minuten",
     "stop": "Stopp"
   },
   "postDraft": {
@@ -180,7 +220,7 @@
     "splitIntoThread": "In Thread aufteilen",
     "splitIntoThreadHelp": "Wird auf X als verknüpfter Thread veröffentlicht, aufgeteilt in Beiträge mit höchstens 280 Zeichen.",
     "threadCount": "{count} Beiträge in diesem Thread",
-    "longPostHelp": "Über 280 Zeichen veröffentlicht X dies als langen Beitrag.",
+    "longPostsUnavailable": "Dieses X-Konto hat keine langen Beiträge, daher wird X diesen Beitrag wahrscheinlich ablehnen. Dein Text bleibt unverändert erhalten.",
     "linkCostHelp": "Ein Link in einem X-Post verbraucht beim Veröffentlichen mehr Credits als ein Beitrag ohne Link.",
     "titleOptional": "Titel",
     "createThread": "Thread erstellen",
@@ -353,6 +393,7 @@
     "on": "An",
     "organization": "Organisation",
     "organizationHint": "Gilt für jede Marke, sofern eine Marke es nicht überschreibt.",
+    "organizationManagersOnly": "Nur Inhaber und Admins können dies für den gesamten Workspace ändern.",
     "organizationLabel": "Prompt-Verbesserung der Organisation",
     "palette": {
       "absent": "Nicht gefunden",
@@ -496,6 +537,8 @@
     "repostVariantTooltip": "Eine neue Version zum erneuten Posten erstellen",
     "translate": "Übersetzen",
     "translateTooltip": "Dieses Video in andere Sprachen synchronisieren",
+    "multiply": "Vervielfältigen",
+    "multiplyTooltip": "Versionen mit anderen Avataren und Sprachen erstellen und vergleichen",
     "resizeFormats": {
       "landscape": "Querformat",
       "portrait": "Hochformat",
@@ -536,6 +579,8 @@
     "outputs": "{count} von {total} bereit"
   },
   "usageCostNote": {
+    "bounds": "Bis zu {maximum} Credits. Ungenutzte Credits werden erstattet.",
+    "workflowEstimate": "Geschätzt {estimate} Credits. Der Preis wird beim Start erneut geprüft.",
     "large": "Verbraucht etwa {percent} % Ihres restlichen Kontingents",
     "notEnough": "Nicht genug Kontingent übrig"
   },
@@ -652,6 +697,8 @@
     "trainings": {
       "action": "Training erstellen",
       "description": "Trainieren Sie ein Modell mit Ihren eigenen Bildern, damit es Inhalte in Ihrem Stil erzeugen kann.",
+      "pausedDescription": "Wir beheben gerade Fehler bei trainierten Modellen. Ihre Modelle bleiben erhalten, und laufende Trainings werden abgeschlossen.",
+      "pausedTitle": "Neue Trainings sind pausiert",
       "title": "Noch keine Trainings"
     }
   },
@@ -680,9 +727,23 @@
     "evaluationFailed": "Die Bewertung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "evaluatedPrefix": "Bewertet "
   },
-  "organizationSwitcher": {
+  "scopeSwitcher": {
     "createUnavailable": "Organisationen können nicht erstellt werden. Prüfe dein Konto und deinen Netzwerkzugriff.",
-    "switchFailed": "Die Organisation konnte nicht gewechselt werden. Sie sind weiterhin in der vorherigen."
+    "switchFailed": "Die Organisation konnte nicht gewechselt werden. Sie sind weiterhin in der vorherigen.",
+    "organization": "Organisation",
+    "organizations": "Organisationen",
+    "brands": "Marken",
+    "allBrands": "Alle Marken",
+    "trigger": "Marke oder Organisation wechseln, {scope}",
+    "newOrganization": "Neue Organisation",
+    "newBrand": "Neue Marke",
+    "manageBrands": "Marken verwalten",
+    "noOrganizations": "Keine Organisationen",
+    "untitledBrand": "Ohne Namen",
+    "search": "Marken und Organisationen suchen",
+    "openSettings": "Einstellungen von {name} öffnen",
+    "openPublicProfile": "Öffentliches Profil von {name} öffnen",
+    "clearBrand": "Markenauswahl aufheben"
   },
   "agentModelLockNotice": {
     "freePlan": "In kostenlosen Tarifen läuft jeder Agent auf {model}. <upgrade>Upgraden</upgrade>, um ein beliebiges Modell zu wählen."
@@ -864,7 +925,11 @@
       "updatedAt": "Aktualisiert am"
     }
   },
+  "buyerOnly": {
+    "askOwner": "Das kann ein Inhaber oder Admin tun."
+  },
   "creditsStatus": {
+    "askOwner": "Fragen Sie einen Inhaber oder Admin",
     "buyCredits": "Credits kaufen",
     "lowLabel": "Nutzung fast aufgebraucht",
     "lowMessage": "Laden Sie auf, damit Generierungen und Automatisierungen nicht blockiert werden.",
@@ -1035,7 +1100,7 @@
     "messageOne": "„{label}“ aus Genfeed löschen? Das lässt sich nicht rückgängig machen.",
     "messageMany": "{count} Beiträge aus Genfeed löschen? Das lässt sich nicht rückgängig machen.",
     "publishedNotice": "Ein veröffentlichter Beitrag bleibt in seinem sozialen Netzwerk online, sofern Sie ihn dort nicht auch löschen.",
-    "deleteOnPlatform": "Auch in seinem sozialen Netzwerk löschen. Funktioniert auf X und Mastodon; in jedem anderen Netzwerk bleibt der Beitrag online und Sie entfernen ihn dort.",
+    "deleteOnPlatform": "Auch in seinem sozialen Netzwerk löschen. Funktioniert auf X, Mastodon und Facebook-Seiten; in jedem anderen Netzwerk bleibt der Beitrag online und Sie entfernen ihn dort.",
     "platformSummary": "Auch im Netzwerk gelöscht: {count}.",
     "includeMedia": "Auch die Medien aus der Bibliothek löschen, die diese Beiträge verwenden. Medien, die ein anderer Beitrag nutzt, bleiben erhalten.",
     "confirm": "Löschen",
@@ -1098,6 +1163,18 @@
     "askAgent": "Agent fragen"
   },
   "postDetailInspector": {
+    "removed": {
+      "label": "Gelöscht",
+      "description": "Dieser Beitrag war am {date} nicht mehr auf {platform}. Er erscheint nicht mehr auf Ihren öffentlichen Genfeed-Seiten, seine Aufrufe zählen aber weiter in Ihren Summen. Kehrt der Beitrag auf {platform} zurück, erscheint er auch hier wieder."
+    },
+    "unreachable": {
+      "label": "Nicht prüfbar",
+      "description": "Genfeed konnte diesen Beitrag auf {platform} seit mehreren Tagen nicht abrufen. Gibt es ihn noch?",
+      "open": "Auf {platform} öffnen",
+      "deleted": "Er ist gelöscht",
+      "live": "Er ist noch online",
+      "unknownPlatform": "dem Netzwerk"
+    },
     "tabsLabel": "Abschnitte des Beitrags",
     "tabs": {
       "publish": "Veröffentlichen",
@@ -1528,6 +1605,7 @@
     "showPrompt": "Prompt anzeigen"
   },
   "iconLabels": {
+    "back": "Zurück",
     "clearReference": "Referenz entfernen",
     "close": "Schließen",
     "removeEffect": "Effekt entfernen",
@@ -1576,7 +1654,6 @@
     "autoDescription": "Genfeed ordnet jeder Anfrage die passende Auswahl zu.",
     "autoUsesDefault": "Auto nutzt Ihren Standard, {choice}.",
     "brandModels": "Markenmodelle",
-    "changeChoices": "Auswahl ändern…",
     "choices": {
       "article": {
         "draft": "Schnell und günstig, zum Testen von Ansätzen.",
@@ -1671,28 +1748,24 @@
     "typesAria": "Was erstellt wird"
   },
   "creditTopUp": {
-    "amountLabel": "Betrag",
     "chooseAmountPrompt": "Wählen Sie einen Betrag, um fortzufahren.",
-    "creditsCount": "{count} Credits",
-    "creditsUnit": "Credits",
     "customAmountGroup": "Individueller Betrag in Dollar",
     "customAmountInput": "Individueller Credit-Aufladebetrag in Dollar",
     "customAmountLabel": "Individueller Betrag",
-    "customAmountRange": "Volle Dollar von {min} bis {max}. 1 $ ergibt {rate} Credits.",
+    "customAmountRange": "Volle Dollar von {min} bis {max}.",
     "customErrorMax": "Das Maximum ist {max}. Kontaktieren Sie den Support für mehr.",
     "customErrorMin": "Das Minimum ist {min}.",
     "customErrorWholeDollars": "Geben Sie einen vollen Dollarbetrag ein.",
     "customTileLabel": "Individueller Credit-Betrag",
-    "customTileRange": "{min} bis {max}",
     "customTileTitle": "Individuell",
     "decreaseAmount": "Betrag um {amount} verringern",
     "description": "Credits sind in wenigen Minuten verfügbar. Sie gelten bis zu einem Jahr.",
     "enterAmountPrompt": "Geben Sie einen Betrag ein, um fortzufahren.",
-    "forAmount": "für {amount}",
     "increaseAmount": "Betrag um {amount} erhöhen",
+    "oneTimePayment": "Einmalige Zahlung von {amount}",
     "openingCheckout": "Checkout wird geöffnet...",
-    "paymentBody": "Der Checkout öffnet sich sicher bei Stripe. Kartendaten werden dort erfasst und nicht in Genfeed gespeichert.",
-    "paymentLabel": "Zahlung",
+    "paymentBody": "Sie bezahlen bei Stripe. Genfeed speichert Ihre Karte nie.",
+    "submitAmount": "{amount} hinzufügen",
     "submitLabel": "Credits hinzufügen",
     "title": "Credits hinzufügen"
   },
@@ -1873,18 +1946,11 @@
     "key": "Schlüssel",
     "lowercaseWithHyphens": "kleinbuchstaben-mit-bindestrichen",
     "uniqueIdentifierLowercaseAlphanumericWith": "Eindeutige Kennung (Kleinbuchstaben, alphanumerisch mit Bindestrichen)",
-    "type": "Typ",
-    "selectAType": "Typ auswählen",
-    "video": "Video",
-    "image": "Bild",
-    "textVoice": "Text/Stimme",
-    "music": "Musik",
     "description": "Beschreibung",
     "enterDescriptionOptional": "Beschreibung eingeben (optional)",
     "automaticallySelectThisSound": "Diesen Sound automatisch auswählen",
     "whenEnabledThisSoundWill": "Wenn aktiviert, wird dieser Sound in der Prompt-Leiste vorausgewählt",
-    "cancel": "Abbrechen",
-    "modelTypeThisSoundApplies": "Modelltyp, für den dieser Sound gilt"
+    "cancel": "Abbrechen"
   },
   "modalTraining": {
     "label": "Bezeichnung",
@@ -1930,7 +1996,12 @@
     "editMemberBrands": "Marken des Mitglieds bearbeiten",
     "brands": "Marken",
     "save": "Speichern",
-    "assignAccountsTo": "Weisen Sie <strong>{name}</strong> Konten zu"
+    "assignAccountsTo": "<strong>{name}</strong> Marken zuweisen",
+    "allBrands": "Alle Marken",
+    "newBrandsHint": "Später hinzugefügte Marken sind nicht enthalten. Weisen Sie sie dem Mitglied danach zu.",
+    "pickBrand": "Wählen Sie mindestens eine Marke aus.",
+    "adminBrandsHint": "Inhaber und Admins haben Zugriff auf alle Marken.",
+    "selfHostedBrandsHint": "In dieser Installation hat jedes Mitglied Zugriff auf alle Marken."
   },
   "modalPostFields": {
     "connectAccountToEnable": "Konto verbinden, um zu aktivieren",
@@ -1988,8 +2059,6 @@
     "unsupported": "{property}: {channel} akzeptiert {limit}. Dieses Video: {actual}.",
     "convert": "Für {channel} konvertieren",
     "convertAgain": "Erneut konvertieren",
-    "always": "Für {channel} immer automatisch konvertieren",
-    "copyNote": "Erstellt eine Kopie nur für diesen Kanal. Das Original bleibt unverändert.",
     "autoNote": "Beim Planen des Beitrags wird eine Kopie für diesen Kanal erstellt. Das Original bleibt unverändert.",
     "notConvertible": "Das lässt sich nicht konvertieren, ohne den Inhalt zu ändern. Wähle oder exportiere eine andere Version.",
     "unavailable": "Videos können für diesen Kanal noch nicht konvertiert werden. Wähle oder exportiere eine andere Version.",
@@ -2004,9 +2073,6 @@
     "failed": "Der Beitrag wird nicht mit dem Original gesendet.",
     "failedAttached": "Der Beitrag wird nicht mit dem Original gesendet. Konvertiere erneut und plane den Beitrag dann neu.",
     "convertError": "Die Konvertierung konnte nicht gestartet werden. Versuche es erneut.",
-    "settingError": "Die Einstellung konnte nicht gespeichert werden. Versuche es erneut.",
-    "settingLabel": "Videos automatisch konvertieren",
-    "settingDescription": "Wenn ein Video die Grenzen dieses Kanals überschreitet, wird beim Planen des Beitrags eine passende Kopie erstellt. Das Original bleibt unverändert.",
     "properties": {
       "aspectRatio": "Seitenverhältnis",
       "audioCodec": "Audioformat",
@@ -2025,13 +2091,10 @@
     "agents": "{count, plural, one {Agent} other {Agenten}}",
     "announcements": "{count, plural, one {Ankündigung} other {Ankündigungen}}",
     "approvals": "{count, plural, one {Genehmigung} other {Genehmigungen}}",
-    "articles": "{count, plural, one {Artikel} other {Artikel}}",
     "bots": "{count, plural, one {Bot} other {Bots}}",
     "brands": "{count, plural, one {Marke} other {Marken}}",
     "campaigns": "{count, plural, one {Kampagne} other {Kampagnen}}",
     "captions": "{count, plural, one {Untertitel} other {Untertitel}}",
-    "characters": "{count, plural, one {Figur} other {Figuren}}",
-    "elements": "{count, plural, one {Element} other {Elemente}}",
     "entries": "{count, plural, one {Eintrag} other {Einträge}}",
     "folders": "{count, plural, one {Ordner} other {Ordner}}",
     "images": "{count, plural, one {Bild} other {Bilder}}",
@@ -2047,6 +2110,7 @@
     "posts": "{count, plural, one {Beitrag} other {Beiträge}}",
     "programs": "{count, plural, one {Programm} other {Programme}}",
     "projects": "{count, plural, one {Projekt} other {Projekte}}",
+    "references": "{count, plural, one {Referenz} other {Referenzen}}",
     "responses": "{count, plural, one {Reaktion} other {Reaktionen}}",
     "rewards": "{count, plural, one {Prämie} other {Prämien}}",
     "roles": "{count, plural, one {Rolle} other {Rollen}}",

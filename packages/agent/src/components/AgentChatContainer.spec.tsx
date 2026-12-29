@@ -2,6 +2,7 @@ import { AGENT_MESSAGE_PAGE_SIZE } from '@genfeedai/agent/constants/agent-messag
 import {
   type AgentChatMessage as AgentChatMessageType,
   type AgentInputRequest,
+  type AgentProposedPlan,
   type AgentWorkEvent,
   AgentWorkEventStatus,
   AgentWorkEventType,
@@ -13,6 +14,7 @@ import {
   IDLE_RUN,
   runKeyFor,
 } from '@genfeedai/agent/stores/agent-chat.store.run';
+import { logger } from '@genfeedai/services/core/logger.service';
 import {
   act,
   fireEvent,
@@ -41,6 +43,7 @@ const beginRunHandoff = vi.fn((threadId: string) => ({
 }));
 const cancelRunHandoff = vi.fn();
 let isStreamingHookActive = false;
+let composerRenderCount = 0;
 const scrollIntoViewMock = vi.fn();
 const { pinConversationScrollToBottomMock } = vi.hoisted(() => ({
   pinConversationScrollToBottomMock: vi.fn(),
@@ -172,14 +175,17 @@ vi.mock('../utils/extract-thread-assets', () => ({
   extractThreadAssets: () => [],
 }));
 
+vi.mock('@genfeedai/agent/hooks/use-agent-choice-models', () => ({
+  useAgentChoiceModels: () => ({
+    getModels: () => ({ hasError: false, isLoading: false, models: [] }),
+    load: () => undefined,
+  }),
+}));
+
 const personalSettings = vi.hoisted(() => ({ isAdvancedMode: false }));
 
 vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
   useOptionalUser: () => ({ currentUser: { settings: personalSettings } }),
-}));
-
-vi.mock('@genfeedai/agent/components/AgentModelChoices', () => ({
-  AgentModelChoices: () => <div>Results for this conversation</div>,
 }));
 
 vi.mock('@genfeedai/agent/components/AgentChatInput', () => ({
@@ -192,6 +198,7 @@ vi.mock('@genfeedai/agent/components/AgentChatInput', () => ({
     onStop?: () => void | Promise<void>;
     showStop?: boolean;
   }) {
+    composerRenderCount += 1;
     return (
       <div data-density={props.density} data-testid="chat-input">
         chat-input
@@ -290,7 +297,7 @@ vi.mock('@genfeedai/agent/components/TimelineWorkGroup', () => ({
 vi.mock('@genfeedai/agent/components/TimelineStreamingRow', () => ({
   TimelineStreamingRow: function MockTimelineStreamingRow(props: {
     entry?: {
-      runDurationLabel?: string | null;
+      runStartedAt?: string | null;
       streamState?: { streamingContent?: string };
     };
   }) {
@@ -299,7 +306,7 @@ vi.mock('@genfeedai/agent/components/TimelineStreamingRow', () => ({
       <div>
         streaming-row
         {content
-          ? ` streaming ${props.entry?.runDurationLabel ?? 'no-duration'}`
+          ? ` streaming ${props.entry?.runStartedAt ?? 'no-duration'}`
           : ''}
       </div>
     );
@@ -353,17 +360,13 @@ type StoreState = {
   addWorkEvent: ReturnType<typeof vi.fn>;
   clearPendingInputRequest: ReturnType<typeof vi.fn>;
   setPendingInputRequest: ReturnType<typeof vi.fn>;
+  refusedInputRequestId: string | null;
+  setRefusedInputRequestId: ReturnType<typeof vi.fn>;
   clearStaleActiveRun: ReturnType<typeof vi.fn>;
   markStreamLive: ReturnType<typeof vi.fn>;
   hasMoreMessages: boolean;
   isLoadingOlderMessages: boolean;
-  latestProposedPlan: null | {
-    id: string;
-    status?: string;
-    content?: string;
-    createdAt: string;
-    updatedAt: string;
-  };
+  latestProposedPlan: AgentProposedPlan | null;
   threads: Array<{
     brandId?: string | null;
     contextVersion?: number;
@@ -374,6 +377,7 @@ type StoreState = {
   }>;
   draftRequestedModel: string | null;
   setDraftRequestedModel: ReturnType<typeof vi.fn>;
+  acpConfigValues: Record<string, Record<string, string>>;
   draftRuntimeKey: string | null;
   setDraftRuntimeKey: ReturnType<typeof vi.fn>;
   conversationCacheByThread: Record<string, unknown>;
@@ -431,10 +435,13 @@ const storeState: StoreState = {
   addWorkEvent: vi.fn(),
   clearPendingInputRequest: vi.fn(),
   setPendingInputRequest: vi.fn(),
+  refusedInputRequestId: null,
+  setRefusedInputRequestId: vi.fn(),
   clearStaleActiveRun: vi.fn(),
   markStreamLive: vi.fn(),
   conversationCacheByThread: {},
   draftRequestedModel: null,
+  acpConfigValues: {},
   draftRuntimeKey: null,
   error: null,
   hasMoreMessages: false,
@@ -504,6 +511,7 @@ function createApiService(overrides: Record<string, unknown> = {}) {
     getActiveWorkflowExecutions: vi.fn().mockResolvedValue([]),
     getMessages: vi.fn(),
     getMessagesPage: vi.fn(),
+    getThreadComputer: vi.fn().mockResolvedValue(null),
     respondToInputRequest: vi.fn(),
     respondToUiAction: vi.fn(),
     updateThread: vi.fn(),
@@ -591,6 +599,12 @@ describe('AgentChatContainer', () => {
     storeState.addWorkEvent.mockReset();
     storeState.clearPendingInputRequest.mockReset();
     storeState.setPendingInputRequest.mockReset();
+    storeState.refusedInputRequestId = null;
+    storeState.setRefusedInputRequestId.mockImplementation(
+      (id: string | null) => {
+        storeState.refusedInputRequestId = id;
+      },
+    );
     storeState.clearStaleActiveRun.mockReset();
     storeState.markStreamLive.mockReset();
     storeState.prependOlderMessages.mockClear();
@@ -777,6 +791,39 @@ describe('AgentChatContainer', () => {
     expect(storeState.setActiveRun).not.toHaveBeenCalled();
     expect(storeState.markStreamLive).not.toHaveBeenCalled();
   });
+  it('looks for a running workflow only once the viewer may read brand data', async () => {
+    const apiService = createApiService({
+      getActiveWorkflowExecutions: vi.fn().mockResolvedValue([
+        {
+          id: 'run-1',
+          metadata: { threadId: 'thread-1' },
+          status: 'RUNNING',
+        },
+      ]),
+    });
+    const inShell = (canReadBrandData: boolean) => (
+      <ConversationComposerShellProvider
+        canReadBrandData={canReadBrandData}
+        contextLabel="Workspace"
+        draftScopeKey={null}
+        portalTarget={null}
+        shellState="canvas"
+      >
+        <AgentChatContainer apiService={apiService as never} isStreaming />
+      </ConversationComposerShellProvider>
+    );
+    const view = render(inShell(false));
+    expect(apiService.getActiveWorkflowExecutions).not.toHaveBeenCalled();
+
+    view.rerender(inShell(true));
+    await waitFor(() =>
+      expect(storeState.setActiveRun).toHaveBeenCalledWith(
+        'run-1',
+        expect.objectContaining({ status: 'running' }),
+      ),
+    );
+  });
+
   it('reconciles a terminal snapshot run that arrives after the first active execution query', async () => {
     const apiService = createApiService();
     setRun({ runId: null });
@@ -948,6 +995,60 @@ describe('AgentChatContainer', () => {
       expect.objectContaining({ threadId: 'thread-1' }),
     );
     expect(adoptRun).not.toHaveBeenCalled();
+  });
+
+  it('keeps a refused answer on its question instead of reporting a failed run', async () => {
+    const reportError = vi
+      .spyOn(logger, 'error')
+      .mockImplementation(() => undefined);
+    const refusal = new Error('Choose one of the available options.');
+    // As the real store does, the question leaves while its answer is sent and
+    // comes back as a new instance.
+    storeState.clearPendingInputRequest.mockImplementation(() => {
+      storeState.pendingInputRequest = null;
+    });
+    cancelRunHandoff.mockImplementation((_handoff, request) => {
+      storeState.pendingInputRequest = request;
+    });
+    let refuse: (() => void) | undefined;
+    storeState.pendingInputRequest = {
+      allowFreeText: false,
+      inputRequestId: 'industry',
+      options: [{ id: 'saas', label: 'SaaS' }],
+      prompt: 'Which industry?',
+      runId: 'run-1',
+      threadId: 'thread-1',
+      title: 'Industry',
+    };
+    storeState.messages = [buildAssistantMessage()];
+    const apiService = createApiService({
+      respondToInputRequest: vi.fn(
+        () =>
+          new Promise<never>((_resolve, reject) => {
+            refuse = () => reject(refusal);
+          }),
+      ),
+    });
+    render(<AgentChatContainer apiService={apiService as never} isStreaming />);
+
+    fireEvent.click(screen.getByRole('button', { name: /SaaS/ }));
+    expect(screen.queryByRole('button', { name: /SaaS/ })).toBeNull();
+    await act(async () => refuse?.());
+
+    // The question says it, once.
+    expect(await screen.findByText('failed')).toBeVisible();
+    expect(storeState.setError.mock.calls.flat().filter(Boolean)).toEqual([]);
+    expect(storeState.addWorkEvent.mock.lastCall?.[0]).toMatchObject({
+      detail: 'Which industry?',
+      event: AgentWorkEventType.INPUT_REQUESTED,
+      inputRequestId: 'industry',
+      status: AgentWorkEventStatus.PENDING,
+    });
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ error: refusal, reportToSentry: true }),
+    );
+    reportError.mockRestore();
   });
 
   it('does not resurrect input after a failed acknowledgement replays a completed continuation', async () => {
@@ -1158,6 +1259,56 @@ describe('AgentChatContainer', () => {
       expect(sendNonStreaming).not.toHaveBeenCalled();
     });
 
+    describe('while a computer runs a turn in it', () => {
+      const stopLocalTurn = vi.fn();
+      const renderRunning = () => {
+        setRun({ runId: 'desktop-cli:turn-1' });
+        setRun({ status: 'running' });
+        const apiService = createApiService({ stopLocalTurn });
+        render(
+          <AgentChatContainer apiService={apiService as never} isStreaming />,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Stop agent' }));
+        return apiService;
+      };
+
+      beforeEach(() => {
+        isStreamingHookActive = true;
+        stopLocalTurn.mockReset();
+      });
+
+      it('stops it on that computer', async () => {
+        stopLocalTurn.mockResolvedValue({ isStopping: true });
+        const apiService = renderRunning();
+
+        await waitFor(() =>
+          expect(stopLocalTurn).toHaveBeenCalledWith('thread-1', 'turn-1'),
+        );
+        expect(apiService.cancelWorkflowExecution).not.toHaveBeenCalled();
+        expect(
+          screen.queryByTestId('agent-web-local-cli-notice'),
+        ).not.toBeInTheDocument();
+      });
+
+      it('keeps showing it as running to someone who may not stop it', async () => {
+        stopLocalTurn.mockRejectedValue(
+          new AgentApiRequestError({
+            message: 'Thread not found',
+            source: 'api',
+            status: 404,
+          }),
+        );
+        renderRunning();
+
+        await waitFor(() =>
+          expect(storeState.setError).toHaveBeenCalledWith(
+            'Only the owner of this conversation can stop it.',
+          ),
+        );
+        expect(storeState.clearStaleActiveRun).not.toHaveBeenCalled();
+      });
+    });
+
     it('offers to open the thread in Desktop', () => {
       const apiService = createApiService();
 
@@ -1240,7 +1391,7 @@ describe('AgentChatContainer', () => {
     });
   });
 
-  it('keeps the Desktop runtime bar, not the web notice, for a CLI thread in Desktop', async () => {
+  it('keeps the runtime picker, not the web notice, for a CLI thread in Desktop', async () => {
     resetDesktopLocalToolsCache();
     (window as DesktopWindow).genfeedDesktop = {
       agentRuntime: {
@@ -1269,9 +1420,8 @@ describe('AgentChatContainer', () => {
         <AgentChatContainer apiService={apiService as never} isStreaming />,
       );
 
-      expect(
-        await screen.findByTestId('agent-desktop-runtime-bar'),
-      ).toBeInTheDocument();
+      const picker = await screen.findByTestId('agent-composer-picker');
+      expect(screen.getByTestId('chat-input')).toContainElement(picker);
       expect(
         screen.queryByTestId('agent-web-local-cli-notice'),
       ).not.toBeInTheDocument();
@@ -1321,7 +1471,7 @@ describe('AgentChatContainer', () => {
       );
 
       expect(
-        await screen.findByTestId('agent-desktop-runtime-bar'),
+        await screen.findByTestId('agent-composer-picker'),
       ).toBeInTheDocument();
       expect(screen.getByLabelText('Composer paste')).not.toBeDisabled();
       expect(
@@ -1546,14 +1696,12 @@ describe('AgentChatContainer', () => {
       <AgentChatContainer apiService={createApiService() as never} />,
     );
     expect(screen.getByTestId('chat-input')).toBeInTheDocument();
-    expect(screen.queryByText('Results for this conversation')).toBeNull();
+    expect(screen.queryByTestId('agent-composer-picker')).toBeNull();
     unmount();
 
     personalSettings.isAdvancedMode = true;
     render(<AgentChatContainer apiService={createApiService() as never} />);
-    expect(
-      screen.getByText('Results for this conversation'),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId('agent-composer-picker')).toBeInTheDocument();
     personalSettings.isAdvancedMode = false;
   });
 
@@ -2783,6 +2931,34 @@ describe('AgentChatContainer', () => {
     ).toBeInTheDocument();
   });
 
+  it('does not re-render the composer while the run timer ticks', async () => {
+    vi.useFakeTimers();
+    storeState.pendingInputRequest = null;
+    setRun({ status: 'running' });
+    setRun({ startedAt: new Date(Date.now() - 5_000).toISOString() });
+    storeState.stream.streamingContent = 'Partial answer';
+    isStreamingHookActive = true;
+
+    try {
+      render(
+        <AgentChatContainer
+          apiService={createApiService() as never}
+          isStreaming
+        />,
+      );
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      const rendersBeforeTicking = composerRenderCount;
+
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+
+      expect(composerRenderCount).toBe(rendersBeforeTicking);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('renders the latest proposed plan in the conversation with its decision inside the card', async () => {
     const apiService = createApiService();
 
@@ -2826,7 +3002,7 @@ describe('AgentChatContainer', () => {
     expect(apiService.respondToUiAction).not.toHaveBeenCalled();
   });
 
-  it('locks the plan controls while an approval of that plan is still running', () => {
+  it('reads an approved plan in the conversation while its run is still executing it', () => {
     const apiService = createApiService();
 
     storeState.pendingInputRequest = null;
@@ -2835,10 +3011,14 @@ describe('AgentChatContainer', () => {
       createdAt: '2026-03-26T10:00:00.000Z',
       id: 'plan-1',
       status: 'awaiting_approval',
+      steps: [
+        { status: 'pending', step: 'Add a toggle' },
+        { status: 'pending', step: 'Pause after planning' },
+      ],
       updatedAt: '2026-03-26T10:00:00.000Z',
     };
-    // The request's in-flight lock is released at the ack, but the run
-    // executing the plan is still pending on the thread.
+    // The approval was acked; the run executing the plan is still pending
+    // and its reply (which carries the approved plan) has not arrived.
     storeState.uiActionStatesByThread = {
       'thread-1': {
         'approve_plan:plan-1': {
@@ -2851,15 +3031,156 @@ describe('AgentChatContainer', () => {
         },
       },
     };
+    setRun({ isGenerating: true, runId: 'exec-plan-1', status: 'running' });
 
     render(<AgentChatContainer apiService={apiService as never} />);
 
-    expect(screen.getByRole('button', { name: 'approve' })).toBeDisabled();
+    expect(screen.queryByTestId('agent-plan-dock')).not.toBeInTheDocument();
+    const card = screen.getByTestId('agent-plan-card');
+    expect(card).toHaveAttribute('data-placement', 'thread');
+    expect(card).toHaveTextContent('statusApproved');
     expect(
-      screen.getByRole('button', { name: 'requestChanges' }),
-    ).toBeDisabled();
+      screen.queryByRole('button', { name: 'approve' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'requestChanges' }),
+    ).not.toBeInTheDocument();
+    // One progress surface, with the step being worked on marked current.
+    const progress = screen.getByTestId('agent-composer-tasks');
+    expect(
+      within(progress).getByText('Add a toggle').closest('[data-task-status]'),
+    ).toHaveAttribute('data-task-status', 'active');
+  });
+
+  it('moves the plan out of the prompt bar as soon as Approve is pressed', async () => {
+    const apiService = createApiService({
+      ...createUiActionApi(),
+      respondToUiAction: vi.fn(() => new Promise(() => undefined)),
+    });
+    storeState.pendingInputRequest = null;
+    storeState.threads = [{ brandId: null, contextVersion: 1, id: 'thread-1' }];
+    storeState.latestProposedPlan = {
+      content: '1. Add a toggle\n2. Pause after planning',
+      createdAt: '2026-03-26T10:00:00.000Z',
+      id: 'plan-1',
+      status: 'awaiting_approval',
+      updatedAt: '2026-03-26T10:00:00.000Z',
+    };
+
+    render(<AgentChatContainer apiService={apiService as never} />);
+    expect(screen.getByTestId('agent-plan-dock')).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: 'approve' }));
-    expect(apiService.respondToUiAction).not.toHaveBeenCalled();
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('agent-plan-dock')).not.toBeInTheDocument(),
+    );
+    const card = screen.getByTestId('agent-plan-card');
+    expect(card).toHaveAttribute('data-placement', 'thread');
+    expect(card).toHaveTextContent('statusApproved');
+    expect(
+      screen.queryByRole('button', { name: 'approve' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('puts the plan back on the prompt bar with its decision when the approval is refused', async () => {
+    const apiService = createApiService({
+      ...createUiActionApi(),
+      respondToUiAction: vi
+        .fn()
+        .mockRejectedValue(new Error('Plan approval failed')),
+    });
+    storeState.pendingInputRequest = null;
+    storeState.threads = [{ brandId: null, contextVersion: 1, id: 'thread-1' }];
+    storeState.latestProposedPlan = {
+      content: '1. Add a toggle\n2. Pause after planning',
+      createdAt: '2026-03-26T10:00:00.000Z',
+      id: 'plan-1',
+      status: 'awaiting_approval',
+      updatedAt: '2026-03-26T10:00:00.000Z',
+    };
+
+    render(<AgentChatContainer apiService={apiService as never} />);
+    fireEvent.click(screen.getByRole('button', { name: 'approve' }));
+
+    await waitFor(() =>
+      expect(storeState.setError).toHaveBeenCalledWith('Plan approval failed'),
+    );
+    const dock = await screen.findByTestId('agent-plan-dock');
+    expect(within(dock).getByTestId('agent-plan-card')).toHaveTextContent(
+      'statusAwaitingApproval',
+    );
+    expect(within(dock).getByRole('button', { name: 'approve' })).toBeEnabled();
+    expect(
+      within(dock).getByRole('button', { name: 'requestChanges' }),
+    ).toBeEnabled();
+  });
+
+  it('offers the decision again when the approval run failed before approving the plan', () => {
+    const apiService = createApiService();
+
+    storeState.pendingInputRequest = null;
+    storeState.latestProposedPlan = {
+      content: '1. Add a toggle\n2. Pause after planning',
+      createdAt: '2026-03-26T10:00:00.000Z',
+      id: 'plan-1',
+      status: 'awaiting_approval',
+      updatedAt: '2026-03-26T10:00:00.000Z',
+    };
+    storeState.uiActionStatesByThread = {
+      'thread-1': {
+        'approve_plan:plan-1': {
+          action: 'approve_plan',
+          error: 'Plan not found',
+          runId: 'exec-plan-1',
+          sequence: 5,
+          sourceId: 'plan-1',
+          status: 'failed',
+          updatedAt: '2026-03-26T10:00:00.000Z',
+        },
+      },
+    };
+
+    render(<AgentChatContainer apiService={apiService as never} />);
+
+    const dock = screen.getByTestId('agent-plan-dock');
+    expect(within(dock).getByRole('button', { name: 'approve' })).toBeEnabled();
+  });
+
+  it('takes a plan sent back for changes off the prompt bar until its revision arrives', () => {
+    const apiService = createApiService();
+
+    storeState.pendingInputRequest = null;
+    storeState.latestProposedPlan = {
+      content: '1. Add a toggle\n2. Pause after planning',
+      createdAt: '2026-03-26T10:00:00.000Z',
+      id: 'plan-1',
+      status: 'awaiting_approval',
+      updatedAt: '2026-03-26T10:00:00.000Z',
+    };
+    storeState.uiActionStatesByThread = {
+      'thread-1': {
+        'revise_plan:plan-1': {
+          action: 'revise_plan',
+          runId: 'exec-revise-1',
+          sequence: 4,
+          sourceId: 'plan-1',
+          status: 'pending',
+          updatedAt: '2026-03-26T10:00:00.000Z',
+        },
+      },
+    };
+    setRun({ isGenerating: true, runId: 'exec-revise-1' });
+
+    render(<AgentChatContainer apiService={apiService as never} />);
+
+    expect(screen.queryByTestId('agent-plan-dock')).not.toBeInTheDocument();
+    const card = screen.getByTestId('agent-plan-card');
+    expect(card).toHaveAttribute('data-placement', 'thread');
+    expect(card).toHaveTextContent('statusSuperseded');
+    expect(
+      screen.queryByRole('button', { name: 'approve' }),
+    ).not.toBeInTheDocument();
   });
 
   it('adopts a run whose ack lands after its thread was left and shown again', async () => {

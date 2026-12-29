@@ -195,5 +195,33 @@
     "operatorTools": {
       "label": "Operator tools"
     }
+  },
+  "performance": {
+    "accountPreview": "Accounts · top {count} of {total} by views",
+    "account": "Account",
+    "accounts": "Accounts",
+    "accountsError": "Account results could not be loaded.",
+    "comments": "Comments",
+    "connectAccount": "Connect account",
+    "coverage": "Results from every connected account, through yesterday (UTC).",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "engagementRate": "Engagement rate",
+    "followers": "Followers",
+    "likes": "Likes",
+    "noAccountData": "No account results yet.",
+    "noAccounts": "No accounts connected",
+    "noAccountsDescription": "Connect an account to see its views, followers and published posts here.",
+    "noPosts": "No published posts in this period.",
+    "post": "Post",
+    "posts": "Posts",
+    "postsError": "Published posts could not be loaded.",
+    "published": "Posts published",
+    "publishedContent": "Published content",
+    "seeAll": "See all",
+    "totals": "Totals",
+    "unavailable": "Unavailable",
+    "untitled": "Untitled",
+    "views": "Views",
+    "viewsPerDay": "Views per day"
   }
 }

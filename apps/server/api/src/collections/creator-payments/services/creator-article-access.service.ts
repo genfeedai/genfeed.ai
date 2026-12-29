@@ -1,6 +1,10 @@
 import {
+  type BrandAccessActor,
+  BrandAccessService,
+} from '@api/authorization/brand-access/brand-access.service';
+import {
   CreatorDirectoryService,
-  type CreatorPaymentReader,
+  type PublicCreator,
   type PublicCreatorArticle,
 } from '@api/collections/creator-payments/services/creator-directory.service';
 import { CreatorSubscriptionsService } from '@api/collections/creator-payments/services/creator-subscriptions.service';
@@ -24,10 +28,17 @@ import type {
 } from '@genfeedai/contracts/interfaces/billing';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
+
+/** The signed-in reader, with the API key they read through, if any. */
+export type CreatorArticleReader = BrandAccessActor & {
+  isSuperAdmin?: boolean;
+};
 
 /** What the creator's side knows about one reader and one article. */
 type ReaderStanding = {
+  /** On the creator's team, without this brand. */
+  isBrandAccessRequired: boolean;
   reason: CreatorArticleAccessReason | null;
   subscriptionPriceCredits: number | null;
 };
@@ -55,7 +66,7 @@ function unlockPriceOf(article: PublicCreatorArticle): number | null {
  * Paid articles (#9718): who may read a gated article in full, and the
  * one-time unlock. The public website only ever receives a gated article's
  * preview; a signed-in reader with access gets the full body from here.
- * Access: the creator's own team, a live paid subscription to the creator,
+ * Access: the members of the creator's team who have the brand, a live paid subscription to the creator,
  * or an earlier unlock of this article.
  */
 @Traced()
@@ -66,10 +77,11 @@ export class CreatorArticleAccessService {
     private readonly creatorDirectoryService: CreatorDirectoryService,
     private readonly creatorSubscriptionsService: CreatorSubscriptionsService,
     private readonly creditTransfersService: CreditTransfersService,
+    private readonly brandAccessService: BrandAccessService,
   ) {}
 
   async getAccess(
-    reader: CreatorPaymentReader,
+    reader: CreatorArticleReader,
     articleId: string,
   ): Promise<ICreatorArticleAccess> {
     const article =
@@ -83,7 +95,7 @@ export class CreatorArticleAccessService {
    * the unlock and charges nothing.
    */
   async unlock(
-    reader: CreatorPaymentReader,
+    reader: CreatorArticleReader,
     articleId: string,
   ): Promise<IUnlockCreatorArticleResult> {
     const article =
@@ -95,6 +107,15 @@ export class CreatorArticleAccessService {
         transferId: null,
         wasApplied: false,
       };
+    }
+
+    if (before.isBrandAccessRequired) {
+      // A workspace cannot pay itself, so there is nothing to unlock.
+      throw new BusinessLogicException(
+        'This article belongs to a brand you do not have. Ask an owner or admin for access.',
+        { articleId },
+        'ARTICLE_BRAND_NOT_ASSIGNED',
+      );
     }
 
     const price = unlockPriceOf(article);
@@ -161,7 +182,7 @@ export class CreatorArticleAccessService {
   }
 
   private async standing(
-    reader: CreatorPaymentReader,
+    reader: CreatorArticleReader,
     article: PublicCreatorArticle,
   ): Promise<ReaderStanding> {
     const { creator } = article;
@@ -172,15 +193,29 @@ export class CreatorArticleAccessService {
     const subscriptionPriceCredits = offer.monthlyPriceCredits;
 
     if (accessLevelOf(article) === 'public') {
-      return { reason: 'public', subscriptionPriceCredits };
+      return {
+        isBrandAccessRequired: false,
+        reason: 'public',
+        subscriptionPriceCredits,
+      };
     }
-    if (
-      await this.creatorDirectoryService.isReaderOnCreatorTeam(reader, creator)
-    ) {
-      return { reason: 'team', subscriptionPriceCredits };
+    const isOnTeam = await this.creatorDirectoryService.isReaderOnCreatorTeam(
+      reader,
+      creator,
+    );
+    if (isOnTeam && (await this.hasCreatorBrand(reader, creator))) {
+      return {
+        isBrandAccessRequired: false,
+        reason: 'team',
+        subscriptionPriceCredits,
+      };
     }
     if (offer.subscription) {
-      return { reason: 'subscriber', subscriptionPriceCredits };
+      return {
+        isBrandAccessRequired: false,
+        reason: 'subscriber',
+        subscriptionPriceCredits,
+      };
     }
     const unlocked = await runWithTenantContext(
       { organizationId: creator.organizationId },
@@ -194,9 +229,46 @@ export class CreatorArticleAccessService {
         }),
     );
     return {
+      isBrandAccessRequired: isOnTeam && !unlocked,
       reason: unlocked ? 'unlocked' : null,
       subscriptionPriceCredits,
     };
+  }
+
+  /**
+   * Whether a reader on the creator's team reaches the creator's brand: owners
+   * and admins every brand, other members the brands assigned to them.
+   */
+  private async hasCreatorBrand(
+    reader: CreatorArticleReader,
+    creator: PublicCreator,
+  ): Promise<boolean> {
+    if (reader.isSuperAdmin) {
+      return true;
+    }
+    const { organizationId } = creator;
+    // A key is limited in the workspace it acts in. In another workspace of
+    // its user only the membership there counts.
+    const actor: BrandAccessActor =
+      reader.organizationId === organizationId
+        ? reader
+        : { organizationId, userId: reader.userId };
+    try {
+      const limit = await runWithTenantContext(
+        { organizationId },
+        async () => await this.brandAccessService.memberBrandLimit(actor),
+      );
+      return !limit || limit.brandIds.includes(creator.id);
+    } catch (error: unknown) {
+      if (!(error instanceof ForbiddenException)) throw error;
+      // The workspace's owner may have no member row; a refused key stays out.
+      return (
+        !actor.isApiKey &&
+        (await this.prisma.organization.count({
+          where: { id: organizationId, isDeleted: false, userId: actor.userId },
+        })) > 0
+      );
+    }
   }
 
   private toAccess(
@@ -210,11 +282,16 @@ export class CreatorArticleAccessService {
       content: hasAccess ? (article.content ?? '') : null,
       handle: article.creator.slug,
       hasAccess,
+      isBrandAccessRequired: standing.isBrandAccessRequired,
       label: article.label,
       reason: standing.reason,
       slug: article.slug,
-      subscriptionPriceCredits: standing.subscriptionPriceCredits,
-      unlockPriceCredits: unlockPriceOf(article),
+      subscriptionPriceCredits: standing.isBrandAccessRequired
+        ? null
+        : standing.subscriptionPriceCredits,
+      unlockPriceCredits: standing.isBrandAccessRequired
+        ? null
+        : unlockPriceOf(article),
     };
   }
 }

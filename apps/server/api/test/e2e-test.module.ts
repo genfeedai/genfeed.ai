@@ -51,6 +51,7 @@ import { VideosService } from '@api/collections/videos/services/videos.service';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import { BetterAuthIdentityCacheService } from '@api/common/services/better-auth-identity-cache.service';
 import { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
+import { MembershipAccessCacheService } from '@api/common/services/membership-access-cache.service';
 import { RequestContextCacheService } from '@api/common/services/request-context-cache.service';
 import { UserAccessCacheService } from '@api/common/services/user-access-cache.service';
 import { InternalIntegrationsController } from '@api/endpoints/integrations/integrations.controller';
@@ -393,6 +394,7 @@ export const COLLECTION_E2E_MOCK_PROVIDERS = [
     RequestContextCacheService,
     AccessBootstrapCacheService,
     BetterAuthIdentityCacheService,
+    MembershipAccessCacheService,
   ].map((service) => ({
     provide: service,
     useValue: {
@@ -400,7 +402,7 @@ export const COLLECTION_E2E_MOCK_PROVIDERS = [
       invalidateForUser: () => Promise.resolve(),
     },
   })),
-  // Real fan-out over the three stubs above — no extra behavior to stub out.
+  // Real fan-out over the four stubs above — no extra behavior to stub out.
   UserAccessCacheService,
 ];
 

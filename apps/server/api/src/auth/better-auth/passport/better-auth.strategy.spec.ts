@@ -78,6 +78,7 @@ describe('BetterAuthStrategy', () => {
     betterAuthService.verifyToken.mockResolvedValue({
       email: 'user@example.com',
       name: 'Ada',
+      sid: 'session-1',
       sub: 'user_1',
     });
     identityResolver.resolve.mockResolvedValue({
@@ -95,6 +96,7 @@ describe('BetterAuthStrategy', () => {
       expect.objectContaining({
         brandId: 'brand_1',
         id: 'user_1',
+        sessionId: 'session-1',
         isSuperAdmin: true,
         organizationId: 'org_1',
         userId: 'user_1',

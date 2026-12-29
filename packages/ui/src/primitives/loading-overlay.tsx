@@ -50,10 +50,7 @@ export default function LoadingOverlay({
       {...props}
     >
       {tone === 'veil' ? (
-        <span
-          aria-hidden="true"
-          className="size-12 animate-pulse rounded-full bg-primary/20 motion-reduce:animate-none"
-        />
+        <span className="text-xs text-muted-foreground">{label}</span>
       ) : tone === 'media' ? (
         <>
           <Spinner ariaLabel={label} size={ComponentSize.XL} tone="primary" />

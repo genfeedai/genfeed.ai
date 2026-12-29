@@ -1,9 +1,10 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import {
   computeVariantPerformanceScore,
   rankByScoreDesc,
 } from '@api/collections/content-performance/utils/variant-performance-scoring.util';
 import {
-  assertNotStoryboardRun,
+  assertNotJournaledRun,
   hydrateContentRun,
   isContentRunRecord,
   toContentRunJsonValue,
@@ -331,13 +332,18 @@ export class ContentRunRecommendationsService {
     if (!run) {
       throw new NotFoundException('ContentRun', runId);
     }
-    assertNotStoryboardRun(run);
+    assertNotJournaledRun(run);
 
     const config = this.readConfig(run);
     const variants = this.readVariants(config);
     const rows = (await this.prisma.contentPerformance.findMany({
       where: scopedWhere(organizationId, { contentRunId: runId }),
     })) as PerformanceRow[];
+    // The result is stored on the run for everyone, so an outside caller is
+    // refused rather than leaving a summary without YouTube behind.
+    for (const { platform } of [...variants, ...rows]) {
+      assertPlatformAvailable(platform);
+    }
     const scores = this.aggregateRows(rows, variants);
     const analyticsSummary = this.buildAnalyticsSummary(scores, rows.length);
     const recommendations = this.buildRecommendations(config, scores);

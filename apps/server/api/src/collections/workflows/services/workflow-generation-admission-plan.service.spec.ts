@@ -1,5 +1,6 @@
 import { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
 import type { WorkflowMediaAllocationInput } from '@api/collections/workflows/services/workflow-media-billing-plan.service';
+import { fixedStepCredits } from '@api/collections/workflows/utils/workflow-fixed-price-step.util';
 import { captureWorkflowGenerationAdmissionSource } from '@api/collections/workflows/utils/workflow-generation-admission-capture.util';
 import { projectWorkflowAdmissionExecutable } from '@api/collections/workflows/utils/workflow-generation-admission-source.util';
 import { createInitialWorkflowNodeState } from '@api/collections/workflows/utils/workflow-initial-node-state.util';
@@ -8,6 +9,8 @@ import { workflowAdmissionAvailableSourceSchema } from '@api/collections/workflo
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
+import type { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import type { Prisma } from '@genfeedai/prisma';
 import type { ExecutableWorkflow } from '@genfeedai/workflows';
 import { topologicalSort } from '@genfeedai/workflows/engine';
@@ -98,7 +101,11 @@ function available(
   });
 }
 
-function makeService(overrides?: { billing?: unknown; source?: unknown }) {
+function makeService(overrides?: {
+  billing?: unknown;
+  generationKinds?: GenerationKindAccessService;
+  source?: unknown;
+}) {
   const prisma = {
     workflowExecution: {
       findFirst: vi.fn().mockResolvedValue({
@@ -114,13 +121,16 @@ function makeService(overrides?: { billing?: unknown; source?: unknown }) {
   };
   const generationBilling = {
     recoverPreparation: vi.fn().mockResolvedValue({}),
+    assertRunAffordable: vi.fn(),
     prepareFunding: vi.fn().mockResolvedValue({}),
   };
   const service = new WorkflowGenerationAdmissionPlanService(
+    overrides?.generationKinds ?? generationKindsWithOff(),
     prisma as never,
     billingPlan as never,
     generationBilling as never,
     { assert: vi.fn().mockResolvedValue(undefined) } as never,
+    { estimateCredits: vi.fn() } as never,
   );
   return { billingPlan, generationBilling, prisma, service };
 }
@@ -140,14 +150,24 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
         version: 1,
         inputSchema: [],
         graph: {
-          nodes: [1, 2, 3].map((variationIndex) => ({
-            id: `image-${variationIndex}`,
-            type: 'genfeedAction',
-            data: {
-              label: 'Image',
-              config: { actionId: 'imageGen', variationIndex },
+          nodes: [
+            {
+              id: 'script',
+              type: 'genfeedAction',
+              data: {
+                label: 'Script',
+                config: { actionId: 'talkingHeadScript' },
+              },
             },
-          })),
+            ...[1, 2, 3].map((variationIndex) => ({
+              id: `image-${variationIndex}`,
+              type: 'genfeedAction',
+              data: {
+                label: 'Image',
+                config: { actionId: 'imageGen', variationIndex },
+              },
+            })),
+          ],
         },
         workflow: {
           id: 'workflow',
@@ -181,17 +201,25 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
         },
       }));
       const service = new WorkflowGenerationAdmissionPlanService(
+        generationKindsWithOff(),
         { ...prisma, workflowVersion } as never,
         billingPlan as never,
         generationBilling as never,
         { assert: vi.fn() } as never,
+        { estimateCredits: vi.fn() } as never,
       );
       const quote = await service.quoteVariations(request);
       expect(quote).toEqual({
-        totalCredits: credits,
-        oneVariationCredits: 7,
-        breakdown: ids.map((nodeId) => ({ nodeId, credits: 7 })),
+        totalCredits: credits + fixedStepCredits('talkingHeadScript'),
+        oneVariationCredits: 7 + fixedStepCredits('talkingHeadScript'),
+        breakdown: [
+          ...ids.map((nodeId) => ({ nodeId, credits: 7 })),
+          { nodeId: 'script', credits: fixedStepCredits('talkingHeadScript') },
+        ],
       });
+      expect((await service.quoteRun(request)).totalCredits).toBe(
+        credits + fixedStepCredits('talkingHeadScript'),
+      );
       expect(generationBilling.prepareFunding).not.toHaveBeenCalled();
       await service.fundExecution('execution-1', 'org');
       expect(generationBilling.prepareFunding).toHaveBeenCalledExactlyOnceWith(
@@ -241,10 +269,12 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
       allocation: { actionId: 'imageGen', nodeId: node.id, ...terms[node.id] },
     }));
     const service = new WorkflowGenerationAdmissionPlanService(
+      generationKindsWithOff(),
       { ...prisma, workflowVersion } as never,
       billingPlan as never,
       generationBilling as never,
       { assert: vi.fn() } as never,
+      { estimateCredits: vi.fn() } as never,
     );
 
     const quote = await service.quoteRun({
@@ -261,6 +291,37 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
         quote.breakdown.map(({ credits, nodeId }) => [nodeId, credits]),
       ),
     ).toEqual({ 'own-key': 0, quoted: 7, unknown: null });
+  });
+
+  it('refuses a run with a switched-off kind before it holds credits', async () => {
+    const lipSync = {
+      cachedOutput: undefined,
+      config: { actionId: 'lipSync' },
+      id: 'lip-sync',
+      inputs: [],
+      isLocked: false,
+      label: 'Lip sync',
+      type: 'genfeedAction',
+    };
+    const refusedRun = (kind: 'image' | 'music' | 'video') => {
+      const world = makeService({
+        generationKinds: generationKindsWithOff(kind),
+        source: available(lipSync),
+      });
+      return {
+        ...world,
+        funding: world.service.fundExecution('execution-1', 'org'),
+      };
+    };
+
+    for (const kind of ['image', 'video'] as const) {
+      const { funding, generationBilling } = refusedRun(kind);
+      await expect(funding).rejects.toMatchObject({ kind, status: 403 });
+      expect(generationBilling.prepareFunding).not.toHaveBeenCalled();
+    }
+    const { funding, generationBilling } = refusedRun('music');
+    await funding;
+    expect(generationBilling.prepareFunding).toHaveBeenCalledOnce();
   });
 
   it('recovers an existing funded execution instead of rewriting the source', async () => {
@@ -536,6 +597,107 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
       });
 
       expect((await pendingFor(source)).get('motion')).toBe(false);
+    });
+  });
+
+  describe('a guide video drawn by an earlier step', () => {
+    const step = (
+      id: string,
+      type: string,
+      config: Record<string, unknown>,
+    ) => ({
+      id,
+      type,
+      label: id,
+      config,
+      inputs: [],
+      isLocked: false,
+      cachedOutput: undefined,
+    });
+    const wire = (
+      source: string,
+      sourceHandle: string,
+      target: string,
+      targetHandle: string,
+    ) => ({
+      id: `${source}-${target}`,
+      source,
+      sourceHandle,
+      target,
+      targetHandle,
+    });
+    const filmFor = async (
+      guide: Record<string, unknown>,
+      actionId = 'orbitBlockout',
+      drawn?: { videoUrl: string },
+    ) => {
+      const { sourceHash: _sourceHash, ...rest } = available();
+      const base = executable();
+      const workflow = projectWorkflowAdmissionExecutable({
+        ...base,
+        nodes: [
+          ...base.nodes,
+          {
+            ...step('guide', 'genfeedAction', { actionId, parameters: guide }),
+            cachedOutput: drawn,
+            isLocked: drawn !== undefined,
+          },
+          step('review', 'reviewGate', {}),
+          step('film', 'genfeedAction', {
+            actionId: 'videoGen',
+            parameters: {},
+          }),
+        ],
+        edges: [
+          ...base.edges,
+          wire('guide', 'videoUrl', 'review', 'media'),
+          wire('review', 'media', 'film', 'videoReference'),
+        ],
+        lockedNodeIds: [...base.lockedNodeIds, ...(drawn ? ['guide'] : [])],
+      });
+      const initial = createInitialWorkflowNodeState(workflow, rest.trigger, {
+        respectLocks: true,
+      });
+      const body = {
+        ...rest,
+        initialNodeOutputs: Object.fromEntries(initial.nodeCache),
+        initiallyCompletedNodeIds: [...initial.completedNodes],
+        selectedNodeIds: topologicalSort(workflow.nodes, workflow.edges),
+        workflow,
+      };
+      const { billingPlan, service } = makeService({
+        source: workflowAdmissionAvailableSourceSchema.parse({
+          ...body,
+          sourceHash: quoteSnapshotHash(body),
+        }),
+      });
+      await service.fundExecution('execution-1', 'org');
+      const film = billingPlan.prepareAllocation.mock.calls.find(
+        ([call]) => call.node.id === 'film',
+      );
+      if (!film) throw new Error('The video step was not priced');
+      return film[0];
+    };
+
+    it('is priced through the review gate at the length the step draws', async () => {
+      expect(await filmFor({ duration: 10 })).toMatchObject({
+        pendingGuideSeconds: 10,
+      });
+      expect(await filmFor({})).toMatchObject({ pendingGuideSeconds: 8 });
+    });
+
+    it('is not assumed for another kind of step', async () => {
+      const film = await filmFor({ duration: 10 }, 'imageGen');
+      expect(film.pendingGuideSeconds).toBeUndefined();
+    });
+
+    it('prices a locked guide from its own file while its review runs again', async () => {
+      const videoUrl = 'https://api.test/videos/guide-1';
+      const film = await filmFor({ duration: 10 }, 'orbitBlockout', {
+        videoUrl,
+      });
+      expect(film.pendingGuideSeconds).toBeUndefined();
+      expect(film.inputs.get('videoReference')).toBe(videoUrl);
     });
   });
 

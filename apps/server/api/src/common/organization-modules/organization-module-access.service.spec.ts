@@ -288,6 +288,15 @@ describe('OrganizationModuleAccessService', () => {
     }
   });
 
+  it('keeps the database error as the cause so a report shows what failed', async () => {
+    const { service, prisma } = createService();
+    const failure = new Error('connection timeout');
+    prisma.organization.findFirst.mockRejectedValueOnce(failure);
+    await expect(
+      service.assertAccess('org-1', 'automation'),
+    ).rejects.toMatchObject({ cause: failure, status: 503 });
+  });
+
   it.each(['read', 'export'] as const)(
     'preserves %s even with unavailable billing/settings',
     async (operation) => {

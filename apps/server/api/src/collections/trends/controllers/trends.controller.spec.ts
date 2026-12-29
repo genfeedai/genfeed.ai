@@ -1,14 +1,10 @@
 import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-context/tenant-context.interceptor';
 import { TENANT_READ_POLICY } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
-import { finalizeDeferredTextCredits } from '@api/helpers/utils/credits/finalize-deferred-credits.util';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { getTenantContext } from '@libs/prisma/tenant-context';
 import type { ExecutionContext } from '@nestjs/common';
 import { defer, firstValueFrom } from 'rxjs';
 
-vi.mock('@api/helpers/utils/credits/finalize-deferred-credits.util', () => ({
-  finalizeDeferredTextCredits: vi.fn(),
-}));
 vi.mock('@api/helpers/utils/response/response.util', () => ({
   returnBadRequest: vi.fn((response) => {
     throw { response, status: 400 };
@@ -24,6 +20,8 @@ vi.mock('@api/helpers/utils/response/response.util', () => ({
   serializeSingle: vi.fn((_req, _serializer, data) => ({ data })),
 }));
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { TrendsController } from '@api/collections/trends/controllers/trends.controller';
 import { TrendsDiscoveryController } from '@api/collections/trends/controllers/trends-discovery.controller';
@@ -831,9 +829,32 @@ describe('TrendsController', () => {
   });
 
   describe('getTrendIdeas', () => {
+    /** A request whose text charge is settled once the model has answered. */
+    const deferredRequest = () =>
+      ({ creditsConfig: { amount: 0, deferred: true } }) as unknown as Request;
+    const openCharge = { creditsConfig: { amount: 0, deferred: true } };
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses ideas from YouTube trends for %s',
+      async (_name, caller) => {
+        const request = deferredRequest();
+        mockTrendsService.getTrends.mockResolvedValue([mockTrend]);
+        await expect(
+          runWithActionOrigin(caller, () =>
+            controller.getTrendIdeas(request, mockUser, {
+              limit: 1,
+              platform: Platform.YOUTUBE,
+            }),
+          ),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+        expect(request).toEqual(openCharge);
+      },
+    );
+
     it.each([[2], [2, 3]])(
-      'finalizes successful completion accounting once: %j',
+      'charges the sum a successful generation reported: %j',
       async (...amounts: number[]) => {
+        const request = deferredRequest();
         mockTrendsService.getTrends.mockResolvedValue([mockTrend]);
         mockTrendsService.generateContentIdeas.mockImplementationOnce(
           async (_trends, _limit, onBilling) => {
@@ -841,15 +862,18 @@ describe('TrendsController', () => {
             return new Map([['twitter', []]]);
           },
         );
-        await controller.getTrendIdeas(mockReq, mockUser, { limit: 1 });
-        expect(finalizeDeferredTextCredits).toHaveBeenCalledExactlyOnceWith(
-          mockReq,
-          amounts.reduce((sum, amount) => sum + amount, 0),
-        );
+        await controller.getTrendIdeas(request, mockUser, { limit: 1 });
+        expect(request).toMatchObject({
+          creditsConfig: {
+            amount: amounts.reduce((sum, amount) => sum + amount, 0),
+            deferred: false,
+          },
+        });
       },
     );
-    it('propagates rejected generation without finalizing failed-operation credits', async () => {
+    it('propagates rejected generation and leaves the charge open', async () => {
       const error = new Error('invalid structured output');
+      const request = deferredRequest();
       mockTrendsService.getTrends.mockResolvedValue([mockTrend]);
       mockTrendsService.generateContentIdeas.mockImplementationOnce(
         async (_trends, _limit, onBilling) => {
@@ -859,9 +883,9 @@ describe('TrendsController', () => {
         },
       );
       await expect(
-        controller.getTrendIdeas(mockReq, mockUser, { limit: 1 }),
+        controller.getTrendIdeas(request, mockUser, { limit: 1 }),
       ).rejects.toBe(error);
-      expect(finalizeDeferredTextCredits).not.toHaveBeenCalled();
+      expect(request).toEqual(openCharge);
     });
 
     it('should generate content ideas from trends', async () => {

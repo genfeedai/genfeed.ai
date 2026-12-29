@@ -588,6 +588,23 @@ describe('usePostDetailDrafts', () => {
       expect(result.current.labelDraft).toBe('Title');
     });
 
+    it('shows text saved elsewhere on the page without saving it again', async () => {
+      const patch = vi.fn();
+      const { result } = renderLive(patch);
+
+      act(() => {
+        result.current.adoptSavedText({ description: 'Live on the network' });
+      });
+
+      expect(result.current.descriptionDraft).toBe('Live on the network');
+      expect(result.current.labelDraft).toBe('Title');
+      expect(result.current.isContentDirty).toBe(false);
+      await act(async () => {
+        await result.current.flushDrafts();
+      });
+      expect(patch).not.toHaveBeenCalled();
+    });
+
     it('seeds a draft for a reply that is added and drops one that is removed', () => {
       const { result } = renderLive(vi.fn());
 

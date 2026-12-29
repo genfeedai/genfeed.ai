@@ -2,18 +2,12 @@
   "key": "story-film-render",
   "label": "Story Film Render",
   "category": "generation",
-  "description": "Animate only approved key scenes. Time the remaining camera moves to narration, then add a letter if supplied, name credits, an optional song and the Genfeed slate. Export portrait and TV films.",
+  "description": "Film every approved storyboard picture once as its own square shot, and never show a still. Crop the same shots upright for phones and wide for TV. The title appears over the opening shot. Lay the narration over the shots, then add a letter if supplied, name credits, an optional song and the Genfeed slate. Export portrait and TV films.",
   "icon": "film",
   "inputVariables": [
     {
       "key": "scenes",
-      "label": "Ordered approved scenes including imageUrl and narration",
-      "type": "json",
-      "required": true
-    },
-    {
-      "key": "motionScenes",
-      "label": "Ordered key scenes with sceneIndex, imageUrl and motionPrompt",
+      "label": "Ordered approved scenes with imageUrl, imagePrompt and motionPrompt",
       "type": "json",
       "required": true
     },
@@ -71,16 +65,16 @@
   ],
   "nodes": [
     {
-      "id": "motionScenes",
+      "id": "scenes",
       "type": "workflowInput",
       "position": {
         "x": 0,
-        "y": 0
+        "y": -170
       },
       "data": {
-        "label": "Ordered key scenes with sceneIndex, imageUrl and motionPrompt",
+        "label": "Ordered approved scenes with imageUrl, imagePrompt and motionPrompt",
         "config": {
-          "inputName": "motionScenes",
+          "inputName": "scenes",
           "inputType": "json",
           "required": true
         }
@@ -126,7 +120,7 @@
         "y": 0
       },
       "data": {
-        "label": "Animate selected scenes",
+        "label": "Film every scene once",
         "config": {
           "actionId": "workflow.for-each",
           "parameters": {
@@ -216,7 +210,7 @@
         "y": 235
       },
       "data": {
-        "label": "Time and mix both editions",
+        "label": "Join the shots, crop and mix both films",
         "config": {
           "actionId": "story.compose-film",
           "parameters": {
@@ -229,13 +223,10 @@
               "width": 1920,
               "height": 1080
             },
-            "stillMotion": "pan-and-zoom",
             "endSlate": "Genfeed"
           }
         },
         "inputVariableKeys": [
-          "scenes",
-          "motionScenes",
           "title",
           "names",
           "locale",
@@ -261,8 +252,8 @@
   ],
   "edges": [
     {
-      "id": "motionScenes-animate-items",
-      "source": "motionScenes",
+      "id": "scenes-animate-items",
+      "source": "scenes",
       "target": "animate",
       "targetHandle": "items"
     },

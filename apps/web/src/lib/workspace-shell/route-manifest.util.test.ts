@@ -126,7 +126,7 @@ describe('route manifest scope paths', () => {
     ['organization', '/', '/:orgSlug'],
     ['organization', '/apps', '/:orgSlug/~/apps'],
     ['personal', '/', '/'],
-    ['personal', '/settings', '/settings'],
+    ['personal', '/onboarding', '/onboarding'],
   ] as const)('serves %s path %s at %s', (scope, path, expected) => {
     expect(toScopedPattern(scope, path)).toBe(expected);
   });

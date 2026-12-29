@@ -5,7 +5,7 @@ import {
   mockBrandsData,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { brandPath, orgPath } from '../../utils/app-chrome';
+import { brandPath, openMainMenu, orgPath } from '../../utils/app-chrome';
 
 /**
  * E2E Tests for Mobile Responsive Design
@@ -116,6 +116,8 @@ test.describe('Mobile Responsive', () => {
 
       await menuButton.click();
       const menu = page.getByRole('dialog', { name: 'Navigation' });
+      // The Library menu takes the place of the main menu, where Search is.
+      await openMainMenu(menu);
       await menu.getByRole('button', { name: 'Open command palette' }).click();
       await expect(searchField).toBeFocused();
       await page.keyboard.type('Go to Analytics');
@@ -176,7 +178,7 @@ test.describe('Mobile Responsive', () => {
 
       await expect(authenticatedPage).toHaveURL(/brands/);
       await expect(
-        authenticatedPage.locator('main, [data-testid="main-content"]'),
+        authenticatedPage.getByTestId('settings-modal-page'),
       ).toBeVisible();
     });
 
@@ -186,12 +188,12 @@ test.describe('Mobile Responsive', () => {
         width: 390,
       });
 
-      await authenticatedPage.goto(APP_ROUTES.SETTINGS.ROOT);
+      await authenticatedPage.goto(APP_ROUTES.SETTINGS.GENERAL);
       await authenticatedPage.waitForLoadState('domcontentloaded');
 
       await expect(authenticatedPage).toHaveURL(/settings/);
       await expect(
-        authenticatedPage.locator('main, [data-testid="main-content"]'),
+        authenticatedPage.getByTestId('settings-modal-page'),
       ).toBeVisible();
     });
   });
@@ -259,9 +261,7 @@ test.describe('Mobile Responsive', () => {
 
       // Tap on navigation links to verify touch works
       const navLinks = authenticatedPage.locator(
-        'a[href*="/playground"],' +
-          ' a[href*="/analytics"],' +
-          ' a[href*="/settings/brands"]',
+        'a[href*="/playground"], a[href*="/analytics"]',
       );
 
       const firstLink = navLinks.first();

@@ -9,9 +9,11 @@ import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
 export default function OpenRunButton({
   href,
   label,
+  variant = ButtonVariant.GHOST,
 }: {
   href: string;
   label: string;
+  variant?: ButtonVariant;
 }) {
   const isAutomationAvailable = useIsAppAvailable('automation');
 
@@ -20,7 +22,7 @@ export default function OpenRunButton({
   }
 
   return (
-    <Button asChild size={ButtonSize.SM} variant={ButtonVariant.GHOST}>
+    <Button asChild size={ButtonSize.SM} variant={variant}>
       <Link href={href}>{label}</Link>
     </Button>
   );

@@ -4,7 +4,7 @@ import { createPrTestPlan } from './pr-test-plan.mjs';
 import {
   awaitPlanOutputs,
   buildPlanOutputs,
-  findIdleLegs,
+  findLegProblems,
   mayHaveWork,
   PLAN_OUTPUT_NAMES,
   pickPlanArtifact,
@@ -90,6 +90,36 @@ test('workspace jobs take the plan pools by number and the server leg by name', 
   assert.equal(server.leg.group, 'server');
   assert.equal(pool.run, false);
   assert.equal(secondPool.run, false);
+});
+
+test('a planned server suite that ended idle fails the verdict', () => {
+  const suites = [
+    ['API E2E Full', 'Run API E2E full tier and check its partition'],
+    [
+      'Proactive Production Turn Acceptance',
+      'Run proactive production turn acceptance',
+    ],
+  ];
+  const serverLegs = (changedFiles) =>
+    plannedLegs(outputsFor({ changedFiles })).filter(({ job }) =>
+      suites.some(([name]) => name === job),
+    );
+  const legs = serverLegs(['apps/server/api/src/a.ts']);
+  assert.deepEqual(
+    legs.map(({ job, step }) => [job, step]),
+    suites,
+  );
+  assert.deepEqual(serverLegs(['apps/web/src/a.ts']), []);
+
+  const jobs = (conclusion) =>
+    suites.map(([name, step]) => ({
+      name: `Core Validation / ${name}`,
+      conclusion: 'success',
+      steps: [{ name: step, conclusion }],
+    }));
+  assert.deepEqual(findLegProblems(jobs('success'), legs), []);
+  assert.equal(findLegProblems(jobs('skipped'), legs).length, 2);
+  assert.equal(findLegProblems([], legs).length, 2);
 });
 
 test('the full tier plans exactly the jobs the release evidence names', () => {
@@ -316,6 +346,17 @@ test('preflight rules out nothing the planner would give a job', () => {
         : [],
     });
     const planned = new Set(plannedLegs(outputs).map((leg) => leg.job));
+    assert.equal(
+      mayHaveWork({
+        kind: 'server-suites',
+        slot: '',
+        changedFiles,
+        isChangeRun: true,
+        isHeavy: false,
+      }),
+      planned.has('API E2E Full'),
+      `${changedFiles} server suites`,
+    );
     for (let shard = 1; shard <= 4; shard += 1) {
       if (planned.has(`Test App (shard ${shard}/4)`)) {
         assert.equal(
@@ -545,7 +586,7 @@ test('a planned job whose work step never ran fails the verdict', () => {
     },
   ];
 
-  assert.deepEqual(findIdleLegs(jobs, legs), [
+  assert.deepEqual(findLegProblems(jobs, legs), [
     'Test API (shard 1/8): the plan called for it but "Run API tests" skipped',
     'Test API (shard 2/8): expected one job in this run, found 0',
   ]);
@@ -560,9 +601,73 @@ test('a work step that failed is left to the verdict, not reported as idle', () 
   ];
 
   assert.deepEqual(
-    findIdleLegs(jobs, [
+    findLegProblems(jobs, [
       { job: 'Test App (shard 1/4)', step: 'Run app tests' },
     ]),
     [],
   );
 });
+
+const contractLegs = plannedLegs(
+  outputsFor({ changedFiles: ['README.md'] }),
+  'pull_request',
+).filter(
+  ({ job }) => job === 'Static Checks' || job.startsWith('Source Contracts'),
+);
+const contractJobs = [
+  {
+    name: 'Core Validation / Static Checks',
+    conclusion: 'success',
+    steps: [{ name: 'Run static tooling contracts', conclusion: 'success' }],
+  },
+  ...['cycles', 'architecture', 'remaining', 'scripts', 'readers'].map(
+    (group) => ({
+      name: `Core Validation / Source Contracts (${group})`,
+      conclusion: 'success',
+      steps: [
+        { name: `Run repository contracts (${group})`, conclusion: 'success' },
+      ],
+    }),
+  ),
+];
+
+test('even a narrow PR requires successful static and repository contract groups', () => {
+  assert.deepEqual(
+    contractLegs.map(({ job }) => job),
+    [
+      'Static Checks',
+      'Source Contracts (cycles)',
+      'Source Contracts (architecture)',
+      'Source Contracts (remaining)',
+      'Source Contracts (scripts)',
+      'Source Contracts (readers)',
+    ],
+  );
+  assert.deepEqual(findLegProblems(contractJobs, contractLegs), []);
+});
+
+for (const job of contractJobs) {
+  const others = contractJobs.filter((other) => other !== job);
+  function rejects(...candidates) {
+    const problems = findLegProblems([...others, ...candidates], contractLegs);
+    assert.equal(problems.length, 1);
+    assert.ok(job.name.endsWith(problems[0].split(':')[0]));
+  }
+
+  for (const conclusion of ['failure', 'cancelled', 'skipped', null]) {
+    test(`${job.name} fails the verdict on a ${conclusion} job or step`, () => {
+      rejects({ ...job, conclusion });
+      rejects({ ...job, steps: [{ ...job.steps[0], conclusion }] });
+    });
+  }
+
+  test(`${job.name} fails the verdict if the job or work step never starts`, () => {
+    rejects();
+    rejects({ ...job, steps: [] });
+  });
+
+  test(`${job.name} fails the verdict on duplicate evidence`, () => {
+    rejects(job, job);
+    rejects({ ...job, steps: [...job.steps, ...job.steps] });
+  });
+}

@@ -135,6 +135,28 @@ export class PostsService extends BaseService<
     return response.data.posts;
   }
 
+  public async quoteRecovery(
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<{ credits: number; version: string }> {
+    const response = await this.instance.post<{
+      credits: number;
+      version: string;
+    }>(`/${encodeURIComponent(id)}/recovery-quote`, {}, { signal });
+    return response.data;
+  }
+
+  public async recoverDraft(
+    id: string,
+    quote: { credits: number; version: string },
+  ): Promise<Post> {
+    const response = await this.instance.post<JsonApiResponseDocument>(
+      `/${encodeURIComponent(id)}/recovery-drafts`,
+      quote,
+    );
+    return this.mapOne(response.data);
+  }
+
   public async scoreSeo(id: string, data: ScoreSeoRequest = {}): Promise<Post> {
     const response = await this.instance.post<JsonApiResponseDocument>(
       `/${id}/seo-scores`,
@@ -412,9 +434,9 @@ export class PostsService extends BaseService<
 
   /**
    * Delete a post, a published one included, on request the Library media only
-   * it uses, and on request the post on its social network first (X and
-   * Mastodon; the API refuses other platforms and deletes nothing). Reads the
-   * post back and says whether it is gone.
+   * it uses, and on request the post on its social network first (X,
+   * Mastodon and Facebook Pages; the API refuses other platforms and deletes
+   * nothing). Reads the post back and says whether it is gone.
    */
   public async remove(
     id: string,
@@ -450,6 +472,11 @@ export class PostsService extends BaseService<
       changes,
     );
     return response.data;
+  }
+
+  /** The owner says whether a post Genfeed can no longer read still exists. */
+  public async answerLiveCheck(id: string, isLive: boolean): Promise<void> {
+    await this.instance.post(`/${id}/live-checks`, { isLive });
   }
 
   async requestFeedback(id: string, hours: number) {

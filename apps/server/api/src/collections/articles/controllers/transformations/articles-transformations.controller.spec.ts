@@ -80,7 +80,7 @@ function setup({
   const asActor = (
     operation: string,
     id: string,
-    actorId: string,
+    actorId: string | undefined,
     orgId: string,
     extra: unknown,
   ) => {
@@ -92,19 +92,10 @@ function setup({
     return { actorId, extra, id, operation, orgId };
   };
   const articlesService = {
-    analyzeVirality: async (
-      id: string,
-      actorId: string,
-      orgId: string,
-      _brand: string,
-      apiKey?: string,
-    ) => asActor('virality', id, actorId, orgId, apiKey ?? null),
-    convertToTwitterThread: async (
-      id: string,
-      actorId: string,
-      orgId: string,
-      brand: string,
-    ) => asActor('thread', id, actorId, orgId, brand),
+    analyzeVirality: async (id: string, orgId: string, apiKey?: string) =>
+      asActor('virality', id, undefined, orgId, apiKey ?? null),
+    convertToTwitterThread: async (id: string, orgId: string) =>
+      asActor('thread', id, undefined, orgId, null),
     findAll: async (query: { where: Where }) => {
       assertTenantScopedQuery({
         args: query,
@@ -175,12 +166,11 @@ const inTenant = <T>(work: () => Promise<T>) =>
   runWithTenantContext({ organizationId }, work);
 
 describe('ArticlesTransformationsController', () => {
-  it('converts the article to a thread as the caller in their organization and brand', async () => {
+  it('converts the article to a thread in the caller organization', async () => {
     const { controller } = setup();
 
     await expect(controller.convertToThread(articleId, user)).resolves.toEqual({
-      actorId: userId,
-      extra: brandId,
+      extra: null,
       id: articleId,
       operation: 'thread',
       orgId: organizationId,
@@ -203,7 +193,6 @@ describe('ArticlesTransformationsController', () => {
     } as unknown as Request);
 
     expect(result).toMatchObject({
-      actorId: userId,
       extra: key,
       operation: 'virality',
       orgId: organizationId,

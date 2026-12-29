@@ -12,6 +12,8 @@ import {
   ReloadPreviewButton,
   StatusText,
 } from '@mcp/ui/card-parts';
+import { ReplyHint, useReplyMode } from '@mcp/ui/card-replies';
+import { replyFor } from '@mcp/ui/card-tool-calls';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import {
@@ -153,6 +155,7 @@ export function VersionsReview({
   onAction,
   renderVersion,
 }: VersionsReviewProps) {
+  const isReplyMode = useReplyMode();
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [updates, setUpdates] = useState<ReadonlyMap<McpCard, McpCard>>(
     new Map(),
@@ -207,7 +210,9 @@ export function VersionsReview({
         <Text size="xs" color="muted">
           {versions.length} {versions.length === 1 ? 'version' : 'versions'}
         </Text>
-        {moreAction ? (
+        {moreAction && isReplyMode ? (
+          <ReplyHint lead="Or reply:" replies={[replyFor(moreAction)]} />
+        ) : moreAction ? (
           <Button
             variant={ButtonVariant.SECONDARY}
             size={ButtonSize.SM}

@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentThreadsPanelProps } from '@/components/workspace-shell/props/agent-threads-panel.props';
+import type { AccountAdminLink } from '@/props/ui/app-sidebar.props';
 
 const state = vi.hoisted(() => ({
   access: { isAssetGateLocked: false, isSuperAdmin: false },
-  groups: { needsYou: [] as { id: string }[] },
+  approvalsCount: vi.fn(),
   isDesktop: false,
   loadMore: vi.fn(),
   messagesUnread: 0,
@@ -14,7 +15,6 @@ const state = vi.hoisted(() => ({
   platformRole: 'user',
   prefetch: vi.fn(),
   push: vi.fn(),
-  lastConversationHref: null as string | null,
   unavailableAppIds: [] as string[],
 }));
 
@@ -89,6 +89,10 @@ vi.mock('@/components/shell/use-available-rail-apps', async () => {
     }),
   };
 });
+vi.mock('@/components/shell/use-approvals-count', () => ({
+  useApprovalsCount: (brandId: string | undefined, isEnabled: boolean) =>
+    isEnabled ? state.approvalsCount(brandId) : 0,
+}));
 vi.mock('@/components/shell/use-messages-unread-count', () => ({
   useMessagesUnreadCount: () => state.messagesUnread,
 }));
@@ -113,11 +117,34 @@ vi.mock(
   }),
 );
 vi.mock('@/components/shell/app-rail/RailAccount', () => ({
-  default: () => <div data-testid="account" />,
+  default: ({ admin }: { admin?: AccountAdminLink }) => (
+    <div data-testid="account">
+      {admin ? (
+        <a href={admin.href} onClick={admin.onOpen}>
+          {admin.label}
+        </a>
+      ) : null}
+    </div>
+  ),
 }));
 vi.mock('@/components/workspace-shell/AgentThreadsPanel', () => ({
-  default: ({ brandId, paging }: AgentThreadsPanelProps) => (
+  default: ({
+    assistantHref,
+    brandId,
+    isNewThreadOpen,
+    newThreadHref,
+    paging,
+  }: AgentThreadsPanelProps) => (
     <div data-testid="threads">
+      {newThreadHref ? (
+        <a
+          aria-current={isNewThreadOpen ? 'page' : undefined}
+          href={newThreadHref}
+        >
+          New thread
+        </a>
+      ) : null}
+      {assistantHref ? <a href={assistantHref}>Assistant</a> : null}
       {paging?.hasMore ? (
         <button onClick={() => paging.loadMore(brandId ?? null)} type="button">
           Load more
@@ -126,21 +153,18 @@ vi.mock('@/components/workspace-shell/AgentThreadsPanel', () => ({
     </div>
   ),
 }));
-vi.mock('@/components/workspace-shell/use-agent-thread-groups', () => ({
-  useAgentThreadGroups: () => ({ groups: state.groups }),
-}));
 vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
   useAgentThreadDirectory: () => ({
     agentApiService: {},
     buildThreadHref: (id: string) => `/acme/brand/agent/${id}`,
     isLoading: false,
-    lastConversationHref: state.lastConversationHref,
     paging: { hasMore: true, loadMore: state.loadMore },
     resolution: {},
   }),
 }));
 
 import { CommandPaletteService } from '@genfeedai/services/core/command-palette.service';
+import { SIDEBAR_ROW_CLASS } from '@/components/menus/item/sidebar-row.constant';
 import { useSidebarClose } from '@/components/shell/app-sidebar/sidebar-close.context';
 import { readBootRecordText } from '@/lib/boot-record/boot-record';
 import AppProtectedSidebar from './AppProtectedSidebar';
@@ -183,15 +207,14 @@ function ModuleRow() {
 describe('AppProtectedSidebar', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    state.approvalsCount.mockReturnValue(0);
     Object.assign(state, {
       access: { isAssetGateLocked: false, isSuperAdmin: false },
-      groups: { needsYou: [] },
       isDesktop: false,
       messagesUnread: 0,
       pendingAppIds: [],
       pathname: '/acme/brand/agent/thread-1',
       platformRole: 'user',
-      lastConversationHref: null,
       unavailableAppIds: [],
     });
     vi.stubGlobal(
@@ -219,11 +242,11 @@ describe('AppProtectedSidebar', () => {
     });
   });
 
-  it('opens with New thread, Library, Calendar and Analytics above the threads', () => {
+  it('opens with Approvals, Library, Calendar and Analytics above the threads', () => {
     renderSidebar();
 
     expect(pageNames()).toEqual([
-      'New thread',
+      'Approvals',
       'Library',
       'Calendar',
       'Analytics',
@@ -234,6 +257,64 @@ describe('AppProtectedSidebar', () => {
     );
     expect(screen.getByTestId('threads')).toBeInTheDocument();
     expect(screen.getByTestId('account')).toBeInTheDocument();
+  });
+
+  describe('Approvals', () => {
+    it('counts what waits for a decision in the open brand', () => {
+      state.approvalsCount.mockReturnValue(4);
+      renderSidebar();
+
+      expect(
+        screen.getByRole('link', { name: /Approvals.*4 pieces waiting/ }),
+      ).toHaveAttribute('href', '/acme/brand/publishing/approvals');
+      expect(state.approvalsCount).toHaveBeenCalledWith('brand-1');
+    });
+
+    it('keeps the main menu while it is open, and marks only its own row', () => {
+      state.pathname = '/acme/brand/publishing/approvals/run-1/item-1';
+      renderSidebar({ moduleMenu: <div data-testid="module-menu" /> });
+
+      expect(screen.queryByTestId('module-menu')).toBeNull();
+      expect(screen.getByRole('link', { name: 'Approvals' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      expect(
+        screen.getByRole('link', { name: 'Calendar' }),
+      ).not.toHaveAttribute('aria-current');
+    });
+
+    it('comes first even in an order saved before it had a row', () => {
+      window.localStorage.setItem(
+        'genfeed:sidebar:order',
+        '["analytics","library"]',
+      );
+      renderSidebar();
+
+      expect(pageNames()[0]).toBe('Approvals');
+    });
+
+    it('is not there, and counts nothing, without Publishing', () => {
+      state.unavailableAppIds = ['publishing'];
+      renderSidebar();
+
+      expect(pageNames()).not.toContain('Approvals');
+      expect(state.approvalsCount).not.toHaveBeenCalled();
+    });
+  });
+
+  it('starts a new thread from the Threads header, and closes the drawer', () => {
+    state.pathname = '/acme/brand/agent/new';
+    const onClose = vi.fn();
+    renderSidebar({ onClose });
+
+    const link = within(screen.getByTestId('threads')).getByRole('link', {
+      name: 'New thread',
+    });
+    expect(link).toHaveAttribute('href', '/acme/brand/agent/new');
+    expect(link).toHaveAttribute('aria-current', 'page');
+    fireEvent.click(link);
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   describe('while the pages the organization has are not known', () => {
@@ -248,7 +329,7 @@ describe('AppProtectedSidebar', () => {
       renderSidebar();
 
       expect(rows()).toEqual([
-        'New thread',
+        'app-sidebar-page-pending-approvals',
         'Library',
         'app-sidebar-page-pending-publishing',
         'app-sidebar-page-pending-analytics',
@@ -262,20 +343,11 @@ describe('AppProtectedSidebar', () => {
       const held = screen.getByTestId('app-sidebar-page-pending-publishing');
       expect(held).toHaveAttribute('aria-hidden', 'true');
       expect(held.querySelector('a, button, input, [tabindex]')).toBeNull();
-      expect(pageNames()).toEqual(['New thread', 'Library']);
+      expect(pageNames()).toEqual(['Library']);
       expect(openMore().queryByRole('link', { name: 'Calendar' })).toBeNull();
       expect(
         CommandPaletteService.getAllCommands().map(({ label }) => label),
       ).not.toContain('Go to Calendar');
-    });
-
-    it('holds the place of a hidden page while it is open', () => {
-      state.pendingAppIds = ['messages'];
-      state.pathname = MESSAGES_PATH;
-      renderSidebar({ moduleMenu: conversations });
-      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-
-      expect(rows()).toContain('app-sidebar-page-pending-messages');
     });
   });
 
@@ -286,57 +358,172 @@ describe('AppProtectedSidebar', () => {
     expect(state.loadMore).toHaveBeenCalledWith('brand-1');
   });
 
-  it('says on the assistant how many threads need the person', () => {
-    state.groups = { needsYou: [{ id: 'a' }, { id: 'b' }] };
+  it('lists only the pages that are not in the sidebar under More', () => {
     renderSidebar();
+    const menu = openMore();
 
-    expect(screen.getByTestId('app-sidebar-assistant')).toHaveTextContent(
-      '2 threads need you',
-    );
+    expect(menu.queryByRole('link', { name: 'Library' })).toBeNull();
+    expect(menu.getByRole('link', { name: 'Messages' })).toBeInTheDocument();
+    expect(menu.getByRole('link', { name: 'Automation' })).toBeInTheDocument();
   });
 
-  it('lists every page under More and keeps the one the person picks', () => {
+  it('moves a page into the sidebar from More, and back from its row', () => {
     renderSidebar();
     const menu = openMore();
     fireEvent.click(
       menu.getByRole('button', { name: 'Pin Messages to sidebar' }),
     );
     expect(pageNames()).toContain('Messages');
+    expect(menu.queryByRole('link', { name: 'Messages' })).toBeNull();
 
     fireEvent.click(
-      menu.getByRole('button', { name: 'Unpin Library from sidebar' }),
+      screen.getByRole('button', { name: 'Unpin Library from sidebar' }),
     );
     expect(pageNames()).not.toContain('Library');
     expect(menu.getByRole('link', { name: 'Library' })).toBeInTheDocument();
+  });
+
+  describe('Customize sidebar', () => {
+    function openCustomize() {
+      fireEvent.click(
+        openMore().getByRole('button', { name: 'Customize sidebar' }),
+      );
+      return within(screen.getByRole('region', { name: 'Customize sidebar' }));
+    }
+    const done = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    it('takes the place of the pages until Done', () => {
+      renderSidebar();
+      const panel = openCustomize();
+      expect(screen.queryByTestId('app-sidebar-pages')).toBeNull();
+      expect(screen.queryByTestId('app-sidebar-more')).toBeNull();
+      expect(screen.getByTestId('threads')).toBeInTheDocument();
+      expect(panel.getByRole('checkbox', { name: 'Library' })).toBeChecked();
+
+      fireEvent.click(panel.getByRole('checkbox', { name: 'Library' }));
+      fireEvent.click(panel.getByRole('checkbox', { name: 'Messages' }));
+      done();
+
+      expect(pageNames()).toEqual([
+        'Approvals',
+        'Calendar',
+        'Analytics',
+        'Messages',
+      ]);
+      expect(
+        openMore().getByRole('link', { name: 'Library' }),
+      ).toBeInTheDocument();
+    });
+
+    it('reorders with the arrow keys, and remembers it', () => {
+      const { unmount } = renderSidebar();
+      const panel = openCustomize();
+      fireEvent.keyDown(
+        panel.getByRole('button', { name: 'Reorder Analytics' }),
+        { key: 'ArrowUp' },
+      );
+      expect(
+        panel.getByText(/^Analytics moved to position 3 of/),
+      ).toBeInTheDocument();
+      done();
+      expect(pageNames()).toEqual([
+        'Approvals',
+        'Library',
+        'Analytics',
+        'Calendar',
+      ]);
+      unmount();
+
+      renderSidebar();
+      expect(pageNames()).toEqual([
+        'Approvals',
+        'Library',
+        'Analytics',
+        'Calendar',
+      ]);
+    });
+
+    it('reorders by dragging a handle, until the pointer is released', () => {
+      renderSidebar();
+      const panel = openCustomize();
+      const list = panel.getByRole('list');
+      const rowCount = panel.getAllByRole('listitem').length;
+      const setPointerCapture = vi.fn();
+      Object.assign(list, { setPointerCapture });
+      Object.defineProperty(list, 'scrollHeight', { value: rowCount * 32 });
+      for (const row of panel.getAllByRole('listitem')) {
+        Object.assign(row, { scrollIntoView: vi.fn() });
+      }
+      vi.spyOn(list, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 100, 200, rowCount * 32),
+      );
+      fireEvent.pointerDown(
+        panel.getByRole('button', { name: 'Reorder Library' }),
+        { button: 0 },
+      );
+      fireEvent.pointerMove(list, { clientY: 100 + 3 * 32 + 5 });
+      fireEvent.pointerUp(list);
+      fireEvent.pointerMove(list, { clientY: 105 });
+      done();
+
+      expect(setPointerCapture).toHaveBeenCalledOnce();
+      expect(pageNames()).toEqual([
+        'Approvals',
+        'Calendar',
+        'Analytics',
+        'Library',
+      ]);
+    });
   });
 
   it('tells about unread messages on More while Messages is hidden', () => {
     state.messagesUnread = 3;
     renderSidebar();
 
+    // The same row as the pages above it, not a smaller button.
+    expect(screen.getByTestId('app-sidebar-more')).toHaveClass(
+      ...SIDEBAR_ROW_CLASS.split(' '),
+    );
     expect(screen.getByTestId('app-sidebar-more')).toHaveAccessibleName(
       /Messages: .*3/,
     );
   });
 
-  it('shows a hidden page while it is open', () => {
-    state.pathname = MESSAGES_PATH;
-    renderSidebar({ moduleMenu: conversations });
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  it('keeps the same rows whichever page is open, and marks More instead', () => {
+    const { unmount } = renderSidebar();
+    expect(screen.getByTestId('app-sidebar-more')).not.toHaveAttribute(
+      'aria-current',
+    );
+    unmount();
 
-    expect(pageNames()).toContain('Messages');
+    state.pathname = '/acme/brand/automation';
+    renderSidebar();
+    expect(pageNames()).toEqual([
+      'Approvals',
+      'Library',
+      'Calendar',
+      'Analytics',
+    ]);
+    expect(screen.getByTestId('app-sidebar-more')).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+
+    fireEvent.click(
+      openMore().getByRole('button', { name: 'Pin Automation to sidebar' }),
+    );
+    expect(pageNames()).toContain('Automation');
+    expect(screen.getByTestId('app-sidebar-more')).not.toHaveAttribute(
+      'aria-current',
+    );
   });
 
   it('replaces the whole main menu with the conversations until Back', () => {
     state.pathname = MESSAGES_PATH;
     renderSidebar({ moduleMenu: conversations });
     expect(screen.getByTestId('conversations')).toBeInTheDocument();
-    for (const testId of [
-      'threads',
-      'app-sidebar-assistant',
-      'app-sidebar-pages',
-      'app-sidebar-more',
-    ]) {
+    for (const testId of ['threads', 'app-sidebar-pages', 'app-sidebar-more']) {
       expect(screen.queryByTestId(testId)).not.toBeInTheDocument();
     }
     expect(screen.getByTestId('account')).toBeInTheDocument();
@@ -344,34 +531,27 @@ describe('AppProtectedSidebar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(screen.getByTestId('threads')).toBeInTheDocument();
-    expect(screen.getByTestId('app-sidebar-assistant')).toBeInTheDocument();
-    expect(pageNames()).toContain('Messages');
+    expect(pageNames()).toContain('Library');
     expect(screen.queryByTestId('conversations')).not.toBeInTheDocument();
   });
 
-  it.each([
-    ['/acme/brand/agent/thread-9', '/acme/brand/agent/thread-9'],
-    [null, '/acme/brand/agent'],
-  ])('goes back to %s when Messages is hidden while open', (last, href) => {
+  it('stays on the open page when it is unpinned', () => {
+    window.localStorage.setItem('genfeed:sidebar:pages', '{"messages":true}');
     state.pathname = MESSAGES_PATH;
-    state.lastConversationHref = last;
     const onClose = vi.fn();
     renderSidebar({ moduleMenu: conversations, onClose });
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    const menu = openMore();
     fireEvent.click(
-      menu.getByRole('button', { name: 'Pin Messages to sidebar' }),
-    );
-    expect(state.push).not.toHaveBeenCalled();
-    fireEvent.click(
-      menu.getByRole('button', { name: 'Unpin Messages from sidebar' }),
+      screen.getByRole('button', { name: 'Unpin Messages from sidebar' }),
     );
 
-    expect(state.push).toHaveBeenCalledWith(href);
-    expect(onClose).toHaveBeenCalledOnce();
+    expect(pageNames()).not.toContain('Messages');
+    expect(state.push).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('closes the phone drawer on a page link, but not on Messages', () => {
+    window.localStorage.setItem('genfeed:sidebar:pages', '{"messages":true}');
     const onClose = vi.fn();
     state.pathname = MESSAGES_PATH;
     renderSidebar({ moduleMenu: conversations, onClose });
@@ -405,17 +585,19 @@ describe('AppProtectedSidebar', () => {
     ).toBeInTheDocument();
   });
 
-  it('offers Admin only to people who have it', () => {
+  it('offers Admin in the account menu, only to people who have it', () => {
     const { unmount } = renderSidebar();
-    expect(openMore().queryByRole('link', { name: 'Admin' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
     unmount();
 
     state.access = { isAssetGateLocked: false, isSuperAdmin: true };
     renderSidebar();
-    expect(openMore().getByRole('link', { name: 'Admin' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('/admin'),
-    );
+    expect(
+      within(screen.getByTestId('account')).getByRole('link', {
+        name: 'Admin',
+      }),
+    ).toHaveAttribute('href', expect.stringContaining('/admin'));
+    expect(openMore().queryByRole('link', { name: 'Admin' })).toBeNull();
   });
 
   it('opens Admin in the browser from the desktop app', async () => {
@@ -424,7 +606,7 @@ describe('AppProtectedSidebar', () => {
     state.platformRole = PlatformRole.SUPERADMIN;
     renderSidebar();
 
-    const admin = openMore().getByRole('link', { name: 'Admin' });
+    const admin = screen.getByRole('link', { name: 'Admin' });
     expect(fireEvent.click(admin)).toBe(false);
     expect(state.openExternalPath).toHaveBeenCalledWith(
       expect.stringContaining('/admin'),
@@ -437,7 +619,7 @@ describe('AppProtectedSidebar', () => {
     renderSidebar({ isAdminRoute: true, moduleMenu: conversations });
 
     expect(screen.getByTestId('conversations')).toBeInTheDocument();
-    expect(screen.queryByTestId('app-sidebar-assistant')).toBeNull();
+    expect(screen.queryByTestId('threads')).toBeNull();
     expect(screen.queryByTestId('app-sidebar-back')).toBeNull();
     expect(screen.getByTestId('account')).toBeInTheDocument();
   });
@@ -525,12 +707,15 @@ describe('AppProtectedSidebar', () => {
   it('offers no agent pages while the agent module is off', () => {
     state.unavailableAppIds = ['agent'];
     const { unmount } = renderSidebar();
-    expect(screen.queryByTestId('app-sidebar-assistant')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Assistant' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'New thread' })).toBeNull();
     unmount();
 
     state.access = { isAssetGateLocked: false, isSuperAdmin: true };
     renderSidebar();
-    expect(screen.getByTestId('app-sidebar-assistant')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Assistant' })).toHaveAttribute(
+      'href',
+      '/acme/brand/agent',
+    );
   });
 });

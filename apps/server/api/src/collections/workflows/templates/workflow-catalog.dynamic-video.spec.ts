@@ -28,6 +28,7 @@ const sourceVideo = {
 const background = {
   id: 'background-1',
   audioUrl: 'https://cdn.example.com/background.mp3',
+  duration: 30,
   status: 'completed',
 };
 const localizedAudio = {

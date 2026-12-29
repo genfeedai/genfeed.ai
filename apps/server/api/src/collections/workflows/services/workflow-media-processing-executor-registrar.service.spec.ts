@@ -389,6 +389,77 @@ describe('WorkflowMediaProcessingExecutorRegistrarService videoFrameExtract', ()
   });
 });
 
+describe('WorkflowMediaProcessingExecutorRegistrarService effect-captions', () => {
+  it('asks the files service to discard the captioned output once it is stored', async () => {
+    const sources: unknown[] = [];
+    const helper = {
+      buildVideoIngredientUrl: (id: string) => `https://media.test/${id}`,
+      completeOutput: async () => undefined,
+      extractIngredientId: () => 'video-1',
+      getRequiredBrandId: () => 'brand-1',
+      getRequiredJobOutputPath: (result: { outputPath: string }) =>
+        result.outputPath,
+      getVideoResultInput: () => 'video-1',
+      wrapEngineExecutor,
+    } as unknown as WorkflowEngineExecutorHelperService;
+    const files = {
+      uploadToS3: async (_id: string, _type: string, source: unknown) => {
+        sources.push(source);
+        return { s3Key: 'videos/output-1' };
+      },
+    };
+    const engine = new WorkflowEngine();
+    new WorkflowMediaProcessingExecutorRegistrarService(
+      helper,
+      { isAuthorizedMediaDeliveryEnabled: false } as never,
+      undefined,
+      { create: async () => undefined } as never,
+      {
+        processVideo: async () => ({ jobId: 'job-1' }),
+        waitForJob: async () => ({ outputPath: '/output/captioned.mp4' }),
+      } as never,
+      files as never,
+      {} as never,
+      { patch: async () => undefined } as never,
+      undefined,
+      {
+        createMediaDocumentsInternal: async () => ({
+          ingredientData: { id: 'output-1' },
+          metadataData: { id: 'metadata-1' },
+        }),
+      } as never,
+      { generateCaptions: async () => 'captions' } as never,
+    ).register(engine);
+
+    await expect(
+      getActionExecutor(engine, 'effect-captions')?.(
+        {
+          config: {},
+          id: 'captions',
+          inputs: [],
+          label: 'Captions',
+          type: 'effect-captions',
+        },
+        new Map<string, unknown>([['video', 'video-1']]),
+        {
+          organizationId: 'org-1',
+          runId: 'run-1',
+          userId: 'user-1',
+          workflowId: 'workflow-1',
+          workflowVersionId: 'version-1',
+        },
+      ),
+    ).resolves.toMatchObject({ id: 'output-1' });
+    expect(sources).toEqual([
+      {
+        discardAfterUpload: true,
+        path: '/output/captioned.mp4',
+        type: 'file',
+      },
+    ]);
+  });
+});
+
 describe('WorkflowMediaProcessingExecutorRegistrarService', () => {
   it('rejects an activated overlay issuer denial before fetching media or invoking files processing', async () => {
     const helper = {
@@ -961,18 +1032,11 @@ describe('workflow direct media input grants', () => {
   };
 
   async function createInputHarness(isAuthorizedDeliveryEnabled = true) {
-    vi.stubEnv('PORT', '3001');
-    vi.stubEnv('DATABASE_URL', 'postgresql://fixture@127.0.0.1:5432/unused');
-    onTestFinished(() => {
-      vi.unstubAllEnvs();
+    const config = asConfigService({
+      get: vi.fn(),
+      ingredientsEndpoint: 'https://cdn.example/ingredients',
+      isAuthorizedMediaDeliveryEnabled: isAuthorizedDeliveryEnabled,
     });
-    const config = new ConfigService();
-    vi.spyOn(config, 'isAuthorizedMediaDeliveryEnabled', 'get').mockReturnValue(
-      isAuthorizedDeliveryEnabled,
-    );
-    vi.spyOn(config, 'ingredientsEndpoint', 'get').mockReturnValue(
-      'https://cdn.example/ingredients',
-    );
     const helper = {
       readConfigString: (
         value: Record<string, unknown> | undefined,

@@ -1,5 +1,6 @@
 import { resolveImageGenerationProvider } from '@api/collections/images/services/image-generation-provider.util';
 import { resolveIdeaGenerationParams } from '@api/collections/turbo-projects/services/turbo-project-dispatch.util';
+import { KleinPictureError } from '@api/helpers/utils/credits/klein-reference.util';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { EstimateGenerationCreditsDto } from '@api/services/router/dto/estimate-generation-credits.dto';
@@ -13,6 +14,7 @@ import {
   calculateImageGenerationCredits,
   calculateVideoGenerationCredits,
   DEFAULT_GENERATION_MARGIN_MULTIPLIER,
+  findReviewedRateSheetEntry,
   setRuntimeMarginMultiplier,
 } from '@genfeedai/pricing';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
@@ -63,6 +65,14 @@ describe('AgentGenerationEstimateService', () => {
     });
     validateModelForOrg.mockResolvedValue(model);
   });
+  it('returns an actionable error when a reference cannot be measured', async () => {
+    selectModel.mockRejectedValueOnce(new KleinPictureError(2));
+    expect(await service.estimate(input)).toMatchObject({
+      isAvailable: false,
+      unavailableDetail:
+        "We couldn't measure reference picture 2. Please upload it again or remove it.",
+    });
+  });
   it('names the longest clip when no model reaches the length', async () => {
     selectModel.mockRejectedValue(new VideoLengthUnavailableException(60, 45));
 
@@ -78,6 +88,78 @@ describe('AgentGenerationEstimateService', () => {
       unavailableReason: AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
     });
     expect(quote.unavailableDetail).toContain('45 seconds');
+  });
+  it('returns both credit figures for a reviewed image count without exposing the rate', async () => {
+    const key = 'google/nano-banana-2-lite';
+    validateModelForOrg.mockResolvedValue({
+      ...model,
+      key,
+      rateVersion: 'v1',
+      reviewedPricing: {
+        currency: 'USD',
+        reviewStatus: 'approved',
+        version: 'v1',
+        sourceUrl: 'https://replicate.com/google/nano-banana-2-lite',
+        verifiedAt: '2026-01-01T00:00:00.000Z',
+        rates: [
+          {
+            unit: 'output',
+            component: 'output',
+            unitPriceUsd: 0.034,
+            when: {},
+          },
+        ],
+      },
+    });
+    const result = await service.estimate({ ...input, modelKey: key });
+    expect(result.isAvailable).toBe(true);
+    expect(result.credits).toBeGreaterThan(0);
+    expect(result).toEqual({
+      modelKey: key,
+      isAvailable: true,
+      credits: result.credits,
+      estimatedCredits: result.credits,
+      maximumCredits: result.credits,
+    });
+  });
+  it('prices a fal model whose rate depends on the quality it is sent with', async () => {
+    const key = MODEL_KEYS.FAL_GPT_IMAGE_2_6_FLARE;
+    const rate = findReviewedRateSheetEntry(
+      'fal',
+      'openai/gpt-image-2.6/flare/text-to-image',
+    );
+    validateModelForOrg.mockResolvedValue({
+      ...model,
+      key,
+      provider: 'fal',
+      rateVersion: 'v1',
+      reviewedPricing: {
+        currency: 'USD',
+        rates: rate?.rates,
+        reviewStatus: 'approved',
+        sourceUrl: rate?.sourceUrl,
+        variantRules: rate?.variantRules,
+        verifiedAt: rate?.verifiedAt,
+        version: 'v1',
+      },
+    });
+
+    const standard = await service.estimate({ ...input, modelKey: key });
+    const high = await service.estimate({
+      ...input,
+      modelKey: key,
+      quality: 'high',
+    });
+    const low = await service.estimate({
+      ...input,
+      modelKey: key,
+      quality: 'low',
+    });
+
+    expect(standard.isAvailable).toBe(true);
+    expect(high.credits).toBe(standard.credits);
+    expect(low.isAvailable).toBe(true);
+    expect(low.credits).toBeLessThan(high.credits ?? 0);
   });
   it('prices Auto and explicit model from the same validated organization row', async () => {
     const auto = await service.estimate({

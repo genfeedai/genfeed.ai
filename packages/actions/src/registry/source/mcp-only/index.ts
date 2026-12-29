@@ -1,4 +1,5 @@
 import type { SourceTool } from '../../../interfaces/source-tool.interface';
+import { MCP_AD_VERSIONS_TOOLS } from './ad-versions.tools';
 import { MCP_ADMIN_TOOLS } from './admin.tools';
 import { MCP_ADS_TOOLS } from './ads.tools';
 import { MCP_ADS_RESEARCH_TOOLS } from './ads-research.tools';
@@ -6,6 +7,7 @@ import { MCP_AGENT_CONTROL_TOOLS } from './agent-control.tools';
 import { MCP_ANALYTICS_TOOLS } from './analytics.tools';
 import { MCP_BRAND_KIT_TOOLS } from './brand-kit.tools';
 import { MCP_CAMPAIGN_TOOLS } from './campaign.tools';
+import { MCP_CHARACTER_TOOLS } from './character.tools';
 import { MCP_CLIP_TOOLS } from './clipper.tools';
 import { MCP_CONTENT_TOOLS } from './content.tools';
 import { MCP_CONTENT_CAMPAIGN_TOOLS } from './content-campaign.tools';
@@ -32,6 +34,7 @@ export const MCP_ONLY_TOOLS: SourceTool[] = [
   ...MCP_ANALYTICS_TOOLS,
   ...MCP_BRAND_KIT_TOOLS,
   ...MCP_CONTENT_TOOLS,
+  ...MCP_CHARACTER_TOOLS,
   ...MCP_CONTENT_CAMPAIGN_TOOLS,
   ...MCP_DISCOVERY_TOOLS,
   ...MCP_OTHER_TOOLS,
@@ -42,6 +45,7 @@ export const MCP_ONLY_TOOLS: SourceTool[] = [
   ...MCP_OPERATOR_TOOLS,
   ...MCP_AGENT_CONTROL_TOOLS,
   ...MCP_ADS_TOOLS,
+  ...MCP_AD_VERSIONS_TOOLS,
   ...MCP_ADS_RESEARCH_TOOLS,
   ...MCP_CAMPAIGN_TOOLS,
   ...MCP_CLIP_TOOLS,

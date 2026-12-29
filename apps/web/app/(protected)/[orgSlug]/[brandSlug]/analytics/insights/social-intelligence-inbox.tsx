@@ -14,6 +14,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { ContentRunsService } from '@services/content/content-runs.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { SourcePostsService } from '@services/social/source-posts.service';
 import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
@@ -191,7 +192,7 @@ export default function SocialIntelligenceInbox({
       } catch (error) {
         setMessage(
           themeId,
-          error instanceof Error ? error.message : 'Theme review failed',
+          getJsonApiErrorMessage(error, 'Theme review failed'),
         );
       } finally {
         setBusyAction(null);
@@ -239,7 +240,7 @@ export default function SocialIntelligenceInbox({
       } catch (error) {
         setMessage(
           theme.id,
-          error instanceof Error ? error.message : 'Brief creation failed',
+          getJsonApiErrorMessage(error, 'Brief creation failed'),
         );
       } finally {
         setBusyAction(null);
@@ -279,7 +280,7 @@ export default function SocialIntelligenceInbox({
       } catch (error) {
         setMessage(
           theme.id,
-          error instanceof Error ? error.message : 'Draft creation failed',
+          getJsonApiErrorMessage(error, 'Draft creation failed'),
         );
       } finally {
         setBusyAction(null);

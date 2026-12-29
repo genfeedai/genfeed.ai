@@ -35,9 +35,15 @@ describe('source post variation output filter', () => {
     expect(result.rejected.duplicate).toBe(1);
   });
 
+  it('accepts an X post over 280 characters', () => {
+    expect(
+      filterSourcePostVariations(['x'.repeat(900)], source, 'twitter').accepted,
+    ).toHaveLength(1);
+  });
+
   it('rejects outputs beyond the canonical platform limit', () => {
     const result = filterSourcePostVariations(
-      [`${'x'.repeat(281)}`],
+      [`${'x'.repeat(25_001)}`],
       source,
       'twitter',
     );

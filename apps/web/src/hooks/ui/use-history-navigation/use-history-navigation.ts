@@ -15,9 +15,12 @@ function readNavigation(): Navigation | null {
 
 function subscribe(listener: () => void): () => void {
   const navigation = readNavigation();
-  navigation?.addEventListener('currententrychange', listener);
+  // Next.js pushes the entry inside an insertion effect and the event fires at
+  // once, where React refuses updates. Wait until that effect is done.
+  const notify = () => queueMicrotask(listener);
+  navigation?.addEventListener('currententrychange', notify);
   return () => {
-    navigation?.removeEventListener('currententrychange', listener);
+    navigation?.removeEventListener('currententrychange', notify);
   };
 }
 

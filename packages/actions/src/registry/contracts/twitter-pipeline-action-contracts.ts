@@ -5,11 +5,13 @@ import {
   closedObjectSchema,
   enumSchema,
   NUMBER_SCHEMA,
+  nullableSchema,
   STRING_SCHEMA,
 } from './schema-builders';
 
 const TWEET = closedObjectSchema(
   {
+    authorId: STRING_SCHEMA,
     authorName: STRING_SCHEMA,
     authorUsername: STRING_SCHEMA,
     createdAt: STRING_SCHEMA,
@@ -56,9 +58,23 @@ const DRAFT_CONTEXT = closedObjectSchema(
   { prompt: STRING_SCHEMA, searchResults: arraySchema(TWEET) },
   ['prompt', 'searchResults'],
 );
-const GENERATION = closedObjectSchema({ rawContent: STRING_SCHEMA }, [
-  'rawContent',
-]);
+// The structured reply of `twitterOpportunitiesSchema`.
+const GENERATION = closedObjectSchema(
+  {
+    opportunities: arraySchema(
+      closedObjectSchema(
+        {
+          reason: STRING_SCHEMA,
+          suggestedText: STRING_SCHEMA,
+          tweetIndex: nullableSchema(NUMBER_SCHEMA),
+          type: enumSchema(['original', 'quote', 'reply'] as const),
+        },
+        ['reason', 'suggestedText', 'type'],
+      ),
+    ),
+  },
+  ['opportunities'],
+);
 const OPPORTUNITY = closedObjectSchema(
   {
     engagement: closedObjectSchema(
@@ -78,6 +94,8 @@ const OPPORTUNITY = closedObjectSchema(
 );
 const PUBLISH_REQUEST = closedObjectSchema(
   {
+    // Who pressed publish: a reply re-checks their access to the brand.
+    actorUserId: STRING_SCHEMA,
     brandId: STRING_SCHEMA,
     credentialId: STRING_SCHEMA,
     organizationId: STRING_SCHEMA,

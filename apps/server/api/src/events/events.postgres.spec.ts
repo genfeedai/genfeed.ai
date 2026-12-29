@@ -4,6 +4,7 @@ import type { UserSetupService } from '@api/collections/users/services/user-setu
 import { EventCheckoutService } from '@api/events/event-checkout.service';
 import { EventClaimService } from '@api/events/event-claim.service';
 import { EventDeliveryEmailService } from '@api/events/event-delivery-email.service';
+import type { EventFilmDiscountService } from '@api/events/event-film-discount.service';
 import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import { EventLibraryImportService } from '@api/events/event-library-import.service';
 import {
@@ -33,7 +34,7 @@ import {
   EVENT_SLUGS,
   type EventSlug,
 } from '@genfeedai/contracts/constants';
-import { PrismaClient } from '@genfeedai/prisma';
+import { type Prisma, PrismaClient } from '@genfeedai/prisma';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -198,6 +199,10 @@ describe.skipIf(!connectionString)(
     const db = asPrismaService(prisma);
     const links = new EventOrderLinkService(config);
     const uploads = new EventUploadsService(db, files, logger);
+    let signedInUserId: string | null = null;
+    const sessions = {
+      readSessionUserId: async () => signedInUserId,
+    } as unknown as BetterAuthService;
     const checkout = new EventCheckoutService(
       db,
       stripe,
@@ -205,6 +210,9 @@ describe.skipIf(!connectionString)(
       links,
       uploads,
       logger,
+      sessions,
+      // Photo purchases never ask for a film discount.
+      {} as EventFilmDiscountService,
     );
     const captured: Array<{
       distinctId: string;
@@ -347,6 +355,58 @@ describe.skipIf(!connectionString)(
       return { orderId: params.metadata.orderId, params, session };
     }
 
+    /**
+     * The database, except that a transaction which reads an order waits until
+     * `parties` transactions have read it, or another one waits to lock it.
+     */
+    function pauseAfterOrderRead(parties: number) {
+      let arrived = 0;
+      const pause = async () => {
+        if (arrived >= parties) return;
+        arrived += 1;
+        await vi.waitFor(
+          async () => {
+            if (arrived >= parties) return;
+            const [{ waiting }] = await prisma.$queryRaw<
+              Array<{ waiting: number }>
+            >`SELECT count(*)::int AS "waiting" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%event_orders%FOR UPDATE%'`;
+            expect(waiting).toBeGreaterThan(0);
+          },
+          { interval: 10, timeout: 5_000 },
+        );
+      };
+      const bound = <T extends object>(target: T, key: string | symbol) => {
+        const value: unknown = Reflect.get(target, key);
+        return typeof value === 'function' ? value.bind(target) : value;
+      };
+      const wrapTx = (tx: Prisma.TransactionClient) =>
+        new Proxy(tx, {
+          get(target, key) {
+            if (key !== 'eventOrder') return bound(target, key);
+            return new Proxy(target.eventOrder, {
+              get(orders, method) {
+                if (method !== 'findUniqueOrThrow')
+                  return bound(orders, method);
+                return async (args: Prisma.EventOrderFindUniqueOrThrowArgs) => {
+                  const row = await orders.findUniqueOrThrow(args);
+                  await pause();
+                  return row;
+                };
+              },
+            });
+          },
+        });
+      return asPrismaService(
+        new Proxy(prisma, {
+          get(target, key) {
+            if (key !== '$transaction') return bound(target, key);
+            return (run: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
+              target.$transaction((tx) => run(wrapTx(tx)));
+          },
+        }),
+      );
+    }
+
     /** Payment starts generation in the background; wait for it to finish. */
     async function settle(orderId: string): Promise<void> {
       await vi.waitFor(
@@ -427,6 +487,7 @@ describe.skipIf(!connectionString)(
       redisOffline = false;
       captured.length = 0;
       magicLinks.length = 0;
+      signedInUserId = null;
       replicate.reset();
     });
 
@@ -842,6 +903,40 @@ describe.skipIf(!connectionString)(
       ).toBeNull();
     });
 
+    it('keeps a paid order apart from an account whose address only resembles it', async () => {
+      const { orderId } = await payFor([LOOK_A]);
+      await settle(orderId);
+      // `_` stands for any one character in an SQL pattern: here, the `-`.
+      const account = await createAccount({
+        email: email.replace('-', '_'),
+        emailVerified: true,
+      });
+
+      await library.importForUser(account.userId);
+
+      expect(
+        (await prisma.eventOrder.findUniqueOrThrow({ where: { id: orderId } }))
+          .claimedUserId,
+      ).toBeNull();
+    });
+
+    it('attaches a ready order only to the account with exactly its address', async () => {
+      const { orderId } = await payFor([LOOK_A]);
+      await settle(orderId);
+      await createAccount({ emailVerified: true });
+      await prisma.eventOrder.update({
+        data: { email: email.replace('-', '_') },
+        where: { id: orderId },
+      });
+
+      await library.attachReadyOrder(orderId);
+
+      expect(
+        (await prisma.eventOrder.findUniqueOrThrow({ where: { id: orderId } }))
+          .claimedUserId,
+      ).toBeNull();
+    });
+
     it('opens the order only on its private token', async () => {
       const { orderId } = await payFor([LOOK_A]);
       await settle(orderId);
@@ -1147,6 +1242,86 @@ describe.skipIf(!connectionString)(
       MediaGenerationService.throttleWaitMs = 15_000;
     });
 
+    it('keeps every look when two further packs settle at the same time', async () => {
+      const { orderId } = await payFor([LOOK_A]);
+      await settle(orderId);
+      const token = links.tokenFor(orderId);
+      const sessions: StripeCheckoutSession[] = [];
+      for (const lookKey of [LOOK_B, LOOK_C]) {
+        sessionsCreate.mockClear();
+        await checkout.addLooks(token, { lookKeys: [lookKey], photos: 3 });
+        const params = sessionsCreate.mock.calls[0]?.[0] as unknown as {
+          line_items: Array<{ price_data: { unit_amount: number } }>;
+          metadata: Record<string, string>;
+        };
+        const session = (await sessionsCreate.mock.results[0]?.value) as {
+          id: string;
+        };
+        sessions.push(
+          paidSession(
+            session.id,
+            params.metadata,
+            params.line_items[0].price_data.unit_amount,
+          ),
+        );
+      }
+      // Each payment reads the order before the other writes, unless one waits.
+      const racing = new EventFulfilmentService(
+        pauseAfterOrderRead(2),
+        files,
+        media,
+        deliveryEmail,
+        library,
+        funnel,
+        logger,
+        purchaseQueue,
+      );
+      await Promise.all(
+        sessions.map((session) => racing.handleCheckoutCompleted(session)),
+      );
+      await settle(orderId);
+
+      const order = await prisma.eventOrder.findUniqueOrThrow({
+        include: { images: true },
+        where: { id: orderId },
+      });
+      expect(order.lookKeys.sort()).toEqual([LOOK_A, LOOK_B, LOOK_C].sort());
+      expect(order.images).toHaveLength(9);
+    });
+
+    it('delivers an order whose delayed payment settles after cleanup retired it', async () => {
+      const { params, session } = await startCheckout([LOOK_A]);
+      const { orderId } = params.metadata;
+      await prisma.eventOrder.update({
+        data: { createdAt: new Date(Date.now() - 10 * 24 * 60 * 60_000) },
+        where: { id: orderId },
+      });
+      await uploads.sweepStale();
+      const retired = await prisma.eventOrder.findUniqueOrThrow({
+        where: { id: orderId },
+      });
+      expect(retired.isDeleted).toBe(true);
+
+      await fulfilment.handleCheckoutCompleted(
+        paidSession(
+          session.id,
+          params.metadata,
+          params.line_items[0].price_data.unit_amount,
+        ),
+      );
+      await settle(orderId);
+
+      const order = await prisma.eventOrder.findUniqueOrThrow({
+        include: { images: true },
+        where: { id: orderId },
+      });
+      expect(order.isDeleted).toBe(false);
+      expect(order.images).toHaveLength(3);
+      expect((await orders.checkoutSessionStatus(session.id)).status).toBe(
+        'ready',
+      );
+    });
+
     it('adds a further pack to a paid order, continuing each look after its photos, and emails again when they are ready', async () => {
       const { orderId } = await payFor([LOOK_A]);
       await settle(orderId);
@@ -1284,7 +1459,8 @@ describe.skipIf(!connectionString)(
       expect(fallback.locale).toBe('fr');
     });
 
-    it('puts every purchase of an address on one named Stripe customer and one named product', async () => {
+    it('puts every purchase of a signed-in buyer on one named Stripe customer and one named product', async () => {
+      signedInUserId = (await createAccount({ emailVerified: true })).userId;
       customersCreate.mockClear();
       productsCreate.mockClear();
       knownProducts.clear();
@@ -1314,6 +1490,12 @@ describe.skipIf(!connectionString)(
       expect(customersCreate).toHaveBeenCalledTimes(1);
       expect(productsCreate).toHaveBeenCalledTimes(1);
       expect(second.params).toMatchObject({ customer: 'cus_existing_buyer' });
+
+      // Without that session the same address pays as a guest.
+      signedInUserId = null;
+      const guest = await startCheckout([LOOK_A], 1);
+      expect(guest.params).toMatchObject({ customer_email: email });
+      expect(guest.params).not.toHaveProperty('customer');
       customerSearchHit = null;
     });
 

@@ -15,7 +15,6 @@ import {
   getActiveAppId,
 } from '@/components/shell/app-rail/app-rail.active-app';
 import {
-  hasAppsBeyondDashboard,
   resolveAvailableRailApps,
   resolveOrganizationApps,
 } from '@/components/shell/app-rail/app-rail.availability';
@@ -70,36 +69,19 @@ function useOrganizationModuleView() {
 }
 
 /**
- * Whether the organization has an app beyond the core set (Workspace, Trends,
- * Library, Publishing, Analytics, Agent). The Apps link and the Modules settings page
- * show only then. It ignores what the member installed: the Apps page is where
- * they install. False while organization settings load.
- */
-export function useHasAppsBeyondDashboard(): boolean {
-  const { moduleAccess, modulePreferences, platformFlags } =
-    useOrganizationModuleView();
-  return useMemo(
-    () =>
-      hasAppsBeyondDashboard({
-        flags: platformFlags,
-        moduleAccess,
-        modulePreferences,
-      }),
-    [moduleAccess, modulePreferences, platformFlags],
-  );
-}
-
-/**
  * The ids of the apps the organization offers its members, whatever each
  * member installed. Entry points to an app on other pages render only while
  * its id is here, so none leads to an app the organization does not have. A
  * launcher app is absent while organization settings load, so no link flashes
  * before it is known to lead somewhere.
  */
-function useOrganizationAppIds(): ReadonlySet<string> {
-  const { moduleAccess, modulePreferences, platformFlags } =
+export function useOrganizationAppAvailability(): {
+  readonly appIds: ReadonlySet<string>;
+  readonly isPending: boolean;
+} {
+  const { areSettingsPending, moduleAccess, modulePreferences, platformFlags } =
     useOrganizationModuleView();
-  return useMemo(
+  const appIds = useMemo(
     () =>
       new Set(
         resolveOrganizationApps({
@@ -110,11 +92,13 @@ function useOrganizationAppIds(): ReadonlySet<string> {
       ),
     [moduleAccess, modulePreferences, platformFlags],
   );
+
+  return { appIds, isPending: areSettingsPending };
 }
 
-/** Whether the organization offers one app; see `useOrganizationAppIds`. */
+/** Whether the organization offers one app; see `useOrganizationAppAvailability`. */
 export function useIsAppAvailable(appId: string): boolean {
-  return useOrganizationAppIds().has(appId);
+  return useOrganizationAppAvailability().appIds.has(appId);
 }
 
 /**
@@ -124,7 +108,7 @@ export function useIsAppAvailable(appId: string): boolean {
  * not known where they render.
  */
 export function useIsHrefAvailable(): (href: string) => boolean {
-  const appIds = useOrganizationAppIds();
+  const { appIds } = useOrganizationAppAvailability();
   return useCallback(
     (href: string) => {
       // A scoped path (`/acme/brand/agent`) names its app directly; a

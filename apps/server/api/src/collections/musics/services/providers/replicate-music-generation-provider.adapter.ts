@@ -39,23 +39,24 @@ export class ReplicateMusicGenerationProviderAdapter
   async generate(
     request: MusicGenerationProviderRequest,
   ): Promise<MusicGenerationProviderResult> {
-    const { input } = await this.promptBuilderService.buildPrompt(
-      request.model,
-      {
-        classifierFreeGuidance: request.createMusicDto.classifierFreeGuidance,
-        duration: normalizeMusicSettings(request.model, {
-          ...request.createMusicDto,
-          duration: request.duration,
-        }).duration,
-        modelCategory: request.modelCategory,
-        modelVersion: request.createMusicDto.modelVersion,
-        prompt: request.prompt,
-        seed: request.seed,
-        temperature: request.createMusicDto.temperature,
-        topK: request.createMusicDto.topK,
-        topP: request.createMusicDto.topP,
-      },
-    );
+    const input =
+      request.preparedInput ??
+      (
+        await this.promptBuilderService.buildPrompt(request.model, {
+          classifierFreeGuidance: request.createMusicDto.classifierFreeGuidance,
+          duration: normalizeMusicSettings(request.model, {
+            ...request.createMusicDto,
+            duration: request.duration,
+          }).duration,
+          modelCategory: request.modelCategory,
+          modelVersion: request.createMusicDto.modelVersion,
+          prompt: request.prompt,
+          seed: request.seed,
+          temperature: request.createMusicDto.temperature,
+          topK: request.createMusicDto.topK,
+          topP: request.createMusicDto.topP,
+        })
+      ).input;
 
     const generationId = await this.replicateService.runModel(
       request.modelEndpoint,

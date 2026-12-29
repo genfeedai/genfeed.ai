@@ -1,6 +1,8 @@
 import { ScheduledConversationRunnerService } from '@api/collections/scheduled-conversations/services/scheduled-conversation-runner.service';
+import { readStoredBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import {
+  type SkippedDelayResume,
   WorkflowExecutionJobData,
   WorkflowExecutionQueueService,
 } from '@api/collections/workflows/services/workflow-execution-queue.service';
@@ -8,27 +10,30 @@ import {
   DelayResumeJobData,
   WorkflowExecutorService,
 } from '@api/collections/workflows/services/workflow-executor.service';
-import { isRevokedWorkflowActorMessage } from '@api/collections/workflows/services/workflow-resume-actor.util';
+import { isResumeRefusalMessage } from '@api/collections/workflows/services/workflow-resume-actor.util';
 import { WorkflowSchedulerService } from '@api/collections/workflows/services/workflow-scheduler.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import { ScheduledRunActorUnavailableError } from '@api/collections/workflows/utils/scheduled-run-actor.util';
+import { runOnWorkflowQueue } from '@api/collections/workflows/utils/workflow-delay-pause.util';
+import {
+  type ModuleAccessDenial,
+  readModuleAccessDenial,
+} from '@api/common/organization-modules/module-access-denial.util';
 import { runWithActionOrigin } from '@api/index';
 import { ActionOrigin, WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { WORKFLOW_EXECUTION_QUEUE } from '@genfeedai/contracts/queue';
 import { withLongJobWorkerOptions } from '@libs/jobs/bullmq-worker-lock.options';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runUnderBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { isExpectedPublishRefusal } from '@workers/monitoring/workflow-failure-fingerprint';
 import { agentTurnStopReason } from '@workers/processors/api/collections/workflows/services/agent-turn-stop-reason.util';
 import { isLostPublishClaim } from '@workers/processors/api/collections/workflows/services/lost-publish-claim.util';
 import {
-  type ModuleAccessDenial,
-  readModuleAccessDenial,
-} from '@workers/processors/api/collections/workflows/services/module-access-denial.util';
-import {
   isRetryableSystemRunError,
   toTerminalSystemRunError,
 } from '@workers/processors/api/collections/workflows/services/system-run-retry.util';
-import { Job, UnrecoverableError } from 'bullmq';
+import { DelayedError, Job, UnrecoverableError } from 'bullmq';
 
 /**
  * BullMQ processor for workflow execution jobs.
@@ -43,9 +48,8 @@ import { Job, UnrecoverableError } from 'bullmq';
  *   ScheduledConversationRunnerService.executeScheduledFire
  * - `system-run` jobs: executes one code-owned graph through the same engine
  *
- * When a workflow execution encounters a delay node, the executor returns
- * delay metadata. This processor detects it and schedules a new delayed job
- * via WorkflowExecutionQueueService.
+ * A run that pauses at a delay node queues its own `delay-resume` job, on the
+ * queue this processor runs it from (#14345).
  */
 @Processor(
   WORKFLOW_EXECUTION_QUEUE,
@@ -76,11 +80,78 @@ export class WorkflowExecutionProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job<WorkflowExecutionJobData>): Promise<unknown> {
+  async process(
+    job: Job<WorkflowExecutionJobData>,
+    token?: string,
+  ): Promise<unknown> {
     return runWithActionOrigin(
       job.data.actionContext ?? { origin: ActionOrigin.WORKFLOW },
-      () => this.processWithActionOrigin(job),
+      async () => {
+        const startedAt = new Date();
+        const result = await runOnWorkflowQueue(job.queueName, () =>
+          this.processWithActionOrigin(job),
+        );
+        if (token) {
+          await this.delayWhileClaimsAreHeld(job, token, result, startedAt);
+        }
+        return result;
+      },
     );
+  }
+
+  /**
+   * A worker that died mid-node still holds that node's claim when its job is
+   * redelivered, so the pass defers the node and leaves the run RUNNING with
+   * nothing to revisit it. Keep the job and run it again once the lease has
+   * expired and the node can be reclaimed (#14153).
+   */
+  private async delayWhileClaimsAreHeld(
+    job: Job<WorkflowExecutionJobData>,
+    token: string,
+    result: unknown,
+    passStartedAt: Date,
+  ): Promise<void> {
+    const { delayResumeData, systemRun, triggerEvent, type } = job.data;
+    const organizationId =
+      systemRun?.input.organizationId ??
+      triggerEvent?.organizationId ??
+      delayResumeData?.organizationId;
+    // A skipped trigger has no result: nothing ran, so nothing is held.
+    if (!organizationId || !result) return;
+
+    const outcome = result as {
+      executionId?: string;
+      results?: Array<{ executionId: string; status: string }>;
+      status?: string;
+    };
+    const runs = outcome.results ?? [outcome];
+    const expiries: number[] = [];
+    for (const { executionId, status } of runs) {
+      if (status !== WorkflowExecutionStatus.RUNNING || !executionId) continue;
+      const expiry = await this.executorService.findHeldClaimExpiry({
+        executionId,
+        liveAt: passStartedAt,
+        organizationId,
+      });
+      if (expiry) expiries.push(expiry.getTime());
+    }
+    if (expiries.length === 0) return;
+
+    // The next pass continues these runs only: a workflow activated in the
+    // meantime must not join an event that already happened.
+    if (type === 'trigger') {
+      await job.updateData({
+        ...job.data,
+        priorExecutionIds: runs.flatMap((run) => run.executionId ?? []),
+      });
+    }
+    const resumeAt = Math.max(Math.min(...expiries), Date.now()) + 1000;
+    this.logger.warn(
+      `${this.logContext} delaying job until a held node claim expires`,
+      { jobId: job.id, organizationId, resumeAt: new Date(resumeAt) },
+    );
+    await job.moveToDelayed(resumeAt, token);
+    throw new DelayedError();
   }
 
   private async processWithActionOrigin(
@@ -103,10 +174,7 @@ export class WorkflowExecutionProcessor extends WorkerHost {
           );
 
         case 'delay-resume':
-          return await this.queueService.runWithQueuedOrganizationModule(
-            job.data,
-            () => this.processDelayResume(job),
-          );
+          return await this.processDelayResume(job);
 
         case 'scheduled-fire':
           return await this.queueService.runWithQueuedOrganizationModule(
@@ -150,14 +218,33 @@ export class WorkflowExecutionProcessor extends WorkerHost {
             systemRun.input,
             () => {
               hasStarted = true;
-              return this.executeSystemRun(job, systemRun);
+              // Only the run: what settles its failure must reach a brand the
+              // person has lost since.
+              return runUnderBrandLimit(readStoredBrandLimit(job.data), () =>
+                this.executeSystemRun(job, systemRun),
+              );
             },
           ),
       );
     } catch (failure: unknown) {
       // The module gate refused before any node ran: not a workflow failure.
       const denial = hasStarted ? null : readModuleAccessDenial(failure);
-      if (denial) return this.skipModuleDeniedRun(job, systemRun, denial);
+      // A run with a failure workflow owns a record that must still be settled.
+      if (denial && !this.findFailureWorkflow(systemRun)) {
+        return this.skipModuleDeniedRun(job, systemRun, denial);
+      }
+      // Nobody left to run it as: nothing started, and a retry changes nothing.
+      if (failure instanceof ScheduledRunActorUnavailableError) {
+        this.logger.warn(
+          `${this.logContext} skipped system workflow without an eligible actor`,
+          {
+            canonicalId: systemRun.input.canonicalId,
+            jobId: job.id,
+            organizationId: systemRun.input.organizationId,
+          },
+        );
+        return { status: WorkflowExecutionStatus.CANCELLED };
+      }
       // Only a transient failure is worth another attempt; anything else fails
       // once instead of multiplying load on a shared queue (#5633).
       const error = isRetryableSystemRunError(failure)
@@ -172,12 +259,7 @@ export class WorkflowExecutionProcessor extends WorkerHost {
       if (!isTerminalAttempt) {
         throw error;
       }
-      // Old jobs may predate a fixed failure payload. Registered code-owned
-      // compensation also takes precedence over an editable queued payload.
-      const failureWorkflow =
-        this.systemWorkflowRunner.getRegisteredFailureWorkflow(
-          systemRun.input,
-        ) ?? systemRun.failureWorkflow;
+      const failureWorkflow = this.findFailureWorkflow(systemRun);
       if (!failureWorkflow) throw error;
       try {
         await this.systemWorkflowRunner.runWorkflow({
@@ -194,6 +276,7 @@ export class WorkflowExecutionProcessor extends WorkerHost {
             failedJobId: job.id,
           },
           organizationId: systemRun.input.organizationId,
+          idempotencyKey: this.buildDeliveryKey(job, 'queued-system-failure'),
           source: `workflow-failure:${systemRun.input.canonicalId}`,
           userId: systemRun.input.userId,
         });
@@ -235,10 +318,23 @@ export class WorkflowExecutionProcessor extends WorkerHost {
   }
 
   /**
-   * An organization without the module (no subscription, or not released) is
-   * refused by the gate before the graph starts. Retrying cannot change that,
-   * and compensation would report a failure that did not happen, so the run is
-   * recorded as skipped with its classification and its pending row cancelled.
+   * Old jobs may predate a fixed failure payload. Registered code-owned
+   * compensation also takes precedence over an editable queued payload.
+   */
+  private findFailureWorkflow(
+    systemRun: NonNullable<WorkflowExecutionJobData['systemRun']>,
+  ) {
+    return (
+      this.systemWorkflowRunner.getRegisteredFailureWorkflow(systemRun.input) ??
+      systemRun.failureWorkflow
+    );
+  }
+
+  /**
+   * A module that is switched off, or that the organization has no subscription
+   * for, is refused by the gate before the graph starts. Retrying cannot change
+   * that, so the run is recorded as skipped with its classification and its
+   * pending row cancelled.
    */
   private async skipModuleDeniedRun(
     job: Job<WorkflowExecutionJobData>,
@@ -363,16 +459,18 @@ export class WorkflowExecutionProcessor extends WorkerHost {
     const prior = systemRun.priorExecution;
     const result = prior
       ? await this.continuePriorSystemRun(systemRun, prior)
-      : await this.systemWorkflowRunner.startWorkflow(systemRun.input);
+      : await this.systemWorkflowRunner.startWorkflow({
+          ...systemRun.input,
+          idempotencyKey:
+            systemRun.input.idempotencyKey ??
+            this.buildDeliveryKey(job, 'queued-system-run'),
+        });
     try {
       await job.updateData({
         ...job.data,
         systemRun: {
           ...systemRun,
           priorExecution: {
-            ...(result.execution._delayJobData
-              ? { delayResumeData: result.execution._delayJobData }
-              : {}),
             executionId: result.provenance.executionId,
             status: result.execution.status,
             userId: result.userId,
@@ -393,13 +491,13 @@ export class WorkflowExecutionProcessor extends WorkerHost {
     }
     if (
       result.execution.status === WorkflowExecutionStatus.FAILED &&
-      isRevokedWorkflowActorMessage(result.execution.error)
+      isResumeRefusalMessage(result.execution.error)
     ) {
       // The executor refused on purpose and already recorded the reason on the
-      // execution row. Retrying cannot restore the member, and compensation
+      // execution row. Retrying cannot restore the access, and compensation
       // would report a failure that did not happen.
       this.logger.warn(
-        `${this.logContext} skipped system workflow whose recorded actor lost organization access`,
+        `${this.logContext} skipped system workflow whose recorded actor lost access`,
         {
           canonicalId: systemRun.input.canonicalId,
           executionId: result.provenance.executionId,
@@ -469,13 +567,6 @@ export class WorkflowExecutionProcessor extends WorkerHost {
         `System workflow ${systemRun.input.canonicalId} was cancelled`,
       );
     }
-    if (result.execution._delayJobData) {
-      await this.queueService.queueDelayedResume(
-        result.execution._delayJobData,
-        this.calculateDelayMs(result.execution._delayJobData),
-        job.queueName,
-      );
-    }
     return {
       executionId: result.provenance.executionId,
       status: result.execution.status,
@@ -499,10 +590,16 @@ export class WorkflowExecutionProcessor extends WorkerHost {
     };
     userId: string;
   }> {
-    if (
+    // A run recorded as running is waiting on something that will resume it,
+    // unless a node claim was left behind by a worker that died.
+    const isSettledOrWaiting =
       prior.status === WorkflowExecutionStatus.COMPLETED ||
-      prior.status === WorkflowExecutionStatus.RUNNING
-    ) {
+      (prior.status === WorkflowExecutionStatus.RUNNING &&
+        !(await this.executorService.findHeldClaimExpiry({
+          executionId: prior.executionId,
+          organizationId: systemRun.input.organizationId,
+        })));
+    if (isSettledOrWaiting) {
       return {
         execution: {
           completedAt:
@@ -515,9 +612,6 @@ export class WorkflowExecutionProcessor extends WorkerHost {
           status: prior.status,
           totalCreditsUsed: 0,
           workflowId: prior.workflowId,
-          ...(prior.delayResumeData
-            ? { _delayJobData: prior.delayResumeData }
-            : {}),
         },
         provenance: {
           executionId: prior.executionId,
@@ -550,8 +644,19 @@ export class WorkflowExecutionProcessor extends WorkerHost {
   }
 
   /**
+   * Identifies one queued job across all of its deliveries. Job ids restart
+   * when Redis is flushed and custom ids are reused, so the creation time is
+   * part of the identity.
+   */
+  private buildDeliveryKey(
+    job: Job<WorkflowExecutionJobData>,
+    scope: 'queued-system-failure' | 'queued-system-run' | 'queued-trigger',
+  ): string {
+    return `${scope}:${job.queueName}:${job.id}:${job.timestamp}`;
+  }
+
+  /**
    * Process a trigger event: find matching workflows and execute them.
-   * If any execution pauses for a delay, schedule the resume job.
    */
   private async processTrigger(
     job: Job<WorkflowExecutionJobData>,
@@ -561,18 +666,11 @@ export class WorkflowExecutionProcessor extends WorkerHost {
       throw new Error('Trigger job missing triggerEvent data');
     }
 
-    // BullMQ retries re-invoke this handler. Re-running handleTriggerEvent
-    // would create *new* executions and re-fire every completed side-effect
-    // node (publish, DM, credits). When a prior attempt recorded execution
-    // ids, continue those same executionIds so durable claims + hydrated
-    // nodeResults skip completed nodes (#2359).
-    if (
-      (job.attemptsMade ?? 0) > 0 &&
-      Array.isArray(priorExecutionIds) &&
-      priorExecutionIds.length > 0
-    ) {
+    // A job delayed for a held node claim, or queued before runs were keyed by
+    // delivery, names its runs: continue those instead of fanning out again.
+    if (Array.isArray(priorExecutionIds) && priorExecutionIds.length > 0) {
       this.logger.warn(
-        `${this.logContext} continuing prior executions on job retry (no new trigger fan-out)`,
+        `${this.logContext} continuing prior executions on redelivery (no new trigger fan-out)`,
         {
           attemptsMade: job.attemptsMade,
           jobId: job.id,
@@ -593,19 +691,6 @@ export class WorkflowExecutionProcessor extends WorkerHost {
         continued.push(result);
       }
 
-      for (const result of continued) {
-        const delayData = (result as unknown as Record<string, unknown>)
-          ._delayJobData as DelayResumeJobData | undefined;
-        if (delayData) {
-          const delayMs = this.calculateDelayMs(delayData);
-          await this.queueService.queueDelayedResume(
-            delayData,
-            delayMs,
-            job.queueName,
-          );
-        }
-      }
-
       return {
         continuedOnRetry: true,
         executionCount: continued.length,
@@ -618,49 +703,14 @@ export class WorkflowExecutionProcessor extends WorkerHost {
       };
     }
 
-    const results = await this.executorService.handleTriggerEvent(triggerEvent);
-
-    const executionIds = results
-      .map((r) => r.executionId)
-      .filter((id): id is string => typeof id === 'string' && id.length > 0);
-
-    if (executionIds.length > 0) {
-      try {
-        await job.updateData({
-          ...job.data,
-          priorExecutionIds: executionIds,
-        });
-      } catch (error: unknown) {
-        this.logger.warn(
-          `${this.logContext} failed to persist priorExecutionIds on job`,
-          { error, jobId: job.id },
-        );
-      }
-    }
-
-    // Check for delay pauses — schedule resume jobs
-    for (const result of results) {
-      // The executor attaches _delayJobData when execution pauses at a delay node
-      const delayData = (result as unknown as Record<string, unknown>)
-        ._delayJobData as DelayResumeJobData | undefined;
-
-      if (delayData) {
-        const delayMs = this.calculateDelayMs(delayData);
-        await this.queueService.queueDelayedResume(
-          delayData,
-          delayMs,
-          job.queueName,
-        );
-
-        this.logger.log(
-          `${this.logContext} scheduled delay resume for workflow ${delayData.workflowId}`,
-          {
-            delayMs,
-            executionId: delayData.executionId,
-          },
-        );
-      }
-    }
+    // A redelivered job (retry, stall or worker crash) continues the runs it
+    // already started instead of repeating their side effects (#2359, #14153).
+    const results = await this.executorService.handleTriggerEvent(
+      triggerEvent,
+      {
+        idempotencyKeyPrefix: this.buildDeliveryKey(job, 'queued-trigger'),
+      },
+    );
 
     this.logger.log(`${this.logContext} trigger processed`, {
       executionCount: results.length,
@@ -680,19 +730,42 @@ export class WorkflowExecutionProcessor extends WorkerHost {
 
   /**
    * Process a delay resume: continue workflow execution from where it paused.
+   * A module refused before anything ran leaves the run waiting: the recovery
+   * sweep resumes it once the module is back (#14819).
    */
   private async processDelayResume(
     job: Job<WorkflowExecutionJobData>,
   ): Promise<unknown> {
     const { delayResumeData } = job.data;
-    if (!delayResumeData) {
-      throw new Error('Delay resume job missing delayResumeData');
+    let hasStarted = false;
+    try {
+      return await this.queueService.runWithQueuedOrganizationModule(
+        job.data,
+        async () => {
+          if (!delayResumeData) {
+            throw new Error('Delay resume job missing delayResumeData');
+          }
+          return this.systemWorkflowRunner.runWithStoredWorkflowModule(
+            delayResumeData,
+            () => {
+              hasStarted = true;
+              return this.resumeAdmittedDelay(job, delayResumeData);
+            },
+          );
+        },
+      );
+    } catch (error: unknown) {
+      const denial = hasStarted ? null : readModuleAccessDenial(error);
+      if (!denial) throw error;
+      this.logger.warn(`${this.logContext} left a module-denied run waiting`, {
+        denialCode: denial.code,
+        executionId: delayResumeData?.executionId,
+        jobId: job.id,
+        moduleId: denial.moduleId,
+        organizationId: delayResumeData?.organizationId,
+      });
+      return { skippedModuleId: denial.moduleId } satisfies SkippedDelayResume;
     }
-
-    return this.systemWorkflowRunner.runWithStoredWorkflowModule(
-      delayResumeData,
-      () => this.resumeAdmittedDelay(job, delayResumeData),
-    );
   }
 
   private async resumeAdmittedDelay(
@@ -700,14 +773,6 @@ export class WorkflowExecutionProcessor extends WorkerHost {
     delayResumeData: DelayResumeJobData,
   ): Promise<unknown> {
     const result = await this.executorService.resumeAfterDelay(delayResumeData);
-
-    if (result._delayJobData) {
-      await this.queueService.queueDelayedResume(
-        result._delayJobData,
-        this.calculateDelayMs(result._delayJobData),
-        job.queueName,
-      );
-    }
 
     this.logger.log(`${this.logContext} delay resume completed`, {
       executionId: result.executionId,
@@ -763,29 +828,5 @@ export class WorkflowExecutionProcessor extends WorkerHost {
     );
 
     return { scheduledConversationId };
-  }
-
-  /**
-   * Calculate delay in ms from the delay job data.
-   * Reads the resumeAt from the delay node's output in the cache.
-   */
-  private calculateDelayMs(data: DelayResumeJobData): number {
-    const cache = data.nodeOutputCache;
-    const delayNodeOutput = cache[data.delayNodeId] as
-      | Record<string, unknown>
-      | undefined;
-
-    if (delayNodeOutput && typeof delayNodeOutput.delayMs === 'number') {
-      return Math.max(0, delayNodeOutput.delayMs);
-    }
-
-    if (delayNodeOutput && typeof delayNodeOutput.resumeAt === 'string') {
-      const resumeAt = new Date(delayNodeOutput.resumeAt);
-      const now = new Date();
-      return Math.max(0, resumeAt.getTime() - now.getTime());
-    }
-
-    // Default: no delay (execute immediately)
-    return 0;
   }
 }

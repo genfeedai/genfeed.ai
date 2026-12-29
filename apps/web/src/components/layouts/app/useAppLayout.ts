@@ -280,6 +280,11 @@ export function useAppLayout({
     ],
   );
 
+  // The open menu carries the switchers; otherwise the top bar draws them, so
+  // they are always on screen once.
+  const isBesideMenu =
+    Boolean(menuComponent) && isDesktopNavigation && !isDesktopCollapsed;
+
   const topbarProps: TopbarProps | undefined = useMemo(() => {
     if (!topbarComponent) {
       return undefined;
@@ -288,6 +293,7 @@ export function useAppLayout({
     return {
       brandSlug,
       currentApp,
+      isBesideMenu,
       isMenuOpen: isSidebarOpen,
       onMenuToggle: handleToggleSidebar,
       orgSlug,
@@ -296,6 +302,7 @@ export function useAppLayout({
     brandSlug,
     currentApp,
     handleToggleSidebar,
+    isBesideMenu,
     isSidebarOpen,
     orgSlug,
     topbarComponent,
@@ -427,6 +434,7 @@ export function useAppLayout({
     handleToggleDesktopSidebar,
     hasInlineTrafficLights: windowChrome.hasInlineTrafficLights,
     hasMobileNavigation,
+    isBesideMenu,
     isDesktop: windowChrome.isDesktop,
     isDesktopCollapsed,
     isDesktopNavigation,

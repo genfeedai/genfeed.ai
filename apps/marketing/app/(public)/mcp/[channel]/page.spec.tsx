@@ -6,7 +6,6 @@ describe('/mcp/[channel] route', () => {
     expect(generateStaticParams()).toEqual([
       { channel: 'linkedin' },
       { channel: 'instagram' },
-      { channel: 'youtube' },
       { channel: 'x-twitter' },
       { channel: 'tiktok' },
       { channel: 'facebook' },

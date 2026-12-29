@@ -1,3 +1,4 @@
+import { isYoutubeHiddenFrom } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BotLivestreamOverrideDto } from '@api/collections/bots/dto/bot-livestream-override.dto';
 import { BotLivestreamRestreamChatIngestDto } from '@api/collections/bots/dto/bot-livestream-restream-chat.dto';
@@ -156,6 +157,10 @@ export class BotsController extends BaseCRUDController<
         ...categoryFilter,
         ...statusFilter,
         ...buildSearchWhere(query.search, { columns: ['label'] }),
+        // A bot that runs on YouTube stays inside the Genfeed app.
+        ...(isYoutubeHiddenFrom()
+          ? { NOT: { platforms: { has: 'youtube' } } }
+          : {}),
       },
     };
   }

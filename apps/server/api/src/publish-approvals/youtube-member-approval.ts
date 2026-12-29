@@ -1,6 +1,12 @@
 import { getActionOriginContext } from '@api/action-origin/action-origin.context';
 import {
+  assertYoutubeAvailable,
+  isYoutubePlatform,
+  type YoutubeAccessSource,
+} from '@api/action-origin/youtube-app-only.policy';
+import {
   isInteractiveApprovalOrigin,
+  readProvenanceGenerationEntry,
   readProvenanceOrigin,
   readProvenanceThreadConfirmed,
   readProvenanceYoutubeApprovalId,
@@ -13,14 +19,14 @@ import { ConflictException } from '@nestjs/common';
  * Developer Policies (III.E.3.d, III.I.2, III.I.15) do not let an MCP server, API
  * or agent act on YouTube for a user without that user's prior, express consent
  * to each action, so the approval has to be a member's own in the Genfeed app.
- * A comment reply workflow counts as that consent once a member saves it in
- * the app with Auto-send on: they set what triggers it and what it says, so
- * each reply it sends is the one they asked for. A version an agent, MCP or
- * the API saved, or Auto-send off, leaves the reply as an Inbox draft.
+ * Setting up an automation is not that consent: a comment reply workflow leaves
+ * an Inbox draft to approve, and a livestream bot posts to YouTube live chat
+ * only when a member sends the message.
  */
-export type YoutubeMemberAction = 'edit' | 'reply' | 'upload';
+export type YoutubeMemberAction = 'chat' | 'edit' | 'reply' | 'upload';
 
 const ACTION_LABELS: Record<YoutubeMemberAction, string> = {
+  chat: 'live chat message',
   edit: 'edit',
   reply: 'reply',
   upload: 'upload',
@@ -43,13 +49,8 @@ export class YoutubeMemberApprovalRequiredException extends ConflictException {
   }
 }
 
-export function isYoutubePlatform(platform: unknown): boolean {
-  return typeof platform === 'string' && platform.toLowerCase() === 'youtube';
-}
-
 /** What says a member answered for a YouTube call: where it started, and any card approval. */
-export interface YoutubeApprovalSource {
-  origin: ActionOrigin;
+export interface YoutubeApprovalSource extends YoutubeAccessSource {
   /** The MCP approval the member answered Approve on, proven by the MCP adapter. */
   youtubeApprovalId?: string | undefined;
   /** The in-app agent acted after the member pressed Approve on its card in the thread. */
@@ -57,7 +58,7 @@ export interface YoutubeApprovalSource {
 }
 
 /**
- * Lets a YouTube upload, edit or reply through only when a member answered for
+ * Lets a YouTube upload, edit, reply or live chat message through only when a member answered for
  * it: a request they made in the Genfeed app, an Approve they pressed on
  * the approval card of their own MCP client (the adapter proves that, a model
  * cannot), or on a card in the Genfeed thread (the server sets that). Anything else that came through MCP, an API key, an agent, a
@@ -68,6 +69,8 @@ export function assertYoutubeMemberApproval(
   action: YoutubeMemberAction,
   source: YoutubeApprovalSource = getActionOriginContext(),
 ): void {
+  // Outside callers never reach YouTube, approved or not (youtube-app-only.policy).
+  assertYoutubeAvailable(source);
   if (isInteractiveApprovalOrigin(source.origin)) return;
   if (source.origin === ActionOrigin.MCP && source.youtubeApprovalId) return;
   if (source.origin === ActionOrigin.AGENT && source.isMemberConfirmedInThread)
@@ -85,6 +88,7 @@ export function assertYoutubeUploadStillApproved(
 ): void {
   if (!isYoutubePlatform(platform)) return;
   assertYoutubeMemberApproval('upload', {
+    generationEntry: readProvenanceGenerationEntry(provenance),
     isMemberConfirmedInThread: readProvenanceThreadConfirmed(provenance),
     origin: readProvenanceOrigin(provenance),
     youtubeApprovalId: readProvenanceYoutubeApprovalId(provenance),

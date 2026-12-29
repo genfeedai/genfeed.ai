@@ -9,6 +9,23 @@ import {
 } from './redact-sensitive-value.helper';
 
 describe('redactSensitiveValue', () => {
+  it('removes Desktop install keys and remote control credentials from log context', () => {
+    expect(
+      redactSensitiveValue({
+        installKey: 'installation',
+        credential: 'opaque',
+        credentialHash: 'digest',
+      }),
+    ).toEqual({
+      installKey: REDACTED_VALUE,
+      credential: REDACTED_VALUE,
+      credentialHash: REDACTED_VALUE,
+    });
+    expect(
+      redactSensitiveString('credential=opaque installKey=installation'),
+    ).not.toMatch(/opaque|installation/);
+  });
+
   it('redacts sensitive keys and credentials embedded in strings', () => {
     expect(
       redactSensitiveValue({
@@ -285,6 +302,17 @@ describe('redactTokenShapes', () => {
       ),
     ).toBe(
       `bot ${REDACTED_VALUE}, ${REDACTED_VALUE}, ${REDACTED_VALUE}, Bearer ${REDACTED_VALUE}`,
+    );
+  });
+
+  it('hides the address of a workflow webhook, in a URL or on its own', () => {
+    const webhookId = `${'wh_'}${'Ab3-_xYz'.repeat(3).slice(0, 22)}`;
+
+    expect(
+      redactTokenShapes(`/v1/webhooks/${webhookId}?a=1 and ${webhookId}`),
+    ).toBe(`/v1/webhooks/wh_${REDACTED_VALUE}?a=1 and wh_${REDACTED_VALUE}`);
+    expect(redactTokenShapes('column wh_retry_count')).toBe(
+      'column wh_retry_count',
     );
   });
 

@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
 import type {
   SchedulerPostGroup,
@@ -243,6 +249,45 @@ describe('PostGroupPersistenceService', () => {
     });
   });
 
+  it('reads how often a text post was seen, not only its video plays', async () => {
+    const stored = {
+      brandId: 'brand-1',
+      date: new Date('2026-07-21T00:00:00.000Z'),
+      engagementRate: 0.2,
+      id: 'analytics-1',
+      impressions: 15,
+      organizationId: 'org-1',
+      platform: CredentialPlatform.TWITTER,
+      postId: 'target-1',
+      totalComments: 1,
+      totalLikes: 2,
+      totalSaves: 0,
+      totalShares: 0,
+      totalViews: 0,
+      updatedAt: new Date('2026-07-21T12:30:00.000Z'),
+    };
+    prisma.postGroup.findFirst.mockResolvedValue(makeGroup());
+    prisma.post.findMany.mockResolvedValue([makeTarget()]);
+    // Like the database, return only the columns the query selects.
+    prisma.$queryRaw.mockImplementation(async ({ sql }: { sql: string }) => {
+      const selected = sql.slice(0, sql.indexOf('FROM "post_analytics"'));
+      return [
+        Object.fromEntries(
+          Object.entries(stored).filter(([column]) =>
+            selected.includes(`"${column}"`),
+          ),
+        ),
+      ];
+    });
+
+    const release = await service.findByIdempotencyKey('org-1', 'request-1');
+
+    expect(release?.targets?.[0]?.analytics).toMatchObject({
+      snapshot: { impressions: 15, views: 0 },
+      state: 'ready',
+    });
+  });
+
   it('degrades analytics to unavailable when the snapshot query fails', async () => {
     prisma.postGroup.findFirst.mockResolvedValue(makeGroup());
     prisma.post.findMany.mockResolvedValue([makeTarget()]);
@@ -308,6 +353,48 @@ describe('PostGroupPersistenceService', () => {
         },
       ]),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  describe('a YouTube target (YouTube is available only in the Genfeed app)', () => {
+    const youtubeTarget = {
+      credentialId: 'credential-yt',
+      platform: CredentialPlatform.YOUTUBE,
+      visibility: PostVisibility.PUBLIC,
+    };
+    const youtubeCredential = {
+      brandId: 'brand-1',
+      id: 'credential-yt',
+      isConnected: true,
+      organizationId: 'org-1',
+      platform: CredentialPlatform.YOUTUBE,
+    };
+
+    it.each(OUTSIDE_CALLERS)(
+      'is refused for %s, so a batch names it and keeps the other networks',
+      async (_name, origin) => {
+        prisma.credential.findMany.mockResolvedValueOnce([youtubeCredential]);
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.resolveCredentials(prisma as never, 'org-1', [
+              youtubeTarget,
+            ]),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      },
+    );
+
+    it.each(IN_APP_CALLERS)('still resolves for %s', async (_name, origin) => {
+      prisma.credential.findMany.mockResolvedValueOnce([youtubeCredential]);
+
+      const credentials = await runWithActionOrigin(origin, () =>
+        service.resolveCredentials(prisma as never, 'org-1', [youtubeTarget]),
+      );
+
+      expect(credentials.get('credential-yt')).toMatchObject({
+        platform: CredentialPlatform.YOUTUBE,
+      });
+    });
   });
 
   it('rejects a legacy target without a credential before querying credentials', async () => {
@@ -1020,6 +1107,8 @@ function makeTarget(
     publicationDate: null,
     publishedAt: null,
     publishApprovalId: null,
+    analyticsFailureCount: 0,
+    removedFromPlatformAt: null,
     retryCount: 0,
     scheduledDate: new Date('2026-07-20T10:00:00.000Z'),
     status: PostStatus.SCHEDULED,

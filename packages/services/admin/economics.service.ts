@@ -4,6 +4,7 @@ import type {
   IEconomicsOverviewReport,
   IEconomicsQuery,
   IEconomicsRevenueReport,
+  IProviderBalanceReport,
 } from '@genfeedai/contracts/interfaces';
 import { EnvironmentService } from '@services/core/environment.service';
 import { HTTPBaseService } from '@services/core/interceptor.service';
@@ -43,6 +44,17 @@ export class AdminEconomicsService extends HTTPBaseService {
     signal?: AbortSignal,
   ): Promise<IEconomicsCostReport> {
     return this.read<IEconomicsCostReport>('/costs', query, signal);
+  }
+
+  async getProviderBalances(
+    refresh = false,
+    signal?: AbortSignal,
+  ): Promise<IProviderBalanceReport> {
+    const response = await this.instance.get<JsonApiResponseDocument>(
+      '/provider-balances',
+      { params: { refresh }, signal },
+    );
+    return deserializeResource<IProviderBalanceReport>(response.data);
   }
 
   getCoverage(

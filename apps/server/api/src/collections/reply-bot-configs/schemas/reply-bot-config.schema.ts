@@ -69,6 +69,8 @@ export interface ReplyBotFilters {
   };
   maxAgeHours?: number;
   maxFollowers?: number;
+  /** Instagram media ids a comment-to-DM rule is limited to; empty means every post. */
+  mediaIds?: string[];
   mediaType?: string;
   minEngagement?: {
     minLikes?: number;

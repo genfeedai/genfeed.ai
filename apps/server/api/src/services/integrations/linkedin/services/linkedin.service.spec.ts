@@ -645,9 +645,9 @@ describe('LinkedInService', () => {
   });
 
   describe('generateAuthUrl', () => {
-    it('should generate a valid OAuth URL with state', () => {
+    it('should generate a valid OAuth URL with state', async () => {
       const state = 'opaque-oauth-state';
-      const url = service.generateAuthUrl(state);
+      const url = await service.generateAuthUrl(state);
 
       expect(url).toContain('https://www.linkedin.com/oauth/v2/authorization');
       expect(url).toContain('client_id=test-client-id');
@@ -656,8 +656,8 @@ describe('LinkedInService', () => {
       expect(url).toContain('state=');
     });
 
-    it('should call authClient.generateMemberAuthorizationUrl with correct scopes', () => {
-      service.generateAuthUrl('some-state');
+    it('should call authClient.generateMemberAuthorizationUrl with correct scopes', async () => {
+      await service.generateAuthUrl('some-state');
 
       expect(
         mockAuthClientInstance.generateMemberAuthorizationUrl,
@@ -667,8 +667,8 @@ describe('LinkedInService', () => {
       );
     });
 
-    it('adds the member post analytics scope only on request', () => {
-      service.generateAuthUrl('some-state', {
+    it('adds the member post analytics scope only on request', async () => {
+      await service.generateAuthUrl('some-state', {
         isMemberAnalyticsRequested: true,
       });
 
@@ -686,11 +686,11 @@ describe('LinkedInService', () => {
       );
     });
 
-    it('throws 503 when LinkedIn app credentials are missing', () => {
+    it('throws 503 when LinkedIn app credentials are missing', async () => {
       delete mockConfig.LINKEDIN_CLIENT_ID;
 
       try {
-        service.generateAuthUrl('some-state');
+        await service.generateAuthUrl('some-state');
       } catch (error) {
         expect(error).toBeInstanceOf(HttpException);
         expect((error as HttpException).getStatus()).toBe(
@@ -1242,7 +1242,8 @@ describe('LinkedInService', () => {
           timeout: 30000,
         }),
       );
-      expect(result).toEqual([
+      expect(result.nextStart).toBeUndefined();
+      expect(result.comments).toEqual([
         {
           authorExternalId: 'urn:li:person:abc',
           commentId: 'urn:li:comment:(urn:li:activity:123,456)',
@@ -1261,6 +1262,33 @@ describe('LinkedInService', () => {
         },
       ]);
     });
+  });
+
+  it('counts comments without text when it says where the next page starts', async () => {
+    vi.spyOn(service, 'refreshToken').mockResolvedValue({
+      accessToken: 'linkedin-access-token',
+      id: 'cred-1',
+    });
+    mockHttpService.get.mockReturnValue(
+      of({
+        data: {
+          elements: [
+            { id: '1', message: { text: 'first' } },
+            { id: '2', message: {} },
+          ],
+        },
+      }),
+    );
+
+    const page = await service.listPostComments(
+      'org-123',
+      'brand-456',
+      'urn:li:share:123',
+      { limit: 2, start: 4 },
+    );
+
+    expect(page.comments).toHaveLength(1);
+    expect(page.nextStart).toBe(6);
   });
 
   describe('comment reply targets', () => {
@@ -1297,7 +1325,7 @@ describe('LinkedInService', () => {
         'cred-1',
       );
 
-      expect(result.map((comment) => comment.replyToUrn)).toEqual([
+      expect(result.comments.map((comment) => comment.replyToUrn)).toEqual([
         'urn:li:comment:(urn:li:activity:123,6789)',
         undefined,
       ]);

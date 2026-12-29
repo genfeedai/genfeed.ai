@@ -43,7 +43,7 @@ function WorkflowTemplatesSkeleton() {
 
 function WorkflowTemplatesPageContent() {
   const translate = useTranslations('pages.workflows.templates');
-  const translateWorkflows = useTranslations('common.automation.workflows');
+  const translateWorkflows = useTranslations('pages.automation.workflows');
   const page = useWorkflowTemplatesPage();
   const {
     state,
@@ -220,7 +220,11 @@ function WorkflowTemplatesPageContent() {
           </CollectionSection>
 
           <CollectionSection
-            title={translate('sections.all')}
+            title={
+              selectedCategory === 'all'
+                ? translate('sections.all')
+                : categoryLabel(selectedCategory, translate)
+            }
             itemCount={catalogItems.length}
             isLoading={isAllLoading}
             error={

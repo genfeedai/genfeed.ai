@@ -4,6 +4,12 @@ import type { AgentType } from '../enums/agent-strategy.enum';
 import type { IAgentThreadExternalRuntime } from '../interfaces/ai/agent-external-turn.interface';
 import type { AgentUiAction } from '../interfaces/ai/agent-ui-action.interface';
 import type { CreativeAppAgentContext } from '../interfaces/studio/creative-app-context.interface';
+import type { IDesktopBrowserBridge } from './browser';
+
+export * from './browser';
+
+/** Permission kind of an action in the Desktop browser; asked every time. */
+export const DESKTOP_BROWSER_PERMISSION_KIND = 'browser';
 
 export const DESKTOP_HTTP_HEADERS = {
   minimumVersion: 'x-genfeed-desktop-minimum-version',
@@ -57,6 +63,9 @@ export function parseDesktopThreadLink(rawUrl: string): string | null {
 }
 
 export const DESKTOP_IPC_CHANNELS = {
+  agentRemoteControlChanged: 'desktop:agentRemoteControl:changed',
+  agentRemoteControlGetState: 'desktop:agentRemoteControl:getState',
+  agentRemoteControlSetOn: 'desktop:agentRemoteControl:setOn',
   agentRuntimeCancelTurn: 'desktop:agentRuntime:cancelTurn',
   agentRuntimeChooseWorkspaceFolder:
     'desktop:agentRuntime:chooseWorkspaceFolder',
@@ -82,6 +91,16 @@ export const DESKTOP_IPC_CHANNELS = {
   authLogout: 'desktop:auth:logout',
   authProgress: 'desktop:auth:progress',
   bootstrapChanged: 'desktop:bootstrap:changed',
+  browserClearLogins: 'desktop:browser:clearLogins',
+  browserGetState: 'desktop:browser:getState',
+  browserGoBack: 'desktop:browser:goBack',
+  browserGoForward: 'desktop:browser:goForward',
+  browserImportLogins: 'desktop:browser:importLogins',
+  browserListImportSources: 'desktop:browser:listImportSources',
+  browserNavigate: 'desktop:browser:navigate',
+  browserReload: 'desktop:browser:reload',
+  browserSetBounds: 'desktop:browser:setBounds',
+  browserStateChanged: 'desktop:browser:stateChanged',
   cloudGenerateContent: 'desktop:cloud:generateContent',
   cloudGenerateHooks: 'desktop:cloud:generateHooks',
   cloudGetAnalytics: 'desktop:cloud:getAnalytics',
@@ -177,6 +196,11 @@ export interface IDesktopNotificationOptions {
 export type IDesktopSignInProgress =
   | { status: 'signing-in' }
   | { status: 'failed'; message: string };
+
+/** Whether the member's other clients may send messages to this computer. */
+export interface IDesktopRemoteControlState {
+  isOn: boolean;
+}
 
 export interface IDesktopLoginItemSettings {
   openAtLogin: boolean;
@@ -681,6 +705,11 @@ export interface IDesktopCliAgentTurnRequest {
   runtimeKey: AgentExternalRuntimeKey;
   /** Optional dedicated content specialist role steering this local turn. */
   specialistRole?: ContentSpecialistRole | null;
+  /**
+   * The thread that asked for this turn. A thread created for the turn goes in
+   * the same organization, wherever the member has switched to since.
+   */
+  parentThreadId?: string | null;
   /** Existing Genfeed thread; omitted to create one for this runtime. */
   threadId?: string | null;
   /** Renderer-generated id used to correlate streamed events. */
@@ -1052,6 +1081,15 @@ export interface IDesktopEditingToolsReadiness {
 }
 
 export interface IGenfeedDesktopBridge {
+  /** Missing in Desktop builds that cannot be sent to from other clients. */
+  agentRemoteControl?: {
+    getState: () => Promise<IDesktopRemoteControlState>;
+    onStateChanged: (
+      callback: (state: IDesktopRemoteControlState) => void,
+    ) => () => void;
+    /** Turning it on asks at this computer first. */
+    setOn: (isOn: boolean) => Promise<IDesktopRemoteControlState>;
+  };
   agentRuntime: {
     cancelTurn: (turnId: string) => Promise<void>;
     /**
@@ -1135,6 +1173,8 @@ export interface IGenfeedDesktopBridge {
       callback: (progress: IDesktopSignInProgress) => void,
     ) => () => void;
   };
+  /** Missing in Desktop builds without a browser. */
+  browser?: IDesktopBrowserBridge;
   cloud: {
     generateContent: (
       params: IDesktopGenerationOptions,

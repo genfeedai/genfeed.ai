@@ -309,7 +309,7 @@
   },
   "trends": {
     "page": {
-      "heading": "Social-Media-Trends",
+      "heading": "Trends",
       "trendingTopics": "Trendthemen",
       "trendingHashtags": "Trend-Hashtags",
       "trendingSounds": "Trend-Sounds",
@@ -510,6 +510,8 @@
     "retry": "Erneut versuchen"
   },
   "winners": {
+    "rankingScope": "Die Suche umfasst die 50 besten Beiträge.",
+    "searchAllPosts": "Alle Beiträge durchsuchen",
     "allPosts": "Alle Beiträge",
     "columns": {
       "evidence": "Warum er gewonnen hat",
@@ -717,7 +719,8 @@
     "totalEngagement": "Interaktionen gesamt"
   },
   "insights": {
-    "analyticsInsightsUnavailable": "Analyse-Einblicke nicht verfügbar"
+    "analyticsInsightsUnavailable": "Analyse-Einblicke nicht verfügbar",
+    "retry": "Erneut versuchen"
   },
   "surface": {
     "visibleAnalyticsQuery": "Sichtbare Analyse-Abfrage"

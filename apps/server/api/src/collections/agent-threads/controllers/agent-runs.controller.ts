@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { MAX_PAGE_SIZE } from '@api/helpers/dto/pagination-query.dto';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -22,6 +23,7 @@ import type { Request } from 'express';
 /** Runs returned when the client does not ask for a limit. */
 const DEFAULT_RUNS_LIMIT = 50;
 
+@WithoutBrandLimit('own-conversation')
 @ApiTags('Agent Runs')
 @FeatureFlag('agent')
 @Controller('agent/runs')

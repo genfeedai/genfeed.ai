@@ -1,5 +1,5 @@
 /**
- * Ratchet: a mutating API route that names no API-key scope (#9129, #9200).
+ * Ratchet: an API route that names no API-key scope (#9129, #9200).
  *
  * `ApiKeyAuthGuard` holds a route without `@RequiredScopes` to a baseline: any
  * one resource write scope is enough to call it. A key limited to
@@ -15,6 +15,11 @@
  * Existing handlers are baselined by file, class and method. New ones fail,
  * stale entries fail, and `check:ratchet-growth` stops a PR appending to the
  * list.
+ *
+ * A route that reads (GET, HEAD, SSE) is held to the same rule without a list:
+ * `check:ratchet-growth` compares this branch with its base commit through
+ * `findNewUnscopedReadRoutes` and fails when a read handler names no scope that
+ * the base did not already have. It also fails when one loses its scope.
  *
  *   bun run check:api-key-route-scopes
  */
@@ -42,11 +47,21 @@ const MUTATING_METHOD_DECORATORS: ReadonlySet<string> = new Set([
   'Put',
 ]);
 
+const READ_METHOD_DECORATORS: ReadonlySet<string> = new Set([
+  'All',
+  'Get',
+  'Head',
+  'Options',
+  'Sse',
+]);
+
 const PUBLIC_DECORATOR = 'Public';
 const API_KEY_GUARD = 'ApiKeyAuthGuard';
 
 const SCOPE_DECORATORS: ReadonlySet<string> = new Set([
   'ApiKeyReadAccess',
+  'BrandReadScopes',
+  'LibraryReadScopes',
   'RequiredScopes',
 ]);
 
@@ -70,7 +85,9 @@ export type ApiKeyRouteScopeCheckOptions = {
 
 export type ApiKeyRouteScopeCheckResult = {
   mutatingRouteCount: number;
+  readRouteCount: number;
   scannedFileCount: number;
+  unscopedReadRoutes: UnscopedRoute[];
   unscopedRoutes: UnscopedRoute[];
   violations: ApiKeyRouteScopeViolation[];
 };
@@ -113,18 +130,16 @@ function usesApiKeyGuard(node: ts.HasDecorators): boolean {
   );
 }
 
+type CollectedRoutes = { total: number; unscoped: UnscopedRoute[] };
+
 function collectRoutes(
-  filePath: string,
-  rootDir: string,
-): { mutating: number; unscoped: UnscopedRoute[] } {
-  const sourceFile = parseSourceFile(
-    filePath,
-    readFileSync(filePath, 'utf8'),
-    true,
-  );
-  const file = path.relative(rootDir, filePath).replaceAll('\\', '/');
+  file: string,
+  content: string,
+  methodDecorators: ReadonlySet<string>,
+): CollectedRoutes {
+  const sourceFile = parseSourceFile(file, content, true);
   const unscoped: UnscopedRoute[] = [];
-  let mutating = 0;
+  let total = 0;
 
   sourceFile.forEachChild((node) => {
     if (!ts.isClassDeclaration(node) || !node.name) {
@@ -145,10 +160,10 @@ function collectRoutes(
         continue;
       }
       const names = decoratorNames(member);
-      if (!names.some((name) => MUTATING_METHOD_DECORATORS.has(name))) {
+      if (!names.some((name) => methodDecorators.has(name))) {
         continue;
       }
-      mutating += 1;
+      total += 1;
       if (
         isClassScoped ||
         isClassPublic ||
@@ -167,7 +182,44 @@ function collectRoutes(
     }
   });
 
-  return { mutating, unscoped };
+  return { total, unscoped };
+}
+
+/** Read handlers in one controller's source that name no API-key scope. */
+export function collectUnscopedReadRoutes(
+  file: string,
+  content: string,
+): UnscopedRoute[] {
+  return collectRoutes(file, content, READ_METHOD_DECORATORS).unscoped;
+}
+
+/**
+ * Read handlers that name no scope on this branch and did not already on the
+ * base. `readBase` returns a controller's source at the base, or null when the
+ * base has no such file; `renames` maps an old path to its new one.
+ */
+export function findNewUnscopedReadRoutes(options: {
+  readBase: (file: string) => string | null;
+  renames?: ReadonlyMap<string, string>;
+  rootDir?: string;
+}): UnscopedRoute[] {
+  const oldPaths = new Map(
+    [...(options.renames ?? [])].map(([from, to]) => [to, from]),
+  );
+  const byFile = Map.groupBy(
+    runApiKeyRouteScopeCheck({ rootDir: options.rootDir }).unscopedReadRoutes,
+    (route) => route.file,
+  );
+
+  return [...byFile].flatMap(([file, routes]) => {
+    const base = options.readBase(oldPaths.get(file) ?? file);
+    const known = new Set(
+      base === null
+        ? []
+        : collectUnscopedReadRoutes(file, base).map((route) => route.key),
+    );
+    return routes.filter((route) => !known.has(route.key));
+  });
 }
 
 export function runApiKeyRouteScopeCheck(
@@ -183,11 +235,18 @@ export function runApiKeyRouteScopeCheck(
   }).sort(compareText);
 
   let mutatingRouteCount = 0;
+  let readRouteCount = 0;
   const unscopedRoutes: UnscopedRoute[] = [];
-  for (const file of files) {
-    const found = collectRoutes(file, rootDir);
-    mutatingRouteCount += found.mutating;
-    unscopedRoutes.push(...found.unscoped);
+  const unscopedReadRoutes: UnscopedRoute[] = [];
+  for (const filePath of files) {
+    const file = path.relative(rootDir, filePath).replaceAll('\\', '/');
+    const content = readFileSync(filePath, 'utf8');
+    const mutating = collectRoutes(file, content, MUTATING_METHOD_DECORATORS);
+    const reads = collectRoutes(file, content, READ_METHOD_DECORATORS);
+    mutatingRouteCount += mutating.total;
+    readRouteCount += reads.total;
+    unscopedRoutes.push(...mutating.unscoped);
+    unscopedReadRoutes.push(...reads.unscoped);
   }
   unscopedRoutes.sort((left, right) => compareText(left.key, right.key));
 
@@ -218,7 +277,9 @@ export function runApiKeyRouteScopeCheck(
 
   return {
     mutatingRouteCount,
+    readRouteCount,
     scannedFileCount: files.length,
+    unscopedReadRoutes,
     unscopedRoutes,
     violations,
   };
@@ -241,7 +302,8 @@ function main(): void {
 
   console.log(
     `check:api-key-route-scopes — ${result.scannedFileCount} controllers scanned; ` +
-      `${result.unscopedRoutes.length} of ${result.mutatingRouteCount} mutating routes baselined without a scope, no new ones.`,
+      `${result.unscopedRoutes.length} of ${result.mutatingRouteCount} mutating routes baselined without a scope, no new ones; ` +
+      `${result.unscopedReadRoutes.length} of ${result.readRouteCount} read routes name no scope yet.`,
   );
 }
 

@@ -40,7 +40,7 @@ export interface PostReplyNodeData extends BaseNodeData {
   mediaUrl: string;
   /** Durable social inbox conversation id */
   conversationId: string;
-  /** Post as soon as a comment matches; off queues an Inbox draft. */
+  /** Post as soon as a comment matches; off, or YouTube, queues an Inbox draft. */
   isAutoSendEnabled: boolean;
 
   /** Output - created reply ID */

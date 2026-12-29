@@ -10,7 +10,10 @@ import {
   ALERT_CHANNELS,
   getActivityAlertPolicy,
 } from '../../src/interfaces/notifications/activity-alert-policy.interface';
-import { NOTIFICATION_TOPICS } from '../../src/interfaces/notifications/notification-preference.interface';
+import {
+  NOTIFICATION_TOPICS,
+  PUSH_NOTIFICATION_PREFERENCES,
+} from '../../src/interfaces/notifications/notification-preference.interface';
 
 describe('activity alert policy map (#5197)', () => {
   it('raises alerts only for keys that need attention', () => {
@@ -22,19 +25,25 @@ describe('activity alert policy map (#5197)', () => {
     );
     expect(getActivityAlertPolicy(ActivityKey.POST_FAILED)).toEqual(
       expect.objectContaining({
-        recipients: [{ channels: ['in_app', 'email'], recipient: 'actor' }],
+        recipients: [
+          { channels: ['in_app', 'push', 'email'], recipient: 'actor' },
+        ],
         topic: 'publishing.status',
       }),
     );
     expect(getActivityAlertPolicy(ActivityKey.POST_MANUAL_POST_NEEDED)).toEqual(
       expect.objectContaining({
-        recipients: [{ channels: ['in_app', 'email'], recipient: 'actor' }],
+        recipients: [
+          { channels: ['in_app', 'push', 'email'], recipient: 'actor' },
+        ],
         topic: 'publishing.status',
       }),
     );
     expect(getActivityAlertPolicy(ActivityKey.POST_PUBLISH_UNVERIFIED)).toEqual(
       expect.objectContaining({
-        recipients: [{ channels: ['in_app', 'email'], recipient: 'actor' }],
+        recipients: [
+          { channels: ['in_app', 'push', 'email'], recipient: 'actor' },
+        ],
         topic: 'publishing.status',
       }),
     );
@@ -118,6 +127,32 @@ describe('activity alert policy map (#5197)', () => {
     expect(
       getActivityAlertPolicy(ActivityKey.AVATAR_TWIN_TRAINING_FAILED)?.severity,
     ).toBe('warning');
+  });
+
+  it('pushes published posts and trends under topics of their own', () => {
+    expect(getActivityAlertPolicy(ActivityKey.POST_PUBLISHED)).toEqual({
+      recipients: [{ channels: ['in_app', 'push'], recipient: 'actor' }],
+      severity: 'success',
+      topic: 'publishing.published',
+    });
+    expect(getActivityAlertPolicy(ActivityKey.TREND_SUMMARY_READY)).toEqual({
+      recipients: [{ channels: ['in_app', 'push'], recipient: 'actor' }],
+      severity: 'info',
+      topic: 'trends.summary',
+    });
+  });
+
+  it('lists a push category for exactly the topics that reach a phone', () => {
+    const pushed = Object.values(ACTIVITY_ALERT_POLICIES)
+      .filter((policy) =>
+        policy.recipients.some((route) =>
+          (route.channels as readonly string[]).includes('push'),
+        ),
+      )
+      .map((policy) => policy.topic);
+    expect([...new Set(pushed)].sort()).toEqual(
+      PUSH_NOTIFICATION_PREFERENCES.map((entry) => entry.topic).sort(),
+    );
   });
 
   it('uses only known topics and channels', () => {

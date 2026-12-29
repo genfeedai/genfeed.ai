@@ -32,6 +32,7 @@ import { logger } from '@genfeedai/services/core/logger.service';
 import { SocketService } from '@genfeedai/services/core/socket.service';
 import { VoiceCloneService } from '@genfeedai/services/ingredients/voice-clone.service';
 import { IngredientEndpoints } from '@genfeedai/utils/media/ingredients.util';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import {
   type RefObject,
   useCallback,
@@ -439,7 +440,7 @@ export function useModalUpload({
         closeModalUpload([voice]);
       } catch (err: unknown) {
         logger.error('POST /voices/clone failed', err);
-        setError(err instanceof Error ? err.message : 'Voice cloning failed.');
+        setError(getJsonApiErrorMessage(err, 'Voice cloning failed.'));
       }
       return;
     }
@@ -601,8 +602,7 @@ export function useModalUpload({
         } catch (err: unknown) {
           logger.error(`Upload failed for ${selectedFile.name}`, err);
           hasFailures = true;
-          const errorMessage =
-            err instanceof Error ? err.message : 'Upload failed';
+          const errorMessage = getJsonApiErrorMessage(err, 'Upload failed');
           updateFileStatus(setFileStatuses, fileId, {
             error: errorMessage,
             status: UploadStatus.FAILED,

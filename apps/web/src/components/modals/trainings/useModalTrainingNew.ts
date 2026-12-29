@@ -20,6 +20,7 @@ import { NotificationsService } from '@genfeedai/services/core/notifications.ser
 import { SocketService } from '@genfeedai/services/core/socket.service';
 import { ImagesService } from '@genfeedai/services/ingredients/images.service';
 import { standardSchemaResolver } from '@hookform/resolvers/standard-schema';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import type { RefObject } from 'react';
 import { useCallback, useRef, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
@@ -314,8 +315,10 @@ export function useModalTrainingNew({ onSuccess }: ModalTrainingNewProps) {
           logger.error(`Upload failed for ${selectedFile.name}`, fileError);
           hasFailures = true;
 
-          const errorMessage =
-            fileError instanceof Error ? fileError.message : 'Upload failed';
+          const errorMessage = getJsonApiErrorMessage(
+            fileError,
+            'Upload failed',
+          );
 
           updateFileStatus(setFileStatuses, fileId, {
             error: errorMessage,

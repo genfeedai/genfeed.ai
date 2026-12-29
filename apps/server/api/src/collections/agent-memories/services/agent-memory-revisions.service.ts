@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { visibleMemoryWhere } from '@api/action-origin/youtube-app-only.memories';
 import { toWorkflowActor } from '@api/authorization/brand-access/workflow-actor.util';
 import type { AgentMemoryDocument } from '@api/collections/agent-memories/schemas/agent-memory.schema';
 import type { KnowledgeActor } from '@api/collections/contexts/interfaces/knowledge-actor.interface';
@@ -255,6 +256,7 @@ export class AgentMemoryRevisionsService {
   ): Promise<AgentMemory> {
     const memory = await this.prisma.agentMemory.findFirst({
       where: {
+        ...(await visibleMemoryWhere(this.prisma, actor.organizationId)),
         id: memoryId,
         isDeleted: false,
         organizationId: actor.organizationId,

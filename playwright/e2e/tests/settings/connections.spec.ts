@@ -1,9 +1,10 @@
 import {
   APP_ROUTES,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import type { IApiKeyAttributes } from '@genfeedai/contracts/interfaces';
 import type { Page, Route } from '@playwright/test';
+import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { SettingsPage } from '../../pages/settings.page';
@@ -17,39 +18,51 @@ import {
 import { assertRouteRenders } from '../../utils/route-assertions';
 
 /**
- * E2E Tests for Organization Settings, API keys, Models, Scenes and Brands
+ * E2E Tests for Organization Settings, API keys, Models and Brands
  *
  * CRITICAL: All tests use mocked API responses.
  * No real backend calls occur during tests.
  *
- * Every route is a live settings route with the explicit E2E org (or
- * org+brand) slug. Bare `/settings/brands/:id/*` paths render the 404 page —
- * so each test asserts the surface's real content, never just the URL.
+ * Every page opens in the Settings window, over the agent of the explicit E2E
+ * org (or org+brand). Each test asserts the page's real content, never just the
+ * URL.
  */
-const API_KEYS_ROUTE = orgPath(getConnectorsLandingPath('api-keys'));
-const CONNECTORS_ROUTE = orgPath(getConnectorsLandingPath('agents'));
+const API_KEYS_ROUTE = orgPath(getSettingsLandingPath('organization/api-keys'));
+const CONNECTORS_ROUTE = orgPath(
+  getSettingsLandingPath('organization/agent-connections'),
+);
 const GENERAL_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.GENERAL);
 const AGENTS_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.AGENTS);
 const MODELS_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.MODELS);
-const SCENES_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.ELEMENTS_SCENES);
 const BRANDS_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.BRANDS);
 
-const API_KEYS_PATTERN = '**/api.genfeed.ai/v1/api-keys**';
-const BRANDS_LIST_PATTERN = '**/api.genfeed.ai/v1/brands?**';
-const BRAND_STATS_PATTERN = '**/api.genfeed.ai/v1/analytics/brands?**';
+const API_KEYS_PATTERN = createPlaywrightMockApiRoutePattern('api-keys');
+const BRANDS_LIST_PATTERN = createPlaywrightMockApiRoutePattern('brands\\?');
+const BRAND_STATS_PATTERN = createPlaywrightMockApiRoutePattern(
+  'analytics/brands\\?',
+);
 
 async function chooseModelCategory(
   settingsPage: SettingsPage,
   name: RegExp,
 ): Promise<void> {
-  await chooseFilterOption(settingsPage.page, 'Category', name);
+  await chooseFilterOption(
+    settingsPage.page,
+    'Category',
+    name,
+    settingsPage.modalPage,
+  );
 }
 
 async function expectModelCategoryChecked(
   settingsPage: SettingsPage,
   name: RegExp,
 ): Promise<void> {
-  const submenu = await openFilterFacet(settingsPage.page, 'Category');
+  const submenu = await openFilterFacet(
+    settingsPage.page,
+    'Category',
+    settingsPage.modalPage,
+  );
   await expect(submenu.getByRole('menuitemradio', { name })).toHaveAttribute(
     'aria-checked',
     'true',
@@ -117,11 +130,11 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await settingsPage.goToApiKeys();
 
       await expect(
-        settingsPage.connectorsPage.getByText('No keys yet'),
+        settingsPage.modalPage.getByText('No keys yet'),
       ).toBeVisible();
       await expect(settingsPage.generateApiKeyButton).toBeVisible();
       await expect(
-        settingsPage.connectorsPage.getByText('0 of 10 keys', { exact: true }),
+        settingsPage.modalPage.getByText('0 of 10 keys', { exact: true }),
       ).toBeVisible();
     });
 
@@ -144,15 +157,15 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.goToApiKeys();
 
-      const row = settingsPage.connectorsPage.getByRole('row', {
+      const row = settingsPage.modalPage.getByRole('row', {
         name: /Test API Key/,
       });
       await expect(row).toBeVisible();
       await expect(row.getByText('gf_••••x9Lm')).toBeVisible();
       await expect(row.getByText('Never', { exact: true })).toBeVisible();
-      await expect(
-        settingsPage.connectorsPage.getByText('No keys yet'),
-      ).toHaveCount(0);
+      await expect(settingsPage.modalPage.getByText('No keys yet')).toHaveCount(
+        0,
+      );
     });
 
     test('opens a key as a page in place of the table, with Rotate and Revoke', async ({
@@ -173,20 +186,18 @@ test.describe('Settings Connections & Sub-Pages', () => {
       });
 
       await settingsPage.goToApiKeys();
-      await settingsPage.connectorsPage
+      await settingsPage.modalPage
         .getByText('Test API Key', { exact: true })
         .click();
 
       const panel = authenticatedPage.getByTestId('api-key-panel');
       await expect(panel.getByTestId('api-key-tail')).toHaveText('gf_••••x9Lm');
-      // A page of the Connectors modal: the table steps aside and the
+      // A page of the Settings modal: the table steps aside and the
       // breadcrumb names the key; nothing opens on top of the modal.
-      await expect(settingsPage.connectorsPage.getByRole('table')).toHaveCount(
-        0,
-      );
+      await expect(settingsPage.modalPage.getByRole('table')).toHaveCount(0);
       await expect(
         authenticatedPage
-          .getByTestId('connectors-modal-trail')
+          .getByTestId('settings-modal-trail')
           .getByText('Test API Key'),
       ).toBeVisible();
       await expect(authenticatedPage.getByRole('dialog')).toHaveCount(1);
@@ -208,6 +219,22 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await mockApiKeyList(authenticatedPage, { status: 500 });
 
       await settingsPage.goToApiKeys();
+
+      // The message comes after the last retry. Closed any earlier, the error
+      // details would open again.
+      await expect(
+        authenticatedPage.getByText('Failed to load API keys'),
+      ).toBeAttached();
+      // Only development builds open the error details in place of the page.
+      const errorDetails = authenticatedPage.getByRole('region', {
+        name: 'Request failed',
+      });
+      if (await errorDetails.isVisible()) {
+        await errorDetails
+          .getByRole('button', { exact: true, name: 'Back' })
+          .click();
+      }
+      await expect(errorDetails).toHaveCount(0);
 
       // Creating a key stays available after a failed load.
       await expect(settingsPage.generateApiKeyButton).toBeVisible();
@@ -247,7 +274,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await settingsPage.goToApiKeys();
       await settingsPage.generateApiKeyButton.click();
 
-      // Create key opens in place inside the Connectors modal.
+      // Create key opens in place inside the Settings modal.
       const dialog = authenticatedPage.getByRole('region', {
         name: 'Create Genfeed key',
       });
@@ -301,7 +328,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
       );
     });
 
-    test('is reachable from the Connectors modal menu', async ({
+    test('is reachable from the Settings modal menu', async ({
       authenticatedPage,
     }) => {
       const settingsPage = new SettingsPage(authenticatedPage);
@@ -309,11 +336,13 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.open(CONNECTORS_ROUTE);
       await authenticatedPage
-        .getByTestId('connectors-modal-menu')
+        .getByTestId('settings-modal-menu')
         .getByRole('button', { exact: true, name: 'API keys' })
         .click();
 
-      await expect(authenticatedPage).toHaveURL(/\?connectors=api-keys$/);
+      await expect(authenticatedPage).toHaveURL(
+        /\?settings=organization%2Fapi-keys$/,
+      );
       await expect(settingsPage.generateApiKeyButton).toBeVisible();
     });
   });
@@ -327,11 +356,11 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await settingsPage.open(MODELS_ROUTE);
 
       // Model type and category are facets of the one Filters menu.
-      await expect(filtersTrigger(authenticatedPage)).toBeVisible();
-      await expect(settingsPage.canvas.getByRole('combobox')).toHaveCount(0);
-      await expect(settingsPage.canvas.getByRole('tablist')).toHaveCount(0);
+      await expect(filtersTrigger(settingsPage.modalPage)).toBeVisible();
+      await expect(settingsPage.modalPage.getByRole('combobox')).toHaveCount(0);
+      await expect(settingsPage.modalPage.getByRole('tablist')).toHaveCount(0);
       await expect(
-        settingsPage.canvas.getByRole('heading', {
+        settingsPage.modalPage.getByRole('heading', {
           exact: true,
           name: 'No models found',
         }),
@@ -350,12 +379,14 @@ test.describe('Settings Connections & Sub-Pages', () => {
       );
       await chooseModelCategory(settingsPage, /^Video\b/);
 
-      await expect(authenticatedPage).toHaveURL(/[?&]type=video(?:&|$)/);
+      await expect(authenticatedPage).toHaveURL(
+        /[?&]modelCategory=video(?:&|$)/,
+      );
       // The option is not just checked: the list asks the API for that group.
       await videoRequest;
       await expectModelCategoryChecked(settingsPage, /^Video\b/);
       await expect(
-        settingsPage.canvas.getByRole('heading', {
+        settingsPage.modalPage.getByRole('heading', {
           exact: true,
           name: 'No models found',
         }),
@@ -371,7 +402,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
         authenticatedPage,
         'image',
       );
-      await settingsPage.open(`${MODELS_ROUTE}?type=images`);
+      await settingsPage.open(`${MODELS_ROUTE}&modelCategory=images`);
 
       await expectModelCategoryChecked(settingsPage, /^Image\b/);
       await imageRequest;
@@ -381,55 +412,10 @@ test.describe('Settings Connections & Sub-Pages', () => {
       const settingsPage = new SettingsPage(authenticatedPage);
       await authenticatedPage.setViewportSize({ height: 667, width: 375 });
 
-      await settingsPage.open(`${MODELS_ROUTE}?type=videos`);
+      await settingsPage.open(`${MODELS_ROUTE}&modelCategory=videos`);
 
       await expectModelCategoryChecked(settingsPage, /^Video\b/);
-      // Phones keep the page controls in the shared page header.
-      await expect(
-        authenticatedPage
-          .getByTestId('page-header')
-          .getByRole('button', { name: /^Filters/ }),
-      ).toBeVisible();
-    });
-  });
-
-  test.describe('Elements / Scenes Page', () => {
-    test('shows the scenes library empty state', async ({
-      authenticatedPage,
-    }) => {
-      const settingsPage = new SettingsPage(authenticatedPage);
-
-      await settingsPage.open(SCENES_ROUTE);
-
-      // The page title is in the shared page header.
-      await expect(
-        authenticatedPage.getByTestId('page-header').getByRole('heading', {
-          exact: true,
-          level: 1,
-          name: 'Scenes',
-        }),
-      ).toBeVisible();
-      await expect(
-        settingsPage.canvas.getByRole('heading', {
-          exact: true,
-          name: 'No scenes found',
-        }),
-      ).toBeVisible();
-      await expect(settingsPage.canvas.getByText('0 scenes')).toBeVisible();
-    });
-
-    test('should render on mobile viewport', async ({ authenticatedPage }) => {
-      const settingsPage = new SettingsPage(authenticatedPage);
-      await authenticatedPage.setViewportSize({ height: 667, width: 375 });
-
-      await settingsPage.open(SCENES_ROUTE);
-
-      await expect(
-        settingsPage.canvas.getByRole('heading', {
-          exact: true,
-          name: 'No scenes found',
-        }),
-      ).toBeVisible();
+      await expect(filtersTrigger(settingsPage.modalPage)).toBeVisible();
     });
   });
 
@@ -489,7 +475,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.open(BRANDS_ROUTE);
 
-      const brandRow = settingsPage.canvas
+      const brandRow = settingsPage.modalPage
         .getByRole('row')
         .filter({ hasText: '@brand-1' });
       await expect(brandRow).toBeVisible();
@@ -504,7 +490,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
           .filter({ hasText: '@brand-1' }),
       ).toBeVisible();
       // Performance columns replace Slug and Created.
-      const headers = settingsPage.canvas.getByRole('columnheader');
+      const headers = settingsPage.modalPage.getByRole('columnheader');
       for (const name of [
         'Posts (30d)',
         'Views (30d)',
@@ -521,9 +507,8 @@ test.describe('Settings Connections & Sub-Pages', () => {
       const stats = new URL(statsRequests[0] ?? '').searchParams;
       expect(stats.get('organizationId')).toBeTruthy();
       expect(stats.get('limit')).toBe('100');
-      // The page's main action sits beside the page title.
       await expect(
-        authenticatedPage.getByTestId('page-header').getByRole('button', {
+        settingsPage.modalPage.getByRole('button', {
           exact: true,
           name: 'Add Brand',
         }),
@@ -548,9 +533,9 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.open(BRANDS_ROUTE);
 
-      await expect(settingsPage.canvas.getByText('0 brands')).toBeVisible();
+      await expect(settingsPage.modalPage.getByText('0 brands')).toBeVisible();
       await expect(
-        settingsPage.canvas.getByRole('row').filter({ hasText: '@brand-1' }),
+        settingsPage.modalPage.getByRole('row').filter({ hasText: '@brand-1' }),
       ).toHaveCount(0);
     });
 
@@ -560,15 +545,18 @@ test.describe('Settings Connections & Sub-Pages', () => {
       const settingsPage = new SettingsPage(authenticatedPage);
 
       await settingsPage.open(BRANDS_ROUTE);
-      await settingsPage.canvas
+      await settingsPage.modalPage
         .getByRole('link', { name: 'Open Brand 1 settings' })
         .click();
 
       await expect(authenticatedPage).toHaveURL(
-        new RegExp(`${brandPath(APP_ROUTES.SETTINGS.PROFILE)}$`),
+        /\/test-org\/brand-1\/[^?]*\?settings=brand%2Fprofile$/,
       );
       await expect(
-        settingsPage.canvas.getByRole('textbox', { exact: true, name: 'Name' }),
+        settingsPage.modalPage.getByRole('textbox', {
+          exact: true,
+          name: 'Name',
+        }),
       ).toHaveValue('Brand 1');
     });
 
@@ -578,15 +566,9 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.open(BRANDS_ROUTE);
 
+      await expect(settingsPage.title).toHaveText('Brands');
       await expect(
-        authenticatedPage.getByTestId('page-header').getByRole('heading', {
-          exact: true,
-          level: 1,
-          name: 'Brands',
-        }),
-      ).toBeVisible();
-      await expect(
-        settingsPage.canvas.getByRole('row').filter({ hasText: '@brand-1' }),
+        settingsPage.modalPage.getByRole('row').filter({ hasText: '@brand-1' }),
       ).toBeVisible();
     });
   });
@@ -595,16 +577,16 @@ test.describe('Settings Connections & Sub-Pages', () => {
     test('shows the brand voice settings', async ({ authenticatedPage }) => {
       const settingsPage = new SettingsPage(authenticatedPage);
 
-      await settingsPage.open(brandPath('/settings/brand-kit#voice'));
+      await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.BRAND_KIT_VOICE));
 
       await expect(
-        settingsPage.canvas.getByRole('heading', {
+        settingsPage.modalPage.getByRole('heading', {
           exact: true,
           name: 'Brand voice',
         }),
       ).toBeVisible();
       await expect(
-        settingsPage.canvas.getByRole('heading', {
+        settingsPage.modalPage.getByRole('heading', {
           exact: true,
           name: 'Voice fields',
         }),
@@ -618,58 +600,31 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.PUBLISHING));
 
-      // The title is the page header's, like every settings page.
+      await expect(settingsPage.title).toHaveText('Publishing');
       await expect(
-        authenticatedPage.getByTestId('page-header').getByRole('heading', {
-          exact: true,
-          level: 1,
-          name: 'Publishing defaults',
-        }),
+        settingsPage.modalPage.getByLabel('Recurring schedule'),
       ).toBeVisible();
       await expect(
-        settingsPage.canvas.getByLabel('Recurring schedule'),
-      ).toBeVisible();
-      await expect(
-        settingsPage.canvas.getByRole('button', { name: /^save/i }),
+        settingsPage.modalPage.getByRole('button', { name: /^save/i }),
       ).toHaveCount(0);
     });
 
-    test('shows posting sets, RSS sources and readiness as their own pages', async ({
+    test('shows posting sets as their own page', async ({
       authenticatedPage,
     }) => {
       const settingsPage = new SettingsPage(authenticatedPage);
 
       await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.POSTING_SETS));
       await expect(
-        settingsPage.canvas
+        settingsPage.modalPage
           .getByRole('table', { name: 'Posting sets' })
-          .or(settingsPage.canvas.getByText('No posting sets yet')),
+          .or(settingsPage.modalPage.getByText('No posting sets yet')),
       ).toBeVisible();
-      // Search and refresh sit in the page header bar, like the other list
-      // pages, so they are looked up on the whole page.
       await expect(
         authenticatedPage.getByRole('textbox', { name: 'Search sets' }),
       ).toBeVisible();
       await expect(
         authenticatedPage.getByRole('button', { name: 'Refresh' }),
-      ).toBeVisible();
-
-      await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.RSS_SOURCES));
-      await expect(
-        authenticatedPage.getByRole('button', { name: 'Add Source' }).first(),
-      ).toBeVisible();
-      await expect(
-        authenticatedPage.getByRole('textbox', { name: 'Search sources' }),
-      ).toBeVisible();
-      await expect(
-        authenticatedPage.getByRole('button', { name: 'Refresh' }),
-      ).toBeVisible();
-
-      await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.READINESS));
-      await expect(
-        settingsPage.canvas
-          .getByRole('table', { name: 'Readiness' })
-          .or(settingsPage.canvas.getByText('No connected accounts')),
       ).toBeVisible();
     });
 
@@ -679,13 +634,13 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.AGENT));
 
       await expect(
-        settingsPage.canvas.getByRole('heading', {
+        settingsPage.modalPage.getByRole('heading', {
           exact: true,
           name: 'Agent defaults',
         }),
       ).toBeVisible();
       await expect(
-        settingsPage.canvas.getByRole('heading', {
+        settingsPage.modalPage.getByRole('heading', {
           exact: true,
           name: 'Brand identity',
         }),
@@ -708,13 +663,13 @@ test.describe('Organization Settings', () => {
     await settingsPage.open(GENERAL_ROUTE);
 
     await expect(
-      settingsPage.canvas.getByRole('heading', {
+      settingsPage.modalPage.getByRole('heading', {
         exact: true,
         name: 'Organization',
       }),
     ).toBeVisible();
     await expect(
-      settingsPage.canvas.getByText('@test-org', { exact: true }),
+      settingsPage.modalPage.getByText('@test-org', { exact: true }),
     ).toBeVisible();
     // Identity defaults share the page with profile and language.
     await expect(settingsPage.orgIdentityCard).toBeVisible();
@@ -725,17 +680,16 @@ test.describe('Organization Settings', () => {
   }) => {
     const settingsPage = new SettingsPage(authenticatedPage);
 
-    // Agent policy lives at /settings/agents ((organization)/agents/page.tsx).
     await settingsPage.open(AGENTS_ROUTE);
 
     await expect(
-      settingsPage.canvas.getByRole('heading', {
+      settingsPage.modalPage.getByRole('heading', {
         exact: true,
         name: 'Autonomous Agent Policy',
       }),
     ).toBeVisible();
     await expect(
-      settingsPage.canvas.getByRole('heading', {
+      settingsPage.modalPage.getByRole('heading', {
         exact: true,
         name: 'Credit Governance',
       }),

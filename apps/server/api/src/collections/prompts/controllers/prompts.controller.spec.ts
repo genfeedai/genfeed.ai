@@ -179,7 +179,6 @@ describe('PromptsController', () => {
         Reflect.getMetadata(CREDITS_KEY, PromptsController.prototype.create),
       ).toMatchObject({
         amount: 1,
-        isBodyModelIgnored: true,
         skipWhenBodyAttribute: 'isSkipEnhancement',
       });
     });

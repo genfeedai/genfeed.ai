@@ -43,8 +43,6 @@ export interface MessagesConversationSidebarProps {
   brandFilter: string;
   brandOptions: readonly MessagesBrandFilterOption[];
   busyAction: string | null;
-  /** Unique social platforms connected in the current brand scope for quick-filter buttons. */
-  connectedPlatforms?: readonly SocialPlatform[];
   conversations: SocialConversationModel[];
   conversationType: MessagesSurface;
   credentialId: string;
@@ -82,6 +80,8 @@ export interface MessagesConversationSidebarProps {
   platform: SocialPlatform | 'all';
   search: string;
   selectedId: string | null;
+  /** Unread conversations in the brand scope, whatever else is filtered. */
+  unreadCount: number;
   view: MessagesInboxView;
   writeBlockedReason?: string;
 }

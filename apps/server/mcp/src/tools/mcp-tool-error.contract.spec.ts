@@ -1,7 +1,7 @@
 import { McpToolInputError } from '@genfeedai/actions';
 import {
   APP_ROUTES,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import { getPublicAppUrl } from '@mcp/mcp/setup-page';
 import { HttpException, HttpStatus } from '@nestjs/common';
@@ -12,6 +12,7 @@ import {
   approvalPendingToolResult,
   classifyMcpToolFailure,
   confirmationRequiredToolResult,
+  generateApprovalCostEstimate,
   isInsufficientCreditsFailure,
   isMcpToolRefusal,
   type McpToolError,
@@ -107,7 +108,9 @@ describe('MCP tool error contract', () => {
       code: 'unauthorized',
       message:
         'Unauthorized. Authorize this client with Genfeed OAuth, or send a Genfeed API key as a bearer token.',
-      nextStepUrl: appUrl(getConnectorsLandingPath('agents')),
+      nextStepUrl: appUrl(
+        getSettingsLandingPath('organization/agent-connections'),
+      ),
     });
     expect(
       mcpJsonRpcError(null, -32001, error as McpToolError).error.data,
@@ -281,6 +284,14 @@ describe('MCP tool error contract', () => {
     },
   );
 
+  it('sends nobody to check_job when the refused video will not finish', () => {
+    const result = toMcpToolErrorResult(
+      'fal reported insufficient credit for this request. The video job asset-1 failed and will not finish.',
+    );
+    expect(result?.structuredContent.code).toBe('provider_out_of_credit');
+    expect(result?.content[0].text).not.toContain('check_job');
+  });
+
   it('retains the check_job warning when the provider refusal left a persisted video', () => {
     const result = toMcpToolErrorResult(
       'Provider out of credit: Replicate reported insufficient credit for this request. The video job asset-1 was created and may still finish. Check it with check_job before retrying: a retry can create and bill a second job.',
@@ -348,7 +359,7 @@ describe('MCP tool error contract', () => {
       title: 'Unauthorized',
       detail: 'Sign in again',
       code: 'unauthorized',
-      route: getConnectorsLandingPath('agents'),
+      route: getSettingsLandingPath('organization/agent-connections'),
     },
     {
       status: 403,
@@ -434,6 +445,31 @@ describe('MCP tool error contract', () => {
     expect(result.structuredContent).not.toHaveProperty('nextStepUrl');
   });
 
+  it('reports only the confirmed maximum in approval text', () => {
+    const pricingSummary = 'Up to 174 credits. Unused credits are returned.';
+    const approval = {
+      id: 'apr-1',
+      toolName: 'generate',
+      status: 'PENDING' as const,
+      generationQuote: {
+        modelKey: 'model',
+        isAvailable: true,
+        credits: 174,
+        maximumCredits: 174,
+        pricingSummary,
+      },
+    };
+    const result = approvalPendingToolResult(
+      approval,
+      generateApprovalCostEstimate(approval, { type: 'video' }),
+    );
+    expect(result.structuredContent).toMatchObject({
+      maximumCredits: 174,
+      pricingSummary,
+    });
+    expect(result.structuredContent.message).toContain(pricingSummary);
+    expect(result.structuredContent.message).not.toContain('Estimated cost');
+  });
   it('reports a zero estimate when the caller supplies one', () => {
     const result = approvalPendingToolResult(
       {

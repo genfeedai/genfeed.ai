@@ -38,6 +38,7 @@ export { googleOAuthSchema } from './google-oauth.schema';
 // Infrastructure
 // Notifications service
 export {
+  apnsSchema,
   discordBotSchema,
   resendSchema,
   telegramBotSchema,
@@ -53,6 +54,7 @@ export {
 // Social platforms
 export {
   allSocialSchema,
+  discordSchema,
   facebookSchema,
   fanvueSchema,
   googleSearchConsoleSchema,

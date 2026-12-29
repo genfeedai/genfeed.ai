@@ -47,6 +47,15 @@ import {
 import { ModuleRef } from '@nestjs/core';
 import type { Request } from 'express';
 
+const metadataMissing = () =>
+  new HttpException(
+    {
+      detail: 'This ingredient does not have metadata',
+      title: 'Metadata not found',
+    },
+    HttpStatus.NOT_FOUND,
+  );
+
 @AutoSwagger()
 @Controller('ingredients')
 @RequiredScopes(...API_KEY_MEDIA_WRITE_SCOPES)
@@ -270,13 +279,7 @@ export class IngredientsOperationsController {
     }
 
     if (!ingredient.metadataId) {
-      throw new HttpException(
-        {
-          detail: 'This ingredient does not have metadata',
-          title: 'Metadata not found',
-        },
-        HttpStatus.NOT_FOUND,
-      );
+      throw metadataMissing();
     }
 
     try {
@@ -365,13 +368,7 @@ export class IngredientsOperationsController {
     }
 
     if (!ingredient.metadataId) {
-      throw new HttpException(
-        {
-          detail: 'This ingredient does not have metadata',
-          title: 'Metadata not found',
-        },
-        HttpStatus.NOT_FOUND,
-      );
+      throw metadataMissing();
     }
 
     // Update the metadata

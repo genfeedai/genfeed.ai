@@ -7,7 +7,9 @@ import {
   Timeframe,
 } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Card from '@ui/card/Card';
 import Container from '@ui/layout/container/Container';
@@ -33,17 +35,53 @@ import TrendVideoGallery from '@/components/analytics/trends/trend-video-gallery
 import ResearchScanBadge from '@/features/research/scans/ResearchScanBadge';
 import ResearchScanButton from '@/features/research/scans/ResearchScanButton';
 import ResearchScanLimitAlert from '@/features/research/scans/ResearchScanLimitAlert';
+import { useResearchSearchParamState } from '@/features/research/work-surface/ResearchWorkSurfaceProvider';
 import { useNicheScan } from '@/features/trends/desk/use-niche-scan';
 import HookRemixModal from '@/features/trends/list/components/HookRemixModal';
+import TrendsOutliers from '@/features/trends/outliers/trends-outliers';
 import CorpusHealthButton from '@/features/trends/shared/corpus-health-button';
+import { useIsDesktopNavigation } from '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation';
 import TrendingTopicsSection from './TrendingTopicsSection';
 import { useDiscoveryTrends } from './useDiscoveryTrends';
 
 const LEADING_HASH_PATTERN = /^#/;
 
 export default function DiscoveryTrends() {
+  const desk = useTranslations('pages.discoveryTrends.desk');
+  const trends = useTranslations('pages.analytics.trends.page');
+  const [source, setSource] = useResearchSearchParamState<
+    'trends' | 'outliers'
+  >({
+    allowedValues: ['trends', 'outliers'],
+    defaultValue: 'outliers',
+    key: 'source',
+  });
+  const sourceFacet: FilterMenuFacet = {
+    defaultValue: 'outliers',
+    isCounted: false,
+    key: 'source',
+    label: desk('filters.source'),
+    onChange: (value) => setSource(value === 'trends' ? 'trends' : 'outliers'),
+    options: [
+      { label: desk('sourceTabs.outliers'), value: 'outliers' },
+      { label: desk('sourceTabs.trends'), value: 'trends' },
+    ],
+    selection: 'single',
+    value: source,
+  };
+  return source === 'outliers' ? (
+    <TrendsOutliers sourceFacet={sourceFacet} title={trends('heading')} />
+  ) : (
+    <PublicTrends sourceFacet={sourceFacet} />
+  );
+}
+
+function PublicTrends({ sourceFacet }: { sourceFacet: FilterMenuFacet }) {
   const { href } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const translate = useTranslations('pages.analytics.trends.page');
+  // On a phone source health moves into a "..." menu unless it warns.
+  const isDesktopNavigation = useIsDesktopNavigation();
   const discovery = useTranslations('ui.discovery');
   const {
     PLATFORM_CONFIG_LOOKUP,
@@ -116,6 +154,7 @@ export default function DiscoveryTrends() {
             secondaryActions={
               <CorpusHealthButton
                 health={corpusHealth}
+                isInMenu={!isDesktopNavigation}
                 isUnavailable={isCorpusHealthUnavailable}
                 scope={relevance === 'market' ? 'global' : 'all'}
               />
@@ -123,6 +162,7 @@ export default function DiscoveryTrends() {
             filters={
               <FilterMenu
                 facets={[
+                  sourceFacet,
                   {
                     defaultValue: 'brand',
                     key: 'relevance',
@@ -212,7 +252,7 @@ export default function DiscoveryTrends() {
                   size={ButtonSize.SM}
                   variant={ButtonVariant.SECONDARY}
                 >
-                  <Link href={href(APP_ROUTES.SETTINGS.PROFILE)}>
+                  <Link href={settingsHref(APP_ROUTES.SETTINGS.PROFILE)}>
                     {translate('sharedFallback.setKeywordsAction')}
                   </Link>
                 </Button>

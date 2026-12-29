@@ -1,6 +1,11 @@
 import type { IWorkflowExecution } from '@genfeedai/contracts/interfaces';
-import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  render as renderWithTestingLibrary,
+  screen,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import AgentActivitySection from './AgentActivitySection';
@@ -9,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   posts: {
     isError: false,
     isLoading: false,
+    hasOlderPosts: false,
     posts: [] as Array<Record<string, unknown>>,
   },
   performance: {
@@ -25,7 +31,8 @@ vi.mock('./use-agent-detail-posts', () => ({
   useAgentDetailPosts: () => mocks.posts,
 }));
 
-vi.mock('./use-agent-performance', () => ({
+vi.mock('./use-agent-performance', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./use-agent-performance')>()),
   useAgentPerformance: () => mocks.performance,
 }));
 
@@ -71,6 +78,88 @@ vi.mock('next-intl', () => ({
     })[key] ?? key,
 }));
 
+vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
+  useAuthIdentity: () => ({ orgId: 'org', userId: 'member' }),
+}));
+vi.mock('@hooks/auth/use-authed-query/use-authed-query', () => ({
+  viewerKeyPart: (user: string, org: string) => ({ viewer: [user, org] }),
+}));
+vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
+  useCollectionScope: () => ({ organizationId: 'org', brandId: 'assigned' }),
+  isCollectionFetchReady: () => true,
+  toBrandListParams: () => ({ brandId: 'assigned' }),
+}));
+vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
+  useAuthedService: () => async () => ({
+    findAllPage: async ({
+      brandId,
+      page,
+      agentStrategyId,
+    }: {
+      brandId: string;
+      page: number;
+      agentStrategyId: string;
+    }) => ({
+      items:
+        brandId === 'assigned' && agentStrategyId === 'agent-1' && page === 2
+          ? [
+              { id: 'p0', label: 'Older copy' },
+              {
+                id: 'older',
+                label: 'Older post',
+                createdAt: '2026-01-03T00:00:00.000Z',
+              },
+            ]
+          : [],
+      totalPages: 2,
+    }),
+    listReports: async (id: string, { page }: { page: number }) =>
+      id === 'agent-1' && page === 2
+        ? [
+            {
+              id: 'daily',
+              periodEnd: '2026-01-02T00:00:00.000Z',
+              reportType: 'daily',
+              generatedCount: 1,
+              publishedCount: 0,
+            },
+          ]
+        : [],
+    list: async ({
+      strategyId,
+      brandId,
+      page,
+    }: {
+      strategyId: string;
+      brandId: string;
+      page: number;
+    }) => ({
+      items:
+        strategyId === 'agent-1' && brandId === 'assigned' && page === 2
+          ? [
+              {
+                id: 'past-run',
+                status: 'completed',
+                createdAt: '2026-01-01T00:00:00.000Z',
+              },
+            ]
+          : [],
+      totalPages: 2,
+    }),
+  }),
+}));
+function render(children: ReactNode) {
+  return renderWithTestingLibrary(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      {children}
+    </QueryClientProvider>,
+  );
+}
+
 const baseProps = {
   agentId: 'agent-1',
   executions: [] as IWorkflowExecution[],
@@ -95,7 +184,12 @@ describe('AgentActivitySection', () => {
     Element.prototype.setPointerCapture = vi.fn();
     Element.prototype.releasePointerCapture = vi.fn();
 
-    mocks.posts = { isError: false, isLoading: false, posts: [] };
+    mocks.posts = {
+      hasOlderPosts: false,
+      isError: false,
+      isLoading: false,
+      posts: [],
+    };
     mocks.performance = {
       isReportsError: false,
       isReportsLoading: false,
@@ -106,6 +200,38 @@ describe('AgentActivitySection', () => {
     };
   });
 
+  it('loads older authorized pages together in date order without replacing newer records', async () => {
+    const user = userEvent.setup();
+    mocks.posts.hasOlderPosts = true;
+    mocks.posts.posts = Array.from({ length: 50 }, (_, i) => ({
+      id: `p${i}`,
+      createdAt: '2026-01-05T00:00:00.000Z',
+      label: `Latest ${i}`,
+      status: 'draft',
+    }));
+    mocks.performance.reports = Array.from({ length: 20 }, (_, i) => ({
+      id: `r${i}`,
+      periodEnd: '2026-01-04T00:00:00.000Z',
+      reportType: 'weekly',
+      generatedCount: 0,
+      publishedCount: 0,
+    }));
+    render(<AgentActivitySection {...baseProps} hasOlderExecutions />);
+    await user.click(screen.getByRole('button', { name: 'loadOlder' }));
+    const post = await screen.findByText('Older post');
+    const report = await screen.findByText('Daily report');
+    const execution = await screen.findByText(/^Execution — /);
+    expect(screen.getByText('Latest 0')).toBeVisible();
+    expect(screen.queryByText('Older copy')).toBeNull();
+    expect(
+      post.compareDocumentPosition(report) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      report.compareDocumentPosition(execution) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'loadOlder' })).toBeNull();
+  });
   it('renders exactly one filter control governing the whole merged feed', () => {
     render(<AgentActivitySection {...baseProps} />);
 
@@ -115,6 +241,7 @@ describe('AgentActivitySection', () => {
 
   it('merges content, reports and runs into one feed sorted newest first', () => {
     mocks.posts = {
+      hasOlderPosts: false,
       isError: false,
       isLoading: false,
       posts: [
@@ -178,6 +305,7 @@ describe('AgentActivitySection', () => {
   it('narrows the feed to Content only', async () => {
     const user = userEvent.setup();
     mocks.posts = {
+      hasOlderPosts: false,
       isError: false,
       isLoading: false,
       posts: [
@@ -227,7 +355,12 @@ describe('AgentActivitySection', () => {
   });
 
   it('shows a loading state instead of the empty state while a relevant source is still loading', () => {
-    mocks.posts = { isError: false, isLoading: true, posts: [] };
+    mocks.posts = {
+      hasOlderPosts: false,
+      isError: false,
+      isLoading: true,
+      posts: [],
+    };
 
     render(<AgentActivitySection {...baseProps} />);
 
@@ -262,7 +395,12 @@ describe('AgentActivitySection', () => {
   });
 
   it('keeps each source error visible inside the merged view', () => {
-    mocks.posts = { isError: true, isLoading: false, posts: [] };
+    mocks.posts = {
+      hasOlderPosts: false,
+      isError: true,
+      isLoading: false,
+      posts: [],
+    };
     mocks.performance = {
       isReportsError: true,
       isReportsLoading: false,

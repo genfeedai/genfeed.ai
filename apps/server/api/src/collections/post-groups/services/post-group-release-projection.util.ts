@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type {
   SchedulerPostGroup,
   SchedulerPostTarget,
@@ -8,8 +9,12 @@ import {
   isProviderDraftDelivered,
   releaseRollupTargetState,
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
-import type { IReleaseTargetSummary } from '@genfeedai/contracts/interfaces';
+import type {
+  IReleaseTargetSummary,
+  IScheduleStatusTransition,
+} from '@genfeedai/contracts/interfaces';
 import { stripHtmlToPlainText } from '@genfeedai/helpers';
+import type { Prisma } from '@genfeedai/prisma';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 
@@ -111,4 +116,33 @@ export function releasePublishedAt(
         releaseRollupTargetState(target) === TargetExecutionState.PUBLISHED,
     );
   return isHeldAsDraft ? null : group.publishedAt;
+}
+
+/**
+ * Refuses a caller outside the Genfeed app any action on a release that holds
+ * a YouTube target. Reads drop those targets instead (`toReleaseGroup`).
+ */
+export function assertTargetsAvailable(
+  targets: readonly Pick<SchedulerPostTarget, 'platform'>[],
+): void {
+  for (const target of targets) {
+    assertPlatformAvailable(target.platform);
+  }
+}
+
+function isTransition(value: unknown): value is IScheduleStatusTransition {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as Record<string, unknown>).to === 'string' &&
+    typeof (value as Record<string, unknown>).at === 'string'
+  );
+}
+
+/** The stored status history, without entries that are not transitions. */
+export function readReleaseTransitions(
+  value: Prisma.JsonValue,
+): IScheduleStatusTransition[] {
+  const entries: unknown[] = Array.isArray(value) ? value : [];
+  return entries.filter(isTransition);
 }

@@ -2,7 +2,6 @@ import type {
   OrganizationOption,
   OrganizationOptionBrand,
 } from '@genfeedai/contracts/interfaces';
-import type { CreditsUsage } from '@mcp/shared/interfaces/post.interface';
 import type { SharedLookup } from '@mcp/shared/utils/shared-lookup.util';
 import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
 import type { AxiosResponse } from 'axios';
@@ -19,7 +18,7 @@ export const JOB_STATUS_TIMEOUT_MESSAGE =
   'The status of this job did not come back in time. The job is still on record and has not been cancelled: check it again in a moment, or find it in the Library. Do not start it again.';
 
 /**
- * Account-scoped reads and content-batch orchestration: credits, personas,
+ * Account-scoped reads and content-batch orchestration: personas,
  * batches, job status, and agent chat threads.
  */
 export class WorkspaceClient {
@@ -27,37 +26,8 @@ export class WorkspaceClient {
     private readonly base: BaseApiClient,
     /** Shared across requests: concurrent calls on one connection ask once. */
     private readonly organizationLists?: SharedLookup<OrganizationOption[]>,
+    private readonly threadOrganizations?: SharedLookup<string>,
   ) {}
-
-  getCredits(): Promise<CreditsUsage> {
-    this.base.logger.debug('Getting credits usage');
-
-    return this.base.request(
-      'getting credits',
-      async (http) => {
-        const response = await http.get('/credits/usage');
-        // Inline unwrap: the result is destructured below, so it must keep the
-        // axios `any` shape rather than the helper's typed return.
-        const data =
-          response.data?.data?.attributes || response.data?.data || {};
-
-        return {
-          available: data.available || 0,
-          breakdown: {
-            articles: data.breakdown?.articles || 0,
-            avatars: data.breakdown?.avatars || 0,
-            images: data.breakdown?.images || 0,
-            music: data.breakdown?.music || 0,
-            videos: data.breakdown?.videos || 0,
-          },
-          resetDate: data.resetDate,
-          total: data.total || 0,
-          used: data.used || 0,
-        };
-      },
-      this.base.failWith('Failed to get credits usage'),
-    );
-  }
 
   /**
    * Every organization the token's user has an active membership in, with the
@@ -72,8 +42,6 @@ export class WorkspaceClient {
   }
 
   private loadOrganizations(): Promise<OrganizationOption[]> {
-    this.base.logger.debug('Listing organizations');
-
     return this.base.requestWithSafeFailure(
       'listing organizations',
       async (http) => {
@@ -133,8 +101,6 @@ export class WorkspaceClient {
   listPersonas(
     params: { status?: string; limit?: number; offset?: number } = {},
   ): Promise<PersonaResponse[]> {
-    this.base.logger.debug('Listing personas', { params });
-
     return this.base.request(
       'listing personas',
       async (http) => {
@@ -158,14 +124,13 @@ export class WorkspaceClient {
         );
       },
       this.base.failWith('Failed to list personas'),
+      { debugArguments: params },
     );
   }
 
   createTurboRun(
     params: CreateTurboRunParams,
   ): Promise<Record<string, unknown>> {
-    this.base.logger.debug('Creating content batch', { params });
-
     return this.base.request(
       'creating batch',
       async (http) => {
@@ -179,14 +144,13 @@ export class WorkspaceClient {
         return this.base.unwrapAttributes(response);
       },
       this.base.failWithDetail('Failed to create batch'),
+      { debugArguments: params },
     );
   }
 
   listTurboRuns(
     params: ListTurboRunsParams = {},
   ): Promise<Array<Record<string, unknown>>> {
-    this.base.logger.debug('Listing content batches', { params });
-
     return this.base.request(
       'listing batches',
       async (http) => {
@@ -209,6 +173,7 @@ export class WorkspaceClient {
         }));
       },
       this.base.failWith('Failed to list batches'),
+      { debugArguments: params },
     );
   }
 
@@ -282,6 +247,34 @@ export class WorkspaceClient {
       'creating chat',
       async (http) => this.base.unwrapObject(await http.post('/agent/threads')),
       this.base.failWith('Failed to create chat'),
+    );
+  }
+
+  getThreadOrganizationId(threadId: string): Promise<string> {
+    const load = () => this.loadThreadOrganizationId(threadId);
+    return this.threadOrganizations
+      ? this.threadOrganizations.get(
+          `${this.base.lookupKey()}:${threadId}`,
+          load,
+        )
+      : load();
+  }
+
+  private loadThreadOrganizationId(threadId: string): Promise<string> {
+    return this.base.request(
+      'reading the thread of a local turn',
+      async (http) => {
+        const { organizationId } = this.base.unwrapAttributes(
+          await http.get(`/agent/threads/${encodeURIComponent(threadId)}`),
+        );
+        if (typeof organizationId !== 'string' || !organizationId) {
+          throw new Error('The thread names no organization');
+        }
+        return organizationId;
+      },
+      this.base.failWith(
+        'This conversation could not be opened in its organization, so nothing ran.',
+      ),
     );
   }
 

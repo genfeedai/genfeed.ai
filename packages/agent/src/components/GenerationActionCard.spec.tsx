@@ -1071,6 +1071,71 @@ describe('GenerationActionCard', () => {
     );
   });
 
+  it('keeps the priority the card opened on when the user goes back to Auto', async () => {
+    const videoModel = createModel({
+      category: ModelCategory.VIDEO,
+      key: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+      label: 'Kling',
+    });
+    const estimateGenerationCredits = vi.fn().mockResolvedValue({
+      credits: 40,
+      isAvailable: true,
+      modelKey: videoModel.key,
+    });
+
+    renderGenerationActionCard(
+      <GenerationActionCard
+        action={{
+          generationParams: {
+            prioritize: 'balanced',
+            prompt: 'A slow push-in on the bottle.',
+          },
+          generationType: 'video',
+          id: 'action-balanced-auto',
+          title: 'Generate Video',
+          type: 'generation_action_card',
+        }}
+        apiService={createApiServiceMock({
+          estimateGenerationCredits,
+          models: [videoModel],
+        })}
+        onUiAction={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(capturedPickerProps.onChange).toBeTypeOf('function'),
+    );
+    act(() => {
+      capturedPickerProps.onChange?.({
+        choiceId: '',
+        modelKey: videoModel.key,
+      });
+    });
+    await waitFor(
+      () =>
+        expect(estimateGenerationCredits.mock.lastCall?.[0].modelKey).toBe(
+          videoModel.key,
+        ),
+      { timeout: 2000 },
+    );
+
+    act(() => {
+      capturedPickerProps.onChange?.(AUTO_SELECTION);
+    });
+    await waitFor(
+      () =>
+        expect(
+          estimateGenerationCredits.mock.lastCall?.[0].autoSelectModel,
+        ).toBe(true),
+      { timeout: 2000 },
+    );
+    expect(estimateGenerationCredits.mock.lastCall?.[0]).toMatchObject({
+      category: 'video',
+      prioritize: 'balanced',
+    });
+  });
+
   it('restores a concrete generation model and 3x outputs after remount', async () => {
     const imageModel = createModel({
       key: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_DEV,

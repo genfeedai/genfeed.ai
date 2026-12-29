@@ -1,6 +1,7 @@
 import { isThreadGoneError } from '@genfeedai/agent/components/agent-thread-list.helpers';
 import { useAgentSetupStatus } from '@genfeedai/agent/components/useAgentSetupStatus';
 import { AGENT_MESSAGE_PAGE_SIZE } from '@genfeedai/agent/constants/agent-message-pagination.constant';
+import { followSnapshotRun } from '@genfeedai/agent/hooks/agent-chat-stream.restore';
 import {
   captureAgentStreamHydration,
   disposeAgentStreamEntry,
@@ -24,6 +25,7 @@ import {
 import { conversationHydrationFlights } from '@genfeedai/agent/utils/conversation-hydration-flight';
 import { extractThreadOutputs } from '@genfeedai/agent/utils/extract-thread-outputs';
 import { filterActionsByRole } from '@genfeedai/agent/utils/filter-actions-by-role';
+import { resolveReloadedAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import {
   planThreadSwitchFetches,
   shouldDelayThreadSwitchFetch,
@@ -551,9 +553,16 @@ export function useAgentFullPage({
             });
             setRunStartedAt(snapshot.activeRun?.startedAt ?? null);
             setWorkEvents(mapSnapshotWorkEvents(snapshot));
-            setError(readSnapshotRunError(snapshot));
+            setError(
+              resolveReloadedAgentError(
+                useAgentChatStore.getState().error,
+                readSnapshotRunError(snapshot),
+              ),
+            );
             if (mapSnapshotRunStatus(snapshot.activeRun?.status) === 'running')
-              useAgentChatStore.getState().markStreamLive?.();
+              followSnapshotRun(threadId, snapshot, () =>
+                useAgentChatStore.getState().markStreamLive?.(),
+              );
             const retained = findAgentStreamEntry(threadId);
             if (retained)
               retained.presentation.setState((state) => ({
@@ -620,6 +629,7 @@ export function useAgentFullPage({
                 thread.createdAt ??
                 now,
               ...buildThreadSummaryFromSnapshot(snapshot, {
+                existingThread: listedThread ?? thread,
                 isVisible: true,
                 now,
               }),

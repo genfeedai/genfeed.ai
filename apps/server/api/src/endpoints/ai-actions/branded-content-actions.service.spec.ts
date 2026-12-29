@@ -38,6 +38,10 @@ function createService() {
     })),
     findOne: vi.fn(),
     getChildren: vi.fn(),
+    prisma: {
+      agentStrategy: { findFirst: vi.fn() },
+      post: { findMany: vi.fn().mockResolvedValue([]) },
+    },
     remove: vi.fn().mockResolvedValue(null),
   };
   const material = { describePostArtifact: vi.fn() };
@@ -221,6 +225,37 @@ describe('BrandedContentActionsService', () => {
       expect(ctx.posts.create.mock.calls[0][0]).not.toHaveProperty('parentId');
     });
 
+    describe('for a content agent', () => {
+      const agentRun = { strategyId: 'agent-1', workflowExecutionId: 'run-1' };
+
+      it('saves the text as the working draft of the run', async () => {
+        completed('x');
+        await ctx.service.generateSocial({ ...social, agentRun });
+        await seamOf(ctx.branded).persistText('One');
+
+        expect(ctx.posts.create.mock.calls[0][0]).toMatchObject({
+          agentStrategyId: 'agent-1',
+          source: 'agent-working-draft',
+          workflowExecutionId: 'run-1',
+        });
+      });
+
+      it('writes nothing once the agent has made its posts', async () => {
+        completed('x');
+        ctx.posts.prisma.agentStrategy.findFirst.mockResolvedValue({
+          config: { postsPerWeek: 7 },
+        });
+        ctx.posts.prisma.post.findMany.mockResolvedValueOnce([
+          { createdAt: new Date(), groupId: null, id: 'made-today' },
+        ]);
+
+        await expect(
+          ctx.service.generateSocial({ ...social, agentRun }),
+        ).rejects.toThrow('Make no more posts in this run');
+        expect(ctx.branded.generate).not.toHaveBeenCalled();
+      });
+    });
+
     it("binds a draft to the brand's only connected account on the platform", async () => {
       completed('x');
       ctx.credentials.find.mockResolvedValue([{ id: 'credential-1' }]);
@@ -343,7 +378,7 @@ describe('BrandedContentActionsService', () => {
       );
     });
 
-    it('lets a stand-alone X post run past 280 characters and asks for the long form only when briefed', async () => {
+    it('lets a stand-alone X post run past 280 characters with no length target', async () => {
       completed('x');
       const longPost =
         `${'A long argument, one idea per line. '.repeat(26)}`.trim();
@@ -363,8 +398,9 @@ describe('BrandedContentActionsService', () => {
         },
       });
       expect(seam.input.originalPrompt).toContain(
-        '280 characters or fewer unless the brief or the brand voice asks for a longer post',
+        'whatever length the idea needs',
       );
+      expect(seam.input.originalPrompt).not.toMatch(/280|25000/);
       expect(seam.acceptText(longPost)).toBe(true);
       await seam.persistText(longPost);
       expect(ctx.posts.create.mock.calls[0][0].description).toBe(longPost);

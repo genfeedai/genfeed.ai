@@ -15,12 +15,11 @@ export default function WorkflowLibraryRow({
   openHref,
   isSelected,
   isSystemWorkflow,
-  isCloudStateVisible,
   overflowActions,
   onToggleSelected,
   onToggleSchedule,
 }: WorkflowLibraryItemProps) {
-  const translate = useTranslations('common.automation.workflows.library');
+  const translate = useTranslations('pages.automation.workflows.library');
 
   return (
     <article
@@ -64,7 +63,6 @@ export default function WorkflowLibraryRow({
         ) : null}
       </div>
       <WorkflowStatusBadges
-        isCloudStateVisible={isCloudStateVisible}
         isSystemWorkflow={isSystemWorkflow}
         workflow={workflow}
       />

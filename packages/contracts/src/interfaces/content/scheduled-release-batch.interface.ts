@@ -7,15 +7,12 @@ import type { BrandPolicyRule } from '../organization/brand-publish-policy.inter
  * the server schedule the releases itself.
  */
 
-/** Most releases one `create_scheduled_release` batch may carry. */
-export const SCHEDULED_RELEASE_BATCH_MAX = 50;
-
 /**
- * Most posts an MCP client card shows in full, so the person can read every
- * post and approve the whole batch with one tap in the chat. It equals the
- * batch limit: a batch is never too large to read before it is approved.
+ * Most releases one `create_scheduled_release` batch may carry. An MCP client
+ * card shows that many posts in full, so the person can read every post and
+ * approve the whole batch with one tap in the chat.
  */
-export const SCHEDULED_RELEASE_BATCH_PREVIEW_MAX = SCHEDULED_RELEASE_BATCH_MAX;
+export const SCHEDULED_RELEASE_BATCH_MAX = 50;
 
 /**
  * Argument of a batch approval holding the posts the requester left out on
@@ -131,13 +128,29 @@ export function readScheduledReleaseBatch(
   return Array.isArray(releases) ? releases : null;
 }
 
+/**
+ * Every release a scheduling call carries: its batch, or its one `release`.
+ * Empty when the call schedules nothing.
+ */
+export function readScheduledReleases(
+  toolName: string,
+  args: unknown,
+): unknown[] {
+  const batch = readScheduledReleaseBatch(toolName, args);
+  if (batch) return batch;
+  if (toolName !== SCHEDULED_RELEASE_TOOL_NAME) return [];
+  if (typeof args !== 'object' || args === null) return [];
+  const { release } = args as { release?: unknown };
+  return release === undefined || release === null ? [] : [release];
+}
+
 /** What an MCP client is told about a batch waiting for approval. */
 export interface IScheduledReleaseBatchPending {
   /** Releases left out because they were invalid, by position in the request. */
   invalid: IScheduledReleaseBatchItemError[];
   /** True when the batch fits the preview, so it can be approved in the chat. */
   isApprovableHere: boolean;
-  /** At most {@link SCHEDULED_RELEASE_BATCH_PREVIEW_MAX} posts, each in full. */
+  /** At most {@link SCHEDULED_RELEASE_BATCH_MAX} posts, each in full. */
   posts: IScheduledReleaseBatchPost[];
   /** Releases queued for approval. */
   total: number;

@@ -1,12 +1,22 @@
 import { outlierBlockKey } from '@api/collections/outlier-library/outlier-creator-block.util';
+import { readOutlierFormats } from '@api/collections/outlier-library/services/outlier-formats-read';
+import {
+  listedWhere,
+  oldestAllowedRead,
+  oldestListedPublish,
+  outlierListLimit,
+  readRankedOutliers,
+} from '@api/collections/outlier-library/services/outlier-ranked-read';
+import { equalsIgnoringCase } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform } from '@genfeedai/contracts';
 import {
-  OUTLIER_ACCOUNT_SIZE_RANGES,
+  type NicheCaptionOpenings,
   OUTLIER_BASELINE_LOOKUP_MAX_HANDLES,
   OUTLIER_LIBRARY_LISTED_PLATFORMS,
   OUTLIER_LIBRARY_PLATFORMS,
   type OutlierCreatorBaseline,
+  type OutlierFormats,
   type OutlierLibraryCreatorInput,
   type OutlierLibraryListedPlatform,
   type OutlierLibraryListQuery,
@@ -17,6 +27,8 @@ import {
   type OutlierLibraryTier,
 } from '@genfeedai/contracts/interfaces';
 import { computeOutlierBaseline } from '@genfeedai/helpers';
+import { Prisma } from '@genfeedai/prisma';
+import { extractHashtags } from '@genfeedai/utils/data/extract.util';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -26,16 +38,12 @@ const CONTENT_TYPE = 'video';
 
 const MAX_CAPTION_EXCERPT = 140;
 const MAX_HASHTAGS = 30;
-const DEFAULT_LIST_LIMIT = 50;
 const LEADING_AT = /^@/;
+/** The last word of an excerpt that was cut, with its ellipsis. */
+const CUT_WORD = /\S*…$/;
+const NICHE_POSTS_PER_CREATOR = 20;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/**
- * Counts of a creator who has not authorized Genfeed are refreshed or deleted
- * within 30 days (YouTube Developer Policies III.E.4); the weekly read
- * refreshes them, and this is the longest a count outlives its read.
- */
-const OUTLIER_COUNTS_MAX_AGE_DAYS = 30;
 /** A listed post that two reads in a row no longer return is gone. */
 const OUTLIER_POST_MISSED_READS_LIMIT = 2;
 /** Weekly reads in a row that returned nothing before a creator is hidden. */
@@ -43,94 +51,17 @@ const OUTLIER_CREATOR_MISSED_READS_LIMIT = 2;
 /** A post dropped from the list is deleted for good after this long. */
 const OUTLIER_DROPPED_POST_PURGE_DAYS = 7;
 const DROP_BATCH = 1_000;
-const MAX_LIST_LIMIT = 100;
 /** `followersCount` is a 32 bit integer. */
 const MAX_FOLLOWERS = 2_147_483_647;
 /** Fewest matured posts a creator's typical post is trusted from. */
 const OUTLIER_BASELINE_MIN_SAMPLE = 5;
 
 /**
- * The list answers "what is working now" (#12355): only posts published within
- * this many days are listed. Older posts still count toward the creator's
- * typical post, and drop out of the list on their own as they age.
- */
-const OUTLIER_LISTED_MAX_AGE_DAYS = 45;
-/**
- * A creator whose typical post is under this many views is not listed: on such
- * an account one lucky post reads as thousands of times typical. Matches the
- * floor `isBoughtReach` already uses for a post's own reach.
- */
-const OUTLIER_LISTED_MIN_MEDIAN_VIEWS = 1_000;
-/**
  * The default order ranks by the multiple only up to this cap, then by views,
  * so a post on a very small account never leads by its multiple alone. The
  * stored multiple, and the Multiple column, stay the real number.
  */
 const OUTLIER_RANK_RATIO_CAP = 100;
-
-function listedWhere(query: OutlierLibraryListQuery, now: Date) {
-  const search = query.search?.trim();
-  return {
-    isDeleted: false,
-    publishedAt: {
-      gte: new Date(now.getTime() - OUTLIER_LISTED_MAX_AGE_DAYS * DAY_MS),
-    },
-    ...(search
-      ? {
-          OR: [
-            {
-              captionExcerpt: {
-                contains: search,
-                mode: 'insensitive' as const,
-              },
-            },
-            {
-              creator: {
-                handle: { contains: search, mode: 'insensitive' as const },
-              },
-            },
-          ],
-        }
-      : {}),
-    platform: {
-      in: OUTLIER_LIBRARY_LISTED_PLATFORMS.filter(
-        (platform) => !query.platform || platform === query.platform,
-      ),
-    },
-    ...(query.tier ? { outlierTier: query.tier } : {}),
-    ...(query.type?.length ? { format: { in: [...query.type] } } : {}),
-    ...creatorWhere(query),
-  };
-}
-
-/**
- * What the listed creator must be: one with a real audience, judged by the
- * creator's current typical post, not the one stored on a post (a post kept
- * for one missed read still carries the median it was listed under), then the
- * niche and account size a person asked for.
- */
-function creatorWhere(query: OutlierLibraryListQuery) {
-  const niches = query.niche?.length ? [...query.niche] : null;
-  const sizes = query.accountSize?.length
-    ? query.accountSize.map((size) => OUTLIER_ACCOUNT_SIZE_RANGES[size])
-    : null;
-  return {
-    creator: {
-      medianViews: { gte: OUTLIER_LISTED_MIN_MEDIAN_VIEWS },
-      ...(niches ? { nicheTags: { hasSome: niches } } : {}),
-      ...(sizes
-        ? {
-            OR: sizes.map(({ max, min }) => ({
-              followersCount: {
-                gte: min,
-                ...(max === null ? {} : { lt: max }),
-              },
-            })),
-          }
-        : {}),
-    },
-  };
-}
 
 /**
  * Likes under this share of views, from 1,000 views, look like bought reach. X
@@ -160,7 +91,11 @@ function isBoughtReach(
 }
 
 function toExcerpt(caption: string | null | undefined): string | null {
-  const text = caption?.replace(/\s+/g, ' ').trim();
+  // Keep the first line boundary for caption classification on future reads.
+  const text = caption
+    ?.trim()
+    .replace(/[^\S\r\n]+/g, ' ')
+    .replace(/[\r\n]+/g, '\n');
   if (!text) {
     return null;
   }
@@ -234,6 +169,7 @@ export class OutlierLibraryService {
           nicheSource: nicheTags.length > 0 ? 'seed' : null,
           nicheTags,
           platform: input.platform,
+          postedBy: input.postedBy ?? null,
         },
       ],
       skipDuplicates: true,
@@ -254,6 +190,7 @@ export class OutlierLibraryService {
         displayName: input.displayName ?? undefined,
         followersCount: input.followersCount ?? undefined,
         handle,
+        postedBy: input.postedBy,
         ...(missingTags.length > 0
           ? {
               // A hand-listed niche is the first word and is kept over any
@@ -300,7 +237,7 @@ export class OutlierLibraryService {
         where: {
           OR: [
             { externalId: handle.toLowerCase() },
-            { handle: { equals: handle, mode: 'insensitive' } },
+            { handle: equalsIgnoringCase(handle) },
           ],
           platform: input.platform,
         },
@@ -323,6 +260,7 @@ export class OutlierLibraryService {
       nicheCheckedAt: null,
       nicheSource: null,
       nicheTags: [],
+      postedBy: null,
       readClaimId: null,
       readClaimedUntil: null,
       sampleSize: 0,
@@ -346,6 +284,10 @@ export class OutlierLibraryService {
       this.prisma.outlierPost.deleteMany({
         where: { creatorId: { in: everyId } },
       }),
+      // sql-risk-audit: ignore bulk-write-tenant-review -- outlier_video_analyses is a platform table with no tenant column; the where names the creator being removed.
+      this.prisma.outlierVideoAnalysis.deleteMany({
+        where: { creatorId: { in: everyId } },
+      }),
       // // sql-risk-audit: ignore bulk-write-tenant-review -- outlier_creators and outlier_posts are platform tables with no tenant column; the where names the creator being removed or hidden.
       this.prisma.outlierCreator.deleteMany({ where: { id: { in: drop } } }),
     ]);
@@ -356,16 +298,16 @@ export class OutlierLibraryService {
    * - a count not refreshed within 30 days is dropped from the list;
    * - a creator whose last weekly reads in a row returned nothing is hidden;
    * - a post dropped from the list is deleted for good once its counts are a
-   *   week old.
+   *   week old;
+   * - what was seen in a video is erased once its post is too old to be listed.
+   *   The bare row stays, so the video is never analysed again.
    */
   async enforceRetention(now: Date = new Date()): Promise<{
     deletedPosts: number;
     hiddenCreators: number;
     staleCounts: number;
   }> {
-    const staleCutoff = new Date(
-      now.getTime() - OUTLIER_COUNTS_MAX_AGE_DAYS * DAY_MS,
-    );
+    const staleCutoff = oldestAllowedRead(now);
     const purgeCutoff = new Date(
       now.getTime() - OUTLIER_DROPPED_POST_PURGE_DAYS * DAY_MS,
     );
@@ -401,6 +343,15 @@ export class OutlierLibraryService {
 
     const purged = await this.prisma.outlierPost.deleteMany({
       where: { countsReadAt: { lt: purgeCutoff }, isDeleted: true },
+    });
+
+    // sql-risk-audit: ignore bulk-write-tenant-review -- outlier_video_analyses is a platform table with no tenant column; every expired text is erased.
+    await this.prisma.outlierVideoAnalysis.updateMany({
+      data: { guess: null, seen: Prisma.DbNull },
+      where: {
+        analysedAt: { lt: oldestListedPublish(now) },
+        guess: { not: null },
+      },
     });
 
     return {
@@ -675,60 +626,11 @@ export class OutlierLibraryService {
     });
   }
 
-  /**
-   * Recent listed posts of creators with a real audience, biggest multiple
-   * first (the multiple counts up to a cap, then views decide).
-   */
   async listOutliers(
     query: OutlierLibraryListQuery = {},
     now: Date = new Date(),
   ): Promise<OutlierLibraryPostRecord[]> {
-    const limit = Math.min(
-      MAX_LIST_LIMIT,
-      Math.max(1, query.limit ?? DEFAULT_LIST_LIMIT),
-    );
-    const rows = await this.prisma.outlierPost.findMany({
-      include: {
-        creator: {
-          select: {
-            avatarUrl: true,
-            displayName: true,
-            followersCount: true,
-            handle: true,
-            id: true,
-            nicheTags: true,
-          },
-        },
-      },
-      orderBy: [{ rankRatio: 'desc' }, { views: 'desc' }, { id: 'asc' }],
-      skip: Math.max(0, query.offset ?? 0),
-      take: limit,
-      where: listedWhere(query, now),
-    });
-
-    return rows.map((row) => ({
-      captionExcerpt: row.captionExcerpt,
-      comments: row.comments,
-      countsReadAt: row.countsReadAt,
-      coverUrl: row.coverUrl,
-      creator: row.creator,
-      externalId: row.externalId,
-      format: row.format,
-      hashtags: row.hashtags,
-      id: row.id,
-      likes: row.likes,
-      medianViews: row.medianViews,
-      outlierRatio: row.outlierRatio,
-      outlierTier: row.outlierTier as OutlierLibraryTier,
-      platform: row.platform as OutlierLibraryPlatform,
-      publishedAt: row.publishedAt,
-      sampleSize: row.sampleSize,
-      saves: row.saves,
-      shares: row.shares,
-      soundId: row.soundId,
-      url: row.url,
-      views: row.views,
-    }));
+    return (await readRankedOutliers(this.prisma, query, now)).docs;
   }
 
   /**
@@ -753,26 +655,83 @@ export class OutlierLibraryService {
     return { withNiche, withoutNiche: total - withNiche };
   }
 
+  /**
+   * Listed creators nobody has given a niche or asked the model about, with
+   * their listed posts, best post first. One whose last call failed comes
+   * after the ones never tried.
+   */
+  async listCreatorsToNiche(
+    limit: number,
+    now: Date = new Date(),
+  ): Promise<{ id: string; posts: OutlierLibraryPostInput[] }[]> {
+    const { creator, ...listedPost } = listedWhere({}, now);
+    const rows = await this.prisma.outlierCreator.findMany({
+      orderBy: [
+        { nicheCheckedAt: { nulls: 'first', sort: 'asc' } },
+        { id: 'asc' },
+      ],
+      select: {
+        id: true,
+        posts: {
+          orderBy: { rankRatio: 'desc' },
+          select: {
+            captionExcerpt: true,
+            externalId: true,
+            hashtags: true,
+            publishedAt: true,
+            url: true,
+            views: true,
+          },
+          take: NICHE_POSTS_PER_CREATOR,
+          where: listedPost,
+        },
+      },
+      take: limit,
+      where: {
+        ...creator,
+        isDeleted: false,
+        nicheSource: null,
+        nicheTags: { isEmpty: true },
+        posts: { some: listedPost },
+        status: 'active',
+      },
+    });
+    return rows.map(({ id, posts }) => ({
+      id,
+      posts: posts.map(({ captionExcerpt, hashtags, ...post }) => ({
+        ...post,
+        caption: captionExcerpt,
+        hashtags: hashtags.length
+          ? hashtags
+          : // The excerpt may end in the middle of a tag.
+            extractHashtags((captionExcerpt ?? '').replace(CUT_WORD, '')),
+      })),
+    }));
+  }
+
   /** One page of the list with the total behind it, for a screen or a tool. */
   async listOutlierPage(
     query: OutlierLibraryListQuery & { page?: number },
     now: Date = new Date(),
   ): Promise<{
+    captionOpenings: NicheCaptionOpenings | null;
     docs: OutlierLibraryPostRecord[];
+    formats: OutlierFormats;
     limit: number;
     page: number;
     totalDocs: number;
   }> {
-    const limit = Math.min(
-      MAX_LIST_LIMIT,
-      Math.max(1, query.limit ?? DEFAULT_LIST_LIMIT),
-    );
+    const limit = outlierListLimit(query.limit);
     const page = Math.max(1, query.page ?? 1);
-    const [docs, totalDocs] = await Promise.all([
-      this.listOutliers({ ...query, limit, offset: (page - 1) * limit }, now),
-      this.prisma.outlierPost.count({ where: listedWhere(query, now) }),
+    const [result, formats] = await Promise.all([
+      readRankedOutliers(
+        this.prisma,
+        { ...query, limit, offset: (page - 1) * limit },
+        now,
+      ),
+      readOutlierFormats(this.prisma, query, now),
     ]);
-    return { docs, limit, page, totalDocs };
+    return { ...result, formats, limit, page };
   }
 
   /**
@@ -811,7 +770,7 @@ export class OutlierLibraryService {
         lastReadAt: { not: null },
         medianViews: { not: null },
         OR: wanted.map((handle) => ({
-          handle: { equals: handle, mode: 'insensitive' as const },
+          handle: equalsIgnoringCase(handle),
         })),
         platform,
         sampleSize: { gte: OUTLIER_BASELINE_MIN_SAMPLE },

@@ -4,6 +4,7 @@ import { clearSignedOutMessage } from '@genfeedai/agent/stores/signed-out-messag
 import { signOut } from '@genfeedai/auth-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { resetAnalytics } from '@/lib/analytics';
+import { getDesktopBridge } from '@/lib/desktop/runtime';
 import { wipeDeviceStores } from '@/lib/device-stores/device-stores';
 
 export type SignOutPhase = 'running' | 'done' | 'failed';
@@ -13,6 +14,12 @@ const SIGN_OUT_ATTEMPTS = 2;
 
 async function requestSignOut(): Promise<boolean> {
   try {
+    const bridge = getDesktopBridge();
+    if (bridge) {
+      // Main owns the key and shell cookie, including when the API is offline.
+      await bridge.auth.logout();
+      return true;
+    }
     const result = await signOut();
     return !result?.error;
   } catch {

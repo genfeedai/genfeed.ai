@@ -120,6 +120,14 @@ def main() -> None:
             "use `bun` / `bunx` instead (bun-not-npm rule)."
         )
 
+    # Without local dependencies bunx can silently fetch a different package.
+    if re.search(
+        COMMAND_POSITION + r"bunx\s+(?:--bun\s+)?biome(?=$|[\s;&|)])",
+        sanitized,
+        re.MULTILINE,
+    ):
+        block("Use `bun run biome` with the same arguments to run the pinned Biome.")
+
     # 3. Vercel deploys require an existing project link.
     if re.search(COMMAND_POSITION + r"(?:bunx\s+)?vercel\b", sanitized):
         if not os.path.isfile(os.path.join(project_dir, ".vercel", "project.json")):

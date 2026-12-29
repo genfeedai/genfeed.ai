@@ -5,6 +5,7 @@ import {
   generationQuoteGroupMetadataSchema,
   generationQuoteGroupReceiptSchema,
 } from '@api/helpers/utils/credits/generation-quote-group.schema';
+import { reportedUnits } from '@api/helpers/utils/credits/replicate-usage.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CreditReservationStatus,
@@ -38,7 +39,11 @@ export async function persistQuoteGroupDisposition(
       async (tx) => {
         const candidate = await tx.ingredient.findFirst({
           where: { id: ingredientId, organizationId, isDeleted: false },
-          select: { generationBilling: true, status: true },
+          select: {
+            generationBilling: true,
+            status: true,
+            metadata: { select: { externalId: true, externalProvider: true } },
+          },
         });
         const receipt = generationQuoteGroupReceiptSchema.safeParse(
           candidate?.generationBilling,
@@ -90,6 +95,12 @@ export async function persistQuoteGroupDisposition(
           data,
         });
         if (completed.count !== 1) return completed;
+        const units =
+          isCompletion &&
+          candidate.metadata?.externalProvider === 'replicate' &&
+          metadata.boundOutputIds[receipt.data.outputIndex] === ingredientId
+            ? reportedUnits(metadata.modelQuote, candidate.metadata.externalId)
+            : undefined;
         const persisted = await tx.creditReservation.updateMany({
           where: {
             id: hold.id,
@@ -110,6 +121,9 @@ export async function persistQuoteGroupDisposition(
                       ...metadata.completedArtifacts,
                       {
                         ingredientId,
+                        ...(units !== undefined
+                          ? { reportedUnits: units }
+                          : {}),
                         s3Key: data.s3Key,
                         completedAt: new Date().toISOString(),
                       },

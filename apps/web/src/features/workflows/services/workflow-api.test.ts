@@ -492,7 +492,7 @@ describe('WorkflowApiService', () => {
       1,
       'https://api.test/v1/workflow-executions',
       {
-        params: { workflowId: 'workflow-1' },
+        params: { view: 'list', workflowId: 'workflow-1' },
       },
     );
     expect(mocks.get).toHaveBeenNthCalledWith(
@@ -685,7 +685,7 @@ describe('WorkflowApiService', () => {
             version: 1,
           },
           {
-            canonicalId: 'ad-optimization',
+            canonicalId: 'ad-sync-meta',
             category: 'ads',
             changeSummary: 'Ads',
             description: 'Ad optimizer',
@@ -722,7 +722,7 @@ describe('WorkflowApiService', () => {
         version: 1,
       },
       {
-        canonicalId: 'ad-optimization',
+        canonicalId: 'ad-sync-meta',
         category: 'ads',
         changeSummary: 'Ads',
         description: 'Ad optimizer',
@@ -778,7 +778,7 @@ describe('WorkflowApiService', () => {
         data: [
           { canonicalId: 'daily-digest', exampleOutput },
           {
-            canonicalId: 'ad-optimization',
+            canonicalId: 'ad-sync-meta',
             exampleOutput: { mediaType: 'video', url: 'javascript:alert(1)' },
           },
         ],
@@ -1091,5 +1091,25 @@ describe('WorkflowApiService', () => {
         nodeIds: ['image'],
       }),
     ).resolves.toMatchObject({ availableCredits: 100, totalCredits: 24 });
+  });
+
+  it('asks for the price of one step, not the whole workflow', async () => {
+    mocks.get.mockResolvedValueOnce({
+      data: { data: { availableCredits: 100, totalCredits: 48 } },
+    });
+    mocks.post.mockImplementationOnce(
+      async (_url: string, body: { selectedNodeIds?: string[] }) => ({
+        data: {
+          data: {
+            availableCredits: 100,
+            totalCredits: body.selectedNodeIds?.join() === 'motion' ? 12 : 48,
+          },
+        },
+      }),
+    );
+
+    await expect(
+      service().getCreditsEstimate('workflow-1', { nodeIds: ['motion'] }),
+    ).resolves.toMatchObject({ totalCredits: 12 });
   });
 });

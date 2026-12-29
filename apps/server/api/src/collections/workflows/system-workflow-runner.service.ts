@@ -3,8 +3,9 @@ import {
   isPlatformOriginatedSource,
   requiredString,
   resolveDefinition,
+  resolveInheritedActingForOwner,
   resolveInheritedDispatch,
-  resolveInheritedRetentionMetadata,
+  resolveInheritedRunMetadata,
   type SystemWorkflowActionExecutor,
   type SystemWorkflowActionRequest,
   type SystemWorkflowProvenance,
@@ -52,9 +53,14 @@ import {
   parseForEachOptions,
   scheduleForEach,
   WORKFLOW_FOR_EACH_ACTION_ID,
+  WORKFLOW_RUN_CHILD_ACTION_ID,
 } from '@api/collections/workflows/system-workflow-for-each.util';
 import { ensureHiddenSystemWorkflowMirror } from '@api/collections/workflows/system-workflow-mirror.util';
-import { assertReservedSystemActionAdmission } from '@api/collections/workflows/utils/reserved-system-action-admission.util';
+import { createSystemActionAdmission } from '@api/collections/workflows/utils/reserved-system-action-admission.util';
+import {
+  findOrganizationOwner,
+  resolveRunActor,
+} from '@api/collections/workflows/utils/scheduled-run-actor.util';
 import {
   WORKFLOW_ENGINE_ADAPTER,
   WORKFLOW_EXECUTOR,
@@ -82,9 +88,7 @@ import {
 } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 
-export { WORKFLOW_FOR_EACH_ACTION_ID };
-export const WORKFLOW_FOR_EACH_TENANT_ACTION_ID = 'workflow.for-each-tenant';
-export const WORKFLOW_RUN_CHILD_ACTION_ID = 'workflow.run-child';
+const WORKFLOW_FOR_EACH_TENANT_ACTION_ID = 'workflow.for-each-tenant';
 const MAX_NESTED_WORKFLOW_DEPTH = 8;
 
 export type {
@@ -118,6 +122,11 @@ export class SystemWorkflowRunnerService
   ) {}
 
   onModuleInit(): void {
+    // Installed first, so no executor is ever reachable without it.
+    const { prisma, moduleRef } = this;
+    this.getEngineAdapter().useActionAdmission(
+      createSystemActionAdmission(prisma, this.workflowDefinitions, moduleRef),
+    );
     this.registerAction(WORKFLOW_FOR_EACH_ACTION_ID, (request) =>
       this.executeForEach(request),
     );
@@ -204,11 +213,6 @@ export class SystemWorkflowRunnerService
       this.getEngineAdapter().registerExecutor(
         actionId,
         async (node, inputs, context) => {
-          await assertReservedSystemActionAdmission(
-            this.prisma,
-            this.workflowDefinitions,
-            { actionId, nodeId: node.id, context },
-          );
           const moduleContext = getOrganizationModuleExecutionContext();
           if (moduleContext) {
             if (moduleContext.organizationId !== context.organizationId) {
@@ -469,7 +473,7 @@ export class SystemWorkflowRunnerService
     options: EnqueueSystemWorkflowOptions,
   ): Promise<{ executionId: string; status: WorkflowExecutionStatus }> {
     const failureWorkflow = this.getRegisteredFailureWorkflow(input);
-    const userId = await this.resolveUserId(input.organizationId, input.userId);
+    const { metadata, userId } = await this.resolveActor(input);
     const workflow = await this.ensureHiddenSystemWorkflowMirror(definition);
     if (!workflow.currentVersion) {
       throw new Error(
@@ -498,13 +502,13 @@ export class SystemWorkflowRunnerService
           : {}),
         idempotencyKey: input.idempotencyKey,
         inputValues: input.inputValues ?? {},
+        isEnqueueing: true,
         metadata: {
-          ...(input.metadata ?? {}),
+          ...metadata,
           actionType: input.actionType,
           canonicalId: input.canonicalId,
-          // Persisted so `executeForEach` routes a `scheduled`-mode child by the
-          // class of the parent that dispatched this run, not by the workflow's
-          // canonical id (#5271) — see `resolveInheritedDispatch`.
+          // Persisted so `executeForEach` routes a `scheduled`-mode child by its
+          // parent's dispatch class (#5271): see `resolveInheritedDispatch`.
           dispatchClass: options.dispatchClass,
           ...systemRunMetadata(definition.retention, options.dispatchClass),
           source: input.source,
@@ -542,7 +546,7 @@ export class SystemWorkflowRunnerService
         },
       );
     } catch (error: unknown) {
-      await this.getWorkflowExecutions().completeExecution(
+      await this.getWorkflowExecutions().failUnqueuedExecution(
         execution.id,
         input.organizationId,
         error instanceof Error ? error.message : String(error),
@@ -611,7 +615,7 @@ export class SystemWorkflowRunnerService
     provenance: SystemWorkflowProvenance;
     userId: string;
   }> {
-    const userId = await this.resolveUserId(input.organizationId, input.userId);
+    const { metadata, userId } = await this.resolveActor(input);
     const workflowMirror =
       await this.ensureHiddenSystemWorkflowMirror(definition);
     const workflow = {
@@ -633,13 +637,14 @@ export class SystemWorkflowRunnerService
           input.organizationId,
           input.inputValues ?? {},
           {
-            ...(input.metadata ?? {}),
+            ...metadata,
             actionType: input.actionType,
             canonicalId: input.canonicalId,
             ...systemRunMetadata(definition.retention),
             source: input.source,
           },
           input.trigger ?? WorkflowExecutionTrigger.API,
+          input.idempotencyKey,
         ),
       ),
     );
@@ -692,10 +697,9 @@ export class SystemWorkflowRunnerService
       request,
       projectTenantContext,
     );
-    const inheritedMetadata = await resolveInheritedRetentionMetadata(
+    const inheritedMetadata = await resolveInheritedRunMetadata(
       this.prisma,
-      request.provenance.executionId,
-      request.context.organizationId,
+      request,
     );
 
     if (options.mode === 'scheduled') {
@@ -806,6 +810,15 @@ export class SystemWorkflowRunnerService
         input.metadata,
         input.idempotencyKey,
       );
+    const provenance: SystemWorkflowProvenance = {
+      executionId: execution.executionId,
+      workflowId: input.childWorkflowId,
+      workflowLabel,
+    };
+    // Waits for its provider or a reviewer; the batch results read its own run.
+    if (execution.status === WorkflowExecutionStatus.RUNNING) {
+      return { provenance, result: { status: 'running' } };
+    }
     if (execution.status !== WorkflowExecutionStatus.COMPLETED) {
       const error = new Error(
         execution.error ??
@@ -814,25 +827,16 @@ export class SystemWorkflowRunnerService
       Object.assign(error, { workflowExecutionId: execution.executionId });
       throw error;
     }
-    return {
-      provenance: {
-        executionId: execution.executionId,
-        workflowId: input.childWorkflowId,
-        workflowLabel,
-      },
-      result: this.resolvePinnedChildResult(execution),
-    };
+    return { provenance, result: this.resolvePinnedChildResult(execution) };
   }
 
   private resolvePinnedChildResult(
     execution: WorkflowExecutionResult,
   ): unknown {
-    for (const nodeResult of [...execution.nodeResults].reverse()) {
-      if (nodeResult.output !== undefined) {
-        return nodeResult.output;
-      }
-    }
-    return {};
+    const last = [...execution.nodeResults]
+      .reverse()
+      .find((nodeResult) => nodeResult.output !== undefined);
+    return last ? last.output : {};
   }
 
   private async executeChild(
@@ -851,6 +855,7 @@ export class SystemWorkflowRunnerService
       canonicalId: childWorkflowId,
       inputValues,
       metadata: {
+        ...(await resolveInheritedActingForOwner(this.prisma, request)),
         parentExecutionId: request.provenance.executionId,
         parentNodeId,
         parentWorkflowId: request.provenance.workflowId,
@@ -979,20 +984,16 @@ export class SystemWorkflowRunnerService
     return this.moduleRef.get(WorkflowExecutionsService, { strict: false });
   }
 
+  /** Who a run is recorded and runs as, and its metadata with that. */
+  private async resolveActor(input: Omit<RunSystemWorkflowInput, 'source'>) {
+    const owner = await this.resolveUserId(input.organizationId, input.userId);
+    return resolveRunActor(this.prisma, input, owner);
+  }
+
   private async resolveUserId(
     organizationId: string,
     userId?: string,
   ): Promise<string> {
-    if (userId) return userId;
-    const organization = await this.prisma.organization.findUnique({
-      select: { userId: true },
-      where: { id: organizationId },
-    });
-    if (!organization?.userId) {
-      throw new Error(
-        `Cannot resolve workflow owner for organization ${organizationId}`,
-      );
-    }
-    return organization.userId;
+    return userId || findOrganizationOwner(this.prisma, organizationId);
   }
 }

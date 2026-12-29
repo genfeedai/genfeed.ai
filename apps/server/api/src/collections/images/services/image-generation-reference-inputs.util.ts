@@ -1,20 +1,15 @@
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
 import { resolveBrandDefaultReferences } from '@api/collections/brands/utils/brand-default-references.util';
-import type { BrandGenerationReference } from '@api/collections/brands/utils/brand-kit-generation-references.util';
 import type { CreateImageDto } from '@api/collections/images/dto/create-image.dto';
+import type { ImageReferenceInputs } from '@api/collections/images/services/image-generation.types';
 import type { ImageGenerationAdmissionService } from '@api/collections/images/services/image-generation-admission.service';
-import { isFlux3ImageModel } from '@genfeedai/contracts/constants';
+import {
+  bindKleinGrants,
+  KleinPictureError,
+} from '@api/helpers/utils/credits/klein-reference.util';
+import { isFlux3ImageModel, MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { GenerationHarnessReceipt } from '@genfeedai/contracts/interfaces';
 import { traced } from '@libs/tracing/traced';
-
-export interface ImageReferenceInputs {
-  /** Brand references added because the caller attached none, with roles. */
-  brandReferences?: readonly BrandGenerationReference[];
-  generationHarness: GenerationHarnessReceipt;
-  /** The caller's references, then any brand defaults. */
-  referenceIds: string[];
-  referenceImageUrls: string[];
-}
 
 /**
  * The reference images a request dispatches with. A request that attached
@@ -66,11 +61,27 @@ export const resolveImageReferenceInputs = traced(
             params.brandId,
             referenceIds,
           )
-        : await params.admissionService.resolveReferenceImageUrls(
-            organizationId,
-            referenceIds,
-            params.grantedAvatarOwners,
-          ));
+        : params.model ===
+            MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B
+          ? // The general resolver omits missing records. A priced reference must
+            // keep its position or fail before a cheaper request can be admitted.
+            await Promise.all(
+              referenceIds.map(async (id, index) => {
+                const [url] =
+                  await params.admissionService.resolveReferenceImageUrls(
+                    organizationId,
+                    [id],
+                    params.grantedAvatarOwners,
+                  );
+                if (!url) throw new KleinPictureError(index + 1);
+                return url;
+              }),
+            )
+          : await params.admissionService.resolveReferenceImageUrls(
+              organizationId,
+              referenceIds,
+              params.grantedAvatarOwners,
+            ));
 
     const isRecorded =
       attachedAssetIds.length > 0 || defaults?.skippedReason !== undefined;
@@ -89,6 +100,18 @@ export const resolveImageReferenceInputs = traced(
             },
           }
         : generationHarness,
+      ...(params.model ===
+        MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B &&
+      params.grantedAvatarOwners.size
+        ? {
+            kleinGrants: bindKleinGrants(
+              params.brandId,
+              referenceIds,
+              referenceImageUrls,
+              params.grantedAvatarOwners,
+            ),
+          }
+        : {}),
       referenceIds,
       referenceImageUrls,
     };

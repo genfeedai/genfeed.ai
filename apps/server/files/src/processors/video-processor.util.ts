@@ -1,3 +1,4 @@
+import type { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import type { FFmpegProgress } from '@files/shared/interfaces/ffmpeg.interfaces';
 import type {
   JobProgress,
@@ -51,6 +52,29 @@ export function isYoutubeUrl(value: string | undefined): value is string {
   } catch {
     return false;
   }
+}
+
+/**
+ * Drops what a finished render no longer needs. A caller that reads the stored
+ * copy by key gets nothing local; any other gets the output, which stays on
+ * disk until the API has uploaded it.
+ */
+export async function releaseRenderFiles(
+  ffmpeg: Pick<FFmpegService, 'cleanupTempFiles' | 'removeTempDir'>,
+  render: {
+    ingredientId: string;
+    inputs: string[];
+    isPersistedOutputOnly?: boolean;
+    name: string;
+    outputPath: string;
+  },
+): Promise<{ outputPath?: string }> {
+  if (render.isPersistedOutputOnly) {
+    await ffmpeg.removeTempDir(render.name, render.ingredientId);
+    return {};
+  }
+  await ffmpeg.cleanupTempFiles(...render.inputs);
+  return { outputPath: render.outputPath };
 }
 
 export function isFinalAttempt(

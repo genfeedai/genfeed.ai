@@ -68,3 +68,19 @@ export const AUTOMATION_ACTION_IDS = [
   'trends.notifications.read-videos',
   'trends.notifications.render',
 ] as const;
+
+/**
+ * Automation operations that only read from providers or write inside the
+ * workspace. Every other one counts as posting or sending when scheduled.
+ */
+export const INWARD_AUTOMATION_ACTION_IDS: ReadonlySet<string> = new Set<
+  (typeof AUTOMATION_ACTION_IDS)[number]
+>([
+  'livestream.restream.finalize',
+  'livestream.restream.load-bot',
+  'livestream.restream.sync-chat',
+  'paid-creative.research.discover-advertisers',
+  'paid-creative.research.finalize',
+  'paid-creative.research.ingest-advertiser',
+  'paid-creative.research.prepare',
+]);

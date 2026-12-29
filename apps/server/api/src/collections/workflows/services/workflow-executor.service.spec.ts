@@ -1,13 +1,15 @@
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { WorkflowEngineConverterService } from '@api/collections/workflows/services/workflow-engine-converter.service';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
-import { WorkflowNodeGraphRuntimeService } from '@api/collections/workflows/services/workflow-node-graph-runtime.service';
 import { WorkflowRunControlService } from '@api/collections/workflows/services/workflow-run-control.service';
+import { WorkflowFundingAdmissionClosedException } from '@api/exceptions/business-logic.exception';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import {
   WorkflowExecutionStatus,
   WorkflowExecutionTrigger,
   WorkflowStatus,
 } from '@genfeedai/contracts';
+import { WORKFLOW_EXECUTION_QUEUE } from '@genfeedai/contracts/queue';
 import {
   createExecutableActionNode,
   type ExecutableNode,
@@ -86,7 +88,10 @@ describe('WorkflowExecutorService', () => {
       findFirst: vi.fn(),
       updateMany: vi.fn(),
     },
-    workflowExecution: { count: vi.fn(), updateMany: vi.fn() },
+    workflowExecution: {
+      count: vi.fn(),
+      updateMany: vi.fn(),
+    },
   };
   const logger = {
     debug: vi.fn(),
@@ -107,6 +112,7 @@ describe('WorkflowExecutorService', () => {
     findOne: vi.fn(),
     findOneSelect: delegateFindOneSelect(),
     getRuntimeState: vi.fn(),
+    reopenStrategyRun: vi.fn(),
     setCreditsUsed: vi.fn(),
     setFailedNodeId: vi.fn(),
     startExecution: vi.fn(),
@@ -114,11 +120,17 @@ describe('WorkflowExecutorService', () => {
     updateExecutionProgress: vi.fn(),
     updateNodeResult: vi.fn(),
   };
+  const queueService = {
+    queueDelayedResume: vi.fn(),
+  };
   const websocketService = {
     emit: vi.fn(),
     publishBackgroundTaskUpdate: vi.fn(),
     publishWorkflowStatus: vi.fn(),
   };
+
+  // An owner reaches every brand, so no brand limit stops these runs.
+  const ownerMember = { brands: [], id: 'member-1', role: { key: 'owner' } };
 
   let service: WorkflowExecutorService;
 
@@ -128,7 +140,7 @@ describe('WorkflowExecutorService', () => {
       async (work: (tx: typeof prisma) => Promise<unknown>) => work(prisma),
     );
     prisma.workflowExecution.count.mockResolvedValue(0);
-    prisma.member.findFirst.mockResolvedValue({ id: 'member-1' });
+    prisma.member.findFirst.mockResolvedValue(ownerMember);
     prisma.workflowNodeClaim.createMany.mockResolvedValue({ count: 1 });
     prisma.workflowNodeClaim.findFirst.mockResolvedValue(null);
     prisma.workflowNodeClaim.updateMany.mockResolvedValue({ count: 1 });
@@ -138,8 +150,36 @@ describe('WorkflowExecutorService', () => {
       logger as never,
       engineAdapter as never,
       executionsService as never,
+      queueService as never,
       websocketService as never,
     );
+  });
+
+  it('reports a held node claim for a run through its own claim store', async () => {
+    const leaseExpiresAt = new Date('2030-01-01T00:00:00.000Z');
+    const held = new WorkflowExecutorService(
+      {
+        ...prisma,
+        workflowNodeClaim: {
+          findMany: async () => [
+            { leaseExpiresAt, nodeId: 'publish', updatedAt: leaseExpiresAt },
+          ],
+        },
+        workflowNodeContinuation: { findMany: async () => [] },
+      } as never,
+      logger as never,
+      engineAdapter as never,
+      executionsService as never,
+      queueService as never,
+      websocketService as never,
+    );
+
+    await expect(
+      held.findHeldClaimExpiry({
+        executionId: 'exec-1',
+        organizationId: 'org-1',
+      }),
+    ).resolves.toEqual(leaseExpiresAt);
   });
 
   it('executes an exact immutable tenant workflow version', async () => {
@@ -194,6 +234,32 @@ describe('WorkflowExecutorService', () => {
     );
   });
 
+  it('ends a run that can never go on with the reason it was given', async () => {
+    const row = { error: '', status: WorkflowExecutionStatus.RUNNING };
+    executionsService.completeExecution.mockImplementation(
+      async (_id: string, _organizationId: string, error: string) => {
+        Object.assign(row, { error, status: WorkflowExecutionStatus.FAILED });
+        return { metadata: {} };
+      },
+    );
+
+    const result = await service.failUnresumableExecution({
+      errorMessage: 'Workflows is switched off.',
+      executionId: 'exec-1',
+      organizationId: 'org-1',
+      startedAt: new Date(),
+      userId: 'user-1',
+      workflowId: 'workflow-1',
+    });
+
+    const ended = {
+      error: 'Workflows is switched off.',
+      status: WorkflowExecutionStatus.FAILED,
+    };
+    expect(row).toEqual(ended);
+    expect(result).toMatchObject({ executionId: 'exec-1', ...ended });
+  });
+
   it('rejects a new manual run against a retired pinned workflow', async () => {
     prisma.workflowVersion.findFirst.mockResolvedValue(
       pinnedVersion({
@@ -239,8 +305,6 @@ describe('WorkflowExecutorService', () => {
       workflowId: 'workflow-1',
       workflowVersionId: WORKFLOW_VERSION_ID,
     });
-    const executeDocument = vi.spyOn(service, 'executeManualWorkflowDocument');
-
     await expect(
       service.executePinnedManualWorkflow(
         'workflow-1',
@@ -264,7 +328,6 @@ describe('WorkflowExecutorService', () => {
       isDeleted: false,
       organizationId: 'org-1',
     });
-    expect(executeDocument).not.toHaveBeenCalled();
     expect(executionsService.createExecution).not.toHaveBeenCalled();
   });
 
@@ -812,10 +875,6 @@ describe('WorkflowExecutorService', () => {
 
   it('reuses the previous ETA duration when resuming after a delay', async () => {
     const startedAt = new Date();
-    const delayPass = vi.spyOn(
-      WorkflowNodeGraphRuntimeService.prototype,
-      'handleDelayNode',
-    );
     const executableWorkflow = {
       organizationId: 'org-1',
       edges: [
@@ -920,9 +979,6 @@ describe('WorkflowExecutorService', () => {
       workflowId: 'workflow-1',
     });
 
-    const delayedResult = await delayPass.mock.results[0]?.value;
-    delayPass.mockRestore();
-
     // The version tuple is globally unique, so the pinned lookup is keyed on
     // it alone and tenant ownership is asserted against the loaded row.
     expect(prisma.workflowVersion.findFirst).toHaveBeenCalledWith({
@@ -968,14 +1024,18 @@ describe('WorkflowExecutorService', () => {
       expect.objectContaining({ userId: 'recorded-delay-actor' }),
       expect.objectContaining({ executionId: 'exec-1' }),
     );
-    expect(delayedResult?._delayJobData).toEqual(
+    // The run queued its own resume: nothing is left for the caller to do.
+    expect(queueService.queueDelayedResume).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
+        delayNodeId: 'pause-node',
         userId: 'recorded-delay-actor',
         remainingNodeIds: ['after-pause'],
         triggerEvent: expect.objectContaining({
           userId: 'recorded-delay-actor',
         }),
       }),
+      expect.any(Number),
+      WORKFLOW_EXECUTION_QUEUE,
     );
     expect(prisma.workflow.update).not.toHaveBeenCalled();
     expect(executionsService.completeExecution).not.toHaveBeenCalled();
@@ -1046,6 +1106,7 @@ describe('WorkflowExecutorService', () => {
       logger as never,
       engineAdapter as never,
       executionsService as never,
+      queueService as never,
       websocketService as never,
       undefined,
       scopeService as never,
@@ -1092,6 +1153,7 @@ describe('WorkflowExecutorService', () => {
       logger as never,
       engineAdapter as never,
       executionsService as never,
+      queueService as never,
       websocketService as never,
       undefined,
       scopeService as never,
@@ -1150,6 +1212,200 @@ describe('WorkflowExecutorService', () => {
     expect(engineAdapter.executeNode).not.toHaveBeenCalled();
   });
 
+  describe('a run whose funding closed while it waited (#14410)', () => {
+    function buildFunded() {
+      const refuseRenewal = async (
+        executionId: string,
+        organizationId: string,
+      ) => {
+        expect([executionId, organizationId]).toEqual(['exec-1', 'org-1']);
+        throw new WorkflowFundingAdmissionClosedException();
+      };
+      const executableWorkflow = {
+        edges: [],
+        id: 'workflow-1',
+        lockedNodeIds: [],
+        nodes: [
+          createExecutableActionNode({
+            actionId: 'publish',
+            id: 'next-node',
+            label: 'Next node',
+          }),
+        ],
+        organizationId: 'org-1',
+        userId: 'user-1',
+      };
+      executionsService.findOne.mockResolvedValue({
+        id: 'exec-1',
+        metadata: { pendingApproval: { nodeId: 'gate-1' } },
+        nodeResults: [],
+        organizationId: 'org-1',
+        status: WorkflowExecutionStatus.RUNNING,
+        userId: 'user-1',
+        workflowId: 'workflow-1',
+        workflowVersionId: WORKFLOW_VERSION_ID,
+      });
+      executionsService.getRuntimeState.mockResolvedValue({
+        metadata: {},
+        progress: 40,
+        startedAt: new Date(),
+      });
+      executionsService.completeExecution.mockResolvedValue({
+        id: 'exec-1',
+        metadata: {},
+      });
+      prisma.workflowVersion.findFirst.mockResolvedValue(
+        pinnedVersion({ id: 'workflow-1', label: 'Funded', nodes: [] }),
+      );
+      engineAdapter.convertToExecutableWorkflow.mockReturnValue(
+        executableWorkflow,
+      );
+      engineAdapter.applyRuntimeInputValues.mockImplementation(
+        (_doc, workflow) => workflow,
+      );
+      return new WorkflowExecutorService(
+        prisma as never,
+        logger as never,
+        engineAdapter as never,
+        {
+          ...executionsService,
+          claimPendingReviewGate: async () => true,
+          releasePendingReviewGateClaim: async () => true,
+        } as never,
+        queueService as never,
+        websocketService as never,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { renewAdmission: refuseRenewal } as never,
+      );
+    }
+
+    it('fails a delayed run before it starts another step', async () => {
+      const result = await buildFunded().resumeAfterDelay({
+        delayNodeId: 'delay-node',
+        executionId: 'exec-1',
+        nodeOutputCache: {},
+        organizationId: 'org-1',
+        remainingNodeIds: ['next-node'],
+        triggerEvent: {
+          data: {},
+          organizationId: 'org-1',
+          platform: 'manual',
+          type: 'manual',
+          userId: 'user-1',
+        },
+        userId: 'user-1',
+        workflowId: 'workflow-1',
+      });
+
+      expect(result).toMatchObject({
+        error: expect.stringContaining('Workflow funding admission is closed'),
+        status: WorkflowExecutionStatus.FAILED,
+      });
+      expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['resume', true],
+      ['provider-callback', false],
+    ])(
+      'reopens a failed run for its unpaid steps only when a person asks (%s)',
+      async (type, isReopened) => {
+        const recorded: unknown[][] = [];
+        buildFunded();
+        executionsService.findOne.mockResolvedValue({
+          id: 'exec-1',
+          metadata: {},
+          nodeResults: [],
+          organizationId: 'org-1',
+          status: WorkflowExecutionStatus.FAILED,
+          trigger: WorkflowExecutionTrigger.MANUAL,
+          userId: 'user-1',
+          workflowId: 'workflow-1',
+          workflowVersionId: WORKFLOW_VERSION_ID,
+        });
+        const funded = new WorkflowExecutorService(
+          prisma as never,
+          logger as never,
+          engineAdapter as never,
+          executionsService as never,
+          queueService as never,
+          websocketService as never,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          {
+            recordResume: async (...args: unknown[]) => {
+              recorded.push(args);
+              throw new Error('stop here');
+            },
+          } as never,
+        );
+
+        await expect(
+          funded.continueExistingExecution('exec-1', {
+            data: {},
+            organizationId: 'org-1',
+            platform: 'manual',
+            type,
+            userId: 'user-1',
+          }),
+        ).rejects.toThrow('stop here');
+
+        expect(recorded).toEqual([['exec-1', 'org-1', isReopened]]);
+      },
+    );
+
+    it('refuses the approval and tells the reviewer what to do', async () => {
+      const funded = buildFunded();
+      const convert = engineAdapter.convertToExecutableWorkflow;
+      convert.mockReturnValue({
+        edges: [
+          {
+            id: 'edge-1',
+            source: 'gate-1',
+            sourceHandle: 'media',
+            target: 'next-node',
+            targetHandle: 'media',
+          },
+        ],
+        id: 'workflow-1',
+        lockedNodeIds: [],
+        nodes: [
+          { config: {}, id: 'gate-1', label: 'Review', type: 'reviewGate' },
+          createExecutableActionNode({
+            actionId: 'publish',
+            id: 'next-node',
+            label: 'Next node',
+          }),
+        ],
+        organizationId: 'org-1',
+        userId: 'user-1',
+      });
+
+      await expect(
+        funded.submitReviewGateApproval(
+          'workflow-1',
+          'exec-1',
+          'user-1',
+          'org-1',
+          'gate-1',
+          true,
+        ),
+      ).rejects.toMatchObject({
+        response: {
+          detail: expect.stringContaining('start the workflow again'),
+        },
+      });
+      expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+    });
+  });
+
   describe('review gate decision feedback (#7340)', () => {
     function buildWithFeedback() {
       const reviewGateFeedback = { recordDecision: vi.fn() };
@@ -1158,8 +1414,8 @@ describe('WorkflowExecutorService', () => {
         logger as never,
         engineAdapter as never,
         executionsService as never,
+        queueService as never,
         websocketService as never,
-        undefined,
         undefined,
         undefined,
         undefined,
@@ -1250,6 +1506,334 @@ describe('WorkflowExecutorService', () => {
 
       expect(resolveTimeout).toHaveBeenCalled();
       expect(reviewGateFeedback.recordDecision).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('keyed runs from a redelivered queue job (#14153)', () => {
+    const triggerEvent = {
+      data: { postId: 'post-1' },
+      organizationId: 'org-1',
+      platform: 'twitter',
+      type: 'mentionTrigger',
+      userId: 'user-1',
+    };
+    const idempotencyKeyPrefix = 'queued-trigger:workflow-execution:7:1800';
+    const idempotencyKey = `${idempotencyKeyPrefix}:workflow-1`;
+    const executableWorkflow: ExecutableWorkflow = {
+      edges: [
+        { id: 'draft-publish', source: 'draft-node', target: 'publish-node' },
+      ],
+      id: 'workflow-1',
+      lockedNodeIds: [],
+      nodes: [
+        createExecutableActionNode({
+          actionId: 'llm',
+          id: 'draft-node',
+          label: 'Draft',
+        }),
+        createExecutableActionNode({
+          actionId: 'publish',
+          id: 'publish-node',
+          label: 'Publish',
+        }),
+      ],
+      organizationId: 'org-1',
+      userId: 'user-1',
+      versionId: WORKFLOW_VERSION_ID,
+    };
+    const workflowDocument = {
+      currentVersion: currentVersion({ nodes: [] }),
+      currentVersionId: WORKFLOW_VERSION_ID,
+      id: 'workflow-1',
+      label: 'Triggered workflow',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    };
+    const executedNodeIds: string[] = [];
+    let rows: Array<Record<string, unknown>>;
+
+    beforeEach(() => {
+      rows = [];
+      executedNodeIds.length = 0;
+      vi.spyOn(
+        service['documentService'],
+        'findMatchingWorkflows',
+      ).mockResolvedValue([workflowDocument as never]);
+      prisma.workflowVersion.findFirst.mockResolvedValue(
+        pinnedVersion({ id: 'workflow-1', label: 'Triggered workflow' }),
+      );
+      engineAdapter.convertToExecutableWorkflow.mockReturnValue(
+        executableWorkflow,
+      );
+      engineAdapter.applyRuntimeInputValues.mockReturnValue(executableWorkflow);
+      engineAdapter.executeNode.mockImplementation(
+        async (node: { id: string }) => {
+          executedNodeIds.push(node.id);
+          return {
+            completedAt: new Date(),
+            creditsUsed: 0,
+            nodeId: node.id,
+            output: {},
+            retryCount: 0,
+            startedAt: new Date(),
+            status: 'completed',
+          };
+        },
+      );
+      executionsService.findOne.mockImplementation(
+        async (where: { id?: string; idempotencyKey?: string }) =>
+          rows.find((row) =>
+            where.id
+              ? row.id === where.id
+              : row.idempotencyKey === where.idempotencyKey,
+          ) ?? null,
+      );
+      executionsService.createExecution.mockImplementation(
+        async (
+          userId: string,
+          _organizationId: string,
+          dto: { idempotencyKey?: string },
+        ) => {
+          const row = {
+            id: `new-${rows.length + 1}`,
+            idempotencyKey: dto.idempotencyKey,
+            nodeResults: [],
+            status: WorkflowExecutionStatus.PENDING,
+            userId,
+            workflowId: 'workflow-1',
+            workflowVersionId: WORKFLOW_VERSION_ID,
+          };
+          rows.push(row);
+          return row;
+        },
+      );
+      executionsService.startExecution.mockResolvedValue({ id: 'started' });
+      executionsService.updateExecutionMetadata.mockResolvedValue({});
+      executionsService.updateNodeResult.mockResolvedValue({ progress: 50 });
+      executionsService.completeExecution.mockResolvedValue({ metadata: {} });
+    });
+
+    function existingRow(
+      status: WorkflowExecutionStatus,
+      completedNodeIds: string[],
+    ) {
+      return {
+        id: 'existing-run',
+        idempotencyKey,
+        nodeResults: completedNodeIds.map((nodeId) => ({
+          creditsUsed: 0,
+          nodeId,
+          nodeType: 'llm',
+          output: {},
+          retryCount: 0,
+          status: WorkflowExecutionStatus.COMPLETED,
+        })),
+        startedAt: new Date(),
+        status,
+        userId: 'user-1',
+        workflowId: 'workflow-1',
+        workflowVersionId: WORKFLOW_VERSION_ID,
+      };
+    }
+
+    it('gives a fresh run one key per workflow', async () => {
+      const results = await service.handleTriggerEvent(triggerEvent, {
+        idempotencyKeyPrefix,
+      });
+
+      expect(rows.map((row) => row.idempotencyKey)).toEqual([idempotencyKey]);
+      expect(results[0]?.executionId).toBe('new-1');
+    });
+
+    it('resumes the run a crashed worker left behind without repeating its nodes', async () => {
+      rows.push(existingRow(WorkflowExecutionStatus.RUNNING, ['draft-node']));
+
+      const results = await service.handleTriggerEvent(triggerEvent, {
+        idempotencyKeyPrefix,
+      });
+
+      expect(results[0]?.executionId).toBe('existing-run');
+      expect(executedNodeIds).toEqual(['publish-node']);
+      expect(rows).toHaveLength(1);
+    });
+
+    it('reports a finished run without executing anything', async () => {
+      rows.push(
+        existingRow(WorkflowExecutionStatus.COMPLETED, [
+          'draft-node',
+          'publish-node',
+        ]),
+      );
+
+      const results = await service.handleTriggerEvent(triggerEvent, {
+        idempotencyKeyPrefix,
+      });
+
+      expect(results[0]).toMatchObject({
+        executionId: 'existing-run',
+        status: WorkflowExecutionStatus.COMPLETED,
+      });
+      expect(executedNodeIds).toEqual([]);
+      expect(rows).toHaveLength(1);
+    });
+
+    it('continues the keyed run of a manual document instead of creating another', async () => {
+      rows.push(existingRow(WorkflowExecutionStatus.RUNNING, ['draft-node']));
+
+      const result = await service.executeManualWorkflowDocument(
+        workflowDocument as never,
+        'user-1',
+        'org-1',
+        {},
+        undefined,
+        WorkflowExecutionTrigger.API,
+        idempotencyKey,
+      );
+
+      expect(result.executionId).toBe('existing-run');
+      expect(executedNodeIds).toEqual(['publish-node']);
+      expect(rows).toHaveLength(1);
+    });
+  });
+
+  describe('retrying a failed run of an agent strategy', () => {
+    const event = (type: string) => ({
+      data: {},
+      organizationId: 'org-1',
+      platform: 'manual',
+      type,
+      userId: 'user-1',
+    });
+    const usedUp = new AgentCreditLimitError('strategy-1', {
+      isHeldByActiveRuns: false,
+      kind: 'weekly',
+    });
+
+    function failedRun(counted: {
+      strategyId?: string;
+      metadata?: Record<string, unknown>;
+    }) {
+      executionsService.findOne.mockResolvedValue({
+        error: 'Provider failed',
+        id: 'exec-1',
+        nodeResults: [],
+        ...counted,
+        status: WorkflowExecutionStatus.FAILED,
+        userId: 'user-1',
+        workflowId: 'workflow-1',
+        workflowVersionId: WORKFLOW_VERSION_ID,
+      });
+      prisma.workflowVersion.findFirst.mockResolvedValue(
+        pinnedVersion({ id: 'workflow-1', label: 'Workflow' }),
+      );
+      const workflow = {
+        edges: [],
+        id: 'workflow-1',
+        lockedNodeIds: [],
+        nodes: [
+          createExecutableActionNode({
+            actionId: 'publish',
+            id: 'publish-node',
+            label: 'Publish',
+          }),
+        ],
+        organizationId: 'org-1',
+        userId: 'user-1',
+        versionId: WORKFLOW_VERSION_ID,
+      };
+      engineAdapter.convertToExecutableWorkflow.mockReturnValue(workflow);
+      engineAdapter.applyRuntimeInputValues.mockReturnValue(workflow);
+      executionsService.updateNodeResult.mockResolvedValue({ progress: 100 });
+      executionsService.completeExecution.mockResolvedValue({ metadata: {} });
+      engineAdapter.executeNode.mockResolvedValue({
+        completedAt: new Date(),
+        creditsUsed: 0,
+        nodeId: 'publish-node',
+        output: {},
+        retryCount: 0,
+        startedAt: new Date(),
+        status: 'completed',
+      });
+    }
+
+    it('tells the person who asked that the limit is reached, and runs nothing', async () => {
+      failedRun({ strategyId: 'strategy-1' });
+      executionsService.reopenStrategyRun.mockRejectedValueOnce(usedUp);
+
+      await expect(
+        service.continueExistingExecution('exec-1', event('resume')),
+      ).rejects.toBe(usedUp);
+
+      expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { strategyId: 'strategy-1' },
+      { metadata: { spendStrategyId: 'strategy-1' } },
+    ])(
+      'leaves a run counting toward %o failed when a queue delivers it over the limit',
+      async (counted) => {
+        failedRun(counted);
+        executionsService.reopenStrategyRun.mockRejectedValueOnce(usedUp);
+
+        await expect(
+          service.continueExistingExecution('exec-1', event('manual')),
+        ).resolves.toMatchObject({
+          executionId: 'exec-1',
+          status: WorkflowExecutionStatus.FAILED,
+        });
+
+        expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+      },
+    );
+
+    it('runs the retry the limits admit, and not when another one reopened it first', async () => {
+      failedRun({ strategyId: 'strategy-1' });
+      executionsService.reopenStrategyRun.mockResolvedValueOnce(false);
+      await expect(
+        service.continueExistingExecution('exec-1', event('resume')),
+      ).resolves.toMatchObject({ status: WorkflowExecutionStatus.RUNNING });
+      expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+
+      executionsService.reopenStrategyRun.mockResolvedValueOnce(true);
+      await expect(
+        service.continueExistingExecution('exec-1', event('resume')),
+      ).resolves.toMatchObject({ status: WorkflowExecutionStatus.COMPLETED });
+      expect(engineAdapter.executeNode).toHaveBeenCalledOnce();
+    });
+
+    it('closes a reopened run that breaks before its first step', async () => {
+      failedRun({ strategyId: 'strategy-1' });
+      executionsService.reopenStrategyRun.mockResolvedValueOnce(true);
+      engineAdapter.convertToExecutableWorkflow.mockImplementation(() => {
+        throw new Error('unreadable graph');
+      });
+
+      await expect(
+        service.continueExistingExecution('exec-1', event('resume')),
+      ).rejects.toThrow('unreadable graph');
+
+      expect(executionsService.completeExecution).toHaveBeenCalledWith(
+        'exec-1',
+        'org-1',
+        'unreadable graph',
+      );
+    });
+
+    it('asks no limit for a run of no strategy, or one still in progress', async () => {
+      failedRun({});
+      await service.continueExistingExecution('exec-1', event('resume'));
+
+      failedRun({ strategyId: 'strategy-1' });
+      const run = await executionsService.findOne();
+      executionsService.findOne.mockResolvedValue({
+        ...run,
+        status: WorkflowExecutionStatus.RUNNING,
+      });
+      await service.continueExistingExecution('exec-1', event('manual'));
+
+      expect(executionsService.reopenStrategyRun).not.toHaveBeenCalled();
+      expect(engineAdapter.executeNode).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -1395,6 +1979,7 @@ describe('WorkflowExecutorService', () => {
         });
         executionsService.findOne.mockResolvedValue({
           id: 'exec-actor',
+          organizationId: 'org-1',
           status: WorkflowExecutionStatus.FAILED,
           userId: actor,
           workflowId: 'workflow-1',
@@ -1479,6 +2064,7 @@ describe('WorkflowExecutorService', () => {
         prisma.member.findFirst.mockResolvedValue(null);
         executionsService.findOne.mockResolvedValue({
           id: 'exec-removed',
+          organizationId: 'org-1',
           startedAt: new Date('2026-01-01T00:00:00.000Z'),
           status: WorkflowExecutionStatus.FAILED,
           userId: 'removed-user',
@@ -1519,6 +2105,60 @@ describe('WorkflowExecutorService', () => {
         expect(engineAdapter.executeNode).not.toHaveBeenCalled();
       },
     );
+
+    it('stops a retried run whose actor lost the brand it is held to (#14732)', async () => {
+      vi.stubEnv('GENFEED_CLOUD', '1');
+      prisma.member.findFirst.mockResolvedValue({
+        brands: [{ id: 'brand-kept' }],
+        id: 'member-1',
+        role: { key: 'creator' },
+      });
+      executionsService.findOne.mockResolvedValue({
+        id: 'exec-lost-brand',
+        metadata: { brandLimit: ['brand-lost'] },
+        organizationId: 'org-1',
+        status: WorkflowExecutionStatus.PENDING,
+        userId: 'user-1',
+        workflowId: 'workflow-1',
+        workflowVersionId: WORKFLOW_VERSION_ID,
+      });
+      executionsService.completeExecution.mockResolvedValue({ metadata: {} });
+
+      const result = await service.continueExistingExecution(
+        'exec-lost-brand',
+        triggerEvent,
+      );
+      vi.unstubAllEnvs();
+
+      expect(result.status).toBe(WorkflowExecutionStatus.FAILED);
+      expect(result.error).toContain('no longer has access to a brand');
+      expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+    });
+
+    it('fails a run whose stand-in no longer has the role, though still a member (#14652)', async () => {
+      prisma.member.findFirst.mockImplementation(async ({ where }) =>
+        where.role ? null : { id: 'member-1' },
+      );
+      executionsService.findOne.mockResolvedValue({
+        id: 'exec-demoted',
+        organizationId: 'org-1',
+        result: { metadata: { actingForOwnerUserId: 'owner-1' } },
+        startedAt: new Date('2026-01-01T00:00:00.000Z'),
+        status: WorkflowExecutionStatus.PENDING,
+        userId: 'demoted-user',
+        workflowId: 'workflow-1',
+        workflowVersionId: WORKFLOW_VERSION_ID,
+      });
+      executionsService.completeExecution.mockResolvedValue({ metadata: {} });
+
+      const result = await service.continueExistingExecution(
+        'exec-demoted',
+        triggerEvent,
+      );
+
+      expect(result.status).toBe(WorkflowExecutionStatus.FAILED);
+      expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+    });
 
     it.each([undefined, null, 42, {}, '', '  \t'])(
       'blocks continuation with invalid recorded actor %j before hydration',

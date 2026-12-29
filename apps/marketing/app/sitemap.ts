@@ -15,6 +15,7 @@ import { getAllPresetSlugs, hasPresetPages } from '@data/presets.data';
 import { getAllProductSlugs } from '@data/products.data';
 import { getPublishedReleases } from '@data/releases.data';
 import { getAllUseCaseSlugs } from '@data/use-cases.data';
+import { IS_YOUTUBE_OUTLIERS_PAUSED } from '@genfeedai/contracts';
 import {
   articleHandle,
   CHRISTMAS_RECIPIENTS,
@@ -271,11 +272,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
       url: 'https://genfeed.ai/tools/youtube-long-form',
     },
-    {
-      changeFrequency: 'weekly',
-      priority: 0.9,
-      url: 'https://genfeed.ai/tools/youtube-outliers',
-    },
+    ...(IS_YOUTUBE_OUTLIERS_PAUSED
+      ? []
+      : [
+          {
+            changeFrequency: 'weekly' as const,
+            priority: 0.9,
+            url: 'https://genfeed.ai/tools/youtube-outliers',
+          },
+        ]),
     {
       changeFrequency: 'weekly',
       priority: 0.8,

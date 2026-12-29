@@ -1,6 +1,5 @@
 import { WorkChargeService } from '@api/collections/credits/services/work-charge.service';
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
-import { fixedStepCredits } from '@api/collections/workflows/utils/workflow-fixed-price-step.util';
 import type {
   PipelineModelCharge,
   PipelineMusicCharge,
@@ -9,6 +8,7 @@ import type {
 } from '@api/services/content-orchestration/pipeline.interfaces';
 import { usesMeteredCredits } from '@genfeedai/config';
 import { ActivitySource } from '@genfeedai/contracts';
+import type { ModelBillableQuoteSnapshot } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -34,6 +34,7 @@ export class PipelineChargeService {
       description,
       model,
       provider,
+      providerInput,
       size,
       source,
       usesOwnKey,
@@ -46,6 +47,7 @@ export class PipelineChargeService {
       provider,
       model,
       {
+        ...(providerInput ? { providerInput } : {}),
         ...size,
         organizationId: context.organizationId,
         outputs: 1,
@@ -63,46 +65,25 @@ export class PipelineChargeService {
   async chargeMusic<T>(
     context: StepExecutionContext,
     { duration, model, provider, usesOwnKey }: PipelineMusicCharge,
-    work: () => Promise<T>,
+    work: (quote?: ModelBillableQuoteSnapshot) => Promise<T>,
   ): Promise<T> {
     if (usesOwnKey || !usesMeteredCredits()) return work();
 
-    const { credits } = await this.modelCreditQuoteService.quoteSnapshotByKey(
-      model,
-      {
-        duration,
-        organizationId: context.organizationId,
-        outputs: 1,
-        provider,
-        requests: 1,
-      },
-    );
+    const quote = await this.modelCreditQuoteService.quoteSnapshotByKey(model, {
+      duration,
+      organizationId: context.organizationId,
+      outputs: 1,
+      provider,
+      requests: 1,
+    });
     return this.charge(
       context,
       {
-        credits,
+        credits: quote.credits,
         description: `Music generation: ${model}`,
         source: ActivitySource.MUSIC_GENERATION,
       },
-      work,
-    );
-  }
-
-  /** The flat price of the workflow speech step. */
-  async chargeSpeech<T>(
-    context: StepExecutionContext,
-    work: () => Promise<T>,
-  ): Promise<T> {
-    if (!usesMeteredCredits()) return work();
-
-    return this.charge(
-      context,
-      {
-        credits: fixedStepCredits('textToSpeech'),
-        description: 'Voice generation',
-        source: ActivitySource.VOICE_GENERATION,
-      },
-      work,
+      () => work(quote),
     );
   }
 

@@ -88,12 +88,12 @@ test('rail navigation paints without waiting for a server render', async ({
 // running even though the route was prefetched (Library did, while its page
 // read the query string).
 for (const testId of [
-  'app-sidebar-assistant',
+  'agent-threads-panel-assistant',
   'app-sidebar-page-library',
   'app-sidebar-page-publishing',
   'app-sidebar-page-analytics',
 ] as const) {
-  test(`${testId} paints from brand settings without waiting for a server render`, async ({
+  test(`${testId} paints from the activity page without waiting for a server render`, async ({
     authenticatedPage: page,
   }, testInfo) => {
     const isPrefetched = trackPrefetches(page);
@@ -109,7 +109,7 @@ for (const testId of [
           createBrandAppRoute(
             'test-org',
             'brand-1',
-            APP_ROUTES.SETTINGS.BRAND_KIT,
+            APP_ROUTES.WORKSPACE.ACTIVITY,
           ),
         );
 
@@ -203,15 +203,24 @@ test('an open shell popover closes on route change and stays closed on return', 
   await page.goto(origin);
 
   await openMainMenu(page);
-  const trigger = page.getByTestId('brand-switcher-trigger').first();
+  const trigger = page.getByTestId('scope-switcher-trigger').first();
   await expect(trigger).toBeVisible();
   await trigger.click();
   const menu = page.getByRole('listbox');
   await expect(menu.first()).toBeVisible();
 
-  const analytics = page.getByTestId('app-sidebar-page-analytics');
-  const href = await analytics.getAttribute('href');
-  await analytics.click();
+  // With its brands closed, the open menu does not cover the Assistant link.
+  const organization = 'Test Organization';
+  const brands = page.getByRole('group', { name: organization });
+  await expect(brands).toBeVisible();
+  await page.getByRole('option', { name: organization }).click();
+  await expect(brands).toBeHidden();
+  await expect(menu.first()).toBeVisible();
+  const assistant = page
+    .getByTestId('agent-threads-panel-assistant')
+    .getByRole('link');
+  const href = await assistant.getAttribute('href');
+  await assistant.click();
   await page.waitForURL((url) => url.pathname === href);
   await expect(page.getByRole('listbox')).toHaveCount(0);
 

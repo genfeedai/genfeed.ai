@@ -255,9 +255,6 @@ export class EventFilmFulfilmentService
       scriptJson,
       scenes,
       lines,
-      motionScenes: scenes
-        .map((scene, sceneIndex) => ({ ...scene, sceneIndex }))
-        .filter((s) => s.motionPrompt),
       musicUrl: '',
     };
     if (film.addons.includes('song')) await run('story-credits-song', values);

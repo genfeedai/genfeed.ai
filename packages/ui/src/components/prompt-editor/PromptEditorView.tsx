@@ -20,6 +20,7 @@ function PromptEditorView({
   isAutoFocused = false,
   isDisabled = false,
   onDocumentChange,
+  onReady,
   onSubmit,
   onValueChange,
   placeholder = '',
@@ -202,6 +203,7 @@ function PromptEditorView({
       data-prompt-editor=""
       data-testid={testId}
       editor={editor}
+      innerRef={onReady ? (element) => element && onReady() : undefined}
     />
   );
 }

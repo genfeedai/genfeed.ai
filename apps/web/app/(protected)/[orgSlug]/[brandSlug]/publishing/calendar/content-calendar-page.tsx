@@ -14,6 +14,7 @@ import {
 } from '@genfeedai/contracts';
 import { createArtifactEditorRoute } from '@genfeedai/contracts/constants';
 import type { ICalendarSlot } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import { getBrowserTimezone } from '@helpers/formatting/timezone/timezone.helper';
 import { openModal } from '@helpers/ui/modal/modal.helper';
@@ -32,7 +33,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LazyModalArticle } from '@/components/lazy/modal/LazyModal';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import ContentCalendar from '@/features/posts/components/calendar/content-calendar/ContentCalendar';
 import type { ContentCalendarPageProps } from '@/features/posts/props/content-calendar-controller.props';
 import type { ContentCalendarItem } from '@/features/posts/props/content-calendar-page.props';
@@ -41,6 +41,7 @@ import CalendarRepublishDialog, {
   CALENDAR_REPUBLISH_ACTION,
 } from '@/features/posts/shared/calendar-republish-dialog';
 import { releaseTargets } from '@/features/posts/shared/release-status.helpers';
+import { useIsDesktopNavigation } from '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation';
 import { useCalendarWeekRange } from '@/hooks/utils/use-calendar-week-range/use-calendar-week-range';
 import type {
   CalendarToolbar,
@@ -73,7 +74,7 @@ export default function ContentCalendarPage({
   const { brandId, credentials, selectedBrand } = useBrand();
   const { push } = useRouter();
   const { href } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const getIntentProps = usePrefetchOnIntent();
   const translate = useTranslations('pages.publishing.calendar');
   const { openConfirm } = useConfirmModal();
@@ -364,22 +365,31 @@ export default function ContentCalendarPage({
     [setDateRange],
   );
 
+  // On a phone the Publishing desk's "..." menu takes New cadence, so the
+  // title row keeps room for the controls used every visit. The campaign shell
+  // owns its own "..." menu, so a campaign calendar keeps the button.
+  const isDesktopNavigation = useIsDesktopNavigation();
+  const isCadenceInMenu = !campaignId && !isDesktopNavigation;
+  const openNewCadence = useCallback(() => {
+    setEditingCadence(null);
+    setIsCadenceFormOpen(true);
+  }, [setEditingCadence, setIsCadenceFormOpen]);
+
   const cadenceActions = useMemo(
     () => (
       <>
-        <Button
-          aria-label="New cadence"
-          isDisabled={!defaultCredentialId}
-          onClick={() => {
-            setEditingCadence(null);
-            setIsCadenceFormOpen(true);
-          }}
-          size={ButtonSize.SM}
-          variant={ButtonVariant.SECONDARY}
-        >
-          <Repeat className="size-4" />
-          Cadence
-        </Button>
+        {isCadenceInMenu ? null : (
+          <Button
+            aria-label={translate('newCadence')}
+            isDisabled={!defaultCredentialId}
+            onClick={openNewCadence}
+            size={ButtonSize.SM}
+            variant={ButtonVariant.SECONDARY}
+          >
+            <Repeat className="size-4" />
+            Cadence
+          </Button>
+        )}
         {missingIdentityKeys.length > 0 ? (
           <Button
             aria-label={translate('bulkGenerate', {
@@ -409,9 +419,9 @@ export default function ContentCalendarPage({
       confirmBulkGenerate,
       defaultCredentialId,
       isBulkPending,
+      isCadenceInMenu,
       missingIdentityKeys,
-      setEditingCadence,
-      setIsCadenceFormOpen,
+      openNewCadence,
       translate,
     ],
   );
@@ -441,10 +451,27 @@ export default function ContentCalendarPage({
               label: translate('newArticle'),
               onSelect: () => openModal(ModalEnum.ARTICLE),
             },
+            ...(isCadenceInMenu
+              ? [
+                  {
+                    icon: <Repeat className="size-4" />,
+                    id: 'new-cadence',
+                    isDisabled: !defaultCredentialId,
+                    label: translate('newCadence'),
+                    onSelect: openNewCadence,
+                  },
+                ]
+              : []),
           ]}
         />
       ),
-    [campaignId, translate],
+    [
+      campaignId,
+      defaultCredentialId,
+      isCadenceInMenu,
+      openNewCadence,
+      translate,
+    ],
   );
 
   // Every control lives in the host's sub bar (the Publishing desk or the
@@ -523,7 +550,7 @@ export default function ContentCalendarPage({
         onResumeRelease={handleResumeRelease}
         onRetryTarget={handleRetryTarget}
         pendingAction={pendingAction}
-        reconnectHref={connectorsHref('socials')}
+        reconnectHref={settingsModalHref('brand/accounts')}
         release={selectedRelease}
         seriesControls={
           selectedRelease?.recurrence ? (

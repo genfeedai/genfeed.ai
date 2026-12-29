@@ -284,12 +284,19 @@ describe('runCheckProductRouteInventory', () => {
     // Analytics gained Short links, per brand and per organization (#13577).
     // Login gained its signed-out start page (/login/start, #13757).
     // A chat app's private link opens its own consent page (/oauth/chat, #8198).
+    // The start page gained Library, Calendar and Analytics examples (#14428).
+    // Ads gained Accounts, Creatives, Overview, Recommendations and its form for a new ad, per brand and per organization (#13403).
+    // The brand readiness page left: Accounts in the settings window replaced it.
+    // The settings pages left: they only open in the Settings window.
+    // The admin organization Settings page left: it is a window now.
+    // The website's /posts/:id page left: a post opens on its creator's profile.
+    // The website's /mcp page left the shared product template for its own page.
     expect(runCheckProductRouteInventory()).toMatchObject({
-      appPublicRouteCount: 28,
+      appPublicRouteCount: 31,
       issues: [],
-      protectedPageCount: 253,
-      protectedRouteCount: 282,
-      publicRouteCount: 162,
+      protectedPageCount: 216,
+      protectedRouteCount: 248,
+      publicRouteCount: 165,
       websitePublicRouteCount: 134,
     });
   });

@@ -15,7 +15,8 @@ import { createWorkflowApiService } from '@/features/workflows/services/workflow
  * and a run the balance does not cover never starts.
  */
 export function useConfirmWorkflowRun() {
-  const translate = useTranslations('common.automation.workflows.runConfirm');
+  const translate = useTranslations('pages.automation.workflows.runConfirm');
+  const usage = useTranslations('ui.usageCostNote');
   const getService = useAuthedService(createWorkflowApiService);
   const { openConfirm } = useConfirmModal();
 
@@ -61,6 +62,13 @@ export function useConfirmWorkflowRun() {
             } else if (notice?.kind === 'large') {
               message = translate('large', { name, percent: notice.percent });
             }
+            if (estimate.estimatedCredits !== undefined) {
+              message +=
+                ' ' +
+                usage('workflowEstimate', {
+                  estimate: estimate.estimatedCredits * runs,
+                });
+            }
           }
         } catch {
           // The service logged it. The question still says usage is spent.
@@ -76,6 +84,6 @@ export function useConfirmWorkflowRun() {
         onConfirm,
       });
     },
-    [getService, openConfirm, translate],
+    [getService, openConfirm, translate, usage],
   );
 }

@@ -1,10 +1,12 @@
 import { getActionDefinition } from '@genfeedai/actions';
-import type { NodeType } from '@genfeedai/contracts/types';
+import { DEFAULT_AGENT_CHAT_MODEL_KEY } from '@genfeedai/contracts/constants/agent-chat-models.constant';
+import { type NodeType, VIDEO_NODE_DEFAULTS } from '@genfeedai/contracts/types';
 import { type NodeTypes, useReactFlow, type XYPosition } from '@xyflow/react';
 import { useCallback } from 'react';
 import { hasEditorNodeType } from '../../nodes/action-node-persistence';
 import type { WorkflowNodeTransferPayload } from '../lib/paletteTransfer';
 import { useWorkflowUIConfig } from '../provider/WorkflowUIProvider';
+import { useSettingsStore } from '../stores/settingsStore';
 import { useWorkflowStore } from '../stores/workflow';
 import { selectAddNode } from '../stores/workflow/selectors';
 
@@ -42,6 +44,23 @@ export function canAddNodeType(
     (actionId !== undefined &&
       getActionDefinition(actionId)?.visibility === 'workflow')
   );
+}
+
+// The canvas persists action parameters separately from presentation defaults.
+// Only newly added nodes pass here. A host or saved model choice takes precedence.
+function newActionParameters(
+  actionId: string,
+  supplied: Record<string, unknown> = {},
+) {
+  if (supplied.model) return supplied;
+  if (actionId === 'llm')
+    return { model: DEFAULT_AGENT_CHAT_MODEL_KEY, ...supplied };
+  if (actionId !== 'videoGen') return supplied;
+  const { videoModel } = useSettingsStore.getState().defaults;
+  if (videoModel !== VIDEO_NODE_DEFAULTS.model)
+    return { model: videoModel, ...supplied };
+  const { generateAudio, ...defaults } = VIDEO_NODE_DEFAULTS;
+  return { ...defaults, generate_audio: generateAudio, ...supplied };
 }
 
 /** Centre of the canvas pane in flow coordinates, or the window centre. */
@@ -87,7 +106,10 @@ export function useAddCatalogNode() {
         useWorkflowStore.getState().updateNodeData(nodeId, {
           actionId: entry.actionId,
           label: entry.label,
-          parameters: actionParameterDefaults?.(entry.actionId) ?? {},
+          parameters: newActionParameters(
+            entry.actionId,
+            actionParameterDefaults?.(entry.actionId),
+          ),
         });
       }
 

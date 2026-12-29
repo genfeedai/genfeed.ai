@@ -15,6 +15,7 @@ import type {
   ContextEmbeddingWriteInput,
   ContextMemoryCaptureAuthority,
   KnowledgeChunkAdmissionInput,
+  MemoryCampaignScope,
 } from '@api/collections/contexts/interfaces/context-embedding-write.interface';
 import { ContextEmbeddingProviderService } from '@api/collections/contexts/services/context-embedding-provider.service';
 import { ContextEmbeddingQueueService } from '@api/collections/contexts/services/context-embedding-queue.service';
@@ -36,6 +37,8 @@ import {
   toPrismaJson,
 } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { Traced } from '@libs/tracing/traced';
 import { stableStringify } from '@libs/utils/canonical-hash.util';
 import {
@@ -86,6 +89,14 @@ const WINNER_ITEM: HiddenWorkflowRule = {
   ],
 };
 
+/** A memory belongs to a campaign of the same person and the same brand. */
+const isCampaignOfMemory = (
+  campaign: { brandId: string | null; userId: string },
+  memory: MemoryCampaignScope,
+): boolean =>
+  campaign.brandId === (memory.brandId ?? null) &&
+  campaign.userId === memory.userId;
+
 @Traced()
 @Injectable()
 export class ContextEmbeddingWriteService {
@@ -107,6 +118,24 @@ export class ContextEmbeddingWriteService {
         await this.assertActor(tx, authority.actor, organizationId, brandId);
       });
     }
+  }
+
+  /**
+   * Refuses a memory the library would not admit because of its campaign, so a
+   * capture can stop before it stores anything. A campaign that does not exist
+   * is reported when the memory is created.
+   */
+  async assertMemoryCampaign(
+    memory: MemoryCampaignScope,
+    organizationId: string,
+  ): Promise<void> {
+    if (!memory.campaignId) return;
+    const campaign = await this.prisma.agentCampaign.findFirst({
+      where: { id: memory.campaignId, organizationId, isDeleted: false },
+      select: { brandId: true, userId: true },
+    });
+    if (campaign && !isCampaignOfMemory(campaign, memory))
+      throw new ForbiddenException('Context source access denied');
   }
 
   async write(input: ContextEmbeddingWriteInput) {
@@ -400,10 +429,13 @@ export class ContextEmbeddingWriteService {
     organizationId: string,
     added: number,
   ): Promise<void> {
-    await tx.$executeRaw(Prisma.sql`
+    // The base was read through Prisma by `lockBase`.
+    await runHandledRawSql('checked-records', () =>
+      tx.$executeRaw(Prisma.sql`
         UPDATE "context_bases" SET "data" = jsonb_set(COALESCE("data", '{}'::jsonb), ARRAY['entryCount'], to_jsonb(GREATEST(0, COALESCE("data"->>'entryCount', '0')::int + ${added}::int)))
         WHERE "id" = ${contextBaseId} AND "organizationId" = ${organizationId} AND "isDeleted" = false
-      `);
+      `),
+    );
   }
 
   async backfill(
@@ -749,17 +781,20 @@ export class ContextEmbeddingWriteService {
     await tx.$queryRaw(
       Prisma.sql`SELECT m."id" FROM "agent_memories" m WHERE m."id" = ${sourceMemoryId} AND m."organizationId" = ${organizationId} AND m."isDeleted" = false FOR UPDATE`,
     );
-    const rows = await tx.$queryRaw<
-      Array<{
-        id: string;
-        hash: string;
-        content: string | null;
-        currentRevisionId: string | null;
-      }>
-    >(Prisma.sql`
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      tx.$queryRaw<
+        Array<{
+          id: string;
+          hash: string;
+          content: string | null;
+          currentRevisionId: string | null;
+        }>
+      >(Prisma.sql`
       SELECT m."id", m."content", m."currentRevisionId", ${buildMemorySourceSnapshotHashQuery()} AS "hash"
       FROM "agent_memories" m WHERE m."id" = ${sourceMemoryId} AND m."organizationId" = ${organizationId} AND m."isDeleted" = false
-    `);
+      ${brandLimitSql('m."brandId"')}
+    `),
+    );
     const source = rows[0];
     if (!source || source.content !== content)
       throw new ForbiddenException('Context source identity changed');
@@ -809,9 +844,7 @@ export class ContextEmbeddingWriteService {
       throw new ForbiddenException('Context source access denied');
     if (
       memory.campaignId &&
-      (!campaign ||
-        campaign.brandId !== memory.brandId ||
-        campaign.userId !== memory.userId)
+      (!campaign || !isCampaignOfMemory(campaign, memory))
     )
       throw new ForbiddenException('Context source access denied');
     if (

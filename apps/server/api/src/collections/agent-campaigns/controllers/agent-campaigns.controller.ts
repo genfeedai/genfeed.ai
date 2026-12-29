@@ -12,6 +12,7 @@ import { OrganizationModule } from '@api/common/organization-modules/organizatio
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { RunCreditsInterceptor } from '@api/helpers/interceptors/run-credits/run-credits.interceptor';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
@@ -33,6 +34,7 @@ import {
   Post,
   Req,
   UnauthorizedException,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
@@ -40,6 +42,7 @@ import type { Request } from 'express';
 @ApiTags('Agent Campaigns')
 @AutoSwagger()
 @OrganizationModule('automation')
+@UseInterceptors(RunCreditsInterceptor)
 @Controller('agent-campaigns')
 export class AgentCampaignsController extends BaseCRUDController<
   AgentCampaignDocument,

@@ -10,10 +10,15 @@ import {
   parseActivityKey,
 } from '@genfeedai/contracts';
 import type { INotificationInboxItem } from '@genfeedai/contracts/interfaces';
+import { cn } from '@genfeedai/helpers';
+import { EnvironmentService } from '@genfeedai/services/core/environment.service';
+import { normalizeOperationError } from '@genfeedai/services/core/operation-error';
 import { classifyGenerationFailure } from '@genfeedai/utils/media/generation-failure.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import DateText from '@ui/time/DateText';
+import { SHELL_PANEL_TOOLBAR_CLASS } from '@ui-constants/shell-chrome.constant';
 import {
   CircleAlert,
   CircleCheck,
@@ -30,6 +35,8 @@ import { getLibraryAssetsHref } from '@/components/shell/generation-activity.uti
 import { useInboxGenerationPreviews } from '@/components/shell/use-inbox-generation-previews';
 import { useNotificationInbox } from '@/components/shell/use-notification-inbox';
 import { useActivityMessageFormatter } from '@/hooks/i18n/useActivityMessageFormatter';
+
+const LISTING_SLUG = /^[a-z0-9-]+\/[a-z0-9-]+$/;
 
 function alertIcon(item: INotificationInboxItem): ReactNode {
   if (item.socialReply) {
@@ -65,28 +72,33 @@ function isFinishedGeneration(item: INotificationInboxItem): boolean {
   );
 }
 
-type NotificationInboxPanelProps = {
-  /** Only the visible view loads history and refreshes the unread count. */
-  readonly isActive: boolean;
-  /** Called after a notification's source opens, e.g. to dismiss a sheet. */
-  readonly onNavigate?: () => void;
-};
-
 /**
- * The notifications view of the side panel. It shows alerts only (#5197): each
+ * The Notifications tab of the side panel. It shows alerts only (#5197): each
  * row is an inbox item the alert policy raised from an activity. The full
- * history lives on the activities pages. The bell in the topbar opens and
- * closes it, so it carries no close control of its own.
+ * history lives on the activities pages.
  */
-export default function NotificationInboxPanel({
-  isActive,
-  onNavigate,
-}: NotificationInboxPanelProps) {
+export default function NotificationInboxPanel() {
   const translate = useTranslations('common.notificationInbox');
   const formatActivity = useActivityMessageFormatter();
   const { brands } = useBrand();
   const { orgSlug } = useOrgUrl();
-  const { count, history, read } = useNotificationInbox(isActive);
+  const { count, history, read, decision } = useNotificationInbox(true);
+  const marketplace = useTranslations('common.notificationInbox.marketplace');
+  const errorStatus = decision?.error
+    ? normalizeOperationError('marketplace decision', decision.error).status
+    : null;
+  const decisionError =
+    errorStatus === 402
+      ? 'short'
+      : errorStatus === 412
+        ? 'changed'
+        : errorStatus === 403
+          ? 'access'
+          : errorStatus === 400
+            ? 'direct'
+            : errorStatus === 409
+              ? 'handled'
+              : 'retry';
   const [showRead, setShowRead] = useState(false);
   const historyLabel = translate(showRead ? 'hideRead' : 'showRead');
   const items =
@@ -100,11 +112,11 @@ export default function NotificationInboxPanel({
     <section
       aria-label={translate('title')}
       className="flex min-h-0 flex-1 flex-col"
-      hidden={!isActive}
-      id="workspace-notifications-panel"
     >
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
-        <h2 className="flex-1 text-sm font-medium">{translate('title')}</h2>
+      <div className={SHELL_PANEL_TOOLBAR_CLASS}>
+        <h2 className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+          {translate(showRead ? 'title' : 'unread')}
+        </h2>
         <Button
           variant={showRead ? ButtonVariant.SECONDARY : ButtonVariant.GHOST}
           size={ButtonSize.ICON}
@@ -128,9 +140,18 @@ export default function NotificationInboxPanel({
         </Button>
       </div>
       <div
-        className="min-h-0 flex-1 overflow-y-auto text-xs"
+        className="scroll-fade-y min-h-0 flex-1 overflow-y-auto text-xs"
         aria-busy={history.isFetching || read.isPending}
       >
+        {decision?.isError ? (
+          <InlineMessage tone="error">
+            {marketplace(decisionError)}
+          </InlineMessage>
+        ) : decision?.isSuccess ? (
+          <InlineMessage tone="muted">
+            {marketplace(decision.data)}
+          </InlineMessage>
+        ) : null}
         {count.isError ? (
           <div role="alert" className="p-3">
             <p>{translate('countError')}</p>
@@ -183,24 +204,37 @@ export default function NotificationInboxPanel({
         <ol className="divide-y divide-border">
           {items.map((item) => {
             const socialReply = item.socialReply ?? null;
-            const title =
-              item.failure?.title ??
-              (socialReply
-                ? socialReply.accountHandle
-                  ? translate('socialReply.titleWithHandle', {
-                      count: socialReply.replyCount,
-                      handle: socialReply.accountHandle,
-                    })
-                  : translate('socialReply.title', {
-                      count: socialReply.replyCount,
-                    })
-                : item.activity
-                  ? formatActivity(
-                      getActivityMessageDescriptor(item.activity.key),
-                    )
-                  : translate(
-                      item.outcome === 'completed' ? 'completed' : 'failed',
-                    ));
+            const request = item.marketplaceRequest;
+            const canDecide =
+              request?.status === 'pending' || request?.status === 'processing';
+            const title = request
+              ? marketplace(
+                  request.status === 'pending' ||
+                    request.status === 'processing'
+                    ? 'asked'
+                    : request.status,
+                  {
+                    name: request.requester,
+                    title: request.title,
+                  },
+                )
+              : (item.failure?.title ??
+                (socialReply
+                  ? socialReply.accountHandle
+                    ? translate('socialReply.titleWithHandle', {
+                        count: socialReply.replyCount,
+                        handle: socialReply.accountHandle,
+                      })
+                    : translate('socialReply.title', {
+                        count: socialReply.replyCount,
+                      })
+                  : item.activity
+                    ? formatActivity(
+                        getActivityMessageDescriptor(item.activity.key),
+                      )
+                    : translate(
+                        item.outcome === 'completed' ? 'completed' : 'failed',
+                      )));
             const activityValue = item.activity?.value?.trim();
             const readableActivityValue =
               activityValue &&
@@ -224,33 +258,48 @@ export default function NotificationInboxPanel({
                 ? previews[item.activity.entityId]
                 : undefined;
             const href =
-              (thumbnail
-                ? getLibraryAssetsHref({
-                    brandId: item.activity?.brandId,
-                    brands,
-                    orgSlug,
-                  })
-                : null) ?? item.sourceHref;
-            const description = thumbnail
-              ? translate('descriptions.generation')
-              : item.failure
-                ? [item.failure.summary, item.failure.recovery]
-                    .filter(Boolean)
-                    .join(' ')
-                : generationFailureDescription ||
-                  readableActivityValue ||
-                  item.sourceLabel?.trim() ||
-                  translate(
-                    socialReply
-                      ? 'descriptions.socialReply'
-                      : item.topic === 'billing.credits'
-                        ? 'descriptions.credits'
-                        : item.topic.startsWith('publishing.')
-                          ? 'descriptions.publishing'
-                          : item.outcome === 'completed'
-                            ? 'descriptions.completed'
-                            : 'descriptions.failed',
-                  );
+              request?.status === 'bought' && LISTING_SLUG.test(request.slug)
+                ? `${EnvironmentService.apps.marketplace}/${request.slug}`
+                : ((thumbnail
+                    ? getLibraryAssetsHref({
+                        brandId: item.activity?.brandId,
+                        brands,
+                        orgSlug,
+                      })
+                    : null) ?? item.sourceHref);
+            const description = request
+              ? marketplace(
+                  canDecide
+                    ? 'cost'
+                    : request.status === 'bought'
+                      ? 'install'
+                      : 'noCharge',
+                  {
+                    credits: request.credits,
+                    name: request.requester,
+                    title: request.title,
+                  },
+                )
+              : thumbnail
+                ? translate('descriptions.generation')
+                : item.failure
+                  ? [item.failure.summary, item.failure.recovery]
+                      .filter(Boolean)
+                      .join(' ')
+                  : generationFailureDescription ||
+                    readableActivityValue ||
+                    item.sourceLabel?.trim() ||
+                    translate(
+                      socialReply
+                        ? 'descriptions.socialReply'
+                        : item.topic === 'billing.credits'
+                          ? 'descriptions.credits'
+                          : item.topic.startsWith('publishing.')
+                            ? 'descriptions.publishing'
+                            : item.outcome === 'completed'
+                              ? 'descriptions.completed'
+                              : 'descriptions.failed',
+                    );
             const body = (
               <>
                 {thumbnail ? (
@@ -269,7 +318,13 @@ export default function NotificationInboxPanel({
                 )}
                 <span className="min-w-0 flex-1 space-y-1">
                   <span className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0 truncate font-medium leading-5 text-foreground">
+                    <span
+                      className={
+                        request
+                          ? 'min-w-0 break-words font-medium leading-5 text-foreground'
+                          : 'min-w-0 truncate font-medium leading-5 text-foreground'
+                      }
+                    >
                       {title}
                     </span>
                     <DateText
@@ -277,10 +332,18 @@ export default function NotificationInboxPanel({
                       value={item.occurredAt}
                     />
                   </span>
-                  <span className="line-clamp-2 text-xs leading-4 text-muted-foreground">
+                  {/* A paused schedule says here what to do next. */}
+                  <span
+                    className={cn(
+                      'text-xs leading-4 text-muted-foreground',
+                      item.topic === 'workflow.status'
+                        ? 'line-clamp-5'
+                        : 'line-clamp-2',
+                    )}
+                  >
                     {description}
                   </span>
-                  {!href ? (
+                  {!href && !request ? (
                     <span className="sr-only">{translate('unavailable')}</span>
                   ) : null}
                 </span>
@@ -316,7 +379,6 @@ export default function NotificationInboxPanel({
                       href={href}
                       onClick={() => {
                         if (!item.readAt) read.mutate([item.id]);
-                        onNavigate?.();
                       }}
                       className="flex min-w-0 flex-1 items-start gap-2.5 py-3 pr-3 outline-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
@@ -327,13 +389,42 @@ export default function NotificationInboxPanel({
                       {body}
                     </div>
                   )}
+                  {request && canDecide ? (
+                    <div className="mb-3 flex flex-wrap gap-2 pr-3">
+                      {request.status === 'pending' ? (
+                        <Button
+                          variant={ButtonVariant.SECONDARY}
+                          size={ButtonSize.SM}
+                          disabled={decision.isPending}
+                          onClick={() =>
+                            decision.mutate({
+                              id: request.id,
+                              action: 'decline',
+                            })
+                          }
+                        >
+                          {marketplace('decline')}
+                        </Button>
+                      ) : null}
+                      <Button
+                        size={ButtonSize.SM}
+                        disabled={decision.isPending}
+                        onClick={() =>
+                          decision.mutate({ id: request.id, action: 'buy' })
+                        }
+                      >
+                        {request.status === 'processing'
+                          ? marketplace('check')
+                          : marketplace('buy', { credits: request.credits })}
+                      </Button>
+                    </div>
+                  ) : null}
                   {item.action ? (
                     // A sibling of the row link: links never nest.
                     <Link
                       href={item.action.href}
                       onClick={() => {
                         if (!item.readAt) read.mutate([item.id]);
-                        onNavigate?.();
                       }}
                       className="-mt-1.5 mb-3 ml-6.5 inline-flex items-center gap-1.5 self-start rounded-sm text-xs font-medium text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                     >

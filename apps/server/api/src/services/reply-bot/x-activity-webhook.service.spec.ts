@@ -244,3 +244,37 @@ describe('X activity webhook Messages admission', () => {
     });
   });
 });
+
+describe('X activity webhook challenge handshake', () => {
+  const secret = 'consumer-secret';
+  const config = {
+    get: (key: string) =>
+      key === 'X_ACTIVITY_WEBHOOK_ENABLED' ? 'true' : secret,
+  };
+  const service = new XActivityWebhookService(
+    config as never,
+    { log: vi.fn(), warn: vi.fn() } as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
+
+  it('signs the challenge token X sends', () => {
+    const token = Buffer.from('fake challenge ?>~ token').toString('base64');
+
+    expect(service.handleCrcChallenge(token)).toEqual({
+      response_token: `sha256=${createHmac('sha256', secret)
+        .update(token)
+        .digest('base64')}`,
+    });
+  });
+
+  it('signs challenge tokens only, never an event body', () => {
+    const event = JSON.stringify(PAYLOAD);
+
+    expect(() => service.handleCrcChallenge(event)).toThrow(
+      'crc_token is not a challenge token',
+    );
+  });
+});

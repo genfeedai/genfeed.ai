@@ -1,4 +1,5 @@
 import { BetterAuthService } from '@api/auth/better-auth/better-auth.service';
+import { BillingPayerService } from '@api/collections/billing-accounts/services/billing-payer.service';
 import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
@@ -23,6 +24,8 @@ import {
   CreditTransactionCategory,
 } from '@genfeedai/contracts';
 import type { IMarketplaceCreditPurchaseResult } from '@genfeedai/contracts/interfaces/billing';
+import { sleep } from '@genfeedai/helpers/async/sleep';
+import type { MarketplacePurchaseRequest, Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -31,8 +34,22 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  PreconditionFailedException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+
+export class MarketplaceOfferChanged extends PreconditionFailedException {
+  constructor() {
+    super(
+      'The listing or price changed. Nothing was charged. Ask for a new request.',
+    );
+  }
+}
+
+// Separate from client-supplied attempt keys; the deciding admin is not the buyer.
+function requestKey(request: MarketplacePurchaseRequest) {
+  return `marketplace-request:${request.organizationId}:${request.id}`;
+}
 
 const PURCHASE_REFERENCE_TYPE = 'marketplace_purchase';
 const REFUND_EXPIRY_DAYS = 365;
@@ -62,10 +79,12 @@ export class MarketplaceCreditPurchaseService {
     private readonly creditsUtilsService: CreditsUtilsService,
     private readonly creditTransactionsService: CreditTransactionsService,
     private readonly betterAuthService: BetterAuthService,
+    private readonly billingPayer: BillingPayerService,
   ) {}
 
   @HandleErrors('pay for marketplace listing with credits', 'marketplace')
   async payWithCredits(input: {
+    approval?: MarketplacePurchaseRequest;
     idempotencyKey: string;
     listingId: string;
     organizationId: string;
@@ -79,17 +98,30 @@ export class MarketplaceCreditPurchaseService {
       );
     }
 
-    const { listingId, organizationId, userId } = input;
+    const { listingId, organizationId, userId, approval } = input;
+    if (
+      approval &&
+      (approval.organizationId !== organizationId ||
+        approval.listingId !== listingId ||
+        approval.decidedByUserId !== userId ||
+        approval.status !== 'processing')
+    ) {
+      throw new ConflictException(
+        'This request has not been claimed for this purchase.',
+      );
+    }
 
     // One key per buying attempt, scoped to the buyer, so the ledger's global
     // key space cannot be shared with another organization.
-    const callKey = `marketplace-purchase:${organizationId}:${userId}:${listingId}:${input.idempotencyKey.trim()}`;
+    const callKey = approval
+      ? requestKey(approval)
+      : `marketplace-purchase:${organizationId}:${userId}:${listingId}:${input.idempotencyKey.trim()}`;
 
-    // An attempt whose credits went back is over. Charging it again would be
-    // a no-op on the ledger (the charge key already exists), so a retry of the
-    // same attempt could complete the listing without a net payment.
-    if (await this.wasReturned(organizationId, callKey)) {
-      throw new ConflictException(ATTEMPT_ENDED_MESSAGE);
+    const alreadyCharged = await this.admitAttempt(callKey, input);
+    if (approval && alreadyCharged !== null) {
+      throw new ConflictException(
+        'This request already has a payment to settle.',
+      );
     }
 
     // Both tokens are signed before any credit moves, so a signing failure
@@ -104,10 +136,19 @@ export class MarketplaceCreditPurchaseService {
     // A retry of an attempt that already took credits keeps the amount it
     // took, whatever the listing costs now: the marketplace then records, or
     // refuses, that same amount, and a refusal returns exactly what was taken.
-    const alreadyCharged = await this.chargedCredits(organizationId, callKey);
-    const credits = alreadyCharged ?? (await this.quotePrice(listingId));
+    const credits =
+      alreadyCharged ?? (await this.quotePrice(listingId, input.approval));
+    if (alreadyCharged === null) {
+      // The quote is remote. Re-read permission immediately before the debit.
+      await this.billingPayer.requirePurchaser(
+        organizationId,
+        userId,
+        input.approval?.requesterId,
+      );
+    }
 
     await this.takeCredits({
+      approval,
       callKey,
       credits,
       listingId,
@@ -116,12 +157,30 @@ export class MarketplaceCreditPurchaseService {
     });
 
     const purchase: MarketplaceCreditPurchaseInput = {
-      buyerId: userId,
+      buyerId: input.approval?.requesterId ?? userId,
+      ...(input.approval
+        ? { listingRevision: input.approval.listingRevision }
+        : {}),
       creditsPaid: credits,
       idempotencyKey: callKey,
       listingId,
       organizationId,
     };
+    return this.recordPayment(purchase, userId, recordToken, refundToken);
+  }
+
+  private async recordPayment(
+    purchase: MarketplaceCreditPurchaseInput,
+    userId: string,
+    recordToken: string,
+    refundToken: string,
+  ): Promise<IMarketplaceCreditPurchaseResult> {
+    const {
+      idempotencyKey: callKey,
+      creditsPaid: credits,
+      listingId,
+      organizationId,
+    } = purchase;
     const recorded = await this.marketplaceApiClient.recordCreditPurchase(
       purchase,
       recordToken,
@@ -212,6 +271,43 @@ export class MarketplaceCreditPurchaseService {
     );
   }
 
+  /**
+   * Refuses an attempt that is over or that the buyer may not start; answers
+   * the credits it already took, null when it took none.
+   */
+  private async admitAttempt(
+    callKey: string,
+    {
+      organizationId,
+      userId,
+      approval,
+    }: {
+      organizationId: string;
+      userId: string;
+      approval?: MarketplacePurchaseRequest;
+    },
+  ): Promise<number | null> {
+    // An attempt whose credits went back is over. Charging it again would be
+    // a no-op on the ledger (the charge key already exists), so a retry of the
+    // same attempt could complete the listing without a net payment.
+    if (await this.wasReturned(organizationId, callKey)) {
+      throw new ConflictException(ATTEMPT_ENDED_MESSAGE);
+    }
+
+    // An attempt that already took credits may finish, whatever happened to the
+    // buyer's role since: stopping it would leave the credits taken for nothing.
+    const charge = await this.charge(organizationId, callKey);
+    const charged = charge ? Math.abs(charge.amount) : null;
+    if (charged === null) {
+      await this.billingPayer.requirePurchaser(
+        organizationId,
+        userId,
+        approval?.requesterId,
+      );
+    }
+    return charged;
+  }
+
   /** The purchase exists in the marketplace and this attempt paid for it. */
   private async completeRecorded(input: {
     callKey: string;
@@ -252,8 +348,21 @@ export class MarketplaceCreditPurchaseService {
   }
 
   /** The listing's GEN price for a new attempt, or the error that ends it. */
-  private async quotePrice(listingId: string): Promise<number> {
+  private async quotePrice(
+    listingId: string,
+    approval?: MarketplacePurchaseRequest,
+  ): Promise<number> {
     const quote = await this.marketplaceApiClient.getCreditQuote(listingId);
+    if (
+      approval &&
+      quote.status !== 'unavailable' &&
+      (quote.status !== 'ok' ||
+        quote.creditPrice !== approval.creditPrice ||
+        quote.revision !== approval.listingRevision ||
+        quote.title !== approval.listingTitle ||
+        quote.slug !== approval.listingSlug)
+    )
+      throw new MarketplaceOfferChanged();
     if (quote.status === 'not-found') {
       throw new NotFoundException('Listing', listingId);
     }
@@ -268,19 +377,109 @@ export class MarketplaceCreditPurchaseService {
     return quote.creditPrice;
   }
 
-  /** The credits an earlier request of this attempt took, if any. */
-  private async chargedCredits(
-    organizationId: string,
-    callKey: string,
-  ): Promise<number | null> {
-    const charge = await this.creditTransactionsService.findOne(
-      scopedWhere(organizationId, {
-        category: CreditTransactionCategory.DEDUCT,
-        referenceId: callKey,
-        referenceType: PURCHASE_REFERENCE_TYPE,
-      }),
+  /** Recover an interrupted approval without ever initiating another purchase. */
+  async settleRequest(request: MarketplacePurchaseRequest) {
+    const { organizationId, listingId, requesterId, decidedByUserId } = request;
+    const callKey = requestKey(request);
+    if (await this.wasReturned(organizationId, callKey))
+      return { status: 'refunded' } as const;
+    const charge = await this.charge(organizationId, callKey);
+    if (!charge) return { status: 'pending' } as const;
+    const credits = Math.abs(charge.amount);
+    const actor = charge.actorUserId ?? decidedByUserId;
+    if (!actor) throw new ConflictException('Missing purchase decision.');
+    const settled = await this.marketplaceApiClient.refundCreditPurchase(
+      {
+        buyerId: requesterId,
+        creditsPaid: credits,
+        idempotencyKey: callKey,
+        listingId,
+        organizationId,
+      },
+      await this.serviceToken(MARKETPLACE_SERVICE_SCOPES.refundPurchase),
+      { keepCompleted: true },
     );
-    return charge ? Math.abs(charge.amount) : null;
+    if (settled.status === 'completed') {
+      return { status: 'bought', purchaseId: settled.purchaseId } as const;
+    }
+    if (settled.status === 'unavailable') {
+      throw new ServiceUnavailableException(
+        'The payment is still being confirmed. Check again shortly.',
+      );
+    }
+    await this.returnCredits({
+      callKey,
+      credits,
+      listingId,
+      organizationId,
+      userId: actor,
+    });
+    return { status: 'refunded' } as const;
+  }
+
+  private charge(organizationId: string, callKey: string) {
+    return this.creditTransactionsService.findOne(
+      scopedWhere(organizationId, this.chargeReference(callKey)),
+    );
+  }
+
+  private chargeReference(callKey: string) {
+    return {
+      category: CreditTransactionCategory.DEDUCT,
+      referenceId: callKey,
+      referenceType: PURCHASE_REFERENCE_TYPE,
+    };
+  }
+
+  // The debit and timeout recovery both take the same row lock. Retain the
+  // claim version so the successful buyer can still finalize that exact claim.
+  private async lockApproval(
+    tx: Prisma.TransactionClient,
+    request: MarketplacePurchaseRequest,
+  ) {
+    const { id, organizationId, updatedAt, decidedByUserId } = request;
+    const { count } = await tx.marketplacePurchaseRequest.updateMany({
+      where: scopedWhere(organizationId, {
+        id,
+        status: 'processing',
+        updatedAt,
+        decidedByUserId,
+      }),
+      data: { updatedAt },
+    });
+    if (!count)
+      throw new ConflictException(
+        'This purchase is no longer being processed.',
+      );
+  }
+
+  /** Under READ COMMITTED, a debit which won the lock is visible to the second
+   * statement. A debit which lost can no longer match the processing claim. */
+  async reopenUncharged(
+    tx: Prisma.TransactionClient,
+    request: MarketplacePurchaseRequest,
+  ) {
+    const { organizationId } = request;
+    await this.lockApproval(tx, request);
+    const charge = await tx.creditTransaction.findFirst({
+      where: scopedWhere(
+        organizationId,
+        this.chargeReference(requestKey(request)),
+      ),
+      select: { id: true },
+    });
+    if (charge)
+      throw new ConflictException(
+        'Payment is being confirmed. Check again shortly.',
+      );
+    await tx.marketplacePurchaseRequest.updateMany({
+      where: scopedWhere(organizationId, {
+        id: request.id,
+        status: 'processing',
+        updatedAt: request.updatedAt,
+      }),
+      data: { status: 'pending', decidedByUserId: null },
+    });
   }
 
   /** Whether the credits taken for this attempt have already gone back. */
@@ -300,12 +499,14 @@ export class MarketplaceCreditPurchaseService {
 
   /** Take the credits once for this attempt; a low balance takes nothing. */
   private async takeCredits(input: {
+    approval?: MarketplacePurchaseRequest;
     callKey: string;
     credits: number;
     listingId: string;
     organizationId: string;
     userId: string;
   }): Promise<void> {
+    const { approval } = input;
     try {
       await this.retryOnLedgerConflict(() =>
         this.creditsUtilsService.deductCreditsFromOrganization(
@@ -320,6 +521,7 @@ export class MarketplaceCreditPurchaseService {
             referenceId: input.callKey,
             referenceType: PURCHASE_REFERENCE_TYPE,
           },
+          approval ? (tx) => this.lockApproval(tx, approval) : undefined,
         ),
       );
     } catch (error: unknown) {
@@ -393,12 +595,7 @@ export class MarketplaceCreditPurchaseService {
         ) {
           throw error;
         }
-        await new Promise((resolve) =>
-          setTimeout(
-            resolve,
-            LEDGER_CONFLICT_BACKOFF_MS * attempt * (1 + Math.random()),
-          ),
-        );
+        await sleep(LEDGER_CONFLICT_BACKOFF_MS * attempt * (1 + Math.random()));
       }
     }
   }

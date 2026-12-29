@@ -44,6 +44,10 @@ vi.mock('./organization-generation-defaults-card', () => ({
   default: () => <div>Organization generation defaults</div>,
 }));
 
+vi.mock('./organization-switches-card', () => ({
+  default: ({ group }: { group: string }) => <div>{group}</div>,
+}));
+
 vi.mock('./organization-prompt-enhancement-card', () => ({
   default: () => <div>Organization prompt enhancement defaults</div>,
 }));
@@ -72,8 +76,15 @@ vi.mock('@services/core/notifications.service', () => ({
   },
 }));
 
+const access = vi.hoisted(() => ({ canManage: true }));
+
+vi.mock('@/features/settings/access/use-can-manage-organization', () => ({
+  useCanManageOrganization: () => access.canManage,
+}));
+
 describe('SettingsOrganizationPage', () => {
   beforeEach(() => {
+    access.canManage = true;
     vi.clearAllMocks();
     vi.mocked(useBrand).mockReturnValue({
       isReady: true,
@@ -111,9 +122,10 @@ describe('SettingsOrganizationPage', () => {
   it('offers an organization default language', () => {
     render(<SettingsOrganizationPage />);
 
+    expect(screen.getByTestId('org-default-locale-trigger')).toBeEnabled();
     expect(
-      screen.getByTestId('org-default-locale-trigger'),
-    ).toBeInTheDocument();
+      screen.queryByText('Only owners and admins can change these settings.'),
+    ).toBeNull();
   });
 
   it('leaves defaults and fleet controls to their own pages', () => {
@@ -122,5 +134,15 @@ describe('SettingsOrganizationPage', () => {
     expect(screen.queryByText('Organization Identity Defaults')).toBeNull();
     expect(screen.queryByText(/start agent/i)).toBeNull();
     expect(screen.queryByText(/Reveal fleet NSFW/i)).toBeNull();
+  });
+
+  it('shows the language but keeps it read-only for a member who cannot save it', () => {
+    access.canManage = false;
+    render(<SettingsOrganizationPage />);
+
+    expect(screen.getByTestId('org-default-locale-trigger')).toBeDisabled();
+    expect(
+      screen.getByText('Only owners and admins can change these settings.'),
+    ).toBeVisible();
   });
 });

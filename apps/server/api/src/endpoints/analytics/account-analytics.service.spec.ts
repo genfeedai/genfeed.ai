@@ -1,5 +1,13 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import { AccountAnalyticsService } from '@api/endpoints/analytics/account-analytics.service';
 import { AnalyticsMetric } from '@genfeedai/contracts';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.unmock('@genfeedai/prisma');
@@ -45,7 +53,10 @@ describe('AccountAnalyticsService', () => {
     $queryRaw: vi.fn().mockResolvedValue([]),
     accountAnalyticsSnapshot: { findFirst: vi.fn() },
     brand: { findFirst: vi.fn().mockResolvedValue({ id: 'brand-1' }) },
-    credential: { findMany: vi.fn().mockResolvedValue([]) },
+    credential: {
+      findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     organizationSetting: {
       create: vi.fn(),
       findFirst: vi.fn().mockResolvedValue(null),
@@ -74,6 +85,7 @@ describe('AccountAnalyticsService', () => {
     });
 
     expect(result.accounts).toEqual([]);
+    expect(result).toMatchObject({ audienceTotal: null });
     expect(result.unattributedPostCount).toBe(0);
     expect(prisma.credential.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -163,6 +175,44 @@ describe('AccountAnalyticsService', () => {
     ).toBe(1);
   });
 
+  it('totals followers and subscribers before paging for a member limited to one brand', async () => {
+    prisma.credential.findMany.mockResolvedValueOnce([
+      credential(1),
+      credential(2),
+      credential(3),
+    ]);
+    prisma.$queryRaw
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          date: new Date(),
+          credentialId: 'cred-1',
+          followers: 50,
+          subscribers: 50,
+        },
+        {
+          date: new Date(),
+          credentialId: 'cred-2',
+          followers: null,
+          subscribers: 15,
+        },
+        { credentialId: 'other-brand', followers: 999, subscribers: null },
+      ]);
+    const result = await runWithBrandLimit(['brand-1'], () =>
+      service.listAccounts('org-1', { limit: 1, page: 2, brandId: 'brand-1' }),
+    );
+    expect(result.accounts).toHaveLength(1);
+    expect(result).toMatchObject({ audienceTotal: 65, total: 3 });
+    expect(prisma.credential.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          brandId: 'brand-1',
+          organizationId: 'org-1',
+        }),
+      }),
+    );
+  });
   it('lists fifty accounts in one page', async () => {
     prisma.credential.findMany.mockResolvedValue(
       Array.from({ length: 50 }, (_, index) => credential(index)),
@@ -433,6 +483,117 @@ describe('AccountAnalyticsService', () => {
     expect(queries[0]).toContain('WHERE "isDeleted" = false');
     expect(queries[0]).toContain(
       `WHEN "metricAvailability"->>'views' = 'unavailable' THEN NULL`,
+    );
+  });
+
+  describe('YouTube is available only in the Genfeed app', () => {
+    const credentials = [
+      { ...credential(1), platform: 'YOUTUBE' },
+      { ...credential(2), platform: 'INSTAGRAM' },
+    ];
+
+    beforeEach(() => {
+      prisma.credential.findMany.mockImplementation(
+        ({
+          where,
+        }: {
+          where: Parameters<typeof rowsMatchingPlatformWhere>[1];
+        }) => Promise.resolve(rowsMatchingPlatformWhere(credentials, where)),
+      );
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'lists no YouTube account for %s',
+      async (_caller, context) => {
+        const result = await runWithActionOrigin(context, () =>
+          service.listAccounts('org-1', {}),
+        );
+
+        expect(result.accounts.map((a) => a.identity.credentialId)).toEqual([
+          'cred-2',
+        ]);
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'lists the YouTube account for %s',
+      async (_caller, context) => {
+        const result = await runWithActionOrigin(context, () =>
+          service.listAccounts('org-1', {}),
+        );
+
+        expect(result.accounts.map((a) => a.identity.credentialId)).toEqual([
+          'cred-1',
+          'cred-2',
+        ]);
+      },
+    );
+
+    it('lists the YouTube account with no caller context', async () => {
+      const result = await service.listAccounts('org-1', {});
+
+      expect(result.accounts).toHaveLength(2);
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses an explicit YouTube account filter for %s',
+      async (_caller, context) => {
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.listAccounts('org-1', { platform: 'youtube' as never }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses the drill-down of a YouTube account for %s',
+      async (_caller, context) => {
+        prisma.credential.findFirst.mockResolvedValue({ platform: 'YOUTUBE' });
+
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.getAccount('org-1', 'cred-1', {}),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'still opens an Instagram account for %s',
+      async (_caller, context) => {
+        prisma.credential.findFirst.mockResolvedValue({
+          platform: 'INSTAGRAM',
+        });
+
+        const account = await runWithActionOrigin(context, () =>
+          service.getAccount('org-1', 'cred-2', {}),
+        );
+
+        expect(account?.identity.credentialId).toBe('cred-2');
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'counts unattributed posts without YouTube but keeps posts with no platform for %s',
+      async (_caller, context) => {
+        await runWithActionOrigin(context, () =>
+          service.listAccounts('org-1', {}),
+        );
+
+        const [{ where }] = prisma.post.count.mock.calls[0] as [
+          { where: Parameters<typeof rowsMatchingPlatformWhere>[1] },
+        ];
+        const posts = [
+          { platform: 'youtube' },
+          { platform: 'twitter' },
+          { platform: null },
+        ];
+        expect(rowsMatchingPlatformWhere(posts, where)).toEqual([
+          { platform: 'twitter' },
+          { platform: null },
+        ]);
+      },
     );
   });
 });

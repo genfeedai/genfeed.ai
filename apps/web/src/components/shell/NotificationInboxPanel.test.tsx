@@ -1,6 +1,6 @@
 import { ActivityKey, ActivitySource } from '@genfeedai/contracts';
 import type { INotificationInboxItem } from '@genfeedai/contracts/interfaces';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -39,6 +39,7 @@ const item: INotificationInboxItem = {
 };
 function state() {
   return {
+    decision: { isPending: false, mutate: vi.fn() },
     organizationId: 'acme',
     count: { data: { unreadCount: 1 }, isError: false, refetch: vi.fn() },
     history: {
@@ -66,14 +67,93 @@ beforeEach(() => {
 });
 function open() {
   const user = userEvent.setup();
-  render(<NotificationInboxPanel isActive />);
+  render(<NotificationInboxPanel />);
   return user;
 }
 describe('NotificationInboxPanel', () => {
+  it('explains a changed price even after the stale request leaves the inbox', () => {
+    hook.mockReturnValue({
+      ...current,
+      decision: { isError: true, error: { status: 412 } },
+      history: { ...current.history, data: { pages: [{ items: [] }] } },
+    });
+    open();
+    expect(
+      screen.getByText(
+        'The listing or price changed. A new request is needed.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Buy for/ })).toBeNull();
+  });
+
+  it('links an approved member to the listing without offering another charge', () => {
+    current.history.data.pages[0].items = [
+      {
+        ...item,
+        sourceHref: null,
+        topic: 'marketplace.purchase',
+        marketplaceRequest: {
+          id: 'request-1',
+          credits: 450,
+          title: 'Product launch reel',
+          slug: 'studio/launch-reel',
+          requester: '',
+          status: 'bought',
+        },
+      },
+    ];
+    open();
+    expect(
+      screen
+        .getByRole('link', { name: /Purchase complete/ })
+        .getAttribute('href'),
+    ).toMatch(/\/studio\/launch-reel$/);
+    expect(
+      screen.getByText(
+        'Open “Product launch reel” to add it to this workspace at no extra charge.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Buy for/ })).toBeNull();
+  });
+
+  it('lets an admin decide at the price in the request', async () => {
+    current.history.data.pages[0].items = [
+      {
+        ...item,
+        sourceHref: null,
+        topic: 'marketplace.purchase',
+        marketplaceRequest: {
+          id: 'request-1',
+          credits: 450,
+          title: 'Product launch reel',
+          slug: 'shop/reel',
+          requester: 'Sam',
+          status: 'pending',
+        },
+      },
+    ];
+    const user = open();
+    expect(
+      screen.getByText('Sam wants to buy “Product launch reel”'),
+    ).toBeVisible();
+    await user.click(
+      screen.getByRole('button', { name: 'Buy for 450 credits' }),
+    );
+    expect(current.decision.mutate).toHaveBeenCalledWith({
+      id: 'request-1',
+      action: 'buy',
+    });
+    await user.click(screen.getByRole('button', { name: 'Decline' }));
+    expect(current.decision.mutate).toHaveBeenCalledWith({
+      id: 'request-1',
+      action: 'decline',
+    });
+  });
+
   it('shows alerts only, with no activity tab or live activity', async () => {
     open();
     expect(
-      screen.getByRole('heading', { name: 'Notifications' }),
+      screen.getByRole('region', { name: 'Notifications' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -81,6 +161,14 @@ describe('NotificationInboxPanel', () => {
       screen.getByRole('button', { name: 'Mark all read' }),
     ).toBeInTheDocument();
   });
+  it('fades the alerts at both ends of the list', () => {
+    const { container } = render(<NotificationInboxPanel />);
+
+    expect(container.querySelector('.overflow-y-auto')).toHaveClass(
+      'scroll-fade-y',
+    );
+  });
+
   it('titles a policy alert from its source activity', async () => {
     current.history.data.pages[0].items = [
       {
@@ -154,7 +242,11 @@ describe('NotificationInboxPanel', () => {
 
   it('exposes unread state, source link, read actions, and older pages', async () => {
     const user = open();
-    expect(screen.getByText('Unread')).toBeInTheDocument();
+    expect(
+      within(screen.getAllByTestId('notification-inbox-row')[0]).getByText(
+        'Unread',
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /My task/ })).toHaveAttribute(
       'href',
       item.sourceHref,
@@ -307,7 +399,11 @@ describe('NotificationInboxPanel', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Could not mark notifications read',
     );
-    expect(screen.getByText('Unread')).toBeInTheDocument();
+    expect(
+      within(screen.getAllByTestId('notification-inbox-row')[0]).getByText(
+        'Unread',
+      ),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(current.read.mutate).toHaveBeenCalledWith(['item-1']);
   });
@@ -323,13 +419,13 @@ describe('NotificationInboxPanel', () => {
   });
   it('removes newly read alerts and keeps them available in history', async () => {
     const user = userEvent.setup();
-    const view = render(<NotificationInboxPanel isActive />);
+    const view = render(<NotificationInboxPanel />);
     expect(screen.getByText('My task')).toBeVisible();
     current.history.data.pages[0].items = [
       { ...item, readAt: '2026-09-05T11:00:00Z' },
     ];
     current.count.data.unreadCount = 0;
-    view.rerender(<NotificationInboxPanel isActive />);
+    view.rerender(<NotificationInboxPanel />);
     expect(screen.queryByText('My task')).toBeNull();
     expect(screen.getByText(/You are all caught up/)).toBeVisible();
     expect(screen.queryByText('Load older notifications')).toBeNull();
@@ -346,12 +442,12 @@ describe('NotificationInboxPanel', () => {
     current.history.isLoading = true;
     current.history.data.pages = [];
     current.history.hasNextPage = false;
-    const view = render(<NotificationInboxPanel isActive />);
+    const view = render(<NotificationInboxPanel />);
     expect(screen.getByRole('status')).toHaveTextContent(
       'Loading notifications',
     );
     current.history.isLoading = false;
-    view.rerender(<NotificationInboxPanel isActive />);
+    view.rerender(<NotificationInboxPanel />);
     expect(screen.getByText(/You are all caught up/)).toBeInTheDocument();
   });
   it('shows load failure and allows retry', async () => {
@@ -386,29 +482,27 @@ describe('NotificationInboxPanel', () => {
     );
     expect(row).not.toHaveClass('rounded-md');
   });
-  it('loads history only while its view is on screen', () => {
-    const view = render(<NotificationInboxPanel isActive={false} />);
-    expect(hook).toHaveBeenLastCalledWith(false);
-    expect(screen.queryByRole('heading', { name: 'Notifications' })).toBeNull();
-    view.rerender(<NotificationInboxPanel isActive />);
-    expect(hook).toHaveBeenLastCalledWith(true);
-    expect(
-      screen.getByRole('heading', { name: 'Notifications' }),
-    ).toBeInTheDocument();
-  });
-  it('has no close control: the topbar bell closes it', () => {
+  it('leaves room for what to do about a paused schedule', () => {
+    current.history.data.pages[0].items = [
+      {
+        ...item,
+        activity: {
+          brandId: null,
+          createdAt: item.occurredAt,
+          entityId: 'run-1',
+          entityModel: 'WorkflowExecution',
+          id: 'activity-1',
+          key: ActivityKey.WORKFLOW_EXECUTION_FAILED,
+          source: ActivitySource.WORKFLOW_EXECUTION,
+          value: 'The schedule of “Morning post” was paused: turn it back on.',
+        },
+        topic: 'workflow.status',
+      },
+    ];
     open();
-    expect(screen.queryByRole('button', { name: /close/i })).toBeNull();
-  });
-  it('tells its host when a notification opens', async () => {
-    const onNavigate = vi.fn();
-    const user = userEvent.setup();
-    render(<NotificationInboxPanel isActive onNavigate={onNavigate} />);
-    await user.click(screen.getByRole('link', { name: /My task/ }));
-    expect(onNavigate).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/turn it back on/)).toHaveClass('line-clamp-5');
   });
   it('offers a breakout repurpose as its own link beside the row link', async () => {
-    const onNavigate = vi.fn();
     current.history.data.pages[0].items = [
       {
         ...item,
@@ -416,7 +510,7 @@ describe('NotificationInboxPanel', () => {
         outcome: 'completed',
         severity: 'info',
         sourceHref: '/acme/brand/analytics/posts?remixPostId=post-1',
-        sourceLabel: 'Launch reel',
+        sourceLabel: 'Product launch reel',
         action: {
           href: '/acme/brand/analytics/outliers?repurposePostId=post-1&repurposeFrom=instagram&repurposeTo=linkedin',
           kind: 'repurpose',
@@ -425,7 +519,7 @@ describe('NotificationInboxPanel', () => {
       },
     ];
     const user = userEvent.setup();
-    render(<NotificationInboxPanel isActive onNavigate={onNavigate} />);
+    render(<NotificationInboxPanel />);
 
     const action = screen.getByRole('link', { name: 'Repurpose to LinkedIn' });
     expect(action).toHaveAttribute(
@@ -433,7 +527,7 @@ describe('NotificationInboxPanel', () => {
       '/acme/brand/analytics/outliers?repurposePostId=post-1&repurposeFrom=instagram&repurposeTo=linkedin',
     );
     // The row link still opens the source, and no link holds the other.
-    const row = screen.getByRole('link', { name: /Launch reel/ });
+    const row = screen.getByRole('link', { name: /Product launch reel/ });
     expect(row).toHaveAttribute(
       'href',
       '/acme/brand/analytics/posts?remixPostId=post-1',
@@ -443,7 +537,6 @@ describe('NotificationInboxPanel', () => {
     action.addEventListener('click', (event) => event.preventDefault());
     await user.click(action);
     expect(current.read.mutate).toHaveBeenCalledWith(['item-1']);
-    expect(onNavigate).toHaveBeenCalledTimes(1);
   });
   it('shows no repurpose link for a notification without an action', () => {
     open();

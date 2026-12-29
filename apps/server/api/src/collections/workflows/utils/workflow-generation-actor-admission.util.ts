@@ -1,3 +1,4 @@
+import { findActorApiKey } from '@api/authorization/brand-access/actor-api-key.util';
 import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import type { WorkflowAdmissionAvailableSourceV1 } from '@api/collections/workflows/workflow-generation-admission.interface';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -109,16 +110,7 @@ export async function assertWorkflowGenerationActorAdmission(
       (nodeId === undefined || node.id === nodeId),
   );
   if (source.apiKeyId) {
-    const key = await prisma.apiKey.findFirst({
-      select: { scopes: true },
-      where: {
-        id: source.apiKeyId,
-        organizationId: source.organizationId,
-        userId: source.actorUserId,
-        isRevoked: false,
-        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-      },
-    });
+    const key = await findActorApiKey(prisma, actor);
     const scopes = (source.actorScopes ?? []).filter((scope) =>
       key?.scopes.includes(scope),
     );
@@ -126,7 +118,9 @@ export async function assertWorkflowGenerationActorAdmission(
       nodes.flatMap((node) => {
         if (node.type !== 'genfeedAction') return [];
         const action = unwrapExecutableActionNode(node).type;
-        return action === 'videoGen' || action === 'motionControl'
+        return action === 'videoGen' ||
+          action === 'motionControl' ||
+          action === 'orbitBlockout'
           ? [ApiKeyScope.VIDEOS_CREATE]
           : action === 'imageGen'
             ? [ApiKeyScope.IMAGES_CREATE]

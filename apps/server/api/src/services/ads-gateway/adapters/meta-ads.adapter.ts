@@ -107,6 +107,19 @@ export class MetaAdsAdapter implements IAdsAdapter {
     }));
   }
 
+  async listDailyResults(
+    ctx: AdsAdapterContext,
+    params: AdsInsightsParams,
+  ): Promise<UnifiedInsights[]> {
+    this.assertAccountId(ctx);
+    const rows = await this.metaAdsService.listDailyInsights(
+      ctx.accessToken,
+      ctx.adAccountId,
+      this.toMetaInsightsParams(params),
+    );
+    return rows.map((row) => this.toUnifiedInsights([row]));
+  }
+
   async getCampaignInsights(
     ctx: AdsAdapterContext,
     campaignId: string,
@@ -270,7 +283,7 @@ export class MetaAdsAdapter implements IAdsAdapter {
 
   async listAdSets(
     ctx: AdsAdapterContext,
-    campaignId: string,
+    campaignId?: string,
   ): Promise<UnifiedAdSet[]> {
     const adSets = await this.metaAdsService.listAdSets(
       ctx.accessToken,
@@ -281,7 +294,7 @@ export class MetaAdsAdapter implements IAdsAdapter {
 
     return adSets.map((adSet) => this.toAdSet(adSet, campaignId));
   }
-  private toAdSet(adSet: MetaAdSet, campaignId: string): UnifiedAdSet {
+  private toAdSet(adSet: MetaAdSet, campaignId = ''): UnifiedAdSet {
     return {
       campaignId: adSet.campaignId ?? campaignId,
       dailyBudget: adSet.dailyBudget,
@@ -356,6 +369,25 @@ export class MetaAdsAdapter implements IAdsAdapter {
 
     return ads.map((ad) => this.toAd(ad, adSetId));
   }
+
+  async listAdsByIds(
+    ctx: AdsAdapterContext,
+    adIds: string[],
+  ): Promise<UnifiedAd[]> {
+    this.assertAccountId(ctx);
+    const ads = await this.metaAdsService.listAdsByIds(
+      ctx.accessToken,
+      ctx.adAccountId,
+      adIds,
+    );
+    return ads.map((ad) => this.toAd(ad));
+  }
+
+  private assertAccountId({ adAccountId }: AdsAdapterContext): void {
+    if (!META_ACCOUNT_ID.test(adAccountId))
+      throw new BadRequestException('Invalid Meta ad account ID.');
+  }
+
   private toAd(ad: MetaAd, adSetId?: string): UnifiedAd {
     return {
       adSetId: ad.adSetId ?? adSetId ?? '',
@@ -475,6 +507,7 @@ export class MetaAdsAdapter implements IAdsAdapter {
       dateStop: row.dateStop,
       impressions: row.impressions,
       platform: this.platform,
+      ...(row.reach === undefined ? {} : { reach: row.reach }),
       spend: row.spend,
     };
   }

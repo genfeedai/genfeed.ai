@@ -232,6 +232,10 @@ vi.mock('@/features/studio/playground/hooks/useStudioLooks', () => ({
   }),
 }));
 
+vi.mock('@contexts/user/brand-context/brand-context', () => ({
+  useBrandId: () => 'active-brand',
+}));
+
 const estimateMocks = vi.hoisted(() => ({
   resolve: vi.fn(),
 }));
@@ -459,6 +463,35 @@ describe('StudioPlaygroundComposer', () => {
     expect(baseProps.onRemoveAttachedAsset).toHaveBeenCalledWith('reference');
   });
 
+  it.each([true, false])(
+    'respects credit visibility %s for the maximum before submission',
+    (visible) => {
+      walletMocks.showCredits = visible;
+      estimateMocks.resolve.withImplementation(
+        () => ({ credits: 5, maximumCredits: 5, status: 'estimated' }),
+        () => {
+          render(
+            <StudioPlaygroundComposer
+              {...baseProps}
+              models={[
+                { key: 'banana', label: 'Nano Banana 2 Lite' } as IModel,
+              ]}
+              prompt="A green apple"
+              settings={{ ...settings, modelKey: 'banana' }}
+              type="image"
+            />,
+          );
+          expect(
+            screen.queryByText(/Unused credits are returned/) !== null,
+          ).toBe(visible);
+          if (visible)
+            expect(
+              screen.getByText('Up to 5 credits. Unused credits are returned.'),
+            ).toBeInTheDocument();
+        },
+      );
+    },
+  );
   describe('Advanced Mode', () => {
     afterEach(() => {
       advancedModeMocks.isAdvancedMode = true;
@@ -1986,6 +2019,66 @@ describe('StudioPlaygroundComposer', () => {
     ).toBeInTheDocument();
   });
 
+  describe('a video approved from the Replicate registry', () => {
+    const model = {
+      category: ModelCategory.VIDEO,
+      key: 'kwaivgi/kling-v4.5-preview',
+      label: 'Kling 4.5 Preview',
+      provider: ModelProvider.REPLICATE,
+      lifecycle: ModelLifecycle.AVAILABLE,
+      isActive: true,
+      hasEndFrame: true,
+      hasSpeech: true,
+      hasAudioToggle: false,
+      resolutions: ['480p', '1080p'],
+      defaultResolution: '1080p',
+    };
+    function renderVideo() {
+      render(
+        <StudioPlaygroundComposer
+          {...baseProps}
+          models={[model] as IModel[]}
+          prompt="A boat crosses the bay"
+          settings={{
+            ...settings,
+            modelKey: model.key,
+            duration: 10,
+            resolution: '480p',
+          }}
+          type="video"
+        />,
+      );
+    }
+
+    it('offers the end frame alongside the start frame in Add context', async () => {
+      renderVideo();
+      fireEvent.pointerDown(
+        screen.getByRole('button', { name: 'Add context' }),
+      );
+      expect(
+        await screen.findByRole('menuitem', { name: 'Start frame' }),
+      ).toBeVisible();
+      expect(screen.getByRole('menuitem', { name: 'End frame' })).toBeVisible();
+    });
+
+    it('quotes the submitted resolution with native sound even when the saved toggle is off', () => {
+      estimateMocks.resolve.withImplementation(
+        () => ({ credits: 74, status: 'estimated' }),
+        renderVideo,
+      );
+      expect(estimateMocks.resolve.mock.lastCall?.[0]).toMatchObject({
+        category: 'video',
+        modelKey: model.key,
+        duration: 10,
+        resolution: '480p',
+        isAudioEnabled: true,
+      });
+      expect(
+        screen.getByText('Uses about 62% of your remaining usage'),
+      ).toBeVisible();
+    });
+  });
+
   it('offers start and end frames in Auto video', async () => {
     advancedModeMocks.isAdvancedMode = false;
     render(
@@ -2268,6 +2361,55 @@ describe('StudioPlaygroundComposer', () => {
     expect(
       screen.getByRole('button', { name: 'Generate' }),
     ).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('shows the price for the original Klein photo, waits for it, and submits that ceiling', () => {
+    const key = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B;
+    const props = {
+      ...baseProps,
+      attachedAssets: [
+        {
+          id: 'attach',
+          ingredientId: 'photo-id',
+          name: 'Phone photo',
+          kind: 'image' as const,
+          role: 'reference' as const,
+          source: 'upload' as const,
+          previewUrl: 'blob:preview',
+        },
+      ],
+      models: [
+        {
+          key,
+          category: ModelCategory.IMAGE,
+          provider: ModelProvider.REPLICATE,
+          isActive: true,
+          label: 'FLUX.2 Klein',
+        } as IModel,
+      ],
+      type: 'image' as const,
+      settings: { ...settings, modelKey: key },
+      prompt: 'A product photo',
+    };
+    estimateMocks.resolve.mockReturnValue({ credits: null, status: 'loading' });
+    const { rerender } = render(<StudioPlaygroundComposer {...props} />);
+    const send = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    send();
+    expect(baseProps.onSubmit.mock.calls).toEqual([]);
+    expect(estimateMocks.resolve.mock.lastCall?.[0]?.brandId).toBe(
+      'active-brand',
+    );
+    expect(estimateMocks.resolve.mock.lastCall?.[0]?.referenceUrls).toEqual([
+      expect.stringMatching(/\/images\/photo-id$/),
+    ]);
+    estimateMocks.resolve.mockReturnValue({ credits: 4, status: 'estimated' });
+    rerender(<StudioPlaygroundComposer {...props} />);
+    expect(screen.getByText('4 credits')).toBeVisible();
+    send();
+    expect(baseProps.onSubmit.mock.calls).toEqual([
+      [{ maximumImageCredits: 4 }],
+    ]);
   });
 
   it('updates the pre-send cost warning for the selected resolution', () => {

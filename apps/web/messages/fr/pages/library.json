@@ -77,6 +77,7 @@
     "modelUnavailable": "Impossible de charger ce modèle 3D.",
     "openPreview": "Ouvrir l’aperçu en taille réelle",
     "origin": "Origine",
+    "originallyFrom": "Elle-même créée à partir de",
     "prompt": "Prompt",
     "provider": "Fournisseur",
     "renameFailed": "Impossible de renommer cet élément. Réessayez.",
@@ -136,6 +137,7 @@
     "moveSelected": "{count, plural, one {Déplacer # asset sélectionné vers une autre marque} other {Déplacer # assets sélectionnés vers une autre marque}}",
     "moved": "{count, plural, one {# asset déplacé} other {# assets déplacés}} vers {destination}",
     "noMatch": "Aucune marque correspondante.",
+    "noTargets": "Il n’y a aucune marque vers laquelle vous pouvez déplacer des assets.",
     "overLimit": "Sélectionnez jusqu'à {limit} assets pour les déplacer ensemble vers une autre marque",
     "partial": "{moved} déplacés vers {destination}. {refused} sont restés en place : une publication les utilise, ils sont encore en cours, ou vous ne pouvez pas les modifier.",
     "searchLabel": "Rechercher des marques",
@@ -260,7 +262,7 @@
       "videoUrl": "URL vidéo",
       "transcriptUrl": "URL du fichier de sous-titres (facultatif)",
       "generateTranscript": "Générer une transcription",
-      "generateTranscriptHint": "Déduit de votre quota lorsque la page n’a pas de sous-titres. Les sources désactivées échouent au lieu de générer.",
+      "generateTranscriptHint": "Si la page n’a pas de sous-titres, cela coûte 1 crédit par tranche de {seconds} secondes, jusqu’à {minutes} minutes. Les sources désactivées échouent au lieu de générer.",
       "sourceType": "Type de source",
       "titleLabel": "Titre",
       "titlePlaceholder": "Page des tarifs",
@@ -379,13 +381,9 @@
     "elements": {
       "actions": {
         "edit": "Modifier",
-        "editFor": "Modifier {name}",
-        "remove": "Retirer",
-        "removeFor": "Retirer {name}"
+        "remove": "Retirer"
       },
       "columns": {
-        "files": "Fichiers de référence",
-        "name": "Nom",
         "type": "Type"
       },
       "create": {
@@ -397,13 +395,9 @@
         "save": "Enregistrer les modifications",
         "title": "Modifier l’élément"
       },
-      "empty": "Conservez ici les lieux, styles et accessoires que cette marque réutilise, chacun avec sa description et ses fichiers de référence.",
-      "emptyTitle": "Aucun élément pour le moment",
-      "noMatches": "Aucun élément correspondant",
       "errors": {
         "createFailed": "Impossible de créer l’élément. Vérifiez que l’identifiant est unique dans cette marque et réessayez.",
         "invalidHandle": "L’identifiant doit comporter de 2 à 32 caractères : lettres minuscules, chiffres, tirets ou tirets bas.",
-        "loadFailed": "Impossible de charger les éléments",
         "missingName": "Le nom est obligatoire.",
         "removeFailed": "Impossible de retirer l’élément. Réessayez.",
         "updateFailed": "Impossible d’enregistrer l’élément. Vérifiez que l’identifiant est unique dans cette marque et réessayez."
@@ -422,13 +416,11 @@
         "add": "Ajouter depuis la Bibliothèque",
         "cover": "Couverture",
         "count": "{count} images sur {max}. Liées, jamais copiées. La première sert de couverture.",
-        "empty": "Aucun fichier pour l’instant.",
         "galleryTitle": "Ajouter des fichiers de référence",
         "imageAlt": "Fichier de référence {position} de {name}",
         "limit": "Un élément peut avoir jusqu’à {max} fichiers. Retirez-en un pour en ajouter un autre.",
         "moveDown": "Descendre le fichier {position}",
         "moveUp": "Monter le fichier {position}",
-        "more": "+{count}",
         "remove": "Retirer le fichier {position}",
         "title": "Fichiers de référence"
       },
@@ -445,8 +437,13 @@
         "PROP": "Accessoire",
         "STYLE": "Style"
       },
-      "removed": "{name} retiré.",
-      "title": "Éléments"
+      "removed": "{name} retiré."
+    },
+    "list": {
+      "empty": "Créez un personnage ou enregistrez les lieux, styles et accessoires que cette marque réutilise. Utilisez chacun avec son @identifiant.",
+      "emptyTitle": "Aucune référence pour le moment",
+      "loadFailed": "Impossible de charger les références",
+      "noMatches": "Aucune référence correspondante"
     }
   },
   "overview": {
@@ -849,5 +846,11 @@
     "thumbnails": "Miniatures",
     "showAsset": "Voir {name}",
     "navigation": "Aperçu du média. Utilisez les flèches gauche et droite pour naviguer."
+  },
+  "shareVoice": {
+    "action": "Partager avec toutes les marques",
+    "badge": "Toutes les marques",
+    "success": "{name} est maintenant disponible pour toutes les marques.",
+    "error": "Impossible de partager cette voix."
   }
 }

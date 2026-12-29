@@ -58,7 +58,8 @@ export class LoginPage {
     );
     this.magicLinkButton = page.getByRole('link', { name: /magic link/i });
     this.passwordModeButton = page.getByRole('link', {
-      name: /email\s*\/\s*password/i,
+      name: 'Email & password',
+      exact: true,
     });
 
     // Next retains previous routes hidden in the DOM; use the active logo.

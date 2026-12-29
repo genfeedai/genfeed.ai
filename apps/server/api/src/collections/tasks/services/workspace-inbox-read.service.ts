@@ -3,6 +3,8 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import type { IWorkspaceInboxReadState } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -35,7 +37,8 @@ export class WorkspaceInboxReadService {
             }),
             select: { taskId: true, seenUpdatedAt: true },
           }),
-      this.prisma.$queryRaw<{ unreadCount: number }[]>(Prisma.sql`
+      runHandledRawSql('brand-filtered', () =>
+        this.prisma.$queryRaw<{ unreadCount: number }[]>(Prisma.sql`
         SELECT COUNT(*)::int AS "unreadCount"
         FROM tasks t
         LEFT JOIN workspace_inbox_reads r
@@ -44,7 +47,9 @@ export class WorkspaceInboxReadService {
         WHERE t."organizationId" = ${organizationId} AND t."isDeleted" = false
           AND t."dismissedAt" IS NULL AND t."reviewState" <> 'dismissed'
           AND (r."seenUpdatedAt" IS NULL OR r."seenUpdatedAt" < t."updatedAt")
+          ${brandLimitSql('t."brandId"')}
       `),
+      ),
     ]);
     return {
       id: organizationId,
@@ -115,16 +120,19 @@ export class WorkspaceInboxReadService {
   ): Promise<IWorkspaceInboxReadState> {
     // One atomic, set-based write for any queue size. The live-task join also
     // ignores tasks deleted after validation without marking other tenants.
-    await this.prisma.$executeRaw(Prisma.sql`
+    await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$executeRaw(Prisma.sql`
       INSERT INTO workspace_inbox_reads (id, "organizationId", "userId", "taskId", "seenUpdatedAt", "updatedAt")
       SELECT gen_random_uuid()::text, ${organizationId}, ${userId}, v."taskId", v."seenUpdatedAt", NOW()
       FROM (${versions}) v
       JOIN tasks t ON t.id = v."taskId" AND t."organizationId" = ${organizationId}
       WHERE t."isDeleted" = false AND v."seenUpdatedAt" <= t."updatedAt"
+        ${brandLimitSql('t."brandId"')}
       ON CONFLICT ("organizationId", "userId", "taskId") DO UPDATE SET
         "seenUpdatedAt" = GREATEST(workspace_inbox_reads."seenUpdatedAt", EXCLUDED."seenUpdatedAt"),
         "isDeleted" = false, "updatedAt" = NOW()
-    `);
+    `),
+    );
     return this.list(organizationId, userId);
   }
 }

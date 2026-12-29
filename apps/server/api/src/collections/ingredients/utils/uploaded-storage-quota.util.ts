@@ -1,6 +1,7 @@
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientOrigin } from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { traced } from '@libs/tracing/traced';
 import { HttpException, HttpStatus } from '@nestjs/common';
 
@@ -40,13 +41,15 @@ export const readUploadedStorageBytes = traced(
     organizationId: string,
   ): Promise<number> => {
     // sql-risk-audit: ignore raw-sql-review -- Tagged template (every value is a bound parameter), one organization, aggregate only; the join reads the row's own metadata.
-    const rows = await prisma.$queryRaw<{ bytes: number | null }[]>(Prisma.sql`
+    const rows = await runHandledRawSql('organization-wide', () =>
+      prisma.$queryRaw<{ bytes: number | null }[]>(Prisma.sql`
     SELECT COALESCE(SUM(COALESCE(i."fileSize", m."size", 0)), 0)::float8 AS "bytes"
     FROM "ingredients" i
     LEFT JOIN "metadata" m ON m."id" = i."metadataId"
     WHERE i."organizationId" = ${organizationId}
       AND i."origin" = ${IngredientOrigin.UPLOADED}::"IngredientOrigin"
-      AND i."isDeleted" = false`);
+      AND i."isDeleted" = false`),
+    );
 
     return Number(rows[0]?.bytes ?? 0);
   },

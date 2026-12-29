@@ -37,11 +37,47 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@workers/config/config.service';
+import {
+  nextSweepCursor,
+  SWEEP_PAGE_SIZE,
+} from '@workers/scheduling/read-sweep-pages.util';
 import { TrendIngestionHealthService } from '@workers/services/trend-ingestion-health.service';
 import { findOrganizationsRefusedTrendRefresh } from '@workers/services/trend-refresh-admission.util';
 
 const SYSTEM_MAINTENANCE_PRINCIPAL_ID = 'genfeed-public-tools';
 const REFRESH_WINDOW_MS = TREND_REFRESH_WINDOW_MS;
+/** Gap between two discovery pages, so their tasks do not all run at once (#5961). */
+const DISCOVERY_PAGE_DELAY_MS = 15 * 60 * 1000;
+
+const NATIVE_TREND_PLATFORMS: PrismaCredentialPlatform[] = [
+  PrismaCredentialPlatform.INSTAGRAM,
+  PrismaCredentialPlatform.LINKEDIN,
+  PrismaCredentialPlatform.PINTEREST,
+  PrismaCredentialPlatform.REDDIT,
+  PrismaCredentialPlatform.TIKTOK,
+  PrismaCredentialPlatform.TWITTER,
+  PrismaCredentialPlatform.YOUTUBE,
+];
+
+type ScopedDiscoveryRequest = TrendsMaintenanceRequest & {
+  /** Id of the last row of the previous page. */
+  after?: string;
+  /** Niche discovery reads connected accounts first, then trend preferences. */
+  from?: 'preferences';
+};
+
+type BrandScope = {
+  brandId: string | null;
+  organizationId: string | null;
+};
+
+function nicheRefreshJobId(now: Date): string {
+  return `trends-niche-refresh-${now.toISOString().slice(0, 10)}`;
+}
+
+function scopedRefreshJobId(now: Date): string {
+  return `trends-scoped-refresh-${Math.floor(now.getTime() / REFRESH_WINDOW_MS)}`;
+}
 
 @Injectable()
 export class CronTrendsService implements OnModuleInit {
@@ -87,11 +123,11 @@ export class CronTrendsService implements OnModuleInit {
    */
   async refreshGlobalTrends(now = new Date()): Promise<void> {
     if (!this.configService.isDevSchedulersEnabled) return;
+    const requestedAt = now.toISOString();
     await this.enqueue(
       buildNicheTrendsRefreshWorkflowDefinition(),
-      'scheduled-niche-trends-refresh',
-      `trends-niche-refresh-${now.toISOString().slice(0, 10)}`,
-      now,
+      { requestedAt, source: 'scheduled-niche-trends-refresh' },
+      nicheRefreshJobId(now),
       NICHE_REFRESH_START_DELAY_MS,
     );
     if (!isTrendRefreshDay(now)) return;
@@ -104,15 +140,13 @@ export class CronTrendsService implements OnModuleInit {
     await Promise.all([
       this.enqueue(
         buildTrendsRefreshWorkflowDefinition(),
-        'scheduled-trends-refresh',
+        { requestedAt, source: 'scheduled-trends-refresh' },
         `trends-refresh-${windowId}`,
-        now,
       ),
       this.enqueue(
         buildScopedTrendsRefreshWorkflowDefinition(),
-        'scheduled-scoped-native-trends-refresh',
-        `trends-scoped-refresh-${windowId}`,
-        now,
+        { requestedAt, source: 'scheduled-scoped-native-trends-refresh' },
+        scopedRefreshJobId(now),
         SCOPED_REFRESH_START_DELAY_MS,
       ),
     ]);
@@ -169,10 +203,12 @@ export class CronTrendsService implements OnModuleInit {
     );
     this.workflowRunner.registerAction(
       TRENDS_MAINTENANCE_ACTION_IDS.DISCOVER_SCOPED,
-      ({ input }) =>
-        input.dataset === 'niche-videos'
-          ? this.discoverNicheVideoTasks()
-          : this.discoverNativeTrendTasks(),
+      ({ input }) => {
+        const request = input.request as ScopedDiscoveryRequest;
+        return input.dataset === 'niche-videos'
+          ? this.discoverNicheVideoTasks(request)
+          : this.discoverNativeTrendTasks(request);
+      },
     );
     this.workflowRunner.registerAction(
       TRENDS_MAINTENANCE_ACTION_IDS.FETCH_SCOPED,
@@ -208,18 +244,27 @@ export class CronTrendsService implements OnModuleInit {
     };
   }
 
-  private async discoverNativeTrendTasks(): Promise<{
+  /**
+   * One page of connected accounts per execution. The next page is queued before
+   * this one is filtered or refreshed, so a tenant that keeps failing cannot
+   * keep the pages after it from running.
+   */
+  private async discoverNativeTrendTasks(
+    request: ScopedDiscoveryRequest,
+  ): Promise<{
     items: ScopedTrendRefreshTask[];
   }> {
-    const connected = await this.findConnectedBrandCredentials([
-      PrismaCredentialPlatform.INSTAGRAM,
-      PrismaCredentialPlatform.LINKEDIN,
-      PrismaCredentialPlatform.PINTEREST,
-      PrismaCredentialPlatform.REDDIT,
-      PrismaCredentialPlatform.TIKTOK,
-      PrismaCredentialPlatform.TWITTER,
-      PrismaCredentialPlatform.YOUTUBE,
-    ]);
+    const { after, scopes: connected } = await this.readConnectedBrandPage(
+      NATIVE_TREND_PLATFORMS,
+      request.after,
+    );
+    if (after) {
+      await this.enqueueDiscoveryPage(
+        buildScopedTrendsRefreshWorkflowDefinition(),
+        scopedRefreshJobId(new Date(request.requestedAt)),
+        { ...request, after },
+      );
+    }
 
     const credentials = await this.withoutRefusedOrganizations(connected);
 
@@ -258,25 +303,32 @@ export class CronTrendsService implements OnModuleInit {
   /**
    * A brand is searched on TikTok when it set niche keywords, hashtags or
    * categories, or has a connected TikTok account (then its description
-   * supplies the query). Never every brand: each run is billed.
+   * supplies the query). Never every brand: each run is billed. One page per
+   * execution: connected accounts first, then trend preferences.
    */
-  private async discoverNicheVideoTasks(): Promise<{
+  private async discoverNicheVideoTasks(
+    request: ScopedDiscoveryRequest,
+  ): Promise<{
     items: ScopedTrendRefreshTask[];
   }> {
-    const [credentials, preferences] = await Promise.all([
-      this.findConnectedBrandCredentials([PrismaCredentialPlatform.TIKTOK]),
-      // tenant-scope-ignore: trend preferences are read for every organization to plan one platform-wide search
-      this.prisma.trendPreferences.findMany({
-        select: { brandId: true, config: true, organizationId: true },
-        where: { brandId: { not: null }, isDeleted: false },
-      }),
-    ]);
+    const { brands, next } =
+      request.from === 'preferences'
+        ? await this.readNicheSignalPage(request.after)
+        : await this.readTikTokBrandPage(request.after);
+    if (next) {
+      await this.enqueueDiscoveryPage(
+        buildNicheTrendsRefreshWorkflowDefinition(),
+        nicheRefreshJobId(new Date(request.requestedAt)),
+        {
+          requestedAt: request.requestedAt,
+          source: request.source,
+          ...next,
+        },
+      );
+    }
 
     const nicheBrands = new Map<string, ScopedTrendRefreshTask>();
-    for (const { brandId, organizationId } of [
-      ...credentials,
-      ...preferences.filter(({ config }) => this.hasNicheSignals(config)),
-    ]) {
+    for (const { brandId, organizationId } of brands) {
       if (brandId && organizationId) {
         nicheBrands.set(brandId, {
           brandId,
@@ -324,16 +376,136 @@ export class CronTrendsService implements OnModuleInit {
     );
   }
 
-  private findConnectedBrandCredentials(platforms: PrismaCredentialPlatform[]) {
-    return this.prisma.credential.findMany({
-      distinct: ['organizationId', 'brandId', 'platform'],
-      select: { brandId: true, organizationId: true, platform: true },
+  /**
+   * One page of connected accounts as organization, brand and platform scopes,
+   * without the scopes an earlier page already covered.
+   */
+  private async readConnectedBrandPage(
+    platforms: PrismaCredentialPlatform[],
+    after: string | undefined,
+  ) {
+    const rows = await this.prisma.credential.findMany({
+      orderBy: { id: 'asc' },
+      select: {
+        brandId: true,
+        id: true,
+        organizationId: true,
+        platform: true,
+      },
+      take: SWEEP_PAGE_SIZE,
       where: {
         brandId: { not: null },
+        // Undefined on the first page, which Prisma reads as no filter.
+        id: after ? { gt: after } : undefined,
         isConnected: true,
         isDeleted: false,
         organizationId: { not: null },
         platform: { in: platforms },
+      },
+    });
+    const earlier =
+      after && rows.length > 0
+        ? await this.prisma.credential.findMany({
+            select: { brandId: true, organizationId: true, platform: true },
+            where: {
+              brandId: { in: rows.flatMap(({ brandId }) => brandId ?? []) },
+              id: { lte: after },
+              isConnected: true,
+              isDeleted: false,
+              organizationId: { not: null },
+              platform: { in: platforms },
+            },
+          })
+        : [];
+    const keyOf = (row: BrandScope & { platform: string }) =>
+      `${row.organizationId}:${row.brandId}:${row.platform}`;
+    const covered = new Set(earlier.map(keyOf));
+    const scopes = new Map(
+      rows
+        .filter((row) => !covered.has(keyOf(row)))
+        .map((row) => [keyOf(row), row]),
+    );
+    return {
+      after: nextSweepCursor(rows, ({ id }) => id),
+      scopes: [...scopes.values()],
+    };
+  }
+
+  private async readTikTokBrandPage(after: string | undefined) {
+    const page = await this.readConnectedBrandPage(
+      [PrismaCredentialPlatform.TIKTOK],
+      after,
+    );
+    const next: Pick<ScopedDiscoveryRequest, 'after' | 'from'> = page.after
+      ? { after: page.after }
+      : { from: 'preferences' };
+    return { brands: page.scopes, next };
+  }
+
+  /**
+   * Brands with niche signals in one page of trend preferences. A brand with a
+   * connected TikTok account, or one an earlier page listed, is left out.
+   */
+  private async readNicheSignalPage(after: string | undefined) {
+    // tenant-scope-ignore: trend preferences are read for every organization to plan one platform-wide search
+    const rows = await this.prisma.trendPreferences.findMany({
+      orderBy: { id: 'asc' },
+      select: {
+        brandId: true,
+        config: true,
+        id: true,
+        organizationId: true,
+      },
+      take: SWEEP_PAGE_SIZE,
+      where: {
+        brandId: { not: null },
+        isDeleted: false,
+        ...(after ? { id: { gt: after } } : {}),
+      },
+    });
+    const signalled = rows.filter(({ config }) => this.hasNicheSignals(config));
+    const brandIds = signalled.flatMap(({ brandId }) => brandId ?? []);
+    const [connected, earlier] = await Promise.all([
+      brandIds.length > 0
+        ? this.prisma.credential.findMany({
+            select: { brandId: true },
+            where: {
+              brandId: { in: brandIds },
+              isConnected: true,
+              isDeleted: false,
+              organizationId: { not: null },
+              platform: { in: [PrismaCredentialPlatform.TIKTOK] },
+            },
+          })
+        : [],
+      after && brandIds.length > 0
+        ? this.readEarlierPreferences(brandIds, after)
+        : [],
+    ]);
+    const covered = new Set([
+      ...connected.map(({ brandId }) => brandId),
+      ...earlier
+        .filter(({ config }) => this.hasNicheSignals(config))
+        .map(({ brandId }) => brandId),
+    ]);
+    const cursor = nextSweepCursor(rows, ({ id }) => id);
+    const next: Pick<ScopedDiscoveryRequest, 'after' | 'from'> | undefined =
+      cursor ? { after: cursor, from: 'preferences' } : undefined;
+    return {
+      brands: signalled.filter(({ brandId }) => !covered.has(brandId)),
+      next,
+    };
+  }
+
+  /** The preferences of these brands that earlier pages already read. */
+  private readEarlierPreferences(brandIds: string[], after: string) {
+    // tenant-scope-ignore: same platform-wide plan, limited to the brands of one page
+    return this.prisma.trendPreferences.findMany({
+      select: { brandId: true, config: true },
+      where: {
+        brandId: { in: brandIds },
+        id: { lte: after },
+        isDeleted: false,
       },
     });
   }
@@ -383,24 +555,32 @@ export class CronTrendsService implements OnModuleInit {
     return { count: trends.length, platform: task.platform };
   }
 
+  private async enqueueDiscoveryPage(
+    definition: SystemWorkflowGraphDefinition,
+    baseJobId: string,
+    request: ScopedDiscoveryRequest,
+  ): Promise<void> {
+    await this.enqueue(
+      definition,
+      request,
+      `${baseJobId}-${request.from ?? 'accounts'}-after-${request.after ?? 'start'}`,
+      DISCOVERY_PAGE_DELAY_MS,
+    );
+  }
+
   private async enqueue(
     definition: SystemWorkflowGraphDefinition,
-    source: string,
+    request: ScopedDiscoveryRequest,
     jobId: string,
-    now: Date,
     delayMs?: number,
   ): Promise<string> {
-    const request: TrendsMaintenanceRequest = {
-      requestedAt: now.toISOString(),
-      source,
-    };
     const queued = await this.workflowQueue.queueSystemWorkflow(
       {
         actionType: definition.canonicalId,
         canonicalId: definition.canonicalId,
         inputValues: { request },
         organizationId: SYSTEM_MAINTENANCE_PRINCIPAL_ID,
-        source,
+        source: request.source,
         trigger: WorkflowExecutionTrigger.SCHEDULED,
         userId: SYSTEM_MAINTENANCE_PRINCIPAL_ID,
       },

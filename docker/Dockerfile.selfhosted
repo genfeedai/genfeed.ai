@@ -47,6 +47,17 @@ RUN python3 -m venv /opt/yt-dlp \
     && ln -s /opt/yt-dlp/bin/yt-dlp /usr/local/bin/yt-dlp \
     && rm /tmp/yt-dlp.requirements.txt
 
+# The label-lock compositor (apps/server/files/label-lock): the files service
+# runs it to paint label artwork over the product in a generated video. NumPy
+# and OpenCV are pinned with their hashes in docker/label-lock.requirements.txt.
+COPY docker/label-lock.requirements.txt /tmp/label-lock.requirements.txt
+COPY apps/server/files/label-lock/label_lock.py /opt/label-lock/label_lock.py
+RUN python3 -m venv /opt/label-lock \
+    && /opt/label-lock/bin/pip install --no-cache-dir --require-hashes --only-binary=:all: -r /tmp/label-lock.requirements.txt \
+    && printf '#!/bin/sh\nexec /opt/label-lock/bin/python -I /opt/label-lock/label_lock.py "$@"\n' > /usr/local/bin/label-lock \
+    && chmod 755 /usr/local/bin/label-lock \
+    && rm /tmp/label-lock.requirements.txt
+
 # Point ffmpeg-static at the apt ffmpeg (see apt block above). Set in `base`, so
 # both the builder (install-time download skip) and the runtime (services spawn
 # the export) inherit it.
@@ -332,6 +343,6 @@ VOLUME /data
 # 3000 web · 3010 api · 3011 WebSocket · 3012 files (local media) · 3014 mcp (proxies to the api)
 EXPOSE 3000 3010 3011 3012 3014
 USER appuser
-RUN yt-dlp --version && ffmpeg -version > /dev/null
+RUN yt-dlp --version && ffmpeg -version > /dev/null && label-lock --self-test > /dev/null
 
 ENTRYPOINT ["tini", "--", "/entrypoint.sh"]

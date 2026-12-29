@@ -1,3 +1,4 @@
+import { hiddenYoutubeWhere } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { resolveGenerationBrand } from '@api/collections/brands/utils/resolve-generation-brand.util';
@@ -44,6 +45,7 @@ import {
 import { resolvePublishValidationMedia } from '@api/services/agent-orchestrator/tools/agent-publish-target.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { brandReadScope } from '@api/services/agent-orchestrator/utils/agent-brand-read-scope.util';
+import { readToolError } from '@api/services/agent-orchestrator/utils/read-tool-error.util';
 import { PresignedUploadService } from '@api/services/uploads/presigned-upload.service';
 import { isCloudDeployment } from '@genfeedai/config';
 import {
@@ -59,7 +61,7 @@ import {
   serializeAgentBrands,
 } from '@genfeedai/serializers';
 import { Traced } from '@libs/tracing/traced';
-import { HttpException, Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 
 type AgentBrandsServiceLike = {
   attachBrandKitAssetRelations?: (
@@ -169,7 +171,12 @@ export class AgentWorkspaceToolHandler {
         ),
       };
     }
-    if (sections.has('usage')) {
+    if (sections.has('usage') && ctx.apiKeyContext?.allowedBrandIds) {
+      // Usage figures add up the whole organization's ledger (#14151).
+      data.usage = await this.creditTransactionsService.getBalanceMetrics(
+        ctx.organizationId,
+      );
+    } else if (sections.has('usage')) {
       // The daily/weekly/monthly series feed dashboard charts, not agents.
       const metrics = await this.creditTransactionsService.getUsageMetrics(
         ctx.organizationId,
@@ -405,11 +412,20 @@ export class AgentWorkspaceToolHandler {
     return {
       creditsUsed: 0,
       data: {
+        // A character another organization granted is use-only: its pictures
+        // are not in this Library, so their ids are left out.
         characters: mentions.map((mention) => ({
           description: mention.label,
           handle: mention.handle,
           hasReferenceImage: mention.hasReferenceImage,
+          id: mention.id,
           label: mention.label,
+          ...(mention.isGranted
+            ? {
+                grantedByOrganizationName: mention.grantedByOrganizationName,
+                isGranted: true,
+              }
+            : { pictureAssetIds: mention.referenceIngredientIds }),
         })),
       },
       success: true,
@@ -477,6 +493,12 @@ export class AgentWorkspaceToolHandler {
     const brandId = readRequiredString(params.brandId);
     if (brandId) matchStage.brandId = brandId;
     const executionState = params.executionState;
+    const axisFilters: Record<string, unknown>[] = [];
+    // Leave YouTube out for an outside caller; a post with no platform stays in.
+    const hiddenYoutube = hiddenYoutubeWhere('youtube');
+    if (hiddenYoutube.platform) {
+      axisFilters.push({ OR: [{ platform: null }, hiddenYoutube] });
+    }
     if (
       typeof executionState === 'string' &&
       Object.values(TargetExecutionState).includes(
@@ -484,10 +506,11 @@ export class AgentWorkspaceToolHandler {
       )
     ) {
       // An Inbox receipt reads `published` but is not live: it lists as a draft.
-      matchStage.AND = [
+      axisFilters.push(
         postRollupExecutionStateFilter(executionState as TargetExecutionState),
-      ];
+      );
     }
+    if (axisFilters.length > 0) matchStage.AND = axisFilters;
     const posts = await this.postsService.findAll(
       {
         include: agentPostPreviewInclude(ctx.organizationId),
@@ -652,7 +675,7 @@ export class AgentWorkspaceToolHandler {
         success: true,
       };
     } catch (error: unknown) {
-      return toolFailure(readToolError(error));
+      return toolFailure(readToolError(error, 'Media upload failed'));
     }
   }
 
@@ -700,7 +723,7 @@ export class AgentWorkspaceToolHandler {
         success: true,
       };
     } catch (error: unknown) {
-      return toolFailure(readToolError(error));
+      return toolFailure(readToolError(error, 'Media upload failed'));
     }
   }
 
@@ -904,28 +927,6 @@ function toUploadUser(ctx: ToolExecutionContext): AuthenticatedUser {
 
 function toolFailure(error: string): AgentToolResult {
   return { creditsUsed: 0, error, success: false };
-}
-
-function readToolError(error: unknown): string {
-  if (error instanceof HttpException) {
-    const body = error.getResponse();
-    if (typeof body === 'string' && body.length > 0) {
-      return body;
-    }
-    if (body && typeof body === 'object') {
-      const record = body as Record<string, unknown>;
-      if (typeof record.detail === 'string' && record.detail.length > 0) {
-        return record.detail;
-      }
-      if (typeof record.message === 'string' && record.message.length > 0) {
-        return record.message;
-      }
-    }
-  }
-  if (error instanceof Error && error.message.length > 0) {
-    return error.message;
-  }
-  return 'Media upload failed';
 }
 
 function readHostedUrl(ingredient: IngredientDocument): string | null {

@@ -1,5 +1,6 @@
 import agentCampaigns from '../../messages/en/pages/agentCampaigns.json';
 import analytics from '../../messages/en/pages/analytics.json';
+import automation from '../../messages/en/pages/automation.json';
 import autopilot from '../../messages/en/pages/autopilot.json';
 import contentRuns from '../../messages/en/pages/contentRuns.json';
 import livestreamBots from '../../messages/en/pages/livestreamBots.json';
@@ -14,6 +15,7 @@ const messages = {
   // The Runs calendar is the Publishing calendar, which brings its own copy.
   posts: { calendar: posts.calendar },
   publishing: { calendar: publishing.calendar },
+  automation,
   workflows,
   autopilot,
   agentCampaigns,

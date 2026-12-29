@@ -329,6 +329,37 @@ function describePlan(agent: ContentAgentSummary): string {
   return `${name} ${videos}, with up to ${budget} credits a day (${dollars(budget)}, about ${dollars(budget * DAYS_PER_MONTH)} a month).`;
 }
 
+/** Every limit the agent works under, on one line. */
+function describeLimits(agent: ContentAgentSummary): string {
+  const posts =
+    agent.postsPerWeek === null
+      ? 'no weekly post limit'
+      : agent.publishingCeilingPerWeek !== null
+        ? `aims for ${agent.postsPerWeek} posts a week and publishes at most ${agent.publishingCeilingPerWeek}`
+        : agent.postsPerDay === null
+          ? `aims for ${agent.postsPerWeek} posts a week`
+          : `at most ${agent.postsPerWeek} posts a week and ${agent.postsPerDay} a day`;
+  return [
+    `${agent.label ? `"${agent.label}"` : agent.id} (${agent.isActive ? 'on' : 'off'}): ${posts}`,
+    agent.readyDraftReserve
+      ? `keeps ${agent.readyDraftReserve} drafts ready`
+      : undefined,
+    agent.runFrequency
+      ? `runs ${agent.runFrequency.replaceAll('_', ' ')}`
+      : undefined,
+    agent.videosPerDay > 0 ? `${agent.videosPerDay} videos a day` : undefined,
+    `up to ${agent.dailyCreditBudget} credits a day and ${agent.weeklyCreditBudget} a week`,
+    agent.platforms.length > 0
+      ? `channels: ${agent.platforms.join(', ')}`
+      : 'no channel set',
+    agent.autoPublishEnabled
+      ? 'may publish on its own'
+      : 'every post waits for review',
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
 const PAUSED_NOTE =
   'The agent is paused, so it spends nothing until it is resumed in the Genfeed app (Automation, Agents).';
 
@@ -343,7 +374,10 @@ export async function handleContentAgentTool(
     return toolResult(
       { action, agents, brandId },
       agents.length > 0
-        ? `The brand has ${agents.length} content agent${agents.length === 1 ? '' : 's'}.`
+        ? [
+            `The brand has ${agents.length} content agent${agents.length === 1 ? '' : 's'}.`,
+            ...agents.map(describeLimits),
+          ].join('\n')
         : 'The brand has no content agent yet. Create one in the Genfeed app (Automation, Agents).',
     );
   }

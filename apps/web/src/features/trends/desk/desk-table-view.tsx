@@ -57,7 +57,6 @@ import {
   MessageSquare,
   MoreHorizontal,
   Repeat2,
-  Sparkles,
   Zap,
 } from 'lucide-react';
 import Image from 'next/image';
@@ -177,16 +176,12 @@ interface DeskRowActionsProps {
   onSelectFinding?: (item: DiscoveryDeskItem) => void;
 }
 
-/**
- * The row's action cluster. It is a component rather than an inline `render`
- * body so each row owns its own hooks and request state — the pattern
- * `trend-content-card.tsx` and `SourcePostCard` already use.
- */
+// Each row owns its action state while requests are in flight.
 function DeskRowActions({ href, item, onSelectFinding }: DeskRowActionsProps) {
   const brandId = useBrandId();
   const router = useRouter();
   const remixSurface = useOptionalDiscoveryRemix();
-  const translateCard = useTranslations('common.trends.card');
+  const translateCard = useTranslations('pages.discoveryTrends.card');
   const translateFollowing = useTranslations('common.following');
   const notifications = useMemo(() => NotificationsService.getInstance(), []);
   const clipboardService = useMemo(() => ClipboardService.getInstance(), []);
@@ -333,7 +328,7 @@ function DeskRowActions({ href, item, onSelectFinding }: DeskRowActionsProps) {
       {item.remixSelector ? (
         <Button
           ariaLabel={translateCard('actions.remix')}
-          icon={<Sparkles className="size-3.5" />}
+          icon={<Repeat2 className="size-3.5" />}
           onClick={handleRemix}
           {...getIntentProps(remixHref)}
           size={ButtonSize.ICON}
@@ -353,7 +348,7 @@ function DeskRowActions({ href, item, onSelectFinding }: DeskRowActionsProps) {
         >
           <Button
             ariaLabel={translateCard('actions.remix')}
-            icon={<Sparkles className="size-3.5" />}
+            icon={<Repeat2 className="size-3.5" />}
             isDisabled
             size={ButtonSize.ICON}
             variant={ButtonVariant.GHOST}
@@ -593,8 +588,8 @@ export default function DeskTableView({
   onToggleSelect: (key: string) => void;
   selection: Set<string>;
 }) {
-  const translateDesk = useTranslations('common.trends.desk');
-  const translateCard = useTranslations('common.trends.card');
+  const translateDesk = useTranslations('pages.discoveryTrends.desk');
+  const translateCard = useTranslations('pages.discoveryTrends.card');
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [previewKey, setPreviewKey] = useState<string | null>(null);
   const handlePreview = useCallback(

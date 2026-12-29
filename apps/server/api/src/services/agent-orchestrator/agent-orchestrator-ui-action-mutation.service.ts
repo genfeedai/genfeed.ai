@@ -5,6 +5,7 @@ import { assertApiKeyAgentPublishingScope } from '@api/helpers/utils/auth/api-ke
 import type { ThreadUiActionExecutionParams } from '@api/services/agent-orchestrator/agent-orchestrator-ui-action.types';
 import { AgentOrchestratorUiActionFinalizerService } from '@api/services/agent-orchestrator/agent-orchestrator-ui-action-finalizer.service';
 import { approvedImageMessage } from '@api/services/agent-orchestrator/tools/agent-image-generation-result';
+import { AgentPublishApprovalService } from '@api/services/agent-orchestrator/tools/agent-publish-approval.service';
 import { AgentToolExecutorService } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { describeToolFailure } from '@api/services/agent-orchestrator/tools/agent-tool-failure.util';
 import {
@@ -16,8 +17,10 @@ import { APPROVAL_PENDING_RESULT_SUMMARY } from '@api/services/agent-orchestrato
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   type CuratedActionName,
+  canStartPublishing,
   getToolByName,
   getVisualMediaGenerationType,
+  isCuratedActionName,
 } from '@genfeedai/actions';
 import { buildLogicalWriteKey } from '@genfeedai/actions/server';
 import {
@@ -56,6 +59,7 @@ export class AgentOrchestratorUiActionMutationService {
     private readonly executor: AgentToolExecutorService,
     private readonly finalizer: AgentOrchestratorUiActionFinalizerService,
     private readonly prisma: PrismaService,
+    private readonly publishApproval: AgentPublishApprovalService,
   ) {}
 
   async execute(
@@ -198,6 +202,16 @@ export class AgentOrchestratorUiActionMutationService {
         'This action was already resolved. Ask for a new preview.',
       );
     }
+    // A refreshed card says again which run it approves. A workflow that
+    // changed since is still refused when the new card is confirmed.
+    const toolName = approval.toolName;
+    const requirement =
+      isCuratedActionName(toolName) && canStartPublishing(toolName)
+        ? await this.publishApproval.resolve(toolName, args, {
+            brandId: params.context.scope?.brandId,
+            organizationId: params.context.organizationId,
+          })
+        : null;
     const refreshed = await this.prisma.$transaction(async (transaction) => {
       const scope = await this.lockProposalThread(transaction, params, true);
       const messages = await transaction.agentMessage.findMany({
@@ -261,6 +275,8 @@ export class AgentOrchestratorUiActionMutationService {
           validatedScope: scope,
           hostSupportsApproval: true,
         },
+        undefined,
+        requirement?.run,
       );
       card.data = { ...card.data, replacesSourceActionId: sourceActionId };
       for (const message of messages) {

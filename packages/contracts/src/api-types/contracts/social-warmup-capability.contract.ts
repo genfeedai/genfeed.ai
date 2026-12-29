@@ -244,7 +244,6 @@ export const SOCIAL_WARMUP_CAPABILITY_MATRIX = {
       'pages_manage_posts',
       'pages_read_engagement',
       'pages_manage_metadata',
-      'publish_video',
     ],
     evidenceFreshness: `Reviewed ${SOCIAL_WARMUP_CAPABILITY_REVIEWED_ON} against FacebookService Graph v24 OAuth, page publish/insights, and the hidden Facebook scheduler channel.`,
     nativeOnlyActions: [
@@ -584,10 +583,6 @@ export const SOCIAL_WARMUP_CAPABILITY_MATRIX = {
   [CredentialPlatform.DEV_TO]: outOfSocialWarmupCatalog(
     CredentialPlatform.DEV_TO,
     'Dev.to article publishing destination.',
-  ),
-  [CredentialPlatform.UNIPILE]: outOfSocialWarmupCatalog(
-    CredentialPlatform.UNIPILE,
-    'Unipile inbox aggregator, not a social post target.',
   ),
   [CredentialPlatform.RESTREAM]: outOfSocialWarmupCatalog(
     CredentialPlatform.RESTREAM,

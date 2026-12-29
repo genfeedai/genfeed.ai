@@ -8,6 +8,7 @@ import type {
   UseAttachmentsOptions,
   UseAttachmentsReturn,
 } from '@genfeedai/props/ui/attachments.props';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import type { DragEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -141,7 +142,7 @@ export function useAttachments(
             a.id === item.id
               ? {
                   ...a,
-                  error: err instanceof Error ? err.message : 'Upload failed',
+                  error: getJsonApiErrorMessage(err, 'Upload failed'),
                   status: UploadStatus.FAILED,
                 }
               : a,

@@ -30,7 +30,7 @@ import {
 import { Textarea } from '@ui/primitives/textarea';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
-import { Check, Circle, Sparkles } from 'lucide-react';
+import { Check, Circle, Palette } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   type FormEvent,
@@ -427,7 +427,7 @@ export default function BrandGuidedSetupPage() {
   const translate = useTranslations('pages.brandKitSettings');
 
   return (
-    <Container label={translate('guidedSetup')} icon={Sparkles}>
+    <Container label={translate('guidedSetup')} icon={Palette}>
       <BrandGuidedSetup />
     </Container>
   );
@@ -686,7 +686,7 @@ function BrandGuidedSetup() {
               onClick={() => {
                 void startInterview();
               }}
-              icon={<Sparkles className="size-3.5" />}
+              icon={<Palette className="size-3.5" />}
             >
               {translate('startInterview')}
             </Button>

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { isHeldToAssignedBrands } from '@api/authorization/brand-access/held-to-assigned-brands.util';
 import { RenderRemotionCompositionDto } from '@api/collections/editor-projects/dto/render-remotion-composition.dto';
 import { EditorProjectsService } from '@api/collections/editor-projects/editor-projects.service';
 import { EditorRenderService } from '@api/collections/editor-projects/services/editor-render.service';
@@ -9,11 +10,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { REMOTION_COMPOSITION_INPUT_SCHEMA } from '@genfeedai/actions';
-import {
-  EditorProjectStatus,
-  IngredientCategory,
-  MemberRole,
-} from '@genfeedai/contracts';
+import { EditorProjectStatus, IngredientCategory } from '@genfeedai/contracts';
 import {
   EDITOR_RENDERER_VERSION,
   type IRemotionCompositionInput,
@@ -182,12 +179,8 @@ export class RemotionCompositionsService implements OnModuleInit {
       throw new ForbiddenException(
         'An active membership and accessible brand are required.',
       );
-    const admin =
-      member.role.key === MemberRole.OWNER ||
-      member.role.key === MemberRole.ADMIN;
     if (
-      !admin &&
-      member.brands.length &&
+      isHeldToAssignedBrands(member.role.key, member.brands.length) &&
       !member.brands.some((assigned) => assigned.id === brandId)
     )
       throw new ForbiddenException(

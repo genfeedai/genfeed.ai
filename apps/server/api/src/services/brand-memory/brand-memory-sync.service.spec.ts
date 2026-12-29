@@ -53,9 +53,18 @@ const inRange = (value: number | Date, range: Range) =>
   (range.lte === undefined || value <= range.lte);
 
 // Prisma filters on content_performance as Postgres applies them.
-const matches = (row: Measurement, where: Record<string, unknown>) =>
-  Object.entries(where).every(([key, condition]) => {
+const matches = (row: Measurement, where: Record<string, unknown>): boolean =>
+  Object.entries(where).every(([key, condition]): boolean => {
+    if (key === 'OR')
+      return (condition as Record<string, unknown>[]).some((part) =>
+        matches(row, part),
+      );
+    if (condition === undefined) return true;
     const value = row[key as keyof Measurement];
+    if (condition && typeof condition === 'object' && 'notIn' in condition)
+      return value !== null && !(condition.notIn as unknown[]).includes(value);
+    if (condition && typeof condition === 'object' && 'in' in condition)
+      return (condition.in as unknown[]).includes(value);
     return condition && typeof condition === 'object'
       ? inRange(value as number | Date, condition as Range)
       : value === condition;
@@ -70,6 +79,8 @@ describe('BrandMemorySyncService measured performance', () => {
   let entries: Map<string, { content: string; timestamp: Date }>;
   let insights: Map<string, Insight>;
   let metrics: Record<string, unknown> | undefined;
+  /** What outside callers read, kept apart from the app's memory above. */
+  let outside: { insights: Insight[]; metrics?: Record<string, unknown> };
   let service: BrandMemorySyncService;
 
   const measure = (
@@ -111,6 +122,7 @@ describe('BrandMemorySyncService measured performance', () => {
     entries = new Map();
     insights = new Map();
     metrics = undefined;
+    outside = { insights: [] };
 
     const contentPerformance = {
       findFirst: async ({ where }: { where: Record<string, unknown> }) =>
@@ -136,7 +148,16 @@ describe('BrandMemorySyncService measured performance', () => {
     // Brand memory keeps one entry per key and one replay-keyed insight per
     // source, as the brand-memory service does for the day.
     const memory = {
-      addInsight: async (_org: string, _brand: string, insight: Insight) => {
+      addInsight: async (
+        _org: string,
+        _brand: string,
+        insight: Insight,
+        audience: string,
+      ) => {
+        if (audience === 'outside') {
+          outside.insights.push(insight);
+          return;
+        }
         insights.set(insight.source, insight);
       },
       logEntry: async (
@@ -153,13 +174,34 @@ describe('BrandMemorySyncService measured performance', () => {
         _org: string,
         _brand: string,
         update: Record<string, unknown>,
+        audience: string,
       ) => {
+        if (audience === 'outside') {
+          outside.metrics = update;
+          return;
+        }
         metrics = update;
       },
     };
 
     service = new BrandMemorySyncService(
-      asPrismaService({ contentPerformance }),
+      asPrismaService({
+        contentPerformance,
+        credential: { findFirst: async () => null },
+        // Each measured post was published where it was measured.
+        post: {
+          findFirst: async () => null,
+          findMany: async ({ where }: { where: { id: { in: string[] } } }) =>
+            rows
+              .filter(({ postId }) => where.id.in.includes(postId))
+              .map(({ platform, postId }) => ({
+                credential: null,
+                id: postId,
+                platform,
+              })),
+        },
+        sourcePost: { findFirst: async () => null },
+      }),
       memory as unknown as BrandMemoryService,
       createMockLogger(),
     );
@@ -353,6 +395,70 @@ describe('BrandMemorySyncService measured performance', () => {
       await expect(
         service.detectThresholdAlerts('org-1', 'brand-1'),
       ).resolves.toEqual([]);
+    });
+  });
+
+  describe('for callers outside the app', () => {
+    it('writes nothing apart for a brand that has no YouTube', async () => {
+      measure('post-1');
+      await service.syncPostPerformance('org-1', 'brand-1', 'post-1');
+      expect(metrics).toMatchObject({ postsPublished: 1 });
+      expect(outside).toEqual({ insights: [] });
+    });
+
+    it.each(['youtube', 'YOUTUBE', null])(
+      'computes the day a second time without platform %s',
+      async (platform) => {
+        measure('video', { engagementRate: 40, likes: 500, platform });
+        measure('photo', { engagementRate: 4, likes: 5 });
+        await service.syncPostPerformance('org-1', 'brand-1', 'photo');
+        expect(metrics).toMatchObject({
+          avgEngagementRate: 22,
+          postsPublished: 2,
+          totalEngagement: 505,
+        });
+        expect(outside.metrics).toMatchObject({
+          avgEngagementRate: 4,
+          postsPublished: 1,
+          totalEngagement: 5,
+        });
+      },
+    );
+
+    it('compares a winner with the baseline its audience may see', async () => {
+      measurePeers([{}, {}, {}]);
+      measure('video', { engagementRate: 30, platform: 'YOUTUBE' });
+      measure('winner', { engagementRate: 20 });
+      await service.syncPostPerformance('org-1', 'brand-1', 'winner');
+      expect(insights.get('analytics-winner:winner')?.insight).toContain(
+        '9.00% baseline across 4',
+      );
+      expect(outside.insights.map(({ insight }) => insight)).toEqual([
+        expect.stringContaining('2.00% baseline across 3'),
+      ]);
+    });
+
+    it('keeps a winning video in the app', async () => {
+      measurePeers([{}, {}, {}]);
+      measure('video', { engagementRate: 30, platform: 'YOUTUBE' });
+      await service.syncPostPerformance('org-1', 'brand-1', 'video');
+      expect(insights.has('analytics-winner:video')).toBe(true);
+      expect(outside.insights).toEqual([]);
+    });
+
+    it('raises a threshold insight only for the figures that moved', async () => {
+      measure('old-photo', { measuredAt: daysAgo(6) });
+      measure('new-photo', { measuredAt: daysAgo(1) });
+      measure('new-video', {
+        engagementRate: 30,
+        measuredAt: daysAgo(1),
+        platform: 'youtube',
+      });
+      await expect(
+        service.detectThresholdAlerts('org-1', 'brand-1'),
+      ).resolves.toHaveLength(1);
+      expect(insights.size).toBe(1);
+      expect(outside.insights).toEqual([]);
     });
   });
 });

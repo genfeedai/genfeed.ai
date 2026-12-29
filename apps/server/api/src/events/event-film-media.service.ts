@@ -6,7 +6,13 @@ import {
 import { pictureBook } from '@api/collections/workflows/utils/story-book';
 import { exportStory } from '@api/collections/workflows/utils/story-export';
 import { eventEmailLocale } from '@api/events/event-email.copy';
-import { filmScore, filmScoreCredit } from '@api/events/event-film-catalog';
+import { EventFilmCastService } from '@api/events/event-film-cast.service';
+import {
+  filmScore,
+  filmScoreCredit,
+  isTestOrder,
+  orderSceneCount,
+} from '@api/events/event-film-catalog';
 import { filmMotionPrompt } from '@api/events/event-film-pets';
 import { type FilmWithItems, filmEdition } from '@api/events/event-film-render';
 import {
@@ -32,8 +38,8 @@ import { MediaGenerationService } from '@api/services/media-generation/media-gen
 import { FileInputType } from '@genfeedai/contracts';
 import {
   calculateAgentProviderCostUsd,
-  filmSceneCount,
   getAgentChatModel,
+  LOWEST_COST_VIDEO_MODEL_KEY,
   MODEL_KEYS,
 } from '@genfeedai/contracts/constants';
 import type { EventFilmItem, EventOrder } from '@genfeedai/prisma';
@@ -51,6 +57,13 @@ import type { OpenRouterChatCompletionParams } from '@api/services/integrations/
 import { downloadBounded } from '@libs/security/bounded-download';
 
 import { z } from 'zod';
+
+/** What a shot costs us, in cents per second. */
+const SHOT_CENTS = 9.4;
+const TEST_SHOT_CENTS = 0.5;
+
+/** The title takes the first seconds of the opening shot, so it runs longer. */
+const OPENING_SECONDS = 10;
 
 type Submitted = (id: string) => Promise<void>;
 export interface FilmResult {
@@ -70,6 +83,7 @@ export class EventFilmMediaService {
     private readonly llm: LlmDispatcherService,
     private readonly queue: FileQueueService,
     private readonly config: ConfigService,
+    private readonly cast: EventFilmCastService,
   ) {}
 
   async reference(order: FilmOrder) {
@@ -115,7 +129,6 @@ export class EventFilmMediaService {
   }
 
   private async writeStory(order: FilmOrder, step: FilmStep) {
-    const { film } = order;
     const { input } = step;
     const checkpoint = this.checkpoints.run.bind(this.checkpoints, order, step);
     const script = step.workflowKey === 'story-film-script';
@@ -149,7 +162,7 @@ export class EventFilmMediaService {
           return response.choices[0]?.message.content ?? '';
         };
         const messages = [{ role: 'user' as const, content: prompt }];
-        const schema = storySchema(filmSceneCount(film.tier));
+        const schema = storySchema(orderSceneCount(order));
         const schemaName = 'film_story';
         const narration = script
           ? JSON.stringify(
@@ -183,6 +196,21 @@ export class EventFilmMediaService {
     return { content: result.narration, text: result.narration, model };
   }
 
+  /**
+   * What a picture is drawn from. The poster starts from the buyer's photos. A
+   * scene copies the characters of that poster, so the film shows the people the
+   * buyer paid for.
+   */
+  private async sources(order: FilmOrder, kind: string) {
+    const photos = await this.reference(order);
+    return [
+      ...(kind === 'still'
+        ? [await this.sign(this.stored(order, 'cover'))]
+        : []),
+      ...(photos ? [photos] : []),
+    ];
+  }
+
   private async illustrate(order: FilmOrder, step: FilmStep) {
     const { film } = order;
     const { input, position } = step;
@@ -191,31 +219,51 @@ export class EventFilmMediaService {
       case 'imageGen': {
         const scene =
           film.phase === 'scenes' ? this.scene(order, position) : null;
-        const model = z.string().parse(input.model);
-        const raw = await checkpoint(
-          scene ? 'still' : 'cover',
-          async (item, onSubmitted) => {
-            const data = await this.media.generateImage({
-              input: eventImageInput({
-                isPortrait: true,
-                prompt: z.string().min(1).parse(input.prompt),
-                sourceUrl: await this.reference(order),
+        const kind = scene ? 'still' : 'cover';
+        const model = isTestOrder(order)
+          ? MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3
+          : z.string().parse(input.model);
+        const raw = await checkpoint(kind, async (item, onSubmitted) => {
+          const prompt = z.string().min(1).parse(input.prompt);
+          const sourceUrls = await this.sources(order, kind);
+          const draw = async (
+            text: string,
+            resumeExternalId: string | null,
+          ) => ({
+            costCents:
+              model === MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO
+                ? 15
+                : EVENT_IMAGE_COST_CENTS,
+            storageKey: await this.store(
+              await this.media.generateImage({
+                input: eventImageInput({
+                  // A scene is square: both films are cropped from its shot.
+                  aspectRatio: scene ? '1:1' : '9:16',
+                  prompt: text,
+                  sourceUrls,
+                }),
+                model,
+                onSubmitted,
+                requestId: order.id,
+                resumeExternalId,
               }),
-              model,
-              onSubmitted,
-              requestId: order.id,
-              resumeExternalId: item.predictionId,
-            });
-            return {
-              ...scene,
-              costCents:
-                model === MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO
-                  ? 15
-                  : EVENT_IMAGE_COST_CENTS,
-              storageKey: await this.store(data, 'images', 'image/jpeg', 'jpg'),
-            };
-          },
-        );
+              'images',
+              'image/jpeg',
+              'jpg',
+            ),
+          });
+          const picture = await draw(prompt, item.predictionId);
+          if (kind === 'cover') return { ...scene, ...picture };
+          return {
+            ...scene,
+            ...(await this.cast.keep(
+              await this.sign(this.stored(order, 'cover')),
+              picture,
+              (key) => this.sign(key),
+              (correction) => draw(`${prompt} ${correction}`, null),
+            )),
+          };
+        });
         return {
           id: raw.id,
           model,
@@ -264,48 +312,49 @@ export class EventFilmMediaService {
       case 'story.poster-overlay':
         return this.illustrate(order, step);
       case 'videoGen': {
-        const still = film.items
-          .filter((i) => i.kind === 'still' && i.motionPrompt)
-          .sort((a, b) => a.position - b.position)[position];
+        // The storyboard picture that opens the shot.
+        const frame = film.items.find(
+          (i) => i.kind === 'still' && i.position === position,
+        );
         if (
-          !still?.storageKey ||
+          !frame?.storageKey ||
           input.model !== MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH
         )
           throw new Error('Invalid motion scene');
-        const clip = await checkpoint(
-          'clip',
-          async (item, onSubmitted) => {
-            const seconds = z
-              .number()
-              .int()
-              .min(1)
-              .max(10)
-              .parse(input.duration);
-            const data = await this.media.generateVideo({
-              input: {
-                duration: seconds,
-                prompt: filmMotionPrompt(
-                  film.answers,
-                  z.string().min(1).parse(input.prompt),
-                ),
-                start_image: await this.url(still),
-              },
-              model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
-              onSubmitted,
-              requestId: order.id,
-              resumeExternalId: item.predictionId,
-            });
-            return {
-              durationMs: seconds * 1000,
-              costCents: Math.round(seconds * 9.4),
-              storageKey: await this.store(data, 'videos', 'video/mp4', 'mp4'),
-            };
-          },
-          still.position,
-        );
+        const isTest = isTestOrder(order);
+        const model = isTest ? LOWEST_COST_VIDEO_MODEL_KEY : input.model;
+        const clip = await checkpoint('clip', async (item, onSubmitted) => {
+          const seconds =
+            position === 0
+              ? OPENING_SECONDS
+              : z.number().int().min(1).max(10).parse(input.duration);
+          const data = await this.media.generateVideo({
+            input: {
+              duration: seconds,
+              prompt: filmMotionPrompt(
+                film.answers,
+                z.string().min(1).parse(input.prompt),
+              ),
+              ...(isTest
+                ? { draft: true, image: await this.url(frame) }
+                : { start_image: await this.url(frame) }),
+            },
+            model,
+            onSubmitted,
+            requestId: order.id,
+            resumeExternalId: item.predictionId,
+          });
+          return {
+            durationMs: seconds * 1000,
+            costCents: Math.ceil(
+              seconds * (isTest ? TEST_SHOT_CENTS : SHOT_CENTS),
+            ),
+            storageKey: await this.store(data, 'videos', 'video/mp4', 'mp4'),
+          };
+        });
         return {
           id: clip.id,
-          model: input.model,
+          model,
           provider: 'replicate',
           status: 'completed',
           videoUrl: await this.url(clip),
@@ -359,7 +408,7 @@ export class EventFilmMediaService {
             // The licence credit rides with the recording, so a resumed render credits what was recorded.
             narration: score.credit,
             storageKey: await this.store(
-              await fitScore(data, filmSceneCount(film.tier) * 16 + 55),
+              await fitScore(data, orderSceneCount(order) * 16 + 55),
               'musics',
               'audio/mpeg',
               'mp3',
@@ -458,10 +507,9 @@ export class EventFilmMediaService {
   }
   private scene(order: FilmOrder, position: number) {
     const item = order.film.items.find((row) => row.kind === 'script');
-    const count = filmSceneCount(order.film.tier);
-    return storySchema(count).parse(JSON.parse(item?.narration ?? '')).scenes[
-      position
-    ];
+    return storySchema(orderSceneCount(order)).parse(
+      JSON.parse(item?.narration ?? ''),
+    ).scenes[position];
   }
   private stored(order: FilmOrder, kind: string) {
     const key = order.film.items.find((i) => i.kind === kind)?.storageKey;
@@ -492,7 +540,11 @@ export class EventFilmMediaService {
       this.queue,
       this.config.ingredientsEndpoint,
       { organizationId: '', userId: '' },
-      { ...order.film, musicCredit: filmScoreCredit(order.film) },
+      {
+        ...order.film,
+        musicCredit: filmScoreCredit(order.film),
+        sceneCount: orderSceneCount(order),
+      },
       item,
       onSubmitted,
       title,

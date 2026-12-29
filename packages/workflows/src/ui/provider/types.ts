@@ -3,6 +3,7 @@ import type {
   ProviderType,
   WorkflowInterface,
 } from '@genfeedai/contracts/types';
+import type { ComponentType } from 'react';
 import type { ApplyEditOperations } from '../stores/workflow/slices/types';
 import type { WorkflowPersistenceService } from '../stores/workflow/types';
 
@@ -127,7 +128,13 @@ export type ConfirmWorkflowUIRun = (
   request: WorkflowUIRunRequest,
 ) => Promise<boolean>;
 
+export interface WorkflowUIStepPriceProps {
+  nodeId: string;
+}
+
 export interface WorkflowUIConfig {
+  /** Price of one step, shown next to the button that runs it alone. */
+  StepPrice?: ComponentType<WorkflowUIStepPriceProps>;
   /** Asked before a canvas run starts. Runs start unasked when omitted. */
   confirmRun?: ConfirmWorkflowUIRun;
   /** For context menu — set workflow thumbnail */

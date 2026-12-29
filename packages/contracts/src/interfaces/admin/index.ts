@@ -9,5 +9,6 @@ export * from './onboarding-drafts-review.interface';
 export * from './onboarding-funnel.interface';
 export * from './organization-apps-report.interface';
 export * from './organizations-report.interface';
+export * from './output-quality.interface';
 export * from './publish-pipeline.interface';
 export * from './warmup-accounts.interface';

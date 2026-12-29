@@ -8,8 +8,8 @@ import {
 } from '@api/services/integrations/publishers/devto-html-to-markdown.util';
 
 describe('htmlToDevtoMarkdown', () => {
-  it('keeps headings, links, lists, code blocks and images as Markdown', () => {
-    const markdown = htmlToDevtoMarkdown(
+  it('keeps headings, links, lists, code blocks and images as Markdown', async () => {
+    const markdown = await htmlToDevtoMarkdown(
       [
         '<h2>Intro</h2>',
         '<p>Read the <a href="https://example.com/docs">docs</a>.</p>',
@@ -29,8 +29,8 @@ describe('htmlToDevtoMarkdown', () => {
     expect(markdown).not.toMatch(/<\/?[a-z]/i);
   });
 
-  it('does not send script markup or its text as Markdown', () => {
-    const markdown = htmlToDevtoMarkdown(
+  it('does not send script markup or its text as Markdown', async () => {
+    const markdown = await htmlToDevtoMarkdown(
       '<p>Hello</p><script>alert(1)</script>',
     );
 
@@ -39,8 +39,8 @@ describe('htmlToDevtoMarkdown', () => {
     expect(markdown).not.toContain('alert');
   });
 
-  it('keeps an example tag that lives inside a fenced code block', () => {
-    const markdown = htmlToDevtoMarkdown(
+  it('keeps an example tag that lives inside a fenced code block', async () => {
+    const markdown = await htmlToDevtoMarkdown(
       '<pre><code>&lt;div&gt;example&lt;/div&gt;</code></pre>',
     );
 

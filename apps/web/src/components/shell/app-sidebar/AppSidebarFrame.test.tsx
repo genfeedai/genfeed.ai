@@ -1,14 +1,19 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Library } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
+import { SIDEBAR_ROW_CLASS } from '@/components/menus/item/sidebar-row.constant';
 import AppSidebarFrame from './AppSidebarFrame';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
+
 describe('AppSidebarFrame', () => {
-  it('draws signed out from props alone, without an assistant or account', () => {
+  it('draws signed out from props alone, without an account', () => {
     render(
       <AppSidebarFrame
         label="Main navigation"
-        newThread={{ href: '/', isActive: true, label: 'New thread' }}
         pages={[
           {
             href: '/login',
@@ -32,7 +37,6 @@ describe('AppSidebarFrame', () => {
     expect(screen.getByTestId('app-sidebar-body')).toHaveTextContent(
       'Sign in to see your threads',
     );
-    expect(screen.queryByTestId('app-sidebar-assistant')).toBeNull();
   });
 
   it('holds a place that nobody can open or hear read out', () => {
@@ -50,40 +54,32 @@ describe('AppSidebarFrame', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('shows the assistant with its own icon only, not an empty thread status', () => {
+  it('unpins a page from its row', () => {
+    const onUnpinPage = vi.fn();
     render(
       <AppSidebarFrame
-        assistant={{
-          href: '/agent',
-          isActive: false,
-          label: 'Assistant',
-          subtitle: 'Runs your threads',
-        }}
         label="Main navigation"
-        pages={[]}
+        onUnpinPage={onUnpinPage}
+        pages={[
+          { href: '/lib', icon: Library, id: 'library', label: 'Library' },
+        ]}
       />,
     );
 
-    const assistant = screen.getByTestId('app-sidebar-assistant');
-    expect(assistant.querySelectorAll('svg')).toHaveLength(1);
-    expect(assistant).toHaveTextContent('AssistantRuns your threads');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Unpin Library from sidebar' }),
+    );
+    expect(onUnpinPage).toHaveBeenCalledExactlyOnceWith('library');
   });
 
   it('gives the column to the page menu, under Back and above the account', () => {
     const onOpen = vi.fn();
     render(
       <AppSidebarFrame
-        assistant={{
-          href: '/agent',
-          isActive: false,
-          label: 'Assistant',
-          subtitle: 'Runs your threads',
-        }}
         back={{ label: 'Back', onOpen }}
         footer={<p>Account</p>}
         label="Main navigation"
         more={<p>More</p>}
-        newThread={{ href: '/', isActive: false, label: 'New thread' }}
         pages={[
           { href: '/lib', icon: Library, id: 'library', label: 'Library' },
         ]}
@@ -98,7 +94,9 @@ describe('AppSidebarFrame', () => {
       screen.getByRole('navigation', { name: 'Main navigation' }),
     ).toHaveTextContent(/^BackCalendar$/);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    const back = screen.getByRole('button', { name: 'Back' });
+    expect(back).toHaveClass(...SIDEBAR_ROW_CLASS.split(' '));
+    fireEvent.click(back);
     expect(onOpen).toHaveBeenCalledOnce();
   });
 });

@@ -8,11 +8,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 describe('PinterestController', () => {
   let controller: PinterestController;
   const serviceMock = {
-    createPin: vi.fn(),
     exchangeCodeForToken: vi.fn(),
     generateAuthUrl: vi.fn().mockReturnValue('url'),
-    getPinAnalytics: vi.fn(),
-    searchPins: vi.fn(),
   } as unknown as PinterestService;
   const loggerMock = createMockLogger();
   const brandsServiceMock = {
@@ -95,18 +92,6 @@ describe('PinterestController', () => {
       }),
     );
     expect(result).toEqual({ id: 'credential-id', isConnected: true });
-  });
-
-  it('creates pin via service', async () => {
-    (serviceMock.createPin as vi.Mock).mockResolvedValue('1');
-    const res = await controller.createPin({
-      accessToken: 'token',
-      boardId: 'board',
-      imageUrl: 'img',
-      title: 't',
-    });
-    expect(serviceMock.createPin).toHaveBeenCalled();
-    expect(res).toEqual({ data: { id: '1' } });
   });
 });
 vi.mock('@api/helpers/utils/response/response.util', () => ({

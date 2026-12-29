@@ -1,5 +1,12 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { AuthorReplyLoopService } from '@api/services/reply-bot/author-reply-loop.service';
 import {
+  AUTHOR_REPLY_ACTION_IDS,
   buildAuthorReplyDraftWorkflowDefinition,
   buildAuthorReplySendWorkflowDefinition,
 } from '@api/services/reply-bot/author-reply-workflow-definition';
@@ -8,11 +15,29 @@ import {
   resolveReplyIntent,
 } from '@api/services/reply-bot/reply-intent.util';
 import { createSystemWorkflowRunnerMock } from '@api/shared/testing/system-workflow-runner-mock';
+import { getActionDefinition } from '@genfeedai/actions';
 import type {
   IReplyIntentClassification,
   IReplyIntentClassifyParams,
 } from '@genfeedai/contracts/interfaces';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const PROVENANCE = {
+  nodeId: 'node',
+  runId: 'run',
+  workflowId: 'workflow',
+  workflowVersionId: 'version',
+};
+
+function contractFor(actionId: string) {
+  const action = getActionDefinition(actionId);
+  if (!action) throw new Error(`Missing action ${actionId}`);
+  return compileActionContract(actionId, {
+    inputSchema: action.inputSchema as Readonly<Record<string, unknown>>,
+    outputSchema: action.outputSchema as Readonly<Record<string, unknown>>,
+  });
+}
 
 describe('AuthorReplyLoopService', () => {
   const prisma = {
@@ -343,6 +368,96 @@ describe('AuthorReplyLoopService', () => {
     expect(result.contentId).toBe('x-reply-1');
   });
 
+  it('drafts a reply through the action contracts', async () => {
+    const checked: string[] = [];
+    for (const [actionId, execute] of systemWorkflowRunner.executors) {
+      systemWorkflowRunner.executors.set(actionId, async (request) => {
+        const output = await execute(request);
+        contractFor(actionId).validateOutput(output, PROVENANCE);
+        checked.push(actionId);
+        return output;
+      });
+    }
+
+    await service.draftReply({
+      brandId: 'brand-1',
+      commentAuthor: 'fan',
+      commentId: 'c1',
+      commentText: 'How did you do this?',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    });
+
+    expect(checked).toContain(AUTHOR_REPLY_ACTION_IDS.FINALIZE_DRAFT);
+  });
+
+  it('sends a reply for the person who asked for it', async () => {
+    credentialsService.findOne.mockResolvedValue({
+      accessToken: 'token',
+      id: 'x-cred',
+    });
+    replyBotConfigsService.find.mockResolvedValue([
+      {
+        brandId: 'brand-1',
+        config: { credentialId: 'x-cred' },
+        id: 'bot-x',
+        platform: 'twitter',
+        type: 'comment_responder',
+      },
+    ]);
+    const botActionExecutor = {
+      postReply: vi.fn().mockResolvedValue({ success: true }),
+    };
+    new AuthorReplyLoopService(
+      prisma as never,
+      logger as never,
+      socialMonitorService as never,
+      replyGenerationService as never,
+      systemWorkflowRunner as never,
+      replyBotConfigsService as never,
+      credentialsService as never,
+      processedTweetsService as never,
+      xActivitySubscriptionService as never,
+      replyIntentClassifierService as never,
+      undefined,
+      botActionExecutor as never,
+    ).onModuleInit();
+    const send = [...systemWorkflowRunner.registerAction.mock.calls]
+      .reverse()
+      .find(([actionId]) => actionId === AUTHOR_REPLY_ACTION_IDS.SEND)?.[1] as (
+      action: unknown,
+    ) => Promise<unknown>;
+
+    await send({
+      input: {
+        state: {
+          credentialId: 'x-cred',
+          platform: 'twitter',
+          replyText: 'Thanks!',
+          request: {
+            brandId: 'brand-1',
+            commentAuthor: 'reader',
+            commentId: 'c1',
+            commentText: 'Great point',
+            organizationId: 'org-1',
+            parentPostId: 'p1',
+            userId: 'user-1',
+          },
+        },
+      },
+    });
+
+    expect(botActionExecutor.postReply.mock.calls[0]?.[1]).toMatchObject({
+      id: 'c1',
+      rootContentId: 'p1',
+    });
+    expect(botActionExecutor.postReply.mock.calls[0]?.[3]).toEqual({
+      actorUserId: 'user-1',
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+    });
+  });
+
   it('sends YouTube replies via YouTube credential and executor', async () => {
     replyBotConfigsService.find.mockResolvedValue([
       {
@@ -500,6 +615,7 @@ describe('AuthorReplyLoopService', () => {
     it('returns the scalar userId FK', async () => {
       replyBotConfigsService.find.mockResolvedValue([
         {
+          isActive: true,
           platform: 'twitter',
           type: 'comment_responder',
           userId: 'user-1',
@@ -514,6 +630,7 @@ describe('AuthorReplyLoopService', () => {
     it('does not fall back to the Document user alias', async () => {
       replyBotConfigsService.find.mockResolvedValue([
         {
+          isActive: true,
           platform: 'twitter',
           type: 'comment_responder',
           user: 'user-1',
@@ -523,6 +640,137 @@ describe('AuthorReplyLoopService', () => {
       await expect(
         service.findResponderOwnerUserId('org-1', 'brand-1'),
       ).resolves.toBeUndefined();
+    });
+
+    const responder = (userId: string, isActive: boolean) => ({
+      isActive,
+      platform: 'twitter',
+      type: 'comment_responder',
+      userId,
+    });
+
+    it('returns nobody while the bot is switched off', async () => {
+      replyBotConfigsService.find.mockResolvedValue([
+        responder('user-1', false),
+      ]);
+
+      await expect(
+        service.findResponderOwnerUserId('org-1', 'brand-1'),
+      ).resolves.toBeUndefined();
+    });
+
+    it('finds the active bot behind one that is switched off', async () => {
+      replyBotConfigsService.find.mockResolvedValue([
+        responder('user-1', false),
+        responder('user-2', true),
+      ]);
+
+      await expect(
+        service.findResponderOwnerUserId('org-1', 'brand-1'),
+      ).resolves.toBe('user-2');
+    });
+  });
+
+  describe('YouTube stays inside the Genfeed app', () => {
+    const draftParams = (platform: 'twitter' | 'youtube') => ({
+      brandId: 'brand-1',
+      commentAuthor: 'fan',
+      commentId: 'comment-1',
+      commentText: 'Great video',
+      organizationId: 'org-1',
+      platform,
+      userId: 'user-1',
+    });
+    const sendParams = (platform: 'twitter' | 'youtube') => ({
+      ...draftParams(platform),
+      parentPostId: 'post-1',
+      replyText: 'Thanks',
+    });
+
+    describe.each(OUTSIDE_CALLERS)('for %s', (_name, context) => {
+      it('refuses the YouTube responder', async () => {
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.ensureAuthorResponder({
+              brandId: 'brand-1',
+              organizationId: 'org-1',
+              platform: 'youtube',
+              userId: 'user-1',
+            }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(replyBotConfigsService.create).not.toHaveBeenCalled();
+      });
+
+      it('refuses the YouTube inbox', async () => {
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.getInbox({
+              brandId: 'brand-1',
+              organizationId: 'org-1',
+              platform: 'youtube',
+            }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(socialMonitorService.getContentComments).not.toHaveBeenCalled();
+      });
+
+      it('refuses to draft a YouTube reply', async () => {
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.draftReply(draftParams('youtube')),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(systemWorkflowRunner.runWorkflow).not.toHaveBeenCalled();
+      });
+
+      it('refuses to send a YouTube reply', async () => {
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.sendReply(sendParams('youtube')),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(systemWorkflowRunner.runWorkflow).not.toHaveBeenCalled();
+      });
+
+      it('still drafts a reply on another platform', async () => {
+        await runWithActionOrigin(context, () =>
+          service.draftReply(draftParams('twitter')),
+        );
+
+        expect(systemWorkflowRunner.runWorkflow).toHaveBeenCalled();
+      });
+    });
+
+    describe.each(IN_APP_CALLERS)('for %s', (_name, context) => {
+      it('still drafts a YouTube reply', async () => {
+        await runWithActionOrigin(context, () =>
+          service.draftReply(draftParams('youtube')),
+        );
+
+        expect(systemWorkflowRunner.runWorkflow).toHaveBeenCalled();
+      });
+
+      it('still sends a YouTube reply', async () => {
+        systemWorkflowRunner.runWorkflow.mockResolvedValue({
+          provenance: {
+            executionId: 'execution-1',
+            workflowId: 'workflow-1',
+            workflowLabel: 'Author Reply Loop',
+          },
+          result: {
+            commentId: 'comment-1',
+            replyText: 'Thanks',
+            success: true,
+          },
+        });
+
+        await runWithActionOrigin(context, () =>
+          service.sendReply(sendParams('youtube')),
+        );
+
+        expect(systemWorkflowRunner.runWorkflow).toHaveBeenCalled();
+      });
     });
   });
 });

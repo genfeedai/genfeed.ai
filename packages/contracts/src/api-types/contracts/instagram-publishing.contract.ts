@@ -6,6 +6,11 @@
 
 import type { ChannelSettingDefinition } from './channel-setting-validation.contract';
 
+export const INSTAGRAM_REEL_VIDEO_REQUIRED =
+  'Instagram reels require a video. Add a video or choose Feed for photos.';
+export const INSTAGRAM_STORY_MEDIA_REQUIRED =
+  'An Instagram story is one image or one video';
+
 /** Instagram target setting that labels a post as AI-generated. */
 export const INSTAGRAM_AI_GENERATED_SETTING_KEY = 'aiGenerated';
 

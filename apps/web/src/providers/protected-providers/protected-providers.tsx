@@ -5,7 +5,7 @@ import LocaleSuggestion from '@app-i18n/LocaleSuggestion';
 import { isBetterAuthEnabled } from '@genfeedai/auth-client';
 import { AssetSelectionProvider } from '@genfeedai/contexts/ui/asset-selection-context';
 import { BackgroundTaskProvider } from '@genfeedai/contexts/ui/background-task-context';
-import { BrandProvider } from '@genfeedai/contexts/user/brand-context/brand-context';
+import { BrandProvider } from '@genfeedai/contexts/user/brand-context/brand-provider';
 import { UserProvider } from '@genfeedai/contexts/user/user-context/user-context';
 import {
   getPlaywrightAuthState,
@@ -40,7 +40,6 @@ export interface ProtectedProvidersProps extends LayoutProps {
   includeBrandProvider?: boolean;
   includeElementsProvider?: boolean;
   includePromptBarProvider?: boolean;
-  includeAssetSelectionProvider?: boolean;
   includeApiStatusCheck?: boolean;
   initialBootstrap?: ProtectedBootstrapData | null;
   renderModal?: GlobalModalRenderer;
@@ -303,7 +302,6 @@ export default function ProtectedProviders({
   includeBrandProvider = true,
   includeElementsProvider = true,
   includePromptBarProvider = true,
-  includeAssetSelectionProvider = true,
   includeApiStatusCheck = true,
   initialBootstrap,
   additionalProviders,
@@ -334,9 +332,7 @@ export default function ProtectedProviders({
     </AccountLocaleScope>
   );
 
-  if (includeAssetSelectionProvider) {
-    content = <AssetSelectionProvider>{content}</AssetSelectionProvider>;
-  }
+  content = <AssetSelectionProvider>{content}</AssetSelectionProvider>;
 
   content = <BackgroundTaskProvider>{content}</BackgroundTaskProvider>;
 

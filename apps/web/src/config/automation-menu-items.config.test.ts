@@ -86,7 +86,10 @@ describe('AUTOMATION_MENU_ITEMS', () => {
     expect(
       AUTOMATION_MENU_ITEMS.some((item) => item.label === 'Autopilot'),
     ).toBe(false);
-    expect(agents?.matchPaths).toEqual(['/automation/agents']);
+    expect(agents?.matchPaths).toEqual([
+      '/automation/agents',
+      '/automation/library',
+    ]);
     expect(
       AUTOMATION_MENU_ITEMS.some((item) =>
         item.matchPaths?.includes('/automation/autopilot'),

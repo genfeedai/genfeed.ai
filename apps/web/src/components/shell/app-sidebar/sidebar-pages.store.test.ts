@@ -1,16 +1,22 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { setSidebarPageKept, useSidebarKeptPages } from './sidebar-pages.store';
+import {
+  setSidebarPageKept,
+  setSidebarPageOrder,
+  useSidebarKeptPages,
+  useSidebarPageOrder,
+} from './sidebar-pages.store';
 
 const STORAGE_KEY = 'genfeed:sidebar:pages';
 
 describe('sidebar pages', () => {
   beforeEach(() => window.localStorage.clear());
 
-  it('keeps Library, Calendar and Analytics, and not Messages, by default', () => {
+  it('keeps Approvals, Library, Calendar and Analytics, and not Messages, by default', () => {
     const { result } = renderHook(() => useSidebarKeptPages());
     expect(result.current).toEqual({
       analytics: true,
+      approvals: true,
       library: true,
       publishing: true,
     });
@@ -39,5 +45,18 @@ describe('sidebar pages', () => {
       window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }));
     });
     expect(result.current.library).toBe(false);
+  });
+
+  it('keeps the order of pages that are not available right now', () => {
+    const { result } = renderHook(() => useSidebarPageOrder());
+    act(() => setSidebarPageOrder(['turbo', 'library', 'analytics']));
+    act(() => setSidebarPageOrder(['analytics', 'library']));
+    expect(result.current).toEqual(['analytics', 'library', 'turbo']);
+  });
+
+  it('ignores a damaged order', () => {
+    window.localStorage.setItem('genfeed:sidebar:order', '{"library":1}');
+    const { result } = renderHook(() => useSidebarPageOrder());
+    expect(result.current).toEqual([]);
   });
 });

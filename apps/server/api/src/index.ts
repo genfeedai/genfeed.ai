@@ -28,38 +28,12 @@ export { AnalyticsSocialCollectionService } from './analytics/services/analytics
 export { AnalyticsTwitterCollectionService } from './analytics/services/analytics-twitter-collection.service';
 export { AnalyticsYouTubeCollectionService } from './analytics/services/analytics-youtube-collection.service';
 export { ActivityEntity } from './collections/activities/entities/activity.entity';
-export type {
-  AdBulkUploadJobDocument,
-  BulkUploadError,
-  BulkUploadStatus,
-  CreativeSource,
-} from './collections/ad-bulk-upload-jobs/schemas/ad-bulk-upload-job.schema';
-export { AdBulkUploadJobsService } from './collections/ad-bulk-upload-jobs/services/ad-bulk-upload-jobs.service';
 export type { AdCreativeMappingStatus } from './collections/ad-creative-mappings/schemas/ad-creative-mapping.schema';
 export {
   AdCreativeMappingsService,
   type CreateAdCreativeMappingInput,
   type UpdateAdCreativeMappingInput,
 } from './collections/ad-creative-mappings/services/ad-creative-mappings.service';
-export { AdOptimizationAuditLogsService } from './collections/ad-optimization-audit-logs/services/ad-optimization-audit-logs.service';
-export {
-  AD_OPTIMIZATION_CONFIG_KEYS,
-  type AdOptimizationConfigDocument,
-  type AdOptimizationConfigKey,
-  type AdOptimizationConfigValues,
-  DEFAULT_AD_OPTIMIZATION_CONFIG,
-} from './collections/ad-optimization-configs/schemas/ad-optimization-config.schema';
-export { AdOptimizationConfigsService } from './collections/ad-optimization-configs/services/ad-optimization-configs.service';
-export type {
-  AdOptimizationRecommendation,
-  AdOptimizationRecommendationDocument,
-  RecommendationMetrics,
-  RecommendationReviewStatus,
-  RecommendationStatus,
-  RecommendationSuggestedAction,
-  RecommendationType,
-} from './collections/ad-optimization-recommendations/schemas/ad-optimization-recommendation.schema';
-export { AdOptimizationRecommendationsService } from './collections/ad-optimization-recommendations/services/ad-optimization-recommendations.service';
 export type { AdPerformanceDocument } from './collections/ad-performance/schemas/ad-performance.schema';
 export { AdPerformanceService } from './collections/ad-performance/services/ad-performance.service';
 export {
@@ -155,7 +129,6 @@ export {
   type ServerLinkedInTrendResolver,
   type ServerLogger,
   type ServerPostAnalytics,
-  type ServerPosts,
   type ServerPrisma,
   type ServerPublisherFactory,
   type ServerSocialAnalytics,

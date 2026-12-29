@@ -1,6 +1,7 @@
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
+import { brandOrUnbrandedClauses } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 /**
  * Trainings Operations Controller
  * Handles training operation routes:
@@ -21,6 +22,7 @@ import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decora
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { TrainingIntakeGuard } from '@api/helpers/guards/training-access/training-intake.guard';
 import { customLabels } from '@api/helpers/utils/pagination.util';
 import { QueryDefaultsUtil } from '@api/helpers/utils/query-defaults/query-defaults.util';
 import {
@@ -79,6 +81,7 @@ export class TrainingsOperationsController {
 
   @Post(':trainingId/train')
   @RequiredScopes(ApiKeyScope.ADMIN)
+  @UseGuards(TrainingIntakeGuard)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async relaunchTraining(
     @Req() request: Request,
@@ -88,10 +91,7 @@ export class TrainingsOperationsController {
     try {
       const existingTraining = await this.trainingsService.findOne({
         id: trainingId,
-        OR: [
-          { userId: user.userId ?? user.id },
-          { organizationId: user.organizationId },
-        ],
+        organizationId: user.organizationId,
       });
 
       if (!existingTraining) {
@@ -204,6 +204,7 @@ export class TrainingsOperationsController {
         isDeleted: false,
         category: IngredientCategory.IMAGE,
         metadataId: { in: metadataIds },
+        AND: brandOrUnbrandedClauses(user),
       };
 
       const data = await this.ingredientsService.findAll(
@@ -268,6 +269,7 @@ export class TrainingsOperationsController {
             category: IngredientCategory.SOURCE,
             isDeleted: false,
             status: IngredientStatus.UPLOADED,
+            AND: brandOrUnbrandedClauses(user),
           },
         },
         {

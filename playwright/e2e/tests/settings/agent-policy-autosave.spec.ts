@@ -68,7 +68,7 @@ test.describe('Agent policy credit cap auto-save', () => {
       },
     );
 
-    await page.goto('/test-org/~/settings/agents');
+    await page.goto('/test-org/~/agent?settings=organization%2Fagents');
     const field = page.getByLabel('Agent Daily Cap');
     await expect(field).toHaveValue('100');
 

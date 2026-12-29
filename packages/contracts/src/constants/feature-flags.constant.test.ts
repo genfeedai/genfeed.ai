@@ -12,6 +12,7 @@ import {
   PLATFORM_PAID_INTAKE_FLAG_KEYS,
   PLATFORM_SEASONAL_FLAG_KEYS,
   PLATFORM_SIGNUP_FLAG_KEYS,
+  PLATFORM_TRAINING_FLAG_KEYS,
   parsePlatformFlags,
   resolvePlatformFlags,
 } from './feature-flags.constant';
@@ -21,7 +22,7 @@ import {
 } from './release-items.constant';
 
 describe('platform flags (#5468)', () => {
-  it('defaults everyday features on and releases, seasonal collections, paid intakes and billing rules off', () => {
+  it('defaults everyday features on and releases, seasonal collections, paid intakes, billing rules, signup paths and trainings off', () => {
     expect(Object.keys(DEFAULT_PLATFORM_FLAGS).sort()).toEqual(
       [...PLATFORM_FLAG_KEYS].sort(),
     );
@@ -35,7 +36,10 @@ describe('platform flags (#5468)', () => {
           !PLATFORM_BILLING_FLAG_KEYS.some(
             (billingKey) => billingKey === key,
           ) &&
-          !PLATFORM_SIGNUP_FLAG_KEYS.some((signupKey) => signupKey === key),
+          !PLATFORM_SIGNUP_FLAG_KEYS.some((signupKey) => signupKey === key) &&
+          !PLATFORM_TRAINING_FLAG_KEYS.some(
+            (trainingKey) => trainingKey === key,
+          ),
       );
     }
   });
@@ -70,6 +74,17 @@ describe('platform flags (#5468)', () => {
     expect(
       resolvePlatformFlags(parsePlatformFlags({ agent_signup: true }))
         .agent_signup,
+    ).toBe(true);
+  });
+
+  it('keeps new trainings paused until an operator reopens them (#14049)', () => {
+    expect(isPlatformFlagOn({}, 'model_training')).toBe(false);
+    expect(resolvePlatformFlags(parsePlatformFlags({})).model_training).toBe(
+      false,
+    );
+    expect(
+      resolvePlatformFlags(parsePlatformFlags({ model_training: true }))
+        .model_training,
     ).toBe(true);
   });
 

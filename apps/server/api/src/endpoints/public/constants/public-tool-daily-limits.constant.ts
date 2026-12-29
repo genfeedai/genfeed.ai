@@ -14,6 +14,9 @@ const ONE_DAY_MS = 24 * 60 * 60 * 1000;
  */
 export const PUBLIC_YOUTUBE_LONG_FORM_DAILY_RUNS = 200;
 export const PUBLIC_YOUTUBE_CLIPPER_DAILY_RUNS = 100;
+/** Both tools start from an upload, so this covers their daily runs. */
+export const PUBLIC_TOOL_UPLOAD_DAILY_RUNS =
+  PUBLIC_YOUTUBE_LONG_FORM_DAILY_RUNS + PUBLIC_YOUTUBE_CLIPPER_DAILY_RUNS;
 
 export function publicToolDailyLimit(
   limit: number,

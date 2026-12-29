@@ -1,17 +1,23 @@
 {
   "board": {
     "bulk": {
+      "cancel": "Beiträge abbrechen",
       "clearSelection": "Auswahl aufheben",
-      "delete": "Löschen",
       "scheduleNextSlot": "Zum nächsten Slot planen",
       "scheduleNextSlotError": "Diese Veröffentlichung konnte nicht für den nächsten verfügbaren Slot geplant werden",
-      "selectedCount": "{count, plural, one {# ausgewählt} other {# ausgewählt}}"
+      "selectedCount": "{count, plural, one {# ausgewählt} other {# ausgewählt}}",
+      "cancelKeep": "{count, plural, one {Beitrag behalten} other {Beiträge behalten}}",
+      "cancelConfirm": "{count, plural, one {Beitrag abbrechen} other {# Beiträge abbrechen}}",
+      "cancelTitle": "{count, plural, one {Diesen Beitrag abbrechen?} other {# Beiträge abbrechen?}}",
+      "cancelMessage": "{count, plural, one {Er wird nicht veröffentlicht. Du kannst ihn später wieder öffnen.} other {Sie werden nicht veröffentlicht. Du kannst sie später wieder öffnen.}}"
     },
     "columns": {
+      "attention": "Braucht Sie",
+      "cancelled": "Abgebrochen",
       "draft": "Entwurf",
-      "failed": "Fehlgeschlagen",
+      "other": "Sonstige",
       "published": "Veröffentlicht",
-      "review": "Wartet auf Prüfung",
+      "review": "Prüfung",
       "reviewLink": "Prüfwarteschlange öffnen",
       "scheduled": "Geplant"
     },
@@ -19,7 +25,49 @@
     "dropBlocked": "Diese Veröffentlichung kann gerade nicht verschoben werden",
     "dropMissingSchedule": "Diese Veröffentlichung hat kein geplantes Datum, auf das sie verschoben werden könnte",
     "dropRefused": "Diese Spalte kann nicht durch Ziehen einer Karte geändert werden",
-    "loadError": "Das Veröffentlichungsboard konnte nicht geladen werden"
+    "loadError": "Das Board konnte nicht geladen werden",
+    "empty": {
+      "attention": "Nichts braucht Sie",
+      "draft": "Keine Entwürfe",
+      "review": "Nichts zu prüfen",
+      "scheduled": "Nichts geplant",
+      "published": "Noch nichts veröffentlicht"
+    },
+    "reasons": {
+      "failed": "Fehlgeschlagen",
+      "failedWith": "Fehlgeschlagen: {message}",
+      "fixConnection": "Fehlgeschlagen: {platform} neu verbinden",
+      "fixContent": "Fehlgeschlagen: Text oder Medien bearbeiten",
+      "fixCredits": "Fehlgeschlagen: Credits hinzufügen",
+      "fixDuplicate": "Fehlgeschlagen: wurde bereits gepostet",
+      "fixManual": "Fehlgeschlagen: selbst auf {platform} posten",
+      "fixParent": "Fehlgeschlagen: ersten Beitrag korrigieren",
+      "fixQuota": "Fehlgeschlagen: Limit von {platform} erreicht"
+    },
+    "statuses": {
+      "approved": "Freigegeben",
+      "archived": "Archiviert",
+      "partiallyPublished": "Teilweise veröffentlicht",
+      "paused": "Pausiert",
+      "pending": "Ausstehend",
+      "private": "Privat",
+      "processing": "Wird verarbeitet",
+      "proposed": "Vorgeschlagen",
+      "publishing": "Wird veröffentlicht",
+      "queued": "In der Warteschlange",
+      "readyForReview": "Wartet auf Freigabe",
+      "unlisted": "Nicht gelistet"
+    },
+    "saveError": "Diese Änderung konnte nicht gespeichert werden",
+    "loading": "Beiträge werden geladen",
+    "noChannel": "Noch kein Kanal",
+    "channelIssue": "{channels} prüfen",
+    "openPost": "{title} öffnen",
+    "selectPost": "{title} auswählen",
+    "dropNeedsDate": "Wähle zuerst ein neues Datum für diesen Beitrag",
+    "dropNeedsReview": "Dieser Beitrag wartet auf Freigabe. Gib ihn zuerst frei",
+    "channelFailed": "{channel}: fehlgeschlagen",
+    "channelCheck": "{channel}: bitte prüfen"
   },
   "composer": {
     "account": "Veröffentlichungskonto",
@@ -69,6 +117,21 @@
     },
     "loadingLabel": "Beitrag wird geladen",
     "needsYou": {
+      "missedTitle": "Dieser Beitrag wurde auf {channel} nicht veröffentlicht",
+      "stoppedTitle": "Dieser Beitrag wird auf {channel} nicht veröffentlicht",
+      "wasDue": "Der Beitrag war für {date} geplant.",
+      "scheduledFor": "Der Beitrag ist für {date} geplant.",
+      "waitingForCopy": "Das Video wird noch konvertiert.",
+      "unconfirmed": "Der geplante Zeitpunkt ist verstrichen. Der Kanal hat die Veröffentlichung noch nicht bestätigt.",
+      "makeDraft": "Neuen Beitrag erstellen",
+      "pricedDraft": "Neuen Beitrag erstellen · {credits, plural, one {# Credit} other {# Credits}}",
+      "convertAndPost": "Konvertieren und jetzt posten",
+      "postNow": "Jetzt posten",
+      "deletePost": "Beitrag löschen",
+      "priceError": "Der Preis ist nicht verfügbar. Öffne den Beitrag erneut.",
+      "checkError": "Das Video konnte nicht geprüft werden. Öffne den Beitrag erneut.",
+      "draftError": "Der Entwurf konnte nicht erstellt werden. Prüfe den Preis und versuche es erneut.",
+      "openPost": "Beitrag öffnen",
       "failedAction": "Veröffentlichung wiederholen",
       "failedDescription": "Die Veröffentlichung dieses Beitrags ist fehlgeschlagen.",
       "failedTargetDescription": "Die Veröffentlichung auf {platform} ist fehlgeschlagen.",
@@ -169,6 +232,7 @@
     "platformEdit": {
       "ariaLabel": "Im Netzwerk bearbeiten",
       "title": "Auf {platform} bearbeiten",
+      "videoLocked": "{platform} erlaubt Apps nicht, den Text eines veröffentlichten Videos zu ändern. Bearbeiten Sie ihn auf {platform}, oder löschen Sie das Video und veröffentlichen Sie es erneut.",
       "hint": "Die Änderung geht zuerst ans Netzwerk. Genfeed übernimmt denselben Text, sobald das Netzwerk sie akzeptiert.",
       "edit": "Beitrag bearbeiten",
       "titleLabel": "Titel",
@@ -249,8 +313,6 @@
         "kKey": "k",
         "rKey": "r"
       },
-      "nextAt": "Nächster um {time}",
-      "noMedia": "Keine Medien",
       "open": "Beitrag öffnen",
       "openVariations": "Beitragsvarianten öffnen",
       "outcome": {
@@ -258,7 +320,6 @@
         "pending": "{count, plural, one {# ausstehend} other {# ausstehend}}",
         "published": "{count, plural, one {# veröffentlicht} other {# veröffentlicht}}"
       },
-      "overflow": "+{count}",
       "segments": {
         "all": "Alle",
         "draft": "Entwurf",

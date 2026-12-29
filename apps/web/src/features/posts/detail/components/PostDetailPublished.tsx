@@ -2,6 +2,8 @@
 
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import RemovedPostBadge from '@/features/posts/shared/RemovedPostBadge';
+import UnreachablePostBadge from '@/features/posts/shared/UnreachablePostBadge';
 import PublishedPostPerformance from './PublishedPostPerformance';
 
 export interface PostDetailPublishedProps {
@@ -11,6 +13,12 @@ export interface PostDetailPublishedProps {
   /** The post's comments, nested under it. */
   comments?: ReactNode;
   isProviderDraftDelivered?: boolean;
+  platform?: string | null;
+  /** When its network was found to no longer have the post. */
+  removedAt?: string | null;
+  /** Set when only the owner can say whether the post still exists. */
+  onAnswerLiveCheck?: (isLive: boolean) => Promise<boolean>;
+  url?: string | null;
 }
 
 /**
@@ -24,11 +32,30 @@ export default function PostDetailPublished({
   post,
   comments,
   isProviderDraftDelivered = false,
+  platform,
+  removedAt,
+  onAnswerLiveCheck,
+  url,
 }: PostDetailPublishedProps) {
   const translate = useTranslations('pages.posts.detail');
 
   return (
     <div className="space-y-6" data-testid="post-detail-published">
+      {/* The side panel shows it too, but it starts closed below `xl`. */}
+      {removedAt ? (
+        <RemovedPostBadge
+          className="xl:hidden"
+          platform={platform}
+          removedAt={removedAt}
+        />
+      ) : onAnswerLiveCheck ? (
+        <UnreachablePostBadge
+          className="xl:hidden"
+          onAnswer={onAnswerLiveCheck}
+          platform={platform}
+          url={url}
+        />
+      ) : null}
       {!isProviderDraftDelivered ? (
         <PublishedPostPerformance postId={postId} />
       ) : null}

@@ -45,8 +45,9 @@ describe('Training list tenant reads (#6176)', () => {
       OR: [
         { userId: memberUser.userId },
         { brandId: sessionBrandId },
-        { brandId: null, organizationId: sessionOrganizationId },
+        { brandId: null },
       ],
+      organizationId: sessionOrganizationId,
     });
   });
 });

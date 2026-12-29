@@ -2,6 +2,11 @@ vi.mock('@libs/utils/encryption/encryption.util', () => ({
   EncryptionUtil: { decrypt: (value: string) => `decrypted:${value}` },
 }));
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { YoutubeOfficialProvider } from '@api/services/source-collector/providers/youtube-official.provider';
 import { SocialSourcePlatform } from '@genfeedai/contracts';
 import { of } from 'rxjs';
@@ -204,4 +209,34 @@ describe('YoutubeOfficialProvider', () => {
       ),
     ).rejects.toThrow('select a channel');
   });
+
+  it.each(OUTSIDE_CALLERS)('collects nothing for %s', async (_name, caller) => {
+    await expect(
+      runWithActionOrigin(caller, () =>
+        provider.collectTimeline(SocialSourcePlatform.YOUTUBE, 'genfeed', {
+          ...context,
+          limit: 10,
+        }),
+      ),
+    ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+    expect(httpService.get).not.toHaveBeenCalled();
+  });
+
+  it.each(IN_APP_CALLERS)(
+    'collects the timeline for %s',
+    async (_name, caller) => {
+      httpService.get
+        .mockReturnValueOnce(channelsPage())
+        .mockReturnValueOnce(playlistPage(['v1']))
+        .mockReturnValueOnce(videosPage(['v1']));
+      await expect(
+        runWithActionOrigin(caller, () =>
+          provider.collectTimeline(SocialSourcePlatform.YOUTUBE, 'genfeed', {
+            ...context,
+            limit: 10,
+          }),
+        ),
+      ).resolves.toBeDefined();
+    },
+  );
 });

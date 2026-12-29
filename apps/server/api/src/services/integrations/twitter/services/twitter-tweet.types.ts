@@ -1,0 +1,28 @@
+export type TwitterConversationReply = {
+  id: string;
+  text: string;
+  createdAt?: Date;
+  authorId?: string;
+  authorUsername?: string;
+  authorName?: string;
+  authorFollowersCount?: number;
+  inReplyToId: string | null;
+  metrics?: {
+    likes: number;
+    comments: number;
+    shares: number;
+  };
+};
+export type TwitterTweetDetail = {
+  authorId?: string;
+  authorUsername?: string;
+  conversationId?: string;
+  createdAt?: string;
+  id: string;
+  likeCount?: number;
+  repliedToId?: string;
+  replyCount?: number;
+  retweetCount?: number;
+  text: string;
+  url: string;
+};

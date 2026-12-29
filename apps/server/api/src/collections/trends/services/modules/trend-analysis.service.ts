@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubePerformanceWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import { TrendEntity } from '@api/collections/trends/entities/trend.entity';
 import type {
   HistoricalTrendsOptions,
@@ -55,6 +59,8 @@ export class TrendAnalysisService {
           isCurrent: true,
           isDeleted: false,
           organizationId: organizationId ?? null,
+          // An outside refresh cannot refetch YouTube, so its rows stay current.
+          AND: [hiddenYoutubePerformanceWhere()],
         },
       });
     if (organizationId) {
@@ -71,9 +77,11 @@ export class TrendAnalysisService {
   async getHistoricalTrends(
     options: HistoricalTrendsOptions = {},
   ): Promise<TrendEntity[]> {
+    assertPlatformAvailable(options.platform);
     const where: Record<string, unknown> = {
       isCurrent: false, // Historical trends only
       isDeleted: false,
+      ...hiddenYoutubePerformanceWhere(),
     };
 
     if (options.platform) {

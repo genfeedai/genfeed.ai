@@ -173,7 +173,7 @@ describe('DeskLightTableView', () => {
 
   it('localizes the untitled fallback and selection label without changing selection behavior', () => {
     mocks.isPseudo = true;
-    const translate = translateFromPseudoCatalog('common.trends.card');
+    const translate = translateFromPseudoCatalog('pages.discoveryTrends.card');
     const item = buildItem({ title: '', text: '', trendTopic: '' });
     const props = renderView({ items: [item] });
     expect(screen.getByText(translate('untitled'))).toBeVisible();

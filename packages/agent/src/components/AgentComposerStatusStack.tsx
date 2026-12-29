@@ -35,6 +35,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { buildAgentRunFailureCopyText } from './AgentRunFailureCard';
+import { COMPOSER_DRAWER_SECTIONS } from './ComposerDrawer';
 
 const TASK_LABEL_SEPARATOR_PATTERN = /[_-]/;
 const SEPARATOR_RUNS_PATTERN = /[_-]+/g;
@@ -479,33 +480,30 @@ export function AgentComposerStatusStack({
   return (
     <div
       aria-label="Conversation status and pending input"
-      // When a question drawer is tucked directly into the composer below,
-      // avoid outer overflow-y clipping so the seam overlap sits behind the
-      // composer cleanly while the drawer body scrolls internally.
+      // Each notice, the task list and the question are sections of the one
+      // composer drawer: a hairline between them, no frame of their own. With
+      // a question pending, only the notices scroll so its actions stay put.
       className={cn(
         !pendingInputRequest &&
           'max-h-[min(40dvh,20rem)] overflow-x-hidden overflow-y-auto overscroll-contain',
-        'space-y-2',
-        // Terminal errors are notices, not part of the composer chrome. Keep
-        // them visibly separate from the prompt instead of fusing both cards.
-        composerError && 'pb-2',
+        COMPOSER_DRAWER_SECTIONS,
       )}
       role="region"
     >
       {hasOtherNotices ? (
         <div
           className={cn(
-            'space-y-2',
+            COMPOSER_DRAWER_SECTIONS,
             pendingInputRequest &&
               'max-h-[min(24dvh,12rem)] overflow-x-hidden overflow-y-auto overscroll-contain',
           )}
         >
           {composerError ? (
             <Alert
-              className="mx-auto max-w-2xl"
               closeLabel="Dismiss composer error"
               icon={<TriangleAlert aria-hidden className="size-4" />}
               onClose={onClearError}
+              placement="drawer"
               size="sm"
               variant={isApprovalExpired ? 'warning' : 'destructive'}
             >
@@ -536,9 +534,10 @@ export function AgentComposerStatusStack({
 
           {hasStalledNotice ? (
             <Alert
+              icon={<TriangleAlert aria-hidden className="size-4" />}
+              placement="drawer"
               size="sm"
               variant="warning"
-              icon={<TriangleAlert aria-hidden className="size-4" />}
             >
               <AlertTitle>{translateStalled('title')}</AlertTitle>
               <AlertDescription>
@@ -568,6 +567,7 @@ export function AgentComposerStatusStack({
           {hasConnectionWarning ? (
             <Alert
               icon={<SignalZero aria-hidden className="size-4" />}
+              placement="drawer"
               role="status"
               size="sm"
               variant="warning"
@@ -584,7 +584,7 @@ export function AgentComposerStatusStack({
             <div
               aria-live="polite"
               aria-label={`${progressTitle} progress, ${completedTaskCount} of ${visibleTasks.length} steps`}
-              className="overflow-hidden rounded-t-lg rounded-b-none border border-border bg-accent"
+              className="overflow-hidden"
               data-testid="agent-composer-tasks"
               role="region"
             >
@@ -595,7 +595,7 @@ export function AgentComposerStatusStack({
                   })}
                 </p>
               ) : null}
-              <div className="flex min-h-8 items-center gap-2 px-2.5 py-1">
+              <div className="flex min-h-8 items-center gap-2 px-3 py-1">
                 <ListChecks
                   aria-hidden
                   className="size-3.5 text-foreground/60"
@@ -644,7 +644,7 @@ export function AgentComposerStatusStack({
                 />
               </div>
               {isProgressExpanded ? (
-                <ol className="max-h-36 overflow-y-auto border-border/60 border-t px-2.5 py-1.5">
+                <ol className="max-h-36 overflow-y-auto border-border/60 border-t px-3 py-1.5">
                   {visibleTasks.map((task) => (
                     <li
                       className="flex min-w-0 items-center gap-2 py-0.5"

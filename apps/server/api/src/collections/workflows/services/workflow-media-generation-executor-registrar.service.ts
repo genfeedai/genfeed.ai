@@ -1,11 +1,9 @@
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
-import { FalVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
 import {
   currentWorkflowGenerationDispatch,
   runWithWorkflowGenerationDispatch,
 } from '@api/collections/workflow-executions/services/workflow-generation-dispatch.context';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
-import { WorkflowFalOutputFinalizationService } from '@api/collections/workflows/services/workflow-fal-output-finalization.service';
 import {
   dispatchFundedSubmission,
   type FundedSubmission,
@@ -15,12 +13,15 @@ import { WorkflowMediaDispatchAdmissionService } from '@api/collections/workflow
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
 import { WorkflowStepChargeService } from '@api/collections/workflows/services/workflow-step-charge.service';
 import { WorkflowUpscaleFundingService } from '@api/collections/workflows/services/workflow-upscale-funding.service';
+import { WorkflowVideoDispatchService } from '@api/collections/workflows/services/workflow-video-dispatch.service';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { ByokService } from '@api/services/byok/byok.service';
 import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
+import { ElevenLabsConnectionService } from '@api/services/integrations/elevenlabs/services/elevenlabs-connection.service';
 import { isReplicateSubmissionRejected } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { MediaLocalizationService } from '@api/services/media-localization/media-localization.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import {
   ByokProvider,
   IngredientCategory,
@@ -49,6 +50,7 @@ import { Injectable, Optional } from '@nestjs/common';
 @Injectable()
 export class WorkflowMediaGenerationExecutorRegistrarService {
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly helper: WorkflowEngineExecutorHelperService,
     private readonly loggerService: LoggerService,
     private readonly providerPlan: WorkflowMediaProviderPlanService,
@@ -59,13 +61,13 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
     private readonly mediaLocalizationService?: MediaLocalizationService,
     @Optional()
     private readonly dispatchAdmission?: WorkflowMediaDispatchAdmissionService,
-    @Optional() private readonly falVideo?: FalVideoGenerationProviderAdapter,
-    @Optional()
-    private readonly falOutputFinalization?: WorkflowFalOutputFinalizationService,
+    @Optional() private readonly videoDispatch?: WorkflowVideoDispatchService,
     @Optional()
     private readonly upscaleFunding?: WorkflowUpscaleFundingService,
     @Optional()
     private readonly stepCharge?: WorkflowStepChargeService,
+    @Optional()
+    private readonly elevenLabsConnection?: ElevenLabsConnectionService,
   ) {}
 
   register(engine: WorkflowEngine): void {
@@ -87,6 +89,10 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
     const replicateService = this.replicateService;
 
     imageGenExecutor.setResolver(async (model, params, context, node) => {
+      await this.generationKinds.assertGenerationKindAllowed(
+        context.organizationId,
+        'image',
+      );
       const funded = await this.authorizeMediaDispatch(node, context);
       const prepared =
         funded?.prepared.actionId === 'imageGen'
@@ -106,6 +112,7 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
       const input = await this.authorizeInput(
         prepared.input,
         context,
+        model,
         prepared.output.brandId,
       );
       const pendingOutput = await this.dispatchFundedMedia(funded, () =>
@@ -150,14 +157,18 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
   }
 
   private registerVideoGenExecutor(engine: WorkflowEngine): void {
-    if (!this.replicateService && !this.falVideo) {
+    const videoDispatch = this.videoDispatch;
+    if (!videoDispatch) {
       return;
     }
 
     const videoGenExecutor = new VideoGenExecutor();
-    const replicateService = this.replicateService;
 
     videoGenExecutor.setResolver(async (model, params, context, node) => {
+      await this.generationKinds.assertGenerationKindAllowed(
+        context.organizationId,
+        'video',
+      );
       const funded = await this.authorizeMediaDispatch(node, context);
       const prepared =
         funded?.prepared.actionId === 'videoGen'
@@ -168,77 +179,11 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
               context,
               node,
             });
-      if (prepared.provider !== 'replicate') {
-        if (!funded || !this.falVideo || !this.falOutputFinalization) {
-          throw new BusinessLogicException(
-            'Fal workflow execution requires its funded native dispatch adapter',
-          );
-        }
-        const falVideo = this.falVideo;
-        const finalization = this.falOutputFinalization;
-        // The plan's `input` is the dispatch input, so one grant set serves
-        // both fields.
-        const input = await this.authorizeInput(
-          prepared.input,
-          context,
-          prepared.output.brandId,
+      if (prepared.provider === 'fal' && !funded) {
+        throw new BusinessLogicException(
+          'Fal workflow execution requires its funded native dispatch adapter',
         );
-        const pending = await this.dispatchFundedMedia(funded, () =>
-          this.helper.createAndLinkProcessingOutput({
-            continuation: {
-              actionId: 'videoGen',
-              context,
-              isByok: Boolean(funded.credential),
-              node,
-              provider: 'fal',
-            },
-            output: prepared.output,
-            resultUrl: (id) => this.helper.buildVideoIngredientUrl(id),
-            runProvider: async () => {
-              const result = await falVideo.generate({
-                apiKeyOverride: funded.credential?.apiKey,
-                model: prepared.model,
-                modelProvider: 'fal',
-                organizationId: context.organizationId,
-                preparedFalDispatch: {
-                  ...prepared.preparedFalDispatch,
-                  input,
-                },
-                prompt: prepared.output.generationPrompt ?? '',
-                promptParams: input,
-                width: 0,
-                height: 0,
-              });
-              if (result.completion !== 'remote-output' || !result.externalId) {
-                throw new BusinessLogicException(
-                  'Fal returned no accepted remote video',
-                );
-              }
-              return {
-                externalId: result.externalId,
-                completionQuantities: result.completionQuantities,
-              };
-            },
-            onProviderAccepted: async (_output, continuationId) => {
-              await finalization.finalize(
-                continuationId,
-                context.organizationId,
-              );
-            },
-          }),
-        );
-        return {
-          generationBriefEvidence: prepared.generationBriefEvidence,
-          generationSource: prepared.generationSource,
-          id: pending.ingredientId,
-          model,
-          provider: 'fal',
-          status: IngredientStatus.PROCESSING,
-          videoUrl: this.helper.buildVideoIngredientUrl(pending.ingredientId),
-        };
       }
-      if (!replicateService)
-        throw new Error('Replicate workflow provider is unavailable');
       const byok = funded
         ? funded.credential
         : await this.byokService?.resolveApiKey(
@@ -248,43 +193,31 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
       const input = await this.authorizeInput(
         prepared.input,
         context,
+        prepared.model,
         prepared.output.brandId,
       );
-      const pendingOutput = await this.dispatchFundedMedia(funded, () =>
-        this.helper.createAndLinkProcessingOutput({
-          continuation: {
-            actionId: 'videoGen',
-            context,
-            isByok: Boolean(byok),
-            node,
-            provider: 'replicate',
-          },
-          output: prepared.output,
-          resultUrl: (ingredientId) =>
-            this.helper.buildVideoIngredientUrl(ingredientId),
-          runProvider: async (_ingredientId, continuationId) =>
-            replicateService.runModel(
-              model,
-              input,
-              byok?.apiKey,
-              continuationId,
-            ),
+      const pending = await this.dispatchFundedMedia(funded, () =>
+        videoDispatch.generate({
+          apiKey: byok?.apiKey,
+          context,
+          input,
+          node,
+          prepared,
+          quote: funded?.quote,
         }),
       );
 
       return {
         generationBriefEvidence: prepared.generationBriefEvidence,
         generationSource: prepared.generationSource,
-        id: pendingOutput.ingredientId,
+        id: pending.ingredientId,
         ...(prepared.identityLock
           ? { identityLock: prepared.identityLock }
           : {}),
         model,
-        provider: 'replicate',
+        provider: pending.provider,
         status: IngredientStatus.PROCESSING,
-        videoUrl: this.helper.buildVideoIngredientUrl(
-          pendingOutput.ingredientId,
-        ),
+        videoUrl: this.helper.buildVideoIngredientUrl(pending.ingredientId),
       };
     });
 
@@ -302,6 +235,10 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
 
     const motionControlExecutor = new MotionControlExecutor();
     motionControlExecutor.setResolver(async (model, params, context, node) => {
+      await this.generationKinds.assertGenerationKindAllowed(
+        context.organizationId,
+        'video',
+      );
       const funded = await this.authorizeMediaDispatch(node, context);
       const prepared =
         funded?.prepared.actionId === 'motionControl'
@@ -321,6 +258,7 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
       const input = await this.authorizeInput(
         prepared.input,
         context,
+        model,
         prepared.output.brandId,
       );
       const pendingOutput = await this.dispatchFundedMedia(funded, () =>
@@ -369,6 +307,10 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
     if (!localizer) return;
     const executor = new LocalizeSpeechExecutor();
     executor.setResolver(async (video, options, context) => {
+      await this.generationKinds.assertGenerationKindAllowed(
+        context.organizationId,
+        'video',
+      );
       const source = await this.helper.requireMediaAsset(
         video,
         context.organizationId,
@@ -411,42 +353,26 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
   private registerTextToSpeechExecutor(engine: WorkflowEngine): void {
     const ttsExecutor = new TextToSpeechExecutor();
 
-    if (this.elevenLabsService) {
-      const elevenLabsService = this.elevenLabsService;
-
+    const { elevenLabsConnection, elevenLabsService } = this;
+    if (elevenLabsConnection && elevenLabsService) {
       ttsExecutor.setResolver(async (text, voiceId, context, node) => {
         const brandId = this.helper.requireBrandId(
           this.helper.readConfigString(node.config, 'brandId'),
           'textToSpeech',
         );
-        const byok = await this.byokService?.resolveApiKey(
+        // Speech always runs on the organization's own account, so it is free
+        // here and refused, before an output exists, when none is connected.
+        const { apiKey } = await elevenLabsConnection.resolve(
           context.organizationId,
-          ByokProvider.ELEVENLABS,
         );
-        const generate = () =>
-          this.generateSpeech(elevenLabsService, {
-            apiKey: byok?.apiKey,
-            brandId,
-            context,
-            node,
-            text,
-            voiceId,
-          });
-        // The organization pays its own provider account for its own key.
-        if (byok) return generate();
-        if (!this.stepCharge)
-          throw new Error('Text-to-speech charging is unavailable');
-        return this.stepCharge.run(
-          'textToSpeech',
-          {
-            brandId,
-            executionId: context.executionId ?? context.runId,
-            nodeId: node.id,
-            organizationId: context.organizationId,
-            userId: context.userId,
-          },
-          generate,
-        );
+        return this.generateSpeech(elevenLabsService, {
+          apiKey,
+          brandId,
+          context,
+          node,
+          text,
+          voiceId,
+        });
       });
 
       this.loggerService.log(
@@ -463,7 +389,7 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
   private async generateSpeech(
     elevenLabsService: ElevenLabsService,
     params: {
-      apiKey: string | undefined;
+      apiKey: string;
       brandId: string;
       context: ExecutionContext;
       node: ExecutableNode;
@@ -618,6 +544,10 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
     const brandId =
       this.helper.readConfigString(node.config, 'brandId') ?? asset.brandId;
     const isVideo = asset.category === IngredientCategory.VIDEO;
+    await this.generationKinds.assertGenerationKindAllowed(
+      context.organizationId,
+      isVideo ? 'video' : 'image',
+    );
     const funding = await this.upscaleFunding.fund({
       brandId,
       category: asset.category,
@@ -721,6 +651,10 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
       params.mediaUrl,
     );
     const isVideo = outputCategory === IngredientCategory.VIDEO;
+    await this.generationKinds.assertGenerationKindAllowed(
+      params.context.organizationId,
+      isVideo ? 'video' : 'image',
+    );
     const model = isVideo ? params.modelVideo : params.modelImage;
     const inputKey = isVideo ? 'video' : 'image';
     const parentIngredientId = this.helper.extractIngredientId(params.mediaUrl);
@@ -740,7 +674,7 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
       ) === params.mediaUrl;
     const unsignedInput = params.buildInput(isVideo, inputKey);
     const input = isStableLibraryUrl
-      ? await this.authorizeInput(unsignedInput, params.context, brandId)
+      ? await this.authorizeInput(unsignedInput, params.context, model, brandId)
       : unsignedInput;
     const funding = await stepCharge.fundReframe({
       brandId,
@@ -789,7 +723,7 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
   }
 
   /**
-   * Provider input with its internal media URLs replaced by fresh grants (see
+   * Provider input with media URLs the provider can fetch (see
    * `authorizeProviderInput`). Call it before `createAndLinkProcessingOutput`:
    * that records the submission intent, and a lookup that fails after it looks
    * like a possible provider submission, so its credit hold is never returned.
@@ -797,13 +731,18 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
   private authorizeInput(
     input: Record<string, unknown>,
     context: ExecutionContext,
+    model: string,
     brandId?: string,
   ): Promise<Record<string, unknown>> {
-    return this.providerPlan.authorizeProviderInput(input, {
-      brandId,
-      organizationId: context.organizationId,
-      userId: context.userId,
-    });
+    return this.providerPlan.authorizeProviderInput(
+      input,
+      {
+        brandId,
+        organizationId: context.organizationId,
+        userId: context.userId,
+      },
+      model,
+    );
   }
 
   private authorizeMediaDispatch(

@@ -220,7 +220,7 @@ export const DEVELOPERS_FAQ: readonly DevelopersFaq[] = [
     question: 'Can my code publish without approval?',
   },
   {
-    answer: `Genfeed publishes to ${CHANNEL_NAMES.join(', ')}. Each channel has its own page with what it accepts. Connect the account in Genfeed first; a channel that is not connected is not a valid target.`,
+    answer: `Genfeed publishes to ${CHANNEL_NAMES.join(', ')}. Each channel has its own page with what it accepts. Connect the account in Genfeed first; a channel that is not connected is not a valid target. YouTube is available only in the Genfeed app.`,
     question: 'Which channels can I publish to?',
   },
   {

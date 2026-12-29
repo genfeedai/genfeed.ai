@@ -1,7 +1,6 @@
 import { EditorRenderQueueService } from '@files/queues/editor-render-queue.service';
 import { FileQueueService } from '@files/queues/file-queue.service';
 import { ImageQueueService } from '@files/queues/image-queue.service';
-import { TaskQueueService } from '@files/queues/task-queue.service';
 import { VideoQueueService } from '@files/queues/video-queue.service';
 import { YoutubeQueueService } from '@files/queues/youtube-queue.service';
 import { FILE_QUEUE_NAMES as QUEUE_NAMES } from '@genfeedai/contracts/queue';
@@ -13,7 +12,6 @@ import { Module } from '@nestjs/common';
     EditorRenderQueueService,
     FileQueueService,
     ImageQueueService,
-    TaskQueueService,
     VideoQueueService,
     YoutubeQueueService,
   ],
@@ -77,18 +75,6 @@ import { Module } from '@nestjs/common';
           removeOnComplete: 100,
           removeOnFail: 50,
         },
-        name: QUEUE_NAMES.TASK_PROCESSING,
-      },
-      {
-        defaultJobOptions: {
-          attempts: 3,
-          backoff: {
-            delay: 2000,
-            type: 'exponential',
-          },
-          removeOnComplete: 100,
-          removeOnFail: 50,
-        },
         name: QUEUE_NAMES.YOUTUBE_PROCESSING,
       },
     ),
@@ -97,7 +83,6 @@ import { Module } from '@nestjs/common';
     EditorRenderQueueService,
     FileQueueService,
     ImageQueueService,
-    TaskQueueService,
     VideoQueueService,
     YoutubeQueueService,
   ],

@@ -201,15 +201,24 @@ export default function VideoPlayer({
     setIsLoaded(false);
     setHasError(false);
     setShowLoader(nextShowLoader);
-    // This effect runs after commit. A cached or already-loaded element can
-    // have fired `loadedmetadata` before it, and no later event would restore
-    // what the reset above just cleared, leaving `0:10 / 0:00`.
+    // This effect runs after commit. On a server-rendered page, or with a cached
+    // file, the element can have failed or loaded before it, and no later event
+    // would restore what the reset above just cleared.
     const element = resolvedVideoRef.current;
+    if (element?.error) {
+      setHasError(true);
+      setShowLoader(false);
+      return;
+    }
     if (element && element.readyState >= HTMLMediaElement.HAVE_METADATA) {
       setDuration(readFiniteDuration(element));
       setIsMuted(element.muted);
       setShowLoader(false);
-      if (!thumbnail) {
+      // The thumbnail stays until there is a frame to show, as on `loadeddata`.
+      if (
+        !thumbnail ||
+        element.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+      ) {
         setIsLoaded(true);
       }
     }

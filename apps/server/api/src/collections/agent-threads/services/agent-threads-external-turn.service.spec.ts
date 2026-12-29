@@ -209,6 +209,110 @@ describe('AgentThreadsService.appendExternalTurn', () => {
     expect(result.assistantMessage).toEqual({ id: 'msg-assistant' });
   });
 
+  it('gives a turn sent twice the same message ids, one set per thread', async () => {
+    const input = { ...baseInput, turnId: 'turn-1' };
+    await service.appendExternalTurn('thread-1', 'org-1', 'user-1', input);
+    await service.appendExternalTurn('thread-1', 'org-1', 'user-1', input);
+    await service.appendExternalTurn('thread-2', 'org-1', 'user-1', input);
+
+    const ids = addMessage.mock.calls.map(([dto]) => dto.id);
+    expect(ids.slice(2, 4)).toEqual(ids.slice(0, 2));
+    expect(new Set(ids).size).toBe(4);
+  });
+
+  it('sets no id for an older Desktop that sends no turn id', async () => {
+    await service.appendExternalTurn('thread-1', 'org-1', 'user-1', baseInput);
+
+    expect(addMessage.mock.calls[0]?.[0]).not.toHaveProperty('id');
+  });
+
+  it.each([
+    ['stopped', 'Half a post', 'Half a post\n\n_Stopped before it finished._'],
+    ['stopped', '', '_Stopped before it finished._'],
+    ['failed', '', '_The local agent failed before it finished._'],
+    ['completed', 'Done', 'Done'],
+  ] as const)(
+    'stores a %s turn with the reply "%s"',
+    async (outcome, assistantMessage, content) => {
+      await service.appendExternalTurn('thread-1', 'org-1', 'user-1', {
+        ...baseInput,
+        assistantMessage,
+        outcome,
+      });
+
+      expect(addMessage.mock.calls[1]?.[0].content).toBe(content);
+    },
+  );
+
+  it('keeps the earlier CLI session when a turn stops before it has one', async () => {
+    const { sessionId, ...withoutSession } = baseInput;
+    findFirst.mockResolvedValue({
+      config: {
+        externalRuntime: {
+          runtimeKey: baseInput.runtimeKey,
+          sessionId,
+          updatedAt: baseInput.startedAt,
+        },
+      },
+      id: 'thread-1',
+      organizationId: 'org-1',
+      status: AgentThreadStatus.ACTIVE,
+      userId: 'user-1',
+    });
+
+    await service.appendExternalTurn('thread-1', 'org-1', 'user-1', {
+      ...withoutSession,
+      outcome: 'stopped',
+    });
+
+    expect(
+      update.mock.calls[0]?.[0].data.config.externalRuntime.sessionId,
+    ).toBe(sessionId);
+  });
+
+  it('stores a turn that lost its hold without changing the thread', async () => {
+    const updateUnderHold = vi.fn().mockResolvedValue(false);
+    const { thread } = await service.appendExternalTurn(
+      'thread-1',
+      'org-1',
+      'user-1',
+      baseInput,
+      [],
+      updateUnderHold,
+    );
+
+    expect(addMessage).toHaveBeenCalledTimes(2);
+    expect(update).not.toHaveBeenCalled();
+    expect(thread.config).toEqual({ sessionIngredientIds: ['ing-1'] });
+  });
+
+  it('records which computer made the CLI session', async () => {
+    findFirst.mockResolvedValue({
+      config: {},
+      executionDeviceId: 'device-1',
+      id: 'thread-1',
+      organizationId: 'org-1',
+      status: AgentThreadStatus.ACTIVE,
+      userId: 'user-1',
+    });
+    const updateUnderHold = vi.fn().mockResolvedValue(true);
+    await service.appendExternalTurn(
+      'thread-1',
+      'org-1',
+      'user-1',
+      baseInput,
+      [],
+      updateUnderHold,
+    );
+
+    expect(updateUnderHold.mock.calls[0]?.[0].config.externalRuntime).toEqual({
+      deviceId: 'device-1',
+      runtimeKey: baseInput.runtimeKey,
+      sessionId: baseInput.sessionId,
+      updatedAt: baseInput.completedAt,
+    });
+  });
+
   it('never touches credits or billing state', async () => {
     const touchedModels: string[] = [];
     const trackingPrisma = new Proxy(prisma, {

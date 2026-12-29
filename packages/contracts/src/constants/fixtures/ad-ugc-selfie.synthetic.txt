@@ -2,7 +2,7 @@
 Create a 9:16 video lasting 7 seconds.
 
 ## No Words On Screen
-Do not add captions, titles, logos or other generated words on screen.
+Do not add captions, titles, logos or other generated words on screen. Do not add background music: only the voice and natural sound.
 
 ## Reference Material Roles
 @Image1: person

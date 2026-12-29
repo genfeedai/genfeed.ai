@@ -253,4 +253,39 @@ describe('WorkflowExecutionProgressService', () => {
       expect.objectContaining({ executionId: 'execution-1' }),
     ]);
   });
+
+  it('addresses workflow events to the people who see its brand', async () => {
+    const audiences: unknown[] = [];
+    const service = new WorkflowExecutionProgressService(
+      {} as never,
+      {} as never,
+      {
+        emit: async (_path: string, _data: unknown, audience: unknown) => {
+          audiences.push(audience);
+        },
+      } as never,
+    );
+
+    await service.emitEvent(
+      { brandId: 'brand-1', id: 'workflow-1', organizationId: 'org-1' },
+      'user-1',
+      'started',
+      {},
+    );
+    await service.emitEvent(
+      {
+        brandId: 'brand-2',
+        emitSharedEvents: false,
+        id: 'internal-workflow',
+        organizationId: 'org-1',
+      },
+      'user-1',
+      'started',
+      {},
+    );
+
+    expect(audiences).toEqual([
+      { brandId: 'brand-1', organizationId: 'org-1', startedBy: 'user-1' },
+    ]);
+  });
 });

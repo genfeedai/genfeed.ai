@@ -68,10 +68,17 @@ export function CopyButton({
   const name = isCopied ? copiedLabel : label;
   const accessibleName = isCopied ? copiedLabel : (ariaLabel ?? label);
   const iconClass = size === ButtonSize.XS ? 'size-3.5' : 'size-4';
-  const icon = isCopied ? (
-    <Check aria-hidden="true" className={`${iconClass} text-success`} />
-  ) : (
-    <Copy aria-hidden="true" className={iconClass} />
+  // The icons swap inside an element of their own. Beside the label, React would
+  // insert the new one before a text node that browser translation has moved,
+  // which throws and takes the page down.
+  const icon = (
+    <span aria-hidden="true" className="contents">
+      {isCopied ? (
+        <Check className={`${iconClass} text-success`} />
+      ) : (
+        <Copy className={iconClass} />
+      )}
+    </span>
   );
   // Visible text already names the button; an icon needs a name and a tooltip.
   const content = showLabel

@@ -1,7 +1,7 @@
 import {
   approvedImageMessage,
   buildImageGenerationResult,
-  readImageDispatchResult,
+  readMediaDispatchResult,
 } from '@api/services/agent-orchestrator/tools/agent-image-generation-result';
 import { resolveInputContinuationContent } from '@api/services/agent-threading/utils/agent-input-request-response.util';
 import { describe, expect, it } from 'vitest';
@@ -20,11 +20,11 @@ describe('approved image output', () => {
       'Question: One square sunset image?\nSelected answer: Approve and generate',
     );
   });
-  it.each(['queued', 'pending', 'PROCESSING'])(
+  it.each(['queued', 'pending', 'running', 'PROCESSING'])(
     'keeps %s queued even with a placeholder URL',
     (status) => {
       expect(
-        readImageDispatchResult({ id: 'one', status, url }, endpoint),
+        readMediaDispatchResult({ id: 'one', status, url }, endpoint, 'image'),
       ).toEqual({ id: 'one' });
     },
   );
@@ -32,7 +32,7 @@ describe('approved image output', () => {
     'rejects %s with an otherwise renderable URL',
     (status) => {
       expect(
-        readImageDispatchResult({ id: 'one', status, url }, endpoint),
+        readMediaDispatchResult({ id: 'one', status, url }, endpoint, 'image'),
       ).toHaveProperty('error');
     },
   );

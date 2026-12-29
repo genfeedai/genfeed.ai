@@ -23,6 +23,11 @@ export interface WorkflowMediaProviderPlanInput {
    * control image. A dispatch never sets it, so it always needs the real one.
    */
   isImagePending?: boolean;
+  /**
+   * Pricing only: seconds of the guide video an earlier step of the run still
+   * has to draw. A dispatch never sets it, so it always measures the real one.
+   */
+  pendingGuideSeconds?: number;
 }
 
 interface WorkflowMediaProviderPlanBase {

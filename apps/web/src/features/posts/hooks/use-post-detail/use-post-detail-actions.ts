@@ -1,6 +1,7 @@
 'use client';
 
 import { TargetExecutionState } from '@genfeedai/contracts';
+import { needsScheduleRecovery } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   IPost,
@@ -43,6 +44,7 @@ export interface UsePostDetailActionsOptions {
   onDeleted?: () => void;
 
   // Draft accessors
+  adoptSavedText: UsePostDetailDraftsReturn['adoptSavedText'];
   flushDrafts: UsePostDetailDraftsReturn['flushDrafts'];
   scheduleDraft: string;
   isContentDirty: boolean;
@@ -63,6 +65,8 @@ export interface UsePostDetailActionsReturn {
   handlePublishViaTikTokApp: () => Promise<void>;
   handleDeletePost: () => void;
   /** Edits the published post on its network. Resolves true once the network confirmed it. */
+  /** Stores whether a post Genfeed cannot read still exists. */
+  handleAnswerLiveCheck: (isLive: boolean) => Promise<boolean>;
   handleEditOnPlatform: (changes: {
     description?: string;
     label?: string;
@@ -136,6 +140,7 @@ export function usePostDetailActions({
   updateActivePost,
   autoSaveRefs,
   onDeleted,
+  adoptSavedText,
   flushDrafts,
   scheduleDraft,
   isContentDirty,
@@ -273,7 +278,15 @@ export function usePostDetailActions({
       // latency can't reject the request or silently schedule it instead.
       const releases = await getReleaseGroupsService();
       const groupId = await resolveReleaseGroupId();
-      await releases.publishTargetNow(groupId, requirePostId(post));
+      const state = post.targetExecutionState;
+      if (state && needsScheduleRecovery(post, Date.now())) {
+        await releases.publishTargetNow(groupId, requirePostId(post), {
+          state,
+          scheduledDate: post.scheduledDate
+            ? new Date(post.scheduledDate).toISOString()
+            : null,
+        });
+      } else await releases.publishTargetNow(groupId, requirePostId(post));
       await fetchPost();
       notificationsService.success('Publishing now');
     } catch (err) {
@@ -426,6 +439,7 @@ export function usePostDetailActions({
       try {
         const service = await getPostsService();
         await service.editOnPlatform(requirePostId(post), changes);
+        adoptSavedText(changes);
         await fetchPost();
         notificationsService.success('Post updated on the network');
         return true;
@@ -437,6 +451,31 @@ export function usePostDetailActions({
             ? detail
             : 'The network did not accept the edit. Nothing was changed.',
         );
+        return false;
+      }
+    },
+    [post, getPostsService, adoptSavedText, fetchPost, notificationsService],
+  );
+
+  const handleAnswerLiveCheck = useCallback(
+    async (isLive: boolean): Promise<boolean> => {
+      if (!post) {
+        return false;
+      }
+
+      try {
+        const service = await getPostsService();
+        await service.answerLiveCheck(requirePostId(post), isLive);
+        await fetchPost();
+        notificationsService.success(
+          isLive
+            ? 'Genfeed will check this post again'
+            : 'Post marked as deleted',
+        );
+        return true;
+      } catch (err) {
+        logger.error('Storing whether the post still exists failed', err);
+        notificationsService.error('Your answer was not saved. Try again.');
         return false;
       }
     },
@@ -551,6 +590,7 @@ export function usePostDetailActions({
     handleContentSave,
     handleDraftThread,
     handleDeletePost,
+    handleAnswerLiveCheck,
     handleEditOnPlatform,
     handlePerTweetEnhance,
     handlePublishNow,

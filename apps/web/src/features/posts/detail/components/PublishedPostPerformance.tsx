@@ -115,18 +115,20 @@ export default function PublishedPostPerformance({
             stats={[
               {
                 label: translate('views'),
-                value:
+                value: overview.totalViews.toLocaleString(locale),
+                unavailableLabel:
                   overview.viewDestinations > 0
-                    ? overview.totalViews.toLocaleString(locale)
+                    ? undefined
                     : translate('unavailable'),
                 icon: Eye,
                 accent: 'text-primary',
               },
               {
                 label: translate('engagement'),
-                value:
+                value: overview.totalEngagement.toLocaleString(locale),
+                unavailableLabel:
                   overview.coveredDestinations > 0
-                    ? overview.totalEngagement.toLocaleString(locale)
+                    ? undefined
                     : translate('unavailable'),
                 icon: Heart,
                 accent: 'text-primary',

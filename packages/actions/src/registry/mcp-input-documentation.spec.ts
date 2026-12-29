@@ -201,19 +201,15 @@ describe('MCP input documentation', () => {
       'local merge is free',
     );
     expect(
-      tool('get_generation_catalog').inputSchema.properties.action,
-    ).toMatchObject({
-      description: expect.stringContaining(
-        'never charges or authorizes generation',
+      JSON.stringify(
+        tool('get_generation_catalog').inputSchema.properties.input,
       ),
-    });
+    ).toContain('never charges or authorizes generation');
     expect(
-      tool('get_generation_catalog').inputSchema.properties.action,
-    ).toMatchObject({
-      description: expect.stringContaining(
-        'balance null = unreadable wallet, 0 = empty',
+      JSON.stringify(
+        tool('get_generation_catalog').inputSchema.properties.input,
       ),
-    });
+    ).toContain('balance null = unreadable wallet, 0 = empty');
     expect(tool('resolve_approval').description).toContain('Owners/admins');
     expect(original('control_scheduled_release').description).toContain(
       'publish-now, resume and reopen with scheduledDate: first call changes nothing',

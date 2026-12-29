@@ -1,3 +1,4 @@
+import { TargetExecutionState } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -60,6 +61,7 @@ describe('usePostDetailActions', () => {
   const mockFetchPost = vi.fn();
   const mockUpdateActivePost = vi.fn();
   const flushDrafts = vi.fn();
+  const adoptSavedText = vi.fn();
   const mockSetIsSavingDescription = vi.fn();
   const mockSetIsSavingSchedule = vi.fn();
   const mockSetEnhancingPostId = vi.fn();
@@ -74,6 +76,7 @@ describe('usePostDetailActions', () => {
   });
 
   const baseProps = {
+    adoptSavedText,
     autoSaveRefs: makeAutoSaveRefs(),
     flushDrafts,
     fetchPost: mockFetchPost,
@@ -267,6 +270,35 @@ describe('usePostDetailActions', () => {
         'Approval required',
       );
       expect(mockNotificationsService.success).not.toHaveBeenCalled();
+    });
+
+    it('binds a publish retry to the stopped schedule the member saw', async () => {
+      const scheduledDate = '2026-01-03T10:00:00.000Z';
+      const { result } = renderHook(() =>
+        usePostDetailActions({
+          ...baseProps,
+          post: {
+            ...POST,
+            scheduledDate,
+            targetExecutionState: TargetExecutionState.PAUSED,
+            targetError: {
+              code: 'schedule_approval_refused',
+              message: 'Video too large',
+              isRetryable: false,
+            },
+          } as IPost,
+        }),
+      );
+      await act(async () => {
+        await result.current.handlePublishNow();
+      });
+      expect(mockPublishNow.mock.calls).toEqual([
+        [
+          'group-1',
+          'post-1',
+          { state: TargetExecutionState.PAUSED, scheduledDate },
+        ],
+      ]);
     });
 
     it('publishes now through the dedicated server-clock path', async () => {
@@ -477,6 +509,9 @@ describe('usePostDetailActions', () => {
       expect(mockServiceEditOnPlatform).toHaveBeenCalledWith('post-1', {
         description: '<p>New</p>',
       });
+      expect(adoptSavedText).toHaveBeenCalledWith({
+        description: '<p>New</p>',
+      });
       expect(mockFetchPost).toHaveBeenCalled();
       expect(mockNotificationsService.success).toHaveBeenCalledWith(
         'Post updated on the network',
@@ -495,6 +530,7 @@ describe('usePostDetailActions', () => {
       });
 
       expect(saved).toBe(false);
+      expect(adoptSavedText).not.toHaveBeenCalled();
       expect(mockFetchPost).not.toHaveBeenCalled();
       expect(mockNotificationsService.error).toHaveBeenCalledWith(
         'The network did not accept the edit. Nothing was changed.',

@@ -41,6 +41,8 @@ import {
 import { workflowSaaSNodeTypes } from './saas';
 
 export const nodeTypes: NodeTypes = {
+  // Every catalog action has a generic node. Spread first, so a node with its own editor wins.
+  ...workflowSaaSNodeTypes,
   animation: AnimationNode,
   annotation: AnnotationNode,
   // Input nodes
@@ -72,5 +74,4 @@ export const nodeTypes: NodeTypes = {
   workflowInput: WorkflowInputNode,
   workflowOutput: WorkflowOutputNode,
   workflowRef: WorkflowRefNode,
-  ...workflowSaaSNodeTypes,
 };

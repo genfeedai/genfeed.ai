@@ -1,3 +1,7 @@
+import {
+  replaceHtmlBlocks,
+  stripHtmlTags,
+} from '@genfeedai/contracts/constants';
 import { redactTokenShapes } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import type {
   CaptureMode,
@@ -6,9 +10,8 @@ import type {
 
 const SENSITIVE_QUERY_PARAM_PATTERN =
   /token|secret|password|passwd|auth|session|credential|cookie|signature|api.?key|^code$|^key$|^state$|^utm_/i;
-const EXECUTABLE_HTML_ELEMENTS_PATTERN =
-  /<(script|style|noscript|template|iframe|object)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
-const HTML_TAGS_PATTERN = /<[^>]*>/g;
+const EXECUTABLE_HTML_OPENING_PATTERN =
+  /<(script|style|noscript|template|iframe|object)\b/gi;
 const JWT_PATTERN = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g;
 const SECRET_ASSIGNMENT_PATTERN =
   /\b(password|passwd|secret|api.?key|access.?token|refresh.?token|authorization|cookie|session.?id)\s*[:=]\s*[^\s,;]+/gi;
@@ -35,11 +38,13 @@ export function sanitizeCaptureUrl(value: string): string {
 }
 
 export function sanitizeCaptureText(value: string): string {
-  return redactTokenShapes(
-    value
-      .replace(EXECUTABLE_HTML_ELEMENTS_PATTERN, '')
-      .replace(HTML_TAGS_PATTERN, ''),
-  )
+  const withoutExecutableElements = replaceHtmlBlocks(
+    value,
+    EXECUTABLE_HTML_OPENING_PATTERN,
+    (name) => new RegExp(`</${name}\\s*>`, 'gi'),
+    '',
+  );
+  return redactTokenShapes(stripHtmlTags(withoutExecutableElements))
     .replace(JWT_PATTERN, '[redacted credential]')
     .replace(SECRET_ASSIGNMENT_PATTERN, '$1=[redacted]')
     .replace(HTTP_URLS_PATTERN, (url) => {

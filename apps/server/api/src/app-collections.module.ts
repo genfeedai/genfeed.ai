@@ -14,6 +14,7 @@ import { AgentCampaignsModule } from '@api/collections/agent-campaigns/agent-cam
 import { AgentMemoriesModule } from '@api/collections/agent-memories/agent-memories.module';
 import { AgentPublishAuditsModule } from '@api/collections/agent-publish-audits/agent-publish-audits.module';
 import { AgentStrategiesModule } from '@api/collections/agent-strategies/agent-strategies.module';
+import { AgentThreadTurnsModule } from '@api/collections/agent-threads/agent-thread-turns.module';
 import { AgentThreadsModule } from '@api/collections/agent-threads/agent-threads.module';
 import { AgentTransferRollupModule } from '@api/collections/agent-transfers/agent-transfer-rollup.module';
 import { AgentTransfersModule } from '@api/collections/agent-transfers/agent-transfers.module';
@@ -93,7 +94,6 @@ import { PostingCadencesModule } from '@api/collections/posting-cadences/posting
 import { PostingSetsModule } from '@api/collections/posting-sets/posting-sets.module';
 import { PostsModule } from '@api/collections/posts/posts.module';
 import { PresetsModule } from '@api/collections/presets/presets.module';
-import { ProfilesModule } from '@api/collections/profiles/profiles.module';
 import { ProjectsModule } from '@api/collections/projects/projects.module';
 import { PromptsModule } from '@api/collections/prompts/prompts.module';
 import { PublishApprovalsModule } from '@api/collections/publish-approvals/publish-approvals.module';
@@ -151,6 +151,7 @@ import { Module } from '@nestjs/common';
     VisualProjectsModule,
     AgentCampaignsModule,
     AgentThreadsModule,
+    AgentThreadTurnsModule,
     AgentTransfersModule,
     AgentTransferRollupModule,
     AdDialogueVerificationModule,
@@ -249,7 +250,6 @@ import { Module } from '@nestjs/common';
     PublishApprovalsModule,
     PublishingSetupModule,
     PresetsModule,
-    ProfilesModule,
     ProjectsModule,
     PromptsModule,
     ReferralsModule,

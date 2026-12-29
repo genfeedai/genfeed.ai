@@ -1,11 +1,14 @@
 import { ActivitiesService } from '@api/collections/activities/services/activities.service';
 import {
+  DIRECT_UPLOAD_WINDOW_SECONDS,
   INGREDIENT_IMAGE_PROCESSING_TIMEOUT_MS,
   INGREDIENT_PROCESSING_TIMEOUT_ERROR,
   INGREDIENT_PROCESSING_TIMEOUT_MS,
+  INGREDIENT_TIMEOUT_RECOVERY_WINDOW_MS,
 } from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
+import { getFailedActivityKey } from '@api/helpers/utils/activity-routing/activity-routing.util';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
 import { ReplicatePollQueueService } from '@api/queues/replicate-poll/replicate-poll-queue.service';
 import { VideoProviderPollQueueService } from '@api/queues/video-provider-poll/video-provider-poll-queue.service';
@@ -17,6 +20,7 @@ import {
   ActivityKey,
   categoryToPlural,
   IngredientCategory,
+  IngredientOrigin,
   IngredientStatus,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
@@ -114,8 +118,6 @@ export class CronIngredientsService {
   private static readonly LOCK_KEY_STUCK_INGREDIENTS = 'cron:ingredients:stuck';
   private static readonly LOCK_KEY_METADATA_REFRESH =
     'cron:ingredients:metadata';
-  /** A timed-out prediction is asked about for this long, then left to an operator. */
-  private static readonly TIMEOUT_RECOVERY_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
   private static readonly TIMEOUT_RECOVERY_BATCH = 100;
   // Lock TTL: 10 minutes (should be longer than max expected execution time)
   private static readonly LOCK_TTL_SECONDS = 600;
@@ -124,25 +126,6 @@ export class CronIngredientsService {
     generationError: INGREDIENT_PROCESSING_TIMEOUT_ERROR,
     status: IngredientStatus.FAILED,
   } as const;
-
-  // Category → processing/failed activity key mapping
-  private static readonly CATEGORY_ACTIVITY_KEYS: Record<
-    string,
-    { processing: ActivityKey; failed: ActivityKey }
-  > = {
-    [IngredientCategory.IMAGE]: {
-      failed: ActivityKey.IMAGE_FAILED,
-      processing: ActivityKey.IMAGE_PROCESSING,
-    },
-    [IngredientCategory.MUSIC]: {
-      failed: ActivityKey.MUSIC_FAILED,
-      processing: ActivityKey.MUSIC_PROCESSING,
-    },
-    [IngredientCategory.VIDEO]: {
-      failed: ActivityKey.VIDEO_FAILED,
-      processing: ActivityKey.VIDEO_PROCESSING,
-    },
-  };
 
   constructor(
     private readonly activitiesService: ActivitiesService,
@@ -229,24 +212,16 @@ export class CronIngredientsService {
       let activitiesUpdated = 0;
       for (const ingredient of timedOut) {
         try {
-          const {
-            id: ingredientId,
-            category,
-            userId,
-            organizationId,
-          } = ingredient;
-          const keys = CronIngredientsService.CATEGORY_ACTIVITY_KEYS[category];
-          if (!keys || !userId || !organizationId) continue;
+          const { id: ingredientId, organizationId } = ingredient;
+          if (!organizationId) continue;
 
           const existingActivity =
-            await this.activitiesService.findByActionValue(
-              keys.processing,
+            await this.activitiesService.findFailableGeneration(
               ingredientId,
-              userId,
               organizationId,
             );
 
-          if (!existingActivity) {
+          if (!existingActivity?.key) {
             continue;
           }
 
@@ -261,7 +236,7 @@ export class CronIngredientsService {
           }
 
           await this.activityRecorder.update(existingActivity, {
-            key: keys.failed,
+            key: getFailedActivityKey(existingActivity.key as ActivityKey),
             value: JSON.stringify({
               ...parsedValue,
               error: INGREDIENT_PROCESSING_TIMEOUT_ERROR,
@@ -301,8 +276,24 @@ export class CronIngredientsService {
   }
 
   private timeoutFilter() {
+    // An accepted video waits for its provider while the recovery reads below
+    // still ask about it. Past that window nobody does, so it fails as well.
+    const createdAt = {
+      gte: new Date(Date.now() - INGREDIENT_TIMEOUT_RECOVERY_WINDOW_MS),
+    };
     return {
-      NOT: [CINEMA_STUDIO_REQUEST_FILTER, ACCEPTED_VIDEO_REQUEST_FILTER],
+      NOT: [
+        { ...CINEMA_STUDIO_REQUEST_FILTER, createdAt },
+        { ...ACCEPTED_VIDEO_REQUEST_FILTER, createdAt },
+        // The caller of a direct upload was given this long to send the file
+        // and confirm it; failing the row sooner makes the confirm a 404.
+        {
+          createdAt: {
+            gte: new Date(Date.now() - DIRECT_UPLOAD_WINDOW_SECONDS * 1000),
+          },
+          origin: IngredientOrigin.UPLOADED,
+        },
+      ],
       OR: [
         // An image comes back in seconds to a couple of minutes, so one
         // that has not by now is not coming: fail it fast so a caller
@@ -352,9 +343,7 @@ export class CronIngredientsService {
               is: { externalProvider: 'higgsfield', externalId: { not: null } },
             },
             createdAt: {
-              gte: new Date(
-                Date.now() - CronIngredientsService.TIMEOUT_RECOVERY_WINDOW_MS,
-              ),
+              gte: new Date(Date.now() - INGREDIENT_TIMEOUT_RECOVERY_WINDOW_MS),
               lt: new Date(Date.now() - PROCESSING_TIMEOUT_MS),
             },
             isDeleted: false,
@@ -406,9 +395,7 @@ export class CronIngredientsService {
               : {}),
             createdAt: {
               lt: new Date(Date.now() - PROCESSING_TIMEOUT_MS),
-              gte: new Date(
-                Date.now() - CronIngredientsService.TIMEOUT_RECOVERY_WINDOW_MS,
-              ),
+              gte: new Date(Date.now() - INGREDIENT_TIMEOUT_RECOVERY_WINDOW_MS),
             },
             metadata: {
               is: {
@@ -504,9 +491,7 @@ export class CronIngredientsService {
             organizationId: { not: null },
             updatedAt: {
               lt: new Date(Date.now() - PROCESSING_TIMEOUT_MS),
-              gte: new Date(
-                Date.now() - CronIngredientsService.TIMEOUT_RECOVERY_WINDOW_MS,
-              ),
+              gte: new Date(Date.now() - INGREDIENT_TIMEOUT_RECOVERY_WINDOW_MS),
             },
           },
         },
@@ -553,11 +538,32 @@ export class CronIngredientsService {
    * because the provider may still have produced output.
    */
   private async reportTimedOutIngredients(
-    docs: TimedOutIngredientDoc[],
+    timedOut: TimedOutIngredientDoc[],
     modifiedCount: number,
     context: string,
   ): Promise<void> {
     if (modifiedCount === 0) {
+      return;
+    }
+
+    // Nobody finished these uploads, so no generation failed. They are closed
+    // like the rest, and logged so a rise in them can still be seen.
+    const uploads = timedOut.filter(
+      ({ origin }) => origin === IngredientOrigin.UPLOADED,
+    );
+    if (uploads.length > 0) {
+      this.logger.warn('Uploads were never finished', {
+        context,
+        count: uploads.length,
+        ingredientIds: uploads
+          .slice(0, MAX_REPORTED_IDS)
+          .map(({ id }) => String(id)),
+      });
+    }
+    const docs = timedOut.filter(
+      ({ origin }) => origin !== IngredientOrigin.UPLOADED,
+    );
+    if (docs.length === 0) {
       return;
     }
 
@@ -584,7 +590,7 @@ export class CronIngredientsService {
     for (const ingredient of docs) {
       const provider = providerOf(ingredient);
       const model = ingredient.modelUsed ?? ingredient.metadata?.model;
-      const key = `${provider}\u0000${model ?? UNKNOWN_CAUSE_TAG}\u0000${ingredient.category ?? UNKNOWN_CAUSE_TAG}`;
+      const key = `${provider}\u0000${model ?? UNKNOWN_CAUSE_TAG}\u0000${ingredient.category ?? UNKNOWN_CAUSE_TAG}\u0000${ingredient.origin ?? UNKNOWN_CAUSE_TAG}`;
       const group = groups.get(key);
       if (group) {
         group.push(ingredient);
@@ -627,6 +633,7 @@ export class CronIngredientsService {
           category: first.category ?? UNKNOWN_CAUSE_TAG,
           cron: 'ingredient-processing-timeout',
           model: first.modelUsed ?? first.metadata?.model ?? UNKNOWN_CAUSE_TAG,
+          origin: first.origin ?? UNKNOWN_CAUSE_TAG,
           provider: providerOf(first),
         },
       });

@@ -1,3 +1,4 @@
+import { measurePlatformText } from '@genfeedai/contracts/api-types/contracts';
 import type {
   ICredential,
   IPostPlatformConfig,
@@ -9,11 +10,14 @@ import {
 import type { PostCharacterUsageItem } from '@/props/posts/post-character-usage.props';
 
 /**
- * Characters a caption uses on a provider, counted the way the capability
- * catalog counts them: code points, not UTF-16 units, so an emoji costs one.
+ * Characters a caption uses on a provider, counted the way the channel counts
+ * them: weighted on X, code points elsewhere.
  */
-export function countCaptionCharacters(caption: string | undefined): number {
-  return caption ? Array.from(caption).length : 0;
+export function countCaptionCharacters(
+  caption: string | undefined,
+  platform: string,
+): number {
+  return measurePlatformText(caption ?? '', platform);
 }
 
 /**
@@ -41,9 +45,13 @@ export function buildPostCharacterUsageItems(
       return {
         accountLabel,
         id: config.credentialId,
+        platform: config.platform,
         limit: resolvePlatformCharLimit(config.platform),
         platformLabel: resolvePlatformLabel(config.platform),
-        used: countCaptionCharacters(config.description || globalDescription),
+        used: countCaptionCharacters(
+          config.description || globalDescription,
+          config.platform,
+        ),
       };
     });
 }

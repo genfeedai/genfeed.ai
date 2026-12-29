@@ -82,6 +82,15 @@ describe('buildStudioReferenceSources', () => {
     });
   });
 
+  it('offers the end frame on a video approved from the registry', () => {
+    expect(
+      build('video', {
+        modelKey: 'kwaivgi/kling-v4.5-preview',
+        hasEndFrame: true,
+      }).map((source) => source.id),
+    ).toEqual(['startFrame', 'endFrame']);
+  });
+
   it('routes Auto video to a model that takes both frames', () => {
     expect(
       build('video', {

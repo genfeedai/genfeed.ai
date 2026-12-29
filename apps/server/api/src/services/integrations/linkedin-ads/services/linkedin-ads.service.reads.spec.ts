@@ -219,4 +219,28 @@ describe('LinkedInAdsService reads', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(requests).toEqual([]);
   });
+
+  it('asks for a row per day and names the day', async () => {
+    const { requests, service } = createLinkedIn({
+      '/rest/adAnalytics': [
+        {
+          dateRange: { start: { day: 2, month: 3, year: 2026 } },
+          impressions: 5,
+          pivotValues: ['urn:li:sponsoredAccount:7'],
+        },
+      ],
+    });
+
+    const [day] = await service.getReport('token', {
+      accountId: '7',
+      endDate: '2026-03-07',
+      isDaily: true,
+      pivot: 'ACCOUNT',
+      startDate: '2026-03-01',
+    });
+
+    expect(day).toMatchObject({ date: '2026-03-02', impressions: 5 });
+    expect(requests[0]).toContain('timeGranularity=DAILY');
+    expect(requests[0]).toMatch(/fields=[^&]*\bdateRange\b/);
+  });
 });

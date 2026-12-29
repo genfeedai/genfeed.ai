@@ -14,6 +14,12 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 
+const runtime = vi.hoisted(() => ({ cloud: false }));
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => runtime.cloud,
+}));
+
 const input = {
   accentColor: '#123456',
   benefits: ['First benefit'],
@@ -179,6 +185,23 @@ describe('Remotion composition lifecycle', () => {
     await expect(
       service.authorizeBrand({ ...user, brandId: '' }, 'brand-2'),
     ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('refuses a hosted member with no assigned brand', async () => {
+    const { service, prisma, renderer } = setup();
+    prisma.member.findFirst.mockResolvedValue({
+      brands: [],
+      role: { key: MemberRole.USER },
+    });
+    runtime.cloud = true;
+    try {
+      await expect(service.render(user, input)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    } finally {
+      runtime.cloud = false;
+    }
+    expect(renderer.render).not.toHaveBeenCalled();
   });
 
   it('enforces active membership, assigned brand and current request brand', async () => {

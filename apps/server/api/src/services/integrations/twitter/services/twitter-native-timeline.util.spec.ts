@@ -34,6 +34,80 @@ const result: TwitterTimelineResponse = {
   includes: { media: [{ media_key: 'photo', type: 'photo' }] },
 };
 describe('separate native X timeline evidence mapping', () => {
+  it('names the thread, the post answered and the post quoted, apart from the account answered', () => {
+    const [reply, plain] = mapTwitterTimeline(
+      {
+        data: [
+          {
+            author_id: user.id,
+            conversation_id: 'root',
+            id: 'reply',
+            in_reply_to_user_id: 'account',
+            referenced_tweets: [
+              { id: 'answered', type: 'replied_to' },
+              { id: 'cited', type: 'quoted' },
+            ],
+          },
+          { author_id: user.id, id: 'plain' },
+        ],
+      },
+      user,
+      mapper,
+      false,
+    );
+    expect(reply).toMatchObject({
+      conversationId: 'root',
+      inReplyToId: 'account',
+      inReplyToPostId: 'answered',
+      quotedPostId: 'cited',
+    });
+    expect(plain).not.toHaveProperty('inReplyToPostId');
+    expect(plain).not.toHaveProperty('quotedPostId');
+  });
+
+  it('names the smallest mp4 of a video beside the one it plays', () => {
+    const variant = (name: string, bit_rate?: number) => ({
+      ...(bit_rate === undefined ? {} : { bit_rate }),
+      content_type: name.endsWith('mp4')
+        ? 'video/mp4'
+        : 'application/x-mpegURL',
+      url: `https://video.test/${name}`,
+    });
+    const [video, text] = mapTwitterTimeline(
+      {
+        data: [
+          {
+            attachments: { media_keys: ['clip'] },
+            author_id: user.id,
+            id: 'video',
+          },
+          { author_id: user.id, id: 'text' },
+        ],
+        includes: {
+          media: [
+            {
+              media_key: 'clip',
+              type: 'video',
+              variants: [
+                variant('list.m3u8'),
+                variant('large.mp4', 2_176_000),
+                variant('small.mp4', 632_000),
+              ],
+            },
+          ],
+        },
+      },
+      user,
+      mapper,
+      false,
+    );
+    expect(video).toMatchObject({
+      compactVideoUrl: 'https://video.test/small.mp4',
+      mediaUrls: ['https://video.test/large.mp4'],
+    });
+    expect(text).not.toHaveProperty('compactVideoUrl');
+  });
+
   it('preserves zero, provider source, actual author proof and media identity', () => {
     const posts = mapTwitterTimeline(result, user, mapper, true);
     expect(posts[0]).toMatchObject({

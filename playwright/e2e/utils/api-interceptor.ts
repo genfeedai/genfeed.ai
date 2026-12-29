@@ -29,6 +29,8 @@ import type {
   IAccountAnalyticsList,
   IAgentBrandContextSnapshot,
   IAnalyticsPeriodOverview,
+  IBillingAccountOwnOrganizationView,
+  IBotAccountLinkOverview,
   IBrandInterviewStartResult,
   IBrandMemoryInsight,
   IBrandSubscriberStats,
@@ -1240,7 +1242,7 @@ function createMockAccountAnalytics(credentialId: string): IAccountAnalytics {
       firstTrackedAt: null,
       isConnected: true,
       label: 'Mock account',
-      manageHref: `${APP_ROUTES.SETTINGS.PROFILE}?credential=${credentialId}`,
+      manageHref: `${APP_ROUTES.SETTINGS.PROFILE}&credential=${credentialId}`,
       platform:
         credentialId === MOCK_X_ACCOUNT_ID ? Platform.TWITTER : Platform.TIKTOK,
     },
@@ -2234,6 +2236,36 @@ export function buildUnhandledApiMockBody(url: string): unknown {
   if (/^(?:\/v1)?\/referrals\/me\/?$/.test(parsedUrl.pathname)) {
     return buildReferralProgramMockBody();
   }
+  // BillingAccountsController.getCurrent serializes one resource and always
+  // sets `capabilities`. This is what a member without a billing role reads.
+  if (/^(?:\/v1)?\/billing-accounts\/current\/?$/.test(parsedUrl.pathname)) {
+    const view: Omit<IBillingAccountOwnOrganizationView, 'id'> = {
+      budgetPolicy: null,
+      callerRole: null,
+      capabilities: {
+        canCheckout: false,
+        canDetachOrganization: false,
+        canLinkOrganization: false,
+        canManageBudgets: false,
+        canManageMembers: false,
+        canOpenPortal: false,
+      },
+      isLinked: true,
+      kind: 'organization',
+      monthlyBudgetCredits: null,
+      organizationId: 'mock-org-id-e2e-test',
+      usage: 0,
+    };
+    return wrapInJsonApi(view, 'billing-account', 'mock-billing-account');
+  }
+  // Settings → Personal reads one overview object, not a JSON:API collection.
+  if (/^(?:\/v1)?\/bot-account-links\/?$/.test(parsedUrl.pathname)) {
+    return {
+      connectableAccounts: [],
+      links: [],
+      startablePlatforms: [],
+    } satisfies IBotAccountLinkOverview;
+  }
   if (/^(?:\/v1)?\/tracking\/results\/?$/.test(parsedUrl.pathname)) {
     return {
       campaigns: [],
@@ -2751,11 +2783,12 @@ export async function setupApiMocks(
   const fallbackCollectionHandler = async (r: Route): Promise<void> => {
     const request = r.request();
     const { pathname } = new URL(request.url());
-    // Unmocked preview tokens and visual project ids do not exist. Their
-    // controllers return 404, rather than a successful collection document.
+    // Unmocked preview tokens, visual project ids and turbo runs do not exist.
+    // Their controllers return 404, rather than a successful collection document.
     if (
       request.method() === 'GET' &&
       (/\/public\/previews\/[^/]+\/?$/.test(pathname) ||
+        /\/turbo-runs\/[^/]+\/?$/.test(pathname) ||
         /\/visual-projects\/(?!catalog\/?$|projects\/?$)[^/]+\/?$/.test(
           pathname,
         ))
@@ -2801,6 +2834,11 @@ export async function setupApiMocks(
       contentType: 'application/json',
       body: JSON.stringify(DEFAULT_PLATFORM_FLAGS),
     });
+  });
+
+  // The Approvals badge in the main menu reads a bare count on every page.
+  await routeApi('/review-inbox/count**', async (route) => {
+    await route.fulfill({ json: { waitingCount: 0 } });
   });
 
   // Agent-written Studio drafts are an LLM call (StudioProposalsResult, not a
@@ -3027,7 +3065,6 @@ export async function setupApiMocks(
       assetId: new URL(r.request().url()).pathname.split('/').at(-1) ?? '',
       conversion: null,
       diagnostics: [],
-      isAutoConvertEnabled: false,
       isAvailable: true,
       isConvertible: false,
     };

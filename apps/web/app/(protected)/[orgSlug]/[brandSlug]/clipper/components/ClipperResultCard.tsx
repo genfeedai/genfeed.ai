@@ -11,6 +11,7 @@ import { downloadUrl } from '@helpers/media/download/download.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
+import ExpiredVideoNotice from '@ui/masonry/shared/ExpiredVideoNotice';
 import { Badge } from '@ui/primitives/badge';
 import type { BadgeVariant } from '@ui/primitives/badge.variants';
 import { Button } from '@ui/primitives/button';
@@ -103,7 +104,11 @@ export default function ClipperResultCard({
     status: retryLink?.status ?? clip.libraryLinkStatus,
   };
   const statusConfig = STATUS_CONFIG[clip.status] || STATUS_CONFIG.pending;
-  const videoUrl = clip.captionedVideoUrl || clip.videoUrl;
+  // The record keeps its link after the retention sweep deleted the file.
+  const isExpired = Boolean(clip.storageExpiredAt);
+  const videoUrl = isExpired
+    ? undefined
+    : clip.captionedVideoUrl || clip.videoUrl;
   const isInLibrary =
     libraryLink.status === 'linked' && Boolean(libraryLink.ingredientId);
   const canRetryLibraryLink =
@@ -212,6 +217,13 @@ export default function ClipperResultCard({
         <ViralityBadge score={clip.viralityScore} />
       </div>
 
+      {isExpired && (
+        <ExpiredVideoNotice
+          className="static mb-3"
+          ingredientId={clip.ingredientId ?? clip.id}
+        />
+      )}
+
       {clip.status === 'completed' && videoUrl && (
         <div
           className={
@@ -314,6 +326,7 @@ export default function ClipperResultCard({
 
       {/* Processing indicator */}
       {!hasReadyAction &&
+        !isExpired &&
         clip.status !== 'failed' &&
         clip.status !== 'degraded' && (
           <div className="mt-auto flex items-center justify-center pt-3">

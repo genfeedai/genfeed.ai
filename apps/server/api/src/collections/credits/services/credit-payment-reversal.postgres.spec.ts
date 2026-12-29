@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
-import { CreditPaymentReversalService } from '@api/collections/credits/services/credit-payment-reversal.service';
+import {
+  CLAIM_BONUS_REFERENCE_TYPE,
+  CreditPaymentReversalService,
+} from '@api/collections/credits/services/credit-payment-reversal.service';
 import { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
@@ -67,6 +70,9 @@ describe.skipIf(!connectionString)(
     let handler: StripePaymentWebhookHandler;
     /** Checkout session that settled each payment, as Stripe reports it. */
     let payments: Map<string, string>;
+    /** What Stripe holds for each payment intent: its charge and disputes. */
+    let charges: Map<string, StripeCharge>;
+    let chargeDisputes: StripeDispute[];
 
     function workspace(role: string): Workspace {
       return {
@@ -186,12 +192,18 @@ describe.skipIf(!connectionString)(
         transaction,
       );
       payments = new Map();
+      charges = new Map();
+      chargeDisputes = [];
       handler = new StripePaymentWebhookHandler(
         {
           applyPaymentReversal: async () => undefined,
         } as unknown as ReferralsService,
         logger,
         {
+          findCharge: async (payment: { paymentIntentId?: string }) =>
+            charges.get(payment.paymentIntentId ?? '') ?? null,
+          listDisputes: async (chargeId: string) =>
+            chargeDisputes.filter((dispute) => dispute.charge === chargeId),
           resolve: async (paymentIntentId: string) => {
             const revenueObjectId = payments.get(paymentIntentId);
             return revenueObjectId
@@ -287,6 +299,20 @@ describe.skipIf(!connectionString)(
       );
     }
 
+    /** The bonus for claiming the workspace that the payment opened. */
+    const addClaimBonus = (payment: string, amount: number) =>
+      credits.addOrganizationCreditsWithExpiration(
+        owner.organizationId,
+        amount,
+        CLAIM_BONUS_REFERENCE_TYPE,
+        'Bonus for connecting your email',
+        new Date(inAYear().getTime() + 60_000),
+        {
+          referenceId: `cs_${payment}_${suffix}`,
+          referenceType: CLAIM_BONUS_REFERENCE_TYPE,
+        },
+      );
+
     const refund = (payment: string, refundedCents: number) =>
       handler.handleChargeRefunded({
         amount_refunded: refundedCents,
@@ -297,6 +323,7 @@ describe.skipIf(!connectionString)(
     const disputeOf = (payment: string, status: string, cents: number) =>
       ({
         amount: cents,
+        charge: `ch_${payment}_${suffix}`,
         id: `dp_${payment}_${suffix}`,
         payment_intent: `pi_${payment}`,
         status,
@@ -382,6 +409,29 @@ describe.skipIf(!connectionString)(
         await buy('b', 500);
         await refund('a', GROSS_CENTS);
         expect(await balanceNow()).toBe(500);
+      });
+
+      it('takes back the unspent part of the bonus that came with the payment', async () => {
+        await seedWorkspace({ balance: 0 });
+        await buy('a', 1000);
+        await addClaimBonus('a', 500);
+        await spend(1200);
+
+        await refund('a', GROSS_CENTS);
+        await refund('a', GROSS_CENTS);
+        expect(await balanceNow()).toBe(0);
+      });
+
+      it('leaves the bonus when another payment is refunded', async () => {
+        await seedWorkspace({ balance: 0 });
+        await buy('a', 1000);
+        await addClaimBonus('a', 500);
+        await buy('b', 300, {
+          expiresAt: new Date(inAYear().getTime() + 120_000),
+        });
+
+        await refund('b', GROSS_CENTS);
+        expect(await balanceNow()).toBe(1500);
       });
 
       it('leaves another purchase alone', async () => {
@@ -483,6 +533,21 @@ describe.skipIf(!connectionString)(
         expect(await balanceNow()).toBe(600);
       });
 
+      it('returns the pack and its bonus once when it is won', async () => {
+        await seedWorkspace({ balance: 0 });
+        await buy('a', 1000);
+        await addClaimBonus('a', 500);
+        await spend(400);
+
+        await openDispute('a');
+        expect(await balanceNow()).toBe(0);
+        await closeDispute('a', 'won');
+        await closeDispute('a', 'won');
+        expect(await balanceNow()).toBe(1100);
+        await openDispute('a');
+        expect(await balanceNow()).toBe(1100);
+      });
+
       it('keeps returned credits through the next plan renewal', async () => {
         await seedWorkspace({ balance: 0 });
         await buy('a', 1000);
@@ -524,6 +589,56 @@ describe.skipIf(!connectionString)(
 
         await refund('a', 5_000);
         await openDispute('a', 'needs_response', 5_000);
+        expect(await balanceNow()).toBe(0);
+      });
+    });
+
+    describe('reversals that arrive before the payment is recorded', () => {
+      const stripeHas = (
+        payment: string,
+        charge: { amountRefunded?: number; dispute?: StripeDispute },
+      ) => {
+        charges.set(`pi_${payment}`, {
+          amount_refunded: charge.amountRefunded ?? 0,
+          disputed: Boolean(charge.dispute),
+          id: `ch_${payment}_${suffix}`,
+          payment_intent: `pi_${payment}`,
+        } as unknown as StripeCharge);
+        if (charge.dispute) chargeDisputes.push(charge.dispute);
+      };
+      const recordPayment = async (payment: string, amount: number) => {
+        await buy(payment, amount);
+        await handler.applyEarlierReversals({
+          paymentIntentId: `pi_${payment}`,
+        });
+      };
+
+      it('takes the credits of a dispute opened first, once, and returns them if it is won', async () => {
+        await seedWorkspace({ balance: 0 });
+        const dispute = disputeOf('a', 'needs_response', GROSS_CENTS);
+        stripeHas('a', { dispute });
+
+        await openDispute('a');
+        await recordPayment('a', 1000);
+        expect(await balanceNow()).toBe(0);
+
+        await handler.applyEarlierReversals({ paymentIntentId: 'pi_a' });
+        expect(await balanceNow()).toBe(0);
+
+        await closeDispute('a', 'won');
+        expect(await balanceNow()).toBe(1000);
+      });
+
+      it('takes the credits of a refund made first, once', async () => {
+        await seedWorkspace({ balance: 0 });
+        stripeHas('a', { amountRefunded: GROSS_CENTS });
+
+        await refund('a', GROSS_CENTS);
+        await recordPayment('a', 1000);
+        expect(await balanceNow()).toBe(0);
+
+        await refund('a', GROSS_CENTS);
+        await handler.applyEarlierReversals({ paymentIntentId: 'pi_a' });
         expect(await balanceNow()).toBe(0);
       });
     });

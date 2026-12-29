@@ -116,10 +116,4 @@ export const createIngredientSchema = z.object({
   version: positiveIntSchema.optional(),
 }) satisfies z.ZodType<CreateIngredientRequest>;
 
-/**
- * Zod schema matching UpdateIngredientDto
- */
-export const updateIngredientSchema = createIngredientSchema;
-
 export type CreateIngredientFormData = z.infer<typeof createIngredientSchema>;
-export type UpdateIngredientFormData = z.infer<typeof updateIngredientSchema>;

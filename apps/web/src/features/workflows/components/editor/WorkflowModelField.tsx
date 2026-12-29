@@ -10,16 +10,14 @@ import { useCallback, useId, useState } from 'react';
 import { ModelBrowserModal } from '@/components/models/ModelBrowserModal';
 import RetiredModelAlert from '@/components/models/RetiredModelAlert';
 import { useRetiredModels } from '@/features/models/hooks/useRetiredModels';
-import { useWorkflowModelCatalog } from '@/features/workflows/hooks/useWorkflowModelCatalog';
 import type { WorkflowModelFieldProps } from '@/props/workflows/workflow-model-picker.props';
 
 export function WorkflowModelField({
-  categories,
+  catalog,
   onChange,
   value,
 }: WorkflowModelFieldProps) {
   const translate = useTranslations('pages.workflows.actionInspector');
-  const catalog = useWorkflowModelCatalog(categories);
   const { getRetiredModel } = useRetiredModels();
   const [isOpen, setIsOpen] = useState(false);
   const labelId = useId();

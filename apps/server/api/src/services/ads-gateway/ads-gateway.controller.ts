@@ -9,13 +9,16 @@ import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decora
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
-import { isEntityId } from '@api/helpers/validation/entity-id.validator';
 import { AdsGatewayService } from '@api/services/ads-gateway/ads-gateway.service';
 import { AdsGatewayRequestContextService } from '@api/services/ads-gateway/ads-gateway-request-context.service';
 import {
   type AdsInsightsDateQuery,
   parseAdsInsightsQuery,
 } from '@api/services/ads-gateway/ads-insights-range.util';
+import {
+  assertAdAccount,
+  parseAdIds,
+} from '@api/services/ads-gateway/ads-read-query.util';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import type { AdsInsightsParams } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -194,24 +197,17 @@ export class AdsGatewayController {
     @Query('loginCustomerId') loginCustomerId?: string,
   ) {
     const validPlatform = this.requestContextService.validatePlatform(platform);
-    if (
-      !isEntityId(credentialId) ||
-      typeof adAccountId !== 'string' ||
-      !adAccountId.trim()
-    ) {
-      throw new BadRequestException(
-        'A credential and ad account are required.',
-      );
-    }
+    assertAdAccount(credentialId, adAccountId);
     if (level !== 'campaign' && level !== 'adset' && level !== 'ad')
       throw new BadRequestException('Expected campaign, adset or ad level.');
     if (
       level === 'campaign'
         ? parentId !== undefined
-        : typeof parentId !== 'string' || !parentId.trim()
+        : !(level === 'ad' && parentId === undefined) &&
+          (typeof parentId !== 'string' || !parentId.trim())
     ) {
       throw new BadRequestException(
-        'Only adset and ad results require a parentId.',
+        'Adset results need a parentId, ad results may have one, and campaign results have none.',
       );
     }
     const params = this.buildInsightsParams({ datePreset, since, until });
@@ -226,6 +222,37 @@ export class AdsGatewayController {
       { adAccountId, credentialId, loginCustomerId },
     );
     return adapter.listEntityResults(ctx, { level, parentId, ...params });
+  }
+
+  @TenantReadPolicy('owner')
+  @Get(':platform/daily')
+  @RolesDecorator(...ADS_READ_ROLES)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
+  @RequiredScopes(...ADS_READ_SCOPES)
+  async listDailyResults(
+    @CurrentUser() user: User,
+    @Param('platform') platform: string,
+    @Query('credentialId') credentialId: string,
+    @Query('adAccountId') adAccountId: string,
+    @Query('datePreset') datePreset?: string,
+    @Query('since') since?: string,
+    @Query('until') until?: string,
+    @Query('loginCustomerId') loginCustomerId?: string,
+  ) {
+    const validPlatform = this.requestContextService.validatePlatform(platform);
+    assertAdAccount(credentialId, adAccountId);
+    const params = this.buildInsightsParams({ datePreset, since, until });
+    const adapter = this.adsGatewayService.getAdapter(validPlatform);
+    if (!adapter.listDailyResults)
+      throw new NotImplementedException(
+        'Results by day are unavailable for this platform.',
+      );
+    const ctx = await this.requestContextService.createAdapterContext(
+      user,
+      validPlatform,
+      { adAccountId, credentialId, loginCustomerId },
+    );
+    return adapter.listDailyResults(ctx, params);
   }
 
   @TenantReadPolicy('owner')
@@ -405,11 +432,15 @@ export class AdsGatewayController {
     @Query('adAccountId') adAccountId: string,
     @Query('adSetId') adSetId?: string,
     @Query('loginCustomerId') loginCustomerId?: string,
+    @Query('adIds') adIds?: string,
   ) {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.logger.log(`${caller} started for ${platform}`);
 
     const validPlatform = this.requestContextService.validatePlatform(platform);
+    const ids = adIds === undefined ? undefined : parseAdIds(adIds);
+    if (ids && adSetId !== undefined)
+      throw new BadRequestException('Use adSetId or adIds, not both.');
     const ctx = await this.requestContextService.createAdapterContext(
       user,
       validPlatform,
@@ -417,7 +448,7 @@ export class AdsGatewayController {
     );
     const adapter = this.adsGatewayService.getAdapter(validPlatform);
 
-    return adapter.listAds(ctx, adSetId);
+    return ids ? adapter.listAdsByIds(ctx, ids) : adapter.listAds(ctx, adSetId);
   }
 
   // Private Helpers

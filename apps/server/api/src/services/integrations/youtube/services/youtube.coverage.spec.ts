@@ -79,6 +79,7 @@ describe('YoutubeService — extended coverage', () => {
       getChannelDetails: vi.fn(),
       getMediaAnalytics: vi.fn(),
       getMediaAnalyticsBatch: vi.fn(),
+      isAccountReadable: vi.fn(),
     } as unknown as vi.Mocked<YoutubeAnalyticsService>;
 
     commentsService = {
@@ -180,6 +181,20 @@ describe('YoutubeService — extended coverage', () => {
     });
   });
 
+  it('checks the login of the given account', async () => {
+    analyticsService.isAccountReadable.mockImplementation(
+      async (_organizationId, _brandId, credentialId) =>
+        credentialId === 'cred-1',
+    );
+
+    await expect(
+      service.isAccountReadable('org', 'brand', 'cred-1'),
+    ).resolves.toBe(true);
+    await expect(
+      service.isAccountReadable('org', 'brand', 'cred-2'),
+    ).resolves.toBe(false);
+  });
+
   describe('getMediaAnalyticsBatch', () => {
     it('delegates to analyticsService.getMediaAnalyticsBatch with videoIds array', async () => {
       const expected = [{ videoId: 'vid-a' }, { videoId: 'vid-b' }];
@@ -229,7 +244,7 @@ describe('YoutubeService — extended coverage', () => {
   describe('getTrends — request options', () => {
     it('passes an explicit region code to videos.list', async () => {
       const list = vi
-        .spyOn(service.youtubeDataAPI.videos, 'list')
+        .spyOn((await service.youtubeDataAPI()).videos, 'list')
         .mockResolvedValue({ data: { items: [] } } as never);
 
       await service.getTrends('GB');
@@ -241,7 +256,7 @@ describe('YoutubeService — extended coverage', () => {
 
     it('uses the US region and a 20-item limit by default', async () => {
       const list = vi
-        .spyOn(service.youtubeDataAPI.videos, 'list')
+        .spyOn((await service.youtubeDataAPI()).videos, 'list')
         .mockResolvedValue({ data: { items: [] } } as never);
 
       await service.getTrends();
@@ -253,7 +268,7 @@ describe('YoutubeService — extended coverage', () => {
 
     it('clamps the requested limit to the API maximum', async () => {
       const list = vi
-        .spyOn(service.youtubeDataAPI.videos, 'list')
+        .spyOn((await service.youtubeDataAPI()).videos, 'list')
         .mockResolvedValue({ data: { items: [] } } as never);
 
       await service.getTrends('JP', 100);

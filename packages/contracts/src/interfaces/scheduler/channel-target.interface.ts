@@ -27,6 +27,8 @@ export type ChannelTargetSettings = Record<string, unknown>;
 export interface IChannelTargetAnalyticsSnapshot {
   comments: number;
   engagementRate: number;
+  /** What X shows as "views". Null when the platform did not report it. */
+  impressions: number | null;
   likes: number;
   saves: number;
   shares: number;
@@ -126,6 +128,10 @@ export interface IChannelTarget extends IBaseEntity {
    * upload) that a person still has to publish there. Not a public post.
    */
   isProviderDraft?: boolean;
+  /** When its network was found to no longer have the post. */
+  removedFromPlatformAt?: string | null;
+  /** Failed analytics collections in a row; see `needsLiveCheck`. */
+  analyticsFailureCount?: number;
   /**
    * Whether this target was placed by hand, by a workflow run, or by an agent.
    * Derived from the target's provenance columns — never stored on its own — so

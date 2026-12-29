@@ -1,3 +1,4 @@
+import { loadOrganizationAccountCheck } from '@api/collections/credentials/utils/organization-account.util';
 import type { ReplyBotConfigDocument } from '@api/collections/reply-bot-configs/schemas/reply-bot-config.schema';
 import { ReplyBotConfigsService } from '@api/collections/reply-bot-configs/services/reply-bot-configs.service';
 import { TwitterSocialAdapter } from '@api/collections/workflows/services/adapters/twitter-social.adapter';
@@ -32,6 +33,9 @@ const SOCIAL_TRIGGER_TYPES = [
   'keywordTrigger',
   'engagementTrigger',
 ] as const;
+
+/** An event older than this moves the cursor but starts no run. */
+const SOCIAL_TRIGGER_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 type SocialTriggerType = (typeof SOCIAL_TRIGGER_TYPES)[number];
 type ReplyPollingAction =
@@ -165,30 +169,43 @@ export class ReplyPollingWorkflowService {
       await this.findWorkflowsWithSocialTriggers(organizationId);
     const items = workflows.flatMap((workflow) =>
       workflow.nodes
-        .filter((node) =>
-          SOCIAL_TRIGGER_TYPES.includes(node.type as SocialTriggerType),
-        )
-        .map((node) => ({ node, workflow })),
+        .filter((node) => this.isSocialTrigger(node))
+        .map((node) => ({
+          node: { id: node.id, type: node.type },
+          workflow: { id: workflow.id },
+        })),
     );
     return { baseInput: { organizationId }, items };
   }
 
+  /** The item only names the workflow and step; both are read back from it. */
   async processSocialTriggerWorkflow(
+    organizationId: string,
     input: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
     const item = this.readRecord(input.item);
-    const workflow = item.workflow as WorkflowWithNodes | undefined;
-    const node = item.node as WorkflowNode | undefined;
+    const workflowId = this.requiredString(
+      this.readRecord(item.workflow).id,
+      'item.workflow.id',
+    );
+    const nodeId = this.requiredString(
+      this.readRecord(item.node).id,
+      'item.node.id',
+    );
+    const [workflow] = await this.findWorkflowsWithSocialTriggers(
+      organizationId,
+      workflowId,
+    );
+    const node = workflow?.nodes.find(
+      (candidate) => candidate.id === nodeId && this.isSocialTrigger(candidate),
+    );
+    // Unpublished, removed or edited since discovery: there is nothing to poll.
     if (!workflow || !node) {
-      throw new Error('Social trigger workflow and node are required');
+      return { errors: 0, status: 'processed', triggered: 0 };
     }
     const wfConfig = (workflow.config as WorkflowConfig) ?? {};
     const pollState: PollState = wfConfig.metadata?.pollState ?? {};
     let nextEventId: string | undefined;
-    const workflowOrganizationId = this.requiredString(
-      workflow.organizationId,
-      'workflow.organizationId',
-    );
     const workflowUserId = this.requiredString(
       workflow.userId,
       'workflow.userId',
@@ -203,19 +220,28 @@ export class ReplyPollingWorkflowService {
         typeof previousEventId === 'string' ? previousEventId : null,
       );
       if (result) {
-        const triggerEvent: TriggerEvent = {
-          data: result.data,
-          organizationId: workflowOrganizationId,
-          platform: result.platform,
-          type: node.type,
-          userId: workflowUserId,
-        };
-        // Enqueue first, advance the cursor second: a crash in between
-        // re-delivers the event, which the job id makes a no-op.
-        await this.executionQueue.queueTriggerEvent(triggerEvent, {
-          jobId: socialTriggerJobId(workflow.id, node.id, result.lastEventId),
-        });
-        triggered = true;
+        if (
+          !this.isStaleEvent(result.data) &&
+          !(await this.isByOrganizationAccount(
+            organizationId,
+            result.platform,
+            result.data,
+          ))
+        ) {
+          const triggerEvent: TriggerEvent = {
+            data: result.data,
+            organizationId,
+            platform: result.platform,
+            type: node.type,
+            userId: workflowUserId,
+          };
+          // Enqueue first, advance the cursor second: a crash in between
+          // re-delivers the event, which the job id makes a no-op.
+          await this.executionQueue.queueTriggerEvent(triggerEvent, {
+            jobId: socialTriggerJobId(workflow.id, node.id, result.lastEventId),
+          });
+          triggered = true;
+        }
         nextEventId = result.lastEventId;
       }
     } catch (error) {
@@ -228,7 +254,7 @@ export class ReplyPollingWorkflowService {
     await writeWorkflowPollState(this.prisma, {
       lastEventId: nextEventId,
       nodeId: node.id,
-      organizationId: workflowOrganizationId,
+      organizationId,
       polledAt: new Date().toISOString(),
       workflowId: workflow.id,
     });
@@ -237,6 +263,37 @@ export class ReplyPollingWorkflowService {
       status: errors === 0 ? 'processed' : 'failed',
       triggered: triggered ? 1 : 0,
     };
+  }
+
+  /**
+   * Mentions, comments and keyword matches carry the time they were posted.
+   * Followers, likes, reposts and engagement have no platform time to check.
+   */
+  private isStaleEvent(data: Record<string, unknown>): boolean {
+    const postedAt = data.mentionedAt ?? data.commentedAt ?? data.detectedAt;
+    if (typeof postedAt !== 'string' && !(postedAt instanceof Date)) {
+      return false;
+    }
+    return (
+      Date.now() - new Date(postedAt).getTime() > SOCIAL_TRIGGER_MAX_AGE_MS
+    );
+  }
+
+  /** Mentions, comments and keyword matches name who wrote them. */
+  private async isByOrganizationAccount(
+    organizationId: string,
+    platform: string,
+    data: Record<string, unknown>,
+  ): Promise<boolean> {
+    const externalId = this.optionalString(data.authorId);
+    const handle = this.optionalString(data.authorUsername);
+    if (!externalId && !handle) return false;
+    const isOrganizationAccount = await loadOrganizationAccountCheck(
+      this.prisma,
+      organizationId,
+      platform,
+    );
+    return isOrganizationAccount({ externalId, handle });
   }
 
   async finalizePolling(
@@ -318,13 +375,19 @@ export class ReplyPollingWorkflowService {
     );
   }
 
+  private isSocialTrigger(node: WorkflowNode): boolean {
+    return SOCIAL_TRIGGER_TYPES.includes(node.type as SocialTriggerType);
+  }
+
   private async findWorkflowsWithSocialTriggers(
     organizationId: string,
+    workflowId?: string,
   ): Promise<WorkflowWithNodes[]> {
     const workflows = await this.prisma.workflow.findMany({
       include: { currentVersion: { select: { graph: true } } },
       take: 200,
       where: scopedWhere(organizationId, {
+        id: workflowId,
         lifecycle: WorkflowLifecycle.PUBLISHED,
         status: WorkflowStatus.ACTIVE,
       }),
@@ -342,12 +405,9 @@ export class ReplyPollingWorkflowService {
           nodes: Array.isArray(nodes) ? (nodes as WorkflowNode[]) : [],
         };
       })
-      .filter((workflow) => {
-        const nodes = workflow.nodes;
-        return nodes.some((node) =>
-          SOCIAL_TRIGGER_TYPES.includes(node.type as SocialTriggerType),
-        );
-      });
+      .filter((workflow) =>
+        workflow.nodes.some((node) => this.isSocialTrigger(node)),
+      );
   }
 
   private checkTrigger(

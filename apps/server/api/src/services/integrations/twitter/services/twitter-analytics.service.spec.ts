@@ -65,6 +65,33 @@ describe('TwitterAnalyticsService', () => {
     );
   });
 
+  it('keeps a snapshot credit refusal visible even when tweet metrics succeed', async () => {
+    const events: string[] = [];
+    const analytics = new TwitterAnalyticsService(
+      logger,
+      new TwitterResponseMapper(),
+      resolveDefaultClient,
+      {
+        refused: () => {
+          events.push('refused');
+        },
+        recovered: () => {
+          events.push('recovered');
+        },
+        llmFailure: vi.fn(),
+      },
+    );
+    mockUserClient(
+      [{ data: [tweet('t1')] }],
+      Object.assign(new Error('CreditsDepleted'), {
+        code: 402,
+        data: { title: 'CreditsDepleted' },
+      }),
+    );
+    await analytics.getMediaAnalyticsBatch(['t1'], 'token');
+    expect(events).toEqual(['recovered', 'refused']);
+  });
+
   it('passes a 401 to the refresh handler without logging a terminal failure', async () => {
     const rejection = Object.assign(new Error('Unauthorized'), { code: 401 });
     mockUserGet.mockRejectedValueOnce(rejection);
@@ -170,6 +197,58 @@ describe('TwitterAnalyticsService', () => {
     });
     expect(result.get('recent')?.impressions).toBe(900);
     expect(result.get('old')?.impressions).toBe(300);
+  });
+
+  describe('posts X does not return', () => {
+    const problem = (type: string) => ({
+      resource_id: 'gone',
+      resource_type: 'tweet',
+      type: `https://api.x.com/2/problems/${type}`,
+    });
+
+    it('reports a post X says does not exist, within the usual reads', async () => {
+      mockUserClient([
+        { errors: [problem('resource-not-found')] },
+        { errors: [problem('resource-not-found')] },
+      ]);
+
+      const result = await service.getMediaAnalyticsBatch(['gone'], 'token');
+
+      expect([...result.missingIds]).toEqual(['gone']);
+      expect(mockUserGet).toHaveBeenCalledTimes(3);
+    });
+
+    it.each([
+      [
+        'withholds the post',
+        { errors: [problem('not-authorized-for-resource')] },
+      ],
+      ['gives no reason', {}],
+      [
+        'answers for another kind of resource',
+        {
+          errors: [
+            { ...problem('resource-not-found'), resource_type: 'media' },
+          ],
+        },
+      ],
+    ])('does not report it when X %s', async (_name, answer) => {
+      mockUserClient([{ errors: [problem('resource-not-found')] }, answer]);
+
+      const result = await service.getMediaAnalyticsBatch(['gone'], 'token');
+
+      expect(result.size).toBe(0);
+      expect(result.missingIds.size).toBe(0);
+    });
+
+    it('does not report it when the login could not be confirmed', async () => {
+      const gone = { errors: [problem('resource-not-found')] };
+      mockUserClient([gone, gone], new Error('rate limited'));
+
+      const result = await service.getMediaAnalyticsBatch(['gone'], 'token');
+
+      expect(result.missingIds.size).toBe(0);
+    });
   });
 
   describe('learning provenance', () => {
@@ -287,6 +366,19 @@ describe('TwitterAnalyticsService', () => {
       const result = await service.getMediaAnalyticsBatch(['t1'], 'token');
 
       expect(result.get('t1')?.learningMetrics?.isPaid).toBeUndefined();
+    });
+
+    it('keeps the provider response out of the logs', async () => {
+      mockUserClient([{ data: [tweet('t1', ownerMetrics)] }]);
+
+      await service.getMediaAnalyticsBatch(['t1'], 'token');
+
+      const logged = JSON.stringify(
+        [logger.log, logger.warn, logger.error, logger.debug].map(
+          (method) => vi.mocked(method).mock.calls,
+        ),
+      );
+      expect(logged).not.toContain('public_metrics');
     });
 
     it('never claims organic from the app bearer', async () => {

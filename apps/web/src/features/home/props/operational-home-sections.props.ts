@@ -1,6 +1,5 @@
 import type {
   ICredential,
-  IReleaseGroup,
   IWorkflowExecution,
 } from '@genfeedai/contracts/interfaces';
 import type { OverviewBootstrapPayload } from '@services/auth/auth.service';
@@ -13,17 +12,42 @@ export interface OperationalHomeSectionsProps {
 export type ReviewInboxItem =
   OverviewBootstrapPayload['reviewInbox']['recentItems'][number];
 
-export type NeedsYouItem =
-  | { credential: ICredential; key: string; type: 'credential' }
-  | { execution: IWorkflowExecution; key: string; type: 'failed' }
-  | { item: ReviewInboxItem; key: string; type: 'review' };
+/** One workflow's unresolved failed runs, newest first. */
+export interface FailedWorkflowGroup {
+  key: string;
+  label: string;
+  latest: IWorkflowExecution;
+  runs: IWorkflowExecution[];
+}
 
-export interface PublishingSurfaceProps {
-  brandId?: string;
+export interface FailedWorkflowRowProps {
+  group: FailedWorkflowGroup;
+  /** Omitted for users who may not resolve a failed run. */
+  onResolve?: (ids: string[]) => Promise<void>;
+  runHref: (executionId: string) => string;
+}
+
+export interface AttentionQueueProps {
   brandSlug?: string;
-  publications: IReleaseGroup[];
+  credentials: ICredential[];
+  failedExecutions: IWorkflowExecution[];
   isError: boolean;
   isLoading: boolean;
+  /** Omitted for users who may not resolve a failed run. */
+  onResolve?: (ids: string[]) => Promise<void>;
   onRetry: () => Promise<void>;
+  orgSlug: string;
+  reviewInbox: OverviewBootstrapPayload['reviewInbox'];
+}
+
+export interface BrandPerformanceOverviewProps {
+  brandId: string;
+  brandLabel: string;
+  brandSlug: string;
+  /** The brand's accounts, connected or waiting to be reconnected. */
+  credentials: ICredential[];
+  /** False while the accounts load or could not be read. */
+  isCredentialsReady: boolean;
+  organizationId: string;
   orgSlug: string;
 }

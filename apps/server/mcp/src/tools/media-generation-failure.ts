@@ -3,7 +3,7 @@ import { isMediaGenerationType } from '@genfeedai/actions';
 const INAPPLICABLE_MEDIA_PARAMETERS =
   /^([a-zA-Z][a-zA-Z0-9]*(?:, [a-zA-Z][a-zA-Z0-9]*)*) (?:does|do) not apply to type ([a-z]+)$/;
 const PROVIDER_CREDIT_MESSAGE =
-  /^(?:Provider out of credit(?::|$)|Replicate (?:reported insufficient credit|rejected the request due to insufficient credit)\b)/i;
+  /^(?:Provider out of credit(?::|$)|(?:Replicate|fal) (?:reported insufficient credit|rejected the request due to insufficient credit)\b)/i;
 const PERSISTED_VIDEO_JOB =
   /The video job ([a-zA-Z0-9_-]{1,128}) was created and may still finish\./;
 

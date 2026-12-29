@@ -1,3 +1,4 @@
+import { expectModelLogo } from '@app-tests/model-logo.helpers';
 import { LinkCategory } from '@genfeedai/contracts';
 import { Brand } from '@models/organization/brand.model';
 import type { BrandWritingVoiceEditorProps } from '@props/pages/brand-detail.props';
@@ -60,6 +61,13 @@ vi.mock('@/features/workflows/hooks/useWorkflowModelCatalog', () => ({
         id: 'model-1',
         key: 'openai/gpt-5.6-luna',
         label: 'Luna',
+      },
+      {
+        capabilities: ['brand-ocr'],
+        category: 'text',
+        id: 'model-2',
+        key: 'vendor/ocr',
+        label: 'Image reader',
       },
     ],
   }),
@@ -163,6 +171,52 @@ describe('BrandWritingVoiceEditor', () => {
     vi.clearAllMocks();
     updateAgentConfigMock.mockResolvedValue(undefined);
     generateBrandVoiceMock.mockResolvedValue(generatedProfile);
+  });
+
+  it('names the saved content model beside its maker logo', () => {
+    render(
+      <BrandWritingVoiceEditor
+        brand={
+          new Brand({
+            ...brand,
+            agentConfig: {
+              ...brand.agentConfig,
+              defaultModel: 'openai/gpt-5.6-luna',
+            },
+          })
+        }
+        brandId="brand-1"
+        onRefreshBrand={onRefreshBrand}
+      />,
+    );
+
+    const control = screen.getByRole('combobox', {
+      name: 'Brand agent text model override',
+    });
+    expect(control).toHaveTextContent('Luna');
+    expectModelLogo(control, 'openai');
+  });
+
+  it('shows a saved image-reading content model as unset', () => {
+    render(
+      <BrandWritingVoiceEditor
+        brand={
+          new Brand({
+            ...brand,
+            agentConfig: {
+              ...brand.agentConfig,
+              defaultModel: 'vendor/ocr',
+            },
+          })
+        }
+        brandId="brand-1"
+        onRefreshBrand={onRefreshBrand}
+      />,
+    );
+
+    expect(
+      screen.getByRole('combobox', { name: 'Brand agent text model override' }),
+    ).not.toHaveTextContent(/vendor\/ocr|Image reader/);
   });
 
   it('renders inline fields and keeps select controls without a Save button', () => {

@@ -38,7 +38,11 @@ export const PUBLISHING_MENU_ITEMS: MenuItemConfig[] = [
     group: '',
     href: APP_ROUTES.PUBLISHING.APPROVALS,
     label: 'Approvals',
-    matchPaths: [APP_ROUTES.PUBLISHING.APPROVALS],
+    // `/publishing/batches/:approvalId` reviews one approval's scheduled posts.
+    matchPaths: [
+      APP_ROUTES.PUBLISHING.APPROVALS,
+      `${APP_ROUTES.PUBLISHING.ROOT}/batches`,
+    ],
     outline: Gavel,
     solid: Gavel,
   },

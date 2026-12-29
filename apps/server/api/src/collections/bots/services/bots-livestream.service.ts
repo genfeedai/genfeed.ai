@@ -12,7 +12,7 @@ import type {
   LivestreamTranscriptChunk,
 } from '@api/collections/bots/schemas/livestream-bot-session.schema';
 import { scopedWhere } from '@api/index';
-import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import { SpeechToTextService } from '@api/services/speech-to-text/speech-to-text.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { requireRelationId } from '@api/shared/utils/relation-id/relation-id.util';
 import { BotPlatform, LivestreamTranscriptSource } from '@genfeedai/contracts';
@@ -38,6 +38,8 @@ import { BotsRestreamChatService } from './bots-restream-chat.service';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 const SENTENCE_PUNCTUATION_PATTERN = /[.!?]/;
+/** A session nobody stopped is taken as abandoned this long after its start. */
+const ABANDONED_SESSION_AFTER_MS = 24 * 60 * 60 * 1000;
 
 type LivestreamMessageType = BotLivestreamMessageType;
 
@@ -74,7 +76,7 @@ export class BotsLivestreamService {
     private readonly prisma: PrismaService,
     private readonly deliveryService: BotsLivestreamDeliveryService,
     private readonly loggerService: LoggerService,
-    private readonly replicateService: ReplicateService,
+    private readonly speechToText: SpeechToTextService,
     private readonly runtimeService: BotsLivestreamRuntimeService,
     @Optional()
     @Inject(forwardRef(() => BotsRestreamChatService))
@@ -231,6 +233,7 @@ export class BotsLivestreamService {
     const normalizedBot = normalizeLivestreamBotDocument(bot);
     const session = await this.getOrCreateSession(normalizedBot);
     session.status = 'active';
+    session.startedAt = new Date();
     session.pausedAt = null;
     return this.persistSession(session);
   }
@@ -278,7 +281,10 @@ export class BotsLivestreamService {
     const normalizedBot = normalizeLivestreamBotDocument(bot);
     const session = await this.getOrCreateSession(normalizedBot);
     const now = new Date();
-    const transcript = await this.resolveTranscriptPayload(payload);
+    const transcript = await this.resolveTranscriptPayload(
+      normalizedBot,
+      payload,
+    );
 
     const nextChunk: LivestreamTranscriptChunk = {
       confidence: transcript.confidence,
@@ -356,39 +362,75 @@ export class BotsLivestreamService {
       .map((session) =>
         normalizeLivestreamSessionDocument(session as Record<string, unknown>),
       )
-      .filter((session) => session.status === 'active');
+      .filter(
+        (session) =>
+          session.status === 'active' &&
+          (!session.startedAt ||
+            Date.now() - session.startedAt.getTime() <=
+              ABANDONED_SESSION_AFTER_MS),
+      );
   }
 
-  async loadActiveSessionContext(
+  /**
+   * Workflow actions receive their input from the workflow, so they take only
+   * ids from it and read the records of the executing organization.
+   */
+  private async loadSessionRecords(
     organizationId: string,
-    session: LivestreamBotSessionDocument,
-  ): Promise<Record<string, unknown>> {
+    sessionId: unknown,
+  ): Promise<{
+    bot: BotDocument;
+    session: LivestreamBotSessionDocument;
+  } | null> {
+    if (typeof sessionId !== 'string' || !sessionId) {
+      return null;
+    }
+    const sessionRow = await this.prisma.livestreamBotSession.findFirst({
+      where: scopedWhere(organizationId, { id: sessionId }),
+    });
+    if (!sessionRow) {
+      return null;
+    }
+    const session = normalizeLivestreamSessionDocument(
+      sessionRow as Record<string, unknown>,
+    );
     if (!session.botId) {
-      return { sessionId: session.id, status: 'skipped' };
+      return null;
     }
     const bot = await this.prisma.bot.findFirst({
       where: scopedWhere(organizationId, { id: session.botId }),
     });
-    if (!bot) {
-      return { sessionId: session.id, status: 'skipped' };
-    }
-    return {
-      bot: normalizeLivestreamBotDocument(bot as unknown as BotDocument),
-      session,
-      sessionId: session.id,
-      status: 'loaded',
-    };
+    return bot
+      ? {
+          bot: normalizeLivestreamBotDocument(bot as unknown as BotDocument),
+          session,
+        }
+      : null;
+  }
+
+  async loadActiveSessionContext(
+    organizationId: string,
+    sessionId: string,
+  ): Promise<Record<string, unknown>> {
+    const records = await this.loadSessionRecords(organizationId, sessionId);
+    return { sessionId, status: records ? 'loaded' : 'skipped' };
   }
 
   async syncActiveSessionRestream(
+    organizationId: string,
     input: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
     if (input.status !== 'loaded') {
       return input;
     }
-    const bot = normalizeLivestreamBotDocument(
-      input.bot as unknown as BotDocument,
+    const records = await this.loadSessionRecords(
+      organizationId,
+      input.sessionId,
     );
+    if (!records) {
+      return { sessionId: input.sessionId, status: 'skipped' };
+    }
+    const { bot } = records;
     const transcriptSource = bot.livestreamSettings?.transcriptSource;
     if (
       this.restreamChatService &&
@@ -408,56 +450,41 @@ export class BotsLivestreamService {
     return input;
   }
 
-  discoverActiveSessionTargets(
+  async discoverActiveSessionTargets(
+    organizationId: string,
     input: Record<string, unknown>,
-  ): Record<string, unknown> {
-    if (input.status !== 'loaded') {
-      return { ...input, baseInput: {}, items: [] };
+  ): Promise<Record<string, unknown>> {
+    const records =
+      input.status === 'loaded'
+        ? await this.loadSessionRecords(organizationId, input.sessionId)
+        : null;
+    if (!records) {
+      return {
+        ...input,
+        baseInput: { organizationId, sessionId: input.sessionId },
+        items: [],
+      };
     }
-    const bot = normalizeLivestreamBotDocument(
-      input.bot as unknown as BotDocument,
-    );
-    const session = normalizeLivestreamSessionDocument(
-      input.session as Record<string, unknown>,
-    );
+    const { bot, session } = records;
     const now = new Date();
-    const cadenceMinutes =
-      bot.livestreamSettings?.scheduledCadenceMinutes ?? 10;
-    const items = (bot.targets ?? []).filter((target) => {
-      const platform = target.platform;
-      if (!target.isEnabled || !isLivestreamPlatform(platform)) return false;
-      const platformState = this.getPlatformState(session, platform);
-      const eligibility = this.runtimeService.getDeliveryEligibility(
-        {
-          hourlyPostCount: platformState?.hourlyPostCount ?? 0,
-          hourWindowStartedAt: platformState?.hourWindowStartedAt,
-          lastPostedAt: platformState?.lastPostedAt,
-          platform,
-        },
-        {
-          maxAutoPostsPerHour: bot.livestreamSettings?.maxAutoPostsPerHour ?? 6,
-          minimumMessageGapSeconds:
-            bot.livestreamSettings?.minimumMessageGapSeconds ?? 90,
-        },
-        now,
+    const items = (bot.targets ?? [])
+      .filter((target) => {
+        const platform = target.platform;
+        if (!target.isEnabled || !isLivestreamPlatform(platform)) return false;
+        return (
+          this.isAutomaticPostDue(bot, session, platform, now) &&
+          this.buildAutomaticMessage(bot, session, platform) !== null
+        );
+      })
+      // An unset target field is `undefined`, which is not a JSON value.
+      .map((target) =>
+        Object.fromEntries(
+          Object.entries(target).filter(([, value]) => value !== undefined),
+        ),
       );
-      if (!eligibility.allowed) return false;
-      if (
-        platformState?.lastPostedAt &&
-        now.getTime() - platformState.lastPostedAt.getTime() <
-          cadenceMinutes * 60 * 1000
-      ) {
-        return false;
-      }
-      return this.buildAutomaticMessage(bot, session, platform) !== null;
-    });
     return {
       ...input,
-      baseInput: {
-        bot,
-        organizationId: session.organizationId,
-        sessionId: session.id,
-      },
+      baseInput: { organizationId, sessionId: session.id },
       items,
     };
   }
@@ -466,24 +493,36 @@ export class BotsLivestreamService {
     organizationId: string,
     input: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
-    const target = input.item as BotTarget | undefined;
-    if (!target || !isLivestreamPlatform(target.platform)) {
+    const requested = input.item as BotTarget | undefined;
+    if (!requested || !isLivestreamPlatform(requested.platform)) {
       return { status: 'skipped' };
     }
-    const sessionId = String(input.sessionId ?? '');
-    const sessionRow = await this.prisma.livestreamBotSession.findFirst({
-      where: scopedWhere(organizationId, { id: sessionId }),
-    });
-    if (!sessionRow) {
-      return { status: 'skipped', targetId: target.channelId };
+    const records = await this.loadSessionRecords(
+      organizationId,
+      input.sessionId,
+    );
+    // The item only selects one of the stored bot's targets.
+    const target = records?.bot.targets?.find(
+      (candidate) =>
+        candidate.isEnabled === true &&
+        candidate.platform === requested.platform &&
+        candidate.channelId === requested.channelId &&
+        candidate.credentialId === requested.credentialId,
+    );
+    if (!records || !target || !isLivestreamPlatform(target.platform)) {
+      return { status: 'skipped', targetId: requested.channelId };
     }
-    const bot = normalizeLivestreamBotDocument(
-      input.bot as unknown as BotDocument,
-    );
-    const session = normalizeLivestreamSessionDocument(
-      sessionRow as Record<string, unknown>,
-    );
-    const message = this.buildAutomaticMessage(bot, session, target.platform);
+    const { bot, session } = records;
+    // Asked again here: this action can run without the discovery before it,
+    // and the session can have changed since.
+    const message = this.isAutomaticPostDue(
+      bot,
+      session,
+      target.platform,
+      new Date(),
+    )
+      ? this.buildAutomaticMessage(bot, session, target.platform)
+      : null;
     if (!message) {
       return { status: 'skipped', targetId: target.channelId };
     }
@@ -496,6 +535,49 @@ export class BotsLivestreamService {
       this.inferMessageType(message),
     );
     return { status: 'processed', targetId: target.channelId };
+  }
+
+  /**
+   * Whether the automatic path may post to this platform now: the session is
+   * running, and the platform is past its message gap, posting cadence and
+   * hourly cap. Never YouTube, where a member sends each message themselves.
+   */
+  private isAutomaticPostDue(
+    bot: BotDocument,
+    session: LivestreamBotSessionDocument,
+    platform: LivestreamPlatform,
+    now: Date,
+  ): boolean {
+    if (session.status !== 'active' || platform === BotPlatform.YOUTUBE) {
+      return false;
+    }
+
+    const platformState = this.getPlatformState(session, platform);
+    const eligibility = this.runtimeService.getDeliveryEligibility(
+      {
+        hourlyPostCount: platformState?.hourlyPostCount ?? 0,
+        hourWindowStartedAt: platformState?.hourWindowStartedAt,
+        lastPostedAt: platformState?.lastPostedAt,
+        platform,
+      },
+      {
+        maxAutoPostsPerHour: bot.livestreamSettings?.maxAutoPostsPerHour ?? 6,
+        minimumMessageGapSeconds:
+          bot.livestreamSettings?.minimumMessageGapSeconds ?? 90,
+      },
+      now,
+    );
+    const cadenceMinutes =
+      bot.livestreamSettings?.scheduledCadenceMinutes ?? 10;
+
+    return (
+      eligibility.allowed &&
+      !(
+        platformState?.lastPostedAt &&
+        now.getTime() - platformState.lastPostedAt.getTime() <
+          cadenceMinutes * 60 * 1000
+      )
+    );
   }
 
   private async dispatchMessage(
@@ -709,6 +791,7 @@ export class BotsLivestreamService {
   }
 
   private async resolveTranscriptPayload(
+    bot: BotDocument,
     payload: TranscriptPayload,
   ): Promise<{ confidence?: number; text: string }> {
     if (payload.text?.trim()) {
@@ -722,14 +805,17 @@ export class BotsLivestreamService {
       throw new Error('Transcript ingestion requires text or audioUrl');
     }
 
-    const transcription = await this.replicateService.transcribeAudio({
-      audio: {
-        type: 'url',
-        url: payload.audioUrl,
+    const transcription = await this.speechToText.transcribeUrl(
+      payload.audioUrl,
+      {
+        brandId: bot.brandId,
+        description: 'Livestream audio transcription',
+        language: payload.language,
+        organizationId: bot.organizationId,
+        prompt: payload.prompt,
+        userId: bot.userId,
       },
-      language: payload.language,
-      prompt: payload.prompt,
-    });
+    );
 
     return {
       confidence: transcription.confidence,

@@ -11,7 +11,7 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
     '../../../../../../tests/next-intl.stub'
   );
-  const translate = translateFromCatalog('common.settings.skills');
+  const translate = translateFromCatalog('pages.settings.skills');
   return { useTranslations: () => translate };
 });
 const skill: Skill = {

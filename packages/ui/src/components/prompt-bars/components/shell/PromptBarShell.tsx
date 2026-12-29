@@ -2,8 +2,7 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { forwardRef, type HTMLAttributes, type ReactNode } from 'react';
 
 /**
- * Only the background softens in dark mode. Text, controls and the border
- * keep their own opacity.
+ * An opaque fill in both themes, so nothing behind the bar shows through it.
  */
 export const PROMPT_BAR_SURFACE_CLASS =
   'overflow-hidden rounded-[var(--radius-workspace-composer)] border border-border bg-composer';

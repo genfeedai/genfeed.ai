@@ -1,3 +1,4 @@
+import { brandAvatarSrc } from '@data/brand-avatar';
 import { stringifyJsonLd } from '@data/json-ld';
 import { creatorAnalyticsPath } from '@genfeedai/contracts/constants';
 import { formatCompactNumberIntl } from '@genfeedai/helpers/formatting/format/format.helper';
@@ -149,7 +150,7 @@ export default async function CreatorAnalyticsPage({
                     <span className="flex min-w-0 items-center gap-3 text-sm">
                       <ConnectedAccountAvatar
                         account={{
-                          avatarUrl: brand.logoUrl,
+                          avatarUrl: brandAvatarSrc(brand),
                           handle: social?.handle,
                           platform: platform.platform,
                         }}

@@ -1,7 +1,6 @@
 import type { GiftPage } from '@data/gift-pages';
 import { GiftEvent } from './gift-event';
 import { GiftHome } from './gift-home';
-import { GiftRecipient } from './gift-recipient';
 import { GiftShell } from './gift-shell';
 
 export interface GiftDisplayProps {
@@ -13,9 +12,11 @@ export interface GiftDisplayProps {
 export function GiftDisplay({ now, page }: GiftDisplayProps) {
   return (
     <GiftShell page={page}>
-      {page.kind === 'hub' && <GiftHome now={now} page={page} />}
-      {page.kind === 'occasion' && <GiftEvent now={now} page={page} />}
-      {page.kind === 'recipient' && <GiftRecipient page={page} />}
+      {page.kind === 'hub' ? (
+        <GiftHome now={now} page={page} />
+      ) : (
+        <GiftEvent now={now} page={page} />
+      )}
     </GiftShell>
   );
 }

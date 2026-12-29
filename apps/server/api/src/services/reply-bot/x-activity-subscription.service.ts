@@ -3,7 +3,6 @@
  * Registers webhook URL and user subscriptions when env is configured.
  */
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
-import { buildXActivityCrcResponseBody } from '@api/services/reply-bot/x-activity-crc.util';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -44,14 +43,6 @@ export class XActivitySubscriptionService {
     );
   }
 
-  getConsumerSecret(): string | undefined {
-    return (
-      this.readConfigString('X_WEBHOOK_CONSUMER_SECRET') ||
-      this.readConfigString('TWITTER_CONSUMER_SECRET') ||
-      undefined
-    );
-  }
-
   private readConfigString(key: string): string | undefined {
     const value = this.configService.get(key);
     if (typeof value !== 'string') {
@@ -59,17 +50,6 @@ export class XActivitySubscriptionService {
     }
     const trimmed = value.trim();
     return trimmed.length > 0 ? trimmed : undefined;
-  }
-
-  /**
-   * Preview CRC response (local self-test before X console registration).
-   */
-  previewCrc(crcToken: string): { response_token: string } | null {
-    const secret = this.getConsumerSecret();
-    if (!secret) {
-      return null;
-    }
-    return buildXActivityCrcResponseBody(crcToken, secret);
   }
 
   /**

@@ -1,4 +1,4 @@
-import type { McpAccessMode } from '@genfeedai/mcp-kit';
+import type { McpAccessMode, McpEndpoint } from '@genfeedai/mcp-kit';
 import { rejectMcpRequestIfApiKeyInUrl } from '@libs/auth/url-credentials';
 import {
   isPublicMcpRequest,
@@ -24,7 +24,7 @@ import type { NextFunction, Response } from 'express';
  * instead.
  */
 function isConnectorRouteMismatch(
-  route: McpAccessMode | undefined,
+  route: McpEndpoint | undefined,
   key: McpAccessMode | undefined,
 ): boolean {
   if (route === 'claude' || route === 'admin') {
@@ -33,7 +33,7 @@ function isConnectorRouteMismatch(
   return key === 'admin';
 }
 
-function connectorMismatchMessage(route: McpAccessMode | undefined): string {
+function connectorMismatchMessage(route: McpEndpoint | undefined): string {
   return route === 'admin'
     ? 'Authorize the admin connector with its own browser OAuth connection, signed in as a Genfeed staff owner or admin, or connect a headless agent with an operator key minted by a platform superadmin. Existing standard tokens and ordinary API keys cannot be used here.'
     : route === 'claude'
@@ -68,7 +68,7 @@ export function createMcpAuthMiddleware({
       rejectMcpRequestIfApiKeyInUrl(
         req,
         res,
-        getMcpWwwAuthenticateHeader(req.routeAccessMode),
+        getMcpWwwAuthenticateHeader(req.routeEndpoint),
         id,
       )
     ) {
@@ -101,7 +101,7 @@ export function createMcpAuthMiddleware({
 
       res.setHeader(
         'WWW-Authenticate',
-        getMcpWwwAuthenticateHeader(req.routeAccessMode),
+        getMcpWwwAuthenticateHeader(req.routeEndpoint),
       );
       const message =
         'Unauthorized. Authorize this client with Genfeed OAuth, or send a Genfeed API key as a bearer token.';
@@ -140,14 +140,14 @@ export function createMcpAuthMiddleware({
 
     const isConnectorMismatch =
       authResult.valid &&
-      isConnectorRouteMismatch(req.routeAccessMode, authResult.accessMode);
+      isConnectorRouteMismatch(req.routeEndpoint, authResult.accessMode);
     if (!authResult.valid || isConnectorMismatch) {
       res.setHeader(
         'WWW-Authenticate',
-        getMcpWwwAuthenticateHeader(req.routeAccessMode),
+        getMcpWwwAuthenticateHeader(req.routeEndpoint),
       );
       const message = authResult.valid
-        ? connectorMismatchMessage(req.routeAccessMode)
+        ? connectorMismatchMessage(req.routeEndpoint)
         : authResult.error || 'Invalid token';
       res.status(401).json(authError(id, 401, message));
       return;

@@ -168,12 +168,12 @@ test.describe('Admin Organization', () => {
       const organizations = [
         organization({
           id: 'org-e2e-work',
-          logo: 'https://cdn.example.test/gateway.png',
-          name: 'Gateway Ventures',
+          logo: 'https://cdn.example.test/northwind.png',
+          name: 'Northwind Studio',
           owner: {
-            email: 'poya@vitae.ai',
+            email: 'owner@northwind.example',
             id: 'user-e2e-work',
-            name: 'Poya',
+            name: 'Sam Rivers',
           },
           ownerEmailClass: 'company',
           totalGenerations: 12,
@@ -217,7 +217,7 @@ test.describe('Admin Organization', () => {
     );
 
     const main = adminPage.getByRole('main');
-    const workRow = main.getByRole('row', { name: /Gateway Ventures/ });
+    const workRow = main.getByRole('row', { name: /Northwind Studio/ });
     const personalRow = main.getByRole('row', { name: /Personal/ });
     await expect(workRow.getByText('Work email')).toBeVisible();
     await expect(workRow.getByText('Business', { exact: true })).toBeVisible();
@@ -237,7 +237,7 @@ test.describe('Admin Organization', () => {
     expect(requestedEmailClasses).toContain('company');
     await adminPage.keyboard.press('Escape');
     await expect(
-      main.getByRole('row', { name: /Gateway Ventures/ }),
+      main.getByRole('row', { name: /Northwind Studio/ }),
     ).toBeVisible();
     await expect(main.getByRole('row', { name: /Personal/ })).toHaveCount(0);
   });
@@ -272,8 +272,12 @@ test.describe('Admin Organization', () => {
         organization({
           concierge: { id: 'warmup-e2e-1', status: 'INVITED' },
           id: 'org-e2e-concierge',
-          name: 'Vitae',
-          owner: { email: 'poya@vitae.ai', id: 'user-e2e-3', name: 'Poya' },
+          name: 'Northwind',
+          owner: {
+            email: 'owner@northwind.example',
+            id: 'user-e2e-3',
+            name: 'Sam Rivers',
+          },
           status: 'onboarding',
         }),
         organization({
@@ -318,7 +322,7 @@ test.describe('Admin Organization', () => {
             attributes: {
               auditEvents: [],
               diagnostics: { steps: [] },
-              leadEmail: 'poya@vitae.ai',
+              leadEmail: 'owner@northwind.example',
               readiness: { availableCredits: 500, blockers: [], ready: true },
               status: 'PROVISIONED',
             },
@@ -335,7 +339,7 @@ test.describe('Admin Organization', () => {
     );
 
     const main = adminPage.getByRole('main');
-    const conciergeRow = main.getByRole('row', { name: /Vitae/ });
+    const conciergeRow = main.getByRole('row', { name: /Northwind/ });
     await expect(conciergeRow.getByText('Onboarding')).toBeVisible();
     await expect(conciergeRow.getByText('Invited')).toBeVisible();
     await expect(
@@ -357,7 +361,7 @@ test.describe('Admin Organization', () => {
     await expect(main.getByRole('row', { name: /Acme Inc/ })).toHaveCount(0);
 
     await conciergeRow.getByText('Work email').click();
-    const sidebar = adminPage.getByTestId('context-sidebar');
+    const sidebar = adminPage.getByTestId('side-panel-details');
     await expect(
       sidebar.getByRole('heading', { name: 'Concierge handoff' }),
     ).toBeVisible();
@@ -387,42 +391,45 @@ test.describe('Admin Organization', () => {
     await expect(organizationsListSurface(adminPage)).toBeVisible();
   });
 
-  test('organization settings lists every app with one switch and keeps the tabs in the page', async ({
+  test("a customer's settings open in the shared window from the button and from a link", async ({
     adminPage,
   }) => {
-    const settingsRoute = `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/qa-org/settings`;
-    await assertRouteRenders(adminPage, settingsRoute);
+    const organizationRoute = `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/qa-org`;
+    await assertRouteRenders(adminPage, organizationRoute);
 
-    const main = adminPage.getByRole('main');
-
-    // The Analytics / Settings tabs sit in the page, under the profile header.
     await expect(
-      main
+      adminPage
+        .getByRole('main')
         .getByRole('navigation', { name: 'Organization' })
         .getByRole('link', { name: 'Settings' }),
-    ).toHaveAttribute('aria-current', 'page');
+    ).toHaveCount(0);
+
+    await adminPage.getByRole('button', { name: /^Settings of / }).click();
+    await expect(adminPage).toHaveURL(/settings=customer%2Fapps/);
+
+    const settings = adminPage.getByTestId('settings-modal');
+    await expect(settings.getByTestId('modal-context')).toContainText(
+      'Customer settings',
+    );
+    // One switch per app, with readable names, not raw keys.
     await expect(
-      main
-        .getByRole('navigation', { name: 'Organization' })
-        .getByRole('link', { name: 'Analytics' }),
+      settings.getByRole('region', { exact: true, name: 'Apps' }),
+    ).toBeVisible();
+    await expect(settings.getByRole('switch')).toHaveCount(20);
+    await expect(
+      settings.getByRole('switch', { exact: true, name: 'Campaigns' }),
     ).toBeVisible();
 
-    // One list, one switch per app, with readable names, not raw keys.
+    // A direct link opens its page, and only one window.
+    await adminPage.goto(`${organizationRoute}?settings=customer%2Ffeatures`);
+    await expect(settings).toHaveCount(1);
+    await expect(settings.getByTestId('settings-modal-title')).toHaveText(
+      'Features',
+    );
     await expect(
-      main.getByRole('heading', { exact: true, name: 'Apps' }),
+      settings.getByRole('switch', { name: 'Release Preview' }),
     ).toBeVisible();
-    await expect(main.getByRole('switch', { name: 'Motion' })).toBeVisible();
-    await expect(
-      main.getByRole('switch', { exact: true, name: 'Campaigns' }),
-    ).toBeVisible();
-    await expect(
-      main.getByRole('switch', { exact: true, name: 'Brands' }),
-    ).toBeVisible();
-    await expect(main.getByText(/release analytics_/)).toHaveCount(0);
-    await expect(main.getByText(/^show /)).toHaveCount(0);
-
-    // One plain header per section: no eyebrow above "Apps" or "Settings".
-    await expect(main.getByText('Organization Controls')).toHaveCount(0);
+    await expect(settings.getByLabel('Seats')).toBeVisible();
   });
 
   test("organization library is a tab in the page that lists that organization's generated content", async ({
@@ -471,7 +478,6 @@ test.describe('Admin Organization', () => {
     );
     await expect(tabs.getByRole('link', { name: 'Analytics' })).toBeVisible();
     await expect(tabs.getByRole('link', { name: 'Spending' })).toBeVisible();
-    await expect(tabs.getByRole('link', { name: 'Settings' })).toBeVisible();
 
     // The organization on screen narrows the shared Library list.
     await expect

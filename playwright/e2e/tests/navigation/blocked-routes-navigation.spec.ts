@@ -228,7 +228,7 @@ for (const route of ROUTES_OPENED_FROM_A_BRAND_PAGE) {
       measure: async () => {
         await openFrom(
           page,
-          route.from ?? brandRoute(APP_ROUTES.SETTINGS.BRAND_KIT),
+          route.from ?? brandRoute(APP_ROUTES.WORKSPACE.ACTIVITY),
         );
 
         await prefetchThroughRouter(page, route.href);
@@ -265,7 +265,7 @@ test('the bare organization address commits within the budget after a prefetch',
     measure: async () => {
       await openFrom(
         page,
-        createOrganizationAppRoute(ORG, APP_ROUTES.SETTINGS.GENERAL),
+        createOrganizationAppRoute(ORG, APP_ROUTES.APPS.ROOT),
       );
 
       await prefetchThroughRouter(page, href);
@@ -310,10 +310,10 @@ for (const appId of ['library', 'publishing'] as const) {
       measure: async () => {
         await openFrom(
           page,
-          createOrganizationAppRoute(ORG, APP_ROUTES.SETTINGS.GENERAL),
+          createOrganizationAppRoute(ORG, APP_ROUTES.APPS.ROOT),
         );
 
-        await openMainMenu(page);
+        // The Apps page shows the main menu itself, with no page menu over it.
         const target = page.getByTestId(`app-sidebar-page-${appId}`);
         await expect(target).toBeVisible();
         const href = await target.getAttribute('href');

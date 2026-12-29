@@ -5,7 +5,7 @@ import {
   useUploadModal,
 } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import { type AssetCategory, ModalEnum } from '@genfeedai/contracts';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { CLOUD_QUALITY_IMAGE_MODEL_KEY } from '@genfeedai/contracts/constants';
 import type { IBrand, ILink } from '@genfeedai/contracts/interfaces';
 import { openModal } from '@genfeedai/helpers/ui/modal/modal.helper';
 import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
@@ -212,11 +212,12 @@ export function useBrandSidebarPanel({
   const generateCost = useMemo(() => {
     const modelToUse =
       activeBrand?.defaultImageModel ||
-      MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4_FAST;
+      imageModels.find((image) => image.isDefault)?.key ||
+      CLOUD_QUALITY_IMAGE_MODEL_KEY;
     const model = imageModels.find(
       (imageModel) => imageModel.key === modelToUse,
     );
-    return model?.cost || 5;
+    return model?.cost ?? 5;
   }, [activeBrand?.defaultImageModel, imageModels]);
 
   return {

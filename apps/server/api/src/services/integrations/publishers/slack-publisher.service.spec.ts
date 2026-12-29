@@ -5,10 +5,8 @@ vi.mock('@libs/utils/encryption/encryption.util', () => ({
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import type { PublishContext } from '@api/services/integrations/publishers/interfaces/publisher.interface';
 import { SlackPublisherService } from '@api/services/integrations/publishers/slack-publisher.service';
-import {
-  SlackApiError,
-  type SlackService,
-} from '@api/services/integrations/slack/services/slack.service';
+import type { SlackService } from '@api/services/integrations/slack/services/slack.service';
+import { SlackApiError } from '@api/services/integrations/slack/services/slack-api.util';
 import { PostCategory, PublishErrorKind } from '@genfeedai/contracts';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';

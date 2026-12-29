@@ -1,3 +1,4 @@
+import { hiddenYoutubeWhere } from '@api/action-origin/youtube-app-only.policy';
 import { AgentMemoriesService } from '@api/collections/agent-memories/services/agent-memories.service';
 import { AgentKnowledgeToolHandler } from '@api/services/agent-orchestrator/tools/agent-knowledge-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
@@ -254,6 +255,7 @@ export class AgentPrepBriefToolHandler {
       where: scopedWhere(ctx.organizationId, {
         brandId,
         date: { gte: since },
+        ...hiddenYoutubeWhere('YOUTUBE'),
         ...(postIds ? { postId: { in: postIds } } : {}),
       }),
     });

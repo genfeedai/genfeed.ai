@@ -35,6 +35,8 @@ export interface PromptBarReferenceControlsProps {
   isLibraryDisabled?: boolean;
   label?: string;
   onAddFiles?: (files: File[]) => void;
+  /** Runs instead of the file picker, e.g. to ask for sign-in first. */
+  onAttach?: () => void;
   onOpenLibrary?: () => void;
   /**
    * Several reference slots behind one `+` (Start frame, End frame, …). Each
@@ -52,6 +54,7 @@ export default function PromptBarReferenceControls({
   isLibraryDisabled = false,
   label,
   onAddFiles,
+  onAttach,
   onOpenLibrary,
   sources,
 }: PromptBarReferenceControlsProps): ReactElement | null {
@@ -100,6 +103,10 @@ export default function PromptBarReferenceControls({
   }
 
   const handleAttach = (source: PromptBarReferenceSource): void => {
+    if (onAttach) {
+      onAttach();
+      return;
+    }
     const input = fileInputRef.current;
     if (!input) {
       return;

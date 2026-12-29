@@ -58,6 +58,7 @@ import {
   videoStitchJobId,
 } from '@genfeedai/contracts/interfaces';
 import { FILE_JOB_TYPES } from '@genfeedai/contracts/queue';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { assertSafeObjectKey } from '@libs/security';
@@ -315,9 +316,7 @@ export class VideoStitchService {
         // change the shared output to FAILED or release its claim.
         throw new Error('Timed out waiting for video stitch completion');
       }
-      await new Promise((resolve) =>
-        setTimeout(resolve, Math.min(250, remaining)),
-      );
+      await sleep(Math.min(250, remaining));
       outcome = await this.settle(handle);
     }
     return outcome;
@@ -405,9 +404,7 @@ export class VideoStitchService {
         await this.failProcessing(handle, reason);
         return;
       }
-      await new Promise((resolve) =>
-        setTimeout(resolve, Math.min(pollMs, remaining)),
-      );
+      await sleep(Math.min(pollMs, remaining));
     }
   }
 
@@ -853,6 +850,7 @@ export class VideoStitchService {
       organizationId: context.organizationId,
       params: {
         captionContent,
+        isPersistedOutputOnly: true,
         ...(isMuteDeferredToCaptions(context.settings)
           ? { isMuteVideoAudio: true }
           : {}),

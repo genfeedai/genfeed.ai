@@ -1,4 +1,4 @@
-import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
+import { getSettingsLandingPath } from '@genfeedai/contracts/constants';
 import type { IByokProviderStatus } from '@genfeedai/contracts/interfaces';
 import type { Route } from '@playwright/test';
 import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
@@ -8,18 +8,22 @@ import { SettingsPage } from '../../pages/settings.page';
 import { orgPath } from '../../utils/app-chrome';
 
 /**
- * The Connectors modal's lists: things you can add (agents, providers) are
+ * The Settings modal's connection lists: things you can add (agents, providers) are
  * bordered lists, records (webhook endpoints) are tables, and a row opens a
  * page in place of its list, named in the modal's breadcrumb. Nothing opens
  * on top of the modal.
  *
  * CRITICAL: All tests use mocked API responses.
  */
-const AGENTS_ROUTE = orgPath(getConnectorsLandingPath('agents'));
-const PROVIDERS_ROUTE = orgPath(getConnectorsLandingPath('providers'));
-const WEBHOOKS_ROUTE = orgPath(getConnectorsLandingPath('webhooks'));
+const AGENTS_ROUTE = orgPath(
+  getSettingsLandingPath('organization/agent-connections'),
+);
+const PROVIDERS_ROUTE = orgPath(
+  getSettingsLandingPath('organization/integrations'),
+);
+const WEBHOOKS_ROUTE = orgPath(getSettingsLandingPath('organization/webhooks'));
 
-test.describe('Connectors lists', () => {
+test.describe('Connection lists', () => {
   test.beforeEach(async ({ authenticatedPage }) => {
     await mockActiveSubscription(authenticatedPage, {
       credits: 1000,
@@ -35,21 +39,33 @@ test.describe('Connectors lists', () => {
 
     const list = authenticatedPage.getByTestId('connectors-agent-list');
     await expect(list).toBeVisible();
-    await expect(settingsPage.connectorsPage.getByRole('table')).toHaveCount(0);
+    await expect(settingsPage.modalPage.getByRole('table')).toHaveCount(0);
 
     await list.getByRole('button', { name: 'Codex' }).click();
 
     await expect(authenticatedPage).toHaveURL(/client=codex/);
     await expect(list).toHaveCount(0);
     await expect(
-      authenticatedPage
-        .getByTestId('connectors-modal-trail')
-        .getByText('Codex'),
+      authenticatedPage.getByTestId('settings-modal-trail').getByText('Codex'),
     ).toBeVisible();
     await expect(authenticatedPage.getByRole('dialog')).toHaveCount(1);
 
+    // On a narrow phone the crumbs shorten instead of running under Close.
+    const viewport = authenticatedPage.viewportSize();
+    await authenticatedPage.setViewportSize({ width: 320, height: 640 });
+    const header = authenticatedPage.getByTestId('settings-modal-header');
+    const lastCrumb = await header.getByRole('listitem').last().boundingBox();
+    const close = await header
+      .getByRole('button', { name: 'Close' })
+      .boundingBox();
+    expect((lastCrumb?.x ?? 0) + (lastCrumb?.width ?? 0)).toBeLessThanOrEqual(
+      close?.x ?? 0,
+    );
+    expect(lastCrumb?.width ?? 0).toBeGreaterThan(16);
+    if (viewport) await authenticatedPage.setViewportSize(viewport);
+
     await authenticatedPage
-      .getByTestId('connectors-modal-trail')
+      .getByTestId('settings-modal-trail')
       .getByRole('button', { name: 'Agent connections' })
       .click();
     await expect(
@@ -120,7 +136,7 @@ test.describe('Connectors lists', () => {
     const settingsPage = new SettingsPage(authenticatedPage);
     await settingsPage.open(WEBHOOKS_ROUTE);
 
-    const table = settingsPage.connectorsPage.getByRole('table', {
+    const table = settingsPage.modalPage.getByRole('table', {
       name: 'Endpoints',
     });
     await expect(table).toBeVisible();

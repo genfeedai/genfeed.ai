@@ -319,7 +319,7 @@ describe('StripeCheckoutWebhookHandler', () => {
       ]);
     });
 
-    it('attributes a subscription checkout and completes the subscriber onboarding, leaving grants to the invoice', async () => {
+    it('attributes a subscription checkout and leaves the onboarding open, leaving grants to the invoice', async () => {
       const w = world();
       w.subscriptions.push({
         organizationId: 'org_1',
@@ -340,7 +340,8 @@ describe('StripeCheckoutWebhookHandler', () => {
       expect(w.attributions).toEqual([
         { organizationId: 'org_1', sessionId: 'cs_sub_1' },
       ]);
-      expect(w.users[0]).toMatchObject({ isOnboardingCompleted: true });
+      // The first posts are written after the payment, so it ends nothing.
+      expect(w.users[0]).toMatchObject({ isOnboardingCompleted: false });
       expect(w.ledger).toEqual([]);
       expect(w.revenue).toEqual([]);
     });
@@ -435,7 +436,8 @@ describe('StripeCheckoutWebhookHandler', () => {
           value: '500',
         },
       ]);
-      expect(w.users[0]).toMatchObject({ isOnboardingCompleted: true });
+      // The first posts are written after the payment, so it ends nothing.
+      expect(w.users[0]).toMatchObject({ isOnboardingCompleted: false });
       expect(w.revenue).toEqual([
         expect.objectContaining({
           amountMinor: 5000,
@@ -530,7 +532,7 @@ describe('StripeCheckoutWebhookHandler', () => {
         },
       ]);
       expect(logged(w, 'warn')).toEqual([
-        'test could not find user for onboarding completion',
+        'test could not find the user who paid',
       ]);
     });
 

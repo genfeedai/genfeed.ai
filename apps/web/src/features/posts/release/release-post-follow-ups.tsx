@@ -16,6 +16,7 @@ import {
   postFollowUpTakesCommentary,
 } from '@genfeedai/contracts/api-types/contracts/post-follow-up.contract';
 import type { IPostFollowUp } from '@genfeedai/contracts/interfaces';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import Card from '@ui/card/Card';
@@ -201,9 +202,7 @@ export default function ReleasePostFollowUps({
         await task();
       } catch (error) {
         logger.error('Post follow-up request failed', error);
-        notifications.error(
-          error instanceof Error && error.message ? error.message : failure,
-        );
+        notifications.error(getJsonApiErrorMessage(error, failure));
       } finally {
         setBusyId(null);
       }
@@ -234,9 +233,7 @@ export default function ReleasePostFollowUps({
     } catch (error) {
       logger.error('Failed to plan post follow-up', error);
       notifications.error(
-        error instanceof Error && error.message
-          ? error.message
-          : translate('planFailed'),
+        getJsonApiErrorMessage(error, translate('planFailed')),
       );
     } finally {
       setIsSaving(false);

@@ -1,11 +1,13 @@
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import {
   getDefaultVideoResolution,
+  getFixedVideoResolution,
   getVideoResolutionsByModel,
   hasResolutionOptions,
   resolveModelDefaultResolution,
   resolveModelResolutionOptions,
   videoModelResolutions,
+  videoResolutionError,
 } from '@helpers/media/video-resolution/video-resolution.helper';
 import { describe, expect, it } from 'vitest';
 
@@ -125,6 +127,17 @@ describe('getVideoResolutionsByModel', () => {
   });
 });
 
+describe('getFixedVideoResolution', () => {
+  it('names the only size of a model that offers no choice', () => {
+    const flash = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH;
+    expect(getFixedVideoResolution(flash)).toBe('720p');
+    expect(getVideoResolutionsByModel(flash)).toEqual([]);
+    expect(
+      getFixedVideoResolution(MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4),
+    ).toBeUndefined();
+  });
+});
+
 describe('getDefaultVideoResolution', () => {
   it('returns the default resolution for a known model', () => {
     expect(getDefaultVideoResolution(MODEL_KEYS.REPLICATE_GOOGLE_VEO_3)).toBe(
@@ -183,5 +196,27 @@ describe('resolveModelResolutionOptions', () => {
     expect(resolveModelDefaultResolution({ key, resolutions: ['1080p'] })).toBe(
       '2K',
     );
+  });
+});
+
+describe('videoResolutionError', () => {
+  it('checks supported tiers case-insensitively and defers unknown capabilities', () => {
+    expect(videoResolutionError({ key: 'minimax/h3' }, '2k')).toBeUndefined();
+    expect(
+      videoResolutionError({ key: 'minimax/h3' }, undefined),
+    ).toBeUndefined();
+    expect(videoResolutionError({ key: 'test/model' }, '2K')).toBeUndefined();
+    expect(
+      videoResolutionError(
+        { key: 'test/model', resolutions: ['720p', '1080p'] },
+        '2K',
+      ),
+    ).toMatch(/2K.*720p.*1080p/);
+    expect(
+      videoResolutionError(
+        { key: 'bytedance/seedance-2.5', resolutions: ['2K'] },
+        '2K',
+      ),
+    ).toMatch(/2K.*480p.*720p/);
   });
 });

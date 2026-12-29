@@ -61,6 +61,7 @@ import {
   normalizeClipperReferenceFrameSet,
   normalizeClipperReferenceTimestamps,
 } from '@genfeedai/helpers';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { filesServiceAuthHeaders } from '@libs/auth/files-service-key';
 import { ConfigService } from '@libs/config/config.service';
@@ -677,15 +678,14 @@ export class ClipperAnalysisWorkflowService implements OnModuleInit {
             organizationId,
             // A remote source is stored during extraction so reference frames
             // can later read it by key (provider-hosted Library videos).
-            params: sourceS3Key
-              ? { s3Key: sourceS3Key }
-              : {
-                  inputPath: youtubeUrl,
-                  materializeSource: true,
-                  ...(maxSourceDurationSeconds === undefined
-                    ? {}
-                    : { maxDurationSeconds: maxSourceDurationSeconds }),
-                },
+            params: {
+              ...(sourceS3Key
+                ? { s3Key: sourceS3Key }
+                : { inputPath: youtubeUrl, materializeSource: true }),
+              ...(maxSourceDurationSeconds === undefined
+                ? {}
+                : { maxDurationSeconds: maxSourceDurationSeconds }),
+            },
             type: 'video-to-audio',
             userId,
           },
@@ -797,7 +797,7 @@ export class ClipperAnalysisWorkflowService implements OnModuleInit {
         );
       }
 
-      await new Promise((resolve) => setTimeout(resolve, pollInterval));
+      await sleep(pollInterval);
     }
 
     throw new Error(
@@ -841,7 +841,7 @@ export class ClipperAnalysisWorkflowService implements OnModuleInit {
         );
       }
 
-      await new Promise((resolve) => setTimeout(resolve, pollInterval));
+      await sleep(pollInterval);
     }
 
     throw new Error(

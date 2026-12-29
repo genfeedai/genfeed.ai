@@ -138,6 +138,7 @@ describe('ReleaseRecurrenceMaterializerService', () => {
       createForCurrentPost: overrides?.approvalError
         ? vi.fn().mockRejectedValue(overrides.approvalError)
         : vi.fn().mockResolvedValue({ id: 'approval-1' }),
+      readApproverId: vi.fn().mockResolvedValue(undefined),
     };
     const service = new ReleaseRecurrenceMaterializerService(
       prisma as never,
@@ -230,6 +231,21 @@ describe('ReleaseRecurrenceMaterializerService', () => {
     expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
       isolationLevel: 'Serializable',
     });
+  });
+
+  it('approves an occurrence in the name of whoever approved its source', async () => {
+    const { publishApprovalsService, service } = createHarness();
+    publishApprovalsService.readApproverId.mockResolvedValue('approver-1');
+
+    await service.materializeNext({
+      groupId: 'release-1',
+      organizationId: 'org-1',
+      workflowExecutionId: 'execution-2',
+    });
+
+    expect(publishApprovalsService.createForCurrentPost).toHaveBeenCalledWith(
+      expect.objectContaining({ actorUserId: 'approver-1' }),
+    );
   });
 
   it('moves an occurrence out of a daylight saving gap and remembers the series time', async () => {

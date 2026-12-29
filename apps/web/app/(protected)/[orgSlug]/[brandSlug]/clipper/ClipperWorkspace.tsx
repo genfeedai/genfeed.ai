@@ -1,5 +1,6 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import {
   ButtonSize,
   ButtonVariant,
@@ -8,12 +9,11 @@ import {
 } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { CreativeAppAgentContext } from '@genfeedai/contracts/interfaces';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import Card from '@ui/card/Card';
 import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
 import Container from '@ui/layout/container/Container';
 import CreativeAppWorkspace from '@ui/layout/creative-app-workspace/CreativeAppWorkspace';
-import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import Loading from '@ui/loading/default/Loading';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
@@ -22,7 +22,7 @@ import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import Spinner from '@ui/primitives/spinner';
-import { Search, Sparkles } from 'lucide-react';
+import { Scissors, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -103,9 +103,9 @@ function ClipperHome() {
 
 function ClipperProjectWorkspace({ projectId }: { projectId: string }) {
   const t = useTranslations('pages.studioClipper');
-  const { href } = useOrgUrl();
   const clipperPage = useStudioClipperPage({ projectId });
   const projectName = clipperPage.project?.name;
+  useRegisterBreadcrumbLeaf(projectId, projectName);
   // With a project open, change requests belong to it; the agent only needs
   // to know which one that is.
   const creativeApp = useMemo<CreativeAppAgentContext>(
@@ -120,26 +120,7 @@ function ClipperProjectWorkspace({ projectId }: { projectId: string }) {
 
   return (
     <AgentOutputShell>
-      <Container
-        label={t('clipper')}
-        right={
-          <SubbarControls
-            secondaryActions={
-              <Button
-                asChild
-                size={ButtonSize.SM}
-                variant={ButtonVariant.SECONDARY}
-                label={t('allProjects')}
-              >
-                <Link href={href(APP_ROUTES.STUDIO.CLIPPER)}>
-                  {t('allProjects')}
-                </Link>
-              </Button>
-            }
-          />
-        }
-        titleVisibility="sr-only"
-      >
+      <Container label={t('clipper')} titleVisibility="sr-only">
         <div className="flex w-full flex-col gap-4">
           <p className="text-sm text-muted-foreground">{t('description')}</p>
           <ClipperProjectDetail {...clipperPage} />
@@ -151,7 +132,7 @@ function ClipperProjectWorkspace({ projectId }: { projectId: string }) {
 
 function ClipperProjectDetail(props: ReturnType<typeof useStudioClipperPage>) {
   const t = useTranslations('pages.studioClipper');
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   if (props.isHydrating || !props.project)
     return <ClipperProjectControls {...props} />;
   return (
@@ -172,7 +153,7 @@ function ClipperProjectDetail(props: ReturnType<typeof useStudioClipperPage>) {
           <p className="text-sm text-muted-foreground">
             {t('avatarDefaultsHint')}{' '}
             <Link
-              href={orgHref(APP_ROUTES.SETTINGS.GENERAL)}
+              href={settingsHref(APP_ROUTES.SETTINGS.GENERAL)}
               className="underline"
             >
               {t('configureAvatarDefaults')}
@@ -317,7 +298,9 @@ function ClipperProjectControls({
               ? t('processingSource')
               : project.status === 'failed'
                 ? 'Analysis failed. Please try again.'
-                : `Found ${editedHighlights.length} highlights. Edit scripts, deselect weak clips, then generate.`}
+                : editedHighlights.length > 0
+                  ? `Found ${editedHighlights.length} highlights. Edit scripts, deselect weak clips, then generate.`
+                  : null}
           </p>
         </div>
 
@@ -359,6 +342,8 @@ function ClipperProjectControls({
               </>
             ) : null}
           </div>
+        ) : editedHighlights.length === 0 ? (
+          <Alert variant="warning">{t('noHighlightsFound')}</Alert>
         ) : (
           <>
             <div className="mb-6">
@@ -503,7 +488,7 @@ function ClipperProjectControls({
                   isSubmitting ? (
                     <Spinner size={ComponentSize.SM} />
                   ) : (
-                    <Sparkles className="size-4" />
+                    <Scissors className="size-4" />
                   )
                 }
                 label={

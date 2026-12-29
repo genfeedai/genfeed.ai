@@ -5,6 +5,7 @@ import { type IngredientDocument } from '@api/collections/ingredients/schemas/in
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { brandOrUnbrandedClauses } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { IngredientFilterUtil } from '@api/helpers/utils/ingredient-filter/ingredient-filter.util';
 import { customLabels } from '@api/helpers/utils/pagination.util';
@@ -213,6 +214,7 @@ export class AvatarsController {
           ? { userId: user.userId ?? user.id }
           : {}),
         ...IngredientFilterUtil.buildOriginFilter(query.origins),
+        AND: brandOrUnbrandedClauses(user),
       },
       orderBy: handleQuerySort(query.sort),
     };

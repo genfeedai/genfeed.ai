@@ -53,7 +53,7 @@ vi.mock('next-intl', async () => {
 });
 
 vi.mock('@ui/display/error-boundary/ErrorBoundary', () => ({
-  default: ({ children }: { children: ReactNode }) => <>{children}</>,
+  ErrorBoundary: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
 vi.mock('../../../[brandSlug]/messages/outreach/page', () => ({
@@ -370,7 +370,7 @@ describe('OrgRootAppSurface', () => {
       ).toBeInTheDocument();
       expect(
         screen.getByRole('link', { name: 'Manage brands' }),
-      ).toHaveAttribute('href', '/acme/~/settings/brands');
+      ).toHaveAttribute('href', '/acme/~/agent?settings=organization%2Fbrands');
       expect(redirectMock).not.toHaveBeenCalled();
       expect(notFoundMock).not.toHaveBeenCalled();
     },

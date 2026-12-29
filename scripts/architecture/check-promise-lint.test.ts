@@ -111,6 +111,9 @@ describe('promise lint scan', () => {
     );
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('noFloatingPromises');
+    expect(result.stderr).toContain(
+      `bun run biome lint --only=nursery/noFloatingPromises ${probe}`,
+    );
   }, 120_000);
 
   it('passes a staged file that awaits or marks it deliberately', () => {

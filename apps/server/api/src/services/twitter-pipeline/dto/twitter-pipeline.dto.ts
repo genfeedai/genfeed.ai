@@ -1,3 +1,9 @@
+import { CredentialPlatform } from '@genfeedai/contracts';
+import {
+  getCaptionCeiling,
+  X_CAPTION_LIMITS,
+} from '@genfeedai/contracts/api-types/contracts/channel-caption.contract';
+import { measurePlatformText } from '@genfeedai/contracts/api-types/contracts/platform-text-length.contract';
 import type {
   ITwitterSearchResult,
   ITwitterVoiceConfig,
@@ -9,8 +15,34 @@ import {
   IsObject,
   IsOptional,
   IsString,
-  MaxLength,
+  Validate,
+  type ValidationArguments,
+  ValidatorConstraint,
+  type ValidatorConstraintInterface,
 } from 'class-validator';
+
+/** A reply keeps the standard length; an original or a quote is a full post. */
+@ValidatorConstraint({ name: 'xPublishTextLength' })
+export class XPublishTextLength implements ValidatorConstraintInterface {
+  validate(text: unknown, args: ValidationArguments): boolean {
+    return (
+      typeof text === 'string' &&
+      measurePlatformText(text, CredentialPlatform.TWITTER) <=
+        this.limit(args.object)
+    );
+  }
+
+  defaultMessage(args: ValidationArguments): string {
+    return `text must be ${this.limit(args.object)} characters or fewer`;
+  }
+
+  private limit(dto: object): number {
+    return (dto as { type?: TwitterPublishType }).type ===
+      TwitterPublishType.REPLY
+      ? X_CAPTION_LIMITS.maxLength
+      : getCaptionCeiling(X_CAPTION_LIMITS);
+  }
+}
 
 export class TwitterPipelineSearchDto {
   @IsString()
@@ -51,7 +83,7 @@ export class TwitterPipelinePublishDto {
   type!: TwitterPublishType;
 
   @IsString()
-  @MaxLength(280)
+  @Validate(XPublishTextLength)
   text!: string;
 
   @IsOptional()

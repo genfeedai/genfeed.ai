@@ -343,66 +343,65 @@ function buildGenericHarnessSuffix(
     : '';
 }
 
-/** Identity bookkeeping a music model cannot use and must never sing. */
-const MUSIC_BOOKKEEPING_LINE = /^(?:brand|organi[sz]ation|company)\s*:/i;
+/** Identity bookkeeping a music model cannot use and could sing. */
+const MUSIC_BOOKKEEPING =
+  /^(?:brand|organi[sz]ation|company|audience|values|messaging pillars)\s*:/i;
 
 /** The Brand OS field label in front of the guidelines text; not a note. */
 const MUSIC_FIELD_LABEL = /^prompt guidelines\s*:\s*/i;
 
-/** One note per line, deduplicated case-insensitively, without bookkeeping. */
-function selectMusicNotes(values: string[]): string[] {
-  const seen = new Set<string>();
-  const notes: string[] = [];
-  for (const line of values.flatMap((value) =>
-    value.split(LINE_BREAK_PATTERN),
-  )) {
-    const note = line.trim().replace(MUSIC_FIELD_LABEL, '');
-    const key = note.toLowerCase();
-    if (!note || MUSIC_BOOKKEEPING_LINE.test(note) || seen.has(key)) continue;
-    seen.add(key);
-    notes.push(toSentence(note));
+/** Rules for whoever writes the brand's text; a music model has no use for them. */
+const MUSIC_COPY_RULE =
+  /\b(writ(?:e|es|ing|ten)|copy(?:writing)?|headlines?|captions?|messaging|phras(?:es?|ing)|wording|words?|sentences?|paragraphs?|emojis?|hashtags?|listicles?|posts?|audience|cta|call to action)\b/i;
+
+/** Music models ignore negation, so a named "never" pulls the sound towards it. */
+const MUSIC_NEGATION = /\b(never|not|don['’]t|avoid|without|no)\b/i;
+
+const SENTENCE_GAP_PATTERN = /(?<=[.!?])\s+/;
+const MAX_MUSIC_BRAND_SOUND_CHARS = 400;
+
+/** Whole sentences that fit the limit, or nothing: a cut sentence is not a note. */
+export function keepWholeSentences(text: string, maxChars: number): string {
+  let kept = '';
+  for (const sentence of text.split(SENTENCE_GAP_PATTERN)) {
+    const next = kept ? `${kept} ${sentence}` : sentence;
+    if (next.length > maxChars) break;
+    kept = next;
   }
-  return notes;
+  return kept;
 }
 
 /**
- * Plain prose in the same `Label: text` shape as the visual and motion
- * suffixes: no tags, no JSON. Empty sections are left out.
+ * How the brand sounds, as short descriptions a music model can follow. A music
+ * provider may sing whatever text it receives, so copy rules, exclusions, brand
+ * facts, sample copy and notes to the model stay out.
  */
-function buildMusicHarnessSuffix(brief: ContentHarnessBrief): string {
-  const sound = selectMusicNotes([
-    ...brief.systemDirectives,
+export function buildMusicBrandSound(brief: ContentHarnessBrief): string {
+  const notes = new Map<string, string>();
+  for (const line of [
     ...brief.styleDirectives,
-  ]);
-  const constraints = selectMusicNotes(brief.guardrails);
-  const facts = selectMediaKnowledgeSources(brief).flatMap((source) =>
-    selectMusicNotes([source.content]),
+    ...brief.systemDirectives,
+  ].flatMap((value) => value.split(LINE_BREAK_PATTERN))) {
+    for (const sentence of line
+      .trim()
+      .replace(MUSIC_FIELD_LABEL, '')
+      .split(SENTENCE_GAP_PATTERN)) {
+      if (
+        !sentence ||
+        MUSIC_BOOKKEEPING.test(sentence) ||
+        MUSIC_COPY_RULE.test(sentence) ||
+        MUSIC_NEGATION.test(sentence)
+      )
+        continue;
+      const note = toSentence(sentence);
+      const key = note.toLowerCase();
+      if (!notes.has(key)) notes.set(key, note);
+    }
+  }
+  return keepWholeSentences(
+    [...notes.values()].join(' '),
+    MAX_MUSIC_BRAND_SOUND_CHARS,
   );
-  const examples = brief.sources
-    .filter(
-      (source) =>
-        !isCitedKnowledgeSource(source) &&
-        source.content.trim() &&
-        (source.kind === 'brand_example' ||
-          source.kind === 'anti_example' ||
-          source.kind === 'performance_winner'),
-    )
-    .slice(0, 4)
-    .flatMap((source) => selectMusicNotes([truncate(source.content, 200)]));
-  const sections: Array<[string, string[]]> = [
-    ['Brand sound', sound],
-    ['Avoid', constraints],
-    ['Brand facts', facts],
-    ['Reference examples', examples],
-  ];
-  const lines = sections
-    .filter(([, notes]) => notes.length > 0)
-    .map(([label, notes]) => `${label}: ${notes.join(' ')}`);
-  if (lines.length === 0) return '';
-  return [
-    "Brand guidance for sound (advisory): the prompt's genre/style, lyrics and instrumental choice take precedence. Do not infer a genre from the brand, and never sing brand names, facts or these notes.",
-    ...lines,
-  ].join('\n');
 }
 
 const MAX_ENHANCER_LOOK_CUES = 8;
@@ -513,7 +512,7 @@ export function buildMediaEnhancerBrief(
  * brief. Video and ugc get a palette in plain words and the authored look: the
  * subject lock steers the enhancer instead (see `MediaPromptEnhancementService`).
  * A visual prompt whose wording is kept gets the brand's constraints and facts
- * only, never its look.
+ * only, never its look. Music has its own `buildMusicBrandSound`.
  */
 export function buildMediaPromptFromHarness(
   userPrompt: string,
@@ -525,10 +524,6 @@ export function buildMediaPromptFromHarness(
     subjectLock?: string;
   },
 ): string {
-  if (brief?.metadata.contentType === 'music') {
-    const suffix = buildMusicHarnessSuffix(brief);
-    return suffix ? `${userPrompt}\n\n${suffix}` : userPrompt;
-  }
   const prompt = userPrompt.trim();
   if (!brief) {
     return prompt;

@@ -9,6 +9,7 @@ import {
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { useVisiblePolling } from '@hooks/ui/use-visible-polling/use-visible-polling';
 import type { CollectionOverflowAction } from '@props/ui/collection/collection.props';
 import {
@@ -17,8 +18,10 @@ import {
   type AgentStrategyWorkflowBinding,
   type RunAgentStrategyWorkflowInput,
 } from '@services/automation/agent-strategies.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import CollectionList from '@ui/collection/CollectionList';
@@ -56,7 +59,7 @@ import type {
 import { useOpenAgentConversation } from '@/hooks/agent/use-open-agent-conversation/use-open-agent-conversation';
 import AddAgentDialog from './AddAgentDialog';
 import AgentWorkflowRunDialog from './AgentWorkflowRunDialog';
-import { isPausedForLowCredits } from './agent-credit-pause';
+import { isPausedForLowCredits, isPausedWithoutBrand } from './agent-pause';
 import { getAgentTypeIcon, getAgentTypeLabel } from './agent-type-display';
 import { buildContentAgentSetupPrompt } from './content-agent-prompts';
 
@@ -102,7 +105,7 @@ function compareLastRunDescending(
 }
 
 function AgentHubFacts({ section, strategy }: AgentHubFactsProps) {
-  const translate = useTranslations('common.automation.agentHub');
+  const translate = useTranslations('pages.automation.agentHub');
   const facts: string[] = [];
 
   if (section === 'all') {
@@ -155,10 +158,16 @@ function getNeedsYouAction(
 
 /** Labels why an agent needs you; healthy agents carry no badge. */
 function AgentHubStatusBadge({ strategy }: AgentHubStatusBadgeProps) {
-  const translate = useTranslations('common.automation.agentHub');
+  const translate = useTranslations('pages.automation.agentHub');
 
   if (!isNeedingAttention(strategy)) {
     return null;
+  }
+
+  if (isPausedWithoutBrand(strategy)) {
+    return (
+      <Badge status="paused">{translate('status.pausedWithoutBrand')}</Badge>
+    );
   }
 
   if (!strategy.isActive) {
@@ -199,8 +208,8 @@ function AgentHubActions({
   primaryAction,
   strategy,
 }: AgentHubActionsProps) {
-  const { orgHref } = useOrgUrl();
-  const translate = useTranslations('common.automation.agentHub');
+  const settingsHref = useSettingsHref();
+  const translate = useTranslations('pages.automation.agentHub');
 
   const runNowAction: CollectionOverflowAction = {
     icon: <CirclePlay className="size-4" />,
@@ -234,15 +243,17 @@ function AgentHubActions({
       <CollectionItemActions
         overflow={[runNowAction, runWorkflowAction, toggleAction]}
         primary={
-          <Button
-            asChild
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
-          >
-            <Link href={orgHref(APP_ROUTES.SETTINGS.CREDITS)}>
-              {translate('topUp')}
-            </Link>
-          </Button>
+          <BuyerOnly>
+            <Button
+              asChild
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+            >
+              <Link href={settingsHref(APP_ROUTES.SETTINGS.CREDITS)}>
+                {translate('topUp')}
+              </Link>
+            </Button>
+          </BuyerOnly>
         }
       />
     );
@@ -325,7 +336,7 @@ function AgentHubRow({
 }
 
 export default function AgentHubPage() {
-  const translate = useTranslations('common.automation.agentHub');
+  const translate = useTranslations('pages.automation.agentHub');
   const translateTotal = useTranslations('ui.listTotals');
   const collectionScope = useCollectionScope();
   const { brandId, isReady, organizationId, pageScope } = collectionScope;
@@ -492,8 +503,7 @@ export default function AgentHubPage() {
         router.push(executionPath);
       } catch (error) {
         logger.error('Failed to run agent workflow', { error });
-        const message =
-          error instanceof Error ? error.message : 'Failed to run workflow';
+        const message = getJsonApiErrorMessage(error, 'Failed to run workflow');
         notificationsService.error(message);
       } finally {
         setIsSubmittingWorkflow(false);

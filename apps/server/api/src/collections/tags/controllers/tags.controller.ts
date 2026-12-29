@@ -1,4 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import { assertLibraryBrand } from '@api/collections/ingredients/utils/library-brand-scope.util';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { CreateTagDto } from '@api/collections/tags/dto/create-tag.dto';
 import { TagsLibraryQueryDto } from '@api/collections/tags/dto/tags-library-query.dto';
@@ -69,6 +71,7 @@ export class TagsController extends BaseCRUDController<
     public readonly tagsService: TagsService,
     public readonly loggerService: LoggerService,
     private readonly membersService: MembersService,
+    private readonly brandAccess: BrandAccessService,
   ) {
     super(loggerService, tagsService, TagSerializer, 'Tag', [
       'organization',
@@ -99,13 +102,12 @@ export class TagsController extends BaseCRUDController<
       });
     }
 
-    const isSuperAdmin = getIsSuperAdmin(user, request);
-    if (query.brandId && !isSuperAdmin && query.brandId !== user.brandId) {
-      throw new ForbiddenException({
-        detail: 'Access denied to this brand',
-        title: 'Forbidden',
-      });
-    }
+    await assertLibraryBrand(
+      this.brandAccess,
+      query.brandId,
+      user,
+      getIsSuperAdmin(user, request),
+    );
 
     const docs = await this.tagsService.listLibraryTags(
       {
@@ -327,35 +329,19 @@ export class TagsController extends BaseCRUDController<
    * Override the base pipeline to load organization tags or defaults
    */
   public buildFindAllQuery(user: User, query: TagsQueryDto) {
-    // Build OR conditions: global items OR user's org items OR user's items.
-    // Prefer explicit `organization` query (collection style) over session org,
-    // but only when authorized for that tenant.
-    const orConditions: MatchConditions[] = [
-      { organizationId: null, userId: null },
-    ];
-
-    const scope = CollectionFilterUtil.resolveAuthorizedTenantQuery(
-      query,
-      user,
-      getIsSuperAdmin(user),
-    );
-    const organizationId = scope.organizationId;
-
-    if (organizationId) {
-      orConditions.push({
-        organizationId,
-      });
-    }
-
-    if (user.userId ?? user.id) {
-      orConditions.push({ userId: user.userId ?? user.id });
-    }
+    const scope = CollectionFilterUtil.resolveListOrganizationId(query, user);
 
     const matchConditions: MatchConditions = {
       isDeleted: query.isDeleted ?? false,
       ...(query.category && { category: query.category }),
       ...(scope.brandId ? { brandId: scope.brandId } : {}),
-      OR: orConditions,
+      // The shared default tags and the organization's own tags.
+      OR: [
+        { organizationId: null, userId: null },
+        ...(scope.organizationId
+          ? [{ organizationId: scope.organizationId }]
+          : []),
+      ],
     };
 
     // Add search condition (searches across label, key, description)

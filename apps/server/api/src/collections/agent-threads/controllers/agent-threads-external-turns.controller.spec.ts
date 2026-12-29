@@ -3,7 +3,9 @@ import type { AgentMessagesService } from '@api/collections/agent-messages/servi
 import { AgentThreadTurnsController } from '@api/collections/agent-threads/controllers/agent-thread-turns.controller';
 import { AppendExternalAgentTurnDto } from '@api/collections/agent-threads/dto/append-external-agent-turn.dto';
 import type { AgentLocalTurnCardsService } from '@api/collections/agent-threads/services/agent-local-turn-cards.service';
+import type { AgentLocalTurnLiveService } from '@api/collections/agent-threads/services/agent-local-turn-live.service';
 import type { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
+import type { AgentTurnClaimsService } from '@api/collections/agent-threads/services/agent-turn-claims.service';
 import type { UsersService } from '@api/collections/users/services/users.service';
 import { RATE_LIMIT_KEY } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { AGENT_EXTERNAL_RUNTIME_KEYS } from '@genfeedai/contracts/constants';
@@ -45,12 +47,18 @@ async function validationErrors(body: object): Promise<string[]> {
 describe('AgentThreadTurnsController external turns', () => {
   let appendExternalTurn: ReturnType<typeof vi.fn>;
   let keptCards: ReturnType<typeof vi.fn>;
+  let finishLocal: ReturnType<typeof vi.fn>;
   let clearCards: ReturnType<typeof vi.fn>;
+  let finishLive: ReturnType<typeof vi.fn>;
   let controller: AgentThreadTurnsController;
 
   beforeEach(() => {
     appendExternalTurn = vi.fn().mockResolvedValue({
-      assistantMessage: { id: 'msg-2' },
+      assistantMessage: {
+        content: 'Done.',
+        id: 'msg-2',
+        metadata: { source: 'desktop-cli' },
+      },
       thread: {
         config: {
           externalRuntime: {
@@ -67,8 +75,10 @@ describe('AgentThreadTurnsController external turns', () => {
     });
 
     keptCards = vi.fn().mockResolvedValue([]);
+    finishLive = vi.fn().mockResolvedValue(undefined);
     clearCards = vi.fn().mockResolvedValue(undefined);
 
+    finishLocal = vi.fn().mockResolvedValue(true);
     controller = new AgentThreadTurnsController(
       { appendExternalTurn } as unknown as AgentThreadsService,
       {} as never,
@@ -81,6 +91,8 @@ describe('AgentThreadTurnsController external turns', () => {
         clear: clearCards,
         list: keptCards,
       } as unknown as AgentLocalTurnCardsService,
+      { finishLocal } as unknown as AgentTurnClaimsService,
+      { finish: finishLive } as unknown as AgentLocalTurnLiveService,
     );
   });
 
@@ -131,6 +143,31 @@ describe('AgentThreadTurnsController external turns', () => {
       [card],
     );
     expect(clearCards).toHaveBeenCalledWith('thread-1', 'turn-1');
+  });
+
+  it('writes the thread under the hold the turn was started with', async () => {
+    await controller.appendExternalTurn(
+      {} as never,
+      'thread-1',
+      {
+        ...validBody,
+        fence: 3,
+        turnId: 'turn-1',
+      } as AppendExternalAgentTurnDto,
+      user,
+    );
+    const updateUnderHold = appendExternalTurn.mock.calls[0]?.[5];
+    await updateUnderHold({ config: {}, runtimeKey: 'local/claude-cli' });
+
+    expect(finishLocal).toHaveBeenCalledWith(
+      {
+        fence: 3,
+        organizationId: 'org-1',
+        threadId: 'thread-1',
+        turnId: 'turn-1',
+      },
+      { config: {}, runtimeKey: 'local/claude-cli' },
+    );
   });
 
   it('keeps the cards when the turn could not be saved', async () => {

@@ -1,4 +1,10 @@
-import { expect, it, vi } from 'vitest';
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
+import { describe, expect, it, vi } from 'vitest';
 import { DailyCoachService } from './daily-coach.service';
 
 const actor = { userId: 'user', organizationId: 'org' };
@@ -102,4 +108,77 @@ it('refuses revoked access before reading a saved report', async () => {
     } as never,
   );
   await expect(coach.read(actor, 'brand')).rejects.toThrow('denied');
+});
+
+describe('YouTube is available only in the Genfeed app', () => {
+  const now = new Date('2026-12-10T21:00:00Z');
+  const stored = {
+    hit: 'youtube · stored winner (50 comments)',
+    flop: 'stored flop',
+    nextPost: 'stored next post',
+    lastDay: '2026-12-10',
+    timezone: 'Europe/Malta',
+    isEnabled: true,
+    localTime: '22:00',
+  };
+  const measured = (platform: string, postId: string, comments: number) => ({
+    platform,
+    postId,
+    totalComments: comments,
+    metricAvailability: {},
+    post: { description: `${platform} post`, platform, category: 'POST' },
+  });
+  const rows = [measured('YOUTUBE', 'yt', 50), measured('INSTAGRAM', 'ig', 3)];
+
+  const build = () => {
+    const findMany = vi.fn(({ where }) =>
+      Promise.resolve(rowsMatchingPlatformWhere(rows, where)),
+    );
+    const coach = new DailyCoachService(
+      {
+        analyticsDailyCoach: { findFirst: vi.fn().mockResolvedValue(stored) },
+        postAnalytics: { findMany },
+      } as never,
+      { assert: async () => {} } as never,
+    );
+    return { coach, findMany };
+  };
+
+  it.each(OUTSIDE_CALLERS)(
+    'rebuilds the brief without YouTube for %s',
+    async (_caller, context) => {
+      const { coach } = build();
+
+      const { brief } = await runWithActionOrigin(context, () =>
+        coach.read(actor, 'brand', now),
+      );
+
+      expect(brief?.hit).toContain('INSTAGRAM');
+      expect(JSON.stringify(brief)).not.toMatch(/youtube/i);
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'returns the stored brief for %s',
+    async (_caller, context) => {
+      const { coach, findMany } = build();
+
+      const { brief } = await runWithActionOrigin(context, () =>
+        coach.read(actor, 'brand', now),
+      );
+
+      expect(brief).toEqual({
+        hit: stored.hit,
+        flop: stored.flop,
+        nextPost: stored.nextPost,
+      });
+      expect(findMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it('returns the stored brief with no caller context', async () => {
+    const { coach } = build();
+
+    expect((await coach.read(actor, 'brand', now)).brief?.hit).toBe(stored.hit);
+  });
 });

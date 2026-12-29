@@ -953,8 +953,12 @@ describe('StripeService — coverage spec', () => {
           cancel_url: string;
           success_url: string;
         };
-        expect(call.success_url).toBe(`${origin}/settings/subscription`);
-        expect(call.cancel_url).toBe(`${origin}/settings/subscription`);
+        expect(call.success_url).toBe(
+          `${origin}/agent?settings=organization%2Fsubscription`,
+        );
+        expect(call.cancel_url).toBe(
+          `${origin}/agent?settings=organization%2Fsubscription`,
+        );
       },
     );
 

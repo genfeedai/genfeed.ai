@@ -4,6 +4,8 @@ export enum GenerationEntryChannel {
   DESKTOP = 'desktop',
   MCP = 'mcp',
   API = 'api',
+  /** A member's chat app (Telegram, Slack, Discord, WhatsApp, Messenger) linked to Genfeed. */
+  CHAT_APP = 'chat_app',
   UNKNOWN = 'unknown',
 }
 
@@ -34,6 +36,7 @@ export function parseGenerationEntry(
       channel === GenerationEntryChannel.DESKTOP) &&
       attribution === GenerationEntryAttribution.CLIENT_REPORTED) ||
     ((channel === GenerationEntryChannel.API ||
+      channel === GenerationEntryChannel.CHAT_APP ||
       channel === GenerationEntryChannel.MCP) &&
       attribution === GenerationEntryAttribution.SERVER_VERIFIED) ||
     (channel === GenerationEntryChannel.UNKNOWN &&

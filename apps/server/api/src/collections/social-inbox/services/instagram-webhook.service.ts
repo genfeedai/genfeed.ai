@@ -1,9 +1,11 @@
 import {
+  extractInstagramCommentEvents,
   extractInstagramInboundMessageAccountIds,
   safeEqualStrings,
   verifyMetaWebhookSignature,
 } from '@api/collections/social-inbox/services/instagram-webhook.util';
 import { SocialInboxSyncWorkflowService } from '@api/collections/social-inbox/services/social-inbox-sync-workflow.service';
+import { InstagramCommentDmService } from '@api/services/reply-bot/instagram-comment-dm.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isUnconfiguredSecret } from '@genfeedai/config';
 import { Platform, SocialConversationType } from '@genfeedai/contracts';
@@ -25,6 +27,7 @@ const DM_SYNC_DEBOUNCE_SECONDS = 3;
 
 export interface InstagramWebhookResult {
   accounts: number;
+  comments: number;
   enqueued: number;
 }
 
@@ -40,6 +43,7 @@ export class InstagramWebhookService {
   private readonly constructorName = String(this.constructor.name);
 
   constructor(
+    private readonly commentDmService: InstagramCommentDmService,
     private readonly configService: ConfigService,
     private readonly logger: LoggerService,
     private readonly prisma: PrismaService,
@@ -105,7 +109,12 @@ export class InstagramWebhookService {
       enqueued += await this.enqueueDirectMessageSync(accountId);
     }
 
-    return { accounts: accountIds.length, enqueued };
+    const comments = extractInstagramCommentEvents(payload);
+    if (comments.length > 0) {
+      await this.commentDmService.handleComments(comments);
+    }
+
+    return { accounts: accountIds.length, comments: comments.length, enqueued };
   }
 
   private async enqueueDirectMessageSync(accountId: string): Promise<number> {

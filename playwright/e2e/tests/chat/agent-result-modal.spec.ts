@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { brandPath } from '@e2e/utils/app-chrome';
-import { IngredientCategory, PostStatus } from '@genfeedai/contracts';
+import {
+  IngredientCategory,
+  PostStatus,
+  ReviewRejectionReason,
+  TurboRunItemStatus,
+  TurboRunStatus,
+} from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
 import {
@@ -62,11 +68,11 @@ const ANALYTICS_CARD = {
 };
 const TRENDS_CARD = {
   id: 'trends-tiktok-1766150000000',
-  outcomeBullets: ['Cozy gaming'],
-  primaryCta: { href: '/discovery/trends', label: 'Open trends' },
-  status: 'completed',
-  title: 'TikTok trends loaded',
-  type: 'completion_summary_card',
+  posts: [],
+  primaryCta: { href: '/discovery/trends?source=trends', label: 'Open trends' },
+  title: 'Trends on TikTok',
+  topics: [{ label: 'Cozy gaming', platform: 'tiktok' }],
+  type: 'post_list_card',
 };
 const WORKFLOW = testWorkflows[0];
 const WORKFLOW_CARD = {
@@ -82,6 +88,15 @@ const WORKFLOW_CARD = {
   type: 'workflow_created_card',
   workflowId: WORKFLOW.id,
   workflowName: WORKFLOW.name,
+};
+const RUN_ID = 'agent-result-run-e2e';
+const RUN_CARD = {
+  completedCount: 2,
+  data: { turboRunId: RUN_ID },
+  id: 'turbo-run-1',
+  platforms: ['twitter', 'linkedin'],
+  title: 'Turbo run complete',
+  type: 'turbo_run_result_card',
 };
 const TREND = {
   createdAt: CREATED_AT,
@@ -286,7 +301,116 @@ async function mockConversation(
   });
 }
 
+/** Two finished drafts; a decision on one is kept, as the API keeps it. */
+async function mockDraftRun(page: Page): Promise<Record<string, unknown>[]> {
+  const decisions: Record<string, unknown>[] = [];
+  let items: Record<string, unknown>[] = [
+    {
+      caption: 'We stopped writing posts from scratch in March.',
+      id: 'draft-1',
+      platform: 'twitter',
+    },
+    {
+      caption: 'Three signs a caption was written for nobody.',
+      id: 'draft-2',
+      platform: 'linkedin',
+    },
+  ].map((item) => ({
+    ...item,
+    createdAt: CREATED_AT,
+    format: 'post',
+    scheduledDate: '2026-12-29T09:00:00.000Z',
+    status: TurboRunItemStatus.COMPLETED,
+  }));
+
+  await page.route(
+    new RegExp(`/turbo-runs/${RUN_ID}(/items/action)?$`),
+    async (route) => {
+      const request = route.request();
+      if (request.method() === 'POST') {
+        const { action, itemIds, rejectionReason } = request.postDataJSON() as {
+          action: string;
+          itemIds: string[];
+          rejectionReason?: ReviewRejectionReason;
+        };
+        decisions.push({ action, itemIds, rejectionReason });
+        items = items.map((item) =>
+          itemIds.includes(String(item.id))
+            ? {
+                ...item,
+                rejectionReason,
+                reviewDecision: action === 'approve' ? 'approved' : 'rejected',
+              }
+            : item,
+        );
+      }
+      await route.fulfill({
+        json: {
+          data: {
+            attributes: {
+              brandId: 'brand-1',
+              completedCount: 2,
+              createdAt: CREATED_AT,
+              failedCount: 0,
+              items,
+              platforms: RUN_CARD.platforms,
+              status: TurboRunStatus.COMPLETED,
+              totalCount: 2,
+            },
+            id: RUN_ID,
+            type: 'turbo-run',
+          },
+        },
+      });
+    },
+  );
+  return decisions;
+}
+
 test.describe('Agent result details', () => {
+  test('approves one draft and refuses the other without leaving the thread', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    await page.setViewportSize({ height: 1100, width: 1440 });
+    await mockConversation(page, RUN_CARD, 'Your posts are ready.');
+    const decisions = await mockDraftRun(page);
+    await page.goto(brandPath(`${APP_ROUTES.AGENT.ROOT}/${THREAD_ID}`), {
+      timeout: ROUTE_TIMEOUT_MS,
+      waitUntil: 'domcontentloaded',
+    });
+
+    const drafts = page.getByTestId('turbo-run-result-preview');
+    await expect(drafts).toHaveCount(2);
+    const [first, second] = [drafts.nth(0), drafts.nth(1)];
+    const approve = { name: /^Approve this/ };
+    await expect(first.getByRole('button', approve)).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('thread-drafts.png') });
+
+    await first.getByRole('button', approve).click();
+    await expect(first.getByRole('status')).toHaveText('Approved');
+
+    await second.getByRole('button', { name: /^Refuse this/ }).click();
+    await page.screenshot({ path: testInfo.outputPath('thread-why.png') });
+    await second.getByRole('button', { name: 'Not my voice' }).click();
+    // The refused draft stays in the conversation, with its reason.
+    await expect(second.getByRole('status')).toHaveText(
+      'Refused: Not my voice',
+    );
+    await expect(
+      second.getByText('Three signs a caption was written for nobody.'),
+    ).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('thread-decided.png') });
+
+    expect(decisions).toEqual([
+      { action: 'approve', itemIds: ['draft-1'], rejectionReason: undefined },
+      {
+        action: 'reject',
+        itemIds: ['draft-2'],
+        rejectionReason: ReviewRejectionReason.OFF_VOICE,
+      },
+    ]);
+  });
+
   for (const viewport of [
     { height: 900, width: 1440 },
     { height: 844, width: 390 },
@@ -510,7 +634,7 @@ test.describe('Agent result details', () => {
       });
       await page.getByRole('button', { name: 'See all' }).click();
 
-      const dialog = page.getByRole('dialog', { name: 'Trends' });
+      const dialog = page.getByRole('dialog', { exact: true, name: 'Trends' });
       await expect(
         dialog.getByRole('link', { name: 'Open Cozy gaming' }),
       ).toHaveAttribute('href', /\/discovery\/trends\/trend-1$/);
@@ -520,7 +644,7 @@ test.describe('Agent result details', () => {
       });
       await expect(
         dialog.getByRole('link', { exact: true, name: 'Open trends' }),
-      ).toHaveAttribute('href', /\/discovery\/trends$/);
+      ).toHaveAttribute('href', /\/discovery\/trends\?source=trends$/);
       const overflow = await dialog.evaluate(
         (element) => element.scrollWidth - element.clientWidth,
       );

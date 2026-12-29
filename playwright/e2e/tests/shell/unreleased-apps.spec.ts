@@ -11,6 +11,7 @@ import {
 } from '../../utils/api-interceptor';
 import { brandPath, openMainMenu, orgPath } from '../../utils/app-chrome';
 import { expectNoErrorOverlay } from '../../utils/route-assertions';
+import { openSidePanelTab } from '../../utils/side-panel';
 
 /**
  * Storyboard is a release item (#9902): a cloud organization without release
@@ -71,7 +72,9 @@ test.describe('Unreleased Storyboard', () => {
     await useCloudOrganization(page, []);
     await page.goto(orgPath('/apps'), { waitUntil: 'domcontentloaded' });
 
-    await expect(page.getByTestId('app-sidebar-assistant')).toBeVisible();
+    await expect(
+      page.getByTestId('agent-threads-panel-assistant'),
+    ).toBeVisible();
     await expect(page.getByTestId('app-sidebar-page-library')).toBeVisible();
     await expect(page.getByTestId('app-sidebar-page-storyboard')).toHaveCount(
       0,
@@ -111,14 +114,11 @@ test.describe('Unreleased Storyboard', () => {
     await page.goto(brandPath('/library/assets?type=image'), {
       waitUntil: 'domcontentloaded',
     });
-    const toggle = page.getByTestId('topbar-agent-dock-toggle');
-    await expect(toggle).toBeEnabled();
+    await openSidePanelTab(page, 'Chat');
 
-    await toggle.click();
-
-    await expect(page.getByRole('region', { name: 'Agent' })).toBeVisible();
-    await expect(page.getByTestId('workspace-panel-new-thread')).toBeVisible();
-    await page.getByTestId('workspace-panel-full-page').click();
+    await expect(page.getByTestId('agent-dock')).toBeVisible();
+    await expect(page.getByTestId('side-panel-chat-new-thread')).toBeVisible();
+    await page.getByTestId('side-panel-chat-full-page').click();
 
     await expect(page).toHaveURL((url) =>
       url.pathname.startsWith(brandPath('/agent')),

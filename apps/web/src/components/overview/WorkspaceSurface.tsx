@@ -6,8 +6,6 @@ import type { HTMLAttributes, ReactElement, ReactNode } from 'react';
 
 type WorkspaceSurfaceDensity = 'compact' | 'comfortable';
 export type WorkspaceSurfaceTone =
-  | 'attention'
-  | 'critical'
   | 'default'
   | 'muted'
   | 'elevated'
@@ -15,14 +13,7 @@ export type WorkspaceSurfaceTone =
   | 'outlined';
 
 const FRAME_TONE_CLASSES: Record<WorkspaceSurfaceTone, string> = {
-  // Work waiting on the user: a coloured frame so it never reads as one more
-  // card. The body stays on the card colour; a tinted fill turns muddy in dark.
-  attention:
-    'rounded-card border border-warning/50 bg-card text-card-foreground shadow-none',
   card: 'rounded-card bg-card text-card-foreground shadow-border',
-  // Broken work waiting on the user (failed runs, lost accounts).
-  critical:
-    'rounded-card border border-destructive/50 bg-card text-card-foreground shadow-none',
   default: 'rounded-card bg-card text-card-foreground shadow-border',
   elevated: 'rounded-card bg-card text-card-foreground shadow-border-strong',
   muted: 'rounded-card bg-card text-card-foreground shadow-border',

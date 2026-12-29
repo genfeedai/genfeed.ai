@@ -131,6 +131,28 @@ describe('PublicService', () => {
     expect(result).toMatchObject(preview);
   });
 
+  it('asks where to upload a video by its type, name and exact size', async () => {
+    const upload = {
+      expiresIn: 3600,
+      uploadToken: 'upload-token',
+      uploadUrl: 'https://bucket.example/signed',
+    };
+    http.post.mockResolvedValue(
+      axiosResponse(resourceDocument(upload, { id: 'upload-1' })),
+    );
+
+    await expect(
+      service.createPublicToolUpload(
+        new File(['12345'], 'talk.mp4', { type: 'video/mp4' }),
+      ),
+    ).resolves.toMatchObject({ ...upload, id: 'upload-1' });
+    expect(http.post).toHaveBeenCalledWith('tool-uploads', {
+      contentType: 'video/mp4',
+      filename: 'talk.mp4',
+      sizeBytes: 5,
+    });
+  });
+
   it('creates, polls, and previews a public YouTube clip session by opaque token', async () => {
     const session = {
       expiresAt: '2026-08-26T12:30:00.000Z',
@@ -150,14 +172,11 @@ describe('PublicService', () => {
     );
 
     await expect(
-      service.createPublicYoutubeClipper(
-        'https://www.youtube.com/watch?v=abc12345',
-        'request-key-1',
-      ),
+      service.createPublicYoutubeClipper('upload-token', 'request-key-1'),
     ).resolves.toMatchObject(session);
     expect(http.post).toHaveBeenCalledWith(
       'youtube-clipper',
-      { youtubeUrl: 'https://www.youtube.com/watch?v=abc12345' },
+      { uploadToken: 'upload-token' },
       { headers: { 'Idempotency-Key': 'request-key-1' } },
     );
 
@@ -231,10 +250,26 @@ describe('PublicService', () => {
     const generations = await service.findArticleGenerations('article_1');
 
     expect(http.get).toHaveBeenCalledWith('articles/article_1/generations', {
-      params: undefined,
+      validateStatus: expect.any(Function),
     });
     expect(generations).toHaveLength(1);
     expect(generations[0]).toBeInstanceOf(Ingredient);
+  });
+
+  it('findArticleGenerations rejects when the request fails', async () => {
+    http.get.mockRejectedValue(new Error('API unavailable'));
+
+    await expect(service.findArticleGenerations('article_1')).rejects.toThrow(
+      'API unavailable',
+    );
+  });
+
+  it('findArticleGenerations is empty for an article that is not public', async () => {
+    http.get.mockResolvedValue({ ...axiosResponse({}), status: 404 });
+
+    await expect(service.findArticleGenerations('article_1')).resolves.toEqual(
+      [],
+    );
   });
 
   describe('public collections', () => {
@@ -267,7 +302,6 @@ describe('PublicService', () => {
       ['findPublicBrandsPage', 'brands', Brand],
       ['findPublicPostsPage', 'posts', Post],
       ['findPublicArticlesPage', 'articles', Article],
-      ['findPublicIngredientsPage', 'posts/ingredients', Ingredient],
     ] as const;
 
     it.each(pageCases)(
@@ -316,17 +350,17 @@ describe('PublicService', () => {
     it('a failed page request reads as an empty first page', async () => {
       http.get.mockRejectedValue(new Error('network'));
 
-      await expect(
-        service.findPublicIngredientsPage({ limit: 12 }),
-      ).resolves.toEqual({
-        hasNext: false,
-        hasPrevious: false,
-        items: [],
-        page: 1,
-        pageSize: 12,
-        total: 0,
-        totalPages: 1,
-      });
+      await expect(service.findPublicPostsPage({ limit: 12 })).resolves.toEqual(
+        {
+          hasNext: false,
+          hasPrevious: false,
+          items: [],
+          page: 1,
+          pageSize: 12,
+          total: 0,
+          totalPages: 1,
+        },
+      );
     });
 
     describe('findAllPublicArticles', () => {
@@ -423,7 +457,6 @@ describe('PublicService', () => {
       ['getPublicImage', 'images/v_1', Image],
       ['getPublicMusic', 'musics/v_1', Music],
       ['getPublicArticle', 'articles/v_1', Article],
-      ['getPublicIngredient', 'posts/ingredients/v_1', Ingredient],
       ['getPublicPost', 'posts/v_1', Post],
     ] as const;
 

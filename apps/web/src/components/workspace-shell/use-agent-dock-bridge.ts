@@ -2,7 +2,6 @@
 
 import type { useAgentDock } from '@contexts/ui/agent-dock-context';
 import { attachContentToConversationDraft } from '@genfeedai/agent/stores/conversation-composer-draft.store';
-import type { WorkspacePanelControls } from '@props/ui/workspace-panel.props';
 import { useEffect, useState } from 'react';
 import type { WorkspaceShellState } from '@/lib/workspace-shell/workspace-shell-location';
 
@@ -12,66 +11,26 @@ interface UseAgentDockBridgeOptions {
   agentDock: ReturnType<typeof useAgentDock>;
   draftScopeKey: string;
   isAgentDockHost: boolean;
-  isAgentOutputSurface: boolean;
-  isAgentRoute: boolean;
   isConversationHost: boolean;
   loadConversationDockPanel: () => Promise<unknown>;
-  panelControls: WorkspacePanelControls;
   state: WorkspaceShellState;
 }
 
 /**
- * Connects the workspace shell to the agent dock: hands it the panel
- * controls, availability and attach handler, closes it on the agent routes,
- * and mounts the conversation once it is first needed.
+ * Connects the workspace shell to the agent dock: registers how
+ * records are attached, and mounts the conversation once it is first needed.
  */
 export function useAgentDockBridge({
   agentDock,
   draftScopeKey,
   isAgentDockHost,
-  isAgentOutputSurface,
-  isAgentRoute,
   isConversationHost,
   loadConversationDockPanel,
-  panelControls,
   state,
 }: UseAgentDockBridgeOptions): { hasOpenedAgentDock: boolean } {
   const [hasOpenedAgentDock, setHasOpenedAgentDock] = useState(false);
-  const closeAgentDock = agentDock?.close;
   const isAgentDockOpen = agentDock?.isOpen ?? false;
   const registerAgentDockAttachHandler = agentDock?.registerAttachHandler;
-  const registerAgentDockPanel = agentDock?.registerPanel;
-  const setIsAgentDockAvailable = agentDock?.setIsAvailable;
-
-  // use-effect-audit: ignore registers the panel controls with the agent dock
-  useEffect(() => {
-    registerAgentDockPanel?.(panelControls);
-  }, [panelControls, registerAgentDockPanel]);
-
-  // use-effect-audit: ignore releases the panel controls on unmount
-  useEffect(
-    () => () => {
-      registerAgentDockPanel?.(null);
-    },
-    [registerAgentDockPanel],
-  );
-
-  // use-effect-audit: ignore registers availability with the agent dock
-  useEffect(() => {
-    if (!setIsAgentDockAvailable) {
-      return;
-    }
-
-    setIsAgentDockAvailable(isAgentDockHost);
-    return () => setIsAgentDockAvailable(false);
-  }, [isAgentDockHost, setIsAgentDockAvailable]);
-
-  // use-effect-audit: ignore closes the agent dock when the route becomes an agent page
-  useEffect(() => {
-    if ((isAgentRoute || isAgentOutputSurface) && isAgentDockOpen) {
-      closeAgentDock?.();
-    }
-  }, [closeAgentDock, isAgentDockOpen, isAgentOutputSurface, isAgentRoute]);
 
   // Warm the conversation chunk once the page is idle so the first open does
   // not wait on the network.

@@ -7,6 +7,7 @@ import { UpdateAgentThreadDto } from '@api/collections/agent-threads/dto/update-
 import { UpdateAgentThreadContextDto } from '@api/collections/agent-threads/dto/update-agent-thread-context.dto';
 import { AgentThreadAccessService } from '@api/collections/agent-threads/services/agent-thread-access.service';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
+import { AgentTurnClaimsService } from '@api/collections/agent-threads/services/agent-turn-claims.service';
 import {
   buildAgentThreadActor,
   resolveAgentThreadReadOrganizationId,
@@ -28,11 +29,13 @@ import { UsersService } from '@api/collections/users/services/users.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import {
   PaginationQueryDto,
   resolvePageWindow,
 } from '@api/helpers/dto/pagination-query.dto';
+import { DesktopKeyActsIn } from '@api/helpers/guards/api-key/desktop-key-organization.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
@@ -45,6 +48,7 @@ import { AgentScopeContextService } from '@api/index';
 import { setRequestMediaScope } from '@api/services/media-urls/request-media-scope';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { AgentThreadStatus, ApiKeyScope } from '@genfeedai/contracts';
+import { isAgentExternalRuntimeKey } from '@genfeedai/contracts/constants';
 import {
   AgentThreadSerializer,
   ThreadMessageSerializer,
@@ -67,6 +71,7 @@ import type { Request } from 'express';
 /** Thread-list page size when the client does not ask for one. */
 const DEFAULT_THREADS_PAGE_SIZE = 50;
 
+@WithoutBrandLimit('own-conversation')
 @ApiTags('Agent Threads')
 @FeatureFlag('agent')
 @Controller('agent/threads')
@@ -79,6 +84,7 @@ export class AgentThreadsController {
     private readonly teammateMentionsService: TeammateMentionsService,
     private readonly usersService: UsersService,
     private readonly loggerService: LoggerService,
+    private readonly agentTurnClaimsService: AgentTurnClaimsService,
   ) {}
 
   @TenantReadPolicy('owner')
@@ -99,7 +105,7 @@ export class AgentThreadsController {
     @Query('owner') owner?: string,
   ) {
     try {
-      const organizationId = this.resolveOrganizationId(user);
+      const organizationId = resolveAgentThreadOrganizationId(user);
       const dbUserId = await this.resolveDatabaseUserId(user);
       const listAccess = await this.agentThreadAccessService.resolveListAccess(
         buildAgentThreadActor(user, organizationId, dbUserId),
@@ -141,6 +147,7 @@ export class AgentThreadsController {
   }
 
   @Get(':threadId/messages')
+  @DesktopKeyActsIn('thread')
   @ApiOperation({ summary: 'Get messages for a thread' })
   async getMessages(
     @Req() req: Request,
@@ -194,7 +201,7 @@ export class AgentThreadsController {
   ) {
     try {
       const organizationId = resolveTenantReadScope({
-        organizationId: this.resolveOrganizationId(user),
+        organizationId: resolveAgentThreadOrganizationId(user),
         brandId: user.brandId,
       }).organizationId;
       const access = await this.assertThreadAccess(
@@ -209,7 +216,7 @@ export class AgentThreadsController {
           messageId,
           organizationId,
           { client: 'api', deployment: 'server' },
-          access.historyBrandIds,
+          await this.agentThreadAccessService.resolveRecordReach(user, access),
         );
 
       return { data: references };
@@ -233,7 +240,7 @@ export class AgentThreadsController {
   ) {
     try {
       const organizationId = resolveTenantReadScope({
-        organizationId: this.resolveOrganizationId(user),
+        organizationId: resolveAgentThreadOrganizationId(user),
         brandId: user.brandId,
       }).organizationId;
       const access = await this.assertThreadAccess(
@@ -258,6 +265,7 @@ export class AgentThreadsController {
 
   @TenantReadPolicy('selected')
   @Get(':threadId')
+  @DesktopKeyActsIn('thread')
   @ApiOperation({ summary: 'Get thread by ID' })
   async getThread(
     @Req() req: Request,
@@ -266,7 +274,7 @@ export class AgentThreadsController {
   ) {
     try {
       const organizationId = resolveTenantReadScope({
-        organizationId: this.resolveOrganizationId(user),
+        organizationId: resolveAgentThreadOrganizationId(user),
         brandId: user.brandId,
       }).organizationId;
       const access = await this.assertThreadAccess(
@@ -292,6 +300,7 @@ export class AgentThreadsController {
   }
 
   @Post()
+  @DesktopKeyActsIn('current')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   @ApiOperation({ summary: 'Create a new agent thread' })
@@ -301,7 +310,7 @@ export class AgentThreadsController {
     @CurrentUser() user: User,
   ) {
     try {
-      const organizationId = this.resolveOrganizationId(user);
+      const organizationId = resolveAgentThreadOrganizationId(user);
       const dbUserId = await this.resolveDatabaseUserId(user);
       const preparedScope = await this.agentScopeContextService.prepareForTurn({
         organizationId,
@@ -342,7 +351,7 @@ export class AgentThreadsController {
     @CurrentUser() user: User,
   ) {
     try {
-      const organizationId = this.resolveOrganizationId(user);
+      const organizationId = resolveAgentThreadOrganizationId(user);
       const userId = await this.resolveDatabaseUserId(user);
       const updated = await this.agentScopeContextService.mutateBrandScope({
         brandId: body.brandId,
@@ -388,7 +397,7 @@ export class AgentThreadsController {
         );
       }
 
-      const organizationId = this.resolveOrganizationId(user);
+      const organizationId = resolveAgentThreadOrganizationId(user);
       const dbUserId = await this.resolveDatabaseUserId(user);
       const brandId = body.brandId?.trim() ? body.brandId.trim() : undefined;
 
@@ -418,7 +427,7 @@ export class AgentThreadsController {
     @CurrentUser() user: User,
   ) {
     try {
-      const organizationId = this.resolveOrganizationId(user);
+      const organizationId = resolveAgentThreadOrganizationId(user);
       const userId = await this.resolveDatabaseUserId(user);
       const owned = await this.agentThreadsService.findOne({
         id: threadId,
@@ -428,6 +437,10 @@ export class AgentThreadsController {
       });
       if (!owned) throw new NotFoundException('Thread', threadId);
       assertThreadArchivable(owned, body.status);
+      // Choosing Genfeed is how a member takes a thread off a computer.
+      if (body.runtimeKey && !isAgentExternalRuntimeKey(body.runtimeKey)) {
+        await this.agentTurnClaimsService.moveToCloud(threadId, organizationId);
+      }
       const updated =
         body.status === AgentThreadStatus.ARCHIVED
           ? await this.agentThreadsService.archiveThread(
@@ -454,10 +467,6 @@ export class AgentThreadsController {
     }
   }
 
-  private resolveOrganizationId(user: User): string {
-    return resolveAgentThreadOrganizationId(user);
-  }
-
   private async assertThreadAccess(
     user: User,
     organizationId: string,
@@ -481,7 +490,7 @@ export class AgentThreadsController {
         ),
       );
     }
-    return access;
+    return { ...access, userId };
   }
 
   private async resolveDatabaseUserId(user: User): Promise<string> {

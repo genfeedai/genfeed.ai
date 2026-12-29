@@ -134,7 +134,7 @@ describe('PromptTransformationService', () => {
 
     expect(brandsService.findOne).toHaveBeenCalledWith({
       id: brandId,
-      OR: [{ userId }, { organizationId }],
+      organizationId,
     });
     expect(result).toEqual({
       normalizedType: PromptCategory.MODELS_PROMPT_IMAGE,
@@ -198,6 +198,7 @@ describe('PromptTransformationService', () => {
     expect(websocketService.emit).toHaveBeenCalledWith(
       WebSocketPaths.prompt(remixId),
       { result: 'Generated prompt', status: Status.COMPLETED },
+      { brandId, organizationId, startedBy: userId },
     );
     expect(
       creditsUtilsService.refundOrganizationCredits,
@@ -297,6 +298,7 @@ describe('PromptTransformationService', () => {
     expect(websocketService.emit).toHaveBeenCalledWith(
       WebSocketPaths.prompt(remixId),
       { error: 'generation failed', status: Status.FAILED },
+      { brandId, organizationId, startedBy: userId },
     );
   });
 

@@ -118,6 +118,29 @@ vi.mock(
   }),
 );
 
+vi.mock('@/features/brands/sidebar-panel/BrandAccountsPanel', async () => {
+  const { useState } = await import('react');
+  return {
+    default: function AccountsPanel({
+      brandId,
+      historyImportReturnTo,
+    }: {
+      brandId: string;
+      historyImportReturnTo?: string;
+    }) {
+      const [isAccountOpen, setIsAccountOpen] = useState(false);
+      return (
+        <div data-return-to={historyImportReturnTo} data-testid="accounts">
+          {brandId}: {isAccountOpen ? 'account' : 'table'}
+          <button onClick={() => setIsAccountOpen(true)} type="button">
+            Open account
+          </button>
+        </div>
+      );
+    },
+  };
+});
+
 describe('BrandSidebarPanel', () => {
   const brand: BrandSidebarPanelProps['brand'] = {
     description: 'Brand description',
@@ -138,7 +161,30 @@ describe('BrandSidebarPanel', () => {
 
     expect(screen.getByRole('link', { name: 'Open settings' })).toHaveAttribute(
       'href',
-      '/acme-org/brand-one/settings/profile',
+      '/acme-org/brand-one/agent?settings=brand%2Fprofile',
+    );
+  });
+
+  it('closes the open account when another brand is chosen', () => {
+    const { rerender } = render(<BrandSidebarPanel brand={brand} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open account' }));
+    expect(screen.getByTestId('accounts')).toHaveTextContent(
+      'brand-1: account',
+    );
+
+    rerender(
+      <BrandSidebarPanel brand={{ ...brand, id: 'brand-2' } as typeof brand} />,
+    );
+
+    expect(screen.getByTestId('accounts')).toHaveTextContent('brand-2: table');
+  });
+
+  it("returns from a new connection to that brand's Accounts page", () => {
+    render(<BrandSidebarPanel brand={brand} />);
+
+    expect(screen.getByTestId('accounts')).toHaveAttribute(
+      'data-return-to',
+      '/acme-org/brand-one/agent?settings=brand%2Faccounts',
     );
   });
 

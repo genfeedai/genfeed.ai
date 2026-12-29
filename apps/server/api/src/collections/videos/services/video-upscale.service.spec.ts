@@ -1,4 +1,6 @@
 import { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 
 vi.mock('@api/helpers/utils/response/response.util', () => ({
   returnBadRequest: vi.fn((response) => {
@@ -63,6 +65,8 @@ import { FailedGenerationService } from '@api/shared/services/failed-generation/
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { brandLimitedLookup } from '@api-test/fixtures/brand-limited-lookup.fixture';
 import {
+  ActivityKey,
+  ActivitySource,
   IngredientCategory,
   IngredientStatus,
   TransformationCategory,
@@ -161,6 +165,10 @@ describe('VideoUpscaleService', () => {
     mockServices.configService.isAuthorizedMediaDeliveryEnabled = false;
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        {
+          provide: GenerationKindAccessService,
+          useValue: generationKindsWithOff(),
+        },
         VideoUpscaleService,
         {
           provide: GenerationBillingService,
@@ -548,6 +556,13 @@ describe('VideoUpscaleService', () => {
         `/videos/${ingredientId}`,
         mockUser.id,
         `user:${mockUser.id}`,
+        {
+          key: ActivityKey.VIDEO_UPSCALE_FAILED,
+          organizationId: mockUser.organizationId,
+          source: ActivitySource.VIDEO_UPSCALE,
+          userId: mockUser.userId ?? mockUser.id,
+          value: JSON.stringify({ ingredientId }),
+        },
       ],
     ]);
     expect(mockServices.loggerService.error.mock.calls).toHaveLength(1);

@@ -17,7 +17,7 @@ import type {
   ISubscriptionsService,
 } from '@genfeedai/contracts/interfaces/billing';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 type Row = Record<string, unknown>;
 type LogEntry = [string, unknown];
@@ -487,7 +487,11 @@ describe('StripeSubscriptionWebhookHandler', () => {
       }
     });
 
-    it('stops after the soft delete when the subscription user is gone', async () => {
+    it('stops after the soft delete on a self-hosted install when the subscription user is gone', async () => {
+      vi.stubEnv('GENFEED_CLOUD', '');
+      onTestFinished(() => {
+        vi.unstubAllEnvs();
+      });
       users.clear();
 
       await handler.handleSubscriptionDeleted(stripeSubscription(), 'test');

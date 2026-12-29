@@ -1,9 +1,15 @@
-import { isLiveStoryboardHold } from '@api/collections/content-runs/services/storyboard-live-hold.util';
+import { isLiveJournaledRunHold } from '@api/collections/content-runs/services/journaled-run-live-hold.util';
+import type { RecordOwedSettlementInput } from '@api/collections/credits/interfaces/owed-settlement.interface';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { withEarnedAmount } from '@api/collections/credits/services/credit-earned-amount.util';
 import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { assertGenerationFailureCapNotReached } from '@api/collections/credits/services/generation-failure-cap.util';
+import {
+  keepOwedSettlement,
+  readOwedSettlement,
+  settleOwedHold,
+} from '@api/collections/credits/services/owed-settlement.util';
 import { ReservationEvidenceChangedException } from '@api/collections/credits/services/reservation-evidence-changed.exception';
 import {
   admitStrategyBudgetReservation,
@@ -14,7 +20,11 @@ import {
   validatedWorkflowAccountingAttribution,
   validatedWorkflowFundingAttribution,
 } from '@api/collections/workflow-executions/services/workflow-accounting.context';
-import { retryTransactionStart } from '@api/collections/workflows/utils/serializable-retry.util';
+import {
+  MAX_SERIALIZABLE_CONFLICT_ATTEMPTS,
+  retryTransactionStart,
+  waitForConflictBackoff,
+} from '@api/collections/workflows/utils/serializable-retry.util';
 import {
   BusinessLogicException,
   UnsettleableReservationException,
@@ -56,8 +66,6 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 const DEFAULT_RESERVATION_TTL_MS = 2 * 60 * 60 * 1000;
-const MAX_SERIALIZATION_ATTEMPTS = 5;
-const SERIALIZATION_BACKOFF_MS = 25;
 const BIND_ROUNDING_TOLERANCE = 1e-6;
 const PRISMA_UNIQUE_CONSTRAINT_VIOLATION = 'P2002';
 
@@ -350,10 +358,12 @@ export class CreditReservationService {
 
   async settle(
     input: ISettleCreditReservationInput,
+    admission?: CreditReservationAdmission,
   ): Promise<ICreditWalletSnapshot> {
-    return this.runSerializable('reservation.settle', (tx) =>
-      this.settleInTransaction(input, tx),
-    );
+    return this.runSerializable('reservation.settle', async (tx) => {
+      if (admission) await admission(tx);
+      return this.settleInTransaction(input, tx);
+    });
   }
 
   /** Caller owns the transaction; recovery is restricted by the media-hold service. */
@@ -620,6 +630,16 @@ export class CreditReservationService {
     return snapshot;
   }
 
+  /** Keeps an owed charge on its open hold: see keepOwedSettlement. */
+  async recordOwedSettlement(
+    input: RecordOwedSettlementInput,
+    now = new Date(),
+  ): Promise<boolean> {
+    return this.runSerializable('reservation.owe', (tx) =>
+      keepOwedSettlement(tx, input, now),
+    );
+  }
+
   async expireDue(now = new Date()): Promise<number> {
     // Enumerate organization identities at the system boundary, including archived
     // organizations that may still have held funds. Every wallet query below is scoped.
@@ -690,6 +710,7 @@ export class CreditReservationService {
       actorUserId: string | null;
       amount: number;
       id: string;
+      metadata: unknown;
       organizationId: string;
       workloadId: string | null;
       workloadType: string | null;
@@ -708,13 +729,18 @@ export class CreditReservationService {
           ].includes(reservation.workloadType ?? '')
         )
           continue;
-        // A paid storyboard operation with no provider verdict yet is settled
+        // A paid storyboard or ad version operation with no provider verdict yet is settled
         // or released by its journal reconciler, never by the clock (#10449).
-        if (await isLiveStoryboardHold(this.prisma, reservation, now)) continue;
+        if (await isLiveJournaledRunHold(this.prisma, reservation, now))
+          continue;
         if (reservation.workloadType === 'interpolation') {
           if (!(await this.reconcileInterpolation(reservation, now))) continue;
         } else if (reservation.workloadType === LIVE_SESSION_WORKLOAD_TYPE) {
           await this.settleLiveSessionCeiling(reservation, now);
+        } else if (
+          readOwedSettlement(reservation.metadata, reservation.amount)
+        ) {
+          await settleOwedHold(this, reservation);
         } else {
           await this.release({
             organizationId: reservation.organizationId,
@@ -882,10 +908,10 @@ export class CreditReservationService {
     operation: TransactionOperation,
     work: (tx: PrismaTransactionClient) => Promise<T>,
   ): Promise<T> {
-    for (let attempt = 0; attempt < MAX_SERIALIZATION_ATTEMPTS; attempt += 1) {
+    for (let attempt = 1; ; attempt += 1) {
       const willRetry = (error: unknown) =>
         isCreditTransactionConflict(error)
-          ? attempt < MAX_SERIALIZATION_ATTEMPTS - 1
+          ? attempt < MAX_SERIALIZABLE_CONFLICT_ATTEMPTS
           : undefined;
       try {
         // A pool that cannot hand out a connection never ran the operation,
@@ -902,15 +928,9 @@ export class CreditReservationService {
           throw error;
         }
         // Stagger aborted wallet writers so concurrent outputs can commit.
-        await new Promise((resolve) =>
-          setTimeout(
-            resolve,
-            SERIALIZATION_BACKOFF_MS * (attempt + 1) * (1 + Math.random()),
-          ),
-        );
+        await waitForConflictBackoff(attempt);
       }
     }
-    throw new Error('Serializable reservation transition exhausted retries');
   }
 
   private readSource(value: string | null): ActivitySource | null {

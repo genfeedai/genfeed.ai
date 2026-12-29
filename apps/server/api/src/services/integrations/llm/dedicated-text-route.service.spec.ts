@@ -152,9 +152,12 @@ describe('DedicatedTextRouteService', () => {
         },
       });
 
-      await service.chatCompletion(route, params);
+      const { signal } = new AbortController();
+      await service.chatCompletion(route, { ...params, signal });
 
-      const [url, body] = post.mock.calls[0];
+      const [url, body, options] = post.mock.calls[0];
+      expect(options.signal).toBe(signal);
+      expect(body).not.toHaveProperty('signal');
       expect(url).toBe('https://llm.org-a.example.com/v1/chat/completions');
       expect(body).toMatchObject({ model: 'org-model-8b', stream: false });
     });

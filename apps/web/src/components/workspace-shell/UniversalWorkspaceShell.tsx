@@ -3,7 +3,6 @@
 import { AgentWorkspaceLayoutClient } from '@app/(protected)/[orgSlug]/~/agent/AgentWorkspaceLayoutClient';
 import { useAgentDock } from '@contexts/ui/agent-dock-context';
 import { AgentOutputHostContext } from '@contexts/ui/agent-output-host-context';
-import { useContextSidebar } from '@contexts/ui/context-sidebar-context';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import {
   getBrandEntityId,
@@ -19,7 +18,6 @@ import {
   useAgentChatStore,
 } from '@genfeedai/agent';
 import { buildConversationComposerDraftScopeKey } from '@genfeedai/agent/stores/conversation-composer-draft.store';
-import { ButtonVariant } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   WORKFLOW_CANVAS_MODAL_PARAM,
@@ -29,27 +27,14 @@ import type {
   AgentArtifactReference,
   WorkspaceShellOverlayRequest,
 } from '@genfeedai/contracts/interfaces';
+import { buildContextualRemixHref } from '@genfeedai/utils/url/contextual-remix-url.util';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
-import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import type { AgentOutputHostValue } from '@props/ui/agent-output-shell.props';
-import type {
-  WorkspacePanelControls,
-  WorkspacePanelTab,
-} from '@props/ui/workspace-panel.props';
-import { Button } from '@ui/primitives/button';
-import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerTitle,
-} from '@ui/primitives/drawer';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
-  type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   useCallback,
   useEffect,
@@ -59,14 +44,17 @@ import {
   useState,
 } from 'react';
 import DesktopNotificationsBridge from '@/components/desktop/DesktopNotificationsBridge';
-import NotificationInboxPanel from '@/components/shell/NotificationInboxPanel';
-
+import ScrollFadeStrip from '@/components/layouts/app/ScrollFadeStrip';
+import SidePanelChat from '@/components/side-panel/SidePanelChat';
+import SidePanelDetails from '@/components/side-panel/SidePanelDetails';
+import SidePanelFrame from '@/components/side-panel/SidePanelFrame';
+import SidePanelTabContent from '@/components/side-panel/SidePanelTabContent';
+import { useSidePanel } from '@/components/side-panel/side-panel.context';
 import {
   AnalyticsWorkspaceSurfaceAdapterProvider,
   useActiveAnalyticsWorkspaceSurfaceAdapter,
 } from '@/features/analytics/work-surface/analytics-workspace-surface-adapter-context';
-import { useConversationContextPane } from '@/features/creative-tools/use-conversation-context-pane';
-import { buildLibraryRemixIntentHref } from '@/features/library-remix/library-remix-reference';
+import { useCreativeToolPanel } from '@/features/creative-tools/use-creative-tool-panel';
 import {
   type ResearchWorkspaceSurfaceAdapterRegistration,
   ResearchWorkspaceSurfaceAdapterRegistrationContext,
@@ -74,11 +62,16 @@ import {
 import type { WorkflowSummary } from '@/features/workflows/services/workflow-api';
 import { WorkflowPickerOverlay } from '@/features/workflows/workspace/WorkflowPickerOverlay';
 import { resolveWorkflowSurfaceRoute } from '@/features/workflows/workspace/workflow-surface-routing';
+import { useCanReadBrandData } from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 import {
   appendSearchParamsToHref,
   buildAgentThreadHref,
   normalizeProtectedPathname,
 } from '@/lib/navigation/operator-shell';
+import {
+  isAgentDockRoute,
+  isAgentRoute as isAgentPathname,
+} from '@/lib/workspace-shell/agent-dock-routes';
 import { isAgentOutputRoute } from '@/lib/workspace-shell/agent-output-routes';
 import {
   canLaunchComposerCanvas,
@@ -111,19 +104,14 @@ import {
   shouldRestorePrimaryFocus,
 } from '@/lib/workspace-shell/workspace-shell-transition.util';
 import { resolveWorkspaceSurfaceLaunch } from '@/lib/workspace-shell/workspace-surface-launcher';
-import AgentDock from './AgentDock';
-import AgentDockHistory from './AgentDockHistory';
+import AgentDock, { useAgentDockBody } from './AgentDock';
 import { useAgentThreadDirectory } from './agent-thread-directory.provider';
 import DirectoryThreadsPanel from './DirectoryThreadsPanel';
 import { useAgentDockBridge } from './use-agent-dock-bridge';
 import { useAgentDockThreads } from './use-agent-dock-threads';
 import { useAgentFullPage } from './use-agent-full-page';
-import { useIsCompactViewport } from './use-compact-viewport';
 import { useConversationScopeControls } from './use-conversation-scope-controls';
-import WorkspaceAgentContext from './WorkspaceAgentContext';
-import { WorkspaceContextSidebarDrawerBody } from './WorkspaceContextSidebar';
 import WorkspaceOverlayHost from './WorkspaceOverlayHost';
-import WorkspacePanelHeader from './WorkspacePanelHeader';
 import { WorkspaceShellActionsProvider } from './WorkspaceShellActionsContext';
 import {
   useActiveWorkspaceSurfaceAdapter,
@@ -153,13 +141,6 @@ const ConversationDockPanel = dynamic(loadConversationDockPanel, {
   loading: () => null,
 });
 
-const INSPECTOR_DEFAULT_WIDTH = 400;
-const INSPECTOR_MIN_WIDTH = 320;
-const INSPECTOR_MAX_WIDTH = 560;
-// Zero, not a rail stub: collapsed means gone, exactly like the left navigation
-// sidebar. The only toggle then lives in the topbar.
-const INSPECTOR_COLLAPSED_WIDTH = 0;
-
 type UniversalWorkspaceShellProps = {
   readonly agentApiService: AgentApiService;
   readonly children: ReactNode;
@@ -170,10 +151,6 @@ type UniversalWorkspaceShellContentProps = Pick<
   UniversalWorkspaceShellProps,
   'agentApiService' | 'children' | 'composerScopeControls'
 >;
-
-function clampInspectorWidth(width: number): number {
-  return Math.min(INSPECTOR_MAX_WIDTH, Math.max(INSPECTOR_MIN_WIDTH, width));
-}
 
 function requireWorkspaceShellLocation(
   location: WorkspaceShellLocation | null,
@@ -197,6 +174,7 @@ function UniversalWorkspaceShellContent({
   const searchParamsString = searchParams.toString();
   const { back, push, replace } = useRouter();
   const { brandId, brands, organizationId, selectedBrand } = useBrand();
+  const canReadBrandData = useCanReadBrandData();
   const { activeHref, brandSlug, href, orgHref, orgSlug } = useOrgUrl();
   const activeThreadId = useAgentChatStore((state) => state.activeThreadId);
   const activeSurfaceAdapter = useActiveAnalyticsWorkspaceSurfaceAdapter();
@@ -210,26 +188,12 @@ function UniversalWorkspaceShellContent({
     () => normalizeProtectedPathname(rawPathname),
     [rawPathname],
   );
-  // The right column is the side panel: the agent and the page's current
-  // selection (Details) are its tabs. Details stays closed while nothing is
-  // selected; the agent opens from the topbar toggle or ⌘J.
-  const contextSidebar = useContextSidebar();
-  const translateContextSidebar = useTranslations('common.contextSidebar');
-  const translateSidePanel = useTranslations('common.sidePanel');
-  const translateNotifications = useTranslations('common.notificationInbox');
-  const activeContextSidebar = contextSidebar?.selection
-    ? contextSidebar
-    : null;
-  const isInspectorOpen = activeContextSidebar?.isOpen ?? false;
-  // Context is offered only while the page has a selection to show; with none,
-  // the toggle would open an empty panel.
-  const hasContextView = Boolean(activeContextSidebar);
+  // The right column is the side panel. Chat is one of its tabs; it opens from
+  // the panel's list or with ⌘J.
+  const sidePanel = useSidePanel();
+  const translateApp = useTranslations('common.appRail');
   const agentDock = useAgentDock();
-  const isCompactViewport = useIsCompactViewport();
-  // `null` keeps the inspector sized to its own content (clamped by the CSS
-  // min/max below); a number means the operator has resized it explicitly.
-  const [inspectorWidth, setInspectorWidth] = useState<number | null>(null);
-  const inspectorDragCleanupRef = useRef<(() => void) | null>(null);
+  const dockBody = useAgentDockBody();
   const [composerPortalTarget, setComposerPortalTarget] =
     useState<HTMLElement | null>(null);
   const [researchSurfaceAdapter, setResearchSurfaceAdapter] = useState<{
@@ -237,32 +201,6 @@ function UniversalWorkspaceShellContent({
     readonly token: symbol;
   } | null>(null);
   const primaryRegionRef = useRef<HTMLElement>(null);
-  const contextReturnFocusRef = useRef<HTMLElement | null>(null);
-  const wasContextOpenRef = useRef(false);
-  const restoreContextFocus = useCallback(() => {
-    const target = contextReturnFocusRef.current;
-    (target?.isConnected ? target : primaryRegionRef.current)?.focus({
-      preventScroll: true,
-    });
-  }, []);
-  const isContextVisible =
-    isInspectorOpen || Boolean(activeContextSidebar?.isMobileOpen);
-  // use-effect-audit: ignore restores keyboard focus after the context panel closes
-  useEffect(() => {
-    const wasOpen = wasContextOpenRef.current;
-    wasContextOpenRef.current = isContextVisible;
-    if (wasOpen && !isContextVisible) {
-      const focused = document.activeElement;
-      if (
-        focused === document.body ||
-        focused?.closest(
-          '#workspace-context-inspector, #workspace-context-inspector-drawer',
-        )
-      )
-        restoreContextFocus();
-    }
-  }, [isContextVisible, restoreContextFocus]);
-  const inspectorRef = useRef<HTMLElement>(null);
   const previousPathnameRef = useRef<string | null>(null);
   const previousStateRef = useRef<WorkspaceShellState | null>(null);
   const pendingTransitionRef = useRef<
@@ -327,9 +265,7 @@ function UniversalWorkspaceShellContent({
   const canonicalSearchParamsString = canonicalSearchParams.toString();
   // The conversation is a surface, not a shell state. `/agent/*` renders it as
   // its own canvas; every other surface reaches it through the inspector.
-  const isAgentRoute =
-    normalizedPathname === APP_ROUTES.AGENT.ROOT ||
-    normalizedPathname.startsWith(`${APP_ROUTES.AGENT.ROOT}/`);
+  const isAgentRoute = isAgentPathname(normalizedPathname);
   // Pages that render `AgentOutputShell` are the conversation's other half:
   // like `/agent`, the product dock stays off and the composer sits in flow.
   const isAgentOutputSurface = isAgentOutputRoute(normalizedPathname);
@@ -421,6 +357,9 @@ function UniversalWorkspaceShellContent({
       ),
     [rawPathname, searchParamsString],
   );
+  // These routes own their scrolling, so the canvas itself never scrolls.
+  const isCanvasFixed =
+    isAgentRoute || isAgentOutputSurface || workflowSurfaceRoute.isGraphCanvas;
   // The full-page agent composer is an in-flow footer of the conversation
   // column. An absolute dock on this shell is what clips the bar when the
   // page height settles on reload. Product routes keep the composer with the
@@ -594,9 +533,6 @@ function UniversalWorkspaceShellContent({
   useEffect(() => {
     const previousState = previousStateRef.current;
     const previousPathname = previousPathnameRef.current;
-    if (previousPathname !== null && previousPathname !== normalizedPathname) {
-      setIsNotificationsOpen(false);
-    }
     const transition = resolveWorkspaceShellTransition({
       normalizedPathname,
       pendingTransition: pendingTransitionRef.current,
@@ -649,17 +585,15 @@ function UniversalWorkspaceShellContent({
 
   const { openFullConversation } = useAgentFullPage({
     activeHref,
-    agentDock,
     destinationThreadId: effectiveThreadId ?? activeThreadId,
     pendingTransitionRef,
     push,
   });
 
-  // The dock is the conversation on product routes. `/agent/*` is the
-  // conversation itself, so arriving there closes the dock; it stays closed
-  // on the way back until the operator reopens it.
+  // Chat is the conversation on product routes; `/agent/*` is the
+  // conversation itself, so the panel does not offer it there.
   const isAgentDockHost =
-    Boolean(agentDock) && !isAgentRoute && !isAgentOutputSurface;
+    Boolean(agentDock) && isAgentDockRoute(normalizedPathname);
   // The split pages list threads and take attached records without the dock.
   const isConversationHost =
     isAgentDockHost || (Boolean(agentDock) && isAgentOutputSurface);
@@ -677,200 +611,32 @@ function UniversalWorkspaceShellContent({
     !isAgentRoute,
     productSurfaceAdapter?.threadKey ?? workflowThreadKey,
   );
-  const closeAgentDock = agentDock?.close;
   const openAgentDock = agentDock?.open;
-  const isAgentDockStored = agentDock?.isOpen ?? false;
-  const [panelTabPreference, setPanelTabPreference] =
-    useState<WorkspacePanelTab>('agent');
-  // A dock left on the Context tab shows nothing once the page loses its
-  // selection, and the topbar offers no Context toggle to close it with. The
-  // panel counts as closed then; the stored state is reset the next time the
-  // dock opens (below).
-  const isAgentDockOpen =
-    isAgentDockStored && !(panelTabPreference === 'details' && !hasContextView);
-  // On phones (below `md`) the agent is a bottom sheet, so only the rail counts here.
-  const isAgentPanelOpen =
-    isAgentDockHost && isAgentDockOpen && !isCompactViewport;
-  // A split page shows its selection inside the output pane, so the right
-  // rail stays shut.
-  // The notifications view is the one view that opens its own rail anywhere,
-  // split pages included: the bell has no pane of its own to swap into.
-  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
-  // The inbox loads (and keeps its place) only once it has been opened.
-  const [hasOpenedNotifications, setHasOpenedNotifications] = useState(false);
-  const isPanelOpen =
-    isNotificationsOpen ||
-    (!isAgentOutputSurface && (isInspectorOpen || isAgentPanelOpen));
-  const requestedPanelTabRef = useRef<WorkspacePanelTab | null>(null);
-  const isMobileContextOpen = activeContextSidebar?.isMobileOpen ?? false;
-  const activePanelTab: WorkspacePanelTab = isNotificationsOpen
-    ? 'notifications'
-    : isAgentDockHost && isAgentDockOpen
-      ? panelTabPreference
-      : 'details';
-  const selectionKey = activeContextSidebar?.selection
-    ? `${activeContextSidebar.selection.kind}:${activeContextSidebar.selection.id}`
-    : null;
 
-  // A new selection brings the Details tab forward.
-  // use-effect-audit: ignore a new selection brings the Details tab forward while a panel is open
+  // A creative tool opened from the conversation takes the panel's Details tab.
+  const { close: closeCreativeTool, project: creativeProject } =
+    useCreativeToolPanel();
+  const setPanelTool = sidePanel?.setTool;
+  // use-effect-audit: ignore hands the creative tool in the URL to the side panel
   useEffect(() => {
-    if (selectionKey && (isInspectorOpen || isMobileContextOpen)) {
-      setPanelTabPreference('details');
-    }
-  }, [isInspectorOpen, isMobileContextOpen, selectionKey]);
-
-  // Opening the conversation by any route (⌘J, a sent message, an attached
-  // record) brings it in front of the notifications.
-  useResetOnChange([isAgentDockOpen], () => {
-    if (isAgentDockOpen) {
-      setIsNotificationsOpen(false);
-    }
-  });
-
-  useEffect(() => {
-    if (isAgentDockStored) {
-      setPanelTabPreference(
-        requestedPanelTabRef.current ??
-          (isCompactViewport && isMobileContextOpen ? 'details' : 'agent'),
-      );
-      requestedPanelTabRef.current = null;
-    }
-  }, [isAgentDockStored, isCompactViewport, isMobileContextOpen]);
-
-  // use-effect-audit: ignore opens the agent dock on compact viewports
-  useEffect(() => {
-    if (isCompactViewport && isAgentDockHost && isMobileContextOpen) {
-      openAgentDock?.();
-    }
-  }, [isAgentDockHost, isCompactViewport, isMobileContextOpen, openAgentDock]);
-
-  const { isCreativeToolOpen, isOutputContextOpen, setIsOutputContextOpen } =
-    useConversationContextPane(
-      normalizedPathname,
-      hasContextView,
-      isAgentRoute ? contextSidebar : null,
-    );
-
-  const handleSelectPanelTab = useCallback(
-    (tab: WorkspacePanelTab) => {
-      if (tab === 'notifications') {
-        setHasOpenedNotifications(true);
-        setIsNotificationsOpen(true);
-        // On phones the conversation is its own sheet: only one sheet at a time.
-        if (isCompactViewport) {
-          closeAgentDock?.();
-        }
-        return;
-      }
-      setIsNotificationsOpen(false);
-      if (isAgentOutputSurface) {
-        setIsOutputContextOpen(tab === 'details');
-        return;
-      }
-      if (isAgentDockHost) {
-        requestedPanelTabRef.current = isAgentDockStored ? null : tab;
-        openAgentDock?.();
-      }
-      if (
-        tab === 'details' &&
-        (!isInspectorOpen || (isCompactViewport && !isMobileContextOpen))
-      )
-        activeContextSidebar?.reveal();
-      setPanelTabPreference(tab);
-    },
-    [
-      activeContextSidebar,
-      closeAgentDock,
-      isAgentDockHost,
-      isAgentDockStored,
-      isAgentOutputSurface,
-      isCompactViewport,
-      isInspectorOpen,
-      isMobileContextOpen,
-      openAgentDock,
-      setIsOutputContextOpen,
-    ],
-  );
-
-  const selectDockThread = dockThreads.selectThread;
-  const handleSelectThread = useCallback(
-    (threadId: string) => {
-      setIsNotificationsOpen(false);
-      openAgentDock?.();
-      setPanelTabPreference('agent');
-      void selectDockThread(threadId);
-    },
-    [openAgentDock, selectDockThread],
-  );
-  const handleClosePanel = useCallback(() => {
-    // Notifications sit over whatever was open: closing them reveals it again.
-    if (isNotificationsOpen) {
-      setIsNotificationsOpen(false);
+    if (!creativeProject || !setPanelTool) {
       return;
     }
-    if (isAgentOutputSurface) {
-      setIsOutputContextOpen(false);
-      return;
-    }
-    closeAgentDock?.();
-    if (isInspectorOpen || isMobileContextOpen) {
-      activeContextSidebar?.close();
-    }
-  }, [
-    activeContextSidebar,
-    closeAgentDock,
-    isAgentOutputSurface,
-    isInspectorOpen,
-    isMobileContextOpen,
-    isNotificationsOpen,
-    setIsOutputContextOpen,
-  ]);
-
-  // The topbar's Notifications, Chat and Context toggles drive this panel through the dock.
-  // Below `md` the rail does not render, so a context left open at a wider
-  // size is not visible: only the sheet (dock or mobile context) is.
-  const isPanelVisible =
-    isNotificationsOpen ||
-    (isAgentOutputSurface
-      ? isOutputContextOpen
-      : (isAgentDockHost && isAgentDockOpen) ||
-        (isInspectorOpen && !isCompactViewport) ||
-        isMobileContextOpen);
-  const panelControls = useMemo<WorkspacePanelControls>(
-    () => ({
-      activeView: isPanelVisible
-        ? isAgentOutputSurface && !isNotificationsOpen
-          ? 'details'
-          : activePanelTab
-        : null,
-      canShowContext: hasContextView,
-      close: handleClosePanel,
-      isOpenButHidden: isAgentDockStored && !isAgentDockOpen,
-      selectView: handleSelectPanelTab,
-    }),
-    [
-      activePanelTab,
-      handleClosePanel,
-      handleSelectPanelTab,
-      hasContextView,
-      isAgentDockOpen,
-      isAgentDockStored,
-      isAgentOutputSurface,
-      isNotificationsOpen,
-      isPanelVisible,
-    ],
-  );
+    const { projectId, tool } = creativeProject;
+    setPanelTool({
+      key: `${tool}:${projectId}`,
+      label: translateApp(`${tool}.label`),
+      onClose: closeCreativeTool,
+    });
+    return () => setPanelTool(null);
+  }, [closeCreativeTool, creativeProject, setPanelTool, translateApp]);
 
   const { hasOpenedAgentDock } = useAgentDockBridge({
     agentDock,
     draftScopeKey,
     isAgentDockHost,
-    isAgentOutputSurface,
-    isAgentRoute,
     isConversationHost,
     loadConversationDockPanel,
-    panelControls,
     state,
   });
 
@@ -997,7 +763,7 @@ function UniversalWorkspaceShellContent({
         return;
       }
 
-      const destinationHref = buildLibraryRemixIntentHref(
+      const destinationHref = buildContextualRemixHref(
         href(APP_ROUTES.STUDIO.PLAYGROUND),
         reference,
       );
@@ -1086,138 +852,8 @@ function UniversalWorkspaceShellContent({
     [activeThreadId, effectiveThreadId, handleDismissOverlay, seedComposer],
   );
 
-  const resolveInspectorWidth = useCallback(
-    (): number => inspectorWidth ?? INSPECTOR_DEFAULT_WIDTH,
-    [inspectorWidth],
-  );
-
-  // The rail's width is state-derived, never content-derived: the topbar and the
-  // main content reserve space for it down to the pixel, and `max-content` sizing
-  // resolves to a fractional width that can never be matched exactly by a
-  // reserved offset. A concrete number here is what keeps the topbar's right edge
-  // flush against the rail's left edge with no seam.
-  const expandedInspectorWidth = inspectorWidth ?? INSPECTOR_DEFAULT_WIDTH;
-  const inspectorRailWidth = isPanelOpen
-    ? expandedInspectorWidth
-    : INSPECTOR_COLLAPSED_WIDTH;
-
-  // use-effect-audit: ignore releases the inspector drag listeners on unmount
-  useEffect(() => () => inspectorDragCleanupRef.current?.(), []);
-
-  // The rail is fixed-positioned, so it no longer occupies a grid track. Publishing
-  // its width on the AppLayout root instead — the topbar and main content offset
-  // themselves by it, exactly as they do for the left sidebar. Consumers apply the
-  // offset only at `md:`, which is also the first breakpoint where the rail renders.
-  // Publish the reserved space before the first paint.
-  useLayoutEffect(() => {
-    const layoutRoot = inspectorRef.current?.closest<HTMLElement>(
-      '[data-workspace-shell="true"]',
-    );
-
-    if (!layoutRoot) {
-      return;
-    }
-
-    layoutRoot.style.setProperty(
-      '--workspace-inspector-width',
-      `${inspectorRailWidth}px`,
-    );
-
-    return () => {
-      layoutRoot.style.removeProperty('--workspace-inspector-width');
-    };
-  }, [inspectorRailWidth]);
-
-  const handleInspectorResizeStart = useCallback(
-    (event: ReactMouseEvent<HTMLButtonElement>) => {
-      event.preventDefault();
-      inspectorDragCleanupRef.current?.();
-      const startX = event.clientX;
-      const startWidth = resolveInspectorWidth();
-
-      const handleMouseMove = (moveEvent: MouseEvent): void => {
-        setInspectorWidth(
-          clampInspectorWidth(startWidth + startX - moveEvent.clientX),
-        );
-      };
-      const handleMouseUp = (): void => {
-        inspectorDragCleanupRef.current?.();
-      };
-
-      inspectorDragCleanupRef.current = () => {
-        window.removeEventListener('mousemove', handleMouseMove);
-        window.removeEventListener('mouseup', handleMouseUp);
-        inspectorDragCleanupRef.current = null;
-      };
-
-      window.addEventListener('mousemove', handleMouseMove);
-      window.addEventListener('mouseup', handleMouseUp);
-    },
-    [resolveInspectorWidth],
-  );
-
-  const handleInspectorResizeKeyDown = useCallback(
-    (event: ReactKeyboardEvent<HTMLButtonElement>) => {
-      const step = event.shiftKey ? 32 : 16;
-
-      if (event.key === 'ArrowLeft') {
-        event.preventDefault();
-        setInspectorWidth(clampInspectorWidth(resolveInspectorWidth() + step));
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault();
-        setInspectorWidth(clampInspectorWidth(resolveInspectorWidth() - step));
-      }
-    },
-    [resolveInspectorWidth],
-  );
-
-  const panelHeader = (
-    <WorkspacePanelHeader
-      activeView={activePanelTab}
-      hasAgent={isAgentDockHost}
-      onNewThread={() => {
-        dockThreads.startThread();
-        handleSelectPanelTab('agent');
-      }}
-      onOpenFullPage={openFullConversation}
-      onSelectView={handleSelectPanelTab}
-    />
-  );
-  const alternatePanelContent = (
-    <>
-      <div
-        aria-label={translateSidePanel('context')}
-        className="flex min-h-0 flex-1 flex-col"
-        hidden={activePanelTab !== 'details'}
-        id="workspace-details-panel"
-        role="region"
-      >
-        <WorkspaceAgentContext
-          contextSidebar={contextSidebar}
-          target={isCompactViewport ? 'mobile' : 'desktop'}
-        />
-      </div>
-      {isAgentDockHost ? (
-        <div
-          aria-label={translateSidePanel('history')}
-          className="flex min-h-0 flex-1 flex-col"
-          hidden={activePanelTab !== 'history'}
-          id="workspace-history-panel"
-          role="region"
-        >
-          <AgentDockHistory
-            activeThreadId={dockThreads.activeThreadId}
-            isThreadListLoading={isThreadListLoading}
-            onSelectThread={handleSelectThread}
-            threads={dockThreads.threads}
-          />
-        </div>
-      ) : null}
-    </>
-  );
-
-  // What `AgentOutputShell` renders on a split page: the same conversation,
-  // thread list and context as the dock, hosted in the page's own columns.
+  // What `AgentOutputShell` renders on a split page: the same conversation
+  // and thread list as the dock, hosted in the page's own columns.
   const getThreadHref = useCallback(
     (threadId: string) => orgHref(buildAgentThreadHref(threadId)),
     [orgHref],
@@ -1230,15 +866,7 @@ function UniversalWorkspaceShellContent({
     return {
       agent: <ConversationDockPanel apiService={agentApiService} />,
       agentTitle: activeThread?.title?.trim() || undefined,
-      contextPanel: isCreativeToolOpen ? (
-        <LazyCreativeToolPanel />
-      ) : (
-        <WorkspaceAgentContext contextSidebar={contextSidebar} />
-      ),
-      isContextOpen: isOutputContextOpen,
-      onCloseContext: () => setIsOutputContextOpen(false),
       onNewThread: dockThreads.startThread,
-      onOpenContext: () => setIsOutputContextOpen(true),
       onOpenFullPage: openFullConversation,
       threadsPanel: (
         <DirectoryThreadsPanel
@@ -1253,15 +881,11 @@ function UniversalWorkspaceShellContent({
   }, [
     activeThread?.title,
     agentApiService,
-    contextSidebar,
     dockThreads.startThread,
     getThreadHref,
     openFullConversation,
     orgHref,
     isAgentOutputSurface,
-    isCreativeToolOpen,
-    isOutputContextOpen,
-    setIsOutputContextOpen,
     threads,
   ]);
 
@@ -1273,6 +897,7 @@ function UniversalWorkspaceShellContent({
       brandId={
         isSurfaceScopeAligned ? (bindingBrandId ?? undefined) : undefined
       }
+      canReadBrandData={canReadBrandData}
       contextLabel={composerContextLabel}
       dispatchAction={handleComposerAction}
       draftScopeKey={draftScopeKey}
@@ -1320,7 +945,10 @@ function UniversalWorkspaceShellContent({
           {/* The route owns the canvas. Only the conversation route overlays
               its composer here; product routes keep their composer with the
               conversation inside the inspector. */}
-          <div className="relative flex h-full min-h-0 min-w-0 flex-col">
+          <div
+            className="relative flex h-full min-h-0 min-w-0 flex-col"
+            inert={sidePanel?.isFullWidth}
+          >
             {/* One region, always. The route owns what it renders here —
                 `/agent/*` hosts the conversation in its route layout
                 (AgentConversationRouteHost) so thread switches never remount
@@ -1335,25 +963,13 @@ function UniversalWorkspaceShellContent({
               aria-label="Primary workspace canvas"
               className={cn(
                 'flex min-h-0 min-w-0 flex-1 flex-col bg-background [--pinned-topbar-height:0px] focus:outline-none',
-                isAgentRoute ||
-                  isAgentOutputSurface ||
-                  workflowSurfaceRoute.isGraphCanvas
-                  ? 'overflow-hidden'
-                  : 'overflow-auto',
+                isCanvasFixed ? 'overflow-hidden' : 'overflow-auto',
               )}
               data-testid="workspace-canvas-layout"
               ref={primaryRegionRef}
-              onFocusCapture={(event) => {
-                const target = event.target;
-                if (
-                  target instanceof HTMLElement &&
-                  primaryRegionRef.current?.contains(target)
-                ) {
-                  contextReturnFocusRef.current = target;
-                }
-              }}
               tabIndex={-1}
             >
+              {isCanvasFixed ? null : <ScrollFadeStrip />}
               <ResearchWorkspaceSurfaceAdapterRegistrationContext.Provider
                 value={registerSurfaceAdapter}
               >
@@ -1368,148 +984,46 @@ function UniversalWorkspaceShellContent({
             </section>
           </div>
 
-          {/* The side panel fills the right of the shell's panel (insets from
-              `md`), its left border the divider. */}
-          <aside
-            // Nothing open: the empty, zero-width column is not a landmark.
-            aria-hidden={isPanelOpen ? undefined : true}
-            aria-label={translateSidePanel('label')}
-            className={cn(
-              'fixed z-30 hidden min-h-0 flex-col overflow-hidden bg-background md:flex',
-              isPanelOpen && 'border-l border-border',
-            )}
-            id="workspace-context-inspector"
-            inert={!isPanelOpen}
-            ref={inspectorRef}
-            style={{
-              bottom: 'var(--shell-panel-bottom, 0px)',
-              minWidth: inspectorRailWidth,
-              right: 'var(--shell-panel-right, 0px)',
-              top: 'calc(var(--desktop-titlebar-height) + var(--shell-panel-top, 0px))',
-              width: inspectorRailWidth,
-            }}
-          >
-            {isPanelOpen ? (
-              <Button
-                aria-orientation="vertical"
-                aria-valuemax={INSPECTOR_MAX_WIDTH}
-                aria-valuemin={INSPECTOR_MIN_WIDTH}
-                aria-valuenow={expandedInspectorWidth}
-                ariaLabel={translateContextSidebar('resize')}
-                className="absolute inset-y-0 left-0 z-10 w-1.5 cursor-col-resize"
-                onKeyDown={handleInspectorResizeKeyDown}
-                onMouseDown={handleInspectorResizeStart}
-                role="separator"
-                variant={ButtonVariant.UNSTYLED}
-                withWrapper={false}
-              />
-            ) : null}
-            {/* Keep both tabs mounted at their expanded width so drafts and
-                active runs survive panel toggles and tab switches. */}
-            <div
-              className="absolute inset-y-0 right-0 flex min-h-0 flex-col"
-              data-testid="workspace-inspector-content"
-              style={{
-                minWidth: expandedInspectorWidth,
-                opacity: isPanelOpen ? 1 : 0,
-                width: expandedInspectorWidth,
-              }}
+          {isAgentDockHost && agentDock ? (
+            <AgentDock
+              body={dockBody}
+              composerSlotRef={setComposerPortalTarget}
+              isOpen={agentDock.isOpen}
+              onClose={() => sidePanel?.close()}
+              // Organization and brand are switched from the shell chrome; the
+              // panel only surfaces scope notices and page context.
+              scopeControls={
+                <>
+                  {conversationScope.scopeStatus}
+                  {composerScopeControls}
+                  {effectiveSurfaceAdapter?.composerContext}
+                </>
+              }
             >
-              {isCompactViewport ? null : panelHeader}
-              {isAgentDockHost && agentDock ? (
-                <AgentDock
-                  composerSlotRef={setComposerPortalTarget}
-                  dock={agentDock}
-                  isCompact={isCompactViewport}
-                  isTabActive={activePanelTab === 'agent'}
-                  alternateContent={alternatePanelContent}
-                  header={panelHeader}
-                  onClose={handleClosePanel}
-                  // Organization and brand are switched from the shell chrome;
-                  // the panel only surfaces scope notices and page context.
-                  scopeControls={
-                    <>
-                      {conversationScope.scopeStatus}
-                      {composerScopeControls}
-                      {effectiveSurfaceAdapter?.composerContext}
-                    </>
-                  }
-                >
-                  {hasOpenedAgentDock ? (
-                    <ConversationDockPanel apiService={agentApiService} />
-                  ) : null}
-                </AgentDock>
+              {hasOpenedAgentDock ? (
+                <ConversationDockPanel apiService={agentApiService} />
               ) : null}
-              {isCompactViewport || isAgentOutputSurface
-                ? null
-                : alternatePanelContent}
-              {isCompactViewport || !hasOpenedNotifications ? null : (
-                <NotificationInboxPanel isActive={isNotificationsOpen} />
-              )}
-              <DesktopNotificationsBridge />
-            </div>
-          </aside>
+            </AgentDock>
+          ) : null}
+          <SidePanelFrame>
+            <SidePanelDetails
+              tool={creativeProject ? <LazyCreativeToolPanel /> : undefined}
+            />
+            {isAgentDockHost ? (
+              <SidePanelChat
+                activeThreadId={dockThreads.activeThreadId}
+                body={dockBody}
+                isThreadListLoading={isThreadListLoading}
+                onNewThread={dockThreads.startThread}
+                onOpenFullPage={openFullConversation}
+                onSelectThread={dockThreads.selectThread}
+                threads={dockThreads.threads}
+              />
+            ) : null}
+            <SidePanelTabContent />
+          </SidePanelFrame>
+          <DesktopNotificationsBridge />
         </div>
-
-        <Drawer
-          open={isCompactViewport && isNotificationsOpen}
-          onOpenChange={(isOpen: boolean) => {
-            if (!isOpen) {
-              setIsNotificationsOpen(false);
-            }
-          }}
-        >
-          <DrawerContent
-            className="h-[85dvh] rounded-t-[var(--radius-workspace-overlay)]"
-            data-testid="notifications-sheet"
-          >
-            <DrawerTitle className="sr-only">
-              {translateNotifications('title')}
-            </DrawerTitle>
-            <DrawerDescription className="sr-only">
-              {translateNotifications('description')}
-            </DrawerDescription>
-            {isCompactViewport ? (
-              <NotificationInboxPanel
-                isActive={isNotificationsOpen}
-                onNavigate={() => setIsNotificationsOpen(false)}
-              />
-            ) : null}
-          </DrawerContent>
-        </Drawer>
-
-        <Drawer
-          open={
-            !isAgentDockHost &&
-            !isAgentOutputSurface &&
-            !isNotificationsOpen &&
-            (activeContextSidebar?.isMobileOpen ?? false)
-          }
-          onOpenChange={(isOpen: boolean) => {
-            // Dismissing the drawer is the mobile close: it deselects, so
-            // tapping the item again reopens it.
-            if (isOpen) {
-              activeContextSidebar?.setIsMobileOpen(true);
-            } else {
-              activeContextSidebar?.close();
-            }
-          }}
-        >
-          <DrawerContent
-            className="max-h-[85vh] rounded-t-[var(--radius-workspace-overlay)]"
-            id="workspace-context-inspector-drawer"
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              restoreContextFocus();
-            }}
-          >
-            {activeContextSidebar ? (
-              <WorkspaceContextSidebarDrawerBody
-                contextSidebar={activeContextSidebar}
-              />
-            ) : null}
-          </DrawerContent>
-        </Drawer>
 
         <WorkspaceOverlayHost
           content={

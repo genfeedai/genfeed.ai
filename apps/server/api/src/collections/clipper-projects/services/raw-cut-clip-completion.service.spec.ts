@@ -162,6 +162,7 @@ describe('RawCutClipCompletionService', () => {
       params: {
         framingMode: 'contain-blur',
         height: 1920,
+        isPersistedOutputOnly: true,
         s3Key: 'videos/clip-1.mp4',
         width: 1080,
       },
@@ -216,6 +217,7 @@ describe('RawCutClipCompletionService', () => {
     expect(fileQueueService.processVideo.mock.calls[0][0].params).toEqual({
       framingMode: 'center-crop',
       height: 1920,
+      isPersistedOutputOnly: true,
       width: 1080,
       s3Key: 'videos/trim',
     });
@@ -245,6 +247,7 @@ describe('RawCutClipCompletionService', () => {
     });
     const params = fileQueueService.processVideo.mock.calls[1][0].params;
     expect(params).toMatchObject({
+      isPersistedOutputOnly: true,
       s3Key: 'videos/marked',
       isLoudnormEnabled: true,
       loudnessTargetLufs: -14,

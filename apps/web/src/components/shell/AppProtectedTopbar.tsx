@@ -1,25 +1,19 @@
 'use client';
 
-import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { useBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { APP_DISPLAY_LABELS } from '@genfeedai/contracts/constants';
-import { cn } from '@genfeedai/helpers';
 import type { TopbarProps } from '@props/navigation/topbar.props';
-import { Button } from '@ui/primitives/button';
-import { TOPBAR_CONTROL_GAP_CLASS } from '@ui-constants/shell-chrome.constant';
-import { Menu, X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Suspense } from 'react';
 import CloudSyncIndicator from '@/components/cloud-sync-indicator/CloudSyncIndicator';
-import { isPersonalSettingsPage } from '@/components/layouts/protected/app-protected-layout.settings-scope';
-import OrganizationSwitcher from '@/components/menus/organization-switcher/OrganizationSwitcher';
-import AppProtectedBrandSwitcher from '@/components/shell/AppProtectedBrandSwitcher';
+import ScopeSwitcher from '@/components/menus/scope-switcher/ScopeSwitcher';
+import AppTopbarFrame from '@/components/shell/AppTopbarFrame';
 import GenerationToasts from '@/components/shell/GenerationToasts';
 import TopbarAppsMenu from '@/components/shell/TopbarAppsMenu';
-import TopbarPanelToggles from '@/components/shell/TopbarPanelToggles';
-import { ShellPanelToggleSlot } from '@/components/shell/topbar-leading/shell-panel-toggle.context';
-import { useTopbarFit } from '@/components/shell/use-topbar-fit';
+import TopbarPanelHeader from '@/components/shell/TopbarPanelHeader';
+import { useSidePanel } from '@/components/side-panel/side-panel.context';
+import TopbarSidePanelToggle from '@/components/side-panel/TopbarSidePanelToggle';
 import TopbarBreadcrumbs from '@/components/topbars/breadcrumbs/TopbarBreadcrumbs';
 import CreditsLiveSync from '@/components/topbars/credits-bar/CreditsLiveSync';
 import TopbarCreditsStatus from '@/components/topbars/credits-bar/TopbarCreditsStatus';
@@ -57,152 +51,74 @@ function AppProtectedTopbarContent({
   brandSlug,
   chrome = 'app',
   currentApp,
+  isBesideMenu = false,
   isMenuOpen,
   onMenuToggle,
   orgSlug,
 }: AppProtectedTopbarProps = {}) {
   const pathname = usePathname();
-  // Settings routes (/:org/~/settings or /:org/:brand/settings) show
-  // "Settings" as the breadcrumb root. Inspect the app-route segment so a
-  // brand slug named "settings" cannot trigger the settings breadcrumb.
+  const isPageCovered = useSidePanel()?.isFullWidth ?? false;
+  const breadcrumbLeaf = useBreadcrumbLeaf();
   const isAppsRoute = pathname?.split('/').filter(Boolean)[2] === 'apps';
-  const isSettingsRoute =
-    pathname?.split('/').filter(Boolean)[2] === 'settings';
-  const { settings } = useBrand();
   const translateApps = useTranslations('common.apps');
 
-  const { breadcrumbRef, fit, leadingRef, rowRef, trailingRef } =
-    useTopbarFit();
-  const ToggleIcon = isMenuOpen ? X : Menu;
   const isAdminChrome = chrome === 'admin';
   // Breadcrumb fallback label only (the app rail's active state is path-based).
   const breadcrumbFallbackApp = isAdminChrome
     ? 'admin'
     : (currentApp ?? 'workspace');
   return (
-    <header className="h-full w-full">
-      {/* One row: organization and brand on the leading edge, the breadcrumb
-          centred when both sides fit around it (else right after the
-          switchers, else out of the row), then the account controls on the trailing edge. Every
-          control is h-8. */}
-      <div
-        data-testid="app-protected-topbar-inner"
-        data-breadcrumb-fit={fit}
-        className={cn(
-          'relative flex h-full w-full items-center gap-1 px-2 md:gap-3',
-          fit === 'center' &&
-            'md:grid md:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]',
-        )}
-        ref={rowRef}
-      >
-        <div
-          className="flex min-w-0 items-center gap-1 md:gap-1.5"
-          ref={leadingRef}
-        >
-          {onMenuToggle ? (
-            <Button
-              type="button"
-              variant={ButtonVariant.GHOST}
-              size={ButtonSize.ICON}
-              className="size-8 md:hidden"
-              data-active={isMenuOpen ? 'true' : 'false'}
-              ariaLabel={
-                isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'
-              }
-              onClick={onMenuToggle}
-              withWrapper={false}
-            >
-              <ToggleIcon className="size-4" />
-            </Button>
-          ) : null}
-
-          <div className="flex min-w-0 items-center gap-1 md:gap-1.5">
-            {isAdminChrome || isPersonalSettingsPage(pathname) ? null : (
-              <div className="w-max min-w-0 max-w-52 md:shrink-0">
-                <OrganizationSwitcher
-                  compactOnMobile
-                  subscriptionTier={settings?.subscriptionTier}
-                />
-              </div>
-            )}
-
-            <div className="w-max min-w-0 max-w-52 md:shrink-0">
-              <AppProtectedBrandSwitcher
-                brandSlug={brandSlug}
-                isAdminChrome={isAdminChrome}
-                orgSlug={orgSlug}
-              />
-            </div>
-          </div>
-        </div>
-
-        <div
-          className={cn(
-            'min-w-0 flex-1 md:flex',
-            fit === 'center' && 'md:flex-none md:justify-center',
-            // Out of the row, but still measured so it can come back.
-            fit === 'hidden' &&
-              'md:pointer-events-none md:invisible md:absolute',
-            !isAppsRoute && 'hidden',
-          )}
-          data-testid="app-protected-topbar-breadcrumb"
-        >
-          <div className="w-max min-w-0" ref={breadcrumbRef}>
-            {isAppsRoute ? (
-              <nav aria-label={translateApps('breadcrumbLabel')}>
-                <span className="text-sm font-semibold">
-                  {translateApps('title')}
-                </span>
-              </nav>
-            ) : (
-              <TopbarBreadcrumbs
-                fallbackRootLabel={
-                  TOPBAR_BREADCRUMB_ROOT_LABELS[breadcrumbFallbackApp]
-                }
-                rootLabel={isSettingsRoute ? 'Settings' : undefined}
-              />
-            )}
-          </div>
-        </div>
-
-        <div
-          className={cn(
-            'flex min-w-0 shrink-0 items-center justify-end',
-            TOPBAR_CONTROL_GAP_CLASS,
-            // The account controls always sit on the trailing edge: pushed right
-            // in a flex row, which phones always get, and in the last grid
-            // column when the breadcrumb is centred.
-            'ml-auto',
-            fit === 'center' && 'md:col-start-3 md:ml-0',
-          )}
-          data-testid="app-protected-topbar-trailing"
-          ref={trailingRef}
-        >
-          <div
-            className={cn(
-              'flex min-w-0 items-center',
-              TOPBAR_CONTROL_GAP_CLASS,
-            )}
-          >
-            {!isAdminChrome ? <CreditsLiveSync /> : null}
+    <AppTopbarFrame
+      breadcrumb={
+        isAppsRoute ? (
+          <nav aria-label={translateApps('breadcrumbLabel')}>
+            <span className="text-sm font-semibold">
+              {translateApps('title')}
+            </span>
+          </nav>
+        ) : (
+          <TopbarBreadcrumbs
+            fallbackRootLabel={
+              TOPBAR_BREADCRUMB_ROOT_LABELS[breadcrumbFallbackApp]
+            }
+          />
+        )
+      }
+      isBesideMenu={isBesideMenu}
+      isBreadcrumbOnPhone={isAppsRoute || Boolean(breadcrumbLeaf)}
+      isMenuOpen={isMenuOpen}
+      isPageCovered={isPageCovered}
+      onMenuToggle={onMenuToggle}
+      panel={
+        <TopbarPanelHeader>
+          <TopbarSidePanelToggle isAdminChrome={isAdminChrome} />
+        </TopbarPanelHeader>
+      }
+      scope={
+        <ScopeSwitcher
+          brandSlug={brandSlug}
+          isAdminChrome={isAdminChrome}
+          orgSlug={orgSlug}
+          variant="compact"
+        />
+      }
+      trailing={
+        isAdminChrome ? null : (
+          <>
+            <CreditsLiveSync />
 
             {/* Out of credits, trial ended or running low: one pill, one action. */}
-            {!isAdminChrome ? <TopbarCreditsStatus /> : null}
+            <TopbarCreditsStatus />
 
-            {!isAdminChrome ? <TopbarAppsMenu orgSlug={orgSlug} /> : null}
-          </div>
-          {!isAdminChrome ? <GenerationToasts /> : null}
+            <TopbarAppsMenu orgSlug={orgSlug} />
 
-          {!isAdminChrome ? <CloudSyncIndicator /> : null}
+            <GenerationToasts />
 
-          {/* The side panel's Notifications, Chat and Context toggles (⌘J opens Chat). */}
-          <TopbarPanelToggles isAdminChrome={isAdminChrome} />
-
-          {/* A page's own panel controls (the Agent's right column) end the bar. */}
-          <ShellPanelToggleSlot />
-        </div>
-      </div>
-    </header>
+            <CloudSyncIndicator />
+          </>
+        )
+      }
+    />
   );
 }
 

@@ -1,4 +1,5 @@
 import { UpdateModelDto } from '@api/collections/models/dto/update-model.dto';
+import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 
@@ -8,6 +9,20 @@ describe('UpdateModelDto', () => {
   });
 
   describe('validation', () => {
+    it('keeps a speech capability correction on approval and rejects a string flag', async () => {
+      const pipe = new ValidationPipe();
+      const approve = (hasSpeech: unknown) =>
+        pipe.transform(
+          { reviewStatus: 'approved', hasSpeech },
+          { metatype: UpdateModelDto, type: 'body' },
+        );
+      await expect(approve(true)).resolves.toMatchObject({
+        reviewStatus: 'approved',
+        hasSpeech: true,
+      });
+      await expect(approve('false')).rejects.toMatchObject({ status: 400 });
+    });
+
     it('should create an instance', () => {
       const dto = new UpdateModelDto();
       expect(dto).toBeInstanceOf(UpdateModelDto);

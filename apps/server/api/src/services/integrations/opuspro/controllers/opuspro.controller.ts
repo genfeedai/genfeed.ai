@@ -10,10 +10,11 @@ import {
 } from '@api/services/integrations/_shared/serialize-provider-catalog';
 import { OpusProGenerateVideoDto } from '@api/services/integrations/opuspro/dto/opuspro-generate-video.dto';
 import { OpusProService } from '@api/services/integrations/opuspro/services/opuspro.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post } from '@nestjs/common';
 
 type OpusProStatusResponse = ProviderCatalogResponse<
   'service-status',
@@ -46,23 +47,13 @@ type OpusProGenerateResponse = ProviderCatalogResponse<
   }
 >;
 
-type OpusProVideoStatusResponse = ProviderCatalogResponse<
-  'video-status',
-  {
-    provider: 'opuspro';
-    status: string;
-    videoUrl?: string;
-    progress?: number;
-    error?: string;
-  }
->;
-
 @AutoSwagger()
 @Controller('opuspro')
 export class OpusProController {
   private readonly constructorName: string = String(this.constructor.name);
 
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly loggerService: LoggerService,
     private readonly opusProService: OpusProService,
   ) {}
@@ -138,6 +129,11 @@ export class OpusProController {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url);
 
+    await this.generationKinds.assertGenerationKindAllowed(
+      user.organizationId,
+      'video',
+    );
+
     try {
       const videoId = await this.opusProService.generateVideo(
         '', // metadataId — caller should provide via upstream workflow
@@ -162,37 +158,6 @@ export class OpusProController {
         describeProviderCatalogError(error),
       );
       throwProviderCatalogError('Failed to generate Opus Pro video', error);
-    }
-  }
-
-  @Get('status/:videoId')
-  async getVideoStatus(
-    @CurrentUser() user: User,
-    @Param('videoId') videoId: string,
-  ): Promise<OpusProVideoStatusResponse> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.loggerService.log(url);
-
-    try {
-      const status = await this.opusProService.getVideoStatus(
-        videoId,
-        user.organizationId,
-      );
-
-      return serializeProviderCatalog({
-        attributes: {
-          ...status,
-          provider: 'opuspro',
-        },
-        type: 'video-status',
-      });
-    } catch (error: unknown) {
-      this.loggerService.error(
-        `${url} failed`,
-        undefined,
-        describeProviderCatalogError(error),
-      );
-      throwProviderCatalogError('Failed to check Opus Pro video status', error);
     }
   }
 }

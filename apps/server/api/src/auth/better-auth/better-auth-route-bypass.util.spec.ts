@@ -46,6 +46,7 @@ describe('shouldBypassBetterAuthHandler', () => {
         ['GET', '/whoami'],
         ['GET', '/bootstrap'],
         ['POST', '/desktop/status'],
+        ['POST', '/desktop/sign-out'],
       ]),
     );
   });

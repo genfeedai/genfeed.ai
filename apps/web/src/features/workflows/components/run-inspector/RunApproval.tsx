@@ -33,7 +33,7 @@ export default function RunApproval({
   execution,
   onDecided,
 }: RunApprovalProps) {
-  const translate = useTranslations('common.automation.workflows.runDetail');
+  const translate = useTranslations('pages.automation.workflows.runDetail');
   const queryClient = useQueryClient();
   const getService = useAuthedService(createWorkflowApiService);
   const [isSubmitting, setIsSubmitting] = useState(false);

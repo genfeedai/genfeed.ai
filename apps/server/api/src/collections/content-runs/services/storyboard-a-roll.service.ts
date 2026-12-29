@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { parseStoryboardInput } from '@api/collections/content-runs/services/parse-storyboard-input';
 import {
   matchStoryboardARollChunks,
   planStoryboardARollChunks,
@@ -44,7 +45,6 @@ import {
   Injectable,
 } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
-import type { ZodType } from 'zod';
 
 const MUTATION_ATTEMPTS = 5;
 /** A chunk that left no placeholder for this long never reached HeyGen. */
@@ -63,17 +63,6 @@ type ChunkOutcome = Pick<
   StoryboardARollChunk,
   'state' | 'assetId' | 'durationSeconds' | 'errorCode'
 >;
-
-function parseInput<T>(schema: ZodType<T>, value: unknown): T {
-  const parsed = schema.safeParse(value);
-  if (!parsed.success)
-    throw new BadRequestException(
-      parsed.error.issues
-        .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-        .join('; '),
-    );
-  return parsed.data;
-}
 
 function isLiveARollChunk(chunk: StoryboardARollChunk): boolean {
   return chunk.state === 'pending' || chunk.state === 'submitted';
@@ -108,7 +97,7 @@ export class StoryboardARollService {
     userId: string,
     body: unknown,
   ): Promise<StoryboardARollQuote> {
-    const input = parseInput(quoteStoryboardARollSchema, body);
+    const input = parseStoryboardInput(quoteStoryboardARollSchema, body);
     const { config } = await this.store.read(
       organizationId,
       brandId,
@@ -128,7 +117,7 @@ export class StoryboardARollService {
     userId: string,
     body: unknown,
   ): Promise<StoryboardRun> {
-    const input = parseInput(renderStoryboardARollSchema, body);
+    const input = parseStoryboardInput(renderStoryboardARollSchema, body);
     const { config } = await this.store.read(
       organizationId,
       brandId,

@@ -3,6 +3,7 @@ import { RenderRemotionCompositionDto } from '@api/collections/editor-projects/d
 import { RemotionCompositionsService } from '@api/collections/editor-projects/services/remotion-compositions.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -39,6 +40,7 @@ import type { Request } from 'express';
 export class RemotionCompositionsController {
   constructor(private readonly compositions: RemotionCompositionsService) {}
 
+  @WithoutBrandLimit('shared-catalog')
   @Get()
   catalog(@Req() request: Request) {
     return serializeCollection(request, RemotionCompositionSerializer, {

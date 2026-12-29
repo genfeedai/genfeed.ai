@@ -3,6 +3,7 @@ import { FilesStorageController } from '@files/controllers/files-storage.control
 import { FILES_SERVICE_KEY_GUARD_PROVIDER } from '@files/guards/files-service-key.guard';
 import { S3Service } from '@files/services/s3/s3.service';
 import { UploadService } from '@files/services/upload/upload.service';
+import { signFilesUploadToken } from '@libs/auth/files-upload-token';
 import { HealthController } from '@libs/health/health.controller';
 import { LoggerService } from '@libs/logger/logger.service';
 import type { INestApplication } from '@nestjs/common';
@@ -39,7 +40,7 @@ const UPLOAD_BODY = {
 /**
  * Drives real HTTP requests through the files app's global guard: every
  * route needs the service key in `x-api-key`, health stays public, and only
- * the self-hosted browser upload is reachable without it.
+ * the self-hosted upload also accepts a signed upload token.
  */
 describe('FilesServiceKeyGuard over HTTP', () => {
   let app: INestApplication;
@@ -66,9 +67,14 @@ describe('FilesServiceKeyGuard over HTTP', () => {
           provide: UploadService,
           useValue: {
             deleteStoredObject: vi.fn().mockResolvedValue(undefined),
-            uploadToS3: vi
-              .fn()
-              .mockResolvedValue({ publicUrl: 'https://cdn.test/a.png' }),
+            // Echo the upload, so a test sees what would have been stored.
+            uploadToS3: vi.fn(
+              async (key: string, type: string, source: unknown) => ({
+                key,
+                source,
+                type,
+              }),
+            ),
           },
         },
       ],
@@ -131,19 +137,129 @@ describe('FilesServiceKeyGuard over HTTP', () => {
     });
   });
 
+  const grant = {
+    contentType: 'image/png',
+    key: 'granted-id',
+    maxBytes: 5,
+    type: 'images',
+  };
+
+  function uploadWithToken(
+    token: string,
+    body: object = UPLOAD_BODY,
+  ): Promise<Response> {
+    return send(`/v1/files/upload?uploadToken=${token}`, {}, body);
+  }
+
   it.each([
-    ['Cloud', false, 401],
-    ['self-hosted', true, 201],
+    ['Cloud', false],
+    ['self-hosted', true],
   ])(
-    'answers an unauthenticated browser upload on %s with %i',
-    async (_label, isSelfHosted, status) => {
+    'refuses an upload with neither key nor token on %s',
+    async (_label, isSelfHosted) => {
       deployment.isSelfHosted = isSelfHosted;
 
       const response = await send('/v1/files/upload', {}, UPLOAD_BODY);
 
-      expect(response.status).toBe(status);
+      expect(response.status).toBe(401);
     },
   );
+
+  it('tells a refused client how to get a working upload URL', async () => {
+    deployment.isSelfHosted = true;
+
+    const response = await send('/v1/files/upload', {}, UPLOAD_BODY);
+    const { message } = (await response.json()) as { message: string };
+
+    expect(message).toContain('update');
+    expect(message.length).toBeLessThan(200);
+  });
+
+  it.each([
+    ['signed with another key', signFilesUploadToken(grant, 'other-key')],
+    [
+      'expired',
+      signFilesUploadToken(grant, SERVICE_KEY, Date.now() - 2 * 60 * 60 * 1000),
+    ],
+    ['altered', `x${signFilesUploadToken(grant, SERVICE_KEY)}`],
+  ])('refuses an upload token that is %s', async (_label, token) => {
+    deployment.isSelfHosted = true;
+
+    const response = await uploadWithToken(token);
+
+    expect(response.status).toBe(401);
+  });
+
+  it('stores a token upload where the token says', async () => {
+    deployment.isSelfHosted = true;
+
+    const response = await uploadWithToken(
+      signFilesUploadToken(grant, SERVICE_KEY),
+      {
+        key: '../../other/object',
+        source: {
+          contentType: 'IMAGE/PNG',
+          data: 'data:image/png;base64,aGVsbG8=',
+          type: 'base64',
+        },
+        type: 'videos',
+      },
+    );
+
+    expect(response.status).toBe(201);
+    await expect(response.json()).resolves.toEqual({
+      key: 'granted-id',
+      source: { contentType: 'image/png', data: 'aGVsbG8=', type: 'base64' },
+      type: 'images',
+    });
+  });
+
+  it.each([
+    ['a path on the server', { path: '/etc/hostname', type: 'file' }, 400],
+    ['a URL to fetch', { type: 'url', url: 'http://127.0.0.1/' }, 400],
+    [
+      'another content type',
+      { contentType: 'text/html', data: 'aGVsbG8=', type: 'base64' },
+      415,
+    ],
+    [
+      'more bytes than were granted',
+      { contentType: 'image/png', data: 'aGVsbG8h', type: 'base64' },
+      413,
+    ],
+  ])('refuses a token upload of %s', async (_label, source, status) => {
+    deployment.isSelfHosted = true;
+
+    const response = await uploadWithToken(
+      signFilesUploadToken(grant, SERVICE_KEY),
+      { ...UPLOAD_BODY, source },
+    );
+
+    expect(response.status).toBe(status);
+  });
+
+  it('takes no upload token on Cloud', async () => {
+    const response = await uploadWithToken(
+      signFilesUploadToken(grant, SERVICE_KEY),
+    );
+
+    expect(response.status).toBe(401);
+  });
+
+  it('keeps server-side uploads on self-hosted, by service key', async () => {
+    deployment.isSelfHosted = true;
+
+    const response = await send(
+      '/v1/files/upload',
+      { 'x-api-key': SERVICE_KEY },
+      UPLOAD_BODY,
+    );
+
+    await expect(response.json()).resolves.toMatchObject({
+      key: 'a.png',
+      type: 'images',
+    });
+  });
 
   it('keeps other routes closed on self-hosted', async () => {
     deployment.isSelfHosted = true;

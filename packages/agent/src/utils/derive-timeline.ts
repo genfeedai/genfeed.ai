@@ -54,7 +54,7 @@ export interface TimelineStreaming {
     activeToolCalls: AgentToolCall[];
   };
   workEvents: AgentWorkEvent[];
-  runDurationLabel: string | null;
+  runStartedAt: string | null;
   /** The turn went quiet; the composer owns the notice, so no live timer. */
   isStalled?: boolean;
   createdAt: string;
@@ -790,7 +790,7 @@ export function deriveHistoricalTimeline(
 export function composeTimelineWithStream(
   historical: HistoricalTimeline,
   streamState: TimelineStreaming['streamState'],
-  runDurationLabel: string | null,
+  runStartedAt: string | null,
   isStalled = false,
 ): TimelineEntry[] {
   const { entries, activeEvents } = historical;
@@ -812,7 +812,7 @@ export function composeTimelineWithStream(
       id: 'streaming-current',
       ...(isStalled ? { isStalled } : {}),
       kind: 'streaming',
-      runDurationLabel,
+      runStartedAt,
       streamState,
       workEvents: activeEvents,
     },
@@ -823,14 +823,14 @@ export function deriveTimeline(
   messages: AgentChatMessage[],
   workEvents: AgentWorkEvent[],
   streamState: TimelineStreaming['streamState'],
-  runDurationLabel: string | null,
+  runStartedAt: string | null,
 ): TimelineEntry[] {
   const historical = deriveHistoricalTimeline(
     messages,
     workEvents,
     streamState.isStreaming,
   );
-  return composeTimelineWithStream(historical, streamState, runDurationLabel);
+  return composeTimelineWithStream(historical, streamState, runStartedAt);
 }
 
 /**

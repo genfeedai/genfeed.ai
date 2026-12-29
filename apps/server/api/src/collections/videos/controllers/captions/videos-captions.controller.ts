@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CaptionsService } from '@api/collections/captions/services/captions.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
@@ -238,6 +237,7 @@ export class VideosCaptionsController {
 
         this.filesClientService
           .uploadToS3(ingredientId, `videos`, {
+            discardAfterUpload: true,
             path: output,
             type: FileInputType.FILE,
           })
@@ -273,17 +273,6 @@ export class VideosCaptionsController {
                 user.id,
                 getUserRoomName(user.id),
               );
-            }
-
-            if (this.configService.isProduction) {
-              try {
-                fs.unlinkSync(output);
-              } catch (error: unknown) {
-                this.loggerService.warn(
-                  `Failed to cleanup temp file: ${output}`,
-                  error,
-                );
-              }
             }
           })
           .catch((error: unknown) => {

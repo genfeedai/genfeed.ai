@@ -19,34 +19,22 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #7552: superadmin all-organizations library listing; gated by the allOrganizations superadmin check in the controller.
     {
       file: 'apps/server/api/src/collections/ingredients/controllers/ingredients.controller.ts',
-      line: 256,
+      line: 250,
     },
     // Superadmin failure resolution; the write itself is scoped to the execution row's own tenant.
     {
       file: 'apps/server/api/src/collections/workflow-executions/controllers/workflow-executions.controller.ts',
-      line: 324,
+      line: 300,
     },
     // Platform-owned system workflow ids are read under the system principal.
     {
       file: 'apps/server/api/src/collections/workflow-executions/services/workflow-execution-query.util.ts',
-      line: 87,
+      line: 185,
     },
     // Historical trend analysis intentionally reads only the shared global corpus; the Prisma where remains pinned to organizationId:null.
     {
       file: 'apps/server/api/src/collections/trends/services/modules/trend-analysis.service.ts',
-      line: 112,
-    },
-    // #5217: billing account plan-limit counts run before the candidate
-    // organization is linked (or, in linkOrganization, before the actor's
-    // membership proof extends to it) — authorized by the actor's
-    // BillingAccountMember role on the account, not by any organizationId.
-    {
-      file: 'apps/server/api/src/collections/billing-accounts/services/billing-accounts.service.ts',
-      line: 502,
-    },
-    {
-      file: 'apps/server/api/src/collections/billing-accounts/services/billing-accounts.service.ts',
-      line: 913,
+      line: 120,
     },
     // #5511: admin-pinned Featured workflows are platform-curated and read by
     // every organization. The read is limited to the pinned ids, non-deleted
@@ -80,7 +68,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // issuance only and are never returned over HTTP.
     {
       file: 'apps/server/api/src/services/media-urls/authorized-media-url.service.ts',
-      line: 333,
+      line: 336,
     },
     // Platform-admin cross-organization media: the admin Library and Generations
     // list other tenants' assets, so preview grants for ids the organization
@@ -89,13 +77,13 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // and only a signed preview URL leaves the service.
     {
       file: 'apps/server/api/src/services/media-urls/authorized-media-url.service.ts',
-      line: 919,
+      line: 922,
     },
     // Platform-admin batch refresh of those previews: the batch route verifies
     // the platform-admin role and reads only the ids the client already holds.
     {
       file: 'apps/server/api/src/collections/ingredients/controllers/ingredients.controller.ts',
-      line: 365,
+      line: 362,
     },
     // Public brand pictures: the anonymous public profile (/u/<handle>) has no
     // organization to scope by. projectPublicBrandAssets reads only LOGO and
@@ -103,11 +91,11 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // only the signed picture URL leaves the service (never the storage key).
     {
       file: 'apps/server/api/src/services/media-urls/authorized-media-url.service.ts',
-      line: 545,
+      line: 548,
     },
     {
       file: 'apps/server/api/src/services/media-urls/authorized-media-url.service.ts',
-      line: 572,
+      line: 575,
     },
     // Access discovery: findActiveForUserAccess lists the caller's own active
     // memberships by canonical users.id (userId in the where) to resolve which
@@ -132,7 +120,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // parent workflow.
     {
       file: 'apps/server/api/src/collections/workflows/system-workflow-runner.service.ts',
-      line: 915,
+      line: 920,
     },
     // #6120: one shared system-principal mirror lookup for normal and failure binding proofs; both callers retain exact principal/soft-delete fences.
     {
@@ -142,13 +130,13 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6120: superadmin-only cross-organization workflow failure feed.
     {
       file: 'apps/server/api/src/collections/workflow-executions/controllers/workflow-executions.controller.ts',
-      line: 234,
+      line: 213,
     },
     // #6120: marketplace lists public workflow templates published by every
     // organization.
     {
       file: 'apps/server/api/src/collections/workflows/controllers/workflow-marketplace.controller.ts',
-      line: 176,
+      line: 182,
     },
     // #6120: runAsSuperAdmin, the single generic-CRUD seam where a verified
     // superadmin reads, edits or removes another organization's row or a
@@ -180,20 +168,21 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // again (operator-override recording and schema inlining above them). #12845
     // adds a capability-column import and fill above them; the priced-size filter
     // adds a profile import and a call argument. The OpenRouter token-rate import
-    // and the pending-price guard in registry approval move them again.
+    // and the pending-price guard in registry approval move them again. The
+    // trained-model registration import (#14049) moves them once more.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 613,
+      line: 618,
     },
     // #6120: superadmin registry approve.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 739,
+      line: 744,
     },
     // #6120: superadmin registry reject.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 869,
+      line: 874,
     },
     // #6120: skill rows addressed by an already-authorized id or owner;
     // personal and system skills have no organization and grants cross
@@ -205,17 +194,17 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6120: platform-global trend refresh when no organization is named.
     {
       file: 'apps/server/api/src/collections/trends/services/modules/trend-analysis.service.ts',
-      line: 65,
+      line: 71,
     },
     // #6120: platform admin trend corpus health.
     {
       file: 'apps/server/api/src/collections/trends/services/modules/trend-corpus-freshness.service.ts',
-      line: 253,
+      line: 265,
     },
     // #6120: superadmin purge of synthetic trend rows.
     {
       file: 'apps/server/api/src/collections/trends/services/modules/trend-query.service.ts',
-      line: 111,
+      line: 117,
     },
     // #6120: superadmin pricing report over the platform model registry. The
     // OpenRouter token-rate comparison above it moves the hatch.
@@ -232,7 +221,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // only.
     {
       file: 'apps/server/api/src/services/agent-orchestrator/agent-chat-model-registry.service.ts',
-      line: 190,
+      line: 191,
     },
     // #6120: global bearer-receipt lookup and claim of an organization-less
     // receipt.
@@ -250,7 +239,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // billing account, after the OWNER proof.
     {
       file: 'apps/server/api/src/collections/billing-accounts/services/billing-accounts.service.ts',
-      line: 759,
+      line: 762,
     },
     // #6120: superadmin may edit any live brand's handle.
     {
@@ -266,12 +255,12 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #7016: unchanged relocation preview, after extracting the async status controller; assertCanRelocate authorizes both tenants.
     {
       file: 'apps/server/api/src/collections/brands/controllers/brands.controller.ts',
-      line: 310,
+      line: 312,
     },
     // #7016: unchanged superadmin brand list filtered across organizations; retained after extracting async status reads.
     {
       file: 'apps/server/api/src/collections/brands/controllers/brands.controller.ts',
-      line: 393,
+      line: 396,
     },
     // #7016: unchanged relation hydration for already authorized brands, pinned to each row organization.
     {
@@ -307,19 +296,19 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6120: superadmin content-learning account inventory and health.
     {
       file: 'apps/server/api/src/collections/content-learning/controllers/content-learning-admin.controller.ts',
-      line: 86,
+      line: 85,
     },
     // #8168: superadmin prompt slot outcome report reads the organizations
     // named in the query, one organizationId-scoped query per organization.
     {
       file: 'apps/server/api/src/collections/content-learning/controllers/content-learning-admin.controller.ts',
-      line: 132,
+      line: 130,
     },
     // #6120: platform emergency pause locates any organization's learning
     // account.
     {
       file: 'apps/server/api/src/collections/content-learning/services/learning-account.service.ts',
-      line: 960,
+      line: 964,
     },
     // #6120: superadmin dataset assembly across consenting organizations, each
     // fenced by learningOrgFence.
@@ -352,24 +341,24 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // organizations.
     {
       file: 'apps/server/api/src/collections/referrals/services/referrals.service.ts',
-      line: 458,
+      line: 462,
     },
     // #6120: short codes are globally unique; public redirects resolve without
     // an organization.
     {
       file: 'apps/server/api/src/collections/tracked-links/services/tracked-links.service.ts',
-      line: 159,
+      line: 169,
     },
     // #6120: superadmin platform-wide announcement history.
     {
       file: 'apps/server/api/src/endpoints/admin/announcements/announcements.service.ts',
-      line: 167,
+      line: 168,
     },
     // #6120: runAsPlatformAdmin for the superadmin-guarded warm-up
     // provisioning in the target customer organization.
     {
       file: 'apps/server/api/src/endpoints/admin/warmup-accounts/warmup-accounts.controller.ts',
-      line: 228,
+      line: 231,
     },
     // #6120: superadmin all-organizations analytics when no organization is
     // named.
@@ -386,28 +375,28 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6120: superadmin activity list not pinned to the active organization.
     {
       file: 'apps/server/api/src/collections/activities/controllers/activities.controller.ts',
-      line: 212,
+      line: 214,
     },
     // #6120: superadmin operates on a bot in any organization.
     {
       file: 'apps/server/api/src/collections/bots/controllers/bots.controller.ts',
-      line: 302,
+      line: 307,
     },
     // #6120: superadmin list of another organization's credentials.
     {
       file: 'apps/server/api/src/collections/credentials/controllers/credentials.controller.ts',
-      line: 153,
+      line: 143,
     },
     // #6120: superadmin-only GET credential by id across organizations.
     {
       file: 'apps/server/api/src/collections/credentials/controllers/credentials.controller.ts',
-      line: 170,
+      line: 160,
     },
     // #6120: ledger idempotency keys are globally unique, so replay detection
     // is cross-organization.
     {
       file: 'apps/server/api/src/collections/credits/services/credits.utils.service.ts',
-      line: 681,
+      line: 686,
     },
     // Free-credit abuse gate: the same mailbox, IP and grant velocity are
     // compared across all other users' organizations by design.
@@ -429,12 +418,12 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6120: superadmin reads another organization's blacklist entry.
     {
       file: 'apps/server/api/src/collections/elements/blacklists/controllers/blacklists.controller.ts',
-      line: 147,
+      line: 149,
     },
     // #6120: superadmin edits another organization's blacklist entry.
     {
       file: 'apps/server/api/src/collections/elements/blacklists/controllers/blacklists.controller.ts',
-      line: 170,
+      line: 172,
     },
     // #6120: superadmin names a foreign organization.
     {
@@ -444,21 +433,21 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6120: superadmin reads any organization's folder.
     {
       file: 'apps/server/api/src/collections/folders/controllers/folders.controller.ts',
-      line: 94,
+      line: 96,
     },
     // #6120: superadmin-only CRUD over platform (organization-less) font
     // families.
     {
       file: 'apps/server/api/src/collections/font-families/controllers/font-families.controller.ts',
-      line: 82,
+      line: 85,
     },
     {
       file: 'apps/server/api/src/collections/font-families/controllers/font-families.controller.ts',
-      line: 110,
+      line: 113,
     },
     {
       file: 'apps/server/api/src/collections/font-families/controllers/font-families.controller.ts',
-      line: 125,
+      line: 128,
     },
     // #6120: superadmin may read any organization's article (findOne,
     // createPreviewLink).
@@ -470,31 +459,24 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // organizations.
     {
       file: 'apps/server/api/src/collections/articles/utils/article-slug.util.ts',
-      line: 58,
+      line: 37,
     },
     // #6120: a granted persona avatar lives in the owning organization; used
     // only when grantedAvatarOwners.has(id).
     {
       file: 'apps/server/api/src/collections/images/services/image-generation-admission.service.ts',
-      line: 145,
+      line: 155,
     },
     // #6120: superadmin-only routes read every organization's subscriptions
     // and wallets.
     {
       file: 'apps/server/api/src/collections/subscriptions/controllers/subscriptions.controller.ts',
-      line: 327,
+      line: 343,
     },
     // #6120: a granted reference lives in the owning organization; used only
     // when grantedOwners.has(id).
     {
       file: 'apps/server/api/src/helpers/utils/reference/reference.util.ts',
       line: 139,
-    },
-    // #6120: platform maintenance sweep that expires stale recommendations
-    // across every organization; each write is scoped to the row's own
-    // organization.
-    {
-      file: 'apps/server/api/src/collections/ad-optimization-recommendations/services/ad-optimization-recommendations.service.ts',
-      line: 152,
     },
   ];

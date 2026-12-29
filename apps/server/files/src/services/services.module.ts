@@ -7,6 +7,8 @@ import { FFmpegModule } from '@files/services/ffmpeg/ffmpeg.module';
 import { FilesModule } from '@files/services/files/files.module';
 import { HookRemixModule } from '@files/services/hook-remix/hook-remix.module';
 import { JobLifecyclePublisherService } from '@files/services/job-lifecycle-publisher.service';
+import { LabelLockModule } from '@files/services/label-lock/label-lock.module';
+import { OrbitBlockoutService } from '@files/services/orbit-blockout/orbit-blockout.service';
 import { PerceptionModule } from '@files/services/perception/perception.module';
 import { RemotionRenderCancellationService } from '@files/services/remotion/remotion-render-cancellation.service';
 import { RemotionRenderJobService } from '@files/services/remotion/remotion-render-job.service';
@@ -38,6 +40,7 @@ import { Module } from '@nestjs/common';
     FilesModule,
     HookRemixModule,
     JobLifecyclePublisherService,
+    LabelLockModule,
     PerceptionModule,
     RemotionRenderCancellationService,
     RemotionRenderJobService,
@@ -57,6 +60,7 @@ import { Module } from '@nestjs/common';
     FFmpegModule,
     FilesModule,
     HookRemixModule,
+    LabelLockModule,
     PerceptionModule,
     ThumbnailsModule,
     TrendPlaybackModule,
@@ -64,7 +68,6 @@ import { Module } from '@nestjs/common';
     YtDlpModule,
     BullModule.registerQueue(
       { name: QUEUE_NAMES.EDITOR_RENDER },
-      { name: QUEUE_NAMES.TASK_PROCESSING },
       { name: QUEUE_NAMES.VIDEO_PROCESSING },
       { name: QUEUE_NAMES.IMAGE_PROCESSING },
       { name: QUEUE_NAMES.FILE_PROCESSING },
@@ -74,6 +77,7 @@ import { Module } from '@nestjs/common';
   providers: [
     AudioOverlayService,
     ChannelVideoJobService,
+    OrbitBlockoutService,
     VideoComposeService,
     SpeechAssemblyService,
     S3Service,

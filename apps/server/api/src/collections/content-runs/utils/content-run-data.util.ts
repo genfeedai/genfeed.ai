@@ -1,3 +1,4 @@
+import { AD_MULTIPLIER_RUN_CONTRACT } from '@genfeedai/contracts/api-types/contracts/ad-multiplier-run.contract';
 import { STORYBOARD_RUN_CONTRACT } from '@genfeedai/contracts/api-types/contracts/storyboard-run.contract';
 import { Prisma } from '@genfeedai/prisma';
 import { ConflictException } from '@nestjs/common';
@@ -53,9 +54,11 @@ export function hydrateContentRuns(
  * own compare-and-set routes; a generic config write could erase a hold or
  * add fields the strict storyboard schema rejects.
  */
-export function assertNotStoryboardRun(run: {
-  contract?: string | null;
-}): void {
+export function assertNotJournaledRun(run: { contract?: string | null }): void {
+  if (run.contract === AD_MULTIPLIER_RUN_CONTRACT)
+    throw new ConflictException(
+      'Ad versions change only through the ad multiplier routes.',
+    );
   if (run.contract === STORYBOARD_RUN_CONTRACT)
     throw new ConflictException(
       'Storyboard runs change only through the storyboard routes.',

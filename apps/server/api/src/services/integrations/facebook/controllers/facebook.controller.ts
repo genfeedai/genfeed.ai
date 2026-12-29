@@ -14,15 +14,10 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
-import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
-import {
-  FacebookCreatePostDto,
-  FacebookSchedulePostDto,
-} from '@api/services/integrations/facebook/dto/facebook-post.dto';
 import { SelectFacebookPagesDto } from '@api/services/integrations/facebook/dto/select-facebook-pages.dto';
 import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
 import { FacebookPageConnectionService } from '@api/services/integrations/facebook/services/facebook-page-connection.service';
@@ -46,7 +41,6 @@ import {
   HttpStatus,
   Param,
   Post,
-  Query,
   Req,
 } from '@nestjs/common';
 import type { Request } from 'express';
@@ -155,8 +149,6 @@ export class FacebookController {
         );
       }
 
-      const { organizationId } = credential;
-
       const { accessToken, expiresIn, scope } =
         await this.facebookService.exchangeAuthCodeForAccessToken(body.code);
 
@@ -192,37 +184,35 @@ export class FacebookController {
       // is the channel posts and comments belong to. With several Pages the
       // credential keeps its token and waits for `POST :credentialId/select-
       // page`; the serialized credential then reports `needsAccountSelection`.
-      // A user with no Page keeps the user-level connection, which is all Meta
-      // Ads needs.
+      const connection = {
+        accessToken,
+        accessTokenExpiry: expiresIn
+          ? new Date(Date.now() + expiresIn * 1000)
+          : undefined,
+        isDeleted: false,
+        oauthState: verifiedOAuthState(body.state),
+        ...buildGrantedScopesCredentialPatch(grantedScopes),
+      };
+
+      if (pages.length === 0) {
+        return serializeSingle(
+          request,
+          CredentialSerializer,
+          await this.pageConnection.settleWithoutPage(
+            credential,
+            profile,
+            connection,
+          ),
+        );
+      }
+
       let updatedCredential = await this.credentialsService.patch(
         credential.id,
-        {
-          accessToken,
-          accessTokenExpiry: expiresIn
-            ? new Date(Date.now() + expiresIn * 1000)
-            : undefined,
-          isConnected: pages.length === 0,
-          isDeleted: false,
-          oauthState: verifiedOAuthState(body.state),
-          ...buildGrantedScopesCredentialPatch(grantedScopes),
-        },
+        { ...connection, isConnected: false },
       );
 
       const [onlyPage] = pages;
-      if (pages.length === 0) {
-        updatedCredential = await this.credentialsService.updateExternalProfile(
-          updatedCredential.id,
-          organizationId,
-          {
-            avatarUrl: profile.picture?.data?.url,
-            // A personal Facebook profile has no public @handle through Graph —
-            // only a name and (private) email. Never persist either as a handle.
-            handle: undefined,
-            id: credential.externalId || profile.id,
-            name: profile.name,
-          },
-        );
-      } else if (pages.length === 1 && onlyPage) {
+      if (pages.length === 1 && onlyPage) {
         const [connected] = await this.pageConnection.connectPages(
           updatedCredential,
           [onlyPage],
@@ -271,116 +261,5 @@ export class FacebookController {
     return serializeCollection(request, CredentialSerializer, {
       docs: connected,
     });
-  }
-
-  @TenantReadPolicy('selected')
-  @Get('pages')
-  async getUserPages(@CurrentUser() user: User) {
-    const readScope = resolveTenantReadScope(user);
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.loggerService.log(`${url} started`);
-
-    const pages = await this.facebookService.getUserPages(
-      readScope.organizationId,
-      readScope.brandId ?? '',
-    );
-
-    return { pages };
-  }
-
-  @Post('post')
-  @RequiredScopes(ApiKeyScope.ADMIN)
-  async createPost(
-    @CurrentUser() _user: User,
-    @Body() body: FacebookCreatePostDto,
-  ) {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.loggerService.log(`${url} started`);
-
-    const { pageId, pageAccessToken, message, mediaUrl, mediaType } = body;
-
-    let postId: string;
-
-    if (mediaUrl && mediaType === 'image') {
-      postId = await this.facebookService.uploadImage(
-        pageId,
-        pageAccessToken,
-        mediaUrl,
-        message,
-      );
-    } else if (mediaUrl && mediaType === 'video') {
-      postId = await this.facebookService.uploadVideo(
-        pageId,
-        pageAccessToken,
-        mediaUrl,
-        message,
-        message,
-      );
-    } else {
-      postId = await this.facebookService.createTextPost(
-        pageId,
-        pageAccessToken,
-        message,
-      );
-    }
-
-    return { postId };
-  }
-
-  @Post('schedule')
-  @RequiredScopes(ApiKeyScope.ADMIN)
-  async schedulePost(
-    @CurrentUser() _user: User,
-    @Body() body: FacebookSchedulePostDto,
-  ) {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.loggerService.log(`${url} started`);
-
-    const {
-      pageId,
-      pageAccessToken,
-      message,
-      scheduledTime,
-      mediaUrl,
-      mediaType,
-    } = body;
-
-    const scheduledPublishTime = Math.floor(
-      new Date(scheduledTime).getTime() / 1000,
-    );
-
-    const postId = await this.facebookService.schedulePost(
-      pageId,
-      pageAccessToken,
-      message,
-      scheduledPublishTime,
-      mediaUrl,
-      mediaType,
-    );
-
-    return { postId };
-  }
-
-  @Get(':facebookId/analytics')
-  async getPostAnalytics(
-    @CurrentUser() _user: User,
-    @Param('facebookId') facebookId: string,
-    @Query('accessToken') accessToken: string,
-    @Query('mediaType') mediaType?: string,
-  ) {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.loggerService.log(`${url} started`);
-
-    const analytics =
-      mediaType === 'video'
-        ? await this.facebookService.getPostAnalytics(
-            facebookId,
-            accessToken,
-            undefined,
-            true,
-          )
-        : await this.facebookService.getPostAnalytics(facebookId, accessToken);
-
-    return analytics;
   }
 }

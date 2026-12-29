@@ -1,3 +1,4 @@
+export * from '@serializers/configs/content/ad-multiplier-run.config';
 export * from '@serializers/configs/content/agent-publish-audit.config';
 export * from '@serializers/configs/content/article.config';
 export * from '@serializers/configs/content/batch-interpolation.config';
@@ -55,6 +56,7 @@ export * from '@serializers/configs/content/post-follow-up.config';
 export * from '@serializers/configs/content/posting-cadence.config';
 export * from '@serializers/configs/content/posting-set.config';
 export * from '@serializers/configs/content/presigned-upload.config';
+export * from '@serializers/configs/content/public-tool-upload.config';
 export * from '@serializers/configs/content/public-youtube-clipper-tool.config';
 export * from '@serializers/configs/content/public-youtube-long-form-tool.config';
 export * from '@serializers/configs/content/public-youtube-outliers-tool.config';

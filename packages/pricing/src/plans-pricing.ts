@@ -1,3 +1,4 @@
+import { AGENT_CREDIT_USD } from '@genfeedai/contracts/constants';
 import {
   ceilDecimalPricingRatio,
   multiplyDecimalPricing,
@@ -309,7 +310,7 @@ export function parseIncludedMonthlyCredits(value: unknown): number | null {
 }
 
 /** Exchange rate: 1 credit = $0.01 (the pay-as-you-go credit price). */
-export const CREDIT_VALUE_DOLLARS = 0.01;
+export const CREDIT_VALUE_DOLLARS = AGENT_CREDIT_USD;
 /**
  * Sell price = provider cost × this multiplier, for **generation** billing
  * (`applyMargin`). 1.5 = 33% margin on sell price (decided 2026-12-07; it was
@@ -480,22 +481,14 @@ export function avatarClipCreditRange(seconds: number): CreditRange {
   );
 }
 
-/**
- * Credits for a Veo 3 clip of `seconds`, from the reviewed Replicate rates at
- * the default margin: the floor is a silent clip, the ceiling one with audio.
- */
-export function veo3ClipCreditRange(seconds: number): CreditRange {
-  return reviewedCreditRange(
-    'replicate',
-    [MODEL_KEYS.REPLICATE_GOOGLE_VEO_3],
-    'second',
-    seconds,
-  );
-}
-
-/** Public video prices: Veo 3 at the length the website quotes. */
+/** H3 at 768P and 2K, with no billable reference footage. */
 export const VIDEO_CREDIT_COSTS = {
-  video8s: veo3ClipCreditRange(8),
+  video8s: reviewedCreditRange(
+    'replicate',
+    [MODEL_KEYS.REPLICATE_MINIMAX_H3],
+    'second',
+    8,
+  ),
 } as const;
 
 /** ElevenLabs speech models, each billed per character. */

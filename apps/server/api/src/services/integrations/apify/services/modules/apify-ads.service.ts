@@ -1,4 +1,5 @@
 import { runWithDefaultApifyCaller } from '@api/services/integrations/apify/utils/apify-caller.context';
+import { getApifyErrorType } from '@api/services/integrations/apify/utils/apify-error.util';
 import { ResearchCollectionRunner } from '@api/services/research-access/research-collection-runner.service';
 import {
   type NormalizedPaidCreativeRecord,
@@ -14,6 +15,8 @@ import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 
 const DIGITS_ONLY_PATTERN = /^\d+$/;
 const GOOGLE_ADS_ADVERTISER_ID_PATTERN = /^AR\d+$/;
+/** Apify's documented error types are short slugs, such as `invalid-input`. */
+const APIFY_ERROR_TYPE_PATTERN = /^[a-z0-9-]{1,64}$/;
 
 export interface PaidCreativeFetchParams {
   countries?: string[];
@@ -34,6 +37,11 @@ function readErrorStatusCode(error: unknown): number | undefined {
   };
   const code = statusCode ?? status;
   return typeof code === 'number' ? code : undefined;
+}
+
+function readSafeErrorType(error: unknown): string | undefined {
+  const type = getApifyErrorType(error);
+  return type && APIFY_ERROR_TYPE_PATTERN.test(type) ? type : undefined;
 }
 
 @Traced()
@@ -71,11 +79,11 @@ export class ApifyAdsService {
       }
       const rows = await this.runAdsActor(
         this.ADS_ACTORS.META_AD_LIBRARY,
+        // Status, country and media type are read from the Ad Library URL.
+        // `resultsLimit` caps the bill: the actor charges per ad and returns
+        // every match without it.
         {
-          activeStatus: 'all',
-          count: limit,
-          country: country ?? 'ALL',
-          scrapeAdDetails: true,
+          resultsLimit: limit,
           startUrls: [
             {
               url: `https://www.facebook.com/ads/library/?${search.toString()}`,
@@ -246,11 +254,12 @@ export class ApifyAdsService {
           throw error;
         }
       }
-      // Only the error class and an HTTP status: a provider message can carry
-      // request details, and the cause was invisible in the Sentry group.
+      // Only the error class, the HTTP status and Apify's error type: a provider
+      // message can carry request details.
       this.loggerService.error('Paid creative source failed', {
         actor,
         errorName: error instanceof Error ? error.name : typeof error,
+        errorType: readSafeErrorType(error),
         statusCode: readErrorStatusCode(error),
       });
       throw new ServiceUnavailableException('paid_creative_source_unavailable');

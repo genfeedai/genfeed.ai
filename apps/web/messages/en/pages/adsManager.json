@@ -50,6 +50,7 @@
     "budget": "Budget",
     "spend": "Spend",
     "impressions": "Impressions",
+    "reach": "Reach",
     "clicks": "Clicks",
     "ctr": "CTR",
     "conversions": "Conversions",
@@ -157,5 +158,284 @@
     "list": "Could not load this list",
     "results": "Could not load results. Your ads are still listed below.",
     "retry": "Try again"
+  },
+  "creatives": {
+    "title": "Ad creatives",
+    "sort": "Rank by",
+    "open": "Open {name}",
+    "remix": "Remix",
+    "video": "Video",
+    "total": "ads",
+    "noPreview": "The ad platform returned no picture for this ad.",
+    "rankedBy": "Every ad that ran in these dates, highest {metric} first.",
+    "rankedMetrics": {
+      "spend": "spend",
+      "roas": "ROAS",
+      "conversions": "conversions",
+      "clicks": "clicks"
+    },
+    "rankedByCtr": "Every ad that ran in these dates, highest CTR first. Ads with fewer than {minimum} impressions come last, because their rate is mostly chance.",
+    "empty": {
+      "title": "No ads ran in these dates",
+      "description": "Choose a longer period or another ad account."
+    },
+    "errors": {
+      "results": "Could not load results for these ads",
+      "previews": "Could not load the ad pictures. Results are still shown below."
+    }
+  },
+  "overview": {
+    "title": "Ads overview",
+    "accounts": "Ad accounts",
+    "currency": "Currency",
+    "compared": "Compared with the {days} days before.",
+    "notCompared": "No comparison: the results of the period before could not be read for every account.",
+    "nothingBefore": "No ads ran in the {days} days before, so there is nothing to compare with.",
+    "openCampaigns": "Open the campaigns of {name}",
+    "openCreatives": "Open {name} in Creatives",
+    "perDay": {
+      "spend": "Spend per day",
+      "clicks": "Clicks per day",
+      "empty": "No ads ran in these dates"
+    },
+    "highlights": {
+      "strongest": "Strongest ads",
+      "weakest": "Weakest ads",
+      "basis": "By CTR, among ads with at least {minimum} impressions.",
+      "empty": "Not enough ads with that many impressions"
+    },
+    "notes": {
+      "failedLogins": "Some ad accounts are missing: {platforms} could not be read.",
+      "failedAccounts": "Results could not be loaded for {accounts}, so the totals leave them out.",
+      "tooMany": "Showing {shown} of {total} ad accounts. Choose others under Filters.",
+      "currency": "Totals, trends and charts cover the accounts in {currency}. Amounts in other currencies are not added up.",
+      "withoutDays": "Not in the charts, because the platform does not report by day here: {accounts}.",
+      "failedDays": "Not in the charts, because their daily results could not be loaded: {accounts}.",
+      "failedAds": "Ads could not be ranked for {accounts}."
+    },
+    "failed": {
+      "title": "Could not load your ad results",
+      "description": "Try again. If it keeps failing, reconnect the ad platform."
+    },
+    "noAccounts": {
+      "title": "No ad accounts on your connections",
+      "description": "Ask for access to an ad account on the ad platform, then refresh this page."
+    }
+  },
+  "create": {
+    "title": "New ad",
+    "action": "New ad",
+    "intro": "A new Meta ad in {account}. It is created paused, so nothing is spent until you turn it on in Meta.",
+    "role": {
+      "title": "Only owners and admins can create ads",
+      "description": "Ask an owner or admin of your organization to create this ad."
+    },
+    "unavailable": {
+      "title": "Could not prepare a new ad",
+      "description": "Try again. If it keeps failing, reconnect Facebook."
+    },
+    "sections": {
+      "content": "What people see",
+      "delivery": "Audience and budget"
+    },
+    "account": {
+      "title": "Ad account",
+      "label": "Which ad account is this ad for?",
+      "placeholder": "Choose an ad account",
+      "option": "{name} ({currency})",
+      "help": "This connection reaches several ad accounts. The ad is created in the one you choose, and its budget is in that account's currency."
+    },
+    "goal": {
+      "label": "Goal",
+      "SALES": {
+        "title": "Sales",
+        "description": "Meta shows the ad to people likely to buy on your site."
+      },
+      "TRAFFIC": {
+        "title": "Traffic",
+        "description": "Meta shows the ad to people likely to open your link."
+      }
+    },
+    "pixel": {
+      "label": "Tracking pixel",
+      "placeholder": "Choose a pixel",
+      "help": "Meta learns who buys from the purchases this pixel reports.",
+      "lastEvent": "Last event of any kind: {date}.",
+      "noEvent": "Meta reports no event from this pixel. Check that it works on your site first.",
+      "none": {
+        "title": "This ad account has no pixel",
+        "description": "A sales ad needs one to report purchases. Add a pixel to this ad account in Meta Events Manager, or choose Traffic."
+      },
+      "unavailable": {
+        "title": "Could not load the pixels of this ad account",
+        "description": "A sales ad needs one. Try again, or choose Traffic.",
+        "retry": "Try again"
+      }
+    },
+    "mediaHelp": "Choose 1 to 10 images or videos. Every image or video is combined with every headline and text.",
+    "name": "Name",
+    "nameHelp": "Only you see this name.",
+    "headline": "Headline",
+    "body": "Text",
+    "linkUrl": "Link",
+    "linkPlaceholder": "https://",
+    "category": "Special ad category",
+    "categoryPlaceholder": "Choose one",
+    "categoryHelp": "Meta requires you to say if the ad is about one of these. Choose None if it isn't.",
+    "categories": {
+      "NONE": "None",
+      "EMPLOYMENT": "Employment",
+      "FINANCIAL_PRODUCTS_SERVICES": "Financial products and services",
+      "HOUSING": "Housing",
+      "ISSUES_ELECTIONS_POLITICS": "Social issues, elections or politics"
+    },
+    "dailyBudget": "Daily budget ({currency})",
+    "budgetAccount": "Paid by {account} in {currency}.",
+    "budgetHelp": "Meta accepts {minimum} a day or more for this ad account.",
+    "countries": {
+      "label": "Countries",
+      "add": "Add country",
+      "search": "Search countries",
+      "empty": "No country matches",
+      "remove": "Remove {name}"
+    },
+    "ageMin": "Youngest age",
+    "ageMax": "Oldest age",
+    "agesLocked": "Meta shows ads in this category to everyone from 18 to 65+.",
+    "submit": "Review ad",
+    "incomplete": "Fix the fields marked above, then review the ad again.",
+    "refused": "Meta did not accept this ad, and nothing was created. Check the form and try again.",
+    "adCount": "{count, plural, one {# ad} other {# ads}}",
+    "invalid": {
+      "media": "Choose at least one image or video.",
+      "name": "Enter a name",
+      "headline": "Enter a headline",
+      "body": "Enter a text",
+      "linkUrl": "Enter a full link that starts with https://",
+      "category": "Choose a category, or None",
+      "budget": "Enter an amount above zero",
+      "budgetMinimum": "Enter {minimum} or more",
+      "countries": "Choose 1 to 25 countries",
+      "ages": "The oldest age must not be below the youngest",
+      "tooMany": "This makes {count} ads. The most is {maximum}, so remove some media, headlines or texts.",
+      "duplicate": "This is already in the list",
+      "goal": "Choose Sales or Traffic",
+      "pixel": "Choose a pixel"
+    },
+    "review": {
+      "title": "{count, plural, one {Create this ad?} other {Create these # ads?}}",
+      "description": "Everything is created paused. Nothing is spent until you turn it on in Meta Ads Manager.",
+      "account": "Ad account",
+      "currency": "Currency",
+      "ads": "Creates",
+      "budget": "Budget",
+      "budgetValue": "{amount} a day in total, once you turn it on",
+      "ages": "Ages",
+      "back": "Back",
+      "confirm": "{count, plural, one {Create paused ad} other {Create # paused ads}}",
+      "progress": "{count} of {total} ads created. Keep this page open."
+    },
+    "result": {
+      "complete": {
+        "title": "{count, plural, one {The ad is created and paused} other {# ads are created and paused}}",
+        "description": "Check it in Meta Ads Manager and turn it on there when you are ready."
+      },
+      "partial": {
+        "title": "{count} of {total} ads created so far",
+        "description": "Meta stopped halfway. What exists is paused. Try again to finish it; nothing is created twice."
+      },
+      "review_required": {
+        "title": "Check this ad in Meta Ads Manager",
+        "description": "Meta gave no clear answer on the last step, so Genfeed stopped to avoid creating it twice. What exists is paused."
+      },
+      "unknown": {
+        "title": "Could not confirm that the ad was created",
+        "description": "What exists is paused. Try again to finish it; nothing is created twice."
+      },
+      "retry": "Try again",
+      "view": "View campaigns",
+      "open": "Open in Meta Ads Manager",
+      "another": "Create another ad"
+    },
+    "addHeadline": "Add headline",
+    "addBody": "Add text",
+    "removeText": "Remove {name}",
+    "makes": "This makes {count} ads: one for every combination."
+  },
+  "accounts": {
+    "title": "Ad accounts",
+    "reconnect": "Reconnect",
+    "currency": "Currency",
+    "timezone": "Time zone",
+    "table": "Ad accounts on this {platform} connection",
+    "states": {
+      "checking": {
+        "label": "Checking",
+        "description": "Asking {platform} for its ad accounts…"
+      },
+      "disconnected": {
+        "label": "Disconnected",
+        "description": "This {platform} connection has ended. Reconnect it to see its ad accounts."
+      },
+      "failed": {
+        "label": "Not working",
+        "description": "{platform} did not return the ad accounts. Refresh to try again. If it keeps failing, reconnect."
+      },
+      "noAccess": {
+        "label": "No ads access",
+        "description": "This connection may not read ads. Reconnect and allow ads access."
+      },
+      "viewOnly": {
+        "label": "View only",
+        "description": "You can view these ads. Reconnect and allow managing ads to edit or pause them here."
+      },
+      "working": {
+        "label": "Working"
+      }
+    },
+    "metaStates": {
+      "disabled": "Disabled",
+      "unsettled": "Payment due",
+      "riskReview": "In review",
+      "settlement": "Payment pending",
+      "gracePeriod": "Payment overdue",
+      "closing": "Closing",
+      "closed": "Closed"
+    },
+    "connect": "Connect"
+  },
+  "recommendations": {
+    "title": "Recommendations",
+    "error": "Could not work out recommendations",
+    "basis": "Based on the last 7 full days. Ads with fewer than {minimum} impressions are left out. Nothing changes until you confirm it.",
+    "conflict": "The budget of {name} changed on the ad platform, so nothing was saved. Check the new recommendation.",
+    "empty": {
+      "title": "Nothing to change right now",
+      "description": "In the last 7 full days, no running ad or budget stood out. Ads with fewer than {minimum} impressions are left out."
+    },
+    "columns": {
+      "action": "What to do",
+      "reason": "Why"
+    },
+    "levels": {
+      "ad": "{hasParent, select, true {Ad · {parent}} other {Ad}}",
+      "adset": "{hasParent, select, true {Ad set · {parent}} other {Ad set}}",
+      "campaign": "Campaign"
+    },
+    "lower": {
+      "action": "Lower to {amount} a day",
+      "title": "Lower the budget of {name}?",
+      "confirm": "Lower budget"
+    },
+    "reasons": {
+      "clicks": "Few people click it: {ctr}, less than half of the {account} for all ads in this account.",
+      "loss": "It brings in less than it costs. ROAS is {roas}.",
+      "strong": "It uses its whole budget and earns well. ROAS is {roas}."
+    },
+    "raise": {
+      "action": "Raise to {amount} a day",
+      "title": "Raise the budget of {name}?",
+      "confirm": "Raise budget"
+    }
   }
 }

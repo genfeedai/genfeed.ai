@@ -12,6 +12,7 @@ import { TwitterService } from '@api/services/integrations/twitter/services/twit
 import { TwitterAuthorizedSignalsService } from '@api/services/integrations/twitter/services/twitter-authorized-signals.service';
 import { CredentialPlatform, TargetExecutionState } from '@genfeedai/contracts';
 import {
+  resolveXLongPostSupport,
   type TwitterAuthorizedSignalEvidence,
   type TwitterAuthorizedSignalsSnapshot,
   twitterAuthorizedSignalsSnapshotSchema,
@@ -358,6 +359,35 @@ describe('TwitterAuthorizedSignalsService', () => {
         ],
       },
     });
+  });
+
+  it('reads the subscription type with the profile it already fetches', async () => {
+    const provider = httpService.get.getMockImplementation() as (
+      url: string,
+    ) => unknown;
+    httpService.get.mockImplementation(
+      (url: string, config: { params?: Record<string, string> }) =>
+        url.includes('/users/me') &&
+        config.params?.['user.fields']?.includes('subscription_type')
+          ? of({
+              data: { data: { id: 'user-1', subscription_type: 'None' } },
+            })
+          : provider(url),
+    );
+
+    const snapshot = await service.refresh({
+      credentialId: credential.id,
+      force: true,
+      grantedScopes: fullScopes,
+      organizationId: 'org-1',
+    });
+
+    expect(evidenceOf(snapshot, 'profile-completeness-signal')).toMatchObject({
+      value: { subscriptionType: 'None' },
+    });
+    expect(resolveXLongPostSupport({ twitterAuthorized: snapshot })).toBe(
+      false,
+    );
   });
 
   it('keeps missing scopes permission-limited without inventing zero values', async () => {

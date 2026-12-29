@@ -3,6 +3,7 @@
 import { WORKFLOW_CANVAS_MODAL_PARAM } from '@genfeedai/contracts/constants';
 import { useWorkflowStore } from '@genfeedai/workflows/ui/stores';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { type RefCallback, useCallback, useRef } from 'react';
@@ -55,7 +56,7 @@ async function saveClosedWorkflow(
     }
     logger.error('Workflow save on close failed', { error });
     NotificationsService.getInstance().error(
-      error instanceof Error ? error.message : 'Could not save workflow',
+      getJsonApiErrorMessage(error, 'Could not save workflow'),
     );
   }
 }

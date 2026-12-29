@@ -36,3 +36,30 @@ describe('article sections', () => {
     ).toBe(false);
   });
 });
+
+describe('needsArticleSections on malformed markup', () => {
+  function bestOfThree(run: () => void): number {
+    let best = Number.POSITIVE_INFINITY;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const startedAt = performance.now();
+      run();
+      best = Math.min(best, performance.now() - startedAt);
+    }
+    return best;
+  }
+
+  it.each(['<', '<!--', '<script>', '<h2>', '<h2 '])(
+    'stays linear on repeated unclosed %j',
+    (opening) => {
+      const small = bestOfThree(() =>
+        needsArticleSections(opening.repeat(4_000)),
+      );
+      const large = bestOfThree(() =>
+        needsArticleSections(opening.repeat(16_000)),
+      );
+      // Quadratic work grows 16x between these sizes; linear work grows 4x.
+      expect(large).toBeLessThan(Math.max(small, 25) * 10);
+    },
+    120_000,
+  );
+});

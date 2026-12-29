@@ -61,6 +61,25 @@ export class ElevenLabsSpeechBindingService {
     };
   }
 
+  /**
+   * Saves the binding of a new voice. A repeat may have queued the voice
+   * already, so a job that got further keeps its own receipt.
+   */
+  async saveAccepted(
+    ingredientId: string,
+    receipt: ElevenLabsSpeechReceipt,
+  ): Promise<void> {
+    await this.voicesService.prisma.ingredient.updateMany({
+      data: { generationProvider: toPrismaJson(receipt) },
+      where: {
+        generationProvider: { equals: Prisma.DbNull },
+        id: ingredientId,
+        isDeleted: false,
+        organizationId: receipt.organizationId,
+      },
+    });
+  }
+
   /** The submitting account must still be the bound one. */
   async resolveBoundConnection(
     receipt: ElevenLabsSpeechReceipt,
@@ -92,6 +111,7 @@ export class ElevenLabsSpeechBindingService {
     receipt: ElevenLabsSpeechReceipt,
     hasStoredReceipt: boolean,
   ): Promise<SpeechSubmissionClaim> {
+    const accepted = { equals: 'accepted', path: ['state'] };
     const { count } = await this.voicesService.prisma.ingredient.updateMany({
       data: {
         generationProvider: toPrismaJson({
@@ -101,9 +121,15 @@ export class ElevenLabsSpeechBindingService {
         }),
       },
       where: {
-        generationProvider: hasStoredReceipt
-          ? { equals: 'accepted', path: ['state'] }
-          : { equals: Prisma.DbNull },
+        ...(hasStoredReceipt
+          ? { generationProvider: accepted }
+          : // It may have been saved after this job read the voice.
+            {
+              OR: [
+                { generationProvider: { equals: Prisma.DbNull } },
+                { generationProvider: accepted },
+              ],
+            }),
         id: ingredientId,
         isDeleted: false,
         organizationId: receipt.organizationId,

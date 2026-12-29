@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { isYoutubeHiddenFrom } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { EmailDigestService } from '@api/collections/content-performance/services/email-digest.service';
 import {
   buildEmailDigestChildWorkflowDefinition,
@@ -63,7 +69,15 @@ describe('email digest durable workflow results', () => {
         EmailDigestWorkflowService,
         {
           provide: EmailDigestService,
-          useValue: { normalizeOptions: vi.fn(() => normalized) },
+          useValue: {
+            normalizeOptions: vi.fn((request) => ({
+              ...request,
+              ...normalized,
+            })),
+            prepareDigest: vi.fn(async () => ({
+              isYoutubeHidden: isYoutubeHiddenFrom(),
+            })),
+          },
         },
         {
           provide: WorkflowExecutionQueueService,
@@ -120,4 +134,39 @@ describe('email digest durable workflow results', () => {
       }),
     ).toEqual({ queued: 0, sent: 0, errors: 0, skipped: 1 });
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'leaves YouTube out of a digest %s asked for, up to the worker',
+    async (_caller, origin) => {
+      const { handlers, queueSystemWorkflow, service } = await setup();
+      await runWithActionOrigin(origin, () =>
+        service.enqueue({ brandId: 'brand-1', organizationId: 'org-1' }),
+      );
+      const [definition, jobId] = queueSystemWorkflow.mock.calls[0];
+      expect(jobId).toMatch(/-no-youtube$/);
+      // The worker runs without the caller's origin: only the input tells it.
+      await expect(
+        handlers.get(EMAIL_DIGEST_ACTION_IDS.PREPARE)?.({
+          input: definition.inputValues,
+        }),
+      ).resolves.toEqual({ isYoutubeHidden: true });
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'keeps YouTube in a digest %s asked for',
+    async (_caller, origin) => {
+      const { handlers, queueSystemWorkflow, service } = await setup();
+      await runWithActionOrigin(origin, () =>
+        service.enqueue({ brandId: 'brand-1', organizationId: 'org-1' }),
+      );
+      const [definition, jobId] = queueSystemWorkflow.mock.calls[0];
+      expect(jobId).not.toContain('no-youtube');
+      await expect(
+        handlers.get(EMAIL_DIGEST_ACTION_IDS.PREPARE)?.({
+          input: definition.inputValues,
+        }),
+      ).resolves.toEqual({ isYoutubeHidden: false });
+    },
+  );
 });

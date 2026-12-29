@@ -30,7 +30,6 @@ export class OverviewPage {
   readonly navActivities: Locator;
   readonly navStudio: Locator;
   readonly navDiscovery: Locator;
-  readonly navSettings: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -64,9 +63,6 @@ export class OverviewPage {
     );
     this.navDiscovery = page.locator(
       'a[href*="discovery"], [data-testid="nav-discovery"]',
-    );
-    this.navSettings = page.locator(
-      'a[href*="settings"], [data-testid="nav-settings"]',
     );
   }
 

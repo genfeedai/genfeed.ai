@@ -2,30 +2,42 @@
 
 import AppPageIntlProvider from '@app-i18n/AppPageIntlProvider';
 import organizationMessages from '@app-i18n/page-scopes/organization-settings';
+import { getSettingsModalPageId } from '@genfeedai/contracts/constants';
 import ElementsProvider from '@providers/elements/elements.provider';
 import PromptBarProvider from '@providers/promptbar/promptbar.provider';
+import Loading from '@ui/loading/default/Loading';
 import dynamic from 'next/dynamic';
 import type { ReactElement } from 'react';
-import type { SettingsOrganizationSubscriptionRouteProps } from '@/features/settings/props/subscription-page.props';
+import NoAssignedBrandState from '@/components/states/NoAssignedBrandState';
+import SettingsPageRefusedState from '@/features/settings/access/SettingsPageRefusedState';
+import { useSettingsPageAccess } from '@/features/settings/access/use-settings-page-access';
+import {
+  useCanReadBrandData,
+  useHasNoAssignedBrand,
+} from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 
 const LOADING = () => null;
 
 const AgentsPage = dynamic(
   () =>
-    import('@app/(protected)/[orgSlug]/~/settings/(organization)/agents/page'),
+    import(
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/policy/content'
+    ),
   {
     loading: LOADING,
   },
 );
 const BrandsPage = dynamic(
-  () => import('@app/(protected)/[orgSlug]/~/settings/brands/page'),
+  () => import('@app/(protected)/[orgSlug]/~/settings/brands/brands-list'),
   {
     loading: LOADING,
   },
 );
 const CreditsPage = dynamic(
   () =>
-    import('@app/(protected)/[orgSlug]/~/settings/(organization)/credits/page'),
+    import(
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/credits/content'
+    ),
   {
     loading: LOADING,
   },
@@ -33,7 +45,7 @@ const CreditsPage = dynamic(
 const EarningsPage = dynamic(
   () =>
     import(
-      '@app/(protected)/[orgSlug]/~/settings/(organization)/earnings/page'
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/earnings/content'
     ),
   {
     loading: LOADING,
@@ -41,28 +53,43 @@ const EarningsPage = dynamic(
 );
 const GeneralPage = dynamic(
   () =>
-    import('@app/(protected)/[orgSlug]/~/settings/(organization)/general/page'),
+    import(
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/content'
+    ),
   {
     loading: LOADING,
   },
 );
 const MembersPage = dynamic(
   () =>
-    import('@app/(protected)/[orgSlug]/~/settings/(organization)/members/page'),
+    import(
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/members/members-list'
+    ),
   {
     loading: LOADING,
   },
 );
 const MemoryPage = dynamic(
   () =>
-    import('@app/(protected)/[orgSlug]/~/settings/(organization)/memory/page'),
+    import(
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/memory/content'
+    ),
   {
     loading: LOADING,
   },
 );
-const ModulesPage = dynamic(
+const ModelsPage = dynamic(
   () =>
-    import('@app/(protected)/[orgSlug]/~/settings/(organization)/modules/page'),
+    import('@app/(protected)/[orgSlug]/~/settings/models/models-settings-page'),
+  {
+    loading: LOADING,
+  },
+);
+const ModulesCard = dynamic(
+  () =>
+    import(
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/organization-modules-card'
+    ),
   {
     loading: LOADING,
   },
@@ -70,7 +97,7 @@ const ModulesPage = dynamic(
 const ReferralsPage = dynamic(
   () =>
     import(
-      '@app/(protected)/[orgSlug]/~/settings/(organization)/referrals/page'
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/referrals/content'
     ),
   {
     loading: LOADING,
@@ -79,41 +106,60 @@ const ReferralsPage = dynamic(
 const SubscriptionPage = dynamic(
   () =>
     import(
-      '@app/(protected)/[orgSlug]/~/settings/(organization)/subscription/page'
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/subscription/content'
     ),
   {
     loading: LOADING,
   },
 );
-const UsagePage = dynamic(
-  () =>
-    import('@app/(protected)/[orgSlug]/~/settings/(organization)/usage/page'),
+const UsagePages = dynamic(
+  () => import('@/features/settings/cost-usage/UsagePages'),
   {
     loading: LOADING,
   },
 );
 
+/** Pages that hold nothing but what the brands made, spent or earned. */
+const BRAND_DATA_PAGES: readonly string[] = ['earnings', 'usage'];
+
 /**
- * The organization pages the Settings modal shows, each the component its route
- * renders, inside the catalogs that route's layout gives it.
+ * The organization pages the Settings modal shows, inside the catalogs they read.
  */
 export default function OrganizationSettingsPages({
   page,
-  params,
+  subpage,
 }: {
   page: string;
-  params: SettingsOrganizationSubscriptionRouteProps['params'];
+  subpage?: string;
 }): ReactElement | null {
+  const hasNoAssignedBrand = useHasNoAssignedBrand();
+  const canReadBrandData = useCanReadBrandData();
+  const { isManager, pages } = useSettingsPageAccess();
+  const access = pages[getSettingsModalPageId('organization', page)];
+
+  // Decided before the page mounts, so a read the API refuses is never sent.
+  if (access === 'pending') {
+    return <Loading isFullSize={false} />;
+  }
+  if (access === 'refused') {
+    return <SettingsPageRefusedState isManager={isManager} />;
+  }
+
+  if (hasNoAssignedBrand && BRAND_DATA_PAGES.includes(page)) {
+    return <NoAssignedBrandState />;
+  }
+
   return (
     <AppPageIntlProvider pages={organizationMessages}>
-      {renderPage(page, params)}
+      {renderPage(page, canReadBrandData, subpage)}
     </AppPageIntlProvider>
   );
 }
 
 function renderPage(
   page: string,
-  params: SettingsOrganizationSubscriptionRouteProps['params'],
+  canReadBrandData: boolean,
+  subpage?: string,
 ): ReactElement | null {
   switch (page) {
     case 'agents':
@@ -123,11 +169,11 @@ function renderPage(
     case 'credits':
       return <CreditsPage />;
     case 'earnings':
-      return <EarningsPage params={params} />;
+      return <EarningsPage />;
     case 'general':
       return (
         <ElementsProvider enabled>
-          <PromptBarProvider enabled>
+          <PromptBarProvider enabled={canReadBrandData}>
             <GeneralPage />
           </PromptBarProvider>
         </ElementsProvider>
@@ -136,14 +182,16 @@ function renderPage(
       return <MembersPage />;
     case 'memory':
       return <MemoryPage />;
+    case 'models':
+      return <ModelsPage view={subpage} />;
     case 'modules':
-      return <ModulesPage />;
+      return <ModulesCard />;
     case 'referrals':
-      return <ReferralsPage params={params} />;
+      return <ReferralsPage />;
     case 'subscription':
-      return <SubscriptionPage params={params} />;
+      return <SubscriptionPage />;
     case 'usage':
-      return <UsagePage />;
+      return <UsagePages subpage={subpage} />;
     default:
       return null;
   }

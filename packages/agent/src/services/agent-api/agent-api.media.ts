@@ -13,6 +13,7 @@ import type {
 import { AgentApiRequestError } from '@genfeedai/agent/services/agent-api-error';
 import type { AgentBaseApiService } from '@genfeedai/agent/services/agent-base-api.service';
 import { MAX_PAGE_SIZE } from '@genfeedai/contracts/constants';
+import { uploadFileToSignedUrl } from '@genfeedai/services/content/signed-upload';
 import type { JsonApiResponseDocument } from '@helpers/data/json-api/json-api.helper';
 
 export async function getModels(
@@ -332,9 +333,15 @@ export async function uploadAttachment(
   );
 
   const { id } = presigned.data;
-  const { uploadUrl, publicUrl } = presigned.data.attributes;
+  const { uploadUrl, publicUrl, s3Key } = presigned.data.attributes;
 
-  await uploadFileToPresignedUrl(api, file, uploadUrl, onProgress);
+  await sendAttachment(
+    file,
+    uploadUrl,
+    // The storage key is `ingredients/<type>/<id>`.
+    { key: id, type: s3Key.split('/')[1] },
+    onProgress,
+  );
   await api.fetchJson(
     `${api.config.baseUrl}/images/upload/confirm/${id}`,
     { method: 'POST' },
@@ -344,42 +351,28 @@ export async function uploadAttachment(
   return { ingredientId: id, url: publicUrl };
 }
 
-async function uploadFileToPresignedUrl(
-  _api: AgentBaseApiService,
+async function sendAttachment(
   file: File,
   uploadUrl: string,
+  localUpload: { key: string; type: string },
   onProgress?: (pct: number) => void,
 ): Promise<void> {
   try {
-    await new Promise<void>((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open('PUT', uploadUrl);
-      xhr.setRequestHeader('Content-Type', file.type);
-
-      xhr.upload.addEventListener('progress', (event) => {
-        if (event.lengthComputable && onProgress) {
-          onProgress(Math.round((event.loaded * 100) / event.total));
+    await uploadFileToSignedUrl(
+      file,
+      uploadUrl,
+      (percent, _loaded, total) => {
+        // Without a known length there is no percentage to show.
+        if (total > 0) {
+          onProgress?.(percent);
         }
-      });
-
-      xhr.addEventListener('load', () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          resolve();
-          return;
-        }
-
-        reject(new Error(`S3 upload failed: ${xhr.status}`));
-      });
-
-      xhr.addEventListener('error', () =>
-        reject(new Error('S3 upload failed')),
-      );
-      xhr.send(file);
-    });
+      },
+      localUpload,
+    );
   } catch (cause) {
     throw new AgentApiRequestError({
       detail: cause instanceof Error ? cause.message : undefined,
-      message: cause instanceof Error ? cause.message : 'S3 upload failed',
+      message: cause instanceof Error ? cause.message : 'Upload failed',
       status: 0,
     });
   }

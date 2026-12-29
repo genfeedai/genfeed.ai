@@ -95,7 +95,12 @@ export const ORGANIZATION_APP_CATCH_ALL_PAGES = Object.freeze([
 
 export const ORGANIZATION_CATCH_ALL_EXPANSIONS = Object.freeze([
   '/:orgSlug/~/ads',
+  '/:orgSlug/~/ads/accounts',
   '/:orgSlug/~/ads/campaigns',
+  '/:orgSlug/~/ads/create',
+  '/:orgSlug/~/ads/creatives',
+  '/:orgSlug/~/ads/overview',
+  '/:orgSlug/~/ads/recommendations',
   '/:orgSlug/~/newsletter',
   '/:orgSlug/~/newsletter/issues',
   '/:orgSlug/~/newsletter/issues/:id',
@@ -127,8 +132,6 @@ export const ORGANIZATION_CATCH_ALL_EXPANSIONS = Object.freeze([
   '/:orgSlug/~/publishing/campaigns/:id/performance',
   '/:orgSlug/~/publishing/campaigns/:id/ads',
   '/:orgSlug/~/publishing/campaigns/:id/edit',
-  '/:orgSlug/~/publishing/newsletter',
-  '/:orgSlug/~/publishing/newsletter/settings',
 ] as const);
 
 export const PROTECTED_HARD_CUT_PREFIXES = Object.freeze([
@@ -155,6 +158,9 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/login/magic-link',
     '/login/password',
     '/login/start',
+    '/login/start/examples/analytics',
+    '/login/start/examples/calendar',
+    '/login/start/examples/library',
     '/logout',
     '/oauth/:platform',
     '/oauth/chat',
@@ -259,6 +265,7 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/locales/:locale/faq',
     '/locales/:locale/features',
     '/locales/:locale/pricing',
+    '/mcp',
     '/mcp/:channel',
     '/mcp/schedule-social-posts',
     '/models',
@@ -319,7 +326,6 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/newsletter',
     '/newsletter/:id',
     '/posts',
-    '/posts/:id',
   ] as const),
   ...classifyPublicRoutes('website', 'legal', ['/privacy', '/terms'] as const),
   ...classifyPublicRoutes('website', 'transactional', [

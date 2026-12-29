@@ -20,6 +20,7 @@ import { WorkflowPage } from '../../pages/workflow.page';
 import { brandPath } from '../../utils/app-chrome';
 import { waitRealTime } from '../../utils/real-time';
 import { expectNoErrorOverlay, tryClick } from '../../utils/route-assertions';
+import { openSidePanelTab } from '../../utils/side-panel';
 
 /**
  * Deep interaction coverage for the Workflows list and builder/canvas.
@@ -270,7 +271,7 @@ test.describe('Workflows builder & canvas interactions', () => {
     );
     await expect(
       page.getByRole('link', { name: 'Manage subscription' }),
-    ).toHaveAttribute('href', '/test-org/~/settings/subscription');
+    ).toHaveAttribute('href', /[?&]settings=organization%2Fsubscription$/);
     await expect(page.getByRole('button', { name: /try again/i })).toHaveCount(
       0,
     );
@@ -417,11 +418,9 @@ test.describe('Workflows builder & canvas interactions', () => {
       ).toHaveCount(0);
 
       const panel = authenticatedPage.getByTestId('agent-dock');
-      const toggle = authenticatedPage.getByTestId('topbar-agent-dock-toggle');
+      const toggle = authenticatedPage.getByTestId('topbar-side-panel-toggle');
       await expect(toggle).toBeVisible();
-      if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-        await toggle.click();
-      }
+      await openSidePanelTab(authenticatedPage, 'Chat');
       await expect(panel).toBeInViewport();
       const [canvasBox, panelBox] = await Promise.all([
         canvas.boundingBox(),
@@ -453,7 +452,7 @@ test.describe('Workflows builder & canvas interactions', () => {
     await expect(title).toBeVisible({ timeout: 20_000 });
     // The closed context panel keeps its own summary mounted; it isn't the page.
     const nameCount = await authenticatedPage
-      .locator('main *:not([data-testid="context-sidebar"] *)')
+      .locator('main *:not([data-testid="side-panel-details"] *)')
       .evaluateAll(
         (elements, name) =>
           elements.filter((element) =>

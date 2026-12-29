@@ -1,4 +1,5 @@
 import { ButtonSize } from '@genfeedai/contracts';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import { Alert, AlertActions, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -22,11 +23,13 @@ export default function WorkflowTemplateNotice({
         <AlertDescription>{translate('subscriptionRequired')}</AlertDescription>
         <AlertActions>
           {previewAction}
-          <Button size={ButtonSize.SM} asChild withWrapper={false}>
-            <Link href={subscriptionHref}>
-              {translate('actions.manageSubscription')}
-            </Link>
-          </Button>
+          <BuyerOnly>
+            <Button size={ButtonSize.SM} asChild withWrapper={false}>
+              <Link href={subscriptionHref}>
+                {translate('actions.manageSubscription')}
+              </Link>
+            </Button>
+          </BuyerOnly>
         </AlertActions>
       </Alert>
     );

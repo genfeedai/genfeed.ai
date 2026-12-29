@@ -30,6 +30,8 @@ import {
   INSTAGRAM_AI_GENERATED_SETTING_KEY,
   INSTAGRAM_AUDIO_ID_SETTING_KEY,
   INSTAGRAM_AUDIO_VOLUME_SETTING_KEY,
+  INSTAGRAM_REEL_VIDEO_REQUIRED,
+  INSTAGRAM_STORY_MEDIA_REQUIRED,
   INSTAGRAM_TRIAL_REEL_SETTING_KEY,
   INSTAGRAM_VIDEO_VOLUME_SETTING_KEY,
   type InstagramAudioConfiguration,
@@ -95,13 +97,13 @@ export class InstagramPublisherService extends BasePublisherService {
     const placement = readChannelSettingString(context.settings, 'placement');
     if (placement === 'reel' && mediaInfo.isImagePost) {
       return {
-        error: 'Instagram reels require a video; images publish to the feed',
+        error: INSTAGRAM_REEL_VIDEO_REQUIRED,
         valid: false,
       };
     }
     if (placement === 'story' && mediaInfo.mediaUrls.length !== 1) {
       return {
-        error: 'An Instagram story is one image or one video',
+        error: INSTAGRAM_STORY_MEDIA_REQUIRED,
         valid: false,
       };
     }

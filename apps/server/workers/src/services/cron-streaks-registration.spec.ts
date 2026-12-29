@@ -5,6 +5,7 @@ describe('Streak maintenance registration', () => {
   it('boots a complete workflow with only evaluation and state changes for each record', () => {
     const executors = new Set<string>();
     const engine = {
+      useActionAdmission: vi.fn(),
       getRegisteredActionIds: () => [...executors],
       registerExecutor: (id: string) => executors.add(id),
     };

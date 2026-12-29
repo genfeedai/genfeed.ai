@@ -83,7 +83,7 @@ describe('buildWorkflowVersionDefinition', () => {
           type: 'workflowInput',
         },
         createGenfeedActionNode({
-          actionId: 'youtube.resolve-source',
+          actionId: 'uploaded-video.resolve-source',
           id: 'resolve-source',
         }),
       ],
@@ -240,14 +240,102 @@ describe('createVersionedWorkflow', () => {
     await runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
       createVersionedWorkflow(
         transaction as never,
-        { organizationId: 'organization-1', userId: 'user-1' },
+        {
+          brandId: 'brand-1',
+          organizationId: 'organization-1',
+          userId: 'user-1',
+        },
         {},
+        { brandLimit: { brandIds: ['brand-1'], heldByUserId: 'user-2' } },
       ),
     );
 
-    expect(versionCreate.mock.calls[0]?.[0].data.createdOrigin).toBe(
-      ActionOrigin.UI,
+    const { createdOrigin, graph } = versionCreate.mock.calls[0][0].data;
+    expect(createdOrigin).toBe(ActionOrigin.UI);
+    // The brands of whoever saved it, without saying who.
+    expect(graph.brandLimit).toEqual(['brand-1']);
+    expect(JSON.stringify(graph)).not.toContain('user-2');
+  });
+});
+
+describe('storing a graph an organization may not run', () => {
+  const definition = {
+    edges: [],
+    nodes: [
+      createGenfeedActionNode({
+        actionId: 'review-gate.timeout.discover',
+        id: 'act',
+      }),
+    ],
+  };
+  const refusal =
+    'Workflow node act: Action review-gate.timeout.discover is not available in this workflow';
+
+  function createTransaction(organizationId: string) {
+    const stored: unknown[] = [];
+    const record = vi.fn(async ({ data }) => {
+      stored.push(data);
+      return { id: 'workflow-1', organizationId, userId: 'user-1' };
+    });
+    return {
+      stored,
+      transaction: {
+        workflow: {
+          create: record,
+          findFirstOrThrow: vi.fn().mockResolvedValue({ id: 'workflow-1' }),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        },
+        workflowVersion: { create: record },
+      } as never,
+    };
+  }
+
+  it('refuses a new workflow before writing anything', async () => {
+    const { stored, transaction } = createTransaction('organization-1');
+
+    await expect(
+      createVersionedWorkflow(
+        transaction,
+        { organizationId: 'organization-1', userId: 'user-1' },
+        definition,
+      ),
+    ).rejects.toThrow(refusal);
+    expect(stored).toEqual([]);
+  });
+
+  it('refuses a new version of an existing workflow', async () => {
+    const { stored, transaction } = createTransaction('organization-1');
+
+    await expect(
+      appendWorkflowVersion(
+        transaction,
+        {
+          id: 'workflow-1',
+          organizationId: 'organization-1',
+          userId: 'user-1',
+          version: 1,
+          versionId: 'version-1',
+        },
+        buildWorkflowVersionDefinition(definition),
+        {},
+      ),
+    ).rejects.toThrow(refusal);
+    expect(stored).toEqual([]);
+  });
+
+  it('stores it for the platform principal', async () => {
+    const { stored, transaction } = createTransaction('genfeed-public-tools');
+
+    await createVersionedWorkflow(
+      transaction,
+      {
+        organizationId: 'genfeed-public-tools',
+        userId: 'genfeed-public-tools',
+      },
+      definition,
     );
+
+    expect(stored).toHaveLength(2);
   });
 });
 

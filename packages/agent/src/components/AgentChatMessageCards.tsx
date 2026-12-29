@@ -22,11 +22,13 @@ import {
   buildResultFollowUps,
   CONNECT_ACCOUNT_DIALOG_PARAM,
   parseScopedAppPath,
+  withModalParam,
 } from '@genfeedai/contracts/constants';
 import { collectConnectPlatforms } from '@genfeedai/contracts/interfaces';
 import { keyListItems } from '@genfeedai/helpers/ui/list/key-list-items';
 import { buildGenerationEtaSnapshot } from '@helpers/generation-eta.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import Card from '@ui/card/Card';
 import GenerationPlaceholder from '@ui/feedback/generation-placeholder/GenerationPlaceholder';
 import GenerationStatus from '@ui/feedback/generation-status/GenerationStatus';
@@ -86,7 +88,7 @@ function GenericOAuthConnectCard({
     action.description ??
     'Connect Instagram, X, LinkedIn, TikTok, YouTube, or another supported platform to continue.';
   // The card asks for one action, so it opens that action's dialog over the
-  // conversation and nothing else: no Connectors modal, no page change.
+  // conversation and nothing else: no Settings modal, no page change.
   const openConnectAccountDialog = useCallback(() => {
     const params = new URLSearchParams(searchParams?.toString() ?? '');
     params.set(CONNECT_ACCOUNT_DIALOG_PARAM, '1');
@@ -233,6 +235,7 @@ function ContentPreview({
   const translateResult = useTranslations('agent.resultModal');
   const openResult = useOpenAgentResult();
   const { href: scopedHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const [reconciledUrl, setReconciledUrl] = useState<string>();
   const [assetStatus, setAssetStatus] = useState<string>();
   const [reconciliationError, setReconciliationError] = useState<string>();
@@ -252,6 +255,11 @@ function ContentPreview({
     let attempts = 0;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     const reconcile = async () => {
+      // Nobody is watching a hidden tab: wait without spending an attempt.
+      if (document.visibilityState === 'hidden') {
+        timeout = setTimeout(reconcile, 2_000);
+        return;
+      }
       attempts += 1;
       try {
         const asset = await apiService.getGeneratedAsset(
@@ -431,7 +439,13 @@ function ContentPreview({
           )}{' '}
           <a
             className="font-medium text-foreground underline underline-offset-2"
-            href={`${scopedHref(APP_ROUTES.SETTINGS.AGENT_RECEIPTS)}?receiptId=${encodeURIComponent(action.brandedReceipt.id)}`}
+            href={settingsHref(
+              withModalParam(
+                APP_ROUTES.SETTINGS.AGENT_RECEIPTS,
+                'receiptId',
+                action.brandedReceipt.id,
+              ),
+            )}
             rel="noopener noreferrer"
             target="_blank"
           >

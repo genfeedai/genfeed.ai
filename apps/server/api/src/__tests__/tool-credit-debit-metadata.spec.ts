@@ -17,6 +17,8 @@ const ALLOWED_FILES = new Set([
   // Internal workflow quality settlement; its adapter spec verifies billing attribution.
   'agent-cadence-execution.service.ts',
   'agent-llm-round-reservation.util.ts',
+  // Settles the turn's existing model-round hold in the transaction that saves the final reply; not an agent tool, and the reservation real-database spec verifies the charge and its replay.
+  'agent-persisted-response-metadata.util.ts',
   'agent-turn-round-runner.service.ts',
   // Holds, settles and releases the catalog price of an orchestrator-billed agent tool for the turn runner; the runner is the caller and its spec verifies that concurrent calls cannot spend past the balance.
   'agent-tool-credit-hold.util.ts',
@@ -36,7 +38,6 @@ const ALLOWED_FILES = new Set([
   'live-session-credits.service.ts',
   // Charges a marketplace purchase in credits and returns them if the marketplace cannot record it; a quoted route, not an agent tool, and its real-database spec verifies the charge, the return and the idempotent retry.
   'marketplace-credit-purchase.service.ts',
-  'managed-inference.service.ts',
   'onboarding-preview.service.ts',
   'oss-credits-utils.service.ts',
   // Account and thread generation runs: a quoted publishing route, not an agent tool; its spec verifies the single hold, per-dispatch settlement and release.
@@ -47,8 +48,8 @@ const ALLOWED_FILES = new Set([
   'reservation-duration-settlement.ts',
   // Storyboard sketch stills: a quoted Studio route, not an agent tool; its spec verifies settle-on-render and release-on-failure.
   'storyboard-stills.service.ts',
-  // Storyboard shot draft and final renders (#9618): a quoted Studio route, not an agent tool; its spec verifies settle-on-render and release-on-failure.
-  'storyboard-shot-renders.service.ts',
+  // Storyboard shot draft and final renders (#9618), settled for the quoted Studio route that owns the journal; not an agent tool, and the storyboard-shot-renders spec verifies settle-on-render and release-on-failure.
+  'held-video-render.service.ts',
   // Storyboard asset bible images (#9616): a quoted Studio route, not an agent tool; its spec verifies settle-on-render and release-on-failure.
   'storyboard-asset-bible.service.ts',
   'voice-credits.service.ts',

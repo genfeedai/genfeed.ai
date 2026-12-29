@@ -1,3 +1,4 @@
+import { DEFAULT_AGENT_CHAT_MODEL_KEY } from '@genfeedai/contracts/constants/agent-chat-models.constant';
 import type { WorkflowEdge, WorkflowNode } from '@genfeedai/contracts/types';
 import {
   act,
@@ -550,20 +551,30 @@ describe('WorkflowCanvas', () => {
   });
 
   it.each([
-    ['I', 'imageGen'],
-    ['V', 'videoGen'],
-    ['P', 'promptConstructor'],
-    ['L', 'llm'],
-  ])(
+    ['I', 'imageGen', {}],
+    [
+      'V',
+      'videoGen',
+      {
+        model: 'minimax/h3',
+        aspectRatio: '16:9',
+        duration: 8,
+        generate_audio: true,
+        resolution: '2K',
+      },
+    ],
+    ['P', 'promptConstructor', {}],
+    ['L', 'llm', { model: DEFAULT_AGENT_CHAT_MODEL_KEY }],
+  ] as const)(
     'Shift+%s adds the %s action in the middle of the canvas',
-    (key, actionId) => {
+    (key, actionId, parameters) => {
       renderCanvas([]);
 
       fireEvent.keyDown(window, { key, shiftKey: true });
 
       expect(workflow().nodes).toEqual([
         expect.objectContaining({
-          data: expect.objectContaining({ actionId, parameters: {} }),
+          data: expect.objectContaining({ actionId, parameters }),
           position: {
             x: window.innerWidth / 2 - 100,
             y: window.innerHeight / 2 - 100,

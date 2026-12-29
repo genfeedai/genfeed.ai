@@ -120,6 +120,22 @@ describe('Meta ad set details', () => {
     ]);
   });
 
+  it('lists the ad sets of the whole account with their own campaign', async () => {
+    const adapter = createGraph({
+      [`${context.adAccountId}/adsets`]: [
+        createAdSetRow({ daily_budget: '1500' }),
+        createAdSetRow({ campaign_id: 'campaign-2', id: 'ad-set-2' }),
+      ],
+    });
+
+    const adSets = await adapter.listAdSets(context);
+
+    expect(adSets).toMatchObject([
+      { campaignId: 'campaign-1', dailyBudget: 15, id: 'ad-set-1' },
+      { campaignId: 'campaign-2', id: 'ad-set-2' },
+    ]);
+  });
+
   it('reads a budget in a currency without cents as it is', async () => {
     const adapter = createGraph(
       { 'campaign-1/adsets': [createAdSetRow({ daily_budget: '5000' })] },

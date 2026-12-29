@@ -118,6 +118,14 @@ export const ALLOWLIST = {
   ]),
 
   /**
+   * The one shared row of closable tabs. Applied to `tabs-bypass` by exact
+   * path, so every other file, its neighbours included, still fails.
+   */
+  tabRowFiles: new Set<string>([
+    'packages/ui/src/primitives/closable-tabs.tsx',
+  ]),
+
+  /**
    * `<input>` native types that are legitimate without a wrapper primitive.
    * Applied to `raw-input`.
    */
@@ -617,8 +625,12 @@ const RULES: readonly Rule[] = [
     category: 'tabs-bypass',
     severity: 'required',
     scope: { prefixes: PRODUCT_UI_PREFIXES, exts: JSX_EXTS },
-    detect: (_rel, content) =>
-      TABS_BYPASS_PATTERNS.flatMap((pattern) => matchLines(content, pattern)),
+    detect: (rel, content) =>
+      ALLOWLIST.tabRowFiles.has(rel)
+        ? []
+        : TABS_BYPASS_PATTERNS.flatMap((pattern) =>
+            matchLines(content, pattern),
+          ),
   },
   {
     category: 'value-control-bypass',
@@ -818,7 +830,7 @@ const CATEGORY_HINTS: Record<ControlGuardCategory, string> = {
   'raw-input': 'Use the shared Input primitive (hidden/file inputs excepted).',
   'raw-select': 'Use the shared Select primitive.',
   'tabs-bypass':
-    'Use SegmentedControl from @ui/primitives/segmented-control instead of @radix-ui/react-tabs or hand-rolled tab semantics.',
+    'Use SegmentedControl from @ui/primitives/segmented-control for views of one thing, or ClosableTabs from @ui/primitives/closable-tabs for tabs people open and close, instead of @radix-ui/react-tabs or hand-rolled tab semantics.',
   'value-control-bypass':
     'Use Switch, Checkbox, RadioGroup, Slider or Select from @ui/primitives/*: they are built on ui-sdk, so the page agent can read and set them. Do not import the Radix or Base UI part.',
   'raw-button': 'Use the shared Button primitive.',

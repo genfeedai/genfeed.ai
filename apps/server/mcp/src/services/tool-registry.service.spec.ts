@@ -2,6 +2,7 @@ import {
   MCP_CATALOG_TOOL_NAMES,
   MEDIA_GENERATION_CREDIT_FLOORS,
 } from '@genfeedai/actions';
+import { asConfigService } from '@libs/config/config.mock';
 import { type MockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { McpAuthGuard } from '@mcp/guards/mcp-auth.guard';
@@ -222,7 +223,7 @@ describe('ToolRegistryService', () => {
   let service: ToolRegistryService;
   let clientService: {
     executeAgentTool: ReturnType<typeof vi.fn>;
-    getVideoAnalytics: ReturnType<typeof vi.fn>;
+    listVideoPerformance: ReturnType<typeof vi.fn>;
     searchArticles: ReturnType<typeof vi.fn>;
     createArticleDraft: ReturnType<typeof vi.fn>;
     createApproval: ReturnType<typeof vi.fn>;
@@ -236,9 +237,9 @@ describe('ToolRegistryService', () => {
     inspectWorkflowTemplate: ReturnType<typeof vi.fn>;
     duplicateWorkflow: ReturnType<typeof vi.fn>;
     setWorkflowSchedule: ReturnType<typeof vi.fn>;
+    readPublishApproval: ReturnType<typeof vi.fn>;
     listWorkflowRuns: ReturnType<typeof vi.fn>;
     getWorkflowRun: ReturnType<typeof vi.fn>;
-    getOrganizationAnalytics: ReturnType<typeof vi.fn>;
     listSocialConversations: ReturnType<typeof vi.fn>;
     markSocialConversationResolved: ReturnType<typeof vi.fn>;
     postSocialReply: ReturnType<typeof vi.fn>;
@@ -291,14 +292,13 @@ describe('ToolRegistryService', () => {
                 success: true,
               }),
             ),
-            getOrganizationAnalytics: vi
-              .fn()
-              .mockResolvedValue({ totalViews: 9999 }),
             getSocialConversation: vi.fn().mockResolvedValue({
               conversation: { id: 'conv-1', status: 'open' },
               messages: [{ id: 'msg-1', status: 'received' }],
             }),
-            getVideoAnalytics: vi.fn().mockResolvedValue({ views: 1000 }),
+            listVideoPerformance: vi
+              .fn()
+              .mockResolvedValue([{ id: 'cp-1', views: 1000 }]),
             getWorkflowStatus: vi.fn().mockResolvedValue({
               currentStepIndex: 0,
               id: 'wf-1',
@@ -318,6 +318,9 @@ describe('ToolRegistryService', () => {
               name: 'System Flow (Copy)',
               status: 'draft',
             }),
+            readPublishApproval: vi
+              .fn()
+              .mockResolvedValue({ requiresApproval: false }),
             setWorkflowSchedule: vi.fn().mockResolvedValue({
               enabled: true,
               id: 'wf-copy-1',
@@ -808,7 +811,9 @@ describe('ToolRegistryService', () => {
         structuredContent: {
           brands: [],
           code: 'brand_required',
-          nextStepUrl: expect.stringContaining('/settings/brands'),
+          nextStepUrl: expect.stringContaining(
+            '/agent?settings=organization%2Fbrands',
+          ),
         },
       });
       expect(JSON.stringify(result)).toContain('Create a brand in Genfeed');
@@ -1036,20 +1041,19 @@ describe('ToolRegistryService', () => {
     });
   });
 
-  it('handleToolCall get_content_analytics video keeps the direct video route', async () => {
+  it('handleToolCall get_content_analytics reads a video like any other content', async () => {
     const result = await service.handleToolCall({
       arguments: { contentId: 'vid-1', contentType: 'video', timeRange: '30d' },
       name: 'get_content_analytics',
     });
 
-    expect(clientService.getVideoAnalytics).toHaveBeenCalledWith(
-      'vid-1',
-      '30d',
+    expect(clientService.executeAgentTool).toHaveBeenCalledWith(
+      'get_analytics',
+      { contentId: 'vid-1' },
     );
-    expect(clientService.executeAgentTool).not.toHaveBeenCalled();
     expect(
       (result as { content: { text: string }[] }).content[0].text,
-    ).toContain('Views: 1,000');
+    ).toContain('Analytics for video');
   });
 
   it('handleToolCall get_content_analytics article proxies to the agent executor', async () => {
@@ -1062,9 +1066,8 @@ describe('ToolRegistryService', () => {
       'get_analytics',
       { contentId: 'art-1' },
     );
-    expect(clientService.getVideoAnalytics).not.toHaveBeenCalled();
     const text = (result as { content: { text: string }[] }).content[0].text;
-    expect(text).toContain('lifetime totals');
+    expect(text).toContain('lifetime numbers');
     expect(text).toContain('get_analytics');
   });
 
@@ -1168,6 +1171,25 @@ describe('ToolRegistryService', () => {
     expect(
       (result as { content: { text: string }[] }).content[0].text,
     ).not.toContain('wf-copy-1');
+  });
+
+  it('checks a schedule asked for through manage_workflow', async () => {
+    await service.handleToolCall({
+      arguments: {
+        action: 'schedule',
+        input: {
+          enabled: true,
+          schedule: '0 9 * * *',
+          workflowId: 'wf-copy-1',
+        },
+      },
+      name: 'manage_workflow',
+    });
+
+    expect(clientService.readPublishApproval).toHaveBeenCalledWith(
+      'set_workflow_schedule',
+      expect.objectContaining({ workflowId: 'wf-copy-1' }),
+    );
   });
 
   it('handleToolCall set_workflow_schedule forwards schedule enablement', async () => {
@@ -1544,7 +1566,10 @@ describe('ToolRegistryService', () => {
       uri: 'genfeed://analytics/videos',
     });
 
-    expect(clientService.getVideoAnalytics).toHaveBeenCalled();
+    expect(JSON.stringify(logger.debug.mock.calls)).not.toContain(
+      'genfeed://analytics/videos',
+    );
+    expect(clientService.listVideoPerformance).toHaveBeenCalled();
     expect((result as { contents: { uri: string }[] }).contents[0].uri).toBe(
       'genfeed://analytics/videos',
     );
@@ -1558,8 +1583,8 @@ describe('ToolRegistryService', () => {
     expect(
       (result as { contents: { text: string }[] }).contents[0].text,
     ).toContain('# Genfeed agent guide');
-    expect(clientService.getVideoAnalytics).not.toHaveBeenCalled();
-    expect(clientService.getOrganizationAnalytics).not.toHaveBeenCalled();
+    expect(clientService.listVideoPerformance).not.toHaveBeenCalled();
+    expect(clientService.executeAgentTool).not.toHaveBeenCalled();
   });
 
   it('handleResourceRead serves the current card view for a URI from an earlier build', async () => {
@@ -1575,12 +1600,59 @@ describe('ToolRegistryService', () => {
     expect(result.contents[0].text).toContain('Genfeed content');
   });
 
-  it('handleResourceRead returns org analytics', async () => {
-    await service.handleResourceRead({
+  it('lets cards load shared assets when another CDN is configured', async () => {
+    const custom = new ToolRegistryService(
+      {} as ClientService,
+      logger,
+      undefined,
+      asConfigService({
+        get: (key: string) =>
+          key === 'GENFEEDAI_CDN_URL' ? 'https://media.example.com' : undefined,
+      }),
+    );
+    const result = await custom.handleResourceRead({
+      uri: McpResourceUri.CONTENT_CARDS,
+    });
+
+    expect(result.contents[0]).toMatchObject({
+      _meta: {
+        ui: {
+          csp: {
+            resourceDomains: expect.arrayContaining([
+              'https://cdn.genfeed.ai',
+              'https://media.example.com',
+            ]),
+          },
+        },
+      },
+    });
+  });
+
+  it('handleResourceRead returns the organization overview', async () => {
+    clientService.executeAgentTool.mockResolvedValueOnce({
+      creditsUsed: 0,
+      data: { overview: { totalViews: 9999 }, period: '30d' },
+      success: true,
+    });
+
+    const result = await service.handleResourceRead({
       uri: 'genfeed://analytics/organization',
     });
 
-    expect(clientService.getOrganizationAnalytics).toHaveBeenCalled();
+    expect(
+      JSON.parse((result as { contents: { text: string }[] }).contents[0].text),
+    ).toEqual({ overview: { totalViews: 9999 }, period: '30d' });
+  });
+
+  it('handleResourceRead fails when the organization overview does', async () => {
+    clientService.executeAgentTool.mockResolvedValueOnce({
+      creditsUsed: 0,
+      success: false,
+    });
+
+    await expect(
+      service.handleResourceRead({ uri: 'genfeed://analytics/organization' }),
+    ).rejects.toThrow('Organization analytics are unavailable.');
   });
 
   it('handleResourceRead throws for unknown URI', async () => {

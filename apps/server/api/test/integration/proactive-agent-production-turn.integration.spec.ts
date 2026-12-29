@@ -6,6 +6,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { startMiddayClock } from '../helpers/midday-clock';
 import {
   createProactiveProductionTurnFixture,
   PRODUCTION_TURN_COST_USD,
@@ -25,10 +26,12 @@ type Fixture = Awaited<ReturnType<typeof createProactiveProductionTurnFixture>>;
 describe('proactive production turn acceptance', () => {
   let fixture: Fixture;
   beforeAll(async () => {
+    startMiddayClock();
     fixture = await createProactiveProductionTurnFixture();
   }, 45_000);
   afterAll(async () => {
     await fixture?.close();
+    vi.unstubAllGlobals();
   }, 15_000);
 
   it('runs a paid text turn through the real worker and settles its actual reservation once', async () => {
@@ -87,7 +90,7 @@ describe('proactive production turn acceptance', () => {
       actorUserId: actor.userId,
       status: 'SETTLED',
       idempotencyKey: `${execution.id}:agent-llm-round:1`,
-      workloadId: `${execution.id}:agent-llm-round:1`,
+      workloadId: execution.id,
       settledAmount: cost,
       ...attribution,
     });
@@ -445,7 +448,7 @@ describe('proactive production turn acceptance', () => {
       actorUserId: actor.userId,
       status: 'SETTLED',
       idempotencyKey: `${executionId}:agent-llm-round:1`,
-      workloadId: `${executionId}:agent-llm-round:1`,
+      workloadId: executionId,
       settledAmount: cost,
     });
     const debits = await fixture.prisma.creditTransaction.findMany({
@@ -595,6 +598,7 @@ describe('proactive production turn acceptance', () => {
       expect(accepted).toHaveLength(1);
       expect(accepted[0].status).toBe('PENDING');
       const execution = accepted[0];
+      expect(execution.result).toMatchObject({ enqueueClaims: 1 });
       const jobId = `system-workflow-${execution.id}`;
       const job = await fixture.platformQueue.getJob(jobId);
       expect(job).toBeDefined();
@@ -622,7 +626,11 @@ describe('proactive production turn acceptance', () => {
         },
       );
       expect(recovered.idempotencyKey).toBe(execution.idempotencyKey);
-      expect(recovered.result).toEqual(execution.result);
+      // The recovering submit is counted; nothing else about the run changes.
+      expect(recovered.result).toEqual({
+        ...(execution.result as Record<string, unknown>),
+        enqueueClaims: 2,
+      });
       expect((await fixture.platformQueue.getJob(jobId))?.data).toEqual(
         frozenJob,
       );

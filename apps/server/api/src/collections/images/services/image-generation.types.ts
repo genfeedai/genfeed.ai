@@ -5,6 +5,7 @@ import type { BrandGenerationReference } from '@api/collections/brands/utils/bra
 import type { CreateImageDto } from '@api/collections/images/dto/create-image.dto';
 import type { PromptsService } from '@api/collections/prompts/services/prompts.service';
 import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
+import type { KleinGrants } from '@api/helpers/utils/credits/klein-reference.util';
 import type { ImageGenerationBriefDispatch } from '@api/services/generation-brief/image-generation-brief-registry';
 import type { SharedService } from '@api/shared/services/shared/shared.service';
 import type { IngredientStatus, ModelProvider } from '@genfeedai/contracts';
@@ -68,6 +69,7 @@ export interface ImageOutputDisposition {
 }
 
 export interface ImageGenerationContext {
+  kleinGrants?: KleinGrants;
   routedDispatch?: import('@genfeedai/contracts/interfaces').RoutedModelDispatch;
   routedInput?: Record<string, unknown>;
   editing?: ImageEditingContext;
@@ -231,15 +233,22 @@ export interface ResolvedImageGenerationRequest {
   modelInputSchema?: Record<string, unknown>;
   modelProvider?: string;
   modelSchemaFamily?: string;
+  /** The word a trained model learned its subject by; its prompts carry it. */
+  modelTriggerWord?: string;
   promptOriginalText: string;
 }
 
-export interface ImageGenerationPreparedInputs {
+export interface ImageReferenceInputs {
   /** Brand references added because the caller attached none, with their roles. */
   brandReferences?: readonly BrandGenerationReference[];
+  generationHarness: GenerationHarnessReceipt;
+  /** The caller's references, then any brand defaults. */
   referenceIds: string[];
   referenceImageUrls: string[];
-  generationHarness: GenerationHarnessReceipt;
+  kleinGrants?: KleinGrants;
+}
+
+export interface ImageGenerationPreparedInputs extends ImageReferenceInputs {
   /** Character admitted for this request; outputs link to it. */
   personaId: string | null;
   /** Reference images of characters granted by another organization. */

@@ -27,6 +27,7 @@ import {
   savedDrafts,
   scan,
 } from '@/services/api/onboarding.service';
+import { notificationsService } from '@/services/notifications.service';
 
 async function loadWelcome(token: string) {
   return { data: { setup: await readWelcome(token) } };
@@ -74,6 +75,7 @@ function AccountSetup() {
   function exit() {
     void run(async (token) => {
       await finish(token);
+      if (stage === 'review') void notificationsService.offerPush(token);
       router.replace(destination);
     });
   }

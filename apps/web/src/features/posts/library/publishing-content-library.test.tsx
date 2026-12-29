@@ -130,6 +130,7 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return {
     useFormatter: () => ({ dateTime: (date: Date) => date.toISOString() }),
+    useLocale: () => 'en',
     useTranslations: (namespace: string) =>
       namespace === 'ui.emptyStates.posts' ||
       namespace === 'ui.listTotals' ||
@@ -236,11 +237,30 @@ describe('PublishingContentLibrary', () => {
     };
     render(<PublishingContentLibrary />);
     const lane = within(screen.getByRole('region', { name: 'Scheduled' }));
-    expect(lane.getByRole('heading')).toHaveTextContent('18');
+    expect(lane.getByText('18')).toBeVisible();
+    expect(lane.getAllByRole('link')).toHaveLength(15);
     fireEvent.click(lane.getByRole('button', { name: 'Show more' }));
     expect(lane.getAllByRole('link')).toHaveLength(18);
     expect(lane.getAllByRole('link')[0]).toHaveTextContent('Queue 17');
     expect(lane.getAllByRole('time')[0]).toBeVisible();
+  });
+
+  it('labels a published card its network no longer has', () => {
+    mocks.search = '';
+    mocks.queryData = {
+      ...collections,
+      posts: ['gone', 'live'].map((id) => ({
+        ...collections.posts[0],
+        description: `Post ${id}`,
+        id,
+        removedFromPlatformAt:
+          id === 'gone' ? '2026-12-24T12:00:00.000Z' : null,
+      })),
+    };
+    render(<PublishingContentLibrary />);
+    const badges = screen.getAllByText('removed.label');
+    expect(badges).toHaveLength(1);
+    expect(badges[0]?.closest('article')).toHaveTextContent('Post gone');
   });
 
   it('keeps the selected row on page two when its inspector opens', () => {
@@ -535,7 +555,46 @@ describe('PublishingContentLibrary', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('lists only failed posts under Needs you and every post once', () => {
+  it('shows refusals under Needs you once without offering a failed-delivery retry', () => {
+    const paused = {
+      ...collections.posts[0],
+      status: PostStatus.DRAFT,
+      targetExecutionState: TargetExecutionState.PAUSED,
+    };
+    mocks.queryData = {
+      articles: [],
+      newsletters: [],
+      posts: [
+        {
+          ...paused,
+          id: 'stopped',
+          description: 'Stopped post',
+          targetError: {
+            code: 'schedule_approval_refused',
+            isRetryable: false,
+            message: 'Needs approval.',
+          },
+        },
+        { ...paused, id: 'manual', description: 'Manually paused' },
+      ],
+    };
+    render(<PublishingContentLibrary />);
+    const section = within(screen.getByRole('region', { name: 'needsYou' }));
+    expect(
+      section.getByRole('link', { name: 'Open Stopped post' }),
+    ).toBeVisible();
+    expect(
+      section.queryByRole('link', { name: 'Open Manually paused' }),
+    ).not.toBeInTheDocument();
+    expect(
+      section.queryByRole('button', { name: 'retry' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole('link', { name: 'Open Stopped post' }),
+    ).toHaveLength(1);
+  });
+
+  it('lists failed posts under Needs you and every post once', () => {
     mocks.queryData = {
       articles: [],
       newsletters: [],

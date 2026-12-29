@@ -3,6 +3,7 @@ import { CredentialMentionList } from '@genfeedai/agent/components/CredentialMen
 import { TeamMentionList } from '@genfeedai/agent/components/TeamMentionList';
 import type { CredentialMentionItem } from '@genfeedai/agent/services/agent-api.service';
 import type { TeamMentionItem } from '@genfeedai/agent/types/mention.types';
+import { PersonaAvailabilityMode } from '@genfeedai/contracts';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -174,6 +175,7 @@ describe('CharacterMentionList', () => {
         command={vi.fn()}
         items={[
           {
+            availabilityMode: PersonaAvailabilityMode.ALL_BRANDS,
             availableBrandCount: 3,
             handle: 'anna',
             hasReferenceImage: true,
@@ -195,7 +197,9 @@ describe('CharacterMentionList', () => {
       />,
     );
 
-    expect(screen.getAllByText('sharedBadge')).toHaveLength(1);
+    expect(screen.getAllByText(/^sharedBadge/)).toHaveLength(1);
+    // No number for all brands: the viewer may see only some of them.
+    expect(screen.getByText('sharedBadgeAllBrands')).toBeInTheDocument();
   });
 
   it('supports keyboard selection', () => {

@@ -197,7 +197,7 @@ export const AGENT_CLIENTS_COPY_DE: AgentClientsCopy = {
       'Verbinden Sie Ihren Agenten mit Ihrem Genfeed-Workspace.',
     othersTitle: 'Genfeed mit anderen KI-Agenten nutzen',
     platformsDescription: (name) =>
-      `${name} entwirft und plant für jeden Kanal, den Sie in Genfeed verbinden, und veröffentlicht mit Ihrem Einverständnis.`,
+      `${name} entwirft und plant für die Kanäle, die Sie in Genfeed verbinden, und veröffentlicht mit Ihrem Einverständnis. YouTube ist nur in der Genfeed-App verfügbar.`,
     platformsTitle: (name) => `Auf welchen Plattformen kann ${name} posten?`,
     signUp: 'Jetzt loslegen',
     title: (name) => `Genfeed für ${name}`,
@@ -338,7 +338,7 @@ export const AGENT_CLIENTS_COPY_DE: AgentClientsCopy = {
       'Entwirf drei LinkedIn-Posts aus meinem neuesten Blogartikel und halte sie zur Prüfung zurück.',
       'Erzeuge ein Produktvideo im Hochformat für TikTok und plane es für Freitag um 9 Uhr.',
       'Zeige die erfolgreichsten Posts der letzten Woche auf meinen verbundenen Kanälen.',
-      'Mach aus diesem Podcast-Transkript einen X-Thread und ein YouTube-Shorts-Skript.',
+      'Mach aus diesem Podcast-Transkript einen X-Thread und ein TikTok-Skript.',
     ],
     faq: {
       apiKey: (name) =>
@@ -353,7 +353,7 @@ export const AGENT_CLIENTS_COPY_DE: AgentClientsCopy = {
         'Sie können kostenlos ein Konto anlegen und Ihre Marke einrichten. Erzeugen und Veröffentlichen beginnen mit Ihrer ersten Zahlung: 5 $ für Credits im Wert von 10 $ oder ein Monatstarif; siehe https://genfeed.ai/de/pricing.',
       publish: (name) => `Kann ${name} ohne meine Freigabe veröffentlichen?`,
       publishAnswer: (name) =>
-        `Standardmäßig warten Entwürfe in Genfeed auf Ihre Prüfung. Zum Planen oder Veröffentlichen muss ${name} zuerst in Ihrem Chat bei Ihnen nachfragen. Genfeed kann nicht prüfen, ob das geschehen ist, außer bei YouTube und Newslettern, die immer Ihre Freigabe in Genfeed brauchen. Um das für jeden Kanal zu verlangen, aktivieren Sie für die Marke, dass eine Person jeden Post freigeben muss, oder verbinden Sie sich mit einem API-Schlüssel, der nur Entwürfe erlaubt.`,
+        `Standardmäßig warten Entwürfe in Genfeed auf Ihre Prüfung. Zum Planen oder Veröffentlichen muss ${name} zuerst in Ihrem Chat bei Ihnen nachfragen. Genfeed kann nicht prüfen, ob das geschehen ist, außer bei Newslettern, die immer Ihre Freigabe in Genfeed brauchen. Um das für jeden Kanal zu verlangen, aktivieren Sie für die Marke, dass eine Person jeden Post freigeben muss, oder verbinden Sie sich mit einem API-Schlüssel, der nur Entwürfe erlaubt.`,
       source: 'Wo finde ich den Quellcode und die Einrichtungsanleitung?',
       sourceAnswer: (repository, docs) =>
         `Das Agent-Repository ist ${repository}. Verbindung, OAuth, API-Schlüssel und Berechtigungsumfänge sind unter ${docs} dokumentiert.`,

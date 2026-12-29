@@ -64,7 +64,12 @@ describe('BotChatService', () => {
   const agentTurns = { accept: vi.fn() };
   const agent = { handleThreadUiAction: vi.fn() };
   const answers = { answer: vi.fn(), findOpenQuestion: vi.fn() };
-  const buttons = { read: vi.fn(), restore: vi.fn(), take: vi.fn() };
+  const buttons = {
+    peek: vi.fn(),
+    read: vi.fn(),
+    restore: vi.fn(),
+    take: vi.fn(),
+  };
   const threads = { find: vi.fn(), findStartedTurn: vi.fn() };
   const transport = {
     acknowledgePress: vi.fn(),
@@ -143,6 +148,7 @@ describe('BotChatService', () => {
       received.push(sent);
     });
     buttons.read.mockReturnValue({ index: 0, token: 'abcdefghijkl' });
+    buttons.peek.mockResolvedValue(card);
     buttons.take.mockResolvedValue(card);
     cache.withLock.mockImplementation(
       (_key: string, run: () => Promise<unknown>) => run(),
@@ -204,6 +210,20 @@ describe('BotChatService', () => {
       expect(conversations).toEqual([
         { linkId: 'link-1', threadId: 'thread-new' },
       ]);
+    });
+
+    it('marks the turn and its card presses as started in a chat app, outside the Genfeed app', async () => {
+      await service.handleMessage(message);
+      await service.handlePress(press);
+
+      const chatApp = {
+        generationEntry: {
+          attribution: 'server_verified',
+          channel: 'chat_app',
+        },
+      };
+      expect(turns[0]?.principal).toMatchObject(chatApp);
+      expect(approvals[0]?.principal).toMatchObject(chatApp);
     });
 
     it('continues the thread the chat is in', async () => {
@@ -311,6 +331,34 @@ describe('BotChatService', () => {
       expect(received).toEqual([]);
     });
 
+    it.each([
+      ['linked', true],
+      ['not linked', false],
+    ])(
+      'tells a person who asks for help how to reach a person (%s)',
+      async (_, isLinked) => {
+        if (!isLinked) accountLinks.resolve.mockResolvedValue(null);
+
+        for (const text of ['help', '/help', 'Support?', ' HUMAN ']) {
+          await service.handleMessage({ ...message, text });
+        }
+
+        expect(received).toHaveLength(4);
+        for (const [to, text] of received) {
+          expect(to).toBe('42');
+          expect(text).toContain('support@genfeed.ai');
+        }
+        expect(turns).toEqual([]);
+        expect(accountLinks.startFromChat).not.toHaveBeenCalled();
+      },
+    );
+
+    it('lets the agent answer a message that only mentions help', async () => {
+      await service.handleMessage({ ...message, text: 'help me write a post' });
+
+      expect(turns).toHaveLength(1);
+    });
+
     it('says it reads text only', async () => {
       await service.handleMessage({ ...message, text: '' });
 
@@ -384,20 +432,37 @@ describe('BotChatService', () => {
       ['an account linked anew', { ...link, linkId: 'link-2' }],
       ['another person', { ...link, userId: 'user-2' }],
       ['another organization', { ...link, organizationId: 'org-2' }],
-    ])('does nothing for %s', async (_, current) => {
-      accountLinks.resolve.mockResolvedValue(current);
+    ])(
+      'does nothing for %s, and keeps the card for its owner',
+      async (_, current) => {
+        let kept: BotChatPendingCard | null = card;
+        buttons.peek.mockImplementation(async () => kept);
+        buttons.take.mockImplementation(async () => {
+          const taken = kept;
+          kept = null;
+          return taken;
+        });
+        accountLinks.resolve.mockResolvedValue(current);
 
-      await service.handlePress(press);
+        await service.handlePress(press);
 
-      expect(approvals).toEqual([]);
-      expect(notices).toEqual([
-        'This button no longer works. Write to me to go on.',
-      ]);
-    });
+        expect(approvals).toEqual([]);
+        expect(notices).toEqual([
+          'This button no longer works. Write to me to go on.',
+        ]);
+        expect(closed).toEqual([]);
+
+        accountLinks.resolve.mockResolvedValue(link);
+        await service.handlePress(press);
+
+        expect(approvals).toHaveLength(1);
+      },
+    );
 
     it.each([
       ['a made-up token', () => buttons.read.mockReturnValue(null)],
-      ['a used card', () => buttons.take.mockResolvedValue(null)],
+      ['a used card', () => buttons.peek.mockResolvedValue(null)],
+      ['a card used meanwhile', () => buttons.take.mockResolvedValue(null)],
       [
         'an unknown button',
         () => buttons.read.mockReturnValue({ index: 9, token: 'abcdefghijkl' }),

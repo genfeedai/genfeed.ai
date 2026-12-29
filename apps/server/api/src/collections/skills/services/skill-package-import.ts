@@ -5,6 +5,7 @@ import { parseSkillPackageManifest } from '@api/collections/skills/utils/skill-p
 import { ValidationException } from '@api/exceptions/validation.exception';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { Prisma } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 
 export async function importValidatedSkillPackage(
@@ -55,12 +56,16 @@ export async function importValidatedSkillPackage(
           'Active organization membership is required',
         );
       // tenant-scope-ignore: personal import duplicates are scoped to canonical ownerUserId with null organization and brand, including across organizations
-      const duplicates = await tx.$queryRaw<{ id: string }[]>`
+      const duplicates = await runHandledRawSql(
+        'brand-filtered',
+        () =>
+          tx.$queryRaw<{ id: string }[]>`
         SELECT "id" FROM "skills" WHERE "ownerKind"='user'
         AND "ownerUserId"=${actor.userId} AND "organizationId" IS NULL
         AND "brandId" IS NULL AND "isDeleted"=false
         AND lower(config->>'slug')=${parsed.slug}
-      `;
+      `,
+      );
       if (duplicates.length)
         throw new ConflictException(
           'A personal skill with this slug already exists',

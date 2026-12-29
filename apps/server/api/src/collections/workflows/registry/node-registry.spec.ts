@@ -35,6 +35,8 @@ describe('workflow presentation node registry', () => {
       'effect-captions',
       'effect-color-grade',
       'effect-ken-burns',
+      'effect-label-composite',
+      'orbitBlockout',
       'effect-portrait-blur',
       'effect-split-screen',
       'effect-text-overlay',
@@ -62,6 +64,16 @@ describe('workflow presentation node registry', () => {
     ]);
   });
 
+  it.each(['ai-generate-image', 'ai-generate-video'])(
+    'accepts catalog keys on %s without a fixed list or default',
+    (type) => {
+      const field = getNodeDefinition(type)?.configSchema.model;
+      expect(field).toMatchObject({ required: true, type: 'string' });
+      expect(field?.options).toBeUndefined();
+      expect(field?.default).toBeUndefined();
+    },
+  );
+
   it('keeps representative definitions and source-corpus limits available', () => {
     expect(getNodeDefinition('ai-generate-image')).toMatchObject({
       category: 'ai',
@@ -73,7 +85,7 @@ describe('workflow presentation node registry', () => {
       configSchema: {
         clipCount: { default: 5, max: 20, min: 2 },
         durationSeconds: { default: 30, max: 300, min: 1 },
-        wordsPerSecond: { default: 3.5, max: 6, min: 1 },
+        wordsPerSecond: { default: 3, max: 6, min: 1 },
       },
       icon: 'FileText',
       label: 'Talking-head Script',

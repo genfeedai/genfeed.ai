@@ -10,16 +10,18 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from '@ui/primitives/select';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import DefaultModelSelectItems from '@/features/models/components/models/DefaultModelSelectItems';
+import DefaultModelSelectValue from '@/features/models/components/models/DefaultModelSelectValue';
 import { WRITING_MODEL_ROWS } from '@/features/models/constants/default-model-rows';
-import { useDefaultModelChoices } from '@/features/models/hooks/useDefaultModelChoices';
-import { useEnabledTextModelOptions } from '@/features/models/hooks/useEnabledTextModelOptions';
+import {
+  useEnabledTextModelOptions,
+  useWritingModelValue,
+} from '@/features/models/hooks/useEnabledTextModelOptions';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 
 const INHERIT_VALUE = 'inherit';
@@ -35,7 +37,7 @@ export default function BrandWritingModelsSection({
   const textModelOptions = useEnabledTextModelOptions(
     settings?.enabledModelIds,
   );
-  const { getSavedLabel } = useDefaultModelChoices();
+  const readWritingModel = useWritingModelValue();
   const [isSaving, setIsSaving] = useState(false);
   const getBrandsService = useAuthedService((token: string) =>
     BrandsService.getInstance(token),
@@ -72,15 +74,14 @@ export default function BrandWritingModelsSection({
           <Select
             disabled={isSaving}
             onValueChange={(value) => handleChange(field, value)}
-            value={brand[field] || INHERIT_VALUE}
+            value={readWritingModel(brand[field] ?? '') || INHERIT_VALUE}
           >
             <SelectTrigger id={`brand-${field}`} className="w-full">
-              <SelectValue>
-                {getSavedLabel(
-                  { field, options: textModelOptions },
-                  brand[field] ?? '',
-                )}
-              </SelectValue>
+              <DefaultModelSelectValue
+                field={field}
+                options={textModelOptions}
+                savedKey={readWritingModel(brand[field] ?? '')}
+              />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={INHERIT_VALUE}>
@@ -89,7 +90,7 @@ export default function BrandWritingModelsSection({
               <DefaultModelSelectItems
                 field={field}
                 options={textModelOptions}
-                savedKey={brand[field] ?? ''}
+                savedKey={readWritingModel(brand[field] ?? '')}
               />
             </SelectContent>
           </Select>

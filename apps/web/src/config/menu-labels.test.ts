@@ -7,12 +7,10 @@ import es from '../../messages/es/common.json';
 import fr from '../../messages/fr/common.json';
 import { ANALYTICS_MENU_ITEMS } from './analytics-menu-items.config';
 import { AUTOMATION_MENU_ITEMS } from './automation-menu-items.config';
-import { CONNECTORS_MENU_ITEMS } from './connectors-menu-items.config';
 import { DISCOVERY_MENU_ITEMS } from './discovery-menu-items.config';
 import { LIBRARY_MENU_ITEMS } from './library-menu-items.config';
 import { APP_MENU_ITEMS } from './menu-items.config';
 import { translateMenuItems, translateMenuLabel } from './menu-labels';
-import { ORG_MENU_ITEMS } from './org-menu-items.config';
 import { PUBLISHING_MENU_ITEMS } from './publishing-menu-items.config';
 import { buildSettingsMenuItems } from './settings-menu-items.config';
 
@@ -26,10 +24,8 @@ const SHELL_MENUS: Record<string, readonly MenuItemConfig[]> = {
   analytics: ANALYTICS_MENU_ITEMS,
   app: APP_MENU_ITEMS,
   automation: AUTOMATION_MENU_ITEMS,
-  connectors: CONNECTORS_MENU_ITEMS,
   discovery: DISCOVERY_MENU_ITEMS,
   library: LIBRARY_MENU_ITEMS,
-  org: ORG_MENU_ITEMS,
   publishing: PUBLISHING_MENU_ITEMS,
   settingsBrand: buildSettingsMenuItems({
     ...SETTINGS_OPTIONS,
@@ -120,7 +116,7 @@ describe('translateMenuItems', () => {
 
   it.each([
     ['Messages', 'fr:messages'],
-    ['Connectors', 'fr:connectors'],
+    ['Connections', 'fr:connections'],
     ['Organization', 'fr:organization'],
     ['Acme', 'Acme'],
   ])('translates the section title %s', (label, expected) => {

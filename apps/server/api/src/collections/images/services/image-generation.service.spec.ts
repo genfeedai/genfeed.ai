@@ -1,9 +1,10 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CreateImageDto } from '@api/collections/images/dto/create-image.dto';
+import type { EditImageDto } from '@api/collections/images/dto/edit-image.dto';
 import { ImageGenerationService } from '@api/collections/images/services/image-generation.service';
+import type { ImageGenerationContext } from '@api/collections/images/services/image-generation.types';
 import { ImageGenerationAdmissionService } from '@api/collections/images/services/image-generation-admission.service';
 import { ImageGenerationCreditsService } from '@api/collections/images/services/image-generation-credits.service';
-import { imageDispatchClaimsFixture } from '@api/collections/images/services/image-generation-dispatch-claim.fixture';
 import { ImageGenerationFailureEventsService } from '@api/collections/images/services/image-generation-failure-events.service';
 import { resolveImageGenerationProvider } from '@api/collections/images/services/image-generation-provider.util';
 import { ImageGenerationProviderDispatchService } from '@api/collections/images/services/image-generation-provider-dispatch.service';
@@ -15,12 +16,25 @@ import { KlingAiImageGenerationProviderAdapter } from '@api/collections/images/s
 import { LeonardoImageGenerationProviderAdapter } from '@api/collections/images/services/providers/leonardo-image-generation-provider.adapter';
 import { ReplicateImageGenerationProviderAdapter } from '@api/collections/images/services/providers/replicate-image-generation-provider.adapter';
 import { SdxlImageGenerationProviderAdapter } from '@api/collections/images/services/providers/sdxl-image-generation-provider.adapter';
+import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import { noCharacterAdmission } from '@api/collections/personas/utils/character-admission.util';
+import type { GenerationPlaceholderScope } from '@api/common/interfaces/generation-placeholder-lifecycle.interface';
 import type { RequestWithContext as ExpressRequest } from '@api/common/middleware/request-context.middleware';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
+import { ReplicatePredictionFailedError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import { buildFlux2KleinInput } from '@api/services/prompt-builder/builders/replicate/flux-2-klein.builder';
+import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
+import { RouterController } from '@api/services/router/router.controller';
+import type {
+  GenerationKind,
+  GenerationKindAccessService,
+} from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import {
+  AssetCategory,
+  IngredientCategory,
   IngredientOrigin,
   IngredientStatus,
   ModelCategory,
@@ -29,54 +43,64 @@ import {
   RouterPriority,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import { mapReplicateBillingTiers } from '@genfeedai/pricing';
-import { REPLICATE_VARIANT_FIXTURES } from '@genfeedai/pricing/reviewed-rates/replicate-variants.fixture';
+import { TRAINED_MODEL_IMAGE_RATE } from '@genfeedai/pricing';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-/**
- * Regression coverage for the three #859 hardening fixes carried into
- * {@link ImageGenerationService} by the #778 refactor (mirror of the videos set
- * in #853):
- *  - F1: the deferred credit authorization scales with the real number of
- *    billable provider calls (Fal + non-batch Replicate fan out; batch Replicate
- *    and single-output providers do not).
- *  - F2: a failed fan-out output is attributed to that specific output, never to
- *    the primary.
- *  - F3: non-batch Replicate requests exactly one output per call.
- */
+import { ForbiddenException } from '@nestjs/common';
+import { describe, expect, it } from 'vitest';
 
 const ORG = 'org-1';
 const FOREIGN_ORG = 'org-foreign';
-const RESOLVED_BRAND = 'brand-resolved';
-const REFERENCE_CDN = 'https://cdn.genfeed.ai';
-const REFERENCE_INGREDIENTS_ENDPOINT = `${REFERENCE_CDN}/ingredients`;
+const BRAND = 'brand-1';
+const CDN = 'https://cdn.genfeed.ai';
 
-// REPLICATE_BYTEDANCE_SEEDREAM_5_LITE / _4_5 and REPLICATE_FAST_FLUX_TRAINER are
-// the batch-capable IMAGE models in MODEL_OUTPUT_CAPABILITIES; everything else is
-// non-batch. Use the `seedream-5-lite` key (no dot) so the provider registry's
-// owner/model matcher resolves it to the Replicate adapter.
+/** Takes every output in one provider call. */
 const BATCH_MODEL = MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDREAM_5_LITE;
-// Recraft V4 now compiles through the remaining-family brief. Fan-out
-// arithmetic still uses this non-batch Replicate key; exemption coverage
-// uses an enumerated non-generative transform.
-const NON_BATCH_REPLICATE_MODEL = MODEL_KEYS.REPLICATE_RECRAFT_AI_RECRAFT_V4;
-const NON_GENERATIVE_EXEMPT_MODEL = MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE;
+/** Takes one output per provider call. */
+const RECRAFT = MODEL_KEYS.REPLICATE_RECRAFT_AI_RECRAFT_V4;
+const UPSCALE = MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE;
 const FAL_MODEL = MODEL_KEYS.FAL_NANO_BANANA_2;
-const SINGLE_OUTPUT_MODEL = MODEL_KEYS.LEONARDOAI;
+const LEONARDO = MODEL_KEYS.LEONARDOAI;
+const FLUX_SCHNELL = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_SCHNELL;
+const FLUX_3 = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE;
+const FLUX_3_EDIT = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE_EDIT;
+const FLUX_2_PRO = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_PRO;
+const IMAGEN = MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4;
+const KLEIN = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B;
+const IDEOGRAM_EDIT = MODEL_KEYS.REPLICATE_IDEOGRAM_AI_IDEOGRAM_4_5;
+const MAI_EDIT = MODEL_KEYS.FAL_MAI_IMAGE_2_7_EDIT;
 
-const buildUser = (organizationId: string = ORG): User =>
+type Row = Record<string, unknown> & { id: string };
+type Image = Row & {
+  generationHarness: Record<string, unknown>;
+  metadata: Record<string, unknown> & { id: string };
+  providerData: Record<string, unknown>;
+};
+type Job = {
+  /** Source actions that were claimed when the provider got the job. */
+  claimed: string[];
+  input: Record<string, unknown>;
+  model: string;
+  provider: 'fal' | 'leonardo' | 'replicate';
+  /** The images as they were stored when the provider got the job. */
+  stored: Image[];
+};
+type Asked = {
+  category: ModelCategory;
+  eligibleModelKeys?: string[];
+  hasImageInput?: boolean;
+  prioritize?: string;
+};
+
+const userOf = (organizationId = ORG): User =>
   ({
+    brandId: BRAND,
     id: 'auth-user-1',
-    brandId: 'brand-from-token',
     organizationId,
     userId: 'user-1',
   }) as unknown as User;
 
-const buildRequest = (
-  overrides: Record<string, unknown> = {},
-): ExpressRequest =>
+const requestWith = (overrides: Record<string, unknown> = {}): ExpressRequest =>
   ({
     originalUrl: '/api/images',
     params: {},
@@ -84,1177 +108,1387 @@ const buildRequest = (
     ...overrides,
   }) as unknown as ExpressRequest;
 
-const baseDto = (overrides: Partial<CreateImageDto> = {}): CreateImageDto =>
-  ({
-    height: 1080,
-    model: NON_BATCH_REPLICATE_MODEL,
-    text: 'a sunset over the ocean',
-    width: 1920,
-    ...overrides,
-  }) as CreateImageDto;
+/** A request whose price is worked out, and held, once the model is known. */
+const pricedRequest = (overrides: Record<string, unknown> = {}) =>
+  requestWith({ creditsConfig: { deferred: true }, ...overrides });
 
-const createService = () => {
-  let savedDocCount = 0;
+const imageUrl = (id: string) => `${CDN}/ingredients/images/${id}`;
+
+/**
+ * The generation stages on in-memory storage. Admission, pricing, dispatch and
+ * the provider adapters are the real services; providers, tables, the wallet
+ * and notices only keep what they are given.
+ */
+function createWorld(quotes?: ModelCreditQuoteService) {
+  const images: Image[] = [];
+  const library: Row[] = [];
+  const assets: Row[] = [];
+  const brands: Row[] = [];
+  const prompts: Row[] = [];
+  const jobs: Job[] = [];
+  const builds: Array<Record<string, unknown>> = [];
+  const enhancements: Array<Record<string, unknown>> = [];
+  const routed: Asked[] = [];
+  const failures: Array<Record<string, unknown>> = [];
+  const errors: unknown[][] = [];
+  const claims = new Map<string, string[]>();
+  const holds = new Map<string, { credits: number; state: string }>();
+  const registry = new Map<string, Record<string, unknown>>();
+  const prices = new Map<string, Record<string, unknown>>();
+  /** What the provider answers next; after that, a new job id. */
+  const answers: Array<string | Error> = [];
+  const brand: Row = {
+    description: 'desc',
+    id: BRAND,
+    label: 'Brand',
+    organizationId: ORG,
+    primaryColor: '#fff',
+    secondaryColor: '#000',
+    text: 'text',
+  };
+  brands.push(brand);
+  const world = {
+    balance: 1_000,
+    brandKit: { references: [] as Row[] },
+    buildInput: (params: Record<string, unknown>): Record<string, unknown> => ({
+      prompt: params.prompt,
+    }),
+    /** Characters another brand or organization shared with a brand. */
+    characters: [] as Array<{
+      brandId: string;
+      id: string;
+      owner?: string;
+      personaId: string;
+    }>,
+    /** The model the registry falls back to. */
+    defaultFor: (asked: Asked): string =>
+      asked.category === ModelCategory.IMAGE_EDIT ? IDEOGRAM_EDIT : RECRAFT,
+    disabledModels: new Set<string>(),
+    enhance: (_prompt: string): Record<string, unknown> => ({}),
+    isClaimLost: false,
+    kindsOff: [] as GenerationKind[],
+    isRegistryEmpty: false,
+    lockedBrands: new Set<string>(),
+    lostCharacters: new Set<string>(),
+    organization: {} as Record<string, unknown>,
+    /** What a finished prediction returns; by default one picture per output. */
+    output: ({ input }: Job, id: string): unknown =>
+      Array.from(
+        { length: Number(input.max_images ?? input.num_images ?? 1) },
+        (_, index) => `https://replicate/${id}-${index}.png`,
+      ),
+    privateModels: new Map<string, string>(),
+    retiredModels: new Set<string>(),
+    select: (_asked: Asked): Record<string, unknown> => ({
+      selectedModel: FAL_MODEL,
+    }),
+  };
+
+  const fits = (value: unknown, wanted: unknown) =>
+    wanted === undefined ||
+    ((wanted as { in?: unknown[] } | null)?.in?.includes(value) ??
+      value === wanted);
+  const matches = (row: Row, query: Record<string, unknown>) =>
+    Object.entries(query).every(([field, wanted]) =>
+      fits(field === 'isDeleted' ? Boolean(row.isDeleted) : row[field], wanted),
+    );
+  const findIn =
+    (...tables: Row[][]) =>
+    async (query: Record<string, unknown>) =>
+      tables.flat().find((row) => matches(row, query)) ?? null;
+
+  const predictions = new Map<string, Job>();
+  const submit = async (
+    provider: Job['provider'],
+    model: string,
+    input: Job['input'],
+    onStarted?: () => Promise<void>,
+  ) => {
+    await onStarted?.();
+    const job: Job = {
+      claimed: [...claims.keys()],
+      input,
+      model,
+      provider,
+      stored: structuredClone(images),
+    };
+    jobs.push(job);
+    const answer = answers.shift() ?? `job-${jobs.length}`;
+    if (answer instanceof Error) throw answer;
+    predictions.set(answer, job);
+    return answer;
+  };
+
+  const unused = {} as never;
+  const logger = Object.assign(createMockLogger(), {
+    error: (...entry: unknown[]) => {
+      errors.push(entry);
+    },
+  });
   const sharedService = {
-    createMediaDocuments: vi.fn().mockImplementation((_user, params) => {
-      const n = savedDocCount++;
-      return Promise.resolve({
-        ingredientData: {
-          id: `ing-${n}`,
-          parentId: params.parentId,
-          toString: () => `ing-${n}`,
-        },
-        metadataData: { id: `meta-${n}` },
-      });
-    }),
-  };
-
-  const brandsService = {
-    findOne: vi.fn().mockResolvedValue({
-      id: RESOLVED_BRAND,
-      description: 'desc',
-      label: 'Brand',
-      organizationId: ORG,
-      primaryColor: '#fff',
-      secondaryColor: '#000',
-      text: 'text',
-    }),
-    resolveBrandKitAssets: vi.fn().mockResolvedValue({ references: [] }),
-  };
-  const organizationSettingsService = {
-    findOne: vi.fn().mockResolvedValue(null),
-  };
-  const modelRegistrationService = {
-    validateModelForOrg: vi
-      .fn<
-        (
-          model: string,
-          organizationId: string,
-        ) => Promise<
-          | {
-              endpoint: string;
-              provider: ModelProvider;
-              category?: ModelCategory;
-            }
-          | undefined
-        >
-      >()
-      .mockResolvedValue(undefined),
-  };
-  const modelsService = {
-    findOne: vi.fn().mockImplementation(async ({ key }) => ({
-      key,
-      provider: resolveImageGenerationProvider(key),
-      cost: 10,
-      ...(key === MODEL_KEYS.REPLICATE_IDEOGRAM_AI_IDEOGRAM_4_5
-        ? {
-            rateVersion: 'edit-test-rate',
-            requiredSelectorKeys: ['quality'],
-            reviewedPricing: {
-              version: 'edit-test-rate',
-              currency: 'USD',
-              reviewStatus: 'approved',
-              sourceUrl: 'https://replicate.com/ideogram-ai/ideogram-4-5',
-              verifiedAt: new Date().toISOString(),
-              rates: [
-                {
-                  component: 'edited-image',
-                  unit: 'output',
-                  unitPriceUsd: 0.06,
-                  when: { quality: 'medium' },
-                },
-              ],
-            },
-          }
-        : {}),
-    })),
-  };
-  const creditsUtilsService = {
-    checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(true),
-    getOrganizationCreditsBalance: vi.fn().mockResolvedValue(1000),
-  };
-  const promptsService = {
-    create: vi.fn().mockResolvedValue({ id: 'prompt-doc', original: 'built' }),
-    findOne: vi.fn().mockResolvedValue(null),
-    patch: vi.fn().mockResolvedValue({ id: 'prompt-doc', original: 'built' }),
-  };
-  const enhancementService = {
-    enhance: vi
-      .fn()
-      .mockImplementation(
-        async (input: {
-          prompt: string;
-          brandId: string;
-          harness?: boolean;
-        }) => ({
-          originalPrompt: input.prompt,
-          enhancedPrompt: input.prompt,
-          brandId: input.brandId,
-          status: input.harness === false ? 'skipped' : 'applied',
-          source: input.harness === undefined ? 'default' : 'request',
-          appliedPacks: [],
+    createMediaDocuments: async (user: User, data: Record<string, unknown>) => {
+      const position = images.length + 1;
+      const id = `image-${position}`;
+      const metadata = {
+        height: data.height,
+        id: `metadata-${position}`,
+        model: data.model,
+        providerData: data.providerData,
+        width: data.width,
+      };
+      images.push({
+        ...structuredClone({
+          ...data,
+          organizationId: user.organizationId,
+          status: IngredientStatus.PROCESSING,
         }),
-      ),
+        id,
+        metadata,
+      } as unknown as Image);
+      return {
+        ingredientData: { id, parentId: data.parentId },
+        metadataData: { id: metadata.id },
+      };
+    },
   };
-  const promptBuilderService = {
-    buildPrompt: vi.fn().mockResolvedValue({
-      input: { prompt: 'built-prompt' },
-      templateUsed: 'template',
-      templateVersion: '1.0.0',
-    }),
+  const metadataService = {
+    patch: async (id: string, change: object) => {
+      const image = images.find(({ metadata }) => metadata.id === id);
+      for (const [key, value] of Object.entries(change))
+        if (image && value !== undefined) image.metadata[key] = value;
+    },
   };
-  const klingAIService = { queueGenerateImage: vi.fn() };
-  const leonardoaiService = {
-    generateImage: vi.fn().mockResolvedValue('leo-gen'),
-  };
-  const falService = {
-    generateImage: vi.fn().mockResolvedValue({ url: 'https://fal/0.png' }),
-  };
-  const higgsFieldService = {
-    generateTextToImage: vi.fn(),
-    waitForImageCompletion: vi.fn(),
-  };
-  const replicateService = {
-    cancelPrediction: vi.fn().mockResolvedValue(undefined),
-    generateTextToImage: vi.fn().mockResolvedValue('rep-gen'),
-    getPrediction: vi.fn().mockResolvedValue({
-      output: ['https://replicate/generated.png'],
-      status: 'succeeded',
-    }),
-  };
-  const metadataService = { patch: vi.fn().mockResolvedValue(undefined) };
   const imagesService = {
-    findAll: vi.fn().mockResolvedValue({ docs: [] }),
-    findByIds: vi.fn().mockResolvedValue([]),
-    findOne: vi.fn().mockResolvedValue({
-      id: 'ing-0',
-      status: IngredientStatus.PROCESSING,
+    findAll: async (query: Record<string, unknown>) => ({
+      docs: images.filter((image) => matches(image, query)),
     }),
-    patch: vi.fn().mockResolvedValue(undefined),
-    patchAll: vi.fn().mockResolvedValue({ modifiedCount: 1 }),
-  };
-  const personasService = {
-    resolveCharacterReferences: vi
-      .fn()
-      .mockResolvedValue(noCharacterAdmission()),
-  };
-  const activitiesService = {
-    record: vi.fn().mockResolvedValue({ id: { toString: () => 'act' } }),
-  };
-  const websocketService = {
-    publishBackgroundTaskUpdate: vi.fn().mockResolvedValue(undefined),
-    publishVideoComplete: vi.fn().mockResolvedValue(undefined),
-  };
-  const failedGenerationService = {
-    notifyFailedImageGeneration: vi.fn().mockResolvedValue(undefined),
-  };
-  const routerService = {
-    getDefaultModel: vi.fn().mockResolvedValue(NON_BATCH_REPLICATE_MODEL),
-    // Stands in for the registry policy: the first candidate the registry
-    // carries wins, otherwise the category default (#2422 Phase C).
-    resolveModelKey: vi
-      .fn()
-      .mockImplementation(
-        ({ candidates }: { candidates?: Array<string | null | undefined> }) => {
-          const key = candidates?.find((candidate): candidate is string =>
-            Boolean(candidate),
-          );
-
-          return Promise.resolve(
-            key
-              ? { key, source: 'candidate' }
-              : { key: NON_BATCH_REPLICATE_MODEL, source: 'registry-default' },
-          );
-        },
+    findByIds: async (ids: string[], organizationId: string) =>
+      [...library, ...images].filter((row) =>
+        matches(row, { id: { in: ids }, isDeleted: false, organizationId }),
       ),
-    selectModel: vi.fn(),
-  };
-  const pollingService = {
-    waitForMultipleIngredientsCompletion: vi
-      .fn()
-      .mockResolvedValue([{ id: 'ing-0', status: 'completed' }]),
-    waitForIngredientCompletion: vi
-      .fn()
-      .mockResolvedValue({ id: 'ing-0', status: 'completed' }),
-  };
-  const filesClientService = {
-    uploadToS3: vi.fn().mockResolvedValue({
-      height: 1080,
-      publicUrl: 'https://cdn/generated.png',
-      s3Key: 'images/generated.png',
-      size: 1024,
-      width: 1920,
-    }),
-  };
-  const assetsService = {
-    findOne: vi.fn().mockResolvedValue(null),
-  };
-  const ingredientsService = {
-    findOne: vi.fn().mockResolvedValue(null),
+    findOne: findIn(library, images),
+    patch: async (id: string, change: object) => {
+      Object.assign(images.find((image) => image.id === id) ?? {}, change);
+    },
+    patchAll: async (query: Record<string, unknown>, change: object) => {
+      const found = images.filter((image) => matches(image, query));
+      for (const image of found) Object.assign(image, change);
+      return { modifiedCount: found.length };
+    },
   };
   const configService = {
-    cdnUrl: REFERENCE_CDN,
-    ingredientsEndpoint: REFERENCE_INGREDIENTS_ENDPOINT,
+    cdnUrl: CDN,
+    ingredientsEndpoint: `${CDN}/ingredients`,
   };
-  const loggerService = createMockLogger();
-  const providerRegistry = new ImageGenerationProviderRegistryService(
-    new KlingAiImageGenerationProviderAdapter(klingAIService as never),
-    new FalImageGenerationProviderAdapter(falService as never),
-    new FliqImageGenerationProviderAdapter({} as never),
-    new LeonardoImageGenerationProviderAdapter(leonardoaiService as never),
-    new ReplicateImageGenerationProviderAdapter(replicateService as never),
-    new SdxlImageGenerationProviderAdapter(),
-    new HiggsFieldImageGenerationProviderAdapter(higgsFieldService as never),
-  );
-  const generationEventWebhookService = {
-    emitGenerationCompleted: vi.fn().mockResolvedValue(undefined),
-    emitGenerationFailed: vi.fn().mockResolvedValue(undefined),
+  const modelsService = {
+    findOne: async ({ key }: { key: string }) => ({
+      cost: 10,
+      key,
+      provider: resolveImageGenerationProvider(key),
+      ...prices.get(key),
+    }),
   };
-  const mediaGenerationCostService = {
-    recordGenerationCost: vi.fn().mockResolvedValue(undefined),
+  prices.set(IDEOGRAM_EDIT, {
+    rateVersion: 'edit-test-rate',
+    requiredSelectorKeys: ['quality'],
+    reviewedPricing: {
+      currency: 'USD',
+      rates: [
+        {
+          component: 'edited-image',
+          unit: 'output',
+          unitPriceUsd: 0.06,
+          when: { quality: 'medium' },
+        },
+      ],
+      reviewStatus: 'approved',
+      sourceUrl: 'https://replicate.com/ideogram-ai/ideogram-4-5',
+      verifiedAt: new Date().toISOString(),
+      version: 'edit-test-rate',
+    },
+  });
+  const personasService = {
+    resolveCharacterReferences: async (asked: {
+      brandId: string;
+      ingredientIds: string[];
+      organizationId: string;
+    }) => {
+      const admission = noCharacterAdmission();
+      for (const id of asked.ingredientIds) {
+        if (asked.brandId === BRAND && world.lostCharacters.has(id))
+          throw new NotFoundException('Reference image');
+        const character = world.characters.find(
+          (shared) =>
+            shared.id === id &&
+            shared.brandId === asked.brandId &&
+            asked.organizationId === ORG,
+        );
+        if (!character) continue;
+        admission.availableAvatarIds.add(id);
+        admission.personaId = character.personaId;
+        if (character.owner)
+          admission.grantedAvatarOwners.set(id, character.owner);
+      }
+      return admission;
+    },
   };
-  const dispatchClaims = imageDispatchClaimsFixture();
-  const providerDispatchService = new ImageGenerationProviderDispatchService(
-    activitiesService as never,
-    new ImageGenerationFailureEventsService(
-      failedGenerationService as never,
-      generationEventWebhookService as never,
-    ),
-    filesClientService as never,
-    {
-      bindOutput: vi.fn().mockResolvedValue(undefined),
-      deferPoolRelease: vi.fn(),
-      hasPool: vi.fn().mockReturnValue(false),
-      releaseOutput: vi.fn().mockResolvedValue('no-hold'),
-      releasePool: vi.fn().mockResolvedValue(undefined),
-      settleOutput: vi.fn().mockResolvedValue('no-hold'),
-    } as never,
-    mediaGenerationCostService as never,
-    imagesService as never,
-    loggerService,
-    metadataService as never,
-    providerRegistry,
-    sharedService as never,
-    websocketService as never,
-    { open: vi.fn(), accepted: vi.fn() } as never,
-    dispatchClaims as never,
-  );
-  const creditsService = new ImageGenerationCreditsService(
-    creditsUtilsService as never,
-    modelsService as never,
-    providerRegistry,
-    {
-      isByokActiveForProvider: vi.fn().mockResolvedValue(false),
-      resolveApiKey: vi.fn().mockResolvedValue(undefined),
-    } as never,
-    testModelCreditQuote(modelsService as never, 'replicate'),
-    promptBuilderService as never,
-  );
-  const admissionService = new ImageGenerationAdmissionService(
-    assetsService as never,
-    configService as never,
-    creditsService,
-    imagesService as never,
-    ingredientsService as never,
-    loggerService,
-    personasService as never,
-    dispatchClaims as never,
-  );
+  const modelRegistrationService = {
+    validateModelForOrg: async (
+      model: string,
+      organizationId: string,
+      options?: { isAllowlistSkipped?: boolean },
+    ) => {
+      const owner = world.privateModels.get(model);
+      if (
+        (owner && owner !== organizationId) ||
+        (world.disabledModels.has(model) && !options?.isAllowlistSkipped)
+      )
+        throw new ForbiddenException('Model not available');
+      return registry.get(model);
+    },
+  };
+  const promptBuilderService = {
+    buildPrompt: async (_model: string, params: Record<string, unknown>) => {
+      builds.push(params);
+      return {
+        input: world.buildInput(params),
+        templateUsed: 'template',
+        templateVersion: '1.0.0',
+      };
+    },
+  };
+  const routerService = {
+    resolveModelKey: async (
+      asked: Asked & { candidates?: Array<string | null | undefined> },
+    ) => {
+      if (world.isRegistryEmpty)
+        return { key: RECRAFT, source: 'fallback-constant' };
+      const key = asked.candidates?.find(
+        (candidate) => candidate && !world.retiredModels.has(candidate),
+      );
+      return key
+        ? { key, source: 'candidate' }
+        : { key: world.defaultFor(asked), source: 'registry-default' };
+    },
+    selectModel: async (asked: Asked) => {
+      routed.push(asked);
+      return { reason: 'best match', ...world.select(asked) };
+    },
+  };
+  const dispatchClaims = {
+    bindOutput: async (context: ImageGenerationContext, id: string) => {
+      claims.get(context.createImageDto.sourceActionId ?? '')?.push(id);
+    },
+    claim: async ({ createImageDto }: ImageGenerationContext) => {
+      const { sourceActionId } = createImageDto;
+      if (world.isClaimLost) return false;
+      if (sourceActionId) claims.set(sourceActionId, []);
+      return true;
+    },
+    findReplay: async (_organizationId: string, sourceActionId: string) => {
+      const ingredientIds = claims.get(sourceActionId);
+      return ingredientIds ? { ingredientIds } : null;
+    },
+    markSubmissionStarted: async () => undefined,
+    markUncertain: () => undefined,
+    releaseIfUnfenced: async (
+      { createImageDto }: ImageGenerationContext,
+      accepted?: ReadonlySet<string>,
+    ) => {
+      if (!accepted?.size) claims.delete(createImageDto.sourceActionId ?? '');
+    },
+  };
+  const closeHold = (state: string) => async (id: string) => {
+    const hold = holds.get(id);
+    if (hold) hold.state = state;
+    return hold ? state : 'no-hold';
+  };
 
+  const providerRegistry = new ImageGenerationProviderRegistryService(
+    new KlingAiImageGenerationProviderAdapter(unused),
+    new FalImageGenerationProviderAdapter({
+      generateImage: async (
+        endpoint: string,
+        input: Job['input'],
+        _key?: string,
+        onStarted?: () => Promise<void>,
+      ) => ({
+        url: `https://fal/${await submit('fal', endpoint, input, onStarted)}.png`,
+      }),
+    } as never),
+    new FliqImageGenerationProviderAdapter(unused),
+    new LeonardoImageGenerationProviderAdapter({
+      generateImage: (prompt: string, options: object) =>
+        submit('leonardo', LEONARDO, { ...options, prompt }),
+    } as never),
+    new ReplicateImageGenerationProviderAdapter({
+      cancelPrediction: async () => undefined,
+      generateTextToImage: (
+        model: string,
+        input: Job['input'],
+        _key?: string,
+        onStarted?: () => Promise<void>,
+      ) => submit('replicate', model, input, onStarted),
+      getPrediction: async (id: string) => {
+        const job = predictions.get(id);
+        return job
+          ? { output: world.output(job, id), status: 'succeeded' }
+          : { status: 'failed' };
+      },
+    } as never),
+    new SdxlImageGenerationProviderAdapter(),
+    new HiggsFieldImageGenerationProviderAdapter(unused),
+  );
   const service = new ImageGenerationService(
-    brandsService as never,
-    admissionService,
-    pollingService as never,
-    providerDispatchService,
+    {
+      findOne: findIn(brands),
+      resolveBrandKitAssets: async () => world.brandKit,
+    } as never,
+    new ImageGenerationAdmissionService(
+      {
+        assertGenerationKindAllowed: (organizationId, ...kinds) =>
+          generationKindsWithOff(...world.kindsOff).assertGenerationKindAllowed(
+            organizationId,
+            ...kinds,
+          ),
+      } as GenerationKindAccessService,
+      { findOne: findIn(assets) } as never,
+      configService as never,
+      new ImageGenerationCreditsService(
+        {
+          checkOrganizationCreditsAvailable: async (
+            _organizationId: string,
+            credits: number,
+          ) => credits <= world.balance,
+          getOrganizationCreditsBalance: async () => world.balance,
+        } as never,
+        modelsService as never,
+        providerRegistry,
+        {
+          isByokActiveForProvider: async () => false,
+          resolveApiKey: async () => undefined,
+        } as never,
+        quotes ?? testModelCreditQuote(modelsService as never, 'replicate'),
+        promptBuilderService as never,
+      ),
+      imagesService as never,
+      { findOne: findIn(library, images) } as never,
+      logger,
+      personasService as never,
+      dispatchClaims as never,
+    ),
+    {
+      waitForIngredientCompletion: async (id: string) =>
+        images.find((image) => image.id === id),
+      waitForMultipleIngredientsCompletion: async (ids: string[]) =>
+        images.filter(({ id }) => ids.includes(id)),
+    } as never,
+    new ImageGenerationProviderDispatchService(
+      { record: async () => ({ id: 'activity' }) } as never,
+      new ImageGenerationFailureEventsService(
+        {
+          notifyFailedImageGeneration: async (
+            id: string,
+            path: string,
+            user: User,
+            _room: string,
+            message: string,
+          ) => {
+            failures.push({
+              id,
+              message,
+              organizationId: user.organizationId,
+              path,
+            });
+          },
+        } as never,
+        {
+          emitGenerationCompleted: async () => undefined,
+          emitGenerationFailed: async () => undefined,
+        } as never,
+      ),
+      {
+        uploadToS3: async (id: string, folder: string) => ({
+          height: 1080,
+          publicUrl: `${CDN}/${folder}/${id}`,
+          s3Key: `${folder}/${id}.png`,
+          size: 1024,
+          width: 1920,
+        }),
+      } as never,
+      {
+        bindOutput: async (
+          _request: unknown,
+          { credits, ingredientId }: { credits: number; ingredientId: string },
+        ) => {
+          holds.set(ingredientId, { credits, state: 'held' });
+        },
+        deferPoolRelease: () => undefined,
+        releaseOutput: closeHold('released'),
+        releasePool: async () => undefined,
+        settleOutput: closeHold('charged'),
+      } as never,
+      { recordGenerationCost: async () => undefined } as never,
+      imagesService as never,
+      logger,
+      metadataService as never,
+      providerRegistry,
+      sharedService as never,
+      {
+        publishBackgroundTaskUpdate: async () => undefined,
+        publishVideoComplete: async () => undefined,
+      } as never,
+      { accepted: () => undefined, open: () => undefined } as never,
+      dispatchClaims as never,
+    ),
     imagesService as never,
-    organizationSettingsService as never,
-    loggerService,
+    { findOne: async () => world.organization } as never,
+    logger,
     modelRegistrationService as never,
     promptBuilderService as never,
-    promptsService as never,
+    {
+      create: async (data: Record<string, unknown>) => {
+        const prompt = { ...data, id: `prompt-${prompts.length + 1}` };
+        prompts.push(prompt);
+        return prompt;
+      },
+      findOne: findIn(prompts),
+      patch: async (id: string, change: object) =>
+        Object.assign(prompts.find((prompt) => prompt.id === id) ?? {}, change),
+    } as never,
     routerService as never,
     sharedService as never,
+    { bindCancelOnAbort: () => undefined } as never,
     {
-      bindCancelOnAbort: vi.fn(),
-      cancelProcessingIngredient: vi.fn(),
+      enhance: async (input: {
+        brandId: string;
+        brandMode?: string;
+        harness?: boolean;
+        prompt: string;
+      }) => {
+        enhancements.push(input);
+        const isOff = input.harness === false || input.brandMode === 'raw';
+        return {
+          appliedPacks: [],
+          brandId: input.brandId,
+          ...(input.brandMode ? { brandMode: input.brandMode } : {}),
+          enhancedPrompt: input.prompt,
+          originalPrompt: input.prompt,
+          source: input.harness === undefined ? 'default' : 'request',
+          status: isOff ? 'skipped' : 'applied',
+          ...world.enhance(input.prompt),
+        };
+      },
     } as never,
-    enhancementService as never,
     testMediaTaskModel(),
   );
 
-  return {
-    brandsService,
-    dispatchClaims,
-    creditsUtilsService,
-    failedGenerationService,
-    falService,
-    ingredientsService,
-    imagesService,
-    loggerService,
-    metadataService,
-    modelRegistrationService,
-    modelsService,
-    personasService,
-    promptBuilderService,
-    promptsService,
-    replicateService,
-    routerService,
-    service,
-    sharedService,
-    enhancementService,
+  /** Lets work the request left in the background finish before the test looks. */
+  const settled = async <T>(work: Promise<T>): Promise<T> => {
+    try {
+      return await work;
+    } finally {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
   };
-};
 
-function mockTenantIngredients(
-  ingredientsService: { findOne: ReturnType<typeof vi.fn> },
-  rows: Array<{ id: string; isDeleted?: boolean; organizationId: string }>,
-) {
-  ingredientsService.findOne.mockImplementation(
-    (query: { id?: string; isDeleted?: boolean; organizationId?: string }) => {
-      const row = rows.find((candidate) => candidate.id === query.id);
-      if (!row) {
-        return Promise.resolve(null);
-      }
-      if (
-        query.organizationId !== undefined &&
-        row.organizationId !== query.organizationId
-      ) {
-        return Promise.resolve(null);
-      }
-      if (query.isDeleted === false && row.isDeleted === true) {
-        return Promise.resolve(null);
-      }
-      return Promise.resolve({ id: row.id });
+  return Object.assign(world, {
+    answers,
+    assets,
+    brand,
+    brands,
+    builds,
+    claims,
+    /** Edits a picture as a person of the test organization would. */
+    edit: (id: string, dto: Partial<EditImageDto>, request = requestWith()) =>
+      settled(
+        service.editImage(
+          userOf(),
+          id,
+          { brandId: BRAND, prompt: 'Change only the sign to OPEN', ...dto },
+          request,
+        ),
+      ),
+    enhancements,
+    errors,
+    /** What a person is told a generation costs before they start it. */
+    estimate: (body: Record<string, unknown>) =>
+      new RouterController(
+        routerService as never,
+        logger,
+        new AgentGenerationEstimateService(
+          routerService as never,
+          modelRegistrationService as never,
+          logger,
+          quotes ?? unused,
+          promptBuilderService as never,
+          testMediaTaskModel(),
+        ),
+        {
+          assert: async (_user: User, brandId: string) => {
+            if (world.lockedBrands.has(brandId)) throw new ForbiddenException();
+          },
+        } as never,
+        personasService as never,
+        configService as never,
+      ).estimateGenerationCredits(body as never, userOf()),
+    failures,
+    /** Asks for an image as a person of the test organization would. */
+    generate: (
+      dto: Partial<CreateImageDto> = {},
+      {
+        onLinked,
+        onPriced,
+        request = requestWith(),
+        runReferences,
+        scope,
+        user = userOf(),
+      }: {
+        onLinked?: (id: string) => Promise<void>;
+        onPriced?: () => Promise<void>;
+        request?: ExpressRequest;
+        runReferences?: [];
+        scope?: GenerationPlaceholderScope;
+        user?: User;
+      } = {},
+    ) =>
+      settled(
+        service.generateImage(
+          user,
+          {
+            height: 1080,
+            model: RECRAFT,
+            text: 'a sunset over the ocean',
+            width: 1920,
+            ...dto,
+          } as CreateImageDto,
+          request,
+          onLinked,
+          scope,
+          onPriced,
+          runReferences,
+        ),
+      ),
+    holds,
+    images,
+    jobs,
+    /** Stores a finished library picture the request may refer to. */
+    own: (id: string, row: Record<string, unknown> = {}) => {
+      library.push({
+        brandId: BRAND,
+        category: IngredientCategory.IMAGE,
+        id,
+        metadata: { extension: 'png', height: 768, width: 1024 },
+        organizationId: ORG,
+        s3Key: `images/${id}.png`,
+        status: IngredientStatus.GENERATED,
+        ...row,
+      });
     },
-  );
+    prices,
+    prompts,
+    registry,
+    routed,
+  });
 }
+type World = ReturnType<typeof createWorld>;
 
-beforeEach(() => {
-  vi.clearAllMocks();
-});
+/** Nothing was saved, held, rewritten or sent for the request. */
+const expectNothingStarted = (world: World) =>
+  expect({
+    enhancements: world.enhancements,
+    holds: [...world.holds],
+    images: world.images,
+    jobs: world.jobs,
+    prompts: world.prompts,
+  }).toEqual({
+    enhancements: [],
+    holds: [],
+    images: [],
+    jobs: [],
+    prompts: [],
+  });
+
+const statusesOf = ({ images }: World) => images.map(({ status }) => status);
+const modelsOf = ({ images }: World) => images.map(({ model }) => model);
+const holdsOf = ({ holds }: World) => [...holds.values()];
 
 describe('ImageGenerationService', () => {
-  it('enhances once and persists the exact compiled provider prompt for every output', async () => {
-    const { service, enhancementService, replicateService, sharedService } =
-      createService();
-    enhancementService.enhance.mockResolvedValue({
-      originalPrompt: 'A bicycle',
-      enhancedPrompt: 'A red bicycle at dusk',
-      brandId: RESOLVED_BRAND,
-      status: 'applied',
-      source: 'brand',
+  it('saves the rewritten prompt it sends on every output', async () => {
+    const world = createWorld();
+    world.enhance = () => ({
       appliedPacks: [{ id: 'test-pack', version: '1' }],
+      enhancedPrompt: 'A red bicycle at dusk',
     });
-    await service.generateImage(
-      buildUser(),
-      baseDto({ text: 'A bicycle', outputs: 2 }),
-      buildRequest(),
-    );
-    expect(enhancementService.enhance).toHaveBeenCalledTimes(1);
-    expect(enhancementService.enhance).toHaveBeenCalledWith(
-      expect.objectContaining({
-        organizationId: ORG,
-        brandId: RESOLVED_BRAND,
-        prompt: 'A bicycle',
+
+    await world.generate({ outputs: 2, text: 'A bicycle' });
+
+    expect(world.enhancements).toMatchObject([
+      {
+        brandId: BRAND,
         contentType: 'image',
-      }),
-    );
-    const providerPrompt =
-      replicateService.generateTextToImage.mock.calls[0][1].prompt;
-    expect(providerPrompt).toContain('A red bicycle at dusk');
-    await vi.waitFor(() =>
-      expect(sharedService.createMediaDocuments.mock.calls).toHaveLength(2),
-    );
-    for (const [, document] of sharedService.createMediaDocuments.mock.calls) {
-      expect(document).toMatchObject({
-        origin: IngredientOrigin.GENERATED,
-        generationPrompt: providerPrompt,
+        organizationId: ORG,
+        prompt: 'A bicycle',
+      },
+    ]);
+    const sent = world.jobs.map(({ input }) => input.prompt);
+    expect(sent).toEqual([
+      expect.stringContaining('A red bicycle at dusk'),
+      sent[0],
+    ]);
+    expect(world.images).toMatchObject(
+      sent.map((prompt) => ({
         generationHarness: {
-          originalPrompt: 'A bicycle',
-          enhancedPrompt: providerPrompt,
-          status: 'applied',
           appliedPacks: [{ id: 'test-pack', version: '1' }],
-        },
-      });
-    }
-  });
-
-  it('preserves caller bytes through compilation and provider dispatch when off', async () => {
-    const { service, replicateService, sharedService } = createService();
-    const prompt = '  Keep THIS sentence.\n';
-    await service.generateImage(
-      buildUser(),
-      baseDto({
-        text: prompt,
-        harness: false,
-        style: 'cinematic',
-        isBrandingEnabled: true,
-      }),
-      buildRequest(),
-    );
-    expect(replicateService.generateTextToImage.mock.calls[0][1].prompt).toBe(
-      prompt,
-    );
-    expect(sharedService.createMediaDocuments).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        generationHarness: expect.objectContaining({
-          originalPrompt: prompt,
           enhancedPrompt: prompt,
-          status: 'skipped',
+          originalPrompt: 'A bicycle',
+          status: 'applied',
+        },
+        generationPrompt: prompt,
+        origin: IngredientOrigin.GENERATED,
+      })),
+    );
+  });
+
+  it('sends the typed text unchanged when enhancement is off', async () => {
+    const world = createWorld();
+    const text = '  Keep THIS sentence.\n';
+
+    await world.generate({
+      harness: false,
+      isBrandingEnabled: true,
+      style: 'cinematic',
+      text,
+    });
+
+    expect(world.jobs).toMatchObject([{ input: { prompt: text } }]);
+    expect(world.images).toMatchObject([
+      {
+        generationHarness: {
           appliedPacks: [],
-        }),
+          enhancedPrompt: text,
+          originalPrompt: text,
+          status: 'skipped',
+        },
         generationSource: 'generation-brief-exemption:raw_prompt_requested',
-        providerData: expect.objectContaining({
-          status: 'exempted',
-          reason: 'raw_prompt_requested',
-        }),
-      }),
-    );
-  });
-
-  it('forwards the explicit raw opt-out and the caller scope to enhancement', async () => {
-    const { service, enhancementService, replicateService } = createService();
-    await service.generateImage(
-      buildUser(),
-      baseDto({ text: 'A bicycle', brandMode: 'raw' }),
-      buildRequest(),
-    );
-    expect(enhancementService.enhance).toHaveBeenCalledWith(
-      expect.objectContaining({ brandMode: 'raw', prompt: 'A bicycle' }),
-    );
-    expect(replicateService.generateTextToImage).toHaveBeenCalled();
-  });
-
-  it('forwards an agent-authored prompt to the enhancement receipt', async () => {
-    const { service, enhancementService } = createService();
-    await service.generateImage(
-      buildUser(),
-      baseDto({ text: 'A bicycle', promptAuthor: 'agent_edited' }),
-      buildRequest(),
-    );
-    expect(enhancementService.enhance).toHaveBeenCalledWith(
-      expect.objectContaining({ promptAuthor: 'agent_edited' }),
-    );
-  });
-
-  it('rejects selected context in raw mode instead of silently changing the prompt', async () => {
-    const { service, replicateService } = createService();
-    await expect(
-      service.generateImage(
-        buildUser(),
-        baseDto({ harness: false, text: 'Raw prompt plus context' }),
-        buildRequest({ generationOriginalPrompt: 'Raw prompt' }),
-      ),
-    ).rejects.toThrow('Remove selected context');
-    expect(replicateService.generateTextToImage).not.toHaveBeenCalled();
-  });
-
-  it('returns the accepted source-action asset without dispatching the provider again', async () => {
-    const {
-      dispatchClaims,
-      imagesService,
-      replicateService,
-      service,
-      sharedService,
-      enhancementService,
-    } = createService();
-    dispatchClaims.findReplay.mockResolvedValue({
-      ingredientIds: ['ing-accepted'],
-    });
-    imagesService.findOne.mockResolvedValue({
-      id: 'ing-accepted',
-      metadata: { externalId: 'provider-job-1' },
-      organizationId: 'org-1',
-      status: IngredientStatus.PROCESSING,
-    });
-
-    const response = await service.generateImage(
-      buildUser(),
-      baseDto({
-        sourceActionId: 'generation-card-1',
-        waitForCompletion: false,
-      }),
-      buildRequest(),
-    );
-
-    expect(response).toMatchObject({ data: { id: 'ing-accepted' } });
-    expect(enhancementService.enhance).not.toHaveBeenCalled();
-    expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-    expect(replicateService.generateTextToImage).not.toHaveBeenCalled();
-  });
-
-  it('refuses a retried source action whose claim has no usable output', async () => {
-    const {
-      dispatchClaims,
-      imagesService,
-      replicateService,
-      service,
-      sharedService,
-    } = createService();
-    dispatchClaims.findReplay.mockResolvedValue({
-      ingredientIds: ['ing-orphaned'],
-    });
-    imagesService.findOne.mockResolvedValue(null);
-    const request = buildRequest({
-      creditsConfig: { reservationId: 'hold-1' },
-    });
-
-    await expect(
-      service.generateImage(
-        buildUser(),
-        baseDto({
-          sourceActionId: 'generation-card-orphaned',
-          waitForCompletion: false,
-        }),
-        request,
-      ),
-    ).rejects.toMatchObject({
-      response: { code: 'IMAGE_SUBMISSION_UNRESOLVED' },
-    });
-
-    expect(request).toMatchObject({
-      creditsConfig: { reservationId: 'hold-1', isPoolReleaseDeferred: true },
-    });
-    expect(imagesService.patch).not.toHaveBeenCalled();
-    expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-    expect(replicateService.generateTextToImage).not.toHaveBeenCalled();
-  });
-
-  it('dispatches a released source action and takes the claim first', async () => {
-    const { dispatchClaims, replicateService, service } = createService();
-    dispatchClaims.findReplay.mockResolvedValue(null);
-
-    await service.generateImage(
-      buildUser(),
-      baseDto({ sourceActionId: 'generation-card-released' }),
-      buildRequest(),
-    );
-
-    expect(dispatchClaims.claim).toHaveBeenCalledTimes(1);
-    expect(replicateService.generateTextToImage).toHaveBeenCalled();
-  });
-
-  it("keeps the winner's hold when a concurrent request loses the claim", async () => {
-    const { dispatchClaims, replicateService, service } = createService();
-    dispatchClaims.claim.mockResolvedValue(false);
-    const request = buildRequest({
-      creditsConfig: { reservationId: 'winning-hold' },
-    });
-
-    await expect(
-      service.generateImage(
-        buildUser(),
-        baseDto({
-          sourceActionId: 'generation-card-race',
-          waitForCompletion: false,
-        }),
-        request,
-      ),
-    ).rejects.toMatchObject({
-      response: { code: 'IMAGE_SUBMISSION_UNRESOLVED' },
-    });
-
-    expect(request).toMatchObject({
-      creditsConfig: {
-        reservationId: 'winning-hold',
-        isPoolReleaseDeferred: true,
+        providerData: { reason: 'raw_prompt_requested', status: 'exempted' },
       },
-    });
-    expect(replicateService.generateTextToImage).not.toHaveBeenCalled();
-  });
-
-  it('reuses a fresh source-action placeholder while provider dispatch may still be in flight', async () => {
-    const {
-      dispatchClaims,
-      imagesService,
-      replicateService,
-      service,
-      sharedService,
-    } = createService();
-    dispatchClaims.findReplay.mockResolvedValue({
-      ingredientIds: ['ing-in-flight'],
-    });
-    imagesService.findOne.mockResolvedValue({
-      createdAt: new Date(),
-      id: 'ing-in-flight',
-      metadata: { externalId: null },
-      organizationId: 'org-1',
-      status: IngredientStatus.PROCESSING,
-    });
-
-    const response = await service.generateImage(
-      buildUser(),
-      baseDto({
-        sourceActionId: 'generation-card-in-flight',
-        waitForCompletion: false,
-      }),
-      buildRequest(),
-    );
-
-    expect(response).toMatchObject({ data: { id: 'ing-in-flight' } });
-    expect(imagesService.patch).not.toHaveBeenCalled();
-    expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-    expect(replicateService.generateTextToImage).not.toHaveBeenCalled();
-  });
-
-  it('awaits durable placeholder linkage before provider dispatch', async () => {
-    const { replicateService, service, sharedService } = createService();
-    const order: string[] = [];
-    sharedService.createMediaDocuments.mockImplementation(async () => {
-      order.push('placeholder');
-      return {
-        ingredientData: { id: 'ing-linked' },
-        metadataData: { id: 'meta-linked' },
-      };
-    });
-    replicateService.generateTextToImage.mockImplementation(async () => {
-      order.push('provider');
-      return 'rep-gen';
-    });
-
-    await service.generateImage(
-      buildUser(),
-      baseDto({ waitForCompletion: true }),
-      buildRequest(),
-      async (ingredientId) => {
-        order.push(`linked:${ingredientId}`);
-      },
-    );
-
-    expect(order.slice(0, 3)).toEqual([
-      'placeholder',
-      'linked:ing-linked',
-      'provider',
     ]);
   });
 
-  it('fails the placeholder and skips provider dispatch when linkage rejects', async () => {
-    const { failedGenerationService, replicateService, service } =
-      createService();
+  it('adds no brand picture to a raw request', async () => {
+    const world = createWorld();
+    const style = testId('reference', 21);
+    world.own(style);
+    world.brandKit.references = [
+      { id: style, referenceCategory: 'STYLE', role: 'reference', url: 'u' },
+    ];
+
+    await world.generate({
+      brandMode: 'raw',
+      model: FAL_MODEL,
+      text: 'A bicycle',
+    });
+
+    expect(world.enhancements).toMatchObject([{ brandMode: 'raw' }]);
+    expect(world.jobs[0].input).toMatchObject({ prompt: 'A bicycle' });
+    expect(world.jobs[0].input).not.toHaveProperty('image_url');
+  });
+
+  it('tells enhancement that an agent wrote the prompt', async () => {
+    const world = createWorld();
+
+    await world.generate({ promptAuthor: 'agent_edited', text: 'A bicycle' });
+
+    expect(world.enhancements).toMatchObject([
+      { promptAuthor: 'agent_edited' },
+    ]);
+  });
+
+  it('refuses selected context in raw mode instead of changing the prompt', async () => {
+    const world = createWorld();
 
     await expect(
-      service.generateImage(
-        buildUser(),
-        baseDto(),
-        buildRequest(),
-        async () => {
-          throw new Error('run linkage failed');
+      world.generate(
+        { harness: false, text: 'Raw prompt plus context' },
+        { request: requestWith({ generationOriginalPrompt: 'Raw prompt' }) },
+      ),
+    ).rejects.toThrow('Remove selected context');
+
+    expect(world.jobs).toEqual([]);
+    expect(world.images).toEqual([]);
+  });
+
+  it('refuses an empty prompt and a brand of another organization', async () => {
+    const world = createWorld();
+    world.brands.push({ id: 'brand-foreign', organizationId: FOREIGN_ORG });
+
+    await expect(world.generate({ text: '' })).rejects.toMatchObject({
+      status: 400,
+    });
+    await expect(
+      world.generate({ brandId: 'brand-foreign' }),
+    ).rejects.toMatchObject({ status: 403 });
+
+    expectNothingStarted(world);
+  });
+
+  describe('when image generation is off', () => {
+    const refusal = { kind: 'image', status: 403 };
+
+    it.each([
+      ['a registered model', RECRAFT],
+      ['a Crun model', 'crun/some-image'],
+    ])('refuses %s before anything starts', async (_, model) => {
+      const world = createWorld();
+      world.kindsOff.push('image');
+
+      await expect(world.generate({ model })).rejects.toMatchObject(refusal);
+
+      expectNothingStarted(world);
+    });
+
+    it('still returns the image an earlier request made', async () => {
+      const world = createWorld();
+      const action = { sourceActionId: 'card-1' };
+      await world.generate(action);
+      world.kindsOff.push('image');
+
+      await expect(world.generate(action)).resolves.toMatchObject({
+        data: { id: 'image-1' },
+      });
+      expect(world.jobs).toHaveLength(1);
+    });
+  });
+
+  describe('a repeated source action', () => {
+    const action = { sourceActionId: 'card-1' };
+
+    it.each([
+      ['finished', RECRAFT, IngredientStatus.GENERATED],
+      ['still running', LEONARDO, IngredientStatus.PROCESSING],
+    ])(
+      'returns the %s image without a second job',
+      async (_, model, status) => {
+        const world = createWorld();
+        await world.generate({ ...action, model });
+
+        const response = await world.generate({ ...action, model });
+
+        expect(response).toMatchObject({ data: { id: 'image-1' } });
+        expect(statusesOf(world)).toEqual([status]);
+        expect(world.jobs).toHaveLength(1);
+        expect(world.enhancements).toHaveLength(1);
+      },
+    );
+
+    it('stays refused, with its hold, when the first image is gone', async () => {
+      const world = createWorld();
+      await world.generate(action);
+      world.images[0].isDeleted = true;
+      const request = requestWith({
+        creditsConfig: { reservationId: 'hold-1' },
+      });
+
+      await expect(world.generate(action, { request })).rejects.toMatchObject({
+        response: { code: 'IMAGE_SUBMISSION_UNRESOLVED' },
+      });
+
+      expect(request).toMatchObject({
+        creditsConfig: { isPoolReleaseDeferred: true, reservationId: 'hold-1' },
+      });
+      expect(world.jobs).toHaveLength(1);
+      expect(world.images).toHaveLength(1);
+    });
+
+    it('may run again after a confirmed failure, and is claimed before the job', async () => {
+      const world = createWorld();
+      world.answers.push(new Error('provider refused'));
+
+      await world.generate(action);
+      expect([...world.claims]).toEqual([]);
+      await world.generate(action);
+
+      expect(statusesOf(world)).toEqual([
+        IngredientStatus.FAILED,
+        IngredientStatus.GENERATED,
+      ]);
+      expect(world.jobs.map(({ claimed }) => claimed)).toEqual([
+        ['card-1'],
+        ['card-1'],
+      ]);
+      expect([...world.claims]).toEqual([['card-1', ['image-2']]]);
+    });
+
+    it("keeps the winner's hold when a simultaneous request loses", async () => {
+      const world = createWorld();
+      world.isClaimLost = true;
+      const request = requestWith({
+        creditsConfig: { reservationId: 'winning-hold' },
+      });
+
+      await expect(world.generate(action, { request })).rejects.toMatchObject({
+        response: { code: 'IMAGE_SUBMISSION_UNRESOLVED' },
+      });
+
+      expect(request).toMatchObject({
+        creditsConfig: {
+          isPoolReleaseDeferred: true,
+          reservationId: 'winning-hold',
+        },
+      });
+      expect(world.jobs).toEqual([]);
+      expect(statusesOf(world)).toEqual([IngredientStatus.FAILED]);
+    });
+
+    it('refuses to answer a new image with an edit made by the same action', async () => {
+      const world = createWorld();
+      const source = testId('editsource');
+      world.own(source);
+      await world.edit(source, action);
+
+      await expect(world.generate(action)).rejects.toMatchObject({
+        status: 409,
+      });
+
+      expect(world.jobs).toHaveLength(1);
+    });
+  });
+
+  it('waits until the caller has linked the image before it starts the job', async () => {
+    const world = createWorld();
+    const linked: Array<[id: string, jobs: number]> = [];
+
+    await world.generate(
+      { waitForCompletion: true },
+      {
+        onLinked: async (id) => {
+          await new Promise((resolve) => setImmediate(resolve));
+          linked.push([id, world.jobs.length]);
+        },
+      },
+    );
+
+    expect(linked).toEqual([['image-1', 0]]);
+    expect(world.jobs[0].stored).toMatchObject([{ id: 'image-1' }]);
+  });
+
+  it('fails the image and sends nothing when linking it fails', async () => {
+    const world = createWorld();
+
+    await expect(
+      world.generate(
+        {},
+        {
+          onLinked: async () => {
+            throw new Error('run linkage failed');
+          },
         },
       ),
     ).rejects.toThrow('run linkage failed');
 
-    expect(
-      failedGenerationService.notifyFailedImageGeneration,
-    ).toHaveBeenCalledWith(
-      'ing-0',
-      '/images/ing-0',
-      expect.objectContaining({ organizationId: ORG }),
-      expect.any(String),
-      'run linkage failed',
-    );
-    expect(replicateService.generateTextToImage).not.toHaveBeenCalled();
-  });
-
-  describe('prompt persistence', () => {
-    it('keeps a reviewed enhancement reusable without changing its status', async () => {
-      const promptId = testId('prompt');
-      const { service, promptsService, enhancementService } = createService();
-      promptsService.findOne.mockResolvedValue({
-        id: promptId,
-        original: 'Raw idea',
-        enhanced: 'Reviewed text',
-        status: PromptStatus.GENERATED,
-        isSkipEnhancement: false,
-      });
-      await service.generateImage(
-        buildUser(),
-        baseDto({
-          promptId,
-          text: 'Reviewed text',
-          requestedSkillSlugs: ['cinema'],
-        }),
-        buildRequest(),
-      );
-      expect(promptsService.patch).toHaveBeenCalledTimes(1);
-      expect(promptsService.patch).toHaveBeenCalledWith(promptId, {
-        renderTarget: 'prose',
-        renderedPrompt: expect.any(String),
-      });
-      expect(promptsService.create).not.toHaveBeenCalled();
-      expect(enhancementService.enhance).toHaveBeenCalledWith(
-        expect.objectContaining({
-          promptId,
-          prompt: 'Reviewed text',
-          requestedSkillSlugs: ['cinema'],
-        }),
-      );
-    });
-
-    it('stores the structured slots and the text the model was sent', async () => {
-      const { service, promptsService } = createService();
-
-      await service.generateImage(
-        buildUser(),
-        baseDto({
-          camera: 'wide angle',
-          lighting: 'golden hour',
-          subject: 'a fox',
-        }),
-        buildRequest(),
-      );
-
-      expect(promptsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          camera: 'wide angle',
-          lighting: 'golden hour',
-          subject: 'a fox',
-        }),
-      );
-      expect(promptsService.patch).toHaveBeenCalledWith('prompt-doc', {
-        renderTarget: 'prose',
-        renderedPrompt: expect.any(String),
-      });
-    });
-
-    it('reuses a submitted prompt document instead of creating a duplicate', async () => {
-      const promptId = testId('prompt');
-      const { service, promptsService } = createService();
-      promptsService.findOne.mockResolvedValue({
-        id: promptId,
-        original: 'a sunset over the ocean',
-      });
-      promptsService.patch.mockResolvedValue({
-        id: promptId,
-        original: 'a sunset over the ocean',
-      });
-
-      await service.generateImage(
-        buildUser(),
-        baseDto({
-          promptId,
-          text: 'a sunset over the ocean',
-        }),
-        buildRequest(),
-      );
-
-      expect(promptsService.create).not.toHaveBeenCalled();
-      expect(promptsService.patch).toHaveBeenCalledWith(
-        promptId,
-        expect.objectContaining({ status: PromptStatus.PROCESSING }),
-      );
-    });
-  });
-
-  describe('registry-backed model resolution (#2422 Phase C)', () => {
-    it('asks the router policy for the model, candidates in precedence order', async () => {
-      const { service, routerService } = createService();
-
-      await service.generateImage(
-        buildUser(),
-        baseDto({ model: FAL_MODEL }),
-        buildRequest(),
-      );
-
-      expect(routerService.resolveModelKey).toHaveBeenCalledWith({
-        candidates: [FAL_MODEL, undefined, undefined],
-        category: ModelCategory.IMAGE,
-        hasImageInput: false,
+    expect(world.images).toMatchObject([
+      {
+        generationError: 'run linkage failed',
+        status: IngredientStatus.FAILED,
+      },
+    ]);
+    expect(world.failures).toEqual([
+      {
+        id: 'image-1',
+        message: 'run linkage failed',
         organizationId: ORG,
+        path: '/images/image-1',
+      },
+    ]);
+    expect(world.jobs).toEqual([]);
+  });
+
+  describe('the saved prompt', () => {
+    const promptId = testId('prompt');
+    const savedPrompt = (row: Record<string, unknown>) => ({
+      id: promptId,
+      organizationId: ORG,
+      userId: 'user-1',
+      ...row,
+    });
+
+    it('keeps a reviewed enhancement reusable', async () => {
+      const world = createWorld();
+      world.prompts.push(
+        savedPrompt({
+          enhanced: 'Reviewed text',
+          isSkipEnhancement: false,
+          original: 'Raw idea',
+          status: PromptStatus.GENERATED,
+        }),
+      );
+
+      await world.generate({
+        promptId,
+        requestedSkillSlugs: ['cinema'],
+        text: 'Reviewed text',
       });
+
+      expect(world.prompts).toEqual([
+        savedPrompt({
+          enhanced: 'Reviewed text',
+          isSkipEnhancement: false,
+          original: 'Raw idea',
+          renderedPrompt: world.jobs[0].input.prompt,
+          renderTarget: 'prose',
+          status: PromptStatus.GENERATED,
+        }),
+      ]);
+      expect(world.enhancements).toMatchObject([
+        {
+          prompt: 'Reviewed text',
+          promptId,
+          requestedSkillSlugs: ['cinema'],
+        },
+      ]);
     });
 
-    it('generates with the registry answer when the requested key is not routable', async () => {
-      const { service, routerService, modelRegistrationService, falService } =
-        createService();
+    it('holds the picked slots and the text the model was sent', async () => {
+      const world = createWorld();
 
-      routerService.resolveModelKey.mockResolvedValue({
-        key: FAL_MODEL,
-        source: 'registry-default',
+      await world.generate({
+        camera: 'wide angle',
+        lighting: 'golden hour',
+        subject: 'a fox',
       });
 
-      await service.generateImage(
-        buildUser(),
-        baseDto({ model: 'retired/model' }),
-        buildRequest(),
-      );
-
-      expect(modelRegistrationService.validateModelForOrg).toHaveBeenCalledWith(
-        FAL_MODEL,
-        ORG,
-      );
-      expect(falService.generateImage).toHaveBeenCalled();
+      expect(world.prompts).toMatchObject([
+        {
+          camera: 'wide angle',
+          lighting: 'golden hour',
+          original: 'a sunset over the ocean',
+          renderedPrompt: world.jobs[0].input.prompt,
+          renderTarget: 'prose',
+          subject: 'a fox',
+        },
+      ]);
+      expect(world.images).toMatchObject([{ promptId: 'prompt-1' }]);
     });
 
-    it('skips the organization model list only when the caller says the platform chose the model', async () => {
-      const { service, modelRegistrationService } = createService();
+    it("reuses the person's own prompt, never another person's", async () => {
+      const world = createWorld();
+      world.prompts.push(savedPrompt({ original: 'a sunset' }));
 
-      await service.generateImage(
-        buildUser(),
-        baseDto({ model: FAL_MODEL }),
-        buildRequest(),
-        undefined,
-        { groupId: 'group-1', groupIndex: 0, isAllowlistSkipped: true },
-      );
+      await world.generate({ promptId });
+      world.prompts[0].userId = 'user-2';
+      await world.generate({ promptId });
 
-      expect(modelRegistrationService.validateModelForOrg).toHaveBeenCalledWith(
+      expect(world.prompts).toMatchObject([
+        { id: promptId, model: RECRAFT, status: PromptStatus.PROCESSING },
+        { id: 'prompt-2', userId: 'user-1' },
+      ]);
+      expect(world.images).toMatchObject([
+        { promptId },
+        { promptId: 'prompt-2' },
+      ]);
+    });
+  });
+
+  describe('choosing the model (#2422)', () => {
+    it("tries the request, the brand's default, the organization's, then the registry", async () => {
+      const world = createWorld();
+      world.brand.defaultImageModel = FLUX_SCHNELL;
+      world.organization.defaultImageModel = LEONARDO;
+
+      await world.generate({ model: FAL_MODEL });
+      for (const model of [FAL_MODEL, FLUX_SCHNELL, LEONARDO]) {
+        world.retiredModels.add(model);
+        await world.generate({ model: FAL_MODEL });
+      }
+
+      expect(modelsOf(world)).toEqual([
         FAL_MODEL,
-        ORG,
-        { isAllowlistSkipped: true },
-      );
+        FLUX_SCHNELL,
+        LEONARDO,
+        RECRAFT,
+      ]);
+      expect(world.jobs.map(({ provider }) => provider)).toEqual([
+        'fal',
+        'replicate',
+        'leonardo',
+        'replicate',
+      ]);
+      expect(world.errors).toEqual([]);
     });
 
-    it('dispatches a Fal partner selection key to its exact registered endpoint', async () => {
-      const {
-        service,
-        modelRegistrationService,
-        falService,
-        replicateService,
-      } = createService();
-      const selectionKey = 'fal/google/nano-banana-2-lite';
+    it('asks for a default that takes the attached picture', async () => {
+      const world = createWorld();
+      const picture = testId('picture');
+      world.own(picture);
+      world.defaultFor = ({ hasImageInput }) =>
+        hasImageInput ? FAL_MODEL : RECRAFT;
+
+      await world.generate({ model: undefined, references: [picture] });
+      await world.generate({ model: undefined });
+
+      expect(modelsOf(world)).toEqual([FAL_MODEL, RECRAFT]);
+    });
+
+    it('lets the platform use a model the organization switched off', async () => {
+      const world = createWorld();
+      world.disabledModels.add(FAL_MODEL);
+
+      await expect(world.generate({ model: FAL_MODEL })).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expectNothingStarted(world);
+      await world.generate(
+        { model: FAL_MODEL },
+        {
+          scope: {
+            groupId: 'group-1',
+            groupIndex: 0,
+            isAllowlistSkipped: true,
+          },
+        },
+      );
+
+      expect(world.images).toMatchObject([
+        { groupId: 'group-1', groupIndex: 0, model: FAL_MODEL },
+      ]);
+    });
+
+    it('sends a partner model to its registered endpoint', async () => {
+      const world = createWorld();
+      const model = 'fal/google/nano-banana-2-lite';
       const endpoint = 'google/nano-banana-2-lite';
-      modelRegistrationService.validateModelForOrg.mockResolvedValue({
+      world.registry.set(model, {
         category: ModelCategory.IMAGE,
         endpoint,
         provider: ModelProvider.FAL,
       });
 
-      await service.generateImage(
-        buildUser(),
-        baseDto({ model: selectionKey }),
-        buildRequest(),
-      );
+      await world.generate({ model });
 
-      expect(falService.generateImage).toHaveBeenCalledWith(
-        endpoint,
-        expect.any(Object),
-        undefined,
-        expect.any(Function),
-        expect.any(Function),
-      );
-      expect(replicateService.generateTextToImage).not.toHaveBeenCalled();
+      expect(world.jobs).toMatchObject([{ model: endpoint, provider: 'fal' }]);
+      expect(modelsOf(world)).toEqual([model]);
     });
 
-    it('logs an error when the registry had nothing and the constant was used', async () => {
-      const { service, routerService, loggerService } = createService();
-
-      routerService.resolveModelKey.mockResolvedValue({
-        key: NON_BATCH_REPLICATE_MODEL,
-        source: 'fallback-constant',
+    it('refuses a model made for other work, and one no provider runs', async () => {
+      const world = createWorld();
+      world.registry.set(FAL_MODEL, {
+        category: ModelCategory.VIDEO,
+        endpoint: FAL_MODEL,
+        provider: ModelProvider.FAL,
       });
 
-      await service.generateImage(buildUser(), baseDto(), buildRequest());
-
-      expect(loggerService.error).toHaveBeenCalledWith(
-        'Image model resolved from constant fallback',
-        expect.objectContaining({ model: NON_BATCH_REPLICATE_MODEL }),
+      await expect(world.generate({ model: FAL_MODEL })).rejects.toThrow(
+        'Select a model for this image operation.',
       );
+      await expect(world.generate({ model: 'nobody' })).rejects.toMatchObject({
+        response: { detail: 'Invalid model for image generation' },
+      });
+
+      expectNothingStarted(world);
+    });
+
+    it('reports that the registry was empty and a constant was used', async () => {
+      const world = createWorld();
+      world.isRegistryEmpty = true;
+
+      await world.generate({ model: undefined });
+
+      expect(modelsOf(world)).toEqual([RECRAFT]);
+      expect(world.errors).toEqual([
+        [
+          'Image model resolved from constant fallback',
+          expect.objectContaining({ model: RECRAFT }),
+        ],
+      ]);
     });
 
     it('stores why Auto chose the model, and nothing when the request named it', async () => {
-      const { routerService, service, sharedService } = createService();
+      const world = createWorld();
       const autoModel = { prioritize: 'balanced', reasons: ['past_results'] };
-      routerService.selectModel.mockResolvedValue({
-        autoModel,
-        reason: 'better recent results',
-        selectedModel: FAL_MODEL,
-      });
+      world.select = () => ({ autoModel, selectedModel: FAL_MODEL });
 
-      await service.generateImage(
-        buildUser(),
-        baseDto({ autoSelectModel: true, model: undefined }),
-        buildRequest(),
-      );
-      await service.generateImage(
-        buildUser(),
-        baseDto({ model: FAL_MODEL }),
-        buildRequest(),
-      );
+      await world.generate({ autoSelectModel: true, model: RECRAFT });
+      await world.generate({ model: FAL_MODEL });
 
-      const receipts = sharedService.createMediaDocuments.mock.calls.map(
-        ([, input]) => input.generationHarness,
-      );
-      expect(receipts.map((receipt) => receipt.autoModel)).toEqual([
-        autoModel,
-        undefined,
-      ]);
-    });
-
-    it('leaves auto-select on the scoring path', async () => {
-      const { service, routerService } = createService();
-
-      routerService.selectModel.mockResolvedValue({
-        reason: 'best match',
-        selectedModel: FAL_MODEL,
-      });
-
-      await service.generateImage(
-        buildUser(),
-        baseDto({ autoSelectModel: true }),
-        buildRequest(),
-      );
-
-      expect(routerService.selectModel).toHaveBeenCalledWith(
-        expect.objectContaining({
+      expect(world.routed).toMatchObject([
+        {
           category: ModelCategory.IMAGE,
           organizationId: ORG,
-        }),
-      );
-      expect(routerService.resolveModelKey).not.toHaveBeenCalled();
+          prioritize: 'balanced',
+        },
+      ]);
+      expect(modelsOf(world)).toEqual([FAL_MODEL, FAL_MODEL]);
+      expect(
+        world.images.map(
+          ({ generationHarness }) => generationHarness.autoModel,
+        ),
+      ).toEqual([autoModel, undefined]);
     });
 
     it('lets Auto pick a model that takes the attached picture', async () => {
-      const { ingredientsService, routerService, service, sharedService } =
-        createService();
-      const pictureId = testId('picture');
-      mockTenantIngredients(ingredientsService, [
-        { id: pictureId, organizationId: ORG },
+      const world = createWorld();
+      const picture = testId('picture');
+      world.own(picture);
+      world.select = ({ hasImageInput }) => ({
+        selectedModel: hasImageInput ? FAL_MODEL : RECRAFT,
+      });
+
+      await world.generate({ autoSelectModel: true, references: [picture] });
+      await world.generate({ autoSelectModel: true });
+
+      expect(modelsOf(world)).toEqual([FAL_MODEL, RECRAFT]);
+    });
+  });
+
+  describe("an organization's trained model (#14049)", () => {
+    const TRAINED_KEY = 'genfeedai/acme/flower-style';
+    const TRAINED_VERSION = `genfeedai/flower-style:${'0f'.repeat(32)}`;
+    const TRIGGER_WORD = 'FLWRSTYL';
+    const trainedWorld = () => {
+      const world = createWorld();
+      world.registry.set(TRAINED_KEY, {
+        category: ModelCategory.IMAGE,
+        endpoint: TRAINED_VERSION,
+        provider: ModelProvider.REPLICATE,
+        triggerWord: TRIGGER_WORD,
+      });
+      world.privateModels.set(TRAINED_KEY, ORG);
+      world.prices.set(TRAINED_KEY, {
+        cost: 0,
+        provider: ModelProvider.REPLICATE,
+        providerCostUsd: TRAINED_MODEL_IMAGE_RATE.unitPriceUsd,
+      });
+      return world;
+    };
+
+    it.each([
+      ['a vase on a table', `${TRIGGER_WORD} a vase on a table`],
+      [
+        `a vase of ${TRIGGER_WORD} flowers`,
+        `a vase of ${TRIGGER_WORD} flowers`,
+      ],
+    ])('sends and saves %j as %j', async (text, prompt) => {
+      const world = trainedWorld();
+
+      await world.generate({ model: TRAINED_KEY, text });
+
+      expect(world.jobs).toMatchObject([
+        { input: { prompt }, model: TRAINED_VERSION, provider: 'replicate' },
       ]);
-      routerService.selectModel.mockImplementation(
-        async ({ hasImageInput }: { hasImageInput?: boolean }) => ({
-          reason: 'best match',
-          selectedModel: hasImageInput ? FAL_MODEL : NON_BATCH_REPLICATE_MODEL,
-        }),
-      );
+      expect(world.images).toMatchObject([
+        {
+          generationHarness: { enhancedPrompt: prompt },
+          generationPrompt: prompt,
+        },
+      ]);
+    });
 
-      for (const references of [[pictureId], undefined]) {
-        await service.generateImage(
-          buildUser(),
-          baseDto({ autoSelectModel: true, references }),
-          buildRequest(),
-        );
-      }
+    it('is refused to another organization before anything starts', async () => {
+      const world = trainedWorld();
+      world.brands.push({ id: BRAND, organizationId: FOREIGN_ORG });
 
-      expect(
-        sharedService.createMediaDocuments.mock.calls.map(
-          ([, input]) => input.model,
+      await expect(
+        world.generate({ model: TRAINED_KEY }, { user: userOf(FOREIGN_ORG) }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expectNothingStarted(world);
+    });
+
+    it('charges a finished image and returns the hold of a refused one', async () => {
+      const world = trainedWorld();
+      const dto = { model: TRAINED_KEY, waitForCompletion: true };
+
+      await world.generate(dto, { request: pricedRequest() });
+      world.answers.push(new ReplicatePredictionFailedError('job', 'failed'));
+      await expect(
+        world.generate(dto, { request: pricedRequest() }),
+      ).rejects.toBeInstanceOf(ReplicatePredictionFailedError);
+
+      const { credits } = holdsOf(world)[0];
+      expect(credits).toBeGreaterThan(0);
+      expect(holdsOf(world)).toEqual([
+        { credits, state: 'charged' },
+        { credits, state: 'released' },
+      ]);
+    });
+
+    it('keeps the hold when nobody knows whether the provider took the job', async () => {
+      const world = trainedWorld();
+      world.answers.push(new Error('connection lost'));
+
+      await expect(
+        world.generate(
+          { model: TRAINED_KEY, waitForCompletion: true },
+          { request: pricedRequest() },
         ),
-      ).toEqual([FAL_MODEL, NON_BATCH_REPLICATE_MODEL]);
+      ).rejects.toThrow('connection lost');
+
+      expect(holdsOf(world)).toMatchObject([{ state: 'held' }]);
+      expect(statusesOf(world)).toEqual([IngredientStatus.PROCESSING]);
     });
   });
 
-  describe('deferred credit authorization (multi-output, F1)', () => {
-    it('multiplies the authorized amount by outputs for Fal (always fans out)', async () => {
-      const { service, creditsUtilsService } = createService();
+  describe('the price of several outputs', () => {
+    it.each([
+      ['one call per output on Fal', FAL_MODEL, 2, 20],
+      ['one call per output on Replicate', RECRAFT, 3, 30],
+      ['one call for the whole batch', BATCH_MODEL, 3, 30],
+      ['a provider that only makes one', LEONARDO, 4, 10],
+      ['FLUX Schnell', FLUX_SCHNELL, 2, 20],
+      ['Imagen 4', IMAGEN, 2, 20],
+    ])('counts what is made with %s', async (_, model, outputs, amount) => {
+      const world = createWorld();
+      const request = pricedRequest();
 
-      await service.generateImage(
-        buildUser(),
-        baseDto({ model: FAL_MODEL, outputs: 2 }),
-        buildRequest({ creditsConfig: { deferred: true } }),
-      );
+      await world.generate({ model, outputs }, { request });
 
-      // base 10 x 2 fan-out outputs = 20
-      expect(
-        creditsUtilsService.checkOrganizationCreditsAvailable,
-      ).toHaveBeenCalledWith(ORG, 20);
+      expect(request).toMatchObject({
+        creditsConfig: { amount, deferred: false },
+      });
+      expect(world.balance).toBeGreaterThan(amount);
     });
 
-    it('multiplies the authorized amount by outputs for non-batch Replicate', async () => {
-      const { service, creditsUtilsService } = createService();
+    it('starts no job above the price the person accepted', async () => {
+      const world = createWorld();
 
-      await service.generateImage(
-        buildUser(),
-        baseDto({ model: NON_BATCH_REPLICATE_MODEL, outputs: 3 }),
-        buildRequest({ creditsConfig: { deferred: true } }),
-      );
+      await expect(
+        world.generate(
+          { maximumImageCredits: 19, outputs: 2 },
+          { request: pricedRequest() },
+        ),
+      ).rejects.toThrow('The image price changed');
 
-      // base 10 x 3 separate provider calls = 30
-      expect(
-        creditsUtilsService.checkOrganizationCreditsAvailable,
-      ).toHaveBeenCalledWith(ORG, 30);
+      expect(world.jobs).toEqual([]);
+      expect(holdsOf(world)).toEqual([]);
     });
 
-    it('does not multiply for batch-capable Replicate models', async () => {
-      const { service, creditsUtilsService } = createService();
+    it('starts no job that the balance does not cover', async () => {
+      const world = createWorld();
+      world.balance = 19;
 
-      await service.generateImage(
-        buildUser(),
-        baseDto({ model: BATCH_MODEL, outputs: 3 }),
-        buildRequest({ creditsConfig: { deferred: true } }),
-      );
+      await expect(
+        world.generate({ outputs: 2 }, { request: pricedRequest() }),
+      ).rejects.toMatchObject({ status: 402 });
 
-      // The configured flat tariff is per output, independently of batch request count.
-      expect(
-        creditsUtilsService.checkOrganizationCreditsAvailable,
-      ).toHaveBeenCalledWith(ORG, 30);
-    });
-
-    it('does not multiply for single-output providers (e.g. Leonardo)', async () => {
-      const { service, creditsUtilsService } = createService();
-
-      await service.generateImage(
-        buildUser(),
-        baseDto({ model: SINGLE_OUTPUT_MODEL, outputs: 4 }),
-        buildRequest({ creditsConfig: { deferred: true } }),
-      );
-
-      // single-output providers ignore `outputs` -> never over-charge by N
-      expect(
-        creditsUtilsService.checkOrganizationCreditsAvailable,
-      ).toHaveBeenCalledWith(ORG, 10);
+      expect(world.jobs).toEqual([]);
+      expect(holdsOf(world)).toEqual([]);
+      expect(statusesOf(world)).toEqual([IngredientStatus.FAILED]);
     });
   });
 
-  describe('non-batch Replicate outputs (F3)', () => {
-    it('requests exactly one output per call for non-batch models', async () => {
-      const { service, replicateService } = createService();
+  describe('several outputs', () => {
+    it('makes one call per output when the model takes no batch', async () => {
+      const world = createWorld();
 
-      await service.generateImage(
-        buildUser(),
-        baseDto({
-          model: NON_BATCH_REPLICATE_MODEL,
-          outputs: 3,
-          waitForCompletion: true,
-        }),
-        buildRequest(),
+      await world.generate(
+        { outputs: 3, waitForCompletion: true },
+        { request: pricedRequest() },
       );
 
-      expect(replicateService.generateTextToImage).toHaveBeenCalledTimes(3);
+      expect(world.jobs).toHaveLength(3);
+      expect(
+        world.images.map(({ metadata, s3Key }) => [
+          metadata.externalId,
+          metadata.result,
+          s3Key,
+        ]),
+      ).toEqual(
+        [1, 2, 3].map((n) => [
+          `job-${n}`,
+          `https://replicate/job-${n}-0.png`,
+          `images/image-${n}.png`,
+        ]),
+      );
+      expect(holdsOf(world)).toEqual(
+        Array(3).fill({ credits: 10, state: 'charged' }),
+      );
     });
 
-    it('requests all outputs in a single call for batch-capable models', async () => {
-      const {
-        service,
-        promptBuilderService,
-        replicateService,
-        metadataService,
-      } = createService();
-      replicateService.generateTextToImage.mockResolvedValue('rep');
-      replicateService.getPrediction.mockResolvedValue({
-        output: [
-          'https://replicate/generated-0.png',
-          'https://replicate/generated-1.png',
-          'https://replicate/generated-2.png',
-        ],
-        status: 'succeeded',
+    it('asks a batch model once and gives every image its own picture', async () => {
+      const world = createWorld();
+
+      await world.generate({
+        model: BATCH_MODEL,
+        outputs: 3,
+        waitForCompletion: true,
       });
 
-      await service.generateImage(
-        buildUser(),
-        baseDto({ model: BATCH_MODEL, outputs: 3, waitForCompletion: true }),
-        buildRequest(),
+      expect(world.jobs).toMatchObject([
+        {
+          input: { max_images: 3, sequential_image_generation: 'auto' },
+          model: BATCH_MODEL,
+          stored: [{ id: 'image-1' }, { id: 'image-2' }, { id: 'image-3' }],
+        },
+      ]);
+      expect(world.builds).toEqual([]);
+      expect(
+        world.images.map(({ metadata }) => [
+          metadata.externalId,
+          metadata.result,
+        ]),
+      ).toEqual(
+        [0, 1, 2].map((n) => [
+          `job-1_${n}`,
+          `https://replicate/job-1-${n}.png`,
+        ]),
+      );
+    });
+
+    it('fails and refunds only the picture a batch did not return', async () => {
+      const world = createWorld();
+      world.output = (_job, id) => [`https://replicate/${id}.png`];
+
+      await world.generate(
+        { model: BATCH_MODEL, outputs: 2, waitForCompletion: true },
+        { request: pricedRequest() },
       );
 
-      // SeeDream 5 Lite compiles a brief, so the legacy prompt-builder path is
-      // skipped. Batch size still has to ride on the provider payload.
-      expect(promptBuilderService.buildPrompt).not.toHaveBeenCalled();
-      expect(replicateService.generateTextToImage).toHaveBeenCalledWith(
-        BATCH_MODEL,
-        expect.objectContaining({
-          max_images: 3,
-          sequential_image_generation: 'auto',
-        }),
-        undefined,
-        expect.any(Function),
-      );
-      // Batch model -> one provider call, indexed external ids on each placeholder.
-      expect(replicateService.generateTextToImage).toHaveBeenCalledTimes(1);
-      const externalIds = metadataService.patch.mock.calls.map(
-        ([, entity]) => (entity as { externalId?: string }).externalId,
-      );
-      expect(externalIds).toContain('rep_0');
-      expect(externalIds).toContain('rep_1');
-      expect(externalIds).toContain('rep_2');
+      expect(statusesOf(world)).toEqual([
+        IngredientStatus.GENERATED,
+        IngredientStatus.FAILED,
+      ]);
+      expect(holdsOf(world)).toEqual([
+        { credits: 10, state: 'charged' },
+        { credits: 10, state: 'released' },
+      ]);
     });
+
+    it.each([
+      ['Replicate', RECRAFT, true],
+      ['Fal', FAL_MODEL, false],
+    ])(
+      'fails the output that broke on %s, not the first',
+      async (_, model, isAwaited) => {
+        const world = createWorld();
+        world.answers.push('first', new Error('boom'));
+
+        const run = world.generate({
+          model,
+          outputs: 2,
+          waitForCompletion: isAwaited,
+        });
+        // Fal answers with the placeholder and finishes in the background.
+        if (isAwaited) await expect(run).rejects.toThrow('boom');
+        else await run;
+
+        expect(statusesOf(world)).toEqual([
+          IngredientStatus.GENERATED,
+          IngredientStatus.FAILED,
+        ]);
+        expect(world.failures).toMatchObject([
+          { id: 'image-2', message: 'boom', path: '/images/image-2' },
+        ]);
+      },
+    );
   });
 
-  describe('fan-out failure attribution (F2)', () => {
-    it('marks the specific failed additional output, not the primary', async () => {
-      const { service, replicateService, failedGenerationService } =
-        createService();
-      // Primary call succeeds (ing-0); the additional output's call fails (ing-1).
-      replicateService.generateTextToImage
-        .mockResolvedValueOnce('rep-gen-0')
-        .mockRejectedValueOnce(new Error('boom'));
-
-      const error = await service
-        .generateImage(
-          buildUser(),
-          baseDto({
-            model: NON_BATCH_REPLICATE_MODEL,
-            outputs: 2,
-            waitForCompletion: true,
-          }),
-          buildRequest(),
-        )
-        .catch((e: unknown) => e);
-
-      expect(error).toBeInstanceOf(Error);
-
-      const markedIds =
-        failedGenerationService.notifyFailedImageGeneration.mock.calls.map(
-          (call) => call[0],
-        );
-      // The failed additional output (ing-1) is marked; the primary (ing-0) is not.
-      expect(markedIds).toContain('ing-1');
-      expect(markedIds).not.toContain('ing-0');
-
-      // The websocket path targets the failed output, not the primary.
-      const markedWsPaths =
-        failedGenerationService.notifyFailedImageGeneration.mock.calls.map(
-          (call) => call[1],
-        );
-      expect(markedWsPaths).toContain('/images/ing-1');
-    });
-
-    it('marks the specific failed Fal additional output, not the primary', async () => {
-      const { service, falService, failedGenerationService } = createService();
-      // Primary output succeeds (ing-0); the additional output fails (ing-1).
-      falService.generateImage
-        .mockResolvedValueOnce({ url: 'https://fal/0.png' })
-        .mockRejectedValueOnce(new Error('boom'));
-
-      // Fal is background-only: generateImage returns the placeholder
-      // immediately, so the fan-out failure is attributed asynchronously.
-      await service.generateImage(
-        buildUser(),
-        baseDto({ model: FAL_MODEL, outputs: 2 }),
-        buildRequest(),
-      );
-
-      await vi.waitFor(() => {
-        expect(
-          failedGenerationService.notifyFailedImageGeneration,
-        ).toHaveBeenCalled();
-      });
-
-      const markedIds =
-        failedGenerationService.notifyFailedImageGeneration.mock.calls.map(
-          (call) => call[0],
-        );
-      // The failed additional output (ing-1) is marked; the already-succeeded
-      // primary (ing-0) is not.
-      expect(markedIds).toContain('ing-1');
-      expect(markedIds).not.toContain('ing-0');
-    });
-  });
-
-  describe('generation brief compilation', () => {
-    const fluxSchnell = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_SCHNELL;
-    // #3467 onboarded Imagen (and 15 other families) onto model-aware brief
-    // compilation; these assert a second, independently-registered compiler
-    // behaves the same as FLUX Schnell (evidence persistence, redaction,
-    // unchanged credit fan-out) so the coverage isn't FLUX-Schnell-only.
-    const imagen4 = MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4;
-
-    it('compiles FLUX Schnell from the versioned brief and persists redacted evidence', async () => {
-      const { service, promptBuilderService, replicateService, sharedService } =
-        createService();
-
-      await service.generateImage(
-        buildUser(),
-        baseDto({
-          height: 1080,
-          model: fluxSchnell,
-          text: 'a sunset over the ocean',
-          width: 1920,
-        }),
-        buildRequest(),
-      );
-
-      expect(promptBuilderService.buildPrompt).not.toHaveBeenCalled();
-      expect(replicateService.generateTextToImage).toHaveBeenCalledWith(
-        fluxSchnell,
+  describe('generation briefs', () => {
+    it.each([
+      [
+        FLUX_SCHNELL,
+        'flux-schnell-capability',
+        'flux-schnell-image-compiler',
         {
           aspect_ratio: '16:9',
           disable_safety_checker: false,
@@ -1265,1176 +1499,796 @@ describe('ImageGenerationService', () => {
           output_quality: 80,
           prompt: 'a sunset over the ocean',
         },
-        undefined,
-        expect.any(Function),
-      );
-
-      expect(sharedService.createMediaDocuments).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({
-          generationSource:
-            'generation-brief:v1:flux-schnell-capability@1:flux-schnell-image-compiler@1',
-          providerData: expect.objectContaining({
-            compilerId: 'flux-schnell-image-compiler',
-            modelKey: fluxSchnell,
-            profileId: 'flux-schnell-capability',
-            status: 'compiled',
-          }),
-        }),
-      );
-      const providerData =
-        sharedService.createMediaDocuments.mock.calls[0]?.[1]?.providerData;
-      expect(providerData).not.toHaveProperty('prompt');
-      expect(JSON.stringify(providerData)).not.toContain(
-        'a sunset over the ocean',
-      );
-    });
-
-    it('keeps non-batch FLUX Schnell credit fan-out unchanged', async () => {
-      const { service, creditsUtilsService } = createService();
-
-      await service.generateImage(
-        buildUser(),
-        baseDto({ model: fluxSchnell, outputs: 2 }),
-        buildRequest({ creditsConfig: { deferred: true } }),
-      );
-
-      expect(
-        creditsUtilsService.checkOrganizationCreditsAvailable,
-      ).toHaveBeenCalledWith(ORG, 20);
-    });
-
-    it('compiles Recraft V4 from the remaining-family brief', async () => {
-      const { service, promptBuilderService, sharedService } = createService();
-
-      await service.generateImage(
-        buildUser(),
-        baseDto({ model: NON_BATCH_REPLICATE_MODEL }),
-        buildRequest(),
-      );
-
-      expect(promptBuilderService.buildPrompt).not.toHaveBeenCalled();
-      expect(sharedService.createMediaDocuments).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({
-          generationSource: expect.stringMatching(/^generation-brief:/),
-          providerData: expect.objectContaining({
-            modelKey: NON_BATCH_REPLICATE_MODEL,
-            status: 'compiled',
-            surface: 'studio',
-          }),
-        }),
-      );
-    });
-
-    it('exempts enumerated non-generative image transforms', async () => {
-      const { service, promptBuilderService, sharedService } = createService();
-
-      await service.generateImage(
-        buildUser(),
-        baseDto({ model: NON_GENERATIVE_EXEMPT_MODEL }),
-        buildRequest(),
-      );
-
-      expect(promptBuilderService.buildPrompt).toHaveBeenCalled();
-      expect(sharedService.createMediaDocuments).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({
-          generationSource:
-            'generation-brief-exemption:non_generative_transform',
-          providerData: expect.objectContaining({
-            compilerId: null,
-            modelKey: NON_GENERATIVE_EXEMPT_MODEL,
-            reason: 'non_generative_transform',
-            status: 'exempted',
-            surface: 'studio',
-          }),
-        }),
-      );
-    });
-
-    it('hands the subject and action to the prompt builder', async () => {
-      const { service, promptBuilderService } = createService();
-
-      await service.generateImage(
-        buildUser(),
-        baseDto({
-          action: 'walking',
-          model: NON_GENERATIVE_EXEMPT_MODEL,
-          subject: 'a courier',
-        }),
-        buildRequest(),
-      );
-
-      expect(promptBuilderService.buildPrompt).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ action: 'walking', subject: 'a courier' }),
-        expect.anything(),
-      );
-    });
-
-    it('compiles Imagen 4 from the versioned brief and persists redacted evidence', async () => {
-      const { service, promptBuilderService, replicateService, sharedService } =
-        createService();
-
-      await service.generateImage(
-        buildUser(),
-        baseDto({
-          height: 1080,
-          model: imagen4,
-          text: 'a sunset over the ocean',
-          width: 1920,
-        }),
-        buildRequest(),
-      );
-
-      expect(promptBuilderService.buildPrompt).not.toHaveBeenCalled();
-      expect(replicateService.generateTextToImage).toHaveBeenCalledWith(
-        imagen4,
+      ],
+      [
+        IMAGEN,
+        'imagen-4-capability',
+        'imagen-image-compiler',
         {
           aspect_ratio: '16:9',
           output_format: 'jpg',
           prompt: 'a sunset over the ocean',
           safety_filter_level: 'block_only_high',
         },
-        undefined,
-        expect.any(Function),
-      );
-
-      expect(sharedService.createMediaDocuments).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({
-          generationSource:
-            'generation-brief:v1:imagen-4-capability@1:imagen-image-compiler@1',
-          providerData: expect.objectContaining({
-            compilerId: 'imagen-image-compiler',
-            modelKey: imagen4,
-            profileId: 'imagen-4-capability',
-            status: 'compiled',
-            surface: 'studio',
-          }),
-        }),
-      );
-      const providerData =
-        sharedService.createMediaDocuments.mock.calls[0]?.[1]?.providerData;
-      expect(providerData).not.toHaveProperty('prompt');
-      expect(JSON.stringify(providerData)).not.toContain(
-        'a sunset over the ocean',
-      );
-    });
-
-    it('keeps non-batch Imagen 4 credit fan-out unchanged', async () => {
-      const { service, creditsUtilsService } = createService();
-
-      await service.generateImage(
-        buildUser(),
-        baseDto({ model: imagen4, outputs: 2 }),
-        buildRequest({ creditsConfig: { deferred: true } }),
-      );
-
-      expect(
-        creditsUtilsService.checkOrganizationCreditsAvailable,
-      ).toHaveBeenCalledWith(ORG, 20);
-    });
-
-    // #11030: tone, audience and values are copy concepts; an image model
-    // draws or ignores them, so nothing about writing voice reaches the prompt.
-    it('adds no brand voice text to a compiled image prompt', async () => {
-      const { service, replicateService } = createService();
-
-      await service.generateImage(
-        buildUser(),
-        baseDto({
-          brandingMode: 'brand',
-          model: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_SCHNELL,
-          text: 'a sunset over the ocean',
-        }),
-        buildRequest(),
-      );
-
-      const dispatch = replicateService.generateTextToImage.mock
-        .calls[0]?.[1] as { prompt: string };
-      expect(dispatch.prompt).toContain('a sunset over the ocean');
-      expect(dispatch.prompt).not.toContain('Brand voice');
-    });
-  });
-
-  describe('brand reference defaults (#11031)', () => {
-    const styleId = testId('reference', 11);
-    const productId = testId('reference', 12);
-    const faceId = testId('reference', 13);
-    const logoId = testId('reference', 14);
-    const ownId = testId('reference', 15);
-    const brandKit = {
-      references: [
-        { id: faceId, referenceCategory: 'FACE', role: 'reference', url: 'u' },
-        {
-          id: productId,
-          referenceCategory: 'PRODUCT',
-          role: 'reference',
-          url: 'u',
-        },
-        { id: logoId, referenceCategory: 'LOGO', role: 'reference', url: 'u' },
-        {
-          id: styleId,
-          referenceCategory: 'STYLE',
-          role: 'reference',
-          url: 'u',
-        },
       ],
-    };
-    const urlOf = (id: string) =>
-      `${REFERENCE_INGREDIENTS_ENDPOINT}/images/${id}`;
-    const rows = [styleId, productId, faceId, logoId, ownId].map((id) => ({
-      id,
-      organizationId: ORG,
-    }));
+    ])(
+      'compiles %s and stores evidence without the prompt',
+      async (model, profileId, compilerId, input) => {
+        const world = createWorld();
 
-    async function generate(dto: Record<string, unknown>, kit = brandKit) {
-      const harness = createService();
-      harness.brandsService.resolveBrandKitAssets.mockResolvedValue(kit);
-      mockTenantIngredients(harness.ingredientsService, rows);
-      await harness.service.generateImage(
-        buildUser(),
-        baseDto({ model: FAL_MODEL, ...dto }),
-        buildRequest(),
-      );
-      const dispatched = JSON.stringify(
-        harness.falService.generateImage.mock.calls,
-      );
-      return { dispatched, harness };
-    }
+        await world.generate({ brandingMode: 'brand', model });
 
-    it('attaches the style reference first', async () => {
-      const { dispatched } = await generate({});
+        // Tone, audience and values are for copy (#11030): nothing is added.
+        expect(world.jobs).toMatchObject([{ model }]);
+        expect(world.jobs[0].input).toEqual(input);
+        expect(world.builds).toEqual([]);
+        expect(world.images).toMatchObject([
+          {
+            generationSource: `generation-brief:v1:${profileId}@1:${compilerId}@1`,
+            providerData: {
+              compilerId,
+              modelKey: model,
+              profileId,
+              status: 'compiled',
+              surface: 'studio',
+            },
+          },
+        ]);
+        expect(JSON.stringify(world.images[0].providerData)).not.toContain(
+          'sunset',
+        );
+      },
+    );
 
-      expect(dispatched).toContain(`"image_url":"${urlOf(styleId)}"`);
-    });
+    it('compiles the remaining model families too', async () => {
+      const world = createWorld();
 
-    it('never attaches a face or a logo by default', async () => {
-      const { dispatched } = await generate(
-        {},
+      await world.generate();
+
+      expect(world.builds).toEqual([]);
+      expect(world.images).toMatchObject([
         {
-          references: brandKit.references.filter((reference) =>
-            [faceId, logoId].includes(reference.id),
-          ),
+          generationSource: expect.stringMatching(/^generation-brief:/),
+          providerData: { modelKey: RECRAFT, status: 'compiled' },
         },
-      );
-
-      expect(dispatched).not.toContain('image_url');
+      ]);
     });
 
-    it('uses the product reference when the brand has no style reference', async () => {
-      const { dispatched } = await generate(
-        {},
-        {
-          references: brandKit.references.filter((reference) =>
-            [faceId, productId].includes(reference.id),
-          ),
-        },
-      );
+    it('builds the prompt of a transform without a brief', async () => {
+      const world = createWorld();
 
-      expect(dispatched).toContain(`"image_url":"${urlOf(productId)}"`);
-    });
-
-    it('records the attached brand reference ids on the saved receipt', async () => {
-      const { harness } = await generate({});
-
-      await vi.waitFor(() =>
-        expect(harness.sharedService.createMediaDocuments).toHaveBeenCalledWith(
-          expect.anything(),
-          expect.objectContaining({
-            generationHarness: expect.objectContaining({
-              brandReferences: { attachedAssetIds: [styleId, productId] },
-            }),
-          }),
-        ),
-      );
-    });
-
-    it('records why a model that accepts no references got none', async () => {
-      const harnessed = createService();
-      harnessed.brandsService.resolveBrandKitAssets.mockResolvedValue(brandKit);
-      await harnessed.service.generateImage(
-        buildUser(),
-        baseDto({ model: MODEL_KEYS.FAL_SEEDREAM_5_5 }),
-        buildRequest(),
-      );
-
-      await vi.waitFor(() =>
-        expect(
-          harnessed.sharedService.createMediaDocuments,
-        ).toHaveBeenCalledWith(
-          expect.anything(),
-          expect.objectContaining({
-            generationHarness: expect.objectContaining({
-              brandReferences: {
-                attachedAssetIds: [],
-                skippedReason: 'model_accepts_no_references',
-              },
-            }),
-          }),
-        ),
-      );
-    });
-
-    it('adds nothing when the caller attached a reference', async () => {
-      const { dispatched } = await generate({ references: [ownId] });
-
-      expect(dispatched).toContain(`"image_url":"${urlOf(ownId)}"`);
-    });
-
-    it('adds nothing when branding is off', async () => {
-      const { dispatched, harness } = await generate({ brandingMode: 'off' });
-
-      expect(dispatched).not.toContain(urlOf(styleId));
-      expect(
-        harness.brandsService.resolveBrandKitAssets,
-      ).not.toHaveBeenCalled();
-    });
-
-    it('adds nothing when the caller removed the defaults it was shown', async () => {
-      const { dispatched, harness } = await generate({
-        skipBrandReferences: true,
+      await world.generate({
+        action: 'walking',
+        model: UPSCALE,
+        subject: 'a courier',
       });
 
-      expect(dispatched).not.toContain(urlOf(styleId));
-      expect(
-        harness.brandsService.resolveBrandKitAssets,
-      ).not.toHaveBeenCalled();
-    });
-
-    it('adds nothing for a brand without references', async () => {
-      const { dispatched } = await generate({}, { references: [] });
-
-      expect(dispatched).not.toContain('image_url');
+      expect(world.builds).toMatchObject([
+        { action: 'walking', subject: 'a courier' },
+      ]);
+      expect(world.images).toMatchObject([
+        {
+          generationSource:
+            'generation-brief-exemption:non_generative_transform',
+          providerData: {
+            compilerId: null,
+            modelKey: UPSCALE,
+            reason: 'non_generative_transform',
+            status: 'exempted',
+          },
+        },
+      ]);
     });
   });
 
-  describe('reference image tenant isolation (#3501)', () => {
-    const sameTenantId = testId('reference', 1);
-    const foreignId = testId('reference', 2);
-    const deletedId = testId('reference', 3);
-    const sameTenantUrl = `${REFERENCE_INGREDIENTS_ENDPOINT}/images/${sameTenantId}`;
+  describe("the brand's own pictures (#11031)", () => {
+    const style = testId('reference', 11);
+    const product = testId('reference', 12);
+    const face = testId('reference', 13);
+    const logo = testId('reference', 14);
+    const own = testId('reference', 15);
+    const kit = (
+      [
+        [face, 'FACE'],
+        [product, 'PRODUCT'],
+        [logo, 'LOGO'],
+        [style, 'STYLE'],
+      ] as const
+    ).map(([id, referenceCategory]) => ({
+      id,
+      referenceCategory,
+      role: 'reference',
+      url: 'u',
+    }));
+    const generateWith = async (
+      dto: Partial<CreateImageDto> = {},
+      ids: readonly string[] = [face, product, logo, style],
+    ) => {
+      const world = createWorld();
+      for (const id of [style, product, face, logo, own]) world.own(id);
+      world.brandKit.references = kit.filter(({ id }) => ids.includes(id));
+      await world.generate({ model: FAL_MODEL, ...dto });
+      return world;
+    };
 
-    it('dispatches a same-tenant reference URL to the provider', async () => {
-      const { service, falService, ingredientsService } = createService();
-      mockTenantIngredients(ingredientsService, [
-        { id: sameTenantId, organizationId: ORG },
-        { id: foreignId, organizationId: FOREIGN_ORG },
-        { id: deletedId, isDeleted: true, organizationId: ORG },
+    it.each([
+      ['the style first', [face, product, logo, style], style],
+      ['the product without a style', [face, product], product],
+      ['no face and no logo', [face, logo], undefined],
+      ['nothing from an empty kit', [], undefined],
+    ])('attaches %s', async (_, ids, attached) => {
+      const world = await generateWith({}, ids);
+
+      expect(world.jobs[0].input.image_url).toBe(
+        attached && imageUrl(attached),
+      );
+    });
+
+    it.each([
+      ['the caller attached a picture', { references: [own] }, own],
+      ['branding is off', { brandingMode: 'off' as const }, undefined],
+      ['the caller removed them', { skipBrandReferences: true }, undefined],
+    ])('attaches none when %s', async (_, dto, attached) => {
+      const world = await generateWith(dto);
+
+      expect(world.jobs[0].input.image_url).toBe(
+        attached && imageUrl(attached),
+      );
+      expect(world.images[0].generationHarness).not.toHaveProperty(
+        'brandReferences',
+      );
+    });
+
+    it.each([
+      [FAL_MODEL, { attachedAssetIds: [style, product] }],
+      [
+        MODEL_KEYS.FAL_SEEDREAM_5_5,
+        {
+          attachedAssetIds: [],
+          skippedReason: 'model_accepts_no_references',
+        },
+      ],
+    ])('records what %s got', async (model, brandReferences) => {
+      const world = await generateWith({ model });
+
+      expect(world.images[0].generationHarness).toMatchObject({
+        brandReferences,
+      });
+    });
+  });
+
+  describe('reference pictures stay in their organization (#3501)', () => {
+    const own = testId('reference', 1);
+    const foreign = testId('reference', 2);
+    const deleted = testId('reference', 3);
+    const withPictures = (quotes?: ModelCreditQuoteService) => {
+      const world = createWorld(quotes);
+      world.own(own);
+      world.own(foreign, { organizationId: FOREIGN_ORG });
+      world.own(deleted, { isDeleted: true });
+      return world;
+    };
+    const buildKlein = ({ references }: Record<string, unknown>) =>
+      buildFlux2KleinInput('portrait', references as string[] | undefined);
+    /** Prices Klein from the stored picture size while the grant is live. */
+    const kleinQuotes = async (
+      grant: { revokedAt: Date | null } = { revokedAt: null },
+    ) => {
+      const { pricingProfile } = await new ModelCreditQuoteService(
+        {} as never,
+      ).quoteDispatchedModel('replicate', KLEIN, {
+        providerInput: buildFlux2KleinInput('portrait'),
+      });
+      return new ModelCreditQuoteService(
+        {
+          findBillablePricingProfile: async () => pricingProfile,
+          prisma: {
+            asset: { findFirst: async () => null },
+            ingredient: { findFirst: async () => null },
+            personaGrant: {
+              findFirst: async ({
+                select,
+                where,
+              }: {
+                select: {
+                  ownerOrganization: {
+                    select: { ingredients: { where: Record<string, unknown> } };
+                  };
+                };
+                where: Record<string, unknown>;
+              }) => {
+                const picture =
+                  select.ownerOrganization.select.ingredients.where;
+                return where.recipientOrganizationId === ORG &&
+                  where.ownerOrganizationId === FOREIGN_ORG &&
+                  where.revokedAt === grant.revokedAt &&
+                  picture.id === foreign &&
+                  picture.organizationId === FOREIGN_ORG &&
+                  picture.isDeleted === false
+                  ? {
+                      ownerOrganization: {
+                        ingredients: [
+                          {
+                            mediaProbe: {
+                              height: 4000,
+                              kind: 'image',
+                              width: 6000,
+                            },
+                          },
+                        ],
+                      },
+                    }
+                  : null;
+              },
+            },
+          },
+        } as never,
+        {} as never,
+        { cdnUrl: CDN } as never,
+      );
+    };
+    const share = (world: World) =>
+      world.characters.push({
+        brandId: BRAND,
+        id: foreign,
+        owner: FOREIGN_ORG,
+        personaId: 'shared',
+      });
+
+    it('sends the URL of an own picture and nothing of the others', async () => {
+      const world = withPictures();
+
+      await world.generate({
+        model: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2,
+        references: [own, foreign, deleted],
+      });
+
+      const { input } = world.jobs[0];
+      expect(input.image_input).toEqual([imageUrl(own)]);
+      expect(JSON.stringify(input)).not.toContain(foreign);
+      expect(JSON.stringify(input)).not.toContain(deleted);
+    });
+
+    it.each([
+      ['own', own, imageUrl(own)],
+      ['foreign', foreign, undefined],
+      ['deleted', deleted, undefined],
+    ])('gives Fal the right URL for an %s picture', async (_, id, url) => {
+      const world = withPictures();
+
+      await world.generate({ model: FAL_MODEL, references: [id] });
+
+      expect(world.jobs).toHaveLength(1);
+      expect(world.jobs[0].input.image_url).toBe(url);
+    });
+
+    it('links the image only to library pictures, not to brand files', async () => {
+      const world = withPictures();
+      const brandFile = testId('reference', 9);
+      world.assets.push({
+        category: AssetCategory.REFERENCE,
+        id: brandFile,
+        parentOrgId: ORG,
+      });
+
+      await world.generate({
+        model: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2,
+        references: [own, brandFile, foreign],
+      });
+
+      expect(world.jobs[0].input.image_input).toEqual([
+        imageUrl(own),
+        `${CDN}/references/${brandFile}`,
       ]);
+      expect(world.images).toMatchObject([{ sourceIds: [own] }]);
+    });
 
-      await service.generateImage(
-        buildUser(),
-        baseDto({ model: FAL_MODEL, references: [sameTenantId] }),
-        buildRequest(),
+    it('names the missing Klein picture by its position', async () => {
+      const world = withPictures();
+
+      await expect(
+        world.generate({ model: KLEIN, references: [own, deleted] }),
+      ).rejects.toThrow(/picture 2.*upload it again or remove it/i);
+
+      expect(world.jobs).toEqual([]);
+      expect(world.images).toEqual([]);
+    });
+
+    it('prices and sends a shared Klein character while it is shared', async () => {
+      const world = withPictures(await kleinQuotes());
+      world.buildInput = buildKlein;
+      const dto = {
+        maximumImageCredits: 4,
+        model: KLEIN,
+        references: [foreign],
+      };
+      const request = pricedRequest();
+
+      await expect(world.generate(dto, { request })).rejects.toThrow(
+        /picture 1/i,
+      );
+      expect(request).toMatchObject({ creditsConfig: { deferred: true } });
+      expect(world.jobs).toEqual([]);
+
+      share(world);
+      await world.generate(dto, { request });
+      expect(request).toMatchObject({
+        creditsConfig: { amount: 4, deferred: false },
+      });
+      expect(world.jobs).toMatchObject([
+        { input: { images: [imageUrl(foreign)], output_megapixels: '1' } },
+      ]);
+    });
+
+    it('previews the shared Klein price for that brand and picture only', async () => {
+      const grant: { revokedAt: Date | null } = { revokedAt: null };
+      const world = withPictures(await kleinQuotes(grant));
+      world.buildInput = buildKlein;
+      world.registry.set(KLEIN, {
+        category: ModelCategory.IMAGE,
+        endpoint: KLEIN,
+        isActive: true,
+        isDeleted: false,
+        key: KLEIN,
+        provider: ModelProvider.REPLICATE,
+      });
+      share(world);
+      const preview = (brandId: string, referenceUrls = [imageUrl(foreign)]) =>
+        world.estimate({
+          brandId,
+          category: ModelCategory.IMAGE,
+          grantedAvatarOwners: { [foreign]: FOREIGN_ORG },
+          modelKey: KLEIN,
+          referenceUrls,
+        });
+      const unavailable = { credits: null, isAvailable: false };
+
+      await expect(preview(BRAND)).resolves.toEqual({
+        credits: 4,
+        isAvailable: true,
+        modelKey: KLEIN,
+      });
+      await expect(preview('other-brand')).resolves.toMatchObject(unavailable);
+      await expect(
+        preview(BRAND, [`https://outside.example/images/${foreign}`]),
+      ).resolves.toMatchObject(unavailable);
+      await expect(
+        preview(BRAND, [imageUrl(foreign), imageUrl(deleted)]),
+      ).resolves.toMatchObject(unavailable);
+
+      // The character is still listed, but its grant ended before the reading.
+      grant.revokedAt = new Date();
+      await expect(preview(BRAND)).resolves.toMatchObject(unavailable);
+
+      world.lockedBrands.add(BRAND);
+      await expect(preview(BRAND)).rejects.toThrow(ForbiddenException);
+    });
+
+    it('refuses a character the brand can no longer use (#6009)', async () => {
+      const world = withPictures();
+      world.lostCharacters.add(own);
+
+      await expect(
+        world.generate({ model: FAL_MODEL, references: [own] }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expectNothingStarted(world);
+    });
+
+    it('links every output to the character it shows (#6009)', async () => {
+      const world = withPictures();
+      world.characters.push({
+        brandId: BRAND,
+        id: own,
+        personaId: 'persona-1',
+      });
+
+      await world.generate({
+        model: FAL_MODEL,
+        outputs: 2,
+        references: [own],
+      });
+
+      expect(world.images).toMatchObject([
+        { personaId: 'persona-1' },
+        { personaId: 'persona-1' },
+      ]);
+    });
+  });
+
+  describe('Crun', () => {
+    const crun = { model: 'crun/google/nano-banana-pro' };
+
+    it.each([
+      ['a linked run', { onLinked: async () => undefined }],
+      ['a placeholder group', { scope: {} as GenerationPlaceholderScope }],
+      ['a price callback', { onPriced: async () => undefined }],
+      ['run references', { runReferences: [] as [] }],
+    ])('refuses %s before anything starts', async (_, context) => {
+      const world = createWorld();
+      const request = pricedRequest();
+
+      await expect(
+        world.generate(crun, { request, ...context }),
+      ).rejects.toMatchObject({ response: { code: 'CRUN_INVALID_INPUT' } });
+
+      expectNothingStarted(world);
+      expect(request).toMatchObject({ creditsConfig: { deferred: true } });
+    });
+
+    it('is never sent to another provider when it is not connected', async () => {
+      const world = createWorld();
+
+      await expect(world.generate(crun)).rejects.toMatchObject({
+        response: { code: 'CRUN_MODEL_UNAVAILABLE' },
+      });
+
+      expectNothingStarted(world);
+    });
+  });
+
+  describe('editing a picture', () => {
+    const source = testId('editsource');
+    const extra = testId('editextra');
+    const withSource = () => {
+      const world = createWorld();
+      world.own(source);
+      return world;
+    };
+
+    it('lets Auto rank only the editors that fit the request', async () => {
+      const world = withSource();
+      world.select = ({ eligibleModelKeys }) => ({
+        selectedModel: eligibleModelKeys?.[0],
+      });
+
+      await world.edit(
+        source,
+        {
+          autoSelectModel: true,
+          outputs: 2,
+          prioritize: RouterPriority.COST,
+          seed: 0,
+        },
+        pricedRequest(),
       );
 
-      expect(ingredientsService.findOne).toHaveBeenCalledWith(
-        expect.objectContaining({
-          id: sameTenantId,
-          isDeleted: false,
+      expect(world.routed).toEqual([
+        {
+          category: ModelCategory.IMAGE_EDIT,
+          eligibleModelKeys: [IDEOGRAM_EDIT],
           organizationId: ORG,
-        }),
-      );
-      expect(falService.generateImage).toHaveBeenCalled();
-      expect(JSON.stringify(falService.generateImage.mock.calls)).toContain(
-        sameTenantUrl,
-      );
-    });
-
-    it('sends resolved reference URLs, not ids, in a compiled Replicate dispatch', async () => {
-      const { service, replicateService, ingredientsService } = createService();
-      mockTenantIngredients(ingredientsService, [
-        { id: sameTenantId, organizationId: ORG },
-        { id: foreignId, organizationId: FOREIGN_ORG },
+          outputs: 2,
+          prioritize: RouterPriority.COST,
+          prompt: 'Change only the sign to OPEN',
+        },
       ]);
-
-      await service.generateImage(
-        buildUser(),
-        baseDto({
-          model: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2,
-          references: [sameTenantId, foreignId],
-        }),
-        buildRequest(),
-      );
-
-      const dispatched = replicateService.generateTextToImage.mock.calls[0][1];
-      expect(dispatched.image_input).toEqual([sameTenantUrl]);
-      expect(JSON.stringify(dispatched)).not.toContain(foreignId);
+      expect(world.jobs).toHaveLength(1);
+      expect(world.images[0].providerData).toMatchObject({
+        imageEdit: { model: IDEOGRAM_EDIT, outputs: 2, seed: 0 },
+      });
     });
 
-    it('links lineage only to references that are ingredients of the organization', async () => {
-      const { service, imagesService, ingredientsService, sharedService } =
-        createService();
-      mockTenantIngredients(ingredientsService, [
-        { id: sameTenantId, organizationId: ORG },
+    it('sends the instruction as typed and holds every output before one job', async () => {
+      const world = withSource();
+      const request = pricedRequest();
+
+      const response = await world.edit(
+        source,
+        { outputs: 3, seed: 0 },
+        request,
+      );
+
+      expect(response.data?.attributes).toMatchObject({
+        pendingIngredientIds: ['image-1', 'image-2', 'image-3'],
+      });
+      expect(world.enhancements).toEqual([]);
+      expect(world.builds).toEqual([]);
+      expect(world.jobs).toMatchObject([
+        {
+          input: {
+            num_images: 3,
+            prompt: 'Change only the sign to OPEN',
+            quality: 'medium',
+            seed: 0,
+            size: 'source',
+          },
+          stored: [{ id: 'image-1' }, { id: 'image-2' }, { id: 'image-3' }],
+        },
       ]);
-      imagesService.findByIds.mockResolvedValue([{ id: sameTenantId }]);
-      const brandAssetId = testId('reference', 9);
-
-      await service.generateImage(
-        buildUser(),
-        baseDto({
-          model: FAL_MODEL,
-          references: [sameTenantId, brandAssetId],
+      expect(world.images).toMatchObject(
+        Array(3).fill({
+          category: IngredientCategory.IMAGE,
+          parentId: source,
+          providerData: {
+            imageEdit: {
+              model: IDEOGRAM_EDIT,
+              operation: 'image-edit',
+              outputs: 3,
+              seed: 0,
+            },
+          },
+          sourceIds: [source],
         }),
-        buildRequest(),
       );
-
-      expect(imagesService.findByIds).toHaveBeenCalledWith(
-        [sameTenantId, brandAssetId],
-        ORG,
-      );
-      expect(sharedService.createMediaDocuments).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ sourceIds: [sameTenantId] }),
+      const { credits } = holdsOf(world)[0];
+      expect(request).toMatchObject({ creditsConfig: { amount: credits * 3 } });
+      expect(holdsOf(world)).toEqual(
+        Array(3).fill({ credits, state: 'charged' }),
       );
     });
 
-    it('does not dispatch a foreign-organization reference id to the provider', async () => {
-      const { service, falService, ingredientsService } = createService();
-      mockTenantIngredients(ingredientsService, [
-        { id: sameTenantId, organizationId: ORG },
-        { id: foreignId, organizationId: FOREIGN_ORG },
-      ]);
+    it.each([
+      ['another organization', { organizationId: FOREIGN_ORG }],
+      ['another brand', { brandId: 'brand-2' }],
+      ['nobody, after deletion', { isDeleted: true }],
+    ])('refuses a picture of %s', async (_, row) => {
+      const world = createWorld();
+      world.own(source, row);
 
-      await service.generateImage(
-        buildUser(),
-        baseDto({ model: FAL_MODEL, references: [foreignId] }),
-        buildRequest(),
-      );
+      for (const dto of [{}, { autoSelectModel: true }])
+        await expect(
+          world.edit(source, dto, pricedRequest()),
+        ).rejects.toBeInstanceOf(NotFoundException);
 
-      expect(ingredientsService.findOne).toHaveBeenCalledWith(
-        expect.objectContaining({
-          id: foreignId,
-          isDeleted: false,
-          organizationId: ORG,
-        }),
-      );
-      expect(falService.generateImage).toHaveBeenCalled();
-      expect(JSON.stringify(falService.generateImage.mock.calls)).not.toContain(
-        foreignId,
-      );
+      expect(world.routed).toEqual([]);
+      expectNothingStarted(world);
     });
 
-    describe('shared character references (#6009)', () => {
-      const avatarId = testId('reference', 7);
+    it.each([
+      ['no instruction', { prompt: ' ' }],
+      ['the same picture twice', { references: [source] }],
+      ['a picture id that cannot exist', { references: ['nope'] }],
+      ['nine outputs', { outputs: 9 }],
+      ['a negative seed', { seed: -1 }],
+    ])('refuses %s', async (_, dto) => {
+      const world = withSource();
 
-      it('rejects a character reference the active brand can no longer use', async () => {
-        const { service, personasService, falService } = createService();
-        personasService.resolveCharacterReferences.mockRejectedValue(
-          new NotFoundException('Reference image'),
-        );
+      await expect(world.edit(source, dto)).rejects.toMatchObject({
+        status: 400,
+      });
+
+      expectNothingStarted(world);
+    });
+
+    it('refuses a model that only generates, named or saved', async () => {
+      const world = withSource();
+
+      await expect(world.edit(source, { model: RECRAFT })).rejects.toThrow(
+        'does not support',
+      );
+      world.defaultFor = () => RECRAFT;
+      await expect(world.edit(source, {})).rejects.toMatchObject({
+        status: 400,
+      });
+
+      expectNothingStarted(world);
+    });
+
+    describe('a repeated edit', () => {
+      const dto = { outputs: 2, sourceActionId: 'edit-1' };
+      const editRequest = () =>
+        pricedRequest({ body: { sourceActionId: 'edit-1' } });
+
+      it('returns every output of the first one without a new job', async () => {
+        const world = withSource();
+        await world.edit(source, dto, editRequest());
+        const request = editRequest();
+
+        const response = await world.edit(source, dto, request);
+
+        expect(response.data?.attributes).toMatchObject({
+          pendingIngredientIds: ['image-1', 'image-2'],
+        });
+        expect(request).toMatchObject({ creditsConfig: { deferred: false } });
+        expect(world.images).toHaveLength(2);
+        expect(world.jobs).toHaveLength(1);
+      });
+
+      it.each([
+        ['another instruction', { prompt: 'Remove the sign' }],
+        ['another number of outputs', { outputs: 3 }],
+        ['another seed', { seed: 7 }],
+      ])('is refused with %s', async (_, change) => {
+        const world = withSource();
+        await world.edit(source, dto, editRequest());
 
         await expect(
-          service.generateImage(
-            buildUser(),
-            baseDto({ model: FAL_MODEL, references: [avatarId] }),
-            buildRequest(),
-          ),
-        ).rejects.toBeInstanceOf(NotFoundException);
-        expect(personasService.resolveCharacterReferences).toHaveBeenCalledWith(
-          expect.objectContaining({
-            brandId: RESOLVED_BRAND,
-            ingredientIds: [avatarId],
-            organizationId: ORG,
-          }),
-        );
-        expect(falService.generateImage).not.toHaveBeenCalled();
+          world.edit(source, { ...dto, ...change }, editRequest()),
+        ).rejects.toThrow('already belongs to a different image request');
+
+        expect(world.jobs).toHaveLength(1);
       });
 
-      it('links the generated image to the character whose reference was used', async () => {
-        const { service, personasService, imagesService, ingredientsService } =
-          createService();
-        mockTenantIngredients(ingredientsService, [
-          { id: avatarId, organizationId: ORG },
-        ]);
-        personasService.resolveCharacterReferences.mockResolvedValue({
-          ...noCharacterAdmission(),
-          availableAvatarIds: new Set([avatarId]),
-          personaId: 'persona-1',
-        });
+      it('is refused while an output is missing', async () => {
+        const world = withSource();
+        await world.edit(source, dto, editRequest());
+        world.images[1].isDeleted = true;
 
-        await service.generateImage(
-          buildUser(),
-          baseDto({ model: FAL_MODEL, references: [avatarId] }),
-          buildRequest(),
+        await expect(world.edit(source, dto, editRequest())).rejects.toThrow(
+          'still being admitted',
         );
 
-        expect(imagesService.patch).toHaveBeenCalledWith(
-          expect.any(String),
-          expect.objectContaining({ personaId: 'persona-1' }),
-        );
+        expect(world.jobs).toHaveLength(1);
       });
     });
 
-    it('does not dispatch a soft-deleted same-tenant reference id', async () => {
-      const { service, falService, ingredientsService } = createService();
-      mockTenantIngredients(ingredientsService, [
-        { id: deletedId, isDeleted: true, organizationId: ORG },
-      ]);
+    it('moves a seeded edit of several outputs off a default that cannot do it', async () => {
+      const world = withSource();
+      world.defaultFor = () => FLUX_3_EDIT;
 
-      await service.generateImage(
-        buildUser(),
-        baseDto({ model: FAL_MODEL, references: [deletedId] }),
-        buildRequest(),
-      );
+      await world.edit(source, { outputs: 2, seed: 0 }, pricedRequest());
 
-      expect(falService.generateImage).toHaveBeenCalled();
-      expect(JSON.stringify(falService.generateImage.mock.calls)).not.toContain(
-        deletedId,
-      );
-    });
-  });
-});
-
-describe('Crun unsupported caller context admission', () => {
-  it.each([0, 1, 2, 3])(
-    'rejects unsupported context %s before writes or enhancement',
-    async (index) => {
-      const f = createService();
-      const contexts: unknown[] = [undefined, undefined, undefined, undefined];
-      contexts[index] = index === 1 ? {} : index === 3 ? [] : vi.fn();
-      await expect(
-        f.service.generateImage(
-          buildUser(),
-          baseDto({ model: 'crun/google/nano-banana-pro' }),
-          buildRequest(),
-          contexts[0] as never,
-          contexts[1] as never,
-          contexts[2] as never,
-          contexts[3] as never,
-        ),
-      ).rejects.toMatchObject({ response: { code: 'CRUN_INVALID_INPUT' } });
-      expect(f.sharedService.createMediaDocuments).not.toHaveBeenCalled();
-      expect(f.promptBuilderService.buildPrompt).not.toHaveBeenCalled();
-      expect(
-        f.creditsUtilsService.checkOrganizationCreditsAvailable,
-      ).not.toHaveBeenCalled();
-    },
-  );
-});
-
-describe('instruction-based image editing lifecycle', () => {
-  const editingModel = MODEL_KEYS.REPLICATE_IDEOGRAM_AI_IDEOGRAM_4_5;
-  const sourceId = testId('editsource');
-  it('ranks only admitted Auto editors using the requested priority and persists the selected recipe', async () => {
-    const {
-      service,
-      imagesService,
-      routerService,
-      sharedService,
-      replicateService,
-    } = createService();
-    routerService.selectModel.mockResolvedValue({
-      selectedModel: editingModel,
-    });
-    imagesService.findOne.mockResolvedValue({
-      id: sourceId,
-      status: IngredientStatus.GENERATED,
-      s3Key: 'source.png',
-      metadata: { width: 1024, height: 768, extension: 'png' },
-    });
-    await service.editImage(
-      buildUser(),
-      sourceId,
-      {
-        prompt: 'Change the sign',
-        brandId: RESOLVED_BRAND,
-        autoSelectModel: true,
-        prioritize: RouterPriority.COST,
-        outputs: 2,
-        seed: 0,
-      },
-      buildRequest({ creditsConfig: { deferred: true, amount: 0 } }),
-    );
-    expect(routerService.selectModel).toHaveBeenCalledWith({
-      category: ModelCategory.IMAGE_EDIT,
-      prompt: 'Change the sign',
-      prioritize: RouterPriority.COST,
-      outputs: 2,
-      organizationId: ORG,
-      eligibleModelKeys: [editingModel],
-    });
-    // Normal generation may resolve the chosen key; the edit default is never consulted.
-    expect(routerService.resolveModelKey).not.toHaveBeenCalledWith({
-      category: ModelCategory.IMAGE_EDIT,
-      organizationId: ORG,
-    });
-    await vi.waitFor(() =>
-      expect(replicateService.generateTextToImage).toHaveBeenCalledTimes(1),
-    );
-    expect(sharedService.createMediaDocuments.mock.calls[0][1]).toMatchObject({
-      providerData: { imageEdit: { model: editingModel, outputs: 2, seed: 0 } },
-    });
-  });
-  it('rejects a foreign Auto source before routing, creating outputs or funding', async () => {
-    const { service, imagesService, routerService, sharedService } =
-      createService();
-    imagesService.findOne.mockResolvedValue(null);
-    await expect(
-      service.editImage(
-        buildUser(),
-        sourceId,
-        { prompt: 'Edit', autoSelectModel: true },
-        buildRequest(),
-      ),
-    ).rejects.toThrow();
-    expect(routerService.selectModel).not.toHaveBeenCalled();
-    expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-  });
-  it('resolves the editing default, preserves raw instructions and funds one native batch of outputs', async () => {
-    const {
-      service,
-      imagesService,
-      routerService,
-      replicateService,
-      sharedService,
-      enhancementService,
-      promptBuilderService,
-    } = createService();
-    routerService.resolveModelKey.mockResolvedValue({
-      key: editingModel,
-      source: 'registry-default',
-    });
-    imagesService.findOne.mockImplementation(async (query: { id?: string }) =>
-      query.id === sourceId
-        ? {
-            id: sourceId,
-            status: IngredientStatus.GENERATED,
-            s3Key: 'images/source.png',
-            metadata: { width: 1024, height: 768 },
-          }
-        : null,
-    );
-    const response = await service.editImage(
-      buildUser(),
-      sourceId,
-      {
-        prompt: 'Change only the sign to OPEN',
-        brandId: RESOLVED_BRAND,
-        outputs: 3,
-        seed: 0,
-      },
-      buildRequest({ creditsConfig: { deferred: true, amount: 0 } }),
-    );
-    expect(routerService.resolveModelKey).toHaveBeenCalledWith({
-      category: ModelCategory.IMAGE_EDIT,
-      organizationId: ORG,
-    });
-    expect(enhancementService.enhance).not.toHaveBeenCalled();
-    expect(promptBuilderService.buildPrompt).not.toHaveBeenCalled();
-    expect(response.data?.attributes).toMatchObject({
-      pendingIngredientIds: [
-        expect.any(String),
-        expect.any(String),
-        expect.any(String),
-      ],
-    });
-    // Background execution starts only after all native batch outputs have durable funded placeholders.
-    await vi.waitFor(() =>
-      expect(replicateService.generateTextToImage).toHaveBeenCalledTimes(1),
-    );
-    expect(sharedService.createMediaDocuments).toHaveBeenCalledTimes(3);
-    for (const [, params] of sharedService.createMediaDocuments.mock.calls) {
-      expect(params).toMatchObject({
-        category: 'IMAGE',
-        parentId: sourceId,
-        sourceIds: [sourceId],
-        providerData: {
-          imageEdit: {
-            operation: 'image-edit',
-            model: editingModel,
-            outputs: 3,
-            seed: 0,
-          },
-        },
+      expect(modelsOf(world)).toEqual([IDEOGRAM_EDIT, IDEOGRAM_EDIT]);
+      expect(world.images[0].providerData).toMatchObject({
+        imageEdit: { outputs: 2, seed: 0 },
       });
-    }
-    expect(replicateService.generateTextToImage.mock.calls[0]).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          prompt: 'Change only the sign to OPEN',
-          num_images: 3,
-          quality: 'medium',
-          size: 'source',
-          seed: 0,
-        }),
-      ]),
-    );
-  });
-  it('rejects a foreign source before creating documents or checking funding', async () => {
-    const {
-      service,
-      imagesService,
-      sharedService,
-      creditsUtilsService,
-      replicateService,
-    } = createService();
-    imagesService.findOne.mockResolvedValue(null);
-    await expect(
-      service.editImage(
-        buildUser(),
-        sourceId,
-        { prompt: 'Change the sign', brandId: RESOLVED_BRAND },
-        buildRequest(),
-      ),
-    ).rejects.toThrow();
-    expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-    expect(
-      creditsUtilsService.checkOrganizationCreditsAvailable,
-    ).not.toHaveBeenCalled();
-    expect(replicateService.generateTextToImage).not.toHaveBeenCalled();
-  });
-  it('rejects generation-only models before admitting an edit', async () => {
-    const { service, imagesService, sharedService } = createService();
-    await expect(
-      service.editImage(
-        buildUser(),
-        sourceId,
-        {
-          prompt: 'Change the sign',
-          brandId: RESOLVED_BRAND,
-          model: NON_BATCH_REPLICATE_MODEL,
-        },
-        buildRequest(),
-      ),
-    ).rejects.toThrow('does not support');
-    expect(imagesService.findOne).not.toHaveBeenCalled();
-    expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-  });
-});
+      expect(world.jobs).toHaveLength(1);
+    });
 
-describe('editing retry output lineage', () => {
-  it('returns every accepted native output without submitting the provider again', async () => {
-    const {
-      service,
-      dispatchClaims,
-      imagesService,
-      modelsService,
-      routerService,
-      replicateService,
-      sharedService,
-    } = createService();
-    dispatchClaims.findReplay.mockResolvedValue({
-      ingredientIds: ['accepted-1', 'accepted-2'],
-    });
-    const model = MODEL_KEYS.REPLICATE_IDEOGRAM_AI_IDEOGRAM_4_5;
-    const fixture = REPLICATE_VARIANT_FIXTURES[model];
-    if (!fixture) throw new Error('Missing edit fixture');
-    const mapping = mapReplicateBillingTiers(
-      fixture.tiers,
-      fixture.inputProperties,
-      model,
-    );
-    if (mapping.status !== 'ok') throw new Error(mapping.reason);
-    modelsService.findOne.mockResolvedValue({
-      key: model,
-      provider: 'replicate',
-      rateVersion: 'reviewed-edit',
-      reviewedPricing: {
-        version: 'reviewed-edit',
-        currency: 'USD',
-        reviewStatus: 'approved',
-        sourceUrl: fixture.sourceUrl,
-        verifiedAt: '2026-10-05T00:00:00Z',
-        rates: mapping.rates,
-        variantRules: mapping.variantRules,
-      },
-      requiresReviewedRates: true,
-      requiredSelectorKeys: mapping.selectorKeys,
-    });
-    const request = buildRequest({
-      body: { sourceActionId: 'edit-retry' },
-      creditsConfig: { deferred: true },
-    });
-    const sourceId = testId('editsource');
-    const prompt = 'Change the sign';
-    const sourceActionId = 'edit-retry';
-    routerService.resolveModelKey.mockResolvedValue({
-      key: model,
-      source: 'registry-default',
-    });
-    const recipe = {
-      contractVersion: 'ideogram-4-5-edit-2026-10-01',
-      operation: 'image-edit',
-      model,
-      sourceIds: [sourceId],
-      size: 'source',
-      quality: 'medium',
-      outputs: 2,
-    };
-    const accepted = {
-      id: 'accepted-1',
-      brandId: RESOLVED_BRAND,
-      parentId: sourceId,
-      generationPrompt: prompt,
-      generationSource: 'image-edit',
-      status: IngredientStatus.GENERATED,
-      metadata: { model, providerData: { imageEdit: recipe } },
-    };
-    imagesService.findOne.mockImplementation(async (query: { id?: unknown }) =>
-      typeof query.id === 'object'
-        ? accepted
-        : {
-            id: sourceId,
-            status: IngredientStatus.GENERATED,
-            s3Key: 'source.png',
-            metadata: { width: 1024, height: 768 },
-          },
-    );
-    imagesService.findAll.mockResolvedValue({
-      docs: [accepted, { ...accepted, id: 'accepted-2' }],
-    });
-    const response = await service.editImage(
-      buildUser(),
-      sourceId,
-      { prompt, brandId: RESOLVED_BRAND, sourceActionId, outputs: 2 },
-      request,
-    );
-    expect(request).toMatchObject({ creditsConfig: { deferred: false } });
-    expect(response.data?.attributes).toMatchObject({
-      pendingIngredientIds: ['accepted-1', 'accepted-2'],
-    });
-    expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-    expect(replicateService.generateTextToImage).not.toHaveBeenCalled();
-    expect(imagesService.findAll).toHaveBeenCalledWith(
-      expect.objectContaining({
-        organizationId: ORG,
-        brandId: RESOLVED_BRAND,
-        isDeleted: false,
-        sourceActionId,
-      }),
-      expect.any(Object),
-      false,
-    );
-  });
-});
+    it('edits with FLUX.3 by default through its real endpoint', async () => {
+      const world = withSource();
+      world.defaultFor = () => FLUX_3_EDIT;
+      world.registry.set(FLUX_3_EDIT, {
+        category: ModelCategory.IMAGE_EDIT,
+        endpoint: FLUX_3,
+        provider: ModelProvider.REPLICATE,
+      });
+      world.output = () => 'https://replicate/flux-output.jpg';
 
-describe('FLUX.3 editing default and exact alias dispatch', () => {
-  it('sends an edit with a seed and several outputs to the editor that accepts them', async () => {
-    const {
-      service,
-      routerService,
-      imagesService,
-      sharedService,
-      replicateService,
-    } = createService();
-    const sourceId = testId('seededsource');
-    routerService.resolveModelKey.mockResolvedValue({
-      key: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE_EDIT,
-      source: 'registry-default',
-    });
-    imagesService.findOne.mockImplementation(async (query: { id?: string }) =>
-      query.id === sourceId
-        ? {
-            id: sourceId,
-            status: IngredientStatus.GENERATED,
-            s3Key: 'images/source.png',
-            metadata: { width: 1024, height: 768 },
-          }
-        : null,
-    );
+      await world.edit(source, { aspectRatio: 'auto', resolution: '1.5k' });
 
-    await service.editImage(
-      buildUser(),
-      sourceId,
-      {
-        prompt: 'Change only the sign to OPEN',
-        brandId: RESOLVED_BRAND,
-        outputs: 2,
-        seed: 0,
-      },
-      buildRequest({ creditsConfig: { deferred: true, amount: 0 } }),
-    );
-
-    await vi.waitFor(() =>
-      expect(replicateService.generateTextToImage).toHaveBeenCalledTimes(1),
-    );
-    expect(sharedService.createMediaDocuments.mock.calls[0][1]).toMatchObject({
-      model: MODEL_KEYS.REPLICATE_IDEOGRAM_AI_IDEOGRAM_4_5,
-      providerData: { imageEdit: { outputs: 2, seed: 0 } },
-    });
-  });
-  it('resolves the editing model before admission and dispatches one URI output to the real endpoint', async () => {
-    const {
-      service,
-      routerService,
-      imagesService,
-      modelRegistrationService,
-      replicateService,
-      sharedService,
-      enhancementService,
-      promptBuilderService,
-    } = createService();
-    const model = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE_EDIT;
-    const endpoint = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE;
-    const sourceId = testId('fluxsource');
-    routerService.resolveModelKey.mockResolvedValue({
-      key: model,
-      source: 'registry-default',
-    });
-    modelRegistrationService.validateModelForOrg.mockResolvedValue({
-      endpoint,
-      provider: ModelProvider.REPLICATE,
-      category: ModelCategory.IMAGE_EDIT,
-    });
-    imagesService.findOne.mockImplementation(async (query: { id?: string }) =>
-      query.id === sourceId
-        ? {
-            id: sourceId,
-            status: IngredientStatus.GENERATED,
-            s3Key: 'images/source.png',
-            metadata: { width: 1024, height: 768, extension: 'png' },
-          }
-        : null,
-    );
-    replicateService.getPrediction.mockResolvedValue({
-      status: 'succeeded',
-      output: 'https://replicate/flux-output.jpg',
-    } as never);
-    await service.editImage(
-      buildUser(),
-      sourceId,
-      {
-        prompt: 'Change only the sign',
-        brandId: RESOLVED_BRAND,
-        resolution: '1.5k',
-        aspectRatio: 'auto',
-      },
-      buildRequest(),
-    );
-    await vi.waitFor(() =>
-      expect(replicateService.generateTextToImage).toHaveBeenCalledTimes(1),
-    );
-    expect(replicateService.generateTextToImage).toHaveBeenCalledWith(
-      endpoint,
-      {
-        prompt: 'Change only the sign',
-        images: [expect.stringContaining(sourceId)],
-        resolution: '1.5k',
+      expect(world.jobs).toHaveLength(1);
+      expect(world.jobs[0]).toMatchObject({ model: FLUX_3 });
+      expect(world.jobs[0].input).toEqual({
         aspect_ratio: 'auto',
         grounding: false,
+        images: [imageUrl(source)],
         output_format: 'jpg',
         output_quality: 80,
-      },
-      undefined,
-      expect.any(Function),
-    );
-    expect(sharedService.createMediaDocuments).toHaveBeenCalledTimes(1);
-    expect(sharedService.createMediaDocuments.mock.calls[0][1]).toMatchObject({
-      parentId: sourceId,
-      sourceIds: [sourceId],
-      model,
-      providerData: {
-        imageEdit: {
-          model,
-          sourceIds: [sourceId],
-          resolution: '1.5k',
-          aspectRatio: 'auto',
-          grounding: false,
-          outputs: 1,
+        prompt: 'Change only the sign to OPEN',
+        resolution: '1.5k',
+      });
+      expect(world.images).toMatchObject([
+        {
+          metadata: { result: 'https://replicate/flux-output.jpg' },
+          model: FLUX_3_EDIT,
+          parentId: source,
+          providerData: {
+            imageEdit: {
+              aspectRatio: 'auto',
+              grounding: false,
+              model: FLUX_3_EDIT,
+              outputs: 1,
+              resolution: '1.5k',
+              sourceIds: [source],
+            },
+          },
+          sourceIds: [source],
+          status: IngredientStatus.GENERATED,
         },
-      },
+      ]);
+      expect(world.enhancements).toEqual([]);
+      expect(world.builds).toEqual([]);
     });
-    expect(enhancementService.enhance).not.toHaveBeenCalled();
-    expect(promptBuilderService.buildPrompt).not.toHaveBeenCalled();
-  });
-  it('edits with MAI-Image through the picker, sending fitted size and sources to fal, while the default stays FLUX.3 Edit', async () => {
-    const {
-      service,
-      routerService,
-      imagesService,
-      modelRegistrationService,
-      falService,
-      replicateService,
-      sharedService,
-    } = createService();
-    const model = MODEL_KEYS.FAL_MAI_IMAGE_2_7_EDIT;
-    const sourceId = testId('maisource');
-    const extraId = testId('maiextra');
-    modelRegistrationService.validateModelForOrg.mockResolvedValue({
-      endpoint: 'microsoft/mai-image-2.7/edit',
-      provider: ModelProvider.FAL,
-      category: ModelCategory.IMAGE_EDIT,
-    });
-    imagesService.findOne.mockImplementation(async (query: { id?: string }) =>
-      query.id === sourceId || query.id === extraId
-        ? {
-            id: query.id,
-            status: IngredientStatus.GENERATED,
-            s3Key: `images/${query.id}.png`,
-            metadata: { width: 576, height: 1024, extension: 'png' },
-          }
-        : null,
-    );
-    await service.editImage(
-      buildUser(),
-      sourceId,
-      {
-        prompt: 'Change only the sign',
-        brandId: RESOLVED_BRAND,
-        model,
-        references: [extraId],
-      },
-      buildRequest(),
-    );
-    await vi.waitFor(() =>
-      expect(falService.generateImage).toHaveBeenCalledTimes(1),
-    );
-    expect(falService.generateImage).toHaveBeenCalledWith(
-      'microsoft/mai-image-2.7/edit',
-      {
+
+    it('edits with a picked MAI-Image at a size it accepts', async () => {
+      const world = createWorld();
+      const metadata = { extension: 'png', height: 1024, width: 576 };
+      world.own(source, { metadata });
+      world.own(extra, { metadata });
+      world.registry.set(MAI_EDIT, {
+        category: ModelCategory.IMAGE_EDIT,
+        endpoint: 'microsoft/mai-image-2.7/edit',
+        provider: ModelProvider.FAL,
+      });
+
+      await world.edit(source, { model: MAI_EDIT, references: [extra] });
+
+      expect(world.jobs).toHaveLength(1);
+      expect(world.jobs[0]).toMatchObject({
+        model: 'microsoft/mai-image-2.7/edit',
+        provider: 'fal',
+      });
+      expect(world.jobs[0].input).toEqual({
         image_size: { height: 1360, width: 768 },
-        image_urls: [
-          expect.stringContaining(sourceId),
-          expect.stringContaining(extraId),
-        ],
-        prompt: 'Change only the sign',
-      },
-      undefined,
-      expect.any(Function),
-      expect.any(Function),
-    );
-    expect(replicateService.generateTextToImage).not.toHaveBeenCalled();
-    expect(routerService.resolveModelKey).not.toHaveBeenCalled();
-    expect(sharedService.createMediaDocuments.mock.calls[0][1]).toMatchObject({
-      model,
-      parentId: sourceId,
-      providerData: {
-        imageEdit: {
-          contractVersion: 'mai-image-edit-2026-11-24',
-          model,
-          outputs: 1,
-          sourceIds: [sourceId, extraId],
+        image_urls: [imageUrl(source), imageUrl(extra)],
+        prompt: 'Change only the sign to OPEN',
+      });
+      expect(world.images).toMatchObject([
+        {
+          model: MAI_EDIT,
+          parentId: source,
+          providerData: {
+            imageEdit: {
+              contractVersion: 'mai-image-edit-2026-11-24',
+              model: MAI_EDIT,
+              outputs: 1,
+              sourceIds: [source, extra],
+            },
+          },
         },
-      },
+      ]);
     });
-  });
-  it('rejects a multi-output FLUX generation before placeholders or prompt enhancement', async () => {
-    const { service, sharedService, enhancementService, replicateService } =
-      createService();
-    await expect(
-      service.generateImage(
-        buildUser(),
-        baseDto({
-          model: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE,
-          outputs: 2,
-        }),
-        buildRequest(),
-      ),
-    ).rejects.toThrow('FLUX.3');
-    expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
-    expect(enhancementService.enhance).not.toHaveBeenCalled();
-    expect(replicateService.generateTextToImage).not.toHaveBeenCalled();
   });
 
-  it('binds image Studio picks into enhancement and persists canonical structured slots onto the Prompt row', async () => {
-    const { service, enhancementService, promptsService, replicateService } =
-      createService();
-    enhancementService.enhance.mockResolvedValue({
-      appliedPacks: [],
-      brandId: RESOLVED_BRAND,
-      brandMode: 'approved_brand',
-      enhancedPrompt:
-        'Startup founder holding an espresso cup. Close up. Golden hour.',
-      originalPrompt: 'founder drinking espresso',
-      slotProvenance: { camera: 'user', lighting: 'user', subject: 'enhanced' },
-      status: 'applied',
-      structuredPrompt: {
+  it('refuses several FLUX.3 outputs before anything starts', async () => {
+    const world = createWorld();
+
+    await expect(world.generate({ model: FLUX_3, outputs: 2 })).rejects.toThrow(
+      'FLUX.3',
+    );
+
+    expectNothingStarted(world);
+  });
+
+  describe('Studio picks', () => {
+    const picks = {
+      camera: 'close-up',
+      lighting: 'golden-hour',
+      model: FLUX_2_PRO,
+      text: 'founder drinking espresso',
+    };
+
+    it('bind the enhancement and are saved with its slots', async () => {
+      const world = createWorld();
+      const structuredPrompt = {
         assetType: 'image',
         camera: 'close up',
         intent: 'Candid founder hero',
         lighting: 'golden hour',
         subject: 'startup founder holding an espresso cup',
-      },
-      source: 'default',
+      };
+      world.enhance = () => ({
+        brandMode: 'approved_brand',
+        enhancedPrompt:
+          'Startup founder holding an espresso cup. Close up. Golden hour.',
+        slotProvenance: {
+          camera: 'user',
+          lighting: 'user',
+          subject: 'enhanced',
+        },
+        structuredPrompt,
+      });
+
+      await world.generate(picks);
+
+      const prompt =
+        'Startup founder holding an espresso cup. Close up. Golden hour';
+      expect(world.enhancements).toMatchObject([
+        {
+          creativeDirection: {
+            lines: ['Camera: close up', 'Lighting: golden hour'],
+          },
+          lockedSlots: { camera: 'close up', lighting: 'golden hour' },
+        },
+      ]);
+      expect(world.prompts).toMatchObject([
+        { ...structuredPrompt, renderedPrompt: prompt },
+      ]);
+      expect(world.jobs).toMatchObject([{ input: { prompt } }]);
     });
 
-    await service.generateImage(
-      buildUser(),
-      baseDto({
-        camera: 'close-up',
-        lighting: 'golden-hour',
-        model: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_PRO,
-        text: 'founder drinking espresso',
-      }),
-      buildRequest(),
-    );
-
-    expect(enhancementService.enhance).toHaveBeenCalledWith(
-      expect.objectContaining({
-        contentType: 'image',
-        creativeDirection: {
-          lines: ['Camera: close up', 'Lighting: golden hour'],
-        },
-        lockedSlots: {
+    it('still reach the model when enhancement is off', async () => {
+      const world = createWorld();
+      world.enhance = () => ({
+        slotProvenance: { camera: 'user', lighting: 'user' },
+        structuredPrompt: {
+          assetType: 'image',
           camera: 'close up',
           lighting: 'golden hour',
         },
-      }),
-    );
-    expect(promptsService.patch).toHaveBeenCalledWith(
-      'prompt-doc',
-      expect.objectContaining({
-        assetType: 'image',
-        camera: 'close up',
-        intent: 'Candid founder hero',
-        lighting: 'golden hour',
-        renderedPrompt:
-          'Startup founder holding an espresso cup. Close up. Golden hour',
-        subject: 'startup founder holding an espresso cup',
-      }),
-    );
-    await vi.waitFor(() =>
-      expect(replicateService.generateTextToImage).toHaveBeenCalledTimes(1),
-    );
-    const dispatchedPrompt = replicateService.generateTextToImage.mock
-      .calls[0]?.[1]?.prompt as string;
-    expect(dispatchedPrompt).toBe(
-      'Startup founder holding an espresso cup. Close up. Golden hour',
-    );
-  });
+      });
 
-  it('preserves explicit user picks when raw mode skips LLM enhancement on images', async () => {
-    const { service, enhancementService, replicateService } = createService();
-    enhancementService.enhance.mockResolvedValue({
-      appliedPacks: [],
-      brandId: RESOLVED_BRAND,
-      brandMode: 'raw',
-      enhancedPrompt: 'founder drinking espresso',
-      originalPrompt: 'founder drinking espresso',
-      slotProvenance: { camera: 'user', lighting: 'user' },
-      source: 'request',
-      status: 'skipped',
-      structuredPrompt: {
-        assetType: 'image',
-        camera: 'close up',
-        lighting: 'golden hour',
-      },
+      await world.generate({ ...picks, harness: false });
+
+      expect(world.jobs).toMatchObject([
+        {
+          input: {
+            prompt: 'founder drinking espresso. Close up. Golden hour.',
+          },
+        },
+      ]);
     });
-
-    await service.generateImage(
-      buildUser(),
-      baseDto({
-        camera: 'close-up',
-        harness: false,
-        lighting: 'golden-hour',
-        model: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_PRO,
-        text: 'founder drinking espresso',
-      }),
-      buildRequest(),
-    );
-
-    await vi.waitFor(() =>
-      expect(replicateService.generateTextToImage).toHaveBeenCalledTimes(1),
-    );
-    const dispatchedPrompt = replicateService.generateTextToImage.mock
-      .calls[0]?.[1]?.prompt as string;
-    expect(dispatchedPrompt).toBe(
-      'founder drinking espresso. Close up. Golden hour.',
-    );
   });
 });

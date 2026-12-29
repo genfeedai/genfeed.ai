@@ -28,13 +28,14 @@ import {
   SystemPromptKey,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import { GENFEED_YOUTUBE_LINK_RULE } from '@genfeedai/contracts/constants';
+import {
+  GENFEED_YOUTUBE_LINK_RULE,
+  stripHtmlTags,
+} from '@genfeedai/contracts/constants';
 import type { AccountPublishingConstraints } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-
-const HTML_TAGS_PATTERN = /<[^>]+>/g;
 
 type ThreadGenerationMetadata = Pick<
   AuthenticatedUser,
@@ -107,6 +108,7 @@ export class PostThreadGenerationService {
       const completedCount = await this.completeGeneratedChildren(
         childPosts,
         tweetLines,
+        identity.organizationId,
         notice,
       );
       try {
@@ -139,7 +141,7 @@ export class PostThreadGenerationService {
       await this.markActivityFailed(activity, error);
 
       for (const child of childPosts) {
-        await this.markChildFailed(String(child.id), error);
+        await this.markChildFailed(child, identity.organizationId, error);
       }
     }
   }
@@ -174,8 +176,10 @@ export class PostThreadGenerationService {
     dispatch: TextDispatch,
   ): Promise<ThreadLines> {
     const additionalCount = dto.count - 1;
-    const originalContent =
-      originalPost.description?.replace(HTML_TAGS_PATTERN, ' ').trim() || '';
+    const originalContent = stripHtmlTags(
+      originalPost.description ?? '',
+      ' ',
+    ).trim();
     const [template, brief] = await Promise.all([
       this.templatesService.getRenderedPrompt(
         PromptTemplateKey.THREAD_EXPAND,
@@ -249,7 +253,9 @@ export class PostThreadGenerationService {
       topic: originalContent.slice(0, 200),
       userId: identity.userId,
     });
-    const formatted = this.harness.formatBrief(brief).trim();
+    const formatted = this.harness
+      .formatBriefWithinBudget(brief, BRAND_CONTEXT_CHARACTER_BUDGET)
+      .trim();
     if (
       !brief ||
       !formatted ||
@@ -268,6 +274,7 @@ export class PostThreadGenerationService {
   private async completeGeneratedChildren(
     childPosts: PostDocument[],
     tweetLines: Array<string | null>,
+    organizationId: string,
     notice?: string,
   ): Promise<number> {
     let completedCount = 0;
@@ -278,17 +285,19 @@ export class PostThreadGenerationService {
 
       if (!tweetText) {
         await this.markChildFailed(
-          childId,
+          child,
+          organizationId,
           new Error('Insufficient tweets generated'),
         );
         continue;
       }
 
       try {
-        // PostsService.patch owns collection/list/single cache-tag
-        // invalidation for every status write.
-        const updatedPost = await this.postsService.patch(
+        // PostsService owns collection/list/single cache-tag invalidation for
+        // every status write.
+        const updatedPost = await this.postsService.finishGenerationPlaceholder(
           childId,
+          organizationId,
           {
             description: tweetText,
             label: extractPostGenerationLabel(tweetText),
@@ -303,19 +312,27 @@ export class PostThreadGenerationService {
             },
           ],
         );
+        if (!updatedPost) {
+          this.warnNotPlaceholder(childId);
+          continue;
+        }
 
-        await this.websocketService.emit(WebSocketPaths.post(childId), {
-          ...(notice ? { notice } : {}),
-          result: updatedPost,
-          status: Status.COMPLETED,
-        });
+        await this.websocketService.emit(
+          WebSocketPaths.post(childId),
+          {
+            ...(notice ? { notice } : {}),
+            result: updatedPost,
+            status: Status.COMPLETED,
+          },
+          { brandId: child.brandId, organizationId, startedBy: child.userId },
+        );
         completedCount++;
       } catch (error) {
         this.logger.error(
           `Failed to update expanded thread post ${childId}`,
           error,
         );
-        await this.markChildFailed(childId, error);
+        await this.markChildFailed(child, organizationId, error);
       }
     }
     return completedCount;
@@ -345,16 +362,35 @@ export class PostThreadGenerationService {
     }
   }
 
-  private async markChildFailed(postId: string, error: unknown): Promise<void> {
+  /** Removed, or no longer waiting for this run: its state is not ours to set. */
+  private warnNotPlaceholder(postId: string): void {
+    this.logger.warn('Thread reply is no longer a placeholder', { postId });
+  }
+
+  private async markChildFailed(
+    child: PostDocument,
+    organizationId: string,
+    error: unknown,
+  ): Promise<void> {
+    const postId = String(child.id);
     try {
-      // PostsService.patch owns collection/list/single cache-tag invalidation.
-      await this.postsService.patch(postId, {
-        targetExecutionState: TargetExecutionState.FAILED,
-      });
-      await this.websocketService.emit(WebSocketPaths.post(postId), {
-        error: (error as Error)?.message || 'Generation failed',
-        status: Status.FAILED,
-      });
+      const failed = await this.postsService.finishGenerationPlaceholder(
+        postId,
+        organizationId,
+        { targetExecutionState: TargetExecutionState.FAILED },
+      );
+      if (!failed) {
+        this.warnNotPlaceholder(postId);
+        return;
+      }
+      await this.websocketService.emit(
+        WebSocketPaths.post(postId),
+        {
+          error: (error as Error)?.message || 'Generation failed',
+          status: Status.FAILED,
+        },
+        { brandId: child.brandId, organizationId, startedBy: child.userId },
+      );
     } catch (patchError) {
       this.logger.error(
         `Failed to update post ${postId} to FAILED status`,

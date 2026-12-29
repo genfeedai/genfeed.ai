@@ -1,5 +1,6 @@
 'use client';
 
+import { TargetExecutionState } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { PostsService } from '@genfeedai/services/content/posts.service';
 import { logger } from '@genfeedai/services/core/logger.service';
@@ -9,6 +10,23 @@ import { isServiceOperationError } from '@services/core/operation-error';
 import { useRef } from 'react';
 
 const POST_STATUS_POLL_INTERVAL_MS = 15_000;
+
+// The worker picks up due posts once a minute. Don't poll a future post
+// until it has had a sweep, and stop as soon as the state changes.
+const PUBLISH_SWEEP_MS = 60_000;
+function scheduleRefreshInterval(post: IPost | null | undefined) {
+  if (
+    post?.targetExecutionState !== TargetExecutionState.SCHEDULED ||
+    !post.scheduledDate
+  )
+    return false;
+  const due = Date.parse(post.scheduledDate);
+  if (!Number.isFinite(due)) return false;
+  return Math.min(
+    2_147_483_647,
+    Math.max(0, due - Date.now()) + PUBLISH_SWEEP_MS,
+  );
+}
 
 export interface UsePostDetailQueryOptions {
   postId: string;
@@ -53,8 +71,14 @@ export function usePostDetailQuery({
       }
     },
     queryKey: ['post-detail', postId],
+    refetchOnMount: ({ state }) =>
+      state.data?.targetExecutionState === TargetExecutionState.SCHEDULED
+        ? 'always'
+        : true,
     refetchInterval: ({ state }) =>
-      shouldPoll?.(state.data) ? POST_STATUS_POLL_INTERVAL_MS : false,
+      shouldPoll?.(state.data)
+        ? POST_STATUS_POLL_INTERVAL_MS
+        : scheduleRefreshInterval(state.data),
     service: (token: string) => PostsService.getInstance(token),
   });
   postRef.current = query.data ?? null;

@@ -1,3 +1,4 @@
+import { OPEN_POST_LENGTH } from '@genfeedai/contracts/api-types/contracts/channel-caption.contract';
 export type ThreadRepliesTone =
   | 'casual'
   | 'educational'
@@ -38,12 +39,8 @@ export interface SocialContentPromptInput {
   /** The longest a post may be. */
   maxCharacters: number;
   platformLabel: string;
-  /**
-   * The length a stand-alone post has by default, when the channel allows a
-   * longer one. Below `maxCharacters`, a post goes past it only when the brief
-   * or the brand voice asks, so the ceiling is never the target.
-   */
-  standardCharacters?: number;
+  /** A stand-alone post with no length target; `maxCharacters` only gates it. */
+  isLengthOpen?: boolean;
   topic: string;
   /** Stand-alone posts to write; ignored for a thread. */
   variants: number;
@@ -60,12 +57,9 @@ export function buildSocialContentPrompt(
   const context = (input.additionalContext ?? [])
     .map((line) => fenced(line, CONTEXT_LINE_LIMIT))
     .filter((line) => line.length > 0);
-  const postLength =
-    !input.isThread &&
-    input.standardCharacters !== undefined &&
-    input.standardCharacters < input.maxCharacters
-      ? `Each post is ${input.standardCharacters} characters or fewer unless the brief or the brand voice asks for a longer post, and never more than ${input.maxCharacters} characters`
-      : `Each post is at most ${input.maxCharacters} characters`;
+  const postLength = input.isLengthOpen
+    ? `Each post runs to ${OPEN_POST_LENGTH}, following any length the brief or the brand voice asks for`
+    : `Each post is at most ${input.maxCharacters} characters`;
   const task = input.isThread
     ? `Write one ${input.platformLabel} thread of three to seven posts about the topic below. Each post is at most ${input.maxCharacters} characters, makes one point, and builds on the one before it. The first post is a strong hook.`
     : `Write ${input.variants} distinct ${input.variants === 1 ? 'post' : 'posts'} for ${input.platformLabel} about the topic below. ${postLength}, opens with an engaging hook and ends with a subtle call to action.`;

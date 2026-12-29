@@ -1,3 +1,7 @@
+import {
+  readHeldLocalTurns,
+  resolveLatestRun,
+} from '@api/collections/agent-threads/utils/agent-local-run.util';
 import { AGENT_CONVERSATION_WORKFLOW_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import type { AgentThreadSnapshotDocument } from '@api/services/agent-threading/schemas/agent-thread-snapshot.schema';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -10,6 +14,7 @@ import type {
   AgentThreadUiActionStatus,
 } from '@genfeedai/contracts/interfaces';
 import { Prisma, type WorkflowExecution } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 
 type SnapshotExecution = Pick<
   WorkflowExecution,
@@ -174,7 +179,7 @@ export function reconcileThreadWorkflowSnapshot(
 }
 
 export async function readThreadWorkflowSnapshot(
-  prisma: Pick<PrismaService, '$queryRaw'>,
+  prisma: Pick<PrismaService, '$queryRaw' | 'agentTurnClaim'>,
   snapshot: AgentThreadSnapshotDocument,
 ): Promise<AgentThreadSnapshotDocument> {
   const branches = AGENT_CONVERSATION_WORKFLOW_IDS.map(
@@ -188,12 +193,25 @@ export async function readThreadWorkflowSnapshot(
      ORDER BY "createdAt" DESC, id DESC LIMIT 1)
   `,
   );
-  const executions = await prisma.$queryRaw<SnapshotExecution[]>(Prisma.sql`
+  const executions = await runHandledRawSql('checked-records', () =>
+    prisma.$queryRaw<SnapshotExecution[]>(Prisma.sql`
     SELECT id, status, "createdAt", "startedAt", "completedAt", error
     FROM (${Prisma.join(branches, ' UNION ALL ')}) AS candidates
     ORDER BY "createdAt" DESC, id DESC LIMIT 1
-  `);
-  const latest = executions[0] ?? null;
+  `),
+  );
+  const held = (
+    await readHeldLocalTurns(
+      prisma,
+      snapshot.organizationId,
+      new Map([[snapshot.threadId, snapshot]]),
+    )
+  ).get(snapshot.threadId);
+  const latest = resolveLatestRun(
+    snapshot,
+    executions[0] ?? null,
+    held?.turnId,
+  );
   // Pending ui-action runs settle from their own executions, and the run that
   // owns the lane keeps it until its own execution ends.
   const laneOwnerRunId = readLaneOwnerRunId(snapshot);
@@ -206,13 +224,25 @@ export async function readThreadWorkflowSnapshot(
     ]),
   ].filter((runId) => runId !== latest?.id);
   const relatedExecutions = relatedRunIds.length
-    ? await prisma.$queryRaw<SnapshotExecution[]>(Prisma.sql`
+    ? await runHandledRawSql('checked-records', () =>
+        prisma.$queryRaw<SnapshotExecution[]>(Prisma.sql`
         SELECT id, status::text AS status, "createdAt", "startedAt", "completedAt", error
         FROM workflow_executions
         WHERE "organizationId" = ${snapshot.organizationId}
           AND "isDeleted" = false
           AND id IN (${Prisma.join(relatedRunIds)})
-      `)
+      `),
+      )
     : [];
-  return reconcileThreadWorkflowSnapshot(snapshot, latest, relatedExecutions);
+  const reconciled = reconcileThreadWorkflowSnapshot(
+    snapshot,
+    latest,
+    relatedExecutions,
+  );
+  return held?.liveText && reconciled.activeRun
+    ? {
+        ...reconciled,
+        activeRun: { ...reconciled.activeRun, liveText: held.liveText },
+      }
+    : reconciled;
 }

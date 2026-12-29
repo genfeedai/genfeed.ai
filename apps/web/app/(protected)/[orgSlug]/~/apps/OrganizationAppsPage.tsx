@@ -12,6 +12,7 @@ import {
   resolveNativeAppAvailability,
   resolveOrganizationModulePresentationAccess,
 } from '@genfeedai/contracts/constants';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import CollectionGrid from '@ui/collection/CollectionGrid';
 import CollectionSection from '@ui/collection/CollectionSection';
@@ -34,10 +35,14 @@ import {
   APP_RAIL_REGISTRY,
   getAppRailHref,
 } from '@/components/shell/app-rail/app-rail.registry';
+import {
+  setSidebarPageKept,
+  useSidebarKeptPages,
+} from '@/components/shell/app-sidebar/sidebar-pages.store';
 import { useInstalledApps } from '@/components/shell/installed-apps.provider';
-import { useRailPreferencesContext } from '@/components/shell/rail-preferences.provider';
 import { useFeatureFlagContext } from '@/hooks/feature-flags/provider';
 import type { AppCatalogEntry } from '@/props/apps/organization-apps-page.props';
+import { useAppsTabs } from './use-apps-tabs';
 
 /**
  * Apps at `/:orgSlug/~/apps` (#5502): the native apps a member installs
@@ -53,12 +58,22 @@ export default function OrganizationAppsPage() {
 
 function OrganizationAppsCatalog() {
   const translate = useTranslations('common.apps');
+  const translateCatalog = useTranslations('pages.appCatalog');
   const translateRail = useTranslations('common.appRail');
   const { selectedBrand, settings, settingsLoading } = useBrand();
   const { flags } = useFeatureFlagContext();
+  const settingsHref = useSettingsHref();
   const { orgSlug } = useOrgUrl();
   const installedApps = useInstalledApps();
-  const { pinnedAppIds, togglePin } = useRailPreferencesContext();
+  const keptPages = useSidebarKeptPages();
+  const pinnedAppIds = useMemo(
+    () =>
+      Object.keys(keptPages)
+        .filter(isNativeSecondaryAppId)
+        .filter((appId) => keptPages[appId]),
+    [keptPages],
+  );
+  const { canManage, tabs } = useAppsTabs();
   const [failedActions, setFailedActions] = useState<
     Partial<Record<NativeSecondaryAppId, 'install' | 'uninstall'>>
   >({});
@@ -92,11 +107,11 @@ function OrganizationAppsCatalog() {
         return [
           {
             appId,
-            description: translate(`catalog.${appId}.description`),
+            description: translateCatalog(`${appId}.description`),
             highlights: [
-              translate(`catalog.${appId}.highlightOne`),
-              translate(`catalog.${appId}.highlightTwo`),
-              translate(`catalog.${appId}.highlightThree`),
+              translateCatalog(`${appId}.highlightOne`),
+              translateCatalog(`${appId}.highlightTwo`),
+              translateCatalog(`${appId}.highlightThree`),
             ],
             icon: app.icon,
             isInstalled: installedApps.installedAppIds.includes(appId),
@@ -106,7 +121,7 @@ function OrganizationAppsCatalog() {
               orgSlug,
             }),
             state,
-            summary: translate(`catalog.${appId}.summary`),
+            summary: translateCatalog(`${appId}.summary`),
           },
         ];
       }),
@@ -118,7 +133,7 @@ function OrganizationAppsCatalog() {
       pinnedAppIds,
       settings,
       settingsLoading,
-      translate,
+      translateCatalog,
       translateRail,
     ],
   );
@@ -185,7 +200,7 @@ function OrganizationAppsCatalog() {
       isPending={installedApps.pendingAppIds.includes(app.appId)}
       isPinned={pinnedAppIds.includes(app.appId)}
       onInstall={(appId) => void runAction(appId, 'install')}
-      onTogglePin={togglePin}
+      onTogglePin={(appId) => setSidebarPageKept(appId, !keptPages[appId])}
       onUninstall={(appId) => void runAction(appId, 'uninstall')}
     />
   );
@@ -214,6 +229,7 @@ function OrganizationAppsCatalog() {
     <AdminPageShell
       title={translate('title')}
       icon={Puzzle}
+      tabs={tabs}
       search={
         <SearchField
           ariaLabel={translate('search')}
@@ -223,6 +239,9 @@ function OrganizationAppsCatalog() {
         />
       }
     >
+      <p className="mb-4 text-sm text-muted-foreground">
+        {translate('mineHint')}
+      </p>
       {installedApps.status === 'error' ? (
         <InlineMessage tone="error">{translate('loadFailed')}</InlineMessage>
       ) : isLoading ? (
@@ -292,15 +311,16 @@ function OrganizationAppsCatalog() {
         accessNote={
           selectedApp ? (
             <AppCatalogAccessNote
-              manageModulesHref={createOrganizationAppRoute(
-                orgSlug,
-                APP_ROUTES.SETTINGS.MODULES,
-              )}
+              manageModulesHref={
+                canManage
+                  ? createOrganizationAppRoute(
+                      orgSlug,
+                      APP_ROUTES.APPS.ORGANIZATION,
+                    )
+                  : undefined
+              }
               state={selectedApp.state}
-              subscriptionHref={createOrganizationAppRoute(
-                orgSlug,
-                APP_ROUTES.SETTINGS.SUBSCRIPTION,
-              )}
+              subscriptionHref={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}
             />
           ) : null
         }

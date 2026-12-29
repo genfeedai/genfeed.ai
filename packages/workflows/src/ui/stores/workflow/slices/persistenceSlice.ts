@@ -1,14 +1,15 @@
+import { readRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
   EdgeStyle,
   NodeType,
   ValidationResult,
-  WorkflowEdge,
   WorkflowFile,
   WorkflowNode,
   WorkflowNodeData,
   WorkflowRefNodeData,
 } from '@genfeedai/contracts/types';
 import { NODE_DEFINITIONS } from '@genfeedai/contracts/types';
+import { videoResolutionError } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
 import type { StateCreator } from 'zustand';
 import { getConnectedInputsForNode, getUpstreamNodeIds } from '../../../lib';
 import {
@@ -20,18 +21,24 @@ import type { WorkflowData, WorkflowStore, WorkflowSummary } from '../types';
 import { getWorkflowPersistence } from '../workflowPersistence';
 
 /**
- * Hydrate workflow nodes with default data from NODE_DEFINITIONS.
- * Ensures all required fields exist even for nodes saved before new fields were added.
+ * Fill in missing node fields without choosing a new video model or resolution.
  */
 function hydrateWorkflowNodes(nodes: WorkflowNode[]): WorkflowNode[] {
   return nodes.map((node) => {
     const nodeDef = NODE_DEFINITIONS[node.type as NodeType];
     if (!nodeDef) return node;
+    const defaults: Record<string, unknown> = { ...nodeDef.defaultData };
+    // Legacy video nodes can omit model or resolution. Loading one must not
+    // silently select the current model or upgrade the saved render to 2K.
+    if (node.type === 'videoGen') {
+      delete defaults.model;
+      delete defaults.resolution;
+    }
 
     return {
       ...node,
       data: {
-        ...nodeDef.defaultData,
+        ...defaults,
         ...node.data,
       } as WorkflowNodeData,
     };
@@ -351,6 +358,17 @@ export const createPersistenceSlice: StateCreator<
     }
 
     for (const node of nodes) {
+      if (node.data.actionId === 'videoGen') {
+        const params = readRecord(node.data.parameters);
+        if (typeof params.model === 'string') {
+          const message = videoResolutionError(
+            { key: params.model },
+            params.resolution,
+          );
+          if (message)
+            errors.push({ nodeId: node.id, message, severity: 'error' });
+        }
+      }
       const nodeDef = NODE_DEFINITIONS[node.type as NodeType];
       if (!nodeDef) continue;
 

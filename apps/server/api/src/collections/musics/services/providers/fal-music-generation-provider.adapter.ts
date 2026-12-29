@@ -4,15 +4,33 @@ import {
   isFalDestination,
 } from '@api/collections/models/utils/model-key.util';
 import type {
+  MusicGenerationPreflightRequest,
   MusicGenerationProviderAdapter,
   MusicGenerationProviderRequest,
   MusicGenerationProviderResult,
 } from '@api/collections/musics/services/music-generation.types';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import { ModelProvider } from '@genfeedai/contracts';
-import { normalizeMusicSettings } from '@genfeedai/contracts/constants';
+import {
+  MODEL_KEYS,
+  normalizeMusicSettings,
+} from '@genfeedai/contracts/constants';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+
+/**
+ * `maxLength` of `prompt` in fal's OpenAPI schema for each endpoint, read
+ * 2026-12-27. Lyrics and the instrumental hint travel inside that same prompt.
+ * @see https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=fal-ai/lyria3/pro
+ */
+const FAL_PROMPT_MAX_LENGTH: Readonly<Record<string, number>> = {
+  [MODEL_KEYS.FAL_ELEVENLABS_MUSIC]: 4100,
+  [MODEL_KEYS.FAL_LYRIA3_PRO]: 5000,
+};
+
+function isElevenMusic(endpoint: string): boolean {
+  return endpoint.includes('elevenlabs');
+}
 
 interface FalMusicResponseData extends Record<string, unknown> {
   audio?: { url?: string };
@@ -41,22 +59,33 @@ export class FalMusicGenerationProviderAdapter
     return isFalDestination(model, provider);
   }
 
+  maxPromptLength({
+    instrumental,
+    lyrics,
+    modelEndpoint,
+  }: Omit<MusicGenerationPreflightRequest, 'prompt'>): number | undefined {
+    const endpoint = getFalEndpointFromModelKey(modelEndpoint);
+    const limit = FAL_PROMPT_MAX_LENGTH[endpoint];
+    return limit === undefined
+      ? undefined
+      : limit - this.buildPrompt(endpoint, '', instrumental, lyrics).length;
+  }
+
+  assertSupported(request: MusicGenerationPreflightRequest): void {
+    const maxLength = this.maxPromptLength(request);
+    if (maxLength !== undefined && request.prompt.length > maxLength) {
+      throw new BadRequestException({
+        detail: `This music model accepts prompts up to ${Math.max(maxLength, 0)} characters for this request (style included, lyrics counted separately); this one has ${request.prompt.length}.`,
+        title: 'Prompt too long',
+      });
+    }
+  }
+
   async generate(
     request: MusicGenerationProviderRequest,
   ): Promise<MusicGenerationProviderResult> {
     const endpoint = getFalEndpointFromModelKey(request.modelEndpoint);
-    const normalized = normalizeMusicSettings(request.model, {
-      ...request.createMusicDto,
-      duration: request.duration,
-    });
-    const input = this.buildInput(
-      endpoint,
-      {
-        ...request,
-        createMusicDto: { ...request.createMusicDto, ...normalized },
-      },
-      normalized.duration,
-    );
+    const input = request.preparedInput ?? this.prepareInput(request);
 
     const data = (await this.falService.run(
       endpoint,
@@ -78,6 +107,24 @@ export class FalMusicGenerationProviderAdapter
     return { externalId: randomUUID(), outputUrl: audioUrl };
   }
 
+  prepareInput(
+    request: MusicGenerationProviderRequest,
+  ): Record<string, unknown> {
+    const endpoint = getFalEndpointFromModelKey(request.modelEndpoint);
+    const normalized = normalizeMusicSettings(request.model, {
+      ...request.createMusicDto,
+      duration: request.duration,
+    });
+    return this.buildInput(
+      endpoint,
+      {
+        ...request,
+        createMusicDto: { ...request.createMusicDto, ...normalized },
+      },
+      normalized.duration,
+    );
+  }
+
   /**
    * fal publishes a distinct schema per music model. Eleven Music accepts
    * `music_length_ms` + `force_instrumental` alongside `prompt`. Lyria 3
@@ -92,13 +139,15 @@ export class FalMusicGenerationProviderAdapter
     request: MusicGenerationProviderRequest,
     duration: number | undefined,
   ): Record<string, unknown> {
-    const instrumental = request.createMusicDto.instrumental;
-    const prompt = this.buildPromptWithLyrics(
+    const { instrumental, lyrics } = request.createMusicDto;
+    const prompt = this.buildPrompt(
+      endpoint,
       request.prompt,
-      instrumental ? undefined : request.createMusicDto.lyrics,
+      instrumental === true,
+      lyrics,
     );
 
-    if (endpoint.includes('elevenlabs')) {
+    if (isElevenMusic(endpoint)) {
       return {
         force_instrumental: instrumental,
         music_length_ms: duration === undefined ? undefined : duration * 1000,
@@ -106,9 +155,22 @@ export class FalMusicGenerationProviderAdapter
       };
     }
 
-    return {
-      prompt: this.withLyriaInstrumentalHint(prompt, instrumental === true),
-    };
+    return { prompt };
+  }
+
+  private buildPrompt(
+    endpoint: string,
+    text: string,
+    instrumental: boolean,
+    lyrics: string | undefined,
+  ): string {
+    const prompt = this.buildPromptWithLyrics(
+      text,
+      instrumental ? undefined : lyrics,
+    );
+    return isElevenMusic(endpoint)
+      ? prompt
+      : this.withLyriaInstrumentalHint(prompt, instrumental);
   }
 
   /**

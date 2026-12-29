@@ -390,67 +390,17 @@ export const CollectionFilterUtil = {
   },
 
   /**
-   * Build ownership filter for user/organization
-   *
-   * Creates filter to match documents owned by user or organization.
-   * Useful for multi-tenant collections.
-   *
-   * @param user - Authenticated user with userId/organizationId
-   * @param options - Configuration for ownership filter
-   * @returns Filter object with ownership conditions
-   *
-   * @example
-   * // User or organization ownership
-   * CollectionFilterUtil.buildOwnershipFilter(user)
-   * // Returns: { OR: [{ userId: '...' }, { organizationId: '...' }] }
-   *
-   * @example
-   * // User only
-   * CollectionFilterUtil.buildOwnershipFilter(user, { includeOrganization: false })
-   * // Returns: { userId: '...' }
+   * Rows the caller works with: everything in their current organization, or
+   * only their own rows when they have no organization.
    */
-  buildOwnershipFilter(
-    user: { userId?: string; organizationId?: string },
-    options: {
-      includeOrganization?: boolean;
-      includeUser?: boolean;
-      fieldNames?: { userId?: string; organizationId?: string };
-    } = {},
-  ): Record<string, unknown> {
-    const {
-      includeOrganization = true,
-      includeUser = true,
-      fieldNames = { organizationId: 'organizationId', userId: 'userId' },
-    } = options;
-
-    const conditions: Record<string, unknown>[] = [];
-    const userField = fieldNames.userId ?? 'userId';
-    const organizationField = fieldNames.organizationId ?? 'organizationId';
-
-    if (includeUser && user.userId) {
-      conditions.push({
-        [userField]: user.userId,
-      });
+  buildOwnershipFilter(user: {
+    userId?: string;
+    organizationId?: string;
+  }): Record<string, unknown> {
+    if (user.organizationId) {
+      return { organizationId: user.organizationId };
     }
-
-    if (includeOrganization && user.organizationId) {
-      conditions.push({
-        [organizationField]: user.organizationId,
-      });
-    }
-
-    // If only one condition, return it directly
-    if (conditions.length === 1) {
-      return conditions[0];
-    }
-
-    // If multiple conditions, use OR
-    if (conditions.length > 1) {
-      return { OR: conditions };
-    }
-
-    // Fallback if no conditions
-    return {};
+    return user.userId ? { userId: user.userId } : {};
   },
 
   /**

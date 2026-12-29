@@ -1,13 +1,24 @@
 import type { CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
-import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import {
+  CredentialsService,
+  extractReconnectCredentialIdFromWarmupSignals,
+  type PendingOAuthCredential,
+} from '@api/collections/credentials/services/credentials.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
 import { FacebookInboxService } from '@api/services/integrations/facebook/services/facebook-inbox.service';
-import { CredentialPlatform } from '@genfeedai/contracts';
+import {
+  CredentialPlatform,
+  FacebookOAuthVerifyErrorCode,
+} from '@genfeedai/contracts';
 import type {
+  FacebookSignInConnection,
+  FacebookSignInProfile,
   IFacebookManagedPage,
   IFacebookPageCandidate,
 } from '@genfeedai/contracts/interfaces/integrations/facebook.interface';
+import { resolveAdsCapability } from '@genfeedai/helpers';
+import { EXTERNAL_CONNECTION_FAILED_STATE } from '@genfeedai/helpers/integrations/external-connection-request.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
@@ -16,6 +27,12 @@ import {
   BadRequestException,
   Injectable,
 } from '@nestjs/common';
+
+/**
+ * Who an ads-only login belongs to. Its `externalId` stays empty, and a name is
+ * not an identity: two people can share one.
+ */
+const FACEBOOK_PERSON_ID_SIGNAL = 'facebookPersonId';
 
 /**
  * A Facebook credential is one Page: the Page is the channel posts, comments
@@ -45,6 +62,133 @@ export class FacebookPageConnectionService {
         'Facebook could not list your Pages. Please try connecting again.',
       );
     }
+  }
+
+  /**
+   * Settle a sign-in for which Facebook returned no Page.
+   *
+   * Reconnecting a Page this way changes nothing on it: the Page keeps its
+   * name, picture and token, and the person is told it was not shared. Any
+   * other sign-in is kept only when it can read ads, bound to no Page (see
+   * `isAdsOnlyConnection`), so nothing offers it for posts or messages.
+   */
+  async settleWithoutPage(
+    credential: PendingOAuthCredential,
+    profile: FacebookSignInProfile,
+    connection: FacebookSignInConnection,
+  ): Promise<CredentialDocument> {
+    const { organizationId } = credential;
+    if (!organizationId) {
+      throw new BadRequestException('This connection has no organization.');
+    }
+    const named = await this.findReconnectedCredential(credential, profile);
+
+    // An older ads-only login was stored under the person's own id.
+    if (named?.externalId && named.externalId !== profile.id) {
+      return this.refuseWithoutPage(
+        credential,
+        FacebookOAuthVerifyErrorCode.PAGE_NOT_SHARED_ON_RECONNECT,
+        `Facebook did not share ${named.externalName ?? 'this Page'} this time, so nothing was changed. Connect again with a Facebook account that manages the Page and select it during sign-in.`,
+      );
+    }
+
+    // `unknown` stays usable: Facebook did not say which permissions it gave.
+    const canReadAds =
+      resolveAdsCapability({
+        grantedScopes: connection.grantedScopes ?? [],
+        grantedScopesCapturedAt: connection.grantedScopesCapturedAt,
+        platform: CredentialPlatform.FACEBOOK,
+      }) !== 'reconnect';
+    if (!canReadAds) {
+      return this.refuseWithoutPage(
+        credential,
+        FacebookOAuthVerifyErrorCode.PAGE_NOT_SHARED,
+        'Facebook did not share a Page. Connect again with a Facebook account that manages a Page and select that Page during sign-in.',
+      );
+    }
+
+    // Another member's ads login is theirs to renew, unless Facebook says the
+    // person who signed in is the same.
+    const existing =
+      named?.userId === credential.userId || named?.externalId === profile.id
+        ? named
+        : null;
+    const settledId = existing?.id ?? credential.id;
+    await this.credentialsService.mergeWarmupSignals(
+      settledId,
+      organizationId,
+      { [FACEBOOK_PERSON_ID_SIGNAL]: profile.id },
+    );
+    const settled = await this.credentialsService.connectWithoutAccount(
+      settledId,
+      organizationId,
+      profile,
+      { ...connection },
+    );
+    if (settled.id !== credential.id) {
+      await this.credentialsService.remove(credential.id);
+    }
+    return settled;
+  }
+
+  /**
+   * The connection this sign-in renews. Reconnecting a live one starts on a
+   * new pending row that names it; a lapsed one is its own pending row. A
+   * person who signs in again without a Page renews their own ads login
+   * instead of adding a second one.
+   */
+  private async findReconnectedCredential(
+    credential: PendingOAuthCredential,
+    profile: FacebookSignInProfile,
+  ): Promise<CredentialDocument | null> {
+    if (credential.externalId || credential.externalName) {
+      return credential;
+    }
+    const { brandId, organizationId, userId } = credential;
+    const account = {
+      brandId,
+      isDeleted: false,
+      organizationId,
+      platform: CredentialPlatform.FACEBOOK,
+    };
+    const reconnectId = extractReconnectCredentialIdFromWarmupSignals(
+      credential.warmupSignals,
+    );
+    if (reconnectId) {
+      return this.credentialsService.findOne({ ...account, id: reconnectId });
+    }
+    return (
+      (await this.credentialsService.findOne({
+        ...account,
+        externalId: profile.id,
+      })) ??
+      (await this.credentialsService.findOne({
+        ...account,
+        externalId: null,
+        userId,
+        warmupSignals: {
+          equals: profile.id,
+          path: [FACEBOOK_PERSON_ID_SIGNAL],
+        },
+      }))
+    );
+  }
+
+  /** End the sign-in, so nothing keeps waiting for it, and say why. */
+  private async refuseWithoutPage(
+    credential: PendingOAuthCredential,
+    code: FacebookOAuthVerifyErrorCode,
+    detail: string,
+  ): Promise<never> {
+    await this.credentialsService.patchAll(
+      { id: credential.id, isConnected: false },
+      { oauthState: EXTERNAL_CONNECTION_FAILED_STATE },
+    );
+    throw new BadRequestException({
+      code,
+      detail,
+      title: 'No Facebook Page was shared',
+    });
   }
 
   /**

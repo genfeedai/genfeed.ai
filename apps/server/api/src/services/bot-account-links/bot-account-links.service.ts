@@ -13,6 +13,9 @@ import type {
   ResolvedBotAccountLink,
 } from '@api/services/bot-account-links/interfaces/bot-account-link.interface';
 import { CacheService } from '@api/services/cache/cache.service';
+import { DiscordBotApiService } from '@api/services/integrations/discord/services/discord-bot-api.service';
+import { SLACK_CHAT_SCOPES } from '@api/services/integrations/slack/services/slack.service';
+import { SlackBotApiService } from '@api/services/integrations/slack/services/slack-bot-api.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CredentialPlatform,
@@ -33,6 +36,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  PreconditionFailedException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 
@@ -55,6 +59,33 @@ const START_SETTINGS = new Map([
       'WHATSAPP_TWILIO_ACCOUNT_SID',
       'WHATSAPP_TWILIO_AUTH_TOKEN',
       'WHATSAPP_TWILIO_PHONE_NUMBER',
+    ] as const,
+  ],
+  [
+    CredentialPlatform.DISCORD,
+    [
+      'DISCORD_BOT_TOKEN',
+      'DISCORD_CLIENT_ID',
+      'DISCORD_CLIENT_SECRET',
+      'DISCORD_PUBLIC_KEY',
+      'GENFEEDAI_APP_URL',
+    ] as const,
+  ],
+  [
+    CredentialPlatform.SLACK,
+    [
+      'GENFEEDAI_APP_URL',
+      'SLACK_CLIENT_ID',
+      'SLACK_CLIENT_SECRET',
+      'SLACK_SIGNING_SECRET',
+    ] as const,
+  ],
+  [
+    CredentialPlatform.FACEBOOK,
+    [
+      'FACEBOOK_APP_SECRET',
+      'MESSENGER_PAGE_ACCESS_TOKEN',
+      'MESSENGER_PAGE_ID',
     ] as const,
   ],
 ]);
@@ -113,7 +144,9 @@ export class BotAccountLinksService {
     private readonly brandAccess: BrandAccessService,
     private readonly cacheService: CacheService,
     private readonly configService: ConfigService,
+    private readonly discordApi: DiscordBotApiService,
     private readonly platformSettings: PlatformSettingsService,
+    private readonly slackApi: SlackBotApiService,
   ) {}
 
   /**
@@ -204,11 +237,38 @@ export class BotAccountLinksService {
 
   /** Opens the chat app with the code ready to send. */
   private chatUrl(platform: CredentialPlatform, code: string): string {
+    if (platform === CredentialPlatform.DISCORD) {
+      // Discord names the person who approves, and adds the app to their account.
+      const query = new URLSearchParams({
+        client_id: String(this.configService.get('DISCORD_CLIENT_ID')),
+        integration_type: '1',
+        prompt: 'consent',
+        redirect_uri: this.approvalRedirectUri(),
+        response_type: 'code',
+        scope: 'identify applications.commands',
+        state: code,
+      });
+      return `https://discord.com/oauth2/authorize?${query.toString()}`;
+    }
+    if (platform === CredentialPlatform.SLACK) {
+      // Sign in with Slack names the person and their workspace.
+      const query = new URLSearchParams({
+        client_id: String(this.configService.get('SLACK_CLIENT_ID')),
+        redirect_uri: this.approvalRedirectUri(),
+        response_type: 'code',
+        scope: 'openid profile',
+        state: code,
+      });
+      return `https://slack.com/openid/connect/authorize?${query.toString()}`;
+    }
     if (platform === CredentialPlatform.WHATSAPP) {
       const number = String(
         this.configService.get('WHATSAPP_TWILIO_PHONE_NUMBER'),
       ).replace(NON_DIGITS_PATTERN, '');
       return `https://wa.me/${number}?text=${encodeURIComponent(`/link ${code}`)}`;
+    }
+    if (platform === CredentialPlatform.FACEBOOK) {
+      return `https://m.me/${this.configService.get('MESSENGER_PAGE_ID')}?ref=${code}`;
     }
     const username = String(
       this.configService.get('TELEGRAM_BOT_USERNAME'),
@@ -225,11 +285,63 @@ export class BotAccountLinksService {
       platform: identity.platform,
       sender: senderOf(identity),
     });
-    const appUrl = String(this.configService.get('GENFEEDAI_APP_URL')).replace(
-      TRAILING_SLASHES_PATTERN,
-      '',
+    return { code, expiresAt, url: `${this.appUrl()}/oauth/chat?code=${code}` };
+  }
+
+  /**
+   * Discord or Slack sent the person back from approving the app. The chat
+   * app itself names the account, and only the person who started the link
+   * can answer it, so a page opened with someone else's approval links
+   * nothing. This runs in the person's own workspace, so a chat account
+   * linked in another one is refused when they confirm, as for X.
+   */
+  async claimFromApproval(
+    code: string,
+    authorizationCode: string,
+    actor: BotAccountOwner,
+  ): Promise<void> {
+    const challenge = this.assertReadable(await this.readPending(code), actor);
+    if (!challenge.issuer || challenge.sender) {
+      throw new NotFoundException('Link');
+    }
+    const identity = await this.readApprovingAccount(
+      challenge.platform,
+      authorizationCode,
     );
-    return { code, expiresAt, url: `${appUrl}/oauth/chat?code=${code}` };
+    const isAnswered = await this.answer(code, challenge, identity);
+    if (!isAnswered) {
+      throw new NotFoundException('Link');
+    }
+  }
+
+  private async readApprovingAccount(
+    platform: CredentialPlatform,
+    authorizationCode: string,
+  ): Promise<BotChatIdentity> {
+    if (platform === CredentialPlatform.DISCORD) {
+      const user = await this.discordApi.readAuthorizingUser(
+        authorizationCode,
+        this.approvalRedirectUri(),
+      );
+      return {
+        platform,
+        remoteLabel: user.globalName || user.username,
+        remoteUserId: user.id,
+      };
+    }
+    if (platform === CredentialPlatform.SLACK) {
+      const user = await this.slackApi.readAuthorizingUser(
+        authorizationCode,
+        this.approvalRedirectUri(),
+      );
+      return {
+        platform,
+        ...(user.name ? { remoteLabel: user.name } : {}),
+        // A Slack user id is only unique in its workspace.
+        remoteUserId: `${user.teamId}:${user.userId}`,
+      };
+    }
+    throw new NotFoundException('Link');
   }
 
   /** The chat answered a code from Genfeed. Only its first answer counts. */
@@ -253,17 +365,9 @@ export class BotAccountLinksService {
     ) {
       return { status: 'connected-elsewhere' };
     }
-    const claim = await this.cacheService.claimOnce(
-      claimKey(code),
-      CHALLENGE_TTL_SECONDS,
-    );
-    if (claim === 'unavailable') {
-      throw this.unavailable();
-    }
-    if (claim === 'duplicate') {
+    if (!(await this.answer(code, challenge, identity))) {
       return { status: 'expired' };
     }
-    await this.store(code, { ...challenge, sender: senderOf(identity) });
     return {
       organizationLabel: await this.organizationLabel(
         challenge.issuer.organizationId,
@@ -297,6 +401,12 @@ export class BotAccountLinksService {
     if (!pending.sender) {
       throw new ConflictException('No chat account has opened this link yet');
     }
+    if (pending.platform === CredentialPlatform.SLACK) {
+      await this.assertSlackChatConnected(
+        pending.sender.remoteUserId,
+        actor.organizationId,
+      );
+    }
     const challenge = await this.cacheService.getdel<BotLinkChallenge>(
       challengeKey(code),
     );
@@ -307,6 +417,36 @@ export class BotAccountLinksService {
       { platform: challenge.platform, ...challenge.sender },
       actor,
     );
+  }
+
+  /**
+   * Slack sends the chat only to an installation granted the chat scopes, and
+   * answers go out through the person's own organization's connection. A link
+   * without one would stay silent, so it waits, with the code still usable,
+   * until a brand of the organization connects the workspace again.
+   */
+  private async assertSlackChatConnected(
+    remoteUserId: string,
+    organizationId: string,
+  ): Promise<void> {
+    const [teamId = ''] = remoteUserId.split(':');
+    const connection = await this.prisma.credential.findFirst({
+      select: { id: true },
+      where: {
+        accessToken: { not: null },
+        externalId: teamId,
+        grantedScopes: { hasEvery: [...SLACK_CHAT_SCOPES] },
+        isConnected: true,
+        isDeleted: false,
+        organizationId,
+        platform: 'SLACK',
+      },
+    });
+    if (!connection) {
+      throw new PreconditionFailedException(
+        'Reconnect Slack from one of your brands in this Slack workspace, so Genfeed can chat with you there. Then confirm again.',
+      );
+    }
   }
 
   /**
@@ -471,6 +611,18 @@ export class BotAccountLinksService {
     return [...accounts.values()];
   }
 
+  private appUrl(): string {
+    return String(this.configService.get('GENFEEDAI_APP_URL')).replace(
+      TRAILING_SLASHES_PATTERN,
+      '',
+    );
+  }
+
+  /** The page Discord and Slack send the person back to; it must match exactly. */
+  private approvalRedirectUri(): string {
+    return `${this.appUrl()}/oauth/chat`;
+  }
+
   private startablePlatforms(): CredentialPlatform[] {
     return [...START_SETTINGS]
       .filter(([, keys]) =>
@@ -516,6 +668,26 @@ export class BotAccountLinksService {
     return challenge && Date.parse(challenge.expiresAt) > Date.now()
       ? challenge
       : null;
+  }
+
+  /** Names the chat account a code was opened from. Only the first one counts. */
+  private async answer(
+    code: string,
+    challenge: BotLinkChallenge,
+    identity: BotChatIdentity,
+  ): Promise<boolean> {
+    const claim = await this.cacheService.claimOnce(
+      claimKey(code),
+      CHALLENGE_TTL_SECONDS,
+    );
+    if (claim === 'unavailable') {
+      throw this.unavailable();
+    }
+    if (claim === 'duplicate') {
+      return false;
+    }
+    await this.store(code, { ...challenge, sender: senderOf(identity) });
+    return true;
   }
 
   /** A code from Genfeed answers only its issuer, in the workspace it is for. */

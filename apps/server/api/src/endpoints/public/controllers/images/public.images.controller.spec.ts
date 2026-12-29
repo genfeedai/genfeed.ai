@@ -10,14 +10,12 @@ import {
   createIngredientDocumentFixture,
   createPaginatedFixture,
 } from '@api-test/fixtures/ingredient-document.fixture';
-import { echoSerialize } from '@api-test/helpers/json-api-resource';
 import { tenantReadQuery } from '@api-test/helpers/tenant-read.fixture';
 import {
   AssetScope,
   IngredientCategory,
   IngredientStatus,
 } from '@genfeedai/contracts';
-import { IngredientSerializer } from '@genfeedai/serializers';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -93,10 +91,6 @@ describe('PublicImagesController', () => {
     filesClientService = module.get(FilesClientService);
     imagesService = module.get(ImagesService);
     loggerService = module.get(LoggerService);
-
-    vi.spyOn(IngredientSerializer, 'serialize').mockImplementation(
-      echoSerialize,
-    );
   });
 
   afterEach(() => {

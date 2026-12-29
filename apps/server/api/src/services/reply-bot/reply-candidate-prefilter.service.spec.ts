@@ -6,6 +6,7 @@ import {
   ReplyBotType,
   SocialContentType,
 } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const makeContent = (
   overrides: Partial<SocialContentData> = {},
@@ -36,9 +37,16 @@ const makeConfig = (
 
 describe('ReplyCandidatePrefilterService', () => {
   let service: ReplyCandidatePrefilterService;
+  /** The organization's connected accounts, of every brand. */
+  let accounts: Record<string, string>[];
 
   beforeEach(() => {
-    service = new ReplyCandidatePrefilterService();
+    accounts = [];
+    service = new ReplyCandidatePrefilterService(
+      asPrismaService({
+        credential: { findMany: vi.fn(async () => accounts) },
+      }),
+    );
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-06-01T01:00:00.000Z'));
   });
@@ -47,8 +55,8 @@ describe('ReplyCandidatePrefilterService', () => {
     vi.useRealTimers();
   });
 
-  it('deduplicates candidates by canonical target before generation', () => {
-    const result = service.prefilter(
+  it('deduplicates candidates by canonical target before generation', async () => {
+    const result = await service.prefilter(
       [
         makeContent({ id: 'tweet-1' }),
         makeContent({ id: 'tweet-1' }),
@@ -71,8 +79,63 @@ describe('ReplyCandidatePrefilterService', () => {
     expect(result.skipCounts.duplicate).toBe(1);
   });
 
-  it('applies author, URL, keyword, freshness, and quality exclusions', () => {
-    const result = service.prefilter(
+  it.each([
+    [ReplyBotType.COMMENT_RESPONDER, ['customer']],
+    [ReplyBotType.REPLY_GUY, ['customer']],
+    // A person chose whom a monitor watches.
+    [ReplyBotType.ACCOUNT_MONITOR, ['sister-id', 'x', 'customer']],
+  ])(
+    'a %s bot answers %j when another brand of the organization writes',
+    async (botType, answered) => {
+      accounts = [{ externalHandle: '@SisterBrand', externalId: 'sister-id' }];
+      const from = (authorId: string, authorUsername: string) =>
+        makeContent({
+          authorId,
+          authorUsername,
+          contentUrl: `https://x.com/${authorUsername}/status/${authorId}`,
+          id: `tweet-${authorId}`,
+        });
+      const result = await service.prefilter(
+        [
+          from('sister-id', 'renamed'),
+          from('x', 'sisterbrand'),
+          from('customer', 'customer'),
+        ],
+        {
+          botConfig: makeConfig(),
+          botType,
+          credential: { accessToken: 'token', username: 'brand' },
+          organizationId: 'org-1',
+          platform: ReplyBotPlatform.TWITTER,
+        },
+      );
+
+      expect(result.candidates.map((item) => item.authorId)).toEqual(answered);
+    },
+  );
+
+  it('offers no candidate when the account lookup fails', async () => {
+    const failing = new ReplyCandidatePrefilterService(
+      asPrismaService({
+        credential: {
+          findMany: vi.fn().mockRejectedValue(new Error('no database')),
+        },
+      }),
+    );
+
+    await expect(
+      failing.prefilter([makeContent()], {
+        botConfig: makeConfig(),
+        botType: ReplyBotType.COMMENT_RESPONDER,
+        credential: { accessToken: 'token', username: 'brand' },
+        organizationId: 'org-1',
+        platform: ReplyBotPlatform.TWITTER,
+      }),
+    ).rejects.toThrow('no database');
+  });
+
+  it('applies author, URL, keyword, freshness, and quality exclusions', async () => {
+    const result = await service.prefilter(
       [
         makeContent({ authorUsername: 'blocked' }),
         makeContent({
@@ -118,8 +181,8 @@ describe('ReplyCandidatePrefilterService', () => {
     expect(result.skipCounts.followers_too_low).toBe(1);
   });
 
-  it('adds available thread and engagement context to accepted candidates', () => {
-    const result = service.prefilter(
+  it('adds available thread and engagement context to accepted candidates', async () => {
+    const result = await service.prefilter(
       [
         makeContent({
           inReplyToId: 'parent-1',
@@ -146,4 +209,44 @@ describe('ReplyCandidatePrefilterService', () => {
       'Engagement: likes 10, comments 3, shares 2, views 1000',
     );
   });
+
+  it.each([
+    ['X', ReplyBotPlatform.TWITTER, {}, 23, 25],
+    ['YouTube', ReplyBotPlatform.YOUTUBE, {}, 47, 49],
+    [
+      'a bot with its own limit',
+      ReplyBotPlatform.TWITTER,
+      { maxAgeHours: 72 },
+      71,
+      73,
+    ],
+  ])(
+    'limits the age of what it answers for %s',
+    async (_case, platform, filters, freshHours, oldHours) => {
+      const hoursAgo = (hours: number) =>
+        new Date(Date.now() - hours * 60 * 60 * 1000);
+      const result = await service.prefilter(
+        [
+          makeContent({
+            createdAt: hoursAgo(freshHours),
+            id: 'fresh',
+            platform,
+          }),
+          makeContent({ createdAt: hoursAgo(oldHours), id: 'old', platform }),
+        ],
+        {
+          botConfig: makeConfig(filters),
+          botType: ReplyBotType.COMMENT_RESPONDER,
+          credential: { accessToken: 'token', username: 'brand' },
+          organizationId: 'org-1',
+          platform,
+        },
+      );
+
+      expect(result.candidates.map((candidate) => candidate.id)).toEqual([
+        'fresh',
+      ]);
+      expect(result.skipCounts).toEqual({ too_old: 1 });
+    },
+  );
 });

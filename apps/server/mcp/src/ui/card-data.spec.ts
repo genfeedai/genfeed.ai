@@ -793,6 +793,23 @@ describe('MCP Apps card contract', () => {
     );
   });
 
+  it('shows the usage ceiling once in the approval card', () => {
+    const pricingSummary = 'Up to 174 credits. Unused credits are returned.';
+    const result = withApprovalCard({
+      isError: true,
+      structuredContent: {
+        approvalId: 'approval',
+        code: 'approval_pending',
+        estimatedCredits: 174,
+        maximumCredits: 174,
+        pricingSummary,
+        toolName: 'generate',
+      },
+    });
+    const card = result.structuredContent?.genfeedCards?.cards[0];
+    expect(card?.description).toBe(pricingSummary);
+    expect(JSON.stringify(card)).not.toContain('Estimated cost');
+  });
   it('shows the avatar rate alongside the approval total', () => {
     const pricingSummary =
       'About 30 seconds at roughly 13 credits per second of avatar video.';
@@ -1576,6 +1593,20 @@ describe('MCP Apps card contract', () => {
       description: 'Quota is almost used.',
       status: 'degraded',
       title: 'YouTube',
+    });
+  });
+
+  it('shows the longest caption X accepts, not its standard length', () => {
+    expect(
+      buildCardView('get_scheduler_capabilities', {
+        caption: { extendedMaxLength: 25_000, maxLength: 280 },
+        label: 'X (Twitter)',
+        platform: 'twitter',
+      })?.cards[0],
+    ).toMatchObject({
+      facts: expect.arrayContaining([
+        { label: 'Caption limit', value: '25000 characters' },
+      ]),
     });
   });
 

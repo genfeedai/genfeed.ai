@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CreatePanel } from '~components/create/CreatePanel';
 import { useBrandStore } from '~store/use-brand-store';
+import { useChatStore } from '~store/use-chat-store';
 import { usePlatformStore } from '~store/use-platform-store';
 import { typeInPrompt } from './prompt-editor.helper';
 
@@ -107,5 +108,12 @@ describe('Content Engine exact publication integration', () => {
       expect.anything(),
     );
     expect(mocks.aggregate).not.toHaveBeenCalled();
+  });
+  it('starts an X post chat with no 280 target', () => {
+    render(<CreatePanel onStartChat={() => undefined} />);
+    fireEvent.click(screen.getByRole('button', { name: /Twitter Post/ }));
+    const prompt = useChatStore.getState().messages.at(-1)?.content;
+    expect(prompt).toContain('as long as the idea needs');
+    expect(prompt).not.toContain('280');
   });
 });

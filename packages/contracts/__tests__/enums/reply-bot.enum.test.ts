@@ -10,14 +10,15 @@ import {
 
 describe('reply-bot.enum', () => {
   describe('ReplyBotType', () => {
-    it('should have 3 members', () => {
-      expect(Object.values(ReplyBotType)).toHaveLength(3);
+    it('should have 4 members', () => {
+      expect(Object.values(ReplyBotType)).toHaveLength(4);
     });
 
     it('should have correct values', () => {
       expect(ReplyBotType.REPLY_GUY).toBe('reply_guy');
       expect(ReplyBotType.ACCOUNT_MONITOR).toBe('account_monitor');
       expect(ReplyBotType.COMMENT_RESPONDER).toBe('comment_responder');
+      expect(ReplyBotType.COMMENT_TO_DM).toBe('comment_to_dm');
     });
   });
 

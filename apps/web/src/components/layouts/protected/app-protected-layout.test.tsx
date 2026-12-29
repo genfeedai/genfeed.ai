@@ -2,16 +2,20 @@ import { queryClientWrapper } from '@app-tests/query-client.harness';
 import { useRegisterBreadcrumbLeaf } from '@contexts/ui/breadcrumb-leaf-context';
 import { useAgentPageContext } from '@genfeedai/agent';
 import { MemberRole } from '@genfeedai/contracts';
-import type { IDesktopRuntimeContext } from '@genfeedai/contracts/desktop';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
 import type { DesktopRuntimeSnapshot } from '@genfeedai/services/core/desktop-runtime.service';
 import type { ProtectedBootstrapData } from '@props/layout/protected-bootstrap.props';
 import {
   fireEvent,
-  renderHook,
   render as renderWithoutQueryClient,
   screen,
 } from '@testing-library/react';
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogWindow,
+} from '@ui/primitives/dialog';
 import {
   cloneElement,
   isValidElement,
@@ -23,7 +27,6 @@ import { useConsentSlotStore } from '@/components/consent/consent-slot.store';
 import { useUserRole } from '@/hooks/auth/use-user-role';
 import AppProtectedLayoutSidebar from './AppProtectedLayoutSidebar';
 import AppProtectedLayout from './app-protected-layout';
-import { useAppProtectedLayout } from './useAppProtectedLayout';
 
 const SIDEBAR_TRANSLATIONS: Record<string, string> = {
   search: 'Search',
@@ -34,7 +37,9 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return {
     useTranslations: (namespace: string) =>
-      namespace === 'pages.organizationLanding' || namespace === 'common.menu'
+      namespace === 'pages.organizationLanding' ||
+      namespace === 'common.menu' ||
+      namespace === 'common.noAssignedBrand'
         ? translateFromCatalog(namespace)
         : (key: string) => SIDEBAR_TRANSLATIONS[key] ?? key,
   };
@@ -292,23 +297,11 @@ vi.mock(
   }),
 );
 
-vi.mock('@/components/menus/switchers/MenuBrandSwitcher', () => ({
+vi.mock('@/components/menus/scope-switcher/ScopeSwitcher', () => ({
   default: ({ variant }: { variant?: string }) => (
-    <div data-testid="sidebar-brand-switcher">{variant}</div>
+    <div data-testid="scope-switcher">{variant}</div>
   ),
 }));
-
-vi.mock(
-  '@/components/menus/organization-switcher/OrganizationSwitcher',
-  () => ({
-    default: ({ subscriptionTier }: { subscriptionTier?: string | null }) => (
-      <div
-        data-testid="organization-switcher"
-        data-subscription-tier={subscriptionTier ?? ''}
-      />
-    ),
-  }),
-);
 
 vi.mock('@/config/menu-items.config', () => ({
   APP_MENU_ITEMS: [{ href: '/workspace', label: 'Workspace' }],
@@ -317,10 +310,7 @@ vi.mock('@/config/menu-items.config', () => ({
   ],
   getAppSecondaryMenuItems: (brandSlug?: string | null) =>
     brandSlug
-      ? [
-          { href: '/workspace/activity', label: 'Activity' },
-          { href: '/settings', hrefScope: 'brand', label: 'Settings' },
-        ]
+      ? [{ href: '/workspace/activity', label: 'Activity' }]
       : [{ href: '/workspace/activity', label: 'Activity' }],
   PUBLISHING_INSERT_AFTER_LABEL: 'Posts',
 }));
@@ -367,6 +357,15 @@ vi.mock('@contexts/features/command-palette.provider', () => ({
     <>{children}</>
   ),
 }));
+
+const noAssignedBrand = vi.hoisted(() => ({ value: false }));
+vi.mock(
+  '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
+  () => ({
+    useCanReadBrandData: () => !noAssignedBrand.value,
+    useHasNoAssignedBrand: () => noAssignedBrand.value,
+  }),
+);
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({
@@ -446,6 +445,7 @@ vi.mock('@/hooks/ui/use-command-palette/use-command-palette', () => ({
 // unbounded loop that exhausts the heap and OOMs the shard worker. Resolving
 // the loader's target synchronously by export name removes the async path
 // entirely while preserving the rendered stubs and their spies.
+const connectDialog = vi.hoisted(() => ({ isOpen: false }));
 vi.mock('next/dynamic', () => ({
   default: (
     loader: () => Promise<unknown>,
@@ -486,6 +486,24 @@ vi.mock('next/dynamic', () => ({
           throw new Error('workspace shell render failed');
         }
         return <div data-testid="universal-workspace-shell">{children}</div>;
+      };
+    }
+
+    if (source.includes('ConnectAccountDialogHost')) {
+      return function LazyConnectAccountDialogHostStub() {
+        return connectDialog.isOpen ? (
+          <Dialog open>
+            <DialogContent>
+              <DialogTitle>Connect an account</DialogTitle>
+            </DialogContent>
+          </Dialog>
+        ) : null;
+      };
+    }
+
+    if (source.includes('SettingsModal')) {
+      return function LazySettingsModalStub() {
+        return <div data-testid="settings-window" />;
       };
     }
 
@@ -557,7 +575,6 @@ vi.mock('@/providers/protected-providers/protected-providers', () => ({
     ...props
   }: {
     children: ReactNode;
-    includeAssetSelectionProvider?: boolean;
     includeElementsProvider?: boolean;
     includePromptBarProvider?: boolean;
   }) => {
@@ -644,6 +661,8 @@ describe('AppProtectedLayout', () => {
     mockStudioNav.appsWithSecondPage.clear();
     vi.mocked(useUserRole).mockReturnValue(MemberRole.USER);
     vi.mocked(useAgentPageContext).mockClear();
+    noAssignedBrand.value = false;
+    connectDialog.isOpen = false;
     mockPathname.value = '/workspace';
     mockAgentStore.activeThreadId = null;
     mockAgentStore.threads = [];
@@ -774,6 +793,27 @@ describe('AppProtectedLayout', () => {
     },
   );
 
+  it('shows a root dialog inside the open window modal, not over it', () => {
+    connectDialog.isOpen = true;
+    render(
+      <AppProtectedLayout>
+        <Dialog defaultOpen>
+          <DialogContent>
+            <DialogTitle>Settings</DialogTitle>
+            <DialogWindow backLabel="Back">
+              <p>Settings page</p>
+            </DialogWindow>
+          </DialogContent>
+        </Dialog>
+      </AppProtectedLayout>,
+    );
+
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toContainElement(
+      screen.getByRole('heading', { name: 'Connect an account' }),
+    );
+  });
+
   it('keeps a place for the privacy choice in the banner area', () => {
     render(<AppProtectedLayout>Body</AppProtectedLayout>);
 
@@ -800,13 +840,6 @@ describe('AppProtectedLayout', () => {
     );
 
     expect(screen.getByText('Protected content')).toBeInTheDocument();
-    // Brand and organization switchers live in the topbar. This mock does
-    // not mount that bar.
-    expect(screen.queryByTestId('app-sidebar-header-slot')).toBeNull();
-    expect(screen.queryByTestId('sidebar-brand-switcher')).toBeNull();
-    expect(
-      screen.queryByTestId('organization-switcher'),
-    ).not.toBeInTheDocument();
     expect(appLayoutSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         bannerComponent: expect.anything(),
@@ -841,97 +874,6 @@ describe('AppProtectedLayout', () => {
     expect(identifyAnalyticsOrganizationSpy).toHaveBeenLastCalledWith(
       'org-456',
     );
-  });
-
-  it('keeps the brand switcher out of the sidebar in SaaS mode', () => {
-    process.env.NEXT_PUBLIC_GENFEED_CLOUD = 'true';
-
-    render(
-      <AppProtectedLayout>
-        <div>Protected content</div>
-      </AppProtectedLayout>,
-    );
-
-    expect(screen.queryByTestId('sidebar-brand-switcher')).toBeNull();
-    expect(appSidebarSpy).toHaveBeenCalledWith(
-      expect.not.objectContaining({ headerSlot: expect.anything() }),
-    );
-  });
-
-  it('hides the header brand switcher on every flat personal settings page (#4659)', () => {
-    mockRouteParams.brandSlug = undefined;
-    mockRouteParams.orgSlug = undefined;
-
-    for (const pathname of [
-      '/settings',
-      '/settings/personal',
-      '/settings/notifications',
-      '/settings/progress',
-      '/settings/help',
-      '/settings/about',
-    ]) {
-      mockPathname.value = pathname;
-      appSidebarSpy.mockClear();
-
-      const { unmount } = render(
-        <AppProtectedLayout>
-          <div>Protected content</div>
-        </AppProtectedLayout>,
-      );
-
-      expect(
-        screen.queryByTestId('sidebar-brand-switcher'),
-      ).not.toBeInTheDocument();
-      unmount();
-    }
-  });
-
-  it('hides the header brand switcher on every org-scoped copy of a personal settings page (#4659 review)', () => {
-    // Before the fix, scope was derived from route params alone, so any
-    // org-scoped page (including these personal-account copies) counted as
-    // ORGANIZATION and kept the org switcher — the PRD and ADR both say
-    // neither switcher renders on a personal-account page, org-scoped or not.
-    mockRouteParams.brandSlug = undefined;
-    mockRouteParams.orgSlug = 'acme';
-
-    for (const pathname of [
-      '/acme/~/settings/personal',
-      '/acme/~/settings/notifications',
-      '/acme/~/settings/progress',
-      '/acme/~/settings/help',
-    ]) {
-      mockPathname.value = pathname;
-      appSidebarSpy.mockClear();
-
-      const { unmount } = render(
-        <AppProtectedLayout>
-          <div>Protected content</div>
-        </AppProtectedLayout>,
-      );
-
-      expect(
-        screen.queryByTestId('sidebar-brand-switcher'),
-      ).not.toBeInTheDocument();
-      unmount();
-    }
-  });
-
-  it('hides the header brand switcher on organization settings pages', () => {
-    mockPathname.value = '/acme/~/settings/general';
-    mockRouteParams.brandSlug = undefined;
-    mockRouteParams.orgSlug = 'acme';
-
-    render(
-      <AppProtectedLayout>
-        <div>Protected content</div>
-      </AppProtectedLayout>,
-    );
-
-    // Organization scope has no brand to switch; the organization menu
-    // is the switcher there.
-    expect(
-      screen.queryByTestId('sidebar-brand-switcher'),
-    ).not.toBeInTheDocument();
   });
 
   it('keeps Search as the only workspace quick action on non-conversation routes', () => {
@@ -1164,8 +1106,8 @@ describe('AppProtectedLayout', () => {
     [
       '/org-123/brand-123/discovery/trends/trend-1',
       'Discovery',
-      'Trend Detail',
-      { parentHref: '/discovery/trends', parentLabel: 'Trends' },
+      'Trend',
+      { parentHref: '/discovery/trends?source=trends', parentLabel: 'Trends' },
     ],
     ['/org-123/brand-123/automation/workflows', 'Automation', 'Workflows'],
     [
@@ -1251,6 +1193,45 @@ describe('AppProtectedLayout', () => {
     });
   });
 
+  it('drops the previous post while the next post loads', () => {
+    mockPathname.value = '/org-123/brand-123/publishing/posts/run-1';
+    const page = (
+      <AppProtectedLayout>
+        <RunTitle label="First post" />
+      </AppProtectedLayout>
+    );
+    const { rerender } = render(page);
+    expect(appLayoutSpy.mock.lastCall?.[0]).toMatchObject({
+      breadcrumb: { leafLabel: 'First post' },
+    });
+    mockPathname.value = '/org-123/brand-123/publishing/posts/run-2';
+    rerender(
+      <AppProtectedLayout>
+        <RunTitle label="First post" />
+      </AppProtectedLayout>,
+    );
+    expect(appLayoutSpy.mock.lastCall?.[0]).toMatchObject({
+      breadcrumb: { leafLabel: 'Post' },
+    });
+  });
+
+  it('links the named campaign above its calendar', () => {
+    mockPathname.value =
+      '/org-123/brand-123/publishing/campaigns/run-1/calendar';
+    render(
+      <AppProtectedLayout>
+        <RunTitle label="Winter launch" />
+      </AppProtectedLayout>,
+    );
+    expect(appLayoutSpy.mock.lastCall?.[0]).toMatchObject({
+      breadcrumb: {
+        leafLabel: 'Calendar',
+        parentLabel: 'Winter launch',
+        parentHref: '/publishing/campaigns/run-1',
+      },
+    });
+  });
+
   describe('run breadcrumb', () => {
     it('shows the workflow name the automation run page publishes as the leaf', () => {
       mockPathname.value = '/org-123/brand-123/automation/runs/run-1';
@@ -1301,8 +1282,35 @@ describe('AppProtectedLayout', () => {
   it.each([
     '/org-123/brand-123/automation/workflows/new',
     '/org-123/brand-123/automation/workflows/wf-123',
-    '/org-123/brand-123/editor/project-1',
-  ])('hides module sidebar on editor canvas route %s', (pathname) => {
+  ])('keeps the Automation menu on workflow canvas route %s', (pathname) => {
+    mockPathname.value = pathname;
+
+    render(
+      <AppProtectedLayout>
+        <div>Protected content</div>
+      </AppProtectedLayout>,
+    );
+
+    expect(screen.getByTestId('app-sidebar')).toBeInTheDocument();
+    expect(appSidebarSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        currentApp: 'automation',
+        sectionLabel: 'Automation',
+      }),
+    );
+    expect(
+      screen.queryByTestId('streak-notifications-bridge'),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    '/org-123/brand-123/platforms/tiktok',
+    '/org-123/brand-123/connectors',
+    '/org-123/~/connectors',
+    '/org-123/~/connect/social',
+    '/org-123/~/apps',
+    '/support/someone',
+  ])('keeps the threads on %s, which belongs to no app', (pathname) => {
     mockPathname.value = pathname;
 
     render(
@@ -1312,9 +1320,22 @@ describe('AppProtectedLayout', () => {
     );
 
     expect(screen.queryByTestId('app-sidebar')).not.toBeInTheDocument();
-    expect(
-      screen.queryByTestId('streak-notifications-bridge'),
-    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    '/org-123/brand-123/workspace/overview',
+    '/org-123/~/workspace/tasks',
+    '/org-123/~/publishing/posts',
+  ])('keeps the module menu on %s', (pathname) => {
+    mockPathname.value = pathname;
+
+    render(
+      <AppProtectedLayout>
+        <div>Protected content</div>
+      </AppProtectedLayout>,
+    );
+
+    expect(screen.getByTestId('app-sidebar')).toBeInTheDocument();
   });
 
   it('does not refresh the route when the shell mounts already signed in', () => {
@@ -1392,6 +1413,62 @@ describe('AppProtectedLayout', () => {
     );
   });
 
+  describe('for a member no brand is assigned to', () => {
+    const visit = (pathname: string, brandSlug = '') => {
+      noAssignedBrand.value = true;
+      mockPathname.value = pathname;
+      mockRouteParams.brandSlug = brandSlug;
+      render(
+        <AppProtectedLayout>
+          <div>Page content</div>
+        </AppProtectedLayout>,
+      );
+    };
+
+    it.each<[string, string?]>([
+      ['/'],
+      ['/org-123'],
+      ['/org-123/~/library/assets'],
+      ['/org-123/~/publishing/posts'],
+      ['/org-123/~/analytics/overview'],
+      ['/org-123/~/messages'],
+      ['/org-123/~/automation/workflows'],
+      ['/org-123/~/workspace'],
+      ['/org-123/brand-9/library/assets', 'brand-9'],
+    ])(
+      'says whom to ask on %s and keeps settings and the organization switcher',
+      (path, brandSlug) => {
+        visit(path, brandSlug);
+
+        expect(
+          screen.getByText('No brand is assigned to you'),
+        ).toBeInTheDocument();
+        expect(screen.getByText(/Ask an owner or admin/)).toBeInTheDocument();
+        expect(screen.queryByText('Page content')).not.toBeInTheDocument();
+        expect(
+          screen.queryByText('Brand unavailable.'),
+        ).not.toBeInTheDocument();
+        expect(screen.getByTestId('settings-window')).toBeInTheDocument();
+        expect(appLayoutSpy).toHaveBeenCalledWith(
+          expect.objectContaining({ sidebarHeader: expect.anything() }),
+        );
+      },
+    );
+
+    it.each([
+      '/org-123/~/apps',
+      '/org-123/~/agent',
+      '/org-123/~/agent/threads',
+    ])('opens %s', (path) => {
+      visit(path);
+
+      expect(screen.getByText('Page content')).toBeInTheDocument();
+      expect(
+        screen.queryByText('No brand is assigned to you'),
+      ).not.toBeInTheDocument();
+    });
+  });
+
   it('disables prompt bar and elements providers on workspace home routes', () => {
     mockPathname.value = '/workspace';
 
@@ -1460,6 +1537,20 @@ describe('AppProtectedLayout', () => {
       lastSidebarProps?.items.filter((item: MenuItemConfig) => item.isPrimary),
     ).toEqual([]);
     expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument();
+  });
+
+  it('keeps the main menu on Messages pages that have no menu of their own', () => {
+    mockPathname.value = '/org-123/brand-123/messages/outreach';
+
+    render(
+      <AppProtectedLayout>
+        <div>Outreach canvas</div>
+      </AppProtectedLayout>,
+    );
+
+    expect(screen.queryByTestId('messages-nav-panel')).not.toBeInTheDocument();
+    const menu = appSidebarSpy.mock.lastCall?.[0];
+    expect(menu?.sectionLabel).not.toBe('Messages');
   });
 
   it('hands the nav column to the Library actions and folders panel', () => {
@@ -1664,10 +1755,8 @@ describe('AppProtectedLayout', () => {
         isAdminRoute={false}
         isAnalyticsRoute={false}
         isLibraryRoute
-        isOrgRoute={false}
         isPublishingRoute={false}
         isDiscoveryRoute={false}
-        isSettingsRoute={false}
         isStudioRoute={false}
         isAutomationRoute={false}
         adminMenuItems={[]}
@@ -1676,11 +1765,9 @@ describe('AppProtectedLayout', () => {
           { href: '/library/assets?type=image', label: 'Images' },
         ]}
         menuItems={[]}
-        orgMenuItems={[]}
         publishingMenuItems={[]}
         discoveryMenuItems={[]}
         secondaryMenuItems={[]}
-        settingsMenuItems={[]}
         studioMenuItems={[]}
         automationMenuItems={[]}
         messagesMenuItems={[]}
@@ -1697,17 +1784,15 @@ describe('AppProtectedLayout', () => {
     );
   });
 
-  it('mounts the same shared command palette search trigger on the settings sidebar in the mobile drawer as everywhere else', () => {
+  it('puts the shared command palette search trigger in the mobile drawer', () => {
     render(
       <AppProtectedLayoutSidebar
         currentApp="workspace"
         isAdminRoute={false}
         isAnalyticsRoute={false}
         isLibraryRoute={false}
-        isOrgRoute={false}
         isPublishingRoute={false}
         isDiscoveryRoute={false}
-        isSettingsRoute
         onClose={() => undefined}
         isStudioRoute={false}
         isAutomationRoute={false}
@@ -1715,20 +1800,15 @@ describe('AppProtectedLayout', () => {
         analyticsMenuItems={[]}
         libraryMenuItems={[]}
         menuItems={[]}
-        orgMenuItems={[]}
         publishingMenuItems={[]}
         discoveryMenuItems={[]}
         secondaryMenuItems={[]}
-        settingsMenuItems={[{ href: '/settings', label: 'Personal' }]}
         studioMenuItems={[]}
         automationMenuItems={[]}
         messagesMenuItems={[]}
       />,
     );
 
-    // No settings-only search dropdown (#4660): settings gets the same
-    // shared ⌘K palette trigger as every other surface.
-    expect(screen.queryByTestId('settings-search')).not.toBeInTheDocument();
     expect(screen.getByTestId('sidebar-search-trigger')).toBeInTheDocument();
     expect(appSidebarSpy).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1745,21 +1825,17 @@ describe('AppProtectedLayout', () => {
         isAdminRoute={false}
         isAnalyticsRoute={false}
         isLibraryRoute={false}
-        isOrgRoute={false}
         isPublishingRoute={false}
         isDiscoveryRoute={false}
-        isSettingsRoute={false}
         isStudioRoute={false}
         isAutomationRoute={false}
         adminMenuItems={[]}
         analyticsMenuItems={[]}
         libraryMenuItems={[]}
         menuItems={[]}
-        orgMenuItems={[]}
         publishingMenuItems={[]}
         discoveryMenuItems={[]}
         secondaryMenuItems={[]}
-        settingsMenuItems={[]}
         studioMenuItems={[]}
         automationMenuItems={[]}
         messagesMenuItems={[]}
@@ -1778,10 +1854,8 @@ describe('AppProtectedLayout', () => {
         isAdminRoute={false}
         isAnalyticsRoute={false}
         isLibraryRoute
-        isOrgRoute={false}
         isPublishingRoute={false}
         isDiscoveryRoute={false}
-        isSettingsRoute={false}
         isStudioRoute={false}
         isAutomationRoute={false}
         adminMenuItems={[]}
@@ -1790,11 +1864,9 @@ describe('AppProtectedLayout', () => {
           { href: '/library/assets?type=image', label: 'Images' },
         ]}
         menuItems={[]}
-        orgMenuItems={[]}
         publishingMenuItems={[]}
         discoveryMenuItems={[]}
         secondaryMenuItems={[]}
-        settingsMenuItems={[]}
         studioMenuItems={[]}
         automationMenuItems={[]}
         messagesMenuItems={[]}
@@ -2031,7 +2103,6 @@ describe('AppProtectedLayout', () => {
 
     expect(protectedProvidersSpy).toHaveBeenCalledWith(
       expect.objectContaining({
-        includeAssetSelectionProvider: false,
         includeElementsProvider: false,
         includePromptBarProvider: false,
       }),
@@ -2039,8 +2110,8 @@ describe('AppProtectedLayout', () => {
     expect(appLayoutSpy).toHaveBeenCalledWith(
       expect.objectContaining({ isWorkspaceShell: true }),
     );
-    // Canvas routes bring their own tools, so the module menu stays out while
-    // the shell frame itself remains.
+    // The Editor has a single page, so there is no module menu while the shell
+    // frame itself remains.
     expect(screen.queryByTestId('app-sidebar')).not.toBeInTheDocument();
     expect(screen.getByTestId('app-layout')).toBeInTheDocument();
     expect(screen.queryByTestId('agent-panel')).not.toBeInTheDocument();
@@ -2062,8 +2133,7 @@ describe('AppProtectedLayout', () => {
       expect.objectContaining({ isWorkspaceShell: true }),
     );
     expect(screen.getByText('Workflow editor')).toBeInTheDocument();
-    // Canvas route: the graph editor brings its own tools, so no module menu.
-    expect(screen.queryByTestId('app-sidebar')).not.toBeInTheDocument();
+    expect(screen.getByTestId('app-sidebar')).toBeInTheDocument();
     expect(screen.getByTestId('app-layout')).toBeInTheDocument();
     expect(screen.queryByTestId('agent-panel')).not.toBeInTheDocument();
   });
@@ -2078,306 +2148,3 @@ vi.mock(
     useDesktopRuntimeContext: mockCreditsRuntime,
   }),
 );
-
-const creditsCloudContext: IDesktopRuntimeContext = {
-  version: 1,
-  runtimeId: 'credits-runtime',
-  revision: 1,
-  status: 'ready',
-  selectedServerId: 'credits-cloud',
-  selectedServerKind: 'cloud',
-  selectedApiEndpoint: 'https://example.invalid/v1',
-  generationExecution: 'remote',
-};
-const creditsRuntimeCases = [
-  {
-    name: 'cloud web',
-    runtime: { status: 'web', context: null },
-    allowed: true,
-    selfHosted: false,
-    billing: true,
-    price: undefined,
-  },
-  {
-    name: 'community self-host web',
-    runtime: { status: 'web', context: null },
-    allowed: true,
-    selfHosted: true,
-    billing: false,
-    price: undefined,
-  },
-  {
-    name: 'licensed self-host web',
-    runtime: { status: 'web', context: null },
-    allowed: true,
-    selfHosted: true,
-    billing: true,
-    price: undefined,
-  },
-  {
-    name: 'configured PAYG self-host web',
-    runtime: { status: 'web', context: null },
-    allowed: true,
-    selfHosted: true,
-    billing: false,
-    price: 'price_fixture',
-  },
-  {
-    name: 'confirmed desktop cloud without billing hint',
-    runtime: { status: 'ready', context: creditsCloudContext },
-    allowed: true,
-    selfHosted: false,
-    billing: false,
-    price: undefined,
-  },
-  {
-    name: 'desktop self-host server',
-    runtime: {
-      status: 'ready',
-      context: {
-        ...creditsCloudContext,
-        selectedServerId: 'credits-self-host',
-        selectedServerKind: 'self-hosted',
-      },
-    },
-    allowed: false,
-    selfHosted: true,
-    billing: true,
-    price: undefined,
-  },
-  {
-    name: 'cloud execution unconfirmed',
-    runtime: {
-      status: 'ready',
-      context: { ...creditsCloudContext, generationExecution: 'unknown' },
-    },
-    allowed: false,
-    selfHosted: false,
-    billing: true,
-    price: undefined,
-  },
-  {
-    name: 'loading',
-    runtime: { status: 'loading', context: null },
-    allowed: false,
-    selfHosted: false,
-    billing: true,
-    price: undefined,
-  },
-  {
-    name: 'unavailable',
-    runtime: { status: 'unavailable', context: null },
-    allowed: false,
-    selfHosted: false,
-    billing: true,
-    price: undefined,
-  },
-  {
-    name: 'switching with old cloud context',
-    runtime: { status: 'switching', context: creditsCloudContext },
-    allowed: false,
-    selfHosted: false,
-    billing: true,
-    price: undefined,
-  },
-] satisfies {
-  name: string;
-  runtime: DesktopRuntimeSnapshot;
-  allowed: boolean;
-  selfHosted: boolean;
-  billing: boolean;
-  price: string | undefined;
-}[];
-const creditsRuntimeTransitions: DesktopRuntimeSnapshot[] = [
-  { status: 'loading', context: null },
-  { status: 'unavailable', context: null },
-  { status: 'ready', context: creditsCloudContext },
-  { status: 'switching', context: creditsCloudContext },
-  { status: 'unavailable', context: null },
-  { status: 'ready', context: creditsCloudContext },
-];
-
-describe('desktop Credits navigation', () => {
-  beforeEach(() => {
-    mockPathname.value = '/acme/~/settings/general';
-    mockRouteParams.orgSlug = 'acme';
-    mockRouteParams.brandSlug = undefined;
-  });
-  it.each(creditsRuntimeCases)(
-    '$name',
-    ({ runtime, allowed, selfHosted, billing }) => {
-      mockCreditsBilling.value = billing;
-      vi.stubEnv('GENFEED_CLOUD', selfHosted ? '0' : '1');
-      vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', selfHosted ? '0' : '1');
-      mockCreditsRuntime.mockReturnValue(runtime);
-      const { result, unmount } = renderHook(() => useAppProtectedLayout());
-      expect(
-        result.current.settingsMenuItems.some(
-          (item) => item.href === '/settings/credits',
-        ),
-      ).toBe(allowed);
-      expect(
-        result.current.settingsMenuItems.some(
-          (item) => item.href === '/settings/general',
-        ),
-      ).toBe(true);
-      unmount();
-    },
-  );
-  it('updates the organization menu on the same mounted instance', () => {
-    mockCreditsRuntime.mockReturnValue(creditsRuntimeTransitions[0]);
-    const { result, rerender, unmount } = renderHook(() =>
-      useAppProtectedLayout(),
-    );
-    creditsRuntimeTransitions.forEach((runtime, index) => {
-      mockCreditsRuntime.mockReturnValue(runtime);
-      rerender();
-      expect(
-        result.current.settingsMenuItems.some(
-          (item) => item.href === '/settings/credits',
-        ),
-      ).toBe(index === 2 || index === 5);
-      expect(
-        result.current.settingsMenuItems.some(
-          (item) => item.href === '/settings/general',
-        ),
-      ).toBe(true);
-    });
-    unmount();
-  });
-});
-
-describe('Subscription runtime boundary', () => {
-  beforeEach(() => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => {
-        throw new Error('Unexpected fetch');
-      }),
-    );
-    vi.stubGlobal(
-      'XMLHttpRequest',
-      class {
-        constructor() {
-          throw new Error('Unexpected XHR');
-        }
-      },
-    );
-    vi.stubGlobal(
-      'WebSocket',
-      class {
-        constructor() {
-          throw new Error('Unexpected WebSocket');
-        }
-      },
-    );
-    vi.stubGlobal(
-      'open',
-      vi.fn(() => {
-        throw new Error('Unexpected browser open');
-      }),
-    );
-
-    mockPathname.value = '/acme/~/settings/general';
-    mockRouteParams.orgSlug = 'acme';
-    mockRouteParams.brandSlug = undefined;
-    mockCreditsBilling.value = true;
-    mockCreditsRuntime.mockReturnValue({
-      status: 'ready',
-      context: creditsCloudContext,
-    });
-  });
-  it.each([
-    ['web', { status: 'web', context: null }, true],
-    ['cloud', { status: 'ready', context: creditsCloudContext }, true],
-    [
-      'self-hosted cloud',
-      {
-        status: 'ready',
-        context: { ...creditsCloudContext, selectedServerKind: 'self-hosted' },
-      },
-      true,
-    ],
-    [
-      'unknown execution cloud',
-      {
-        status: 'ready',
-        context: { ...creditsCloudContext, generationExecution: 'unknown' },
-      },
-      true,
-    ],
-    ['loading', { status: 'loading', context: null }, false],
-    ['unavailable', { status: 'unavailable', context: null }, false],
-    [
-      'switching from cloud',
-      { status: 'switching', context: creditsCloudContext },
-      false,
-    ],
-  ] satisfies [string, DesktopRuntimeSnapshot, boolean][])(
-    'keeps Subscription and sibling destinations correct for %s',
-    (_name, snapshot, allowed) => {
-      mockCreditsRuntime.mockReturnValue(snapshot);
-      const { result, unmount } = renderHook(() => useAppProtectedLayout());
-      const hrefs = result.current.settingsMenuItems.map((item) => item.href);
-      expect(hrefs.includes('/settings/subscription')).toBe(allowed);
-      expect(hrefs).toEqual(
-        expect.arrayContaining([
-          '/settings/general',
-          '/settings/memory',
-          '/settings/referrals',
-          '/settings/earnings',
-        ]),
-      );
-      unmount();
-    },
-  );
-  it.each(['cloud', 'self-hosted'] as const)(
-    'updates the same %s sidebar across runtime transitions',
-    (selectedServerKind) => {
-      const cloud: IDesktopRuntimeContext = {
-        ...creditsCloudContext,
-        selectedServerKind,
-      };
-      const transitions: [DesktopRuntimeSnapshot, boolean][] = [
-        [{ status: 'loading', context: null }, false],
-        [{ status: 'web', context: null }, true],
-        [{ status: 'ready', context: cloud }, true],
-        [{ status: 'switching', context: cloud }, false],
-        [{ status: 'ready', context: cloud }, true],
-        [{ status: 'unavailable', context: null }, false],
-        [{ status: 'ready', context: cloud }, true],
-        [{ status: 'ready', context: cloud }, true],
-      ];
-      mockCreditsRuntime.mockReturnValue({ status: 'loading', context: null });
-      const { result, rerender, unmount } = renderHook(() =>
-        useAppProtectedLayout(),
-      );
-      for (const [snapshot, allowed] of transitions) {
-        mockCreditsRuntime.mockReturnValue(snapshot);
-        rerender();
-        const hrefs = result.current.settingsMenuItems.map((item) => item.href);
-        expect(hrefs.includes('/settings/subscription')).toBe(allowed);
-        expect(hrefs).toEqual(
-          expect.arrayContaining([
-            '/settings/general',
-            '/settings/memory',
-            '/settings/referrals',
-            '/settings/earnings',
-          ]),
-        );
-      }
-      unmount();
-    },
-  );
-  it('keeps the existing false-hint denial in web mode', () => {
-    mockCreditsBilling.value = false;
-    mockCreditsRuntime.mockReturnValue({ status: 'web', context: null });
-    const { result, unmount } = renderHook(() => useAppProtectedLayout());
-    expect(
-      result.current.settingsMenuItems.some(
-        (item) => item.href === '/settings/subscription',
-      ),
-    ).toBe(false);
-    unmount();
-  });
-});

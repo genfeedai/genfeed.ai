@@ -151,34 +151,38 @@ describe('ApiKeysService per-tier rate limiting', () => {
   });
 
   describe('checkRateLimit', () => {
-    it('keeps verified identity traffic bounded and separate from the API quota', async () => {
-      const counts = new Map<string, number>();
-      const client = {
-        eval: vi.fn(async (_script, _n, key, _now, _start, limit) => {
-          const used = counts.get(key) ?? 0;
-          if (used >= Number(limit)) return [0, used, Date.now()];
-          counts.set(key, used + 1);
-          return [1, used + 1, Date.now()];
-        }),
-      };
-      const service = createHarness(client);
-      service.__findUnique.mockResolvedValue({
-        subscriptionTier: SubscriptionTier.FREE,
-      });
-      const key = buildApiKey();
-      for (let i = 0; i < 420; i++) {
-        expect(
-          (await service.checkRateLimit(key, 'mcp-identity')).allowed,
-        ).toBe(true);
-      }
-      expect((await service.checkRateLimit(key, 'mcp-identity')).allowed).toBe(
-        false,
-      );
-      expect(await service.checkRateLimit(key)).toMatchObject({
-        allowed: true,
-        limit: FREE_API_RATE_LIMIT,
-      });
-    });
+    it.each([
+      ['mcp-identity', 420],
+      ['local-turn', 600],
+    ] as const)(
+      'keeps %s traffic bounded and separate from the API quota',
+      async (budget, limit) => {
+        const counts = new Map<string, number>();
+        const client = {
+          eval: vi.fn(async (_script, _n, key, _now, _start, limit) => {
+            const used = counts.get(key) ?? 0;
+            if (used >= Number(limit)) return [0, used, Date.now()];
+            counts.set(key, used + 1);
+            return [1, used + 1, Date.now()];
+          }),
+        };
+        const service = createHarness(client);
+        service.__findUnique.mockResolvedValue({
+          subscriptionTier: SubscriptionTier.FREE,
+        });
+        const key = buildApiKey();
+        for (let i = 0; i < limit; i++) {
+          expect((await service.checkRateLimit(key, budget)).allowed).toBe(
+            true,
+          );
+        }
+        expect((await service.checkRateLimit(key, budget)).allowed).toBe(false);
+        expect(await service.checkRateLimit(key)).toMatchObject({
+          allowed: true,
+          limit: FREE_API_RATE_LIMIT,
+        });
+      },
+    );
 
     it('allows enterprise (uncapped) without touching Redis', async () => {
       const service = createHarness();

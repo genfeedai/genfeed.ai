@@ -524,6 +524,7 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
           ingredientId,
           'videos',
           {
+            discardAfterUpload: true,
             path: outputPath,
             type: FileInputType.FILE,
           },

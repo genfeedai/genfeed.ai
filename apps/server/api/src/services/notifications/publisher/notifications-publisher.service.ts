@@ -1,3 +1,4 @@
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { Status } from '@genfeedai/contracts';
 import type {
   IBackgroundTaskUpdatePayload,
@@ -5,13 +6,34 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { RedisService } from '@libs/redis/redis.service';
 import { Traced } from '@libs/tracing/traced';
-import { getUserRoomName } from '@libs/websockets/room-name.util';
+import {
+  getOrganizationRoomName,
+  getOrganizationUserRoomName,
+  getUserRoomName,
+} from '@libs/websockets/room-name.util';
 import { Injectable } from '@nestjs/common';
+
+/**
+ * Who receives a generic event. Always taken from server-side records. An
+ * organization's event names the brand it is about, or none: members who do
+ * not see that brand are left out, except the one who started the job the
+ * event reports on.
+ */
+export type NotificationTarget =
+  | {
+      brandId: string | null | undefined;
+      organizationId: string;
+      startedBy?: string | null;
+    }
+  | { userId: string };
 
 @Traced()
 @Injectable()
 export class NotificationsPublisherService {
-  constructor(private readonly redisService: RedisService) {}
+  constructor(
+    private readonly redisService: RedisService,
+    private readonly brandAccess: BrandAccessService,
+  ) {}
 
   /**
    * Publish video progress event
@@ -295,14 +317,35 @@ export class NotificationsPublisherService {
   }
 
   /**
-   * Generic emit method
+   * Generic emit method. Only the target's sockets receive the event.
    */
-  async emit(path: string, data: unknown) {
-    // For generic emits, we'll publish to a generic channel
-    // The notifications service can handle routing based on the path
-    await this.redisService.publish('generic-events', {
+  async emit(path: string, data: unknown, target: NotificationTarget) {
+    if ('userId' in target) {
+      await this.redisService.publish('scoped-events', {
+        data,
+        path,
+        room: getUserRoomName(target.userId),
+      });
+      return;
+    }
+
+    const { brandId, organizationId, startedBy } = target;
+    const hiddenFrom = brandId
+      ? (
+          await this.brandAccess.membersOutsideBrand(organizationId, brandId)
+        ).filter((userId) => userId !== startedBy)
+      : [];
+    await this.redisService.publish('scoped-events', {
       data,
       path,
+      room: getOrganizationRoomName(organizationId),
+      ...(hiddenFrom.length > 0
+        ? {
+            exceptRooms: hiddenFrom.map((userId) =>
+              getOrganizationUserRoomName(organizationId, userId),
+            ),
+          }
+        : {}),
     });
   }
 }

@@ -3,6 +3,7 @@ import {
   type SystemEvent,
 } from '@libs/interfaces/system-event.interface';
 import { BadRequestException } from '@nestjs/common';
+import { resolveMinorUnitScale } from '@notifications/services/discord/currency-minor-unit.util';
 
 const SYSTEM_EVENT_KEY_PATTERN = /^[a-zA-Z0-9_./-]{1,200}$/;
 const SERVICE_CODE_PATTERN = /^[a-z]{3}$/;
@@ -102,17 +103,12 @@ export function discordMessage(event: SystemEvent) {
     fields.push({ name: 'Customer', value: event.data.customerId });
   if (event.data.amountMinor !== undefined && event.data.currency) {
     const currency = event.data.currency.toUpperCase();
-    const digits =
-      new Intl.NumberFormat('en', {
-        style: 'currency',
-        currency,
-      }).resolvedOptions().maximumFractionDigits ?? 2;
     fields.push({
       name: event.type === 'payment.failed' ? 'Amount due' : 'Amount collected',
       value: new Intl.NumberFormat('en', {
         style: 'currency',
         currency,
-      }).format(event.data.amountMinor / 10 ** digits),
+      }).format(event.data.amountMinor / resolveMinorUnitScale(currency)),
     });
   }
   if (event.data.credits !== undefined)

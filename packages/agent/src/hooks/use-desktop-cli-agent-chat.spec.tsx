@@ -1,5 +1,6 @@
 import { useDesktopCliAgentChat } from '@genfeedai/agent/hooks/use-desktop-cli-agent-chat';
 import { resetDesktopLocalToolsCache } from '@genfeedai/agent/hooks/use-desktop-local-tools';
+import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { DESKTOP_CLI_RUNTIME_CHECKING_MESSAGE } from '@genfeedai/agent/utils/agent-runtime-options.util';
 import { AgentThreadStatus } from '@genfeedai/contracts';
@@ -11,7 +12,23 @@ type DesktopWindow = Window & { genfeedDesktop?: unknown };
 const CODEX_UPGRADE_MESSAGE =
   'This Codex CLI is too old to run Genfeed agent turns. Update it with `npm install -g @openai/codex@latest`, then restart Genfeed Desktop.';
 
-const apiService = { updateThread: vi.fn() };
+const apiService = {
+  getRemoteMessage: vi.fn(),
+  sendRemoteMessage: vi.fn(),
+  updateThread: vi.fn(),
+} as unknown as AgentApiService;
+
+const threadComputer = (isOnline: boolean) => ({
+  computer: {
+    createdAt: '2026-12-01T00:00:00.000Z',
+    id: 'device-1',
+    isOnline,
+    isRemoteControlOn: true,
+    lastSeenAt: '2026-12-23T00:00:00.000Z',
+    name: 'Mac',
+  },
+  permissionRequests: [],
+});
 
 type TestBridge = {
   agentRuntime: {
@@ -134,6 +151,35 @@ describe('useDesktopCliAgentChat transport selection', () => {
     expect(useAgentChatStore.getState().messages).toEqual([]);
   });
 
+  it('sends a CLI thread to its computer while that takes messages', async () => {
+    vi.mocked(apiService.sendRemoteMessage).mockResolvedValue({
+      refusal: 'busy',
+      status: 'refused',
+    });
+    setActiveThread('local/claude-cli');
+    const { rerender, result } = renderHook(
+      ({ isOnline }) =>
+        useDesktopCliAgentChat({
+          apiService,
+          threadComputer: threadComputer(isOnline),
+        }),
+      { initialProps: { isOnline: true } },
+    );
+    expect(result.current.blockedReason).toBeNull();
+
+    await act(async () => {
+      await result.current.sendMessage('Draft a launch post');
+    });
+    expect(apiService.sendRemoteMessage).toHaveBeenCalledWith(
+      'thread-1',
+      expect.objectContaining({ message: 'Draft a launch post' }),
+    );
+    expect(useAgentChatStore.getState().error).toContain('already running');
+
+    rerender({ isOnline: false });
+    expect(result.current.blockedReason).toContain('Claude Code');
+  });
+
   it('blocks a draft bound to a CLI in a browser', () => {
     useAgentChatStore.setState({ draftRuntimeKey: 'local/codex-cli' });
 
@@ -211,6 +257,41 @@ describe('useDesktopCliAgentChat transport selection', () => {
     });
     expect(bridge.agentRuntime.startTurn).not.toHaveBeenCalled();
     expect(useAgentChatStore.getState().error).toContain(CODEX_UPGRADE_MESSAGE);
+  });
+
+  it('blocks a CLI thread when this Desktop build cannot run agent turns', async () => {
+    const bridge = installBridge({ claude: true, codex: true });
+    Reflect.deleteProperty(bridge, 'agentRuntime');
+    setActiveThread('local/claude-cli');
+
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
+
+    await waitFor(() =>
+      expect(result.current.blockedReason).toContain('Update Genfeed Desktop'),
+    );
+    expect(result.current.isEnabled).toBe(true);
+
+    await act(async () => {
+      await result.current.sendMessage('Draft a launch post');
+    });
+    expect(useAgentChatStore.getState().error).toContain(
+      'Update Genfeed Desktop',
+    );
+    expect(useAgentChatStore.getState().messages).toEqual([]);
+    expect(result.current.cancelActiveTurn()).toBe(false);
+  });
+
+  it('starts new threads on Genfeed when this Desktop build cannot run agent turns', async () => {
+    const bridge = installBridge({ claude: true, codex: true });
+    Reflect.deleteProperty(bridge, 'agentRuntime');
+
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
+
+    await act(async () => {
+      await new Promise((resolve) => setImmediate(resolve));
+    });
+    expect(result.current.isEnabled).toBe(false);
+    expect(result.current.blockedReason).toBeNull();
   });
 
   it('refuses a send while CLI detection is pending instead of dispatching it later', async () => {

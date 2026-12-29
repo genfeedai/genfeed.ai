@@ -3,9 +3,9 @@ import { UploadStatus } from '@genfeedai/contracts';
 import { hasInterpolation } from '@genfeedai/contracts/constants';
 import type {
   IIngredient,
+  IModel,
   KnowledgeSelection,
 } from '@genfeedai/contracts/interfaces';
-import type { CrunInputControls } from '@genfeedai/contracts/interfaces/content/crun-contract.interface';
 import type { StudioPlaygroundReferenceRole } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
 import { isAutoStudioModelKey } from '@genfeedai/pricing';
 import type { AttachmentItem } from '@genfeedai/props/ui/attachments.props';
@@ -26,14 +26,18 @@ export const EMPTY_ATTACHMENTS: AttachmentItem[] = [];
 // start and end frame may be attached together. A concrete model decides.
 export function resolveSupportsInterpolation(
   modelKey: string | undefined,
-  videoControls: CrunInputControls | undefined,
+  model:
+    | Partial<Pick<IModel, 'hasInterpolation' | 'inputControls' | 'provider'>>
+    | undefined,
 ): boolean {
   if (isAutoStudioModelKey(modelKey)) {
     return true;
   }
+  const videoControls =
+    model?.provider === 'crun' ? model.inputControls : undefined;
   return videoControls?.mediaKind === 'video'
     ? videoControls.videoRules?.referenceMode === 'start-end'
-    : hasInterpolation(modelKey ?? '');
+    : (model?.hasInterpolation ?? hasInterpolation(modelKey ?? ''));
 }
 
 export function warnForImageEditEntry(

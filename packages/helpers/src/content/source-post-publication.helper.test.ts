@@ -3,6 +3,7 @@ import {
   classifySourcePostPublication,
   isReplyPost,
   isReplyPublication,
+  toSourcePostKind,
 } from './source-post-publication.helper';
 
 describe('classifySourcePostPublication', () => {
@@ -91,5 +92,19 @@ describe('isReplyPost', () => {
       }),
     ).toBe(false);
     expect(isReplyPost({ parentId: null, targetSettings: [] })).toBe(false);
+  });
+});
+
+describe('toSourcePostKind', () => {
+  it.each([
+    [{ inReplyToId: null }, 'POST'],
+    [{ inReplyToId: null, quotedPostId: 'q' }, 'QUOTE'],
+    [{ authorId: 'u1', inReplyToId: 'u2', quotedPostId: 'q' }, 'REPLY'],
+    [{ authorId: 'u1', inReplyToId: 'u1' }, 'THREAD_SEGMENT'],
+    [{}, null],
+  ] as const)('stores %j as %s', (raw, kind) => {
+    expect(toSourcePostKind({ platform: 'twitter', raw, text: 'Hi' })).toBe(
+      kind,
+    );
   });
 });

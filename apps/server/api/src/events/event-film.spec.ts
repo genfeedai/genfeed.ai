@@ -1,5 +1,5 @@
 import { filmQuote } from '@api/events/event-film-pricing';
-import { type FilmWithItems, filmRender } from '@api/events/event-film-render';
+import { filmRender, type RenderStory } from '@api/events/event-film-render';
 import { renderFilmPoster, storySchema } from '@api/events/event-film-story';
 import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
 import {
@@ -58,12 +58,24 @@ describe('story film contracts', () => {
     ).toThrow();
   });
   it('rejects unusable scripts, including wrong scene count and blank narration', () => {
-    const scene = { imagePrompt: 'snow', narration: 'Snow fell.' };
+    const scene = {
+      imagePrompt: 'snow',
+      motionPrompt: 'Snow swirls.',
+      narration: 'Snow fell.',
+    };
     expect(storySchema(1).parse({ scenes: [scene] }).scenes).toEqual([scene]);
     expect(() => storySchema(2).parse({ scenes: [scene] })).toThrow();
     expect(() =>
       storySchema(1).parse({ scenes: [{ ...scene, narration: ' ' }] }),
     ).toThrow();
+  });
+  it('refuses a scene without a directed shot, because every scene is filmed', () => {
+    const scene = { imagePrompt: 'snow', narration: 'Snow fell.' };
+    for (const motionPrompt of ['', '  ', null, undefined, 'a'.repeat(301)]) {
+      expect(() =>
+        storySchema(1).parse({ scenes: [{ ...scene, motionPrompt }] }),
+      ).toThrow();
+    }
   });
   it('flattens the watermark and safely typesets buyer text', async () => {
     const raw = await sharp({
@@ -83,75 +95,107 @@ describe('story film contracts', () => {
       .toBuffer();
     expect(mark.some((value) => value > 70)).toBe(true);
   });
-  it.each(FILM_TIERS)(
-    'renders %s with complete narration, silent clips and a landscape copy',
-    (tier) => {
-      const { scenes, seconds } = CHRISTMAS_FILM.tiers[tier];
-      const items = Array.from({ length: scenes }, (_, position) =>
-        ['speech', 'still', ...(position % 3 === 2 ? ['clip'] : [])].map(
-          (kind) => ({
+  const shoot = (
+    sceneCount: number,
+    { voiceMs = 3500, shotMs = 7000, extra = {} } = {},
+  ) =>
+    ({
+      ...film,
+      sceneCount,
+      items: [
+        ...Array.from({ length: sceneCount }, (_, position) =>
+          ['speech', 'still', 'clip'].map((kind) => ({
             id: `${kind}${position}`,
             position,
             kind,
-            storageKey: 'ingredients/videos/stored',
-            durationMs: 3500,
-          }),
-        ),
-      ).flat();
-      const order = {
-        ...film,
-        answers: {
-          pets: [{ name: 'Bruno', species: 'dog', appearance: 'brown' }],
-        },
-        tier,
-        items: [
-          ...items,
-          {
-            kind: 'music',
-            storageKey: 'ingredients/musics/score',
-            id: 'score',
+            storageKey: `ingredients/videos/${kind}${position}`,
+            // The opening shot is longer: the title lies over it.
+            durationMs:
+              kind === 'speech' ? voiceMs : shotMs + (position ? 0 : 3000),
+          })),
+        ).flat(),
+        { kind: 'music', storageKey: 'ingredients/musics/score', id: 'score' },
+      ],
+      ...extra,
+    }) as unknown as RenderStory;
+  it.each(FILM_TIERS)(
+    'plays %s as video from the first scene to the last, in both formats',
+    (tier) => {
+      const { scenes, seconds } = CHRISTMAS_FILM.tiers[tier];
+      const order = shoot(scenes, {
+        extra: {
+          answers: {
+            pets: [{ name: 'Bruno', species: 'dog', appearance: 'brown' }],
           },
-        ],
-      } as unknown as FilmWithItems;
+        },
+      });
       for (const tv of [false, true]) {
-        const { snapshot, assetManifest } = filmRender(
-          order,
-          'A & B',
-          'https://cdn.test',
-          tv,
+        const { snapshot } = filmRender(order, 'A & B', 'https://cdn.test', tv);
+        const { fps, width } = snapshot.settings;
+        const [pictures, voices] = snapshot.tracks;
+        expect(width).toBe(tv ? 1920 : 1080);
+        // Both films crop the same square shots, and never show a picture.
+        expect(pictures.clips.map(({ id }) => id)).toEqual(
+          Array.from({ length: scenes }, (_, i) => `clip${i}`),
         );
-        expect(snapshot.settings.width).toBe(tv ? 1920 : 1080);
-        expect(snapshot.totalDurationFrames).toBe(
-          seconds * snapshot.settings.fps,
+        expect(pictures.clips.every((clip) => clip.placement === 'fill')).toBe(
+          true,
         );
-        expect(snapshot.tracks[0].volume).toBe(0);
-        expect(JSON.stringify(snapshot)).toContain('A · B · C · D · Bruno');
-        expect(snapshot.tracks[1].clips).toHaveLength(scenes);
+        expect(pictures.clips.some((clip) => clip.mediaType === 'image')).toBe(
+          false,
+        );
+        // They follow each other without a gap, up to the closing names.
+        pictures.clips.forEach((clip, i) => {
+          expect(clip.durationFrames).toBe((i ? 7 : 10) * fps);
+          expect(clip.startFrame).toBe(i ? (3 + 7 * i) * fps : 0);
+        });
+        // The title lies over the moving opening shot, below the faces, and the
+        // narrator waits for it.
+        const title = snapshot.tracks[3].clips.find(({ id }) => id === 'title');
+        expect(title).toMatchObject({ durationFrames: 3 * fps, startFrame: 0 });
+        expect(title?.textOverlay?.position.y).toBeGreaterThan(70);
+        expect(voices.clips[0].startFrame).toBeGreaterThanOrEqual(3 * fps);
+        expect(voices.clips).toHaveLength(scenes);
+        expect(pictures.volume).toBe(0);
         expect(
-          assetManifest.filter((item) => item.clipId.startsWith('clip')),
-        ).toHaveLength(Math.floor(scenes / 3));
+          Math.abs(snapshot.totalDurationFrames / fps - seconds),
+        ).toBeLessThanOrEqual(4);
+        expect(JSON.stringify(snapshot)).toContain('A · B · C · D · Bruno');
       }
     },
   );
+  it('lets a long line run into the next shot and never talks over it', () => {
+    const { snapshot } = filmRender(
+      shoot(3, { voiceMs: 9000 }),
+      'A & B',
+      'https://cdn.test',
+    );
+    const [pictures, voices, , titles] = snapshot.tracks;
+    voices.clips.slice(1).forEach((line, i) => {
+      const before = voices.clips[i];
+      expect(line.startFrame).toBeGreaterThan(
+        before.startFrame + before.durationFrames - 1,
+      );
+    });
+    expect(pictures.clips.map((clip) => clip.durationFrames)).toEqual([
+      240, 168, 168,
+    ]);
+    const last = voices.clips[2];
+    const credits = titles.clips.find(({ id }) => id === 'credits');
+    expect(credits?.startFrame).toBeGreaterThanOrEqual(
+      last.startFrame + last.durationFrames,
+    );
+  });
+  it('makes no film when a shot is missing', () => {
+    const order = shoot(3);
+    order.items = order.items.filter(({ id }) => id !== 'clip1');
+    for (const tv of [false, true])
+      expect(() => filmRender(order, 'A & B', 'https://cdn.test', tv)).toThrow(
+        'Missing film shot',
+      );
+  });
   it('credits an attribution-licensed score under the closing names', () => {
-    const { scenes } = CHRISTMAS_FILM.tiers.classic;
-    const items = Array.from({ length: scenes }, (_, position) =>
-      ['speech', 'still'].map((kind) => ({
-        id: `${kind}${position}`,
-        position,
-        kind,
-        storageKey: 'ingredients/videos/stored',
-        durationMs: 3500,
-      })),
-    ).flat();
-    const order = {
-      ...film,
-      tier: 'classic',
-      items: [
-        ...items,
-        { kind: 'music', storageKey: 'ingredients/musics/score', id: 'score' },
-      ],
-    } as unknown as FilmWithItems;
+    const order = shoot(12);
     const plain = filmRender(order, 'A & B', 'https://cdn.test').snapshot;
     expect(plain.tracks.map((t) => t.id)).not.toContain('credit');
     const { snapshot } = filmRender(
@@ -171,33 +215,15 @@ describe('story film contracts', () => {
     expect(credit?.textOverlay?.position.y).toBeGreaterThan(50);
   });
   it('credits the pets and the score together in a film with both', () => {
-    const { scenes } = CHRISTMAS_FILM.tiers.classic;
-    const items = Array.from({ length: scenes }, (_, position) =>
-      ['speech', 'still'].map((kind) => ({
-        id: `${kind}${position}`,
-        position,
-        kind,
-        storageKey: 'ingredients/videos/stored',
-        durationMs: 3500,
-      })),
-    ).flat();
     const { snapshot } = filmRender(
-      {
-        ...film,
-        tier: 'classic',
-        answers: {
-          pets: [{ name: 'Bruno', species: 'dog', appearance: 'brown' }],
-        },
-        musicCredit: 'Music: Jul by Scott Buckley, CC BY 4.0',
-        items: [
-          ...items,
-          {
-            kind: 'music',
-            storageKey: 'ingredients/musics/score',
-            id: 'score',
+      shoot(12, {
+        extra: {
+          answers: {
+            pets: [{ name: 'Bruno', species: 'dog', appearance: 'brown' }],
           },
-        ],
-      } as unknown as FilmWithItems,
+          musicCredit: 'Music: Jul by Scott Buckley, CC BY 4.0',
+        },
+      }),
       'A & B',
       'https://cdn.test',
     );

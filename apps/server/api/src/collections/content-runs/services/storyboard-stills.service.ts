@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { parseStoryboardInput } from '@api/collections/content-runs/services/parse-storyboard-input';
 import { storyboardConfigHash } from '@api/collections/content-runs/services/storyboard-config-hash';
 import {
   type StoryboardStoredRunConfig,
@@ -54,7 +55,6 @@ import {
   Injectable,
 } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
-import type { ZodType } from 'zod';
 
 /** Set when the dispatch threw before any provider call was made. */
 const NEVER_SUBMITTED_ERROR = 'Still was never submitted to the image provider';
@@ -68,17 +68,6 @@ type StillOutcome = Pick<
 /** The identity the image pipeline keys a still's credit hold by. */
 function stillSourceActionId(runId: string, operation: StillOperation) {
   return `${STORYBOARD_STILL_SOURCE_ACTION_PREFIX}${runId}-${operation.operationId}`;
-}
-
-function parseInput<T>(schema: ZodType<T>, value: unknown): T {
-  const parsed = schema.safeParse(value);
-  if (!parsed.success)
-    throw new BadRequestException(
-      parsed.error.issues
-        .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-        .join('; '),
-    );
-  return parsed.data;
 }
 
 /**
@@ -107,7 +96,7 @@ export class StoryboardStillsService {
     runId: string,
     body: unknown,
   ): Promise<StoryboardStillQuote> {
-    const input = parseInput(quoteStoryboardStillsSchema, body);
+    const input = parseStoryboardInput(quoteStoryboardStillsSchema, body);
     const { config } = await this.store.read(
       organizationId,
       brandId,
@@ -129,7 +118,7 @@ export class StoryboardStillsService {
     userId: string,
     body: unknown,
   ): Promise<StoryboardRun> {
-    const input = parseInput(generateStoryboardStillsSchema, body);
+    const input = parseStoryboardInput(generateStoryboardStillsSchema, body);
     const { config } = await this.store.read(
       organizationId,
       brandId,
@@ -382,36 +371,44 @@ export class StoryboardStillsService {
     }));
     const modelKey =
       stills[0]?.modelKey ?? DRAFT_GENERATION_CONFIG.draftModelKey;
-    // The still model is a platform setting, not an organization choice, so the
-    // organization's enabled-model list does not apply to it.
-    const estimate = await this.estimate.estimate(
-      {
-        organizationId,
-        category: 'image',
-        modelKey,
-        prompt: stills[0]?.prompt,
-        aspectRatio: plan.format,
-        dimensions: resolveAgentGenerationDimensions(plan.format),
-        resolution: storyboardStillResolution(modelKey),
-        outputs: 1,
-      },
-      { isAllowlistSkipped: true },
-    );
-    if (
-      !estimate.isAvailable ||
-      estimate.credits === null ||
-      estimate.modelKey !== modelKey
-    )
-      throw new ConflictException(
-        'The still model is unavailable or has no valid price.',
-      );
     const isByok = await this.byok.isByokActiveForProvider(
       organizationId,
       ByokProvider.REPLICATE,
     );
-    const credits = isByok ? 0 : estimate.credits;
     const billingMode = isByok ? ('byok' as const) : ('platform' as const);
-    const items = stills.map(({ shotId }) => ({ shotId, credits }));
+    // Cast and style references can differ even on adjacent shots.
+    const items: StoryboardStillQuote['items'] = [];
+    for (const still of stills) {
+      const estimate = await this.estimate.estimate(
+        {
+          organizationId,
+          category: 'image',
+          modelKey,
+          prompt: still.prompt,
+          aspectRatio: plan.format,
+          dimensions: resolveAgentGenerationDimensions(plan.format),
+          ...(modelKey === DRAFT_GENERATION_CONFIG.draftModelKey
+            ? { referenceUrls: still.referenceAssetIds }
+            : {}),
+          resolution: storyboardStillResolution(modelKey),
+          outputs: 1,
+        },
+        { isAllowlistSkipped: true },
+      );
+      if (
+        !estimate.isAvailable ||
+        estimate.credits === null ||
+        estimate.modelKey !== modelKey
+      )
+        throw new ConflictException(
+          estimate.unavailableDetail ??
+            'The still model is unavailable or has no valid price.',
+        );
+      items.push({
+        shotId: still.shotId,
+        credits: isByok ? 0 : estimate.credits,
+      });
+    }
     return storyboardStillQuoteSchema.parse({
       revision: config.revision,
       modelKey,
@@ -420,9 +417,9 @@ export class StoryboardStillsService {
         revision: config.revision,
         modelKey,
         billingMode,
-        stills: stills.map(({ shotId, fingerprint }) => ({
+        stills: stills.map(({ shotId, fingerprint }, index) => ({
           shotId,
-          credits,
+          credits: items[index]?.credits,
           fingerprint,
         })),
       }),

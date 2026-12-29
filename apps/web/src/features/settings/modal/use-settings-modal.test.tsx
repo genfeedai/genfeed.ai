@@ -49,13 +49,13 @@ describe('useSettingsModal', () => {
     expect(history.entries.at(-1)).toBe('/acme/moonrise/agent/t1');
   });
 
-  it('switches page in place and closes Connectors when it opens', () => {
-    history.entries = ['/x?connectors=agents&keep=1'];
+  it('switches page in place and drops the selection of the last page', () => {
+    history.entries = ['/x?receiptId=r1&keep=1'];
     const { result, rerender } = renderHook(() => useSettingsModal());
 
     act(() => result.current.open('organization/general'));
     rerender();
-    expect(currentUrl().searchParams.get('connectors')).toBeNull();
+    expect(currentUrl().searchParams.get('receiptId')).toBeNull();
     expect(currentUrl().searchParams.get('keep')).toBe('1');
 
     act(() => result.current.select('organization/members'));

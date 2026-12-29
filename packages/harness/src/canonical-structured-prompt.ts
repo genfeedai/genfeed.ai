@@ -13,6 +13,7 @@ import {
   MAX_STRUCTURED_SLOT_CHARS,
   MAX_VOICE_SCRIPT_CHARS,
 } from '@genfeedai/contracts/api-types/contracts/structured-asset-prompt.contract';
+import { stripHtmlTags } from '@genfeedai/contracts/constants';
 import {
   normalizeStructuredPrompt,
   type StructuredPrompt,
@@ -22,7 +23,6 @@ const WHITESPACE_RUNS_PATTERN = /\s+/g;
 const SLUG_TOKEN_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)+$/i;
 const THREE_D_WORD_PATTERN = /\b3d\b/gi;
 const CLOSED_SENTENCE_PATTERN = /[.!?"]$/;
-const XML_TAG_PATTERN = /<[^>]*>/g;
 const STRAY_SYNTAX_PATTERN = /[<>{}`]/g;
 const MARKDOWN_STRONG_PATTERN = /(\*\*|__)(.*?)\1/g;
 const LEADING_UPPER_LABEL_PATTERN = /^(?:[A-Z][A-Z0-9/& -]{1,24})\s*:\s*/;
@@ -83,8 +83,7 @@ function cleanVoiceScript(value: unknown, isVerbatim: boolean): string {
 }
 
 function sanitizeWireFragment(value: string): string {
-  return value
-    .replace(XML_TAG_PATTERN, ' ')
+  return stripHtmlTags(value, ' ')
     .replace(MARKDOWN_STRONG_PATTERN, '$2')
     .replace(STRAY_SYNTAX_PATTERN, ' ')
     .replace(LEADING_UPPER_LABEL_PATTERN, '')

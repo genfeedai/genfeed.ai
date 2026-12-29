@@ -62,10 +62,23 @@ jobs:
         with:
           persist-credentials: false
 
+      # Every provider call here goes through a CONNECT proxy. Node 26.15 fails
+      # healthy tunnelled requests with ECONNRESET (nodejs/node#68144), so this
+      # job runs the Node version the production images run, not the newest 26.x.
+      - name: Read the pinned Node version
+        id: node
+        uses: ./.github/actions/node-version
+
       - name: Build web app with real Better Auth
         uses: ./.github/actions/setup-playwright-app
         with:
+          node-version: ${{ steps.node.outputs.version }}
           test-mode: 'false'
+          # The launcher runs the API in Cloud mode; the web app has to match, or
+          # it hides billing and never asks a new person to pay.
+          genfeed-cloud: 'true'
+          # What the Stripe twin sells credits at (default-catalog.ts).
+          stripe-price-payg: price_twinPayg
           api-endpoint: http://localhost:3010/v1
           better-auth-secret: ${{ env.BETTER_AUTH_SECRET }}
 
@@ -76,6 +89,16 @@ jobs:
       # points ffmpeg-static at a stub, so it falls back to the one on PATH.
       - name: Install ffmpeg for the files service
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      # Here because it needs ffmpeg and ffprobe, which pull request jobs stub.
+      - name: Check the brand fixture generator
+        run: node --test apps/server/api/src/services/brand-validation/fixtures/generate-fixtures.test.mjs
+
+      # Here because this job already has a browser: Playwright does not run on
+      # pull requests (#9768).
+      - name: Run the agent browser tests
+        run: bun run test:browser
+        working-directory: packages/agent
 
       - name: Apply Prisma migrations to test DB
         run: bun x prisma migrate deploy

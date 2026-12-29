@@ -1,5 +1,6 @@
 import { BotAccountLinksService } from '@api/services/bot-account-links/bot-account-links.service';
 import { DiscordBotAdapter } from '@api/services/bot-gateway/adapters/discord-bot.adapter';
+import type { MessengerBotAdapter } from '@api/services/bot-gateway/adapters/messenger-bot.adapter';
 import { SlackBotAdapter } from '@api/services/bot-gateway/adapters/slack-bot.adapter';
 import { TelegramBotAdapter } from '@api/services/bot-gateway/adapters/telegram-bot.adapter';
 import { WhatsappBotAdapter } from '@api/services/bot-gateway/adapters/whatsapp-bot.adapter';
@@ -94,6 +95,7 @@ describe('BotGatewayService', () => {
           provide: BotPlatformAdapterRegistryService,
           useValue: new BotPlatformAdapterRegistryService(
             discordAdapter as unknown as DiscordBotAdapter,
+            {} as MessengerBotAdapter,
             slackAdapter as unknown as SlackBotAdapter,
             telegramAdapter as unknown as TelegramBotAdapter,
             {} as WhatsappBotAdapter,

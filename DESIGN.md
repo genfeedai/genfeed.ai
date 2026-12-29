@@ -511,8 +511,8 @@ Four planes, one step apart, and no fifth:
    in Dark so they lift off the card plane, white in Light.
 3. `bg-tertiary` / `accent` — one step above the card: fills nested *inside* a
    card, inputs, chips, and the hover state of a row that sits on a card. The
-   prompt bar uses `bg-composer`, which draws `accent` at 80% opacity in Dark
-   and at full opacity in Light. Suggestion chips keep the solid `accent` fill.
+   prompt bar uses `bg-composer`, an opaque fill in both themes: `#181818` in
+   Dark, `accent` in Light. Nothing behind the bar shows through it. Suggestion chips keep the solid `accent` fill.
    `accent` is `gray-200` in both themes; `tertiary` is `gray-200` in Light and
    `#1A1A1A` in Dark, half a step below `gray-200` so a filled input stays
    quieter than its hover.
@@ -547,7 +547,7 @@ lifted and Light values darkened so both sides clear AA:
 | role      | dark      | contrast | light     | contrast |
 |-----------|-----------|----------|-----------|----------|
 | `success` | `#10B981` | 7.80:1   | `#047857` | 5.48:1   |
-| `warning` | `#F59E0B` | 9.22:1   | `#B45309` | 5.02:1   |
+| `warning` | `#F59E0B` | 9.22:1   | `#A54C09` | 5.77:1   |
 | `destructive` | `#FF6166` | 6.74:1 | `#DC2626` | 4.83:1 |
 | `info`    | `#52A8FF` | 7.92:1   | `#0060DF` | 5.62:1   |
 
@@ -638,9 +638,9 @@ or `weight` prop still overrides it.
 | `lede`    | 16px → 18px at `md`, 28px leading, `text-muted-foreground`, `text-pretty`; renders a `p` | the paragraph under a marketing headline |
 | `meta`    | 12px / 16px, `text-gray-800`                               | captions, dates and fine print in marketing cells |
 
-A line of short facts (`Image · 1080×1350 · 2d ago`) is `MetaLine`
-(`@ui/typography/meta-line`): pass `items`, and it drops empty ones, joins the
-rest with an `aria-hidden` dot and owns the muted `text-xs` style. Add
+A line of short facts (`Image  1080×1350  2d ago`) is `MetaLine`
+(`@ui/typography/meta-line`): pass `items`, and it drops empty ones, spaces the
+rest with a gap instead of a dot and owns the muted `text-xs` style. Add
 `isTruncated` for one truncated line and `isInline` to take the surrounding
 type. A joined string for a `title`, `aria-label`, toast or export stays a
 string.
@@ -720,8 +720,8 @@ corner bulges.
 
 Conversation workspace geometry uses two scoped aliases —
 `--radius-workspace-composer` (`xl`, 10px) and `--radius-workspace-overlay`
-(`2xl`, 12px) — applied only inside `[data-workspace-shell="true"]`. The shell
-block itself is `rounded-lg` like every content panel.
+(`2xl`, 12px) — applied only inside `[data-workspace-shell="true"]`. The shell's
+own columns are square.
 
 ## Elevation & Depth
 
@@ -750,9 +750,18 @@ plane shift** — a card that differs from the canvas by 1.09:1 and has no edge 
 invisible, which is exactly what the previous `#080808`-on-`#030303` card was.
 
 The docked composer uses the shared `PROMPT_BAR_SURFACE_CLASS` for its fill,
-border and radius. Apply opacity to the background alone so the editor, controls
-and border stay crisp. Collapsed Studio keeps its inset fill only in Light.
-The shell has no shadow or blur and never changes size or animates on its own.
+border and radius. The fill is opaque, so content never shows through the bar.
+Collapsed Studio keeps its inset fill only in Light. The shell has no shadow or
+blur and never changes size or animates on its own.
+
+A scroll area between a header and a footer carries `scroll-fade-y`: its first
+and last 32px fade out, so no row or line is sliced by either edge. The top fades
+only once the area is scrolled, and the scrollbar stays opaque. An area with
+sticky headings of its own uses `scroll-fade-bottom`. Under the page header
+`ScrollFadeStrip` draws the same fade, inside the element that scrolls. Each
+utility also sets the matching bottom padding, so the last item is fully readable
+at the end of the scroll; do not add another bottom padding. The footer sits
+below the scroll area, never over it, and paints no fade of its own.
 
 Reserve plain `border` for structural dividers (the shell panel's outline, the
 lines between sidebar, page and side panel, header separators) where there is no
@@ -784,6 +793,14 @@ Controls that sit flush in a clipped row, such as accordion triggers, tab panels
 and switcher rows, use `focusRingInsetClassName` instead. Primitives already
 apply it, so a call site never hand-rolls `focus:ring-*` or an outline offset.
 `check:design-system` flags `off-contract-focus-ring`.
+
+## Screen rules
+
+- Build from the shared components in `packages/ui` and the blocks nearby screens already use. If one
+  is missing, add it there, not inside a feature.
+- One modal at a time. A further step replaces the modal's content and has a Back button.
+- No cards or boxes inside boxes, and no two tables of the same records on one page.
+- Compare the finished screen with a neighbouring one before opening the PR.
 
 ## Components
 
@@ -985,42 +1002,63 @@ the same overlay surface — never `bg-hover`, never the page canvas.
 
 ### Shell Layout
 
-One top bar runs across the window. Under it, one square panel holds the menu
-(the sidebar), the page and the side panel, split by single 1px `border-border`
-lines. From `md` the panel has square corners, a `border-border` outline and an 8px
-gutter on its left, right and bottom, on `bg-background`. Below `md` there is no
-panel: the page fills the screen.
+From `md` the window is up to three columns: the menu (the sidebar), the page and,
+while it is open, the side panel. Each runs from the top of the window to the
+bottom and reaches the window's edges. There is no box around them and no gutter:
+the menu's `bg-menu` tone and a single 1px `border-border` line tell them apart.
+Below `md` the page fills the screen under one top bar with a bottom line.
 
-The topbar is a 48px row on the page plane (`bg-background`): a 32px control plus
-8px on each side. It has a bottom line on phones only, since the panel's outline
-divides it on desktop. The leading edge holds the sidebar toggle, back and forward
-(desktop client only) and Search, then the organization and brand switchers. The
-first three start 8px from the edge, or after the macOS traffic lights, and stay
-at the same x when the sidebar closes. The breadcrumb is centred while both sides
-leave room, then follows the switchers, then hides. The trailing edge holds
-credits, apps, sync, and the Notifications, Chat and Context toggles. The toggle
-of the open view is pressed; pressing it again closes the side panel. On phones
-the leading edge starts with the menu button.
+Each column starts with its own 48px header row (a 32px control plus 8px on each
+side), all level, with no line below:
+
+- **Menu:** the sidebar toggle, back and forward (desktop client only) and Search,
+  8px from the edge or after the macOS traffic lights. They stay at the same x
+  when the sidebar closes and then start the page's row. The brand and
+  organization switcher has the next row; with the sidebar closed it follows
+  Search.
+- **Page:** the breadcrumb, then credits, apps and sync at the end. The breadcrumb is
+  the way back from a detail page, so the page has no Back button of its own.
+- **Side panel:** its tabs and a plus button, then full width and the panel
+  toggle. Nothing else goes in this row: titles and actions belong to the tab's
+  body. The toggle keeps the window's corner whether the panel is open or shut;
+  shut, it carries the dot for unread notifications.
+
+On phones the one top bar holds the menu button, the switcher, the page's
+controls and the panel toggle. It has no breadcrumb, so a detail page links to its parent
+above its title, or first in the pane's header row. The page's buttons fill the
+title's row, and the tabs, Filters and the date range share the next one. The topbar element is a clear strip over the columns'
+header rows, so a control under it needs `pointer-events-auto`. A side panel's
+header uses `SHELL_PANEL_HEADER_CLASS`, which keeps room for the two buttons.
 
 The sidebar sits on `bg-menu`, one step off the page. It is 280px wide, resizes
 between 220px and 420px by drag or keyboard, and keeps its width per device.
 Closed, it takes no width and its divider goes with it.
 
-The side panel opens on the right of the same panel, behind a `border-l`, and the
-page keeps clear of it. It resizes too. Chat and its History have a 48px header
-row with the title, History (or Back to chat), New thread and Open full page.
-Context and Notifications have no such row, and no view has tabs or a Close
-button: the topbar toggles do both jobs. Switching views keeps the conversation,
-the draft and running work.
+The side panel opens on the right behind a `border-l`, and the page keeps clear of
+it. It resizes too, and full width gives it the whole page area. It is one per
+window, on every page, Admin and the Agent included; a page never draws a right
+column of its own. On phones it is a drawer with the same tabs.
 
-From `md` the page owns scrolling, so `sticky top-0` inside a page sticks to the
-panel's top edge. Every route starts at the top of the page scroll. Every page
-starts with `PageHeader`, pinned from `md`: the title and actions, with the main
-button last, then a second row for search and filters on pages that have them.
-Below `md` the document scrolls under a fixed topbar, the header scrolls with the
-page, and the sidebar opens as a drawer from the left.
+- **Tabs** (`ClosableTabs`): only the tab in front shows its name and a close
+  button. The others are icons, named by a tooltip and to screen readers. It is
+  the one tab row in the app; views of the same thing stay a `SegmentedControl`.
+- **Details** comes first and is what the page has selected, under its name. A new
+  selection replaces it. A page registers it with `ContextSidebarPanel`.
+- **Chat, Assets, References, Post, Storyboard, Workflow Runs and Notifications**
+  open from the list behind the plus button, one of each. They stay open between
+  pages of the same organization and brand, and never show another brand's. A tab
+  that is not in front loads nothing, except Chat, which keeps its draft and
+  running work.
+- An entry of the list that cannot be used stays in it, disabled, with the reason.
 
-**Focus on shell chrome is a quiet fill.** Sidebar rows, topbar switchers and icon
+From `md` the page owns scrolling, so `sticky top-0` inside a page sticks right
+below the page's header row. Every route starts at the top of the page scroll.
+Every page starts with `PageHeader`, pinned from `md`: the title and actions, with
+the main button last, then a second row for search and filters on pages that have
+them. Below `md` the document scrolls under a fixed topbar, the header scrolls
+with the page, and the sidebar opens as a drawer from the left.
+
+**Focus on shell chrome is a quiet fill.** Sidebar rows, the topbar switcher and icon
 buttons, the sidebar toggle and switcher menu rows mark keyboard focus with
 `SHELL_CHROME_FOCUS_CLASS` (`focus-visible:bg-accent`, no ring, no offset, no
 browser outline). After a menu closes with Escape, focus returns to its trigger,
@@ -1029,24 +1067,55 @@ stays for buttons, links and other non-field controls in content.
 
 ### Sidebar
 
-The app's one navigation column (see Shell Layout). From the top:
+The app's one navigation column (see Shell Layout). Below its header row and the
+brand and organization switcher, from the top:
 
-1. The assistant, with the number of threads that need the person.
-2. New thread.
-3. The pages the person keeps. Library, Calendar and Analytics come first and are
-   kept by default; the rest follow the registry. A page that is not kept still
-   shows while it is open.
-4. More, a popover that lists every available page with a pin beside it, filled
-   while the page is in the sidebar, and Admin for superadmins.
-5. The body: the threads. Snoozed and Resolved hold the bottom of it, each a
-   full-width row with its count and chevron, while the rest scrolls.
-6. The foot: Connectors, Settings and the account avatar, whose menu carries the
-   name, email and account actions.
+1. The pages the person keeps, in their order. Approvals,
+   Library, Calendar and Analytics come first and are kept by default; the rest
+   follow the registry. Approvals carries the number of pieces waiting for a yes or
+   a no in the open brand, and the menu stays in place while it is open. Opening a
+   page never changes these rows. A kept page shows an unpin button on hover.
+2. More, a popover beside the menu (under it in the phone drawer) with the pages
+   that are not kept, by name, each with a pin on hover. It is highlighted while one
+   of them is open. Customize sidebar, at its end, replaces 1 and 2 in place with
+   every page: a round checkbox, its name and a drag handle, until Done.
+3. The body: the threads, under a header with Search, Filters and New thread as icons. The
+   assistant stays above one scrolling list ordered by Needs you, Working, Ready
+   for review, then the rest. Each row names its own status. Filters also holds
+   Row size, either Large (default) or Compact, saved on this device.
+   Snoozed and Resolved hold the bottom, closed, each a full-width
+   row with its count and chevron, while the rest scrolls.
+4. The foot: the account, with its avatar and name, then Settings. The account
+   menu carries credits, the settings scopes, Connectors, the Mac app, Admin for
+   superadmins, and Sign out.
 
-A page with its own menu replaces 1 to 5: Back on top, then the section's name,
-its action and its items. Back returns to the main menu.
+The switcher is one control: the brand's picture and name with the organization
+under it, or the organization with "All brands". Its menu lists the organizations,
+then the brands. What a list can do sits as icons beside its title (New
+organization; New brand and Manage brands), never as rows at the end, and what a
+row can do shows on hover. In the top bar it is one line. Admin and the personal
+settings pages have no switcher.
 
-Kept pages are stored per device. The pages scroll on a short screen, so the body
+Space separates these parts, not lines. Search opens in place of the Threads
+header and folds away once it is empty and loses focus, or on Escape. Signed out,
+the pages under More show a lock and lead to sign in.
+
+A page with its own menu replaces 1 to 3: Back on top, then the section's name,
+its action and its items. Back returns to the main menu. Back and More use
+`SIDEBAR_ROW_CLASS`, the same row as the pages.
+
+A thread row (`ThreadListRow`, `pictureSize="lg"`) starts with a 56px picture: the
+latest thing the thread made, its brand's logo when it made words only, or the
+initials of its title. A spinner covers the picture while the thread works, and a
+dot marks one that needs the person or failed. Beside it are the title and its
+time, then the status as a small icon and a word in its color, then the preview, a
+line each. An idle thread shows only its preview, if it has one. Other lists use
+the 32px picture, with the status and the preview on one line. On hover or focus
+a checkbox takes the picture's place and the menu takes the time's. Touch keeps
+the picture, the time and the menu in view; Select in the menu brings the
+checkboxes. A row without a picture keeps its status icon in front.
+
+Kept pages and their order are stored per device. The pages scroll on a short screen, so the body
 and the foot stay in reach. In Admin the pages are Back to app and the admin
 categories, and the body is the open category's menu. The phone drawer holds the
 same sidebar with Search on top, and closes once a link is followed.
@@ -1058,8 +1127,12 @@ while a page that is not kept has something unread. Zero counts stay hidden, and
 locked page shows a lock in place of its icon.
 
 Empty chat actions use shared Card controls in a compact grid, with the same icons
-as their matching features. Composer controls use labeled Attach, mode, and
-Settings triggers.
+as their matching features.
+
+The Agent composer keeps one row at every width: `+` on the left; the picker, mic
+and Send on the right. The picker is the only setup control. It shows the logo of
+what runs the conversation, the model, and the thinking level, and its panel holds
+the rest. Never add another chip to the row.
 
 **Shortcuts.** On the web, `G` followed by `1`–`9` within one second; in the
 desktop client, `⌘1`–`⌘9`. Numbers follow the daily pages in registry order,
@@ -1084,7 +1157,7 @@ displayed value change?**
 
 | Affordance | Promise | Use |
 |------------|---------|-----|
-| `ChevronsUpDown` | Replaces the value displayed by the trigger | Organization and brand switchers; Select and combobox triggers; model pickers |
+| `ChevronsUpDown` | Replaces the value displayed by the trigger | The brand and organization switcher; Select and combobox triggers; model pickers |
 | `ChevronDown` | Reveals commands or content beneath an unchanged trigger | Action and overflow menus, accordions, disclosures, and apply-style filters |
 
 Both use the existing 14 / 16 / 20px icon scale and a muted foreground role.

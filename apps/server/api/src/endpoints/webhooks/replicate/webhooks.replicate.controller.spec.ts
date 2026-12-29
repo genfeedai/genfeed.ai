@@ -65,6 +65,7 @@ describe('ReplicateWebhookController', () => {
   let trainingStatuses: unknown[][];
   let registered: Row[];
   let errors: unknown[][];
+  let logs: unknown[][];
   let queuedJobs: Map<string, EnqueuedJobRecord>;
   let enqueueFailure: Error | null;
   let controller: ReplicateWebhookController;
@@ -110,12 +111,16 @@ describe('ReplicateWebhookController', () => {
     trainingStatuses = [];
     registered = [];
     errors = [];
+    logs = [];
     queuedJobs = new Map();
     enqueueFailure = null;
 
     const logger = createMockLogger({
       error: (...entry: unknown[]) => {
         errors.push(entry);
+      },
+      log: (...entry: unknown[]) => {
+        logs.push(entry);
       },
     });
 
@@ -207,6 +212,20 @@ describe('ReplicateWebhookController', () => {
       verificationService,
       webhookQueueService,
     );
+  });
+
+  it('logs which prediction called back, not what it was asked or made', async () => {
+    const body = {
+      id: 'pred_log',
+      input: { prompt: 'private prompt' },
+      output: ['https://files.test/private.png'],
+      status: 'succeeded',
+    };
+
+    await deliver(body, signedJson(body));
+
+    expect(JSON.stringify(logs)).toContain('pred_log');
+    expect(JSON.stringify(logs)).not.toContain('private');
   });
 
   describe('signature', () => {

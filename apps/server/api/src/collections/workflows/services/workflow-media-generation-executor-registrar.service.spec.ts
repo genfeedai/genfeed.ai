@@ -1,1427 +1,843 @@
-import type { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
+import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import type { MetadataService } from '@api/collections/metadata/services/metadata.service';
+import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowMediaGenerationExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-generation-executor-registrar.service';
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
+import type { WorkflowNodeContinuationService } from '@api/collections/workflows/services/workflow-node-continuation.service';
+import { createWorkflowVideoDispatch } from '@api/collections/workflows/services/workflow-video-dispatch.testing';
+import type { ByokService } from '@api/services/byok/byok.service';
+import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import * as imageGenerationBriefRegistry from '@api/services/generation-brief/image-generation-brief-registry';
+import type { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
+import { ElevenLabsConnectionService } from '@api/services/integrations/elevenlabs/services/elevenlabs-connection.service';
+import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import type { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
+import type { SharedService } from '@api/shared/services/shared/shared.service';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import { createStepChargeLedger } from '@api/shared/testing/step-charge-ledger.fixture';
-import { ByokProvider } from '@genfeedai/contracts';
+import {
+  AgentFailureReason,
+  ByokProvider,
+  IngredientCategory,
+  IngredientStatus,
+} from '@genfeedai/contracts';
 import { QWEN_IMAGE_MODEL_KEY } from '@genfeedai/contracts/api-types/contracts/generation-capability-profile.contract';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import {
   createExecutableActionNode,
-  type INodeExecutor,
-  type NodeExecutor,
   WorkflowEngine,
 } from '@genfeedai/workflows/engine';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock(
-  '@api/collections/workflows/services/workflow-engine-executor-helper.service',
-  () => ({ WorkflowEngineExecutorHelperService: class {} }),
-);
-vi.mock('@api/services/files-microservice/client/files-client.service', () => ({
-  FilesClientService: class {},
-}));
-vi.mock(
-  '@api/services/integrations/elevenlabs/services/elevenlabs.service',
-  () => ({ ElevenLabsService: class {} }),
-);
-vi.mock(
-  '@api/services/integrations/replicate/services/replicate.service',
-  () => ({ ReplicateService: class {} }),
-);
-vi.mock('@api/services/prompt-builder/prompt-builder.service', () => ({
-  PromptBuilderService: class {},
-}));
-vi.mock('@libs/logger/logger.service', () => ({ LoggerService: class {} }));
-vi.mock('@api/services/media-localization/media-localization.service', () => ({
-  MediaLocalizationService: class {},
-}));
-vi.mock('@api/services/byok/byok.service', () => ({ ByokService: class {} }));
+type Row = Record<string, unknown>;
 
-const wrapEngineExecutor =
-  (executor: INodeExecutor) =>
-  async (...args: Parameters<NodeExecutor>) =>
-    (
-      await executor.execute({
-        context: args[2],
-        inputs: args[1],
-        node: args[0],
-      })
-    ).data;
+const SEEDANCE = MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5;
+const KLING = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_VIDEO;
+const imageUrl = (id: string) => `https://api.test/images/${id}`;
+const videoUrl = (id: string) => `https://api.test/videos/${id}`;
 
-function getActionExecutor(
-  engine: WorkflowEngine,
-  actionId: string,
-): NodeExecutor | undefined {
-  const executor = engine.getExecutor('genfeedAction');
-  return executor
-    ? (node, inputs, context) =>
-        executor(
-          createExecutableActionNode({
-            actionId,
-            id: node.id,
-            label: node.label,
-            parameters: node.config,
-          }),
-          inputs,
-          context,
-        )
-    : undefined;
+function asset(id: string, overrides: Row = {}): Row {
+  return {
+    brandId: 'brand-1',
+    category: IngredientCategory.IMAGE,
+    id,
+    isDeleted: false,
+    organizationId: 'org-1',
+    status: IngredientStatus.GENERATED,
+    ...overrides,
+  };
 }
 
-describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
-  it('refuses a Fal preparation before creating output or resolving a Replicate credential', async () => {
-    const createAndLinkProcessingOutput = vi.fn();
-    const runModel = vi.fn();
-    const resolveApiKey = vi.fn();
-    const helper = {
-      createAndLinkProcessingOutput,
-      wrapEngineExecutor,
-    } as unknown as WorkflowEngineExecutorHelperService;
-    const plan = {
-      prepareVideo: vi
-        .fn()
-        .mockResolvedValue({ provider: 'fal', actionId: 'videoGen' }),
-      canPrepareImage: false,
-    } as unknown as WorkflowMediaProviderPlanService;
-    const engine = new WorkflowEngine();
-    new WorkflowMediaGenerationExecutorRegistrarService(
-      helper,
-      { log: vi.fn() } as never,
-      plan,
-      undefined,
-      { runModel } as never,
-      { resolveApiKey } as never,
-    ).register(engine);
-    const executor = getActionExecutor(engine, 'videoGen');
-    expect(executor).toBeDefined();
-    await expect(
-      executor?.(
-        {
-          id: 'fal-1',
-          type: 'videoGen',
-          label: 'Fal video',
-          config: {
-            model: 'fal/bytedance/seedance-2.5/text-to-video',
-            brandId: 'brand-1',
-            prompt: 'Continue',
-          },
-          inputs: [],
-        },
-        new Map(),
-        {
-          organizationId: 'org-1',
-          userId: 'user-1',
-          runId: 'run-1',
-          workflowId: 'workflow-1',
-          workflowVersionId: 'version-1',
-        },
-      ),
-    ).rejects.toThrow('funded native dispatch adapter');
-    expect(createAndLinkProcessingOutput).not.toHaveBeenCalled();
-    expect(runModel).not.toHaveBeenCalled();
-    expect(resolveApiKey).not.toHaveBeenCalled();
+/**
+ * The media steps with their real planner, output helper and step charge. The
+ * Library, the provider runs and the providers themselves keep what happened to
+ * them; each option makes one of them misbehave.
+ */
+function createWorld({
+  hasGrants = false,
+  keys = {},
+  keyLookupError,
+  library = [],
+  replicateError,
+  speech,
+}: {
+  /** Authorized delivery is on, so providers get signed Library URLs. */
+  hasGrants?: boolean;
+  /** The organization's own provider keys. */
+  keys?: Partial<Record<ByokProvider, string>>;
+  keyLookupError?: Error;
+  library?: Row[];
+  replicateError?: Error;
+  speech?: Error | Row;
+} = {}) {
+  const assets = new Map(library.map((row) => [String(row.id), row]));
+  const world = {
+    /** Provider runs a callback would finish. */
+    continuations: [] as Row[],
+    jobs: [] as Row[],
+    metadata: new Map<string, Row>(),
+    outputs: [] as Row[],
+    spoken: [] as Row[],
+    warnings: [] as unknown[][],
+  };
+  const matches = (row: Row, where: Row): boolean =>
+    Object.entries(where).every(([key, value]) => {
+      if (key === 'OR')
+        return (value as Row[]).some((option) => matches(row, option));
+      if (key === 's3Key')
+        return String(row.s3Key ?? '').endsWith(
+          (value as { endsWith: string }).endsWith,
+        );
+      return row[key] === value;
+    });
+  const find = async (where: Row) =>
+    [...assets.values()].find((row) => matches(row, where)) ?? null;
+  const patchContinuation = async ({
+    continuationId,
+    ...data
+  }: {
+    continuationId: string;
+  }) => {
+    const row = world.continuations.find(({ id }) => id === continuationId);
+    if (!row) throw new Error('Unknown continuation');
+    Object.assign(row, data);
+  };
+
+  const config = asConfigService({
+    apiUrl: 'https://api.test',
+    cdnUrl: 'https://cdn.test',
+    ingredientsEndpoint: 'https://api.test',
+    isAuthorizedMediaDeliveryEnabled: hasGrants,
   });
-  it('persists native video extension lineage and dispatches the Seedance extension contract', async () => {
-    const createAndLinkProcessingOutput = vi.fn(
-      async (
-        args: Parameters<
-          WorkflowEngineExecutorHelperService['createAndLinkProcessingOutput']
-        >[0],
-      ) => {
-        await args.runProvider('ingredient-extended', 'continuation-extended');
+  const helper = new WorkflowEngineExecutorHelperService(
+    config,
+    {
+      createMediaDocumentsInternal: async (data: Row) => {
+        const id = `output-${world.outputs.length + 1}`;
+        const row = { ...data, id, isDeleted: false };
+        world.outputs.push(row);
+        assets.set(id, row);
+        world.metadata.set(`metadata-of-${id}`, {});
         return {
-          ingredientId: 'ingredient-extended',
-          metadataId: 'metadata-extended',
+          ingredientData: { id },
+          metadataData: { id: `metadata-of-${id}` },
         };
       },
-    );
-    const helper = {
-      buildVideoIngredientUrl: (ingredientId: string) =>
-        `https://api.test/videos/${ingredientId}`,
-      createAndLinkProcessingOutput,
-      hasOrganizationAsset: async () => true,
-      extractIngredientId: (value: unknown) =>
-        typeof value === 'string'
-          ? value.match(/\/videos\/([^/?#]+)/i)?.[1]
-          : undefined,
-      requireBrandId: (brandId: unknown) => String(brandId),
-      wrapEngineExecutor,
-    } as unknown as WorkflowEngineExecutorHelperService;
-    const replicateService = {
-      runModel: vi.fn().mockResolvedValue('prediction-extended'),
-    };
-    const filesClientService = {
-      getPresignedDownloadUrl: vi
-        .fn()
-        .mockResolvedValue('https://s3.example.com/source-video-1?sig=signed'),
-    };
-    const engine = new WorkflowEngine();
-
-    new WorkflowMediaGenerationExecutorRegistrarService(
-      helper,
-      { log: vi.fn() } as never,
-      new WorkflowMediaProviderPlanService(
-        helper,
-        { log: vi.fn() } as unknown as ConstructorParameters<
-          typeof WorkflowMediaProviderPlanService
-        >[1],
-        personasServiceStub(),
-        { buildPrompt: vi.fn() } as unknown as ConstructorParameters<
-          typeof WorkflowMediaProviderPlanService
-        >[3],
-        filesClientService as unknown as ConstructorParameters<
-          typeof WorkflowMediaProviderPlanService
-        >[4],
-      ),
-      undefined,
-      replicateService as never,
-    ).register(engine);
-
-    await getActionExecutor(engine, 'videoGen')?.(
-      {
-        config: {
-          actionVerb: 'extend',
-          brandId: 'brand-1',
-          duration: 8,
-          model: MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
-          parentIngredientId: 'source-video-1',
-          prompt: 'Continue into the next room',
-        },
-        id: 'video-gen-1',
-        inputs: [],
-        label: 'Extend video',
-        type: 'videoGen',
-      },
-      new Map([['videoReference', 'https://api.test/videos/source-video-1']]),
-      {
-        organizationId: 'org-1',
-        runId: 'run-1',
-        userId: 'user-1',
-        workflowId: 'workflow-1',
-        workflowVersionId: 'version-1',
-      },
-    );
-
-    expect(replicateService.runModel).toHaveBeenCalledWith(
-      MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
-      expect.objectContaining({
-        aspect_ratio: 'adaptive',
-        duration: 8,
-        reference_videos: ['https://s3.example.com/source-video-1?sig=signed'],
-      }),
-      undefined,
-      'continuation-extended',
-    );
-    expect(filesClientService.getPresignedDownloadUrl).toHaveBeenCalledWith(
-      'source-video-1',
-      'videos',
-    );
-    expect(createAndLinkProcessingOutput).toHaveBeenCalledWith(
-      expect.objectContaining({
-        output: expect.objectContaining({
-          parentIngredientId: 'source-video-1',
-          providerData: expect.objectContaining({
-            actionVerb: 'extend',
-            dispatchMode: 'native',
-            referenceAssetIds: ['source-video-1'],
-          }),
-          references: ['source-video-1'],
-        }),
-      }),
-    );
-  });
-
-  it('mints fresh media grants for the run scope and sends them to Replicate', async () => {
-    const createAndLinkProcessingOutput = vi.fn(
-      async (
-        args: Parameters<
-          WorkflowEngineExecutorHelperService['createAndLinkProcessingOutput']
-        >[0],
-      ) => {
-        await args.runProvider('ingredient-1', 'continuation-1');
-        return { ingredientId: 'ingredient-1', metadataId: 'metadata-1' };
-      },
-    );
-    const helper = {
-      buildImageIngredientUrl: (id: string) => `https://api.test/images/${id}`,
-      createAndLinkProcessingOutput,
-      wrapEngineExecutor,
-    } as unknown as WorkflowEngineExecutorHelperService;
-    const authorizeProviderInput = vi.fn(async () => ({
-      image: 'https://cdn.test/signed/source-1?Signature=fresh',
-    }));
-    const plan = {
-      authorizeProviderInput,
-      canPrepareImage: true,
-      prepareImage: vi.fn().mockResolvedValue({
-        actionId: 'imageGen',
-        input: { image: 'https://api.test/images/source-1' },
-        output: { brandId: 'brand-1' },
-        provider: 'replicate',
-      }),
-    } as unknown as WorkflowMediaProviderPlanService;
-    const replicateService = { runModel: vi.fn().mockResolvedValue('p-1') };
-    const engine = new WorkflowEngine();
-    new WorkflowMediaGenerationExecutorRegistrarService(
-      helper,
-      { log: vi.fn() } as never,
-      plan,
-      undefined,
-      replicateService as never,
-    ).register(engine);
-
-    await getActionExecutor(engine, 'imageGen')?.(
-      {
-        config: { brandId: 'brand-1', model: QWEN_IMAGE_MODEL_KEY },
-        id: 'image-gen-1',
-        inputs: [],
-        label: 'Generate image',
-        type: 'imageGen',
-      },
-      new Map(),
-      {
-        organizationId: 'org-1',
-        runId: 'run-1',
-        userId: 'user-1',
-        workflowId: 'workflow-1',
-        workflowVersionId: 'version-1',
-      },
-    );
-
-    expect(authorizeProviderInput).toHaveBeenCalledWith(
-      { image: 'https://api.test/images/source-1' },
-      { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
-    );
-    expect(replicateService.runModel).toHaveBeenCalledWith(
-      QWEN_IMAGE_MODEL_KEY,
-      { image: 'https://cdn.test/signed/source-1?Signature=fresh' },
-      undefined,
-      'continuation-1',
-    );
-  });
-
-  it.each([
+    } as unknown as SharedService,
     {
-      mediaUrl: 'https://api.test/images/source-1',
-      sent: 'https://cdn.test/signed/source-1?Signature=fresh',
-    },
+      patch: async (id: string, data: Row) => {
+        Object.assign(world.metadata.get(id) ?? {}, data);
+      },
+    } as unknown as MetadataService,
     {
-      mediaUrl: 'https://cdn.test/images/stored-file?Signature=abc',
-      sent: 'https://cdn.test/images/stored-file?Signature=abc',
-    },
-  ])(
-    'reframes $mediaUrl from a URL Replicate can fetch',
-    async ({ mediaUrl, sent }) => {
-      const helper = {
-        buildMediaIngredientUrl: (id: string) =>
-          `https://api.test/images/${id}`,
-        createAndLinkProcessingOutput: async (
-          args: Parameters<
-            WorkflowEngineExecutorHelperService['createAndLinkProcessingOutput']
-          >[0],
-        ) => {
-          await args.runProvider('ingredient-1', 'continuation-1');
-          return { ingredientId: 'ingredient-1', metadataId: 'metadata-1' };
-        },
-        extractIngredientId: (url: string) =>
-          url.match(/\/images\/([^/?#]+)/)?.[1],
-        readConfigString: () => undefined,
-        resolveBrandIdFromInputOrFail: async () => 'brand-1',
-        resolveMediaOutputCategory: () => 'IMAGE',
-        wrapEngineExecutor,
-      } as unknown as WorkflowEngineExecutorHelperService;
-      const plan = {
-        authorizeProviderInput: async (input: Record<string, unknown>) => ({
-          ...input,
-          image: 'https://cdn.test/signed/source-1?Signature=fresh',
-        }),
-      } as unknown as WorkflowMediaProviderPlanService;
-      const replicateService = { runModel: vi.fn().mockResolvedValue('p-1') };
-      const ledger = createStepChargeLedger();
-      const engine = new WorkflowEngine();
-      new WorkflowMediaGenerationExecutorRegistrarService(
-        helper,
-        { log: vi.fn() } as never,
-        plan,
-        undefined,
-        replicateService as never,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        ledger.stepCharge,
-      ).register(engine);
-
-      await getActionExecutor(engine, 'reframe')?.(
-        {
-          config: { targetAspectRatio: '9:16' },
-          id: 'reframe-1',
-          inputs: [],
-          label: 'Reframe',
-          type: 'reframe',
-        },
-        new Map([['media', mediaUrl]]),
-        {
-          organizationId: 'org-1',
-          runId: 'run-1',
-          userId: 'user-1',
-          workflowId: 'workflow-1',
-          workflowVersionId: 'version-1',
-        },
-      );
-
-      expect(replicateService.runModel).toHaveBeenCalledWith(
-        expect.any(String),
-        { aspect_ratio: '9:16', image: sent },
-        undefined,
-        'continuation-1',
-      );
-      // The provider callback settles this hold, as it does for an upscale.
-      expect(ledger.outputHolds()).toEqual({ 'ingredient-1': 3 });
-      expect(ledger.heldCredits()).toBe(0);
-    },
+      findOne: find,
+      findOneSelect: find,
+      patch: async (id: string, data: Row) => {
+        Object.assign(assets.get(id) ?? {}, data);
+      },
+      patchAll: async (where: Row, data: Row) => {
+        const row = await find(where);
+        if (row) Object.assign(row, data);
+        return { modifiedCount: row ? 1 : 0 };
+      },
+    } as unknown as IngredientsService,
+    {
+      createBeforeProviderSubmission: async (input: Row) => {
+        const id = `continuation-${world.continuations.length + 1}`;
+        world.continuations.push({ ...input, id });
+        return { continuationId: id };
+      },
+      failProviderSubmission: patchContinuation,
+      markProviderSubmitted: patchContinuation,
+    } as unknown as WorkflowNodeContinuationService,
   );
-
-  it('creates no reframe output when its media cannot be found', async () => {
-    const outputs: unknown[] = [];
-    const helper = {
-      buildMediaIngredientUrl: (id: string) => `https://api.test/images/${id}`,
-      createAndLinkProcessingOutput: async (
-        args: Parameters<
-          WorkflowEngineExecutorHelperService['createAndLinkProcessingOutput']
-        >[0],
-      ) => {
-        outputs.push(args.output);
-        await args.runProvider('ingredient-1', 'continuation-1');
-        return { ingredientId: 'ingredient-1', metadataId: 'metadata-1' };
+  const logger = createMockLogger({
+    warn: (...args: unknown[]) => {
+      world.warnings.push(args);
+    },
+  });
+  const plan = new WorkflowMediaProviderPlanService(
+    helper,
+    logger,
+    personasServiceStub(),
+    {
+      buildPrompt: async () => {
+        throw new Error('A compiled prompt must not be built again');
       },
-      extractIngredientId: () => 'source-1',
-      readConfigString: () => undefined,
-      resolveBrandIdFromInputOrFail: async () => 'brand-1',
-      resolveMediaOutputCategory: () => 'IMAGE',
-      wrapEngineExecutor,
-    } as unknown as WorkflowEngineExecutorHelperService;
-    const ledger = createStepChargeLedger();
-    const engine = new WorkflowEngine();
-    new WorkflowMediaGenerationExecutorRegistrarService(
-      helper,
-      { log: vi.fn() } as never,
+    } as unknown as PromptBuilderService,
+    {
+      getPresignedDownloadUrl: async (id: string, folder: string) =>
+        `https://storage.test/${folder}/${id}?sig=signed`,
+    } as unknown as FilesClientService,
+    config,
+    {
+      issueExecutionUrls: async (scope: Row, ids: string[]) => {
+        const urls = new Map<string, string>();
+        for (const id of ids) {
+          const row = await find({
+            id,
+            isDeleted: false,
+            organizationId: scope.organizationId,
+          });
+          if (!row) throw new Error('Media is unavailable');
+          urls.set(
+            id,
+            `https://cdn.test/signed/${id}?for=${scope.brandId}.${scope.userId}`,
+          );
+        }
+        return urls;
+      },
+    } as unknown as AuthorizedMediaUrlService,
+  );
+  const lookUpKey = (organizationId: string, provider: ByokProvider) => {
+    if (keyLookupError) throw keyLookupError;
+    const apiKey = organizationId === 'org-1' ? keys[provider] : undefined;
+    return apiKey ? { apiKey, credentialId: 'credential-1' } : undefined;
+  };
+  const byok = {
+    lookupApiKeyWithIdentity: async (org: string, provider: ByokProvider) =>
+      lookUpKey(org, provider),
+    resolveApiKey: async (org: string, provider: ByokProvider) =>
+      lookUpKey(org, provider),
+  } as unknown as ByokService;
+  const ledger = createStepChargeLedger();
+  const engine = new WorkflowEngine();
+  const runModel = async (
+    model: string,
+    input: Row,
+    apiKey: string | undefined,
+    continuationId: string,
+  ) => {
+    world.jobs.push({ apiKey, continuationId, input, model });
+    if (replicateError) throw replicateError;
+    return `prediction-${world.jobs.length}`;
+  };
+  new WorkflowMediaGenerationExecutorRegistrarService(
+    generationKindsWithOff(),
+    helper,
+    logger,
+    plan,
+    {
+      generateAndUploadAudio: async (
+        voiceId: string,
+        text: string,
+        outputId: string,
+        organizationId: string,
+        userId: string,
+        apiKey: string,
+        options: Row,
+      ) => {
+        world.spoken.push({
+          apiKey,
+          options,
+          organizationId,
+          outputId,
+          text,
+          userId,
+          voiceId,
+        });
+        if (speech instanceof Error) throw speech;
+        return speech;
+      },
+    } as unknown as ElevenLabsService,
+    { runModel } as unknown as ReplicateService,
+    byok,
+    undefined,
+    undefined,
+    createWorkflowVideoDispatch({ helper, runModel }),
+    undefined,
+    ledger.stepCharge,
+    new ElevenLabsConnectionService(byok),
+  ).register(engine);
+
+  const run = async (
+    actionId: string,
+    parameters: Row,
+    inputs: Row = {},
+  ): Promise<unknown> => {
+    const executor = engine.getExecutor('genfeedAction');
+    if (!executor) throw new Error('No action executor is registered');
+    return executor(
+      createExecutableActionNode({
+        actionId,
+        id: 'step-1',
+        label: actionId,
+        parameters,
+      }),
+      new Map(Object.entries(inputs)),
       {
-        authorizeProviderInput: async () => {
-          throw new Error('Media is unavailable');
-        },
-      } as unknown as WorkflowMediaProviderPlanService,
-      undefined,
-      { runModel: async () => 'p-1' } as never,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      ledger.stepCharge,
-    ).register(engine);
+        executionId: 'execution-1',
+        organizationId: 'org-1',
+        runId: 'run-1',
+        userId: 'user-1',
+        workflowId: 'workflow-1',
+        workflowVersionId: 'version-1',
+      },
+    );
+  };
+  return { ledger, plan, run, world };
+}
+
+const NOTHING_STARTED = {
+  continuations: [],
+  jobs: [],
+  outputs: [],
+  spoken: [],
+};
+
+describe('workflow image and video steps', () => {
+  it('refuses a Fal video without its funded dispatch', async () => {
+    const { plan, run, world } = createWorld({
+      keyLookupError: new Error('A key was looked up'),
+    });
+    // The planner's own spec prepares a reviewed Fal contract.
+    vi.spyOn(plan, 'prepareVideo').mockResolvedValue({
+      actionId: 'videoGen',
+      provider: 'fal',
+    } as never);
 
     await expect(
-      getActionExecutor(engine, 'reframe')?.(
-        {
-          config: { targetAspectRatio: '9:16' },
-          id: 'reframe-1',
-          inputs: [],
-          label: 'Reframe',
-          type: 'reframe',
-        },
-        new Map([['media', 'https://api.test/images/source-1']]),
-        {
-          organizationId: 'org-1',
-          runId: 'run-1',
-          userId: 'user-1',
-          workflowId: 'workflow-1',
-          workflowVersionId: 'version-1',
-        },
-      ),
-    ).rejects.toThrow('Media is unavailable');
-    expect(outputs).toEqual([]);
-    expect(ledger.heldCredits()).toBe(0);
+      run('videoGen', {
+        brandId: 'brand-1',
+        model: 'fal/bytedance/seedance-2.5/text-to-video',
+        prompt: 'Continue',
+      }),
+    ).rejects.toThrow('funded native dispatch adapter');
+    expect(world).toMatchObject(NOTHING_STARTED);
   });
 
-  it('preserves compiled negative prompts and canonical provenance in the workflow result and persisted output', async () => {
-    const createAndLinkProcessingOutput = vi.fn(
-      async (
-        args: Parameters<
-          WorkflowEngineExecutorHelperService['createAndLinkProcessingOutput']
-        >[0],
-      ) => {
-        await args.runProvider('ingredient-1', 'continuation-1');
-        return { ingredientId: 'ingredient-1', metadataId: 'metadata-1' };
-      },
-    );
-    const helper = {
-      buildImageIngredientUrl: (ingredientId: string) =>
-        `https://api.test/images/${ingredientId}`,
-      createAndLinkProcessingOutput,
-      requireBrandId: (brandId: unknown) => String(brandId),
-      wrapEngineExecutor,
-    } as unknown as WorkflowEngineExecutorHelperService;
-    const promptBuilderService = { buildPrompt: vi.fn() };
-    const replicateService = {
-      runModel: vi.fn().mockResolvedValue('prediction-1'),
-    };
-    const engine = new WorkflowEngine();
+  it('extends a Library video natively and keeps its parent', async () => {
+    const { run, world } = createWorld({
+      library: [asset('source-1', { category: IngredientCategory.VIDEO })],
+    });
 
-    new WorkflowMediaGenerationExecutorRegistrarService(
-      helper,
-      { log: vi.fn() } as never,
-      new WorkflowMediaProviderPlanService(
-        helper,
-        { log: vi.fn() } as unknown as ConstructorParameters<
-          typeof WorkflowMediaProviderPlanService
-        >[1],
-        personasServiceStub(),
-        promptBuilderService as unknown as ConstructorParameters<
-          typeof WorkflowMediaProviderPlanService
-        >[3],
-        undefined,
-      ),
-      undefined,
-      replicateService as never,
-    ).register(engine);
-
-    const result = await getActionExecutor(engine, 'imageGen')?.(
+    await run(
+      'videoGen',
       {
-        config: {
-          brandId: 'brand-1',
-          height: 1024,
-          model: QWEN_IMAGE_MODEL_KEY,
-          negativePrompt: 'watermark, blurry text',
-          prompt: 'A launch poster',
-          width: 1024,
-        },
-        id: 'image-gen-1',
-        inputs: [],
-        label: 'Generate image',
-        type: 'imageGen',
+        actionVerb: 'extend',
+        brandId: 'brand-1',
+        duration: 8,
+        model: SEEDANCE,
+        parentIngredientId: 'source-1',
+        prompt: 'Continue into the next room',
       },
-      new Map(),
-      {
-        organizationId: 'org-1',
-        runId: 'run-1',
-        userId: 'user-1',
-        workflowId: 'workflow-1',
-        workflowVersionId: 'version-1',
-      },
+      { videoReference: videoUrl('source-1') },
     );
 
-    expect(promptBuilderService.buildPrompt).not.toHaveBeenCalled();
-    expect(replicateService.runModel).toHaveBeenCalledWith(
-      QWEN_IMAGE_MODEL_KEY,
-      expect.objectContaining({ negative_prompt: 'watermark, blurry text' }),
-      undefined,
-      'continuation-1',
-    );
-    expect(createAndLinkProcessingOutput).toHaveBeenCalledWith(
+    expect(world.jobs).toEqual([
       expect.objectContaining({
-        output: expect.objectContaining({
-          generationPrompt: 'A launch poster',
-          generationSource: expect.stringContaining('generation-brief:v1:'),
-          negativePrompt: 'watermark, blurry text',
-          providerData: expect.objectContaining({
-            compilerId: 'qwen-image-image-compiler',
-            status: 'compiled',
-            surface: 'workflow',
-          }),
+        input: expect.objectContaining({
+          aspect_ratio: 'adaptive',
+          duration: 8,
+          reference_videos: ['https://storage.test/videos/source-1?sig=signed'],
+        }),
+        model: SEEDANCE,
+      }),
+    ]);
+    expect(world.outputs).toEqual([
+      expect.objectContaining({
+        parentId: 'source-1',
+        providerData: expect.objectContaining({
+          actionVerb: 'extend',
+          dispatchMode: 'native',
+          referenceAssetIds: ['source-1'],
+        }),
+        sourceIds: ['source-1'],
+      }),
+    ]);
+  });
+
+  it('sends a reference as a link signed for the brand and user of the run', async () => {
+    const { run, world } = createWorld({
+      hasGrants: true,
+      library: [asset('source-1', { s3Key: 'ingredients/images/stored-1' })],
+    });
+
+    await run('imageGen', {
+      brandId: 'brand-1',
+      model: QWEN_IMAGE_MODEL_KEY,
+      prompt: 'A launch poster',
+      references: ['source-1'],
+    });
+
+    expect(world.jobs).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({
+          image: 'https://cdn.test/signed/source-1?for=brand-1.user-1',
         }),
       }),
-    );
-    expect(result).toMatchObject({
-      generationBriefEvidence: {
-        compilerId: 'qwen-image-image-compiler',
-        status: 'compiled',
-        surface: 'workflow',
+    ]);
+  });
+
+  it('keeps the negative prompt and the compiled brief on the output and the result', async () => {
+    const { run, world } = createWorld();
+    const evidence = {
+      compilerId: 'qwen-image-image-compiler',
+      status: 'compiled',
+      surface: 'workflow',
+    };
+
+    const result = await run('imageGen', {
+      brandId: 'brand-1',
+      height: 1024,
+      model: QWEN_IMAGE_MODEL_KEY,
+      negativePrompt: 'watermark, blurry text',
+      prompt: 'A launch poster',
+      width: 1024,
+    });
+
+    expect(world.jobs).toEqual([
+      {
+        apiKey: undefined,
+        continuationId: 'continuation-1',
+        input: expect.objectContaining({
+          negative_prompt: 'watermark, blurry text',
+        }),
+        model: QWEN_IMAGE_MODEL_KEY,
       },
-      generationSource: expect.stringContaining('generation-brief:v1:'),
+    ]);
+    expect(world.outputs).toEqual([
+      expect.objectContaining({
+        brandId: 'brand-1',
+        generationPrompt: 'A launch poster',
+        generationSource: expect.stringContaining('generation-brief:v1:'),
+        negativePrompt: 'watermark, blurry text',
+        organizationId: 'org-1',
+        providerData: expect.objectContaining(evidence),
+        status: IngredientStatus.PROCESSING,
+        userId: 'user-1',
+      }),
+    ]);
+    expect(world.continuations).toEqual([
+      expect.objectContaining({
+        actionId: 'imageGen',
+        externalId: 'prediction-1',
+        ingredientId: 'output-1',
+        isByok: false,
+        provider: 'replicate',
+      }),
+    ]);
+    expect(result).toMatchObject({
+      generationBriefEvidence: evidence,
+      generationSource: world.outputs[0]?.generationSource,
+      id: 'output-1',
+      imageUrl: imageUrl('output-1'),
+      status: IngredientStatus.PROCESSING,
     });
   });
 
-  // #5294 imageGen/videoGen dispatched to Replicate with no key override, so
-  // a BYOK credit bypass on the enclosing generation charge paid nothing
-  // while Genfeed's platform key still ran the job. Resolve the org's key
-  // the same way the lip-sync/TTS executors already do.
-  it('forwards a resolved BYOK apiKeyOverride to the imageGen Replicate dispatch (#5294)', async () => {
-    const createAndLinkProcessingOutput = vi.fn(
-      async (
-        args: Parameters<
-          WorkflowEngineExecutorHelperService['createAndLinkProcessingOutput']
-        >[0],
-      ) => {
-        await args.runProvider('ingredient-1', 'continuation-1');
-        return { ingredientId: 'ingredient-1', metadataId: 'metadata-1' };
-      },
-    );
-    const helper = {
-      buildImageIngredientUrl: (ingredientId: string) =>
-        `https://api.test/images/${ingredientId}`,
-      createAndLinkProcessingOutput,
-      requireBrandId: (brandId: unknown) => String(brandId),
-      wrapEngineExecutor,
-    } as unknown as WorkflowEngineExecutorHelperService;
-    const promptBuilderService = { buildPrompt: vi.fn() };
-    const replicateService = {
-      runModel: vi.fn().mockResolvedValue('prediction-byok'),
-    };
-    const byokService = {
-      resolveApiKey: vi.fn().mockResolvedValue({ apiKey: 'org-replicate-key' }),
-    };
-    const engine = new WorkflowEngine();
-
-    new WorkflowMediaGenerationExecutorRegistrarService(
-      helper,
-      { log: vi.fn() } as never,
-      new WorkflowMediaProviderPlanService(
-        helper,
-        { log: vi.fn() } as unknown as ConstructorParameters<
-          typeof WorkflowMediaProviderPlanService
-        >[1],
-        personasServiceStub(),
-        promptBuilderService as unknown as ConstructorParameters<
-          typeof WorkflowMediaProviderPlanService
-        >[3],
-        undefined,
-      ),
-      undefined,
-      replicateService as never,
-      byokService as never,
-    ).register(engine);
-
-    await getActionExecutor(engine, 'imageGen')?.(
-      {
-        config: {
-          brandId: 'brand-1',
-          height: 1024,
-          model: QWEN_IMAGE_MODEL_KEY,
-          prompt: 'A launch poster',
-          width: 1024,
+  // #5294: a run that skips credits for an own key must also run on that key.
+  it.each([
+    { actionId: 'imageGen', model: QWEN_IMAGE_MODEL_KEY },
+    { actionId: 'videoGen', model: KLING },
+  ])(
+    'runs $actionId on the own Replicate key and records that it did',
+    async ({ actionId, model }) => {
+      const { run, world } = createWorld({
+        keys: {
+          [ByokProvider.ELEVENLABS]: 'other-key',
+          [ByokProvider.REPLICATE]: 'org-replicate-key',
         },
-        id: 'image-gen-byok',
-        inputs: [],
-        label: 'Generate image',
-        type: 'imageGen',
-      },
-      new Map(),
-      {
-        organizationId: 'org-1',
-        runId: 'run-1',
-        userId: 'user-1',
-        workflowId: 'workflow-1',
-        workflowVersionId: 'version-1',
-      },
-    );
+      });
 
-    expect(byokService.resolveApiKey).toHaveBeenCalledWith(
-      'org-1',
-      ByokProvider.REPLICATE,
-    );
-    expect(replicateService.runModel).toHaveBeenCalledWith(
-      QWEN_IMAGE_MODEL_KEY,
-      expect.any(Object),
-      'org-replicate-key',
-      'continuation-1',
-    );
-    expect(createAndLinkProcessingOutput).toHaveBeenCalledWith(
-      expect.objectContaining({
-        continuation: expect.objectContaining({ isByok: true }),
-      }),
-    );
-  });
+      await run(actionId, { brandId: 'brand-1', model, prompt: 'A slow pan' });
 
-  it('forwards a resolved BYOK apiKeyOverride to the videoGen Replicate dispatch (#5294)', async () => {
-    const createAndLinkProcessingOutput = vi.fn(
-      async (
-        args: Parameters<
-          WorkflowEngineExecutorHelperService['createAndLinkProcessingOutput']
-        >[0],
-      ) => {
-        await args.runProvider('ingredient-1', 'continuation-1');
-        return { ingredientId: 'ingredient-1', metadataId: 'metadata-1' };
-      },
-    );
-    const helper = {
-      buildVideoIngredientUrl: (ingredientId: string) =>
-        `https://api.test/videos/${ingredientId}`,
-      createAndLinkProcessingOutput,
-      hasOrganizationAsset: async () => true,
-      extractIngredientId: () => undefined,
-      requireBrandId: (brandId: unknown) => String(brandId),
-      wrapEngineExecutor,
-    } as unknown as WorkflowEngineExecutorHelperService;
-    const replicateService = {
-      runModel: vi.fn().mockResolvedValue('prediction-byok-video'),
-    };
-    const byokService = {
-      resolveApiKey: vi.fn().mockResolvedValue({ apiKey: 'org-replicate-key' }),
-    };
-    const engine = new WorkflowEngine();
+      expect(world.jobs).toEqual([
+        expect.objectContaining({ apiKey: 'org-replicate-key', model }),
+      ]);
+      expect(world.continuations).toEqual([
+        expect.objectContaining({ actionId, isByok: true }),
+      ]);
+    },
+  );
 
-    new WorkflowMediaGenerationExecutorRegistrarService(
-      helper,
-      { log: vi.fn() } as never,
-      new WorkflowMediaProviderPlanService(
-        helper,
-        { log: vi.fn() } as unknown as ConstructorParameters<
-          typeof WorkflowMediaProviderPlanService
-        >[1],
-        personasServiceStub(),
-        { buildPrompt: vi.fn() } as unknown as ConstructorParameters<
-          typeof WorkflowMediaProviderPlanService
-        >[3],
-        undefined,
-      ),
-      undefined,
-      replicateService as never,
-      byokService as never,
-    ).register(engine);
-
-    await getActionExecutor(engine, 'videoGen')?.(
-      {
-        config: {
-          brandId: 'brand-1',
-          duration: 5,
-          model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_VIDEO,
-          prompt: 'A cinematic pan',
-        },
-        id: 'video-gen-byok',
-        inputs: [],
-        label: 'Generate video',
-        type: 'videoGen',
-      },
-      new Map(),
-      {
-        organizationId: 'org-1',
-        runId: 'run-1',
-        userId: 'user-1',
-        workflowId: 'workflow-1',
-        workflowVersionId: 'version-1',
-      },
-    );
-
-    expect(byokService.resolveApiKey).toHaveBeenCalledWith(
-      'org-1',
-      ByokProvider.REPLICATE,
-    );
-    expect(replicateService.runModel).toHaveBeenCalledWith(
-      MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_VIDEO,
-      expect.any(Object),
-      'org-replicate-key',
-      'continuation-1',
-    );
-    expect(createAndLinkProcessingOutput).toHaveBeenCalledWith(
-      expect.objectContaining({
-        continuation: expect.objectContaining({ isByok: true }),
-      }),
-    );
-  });
-
-  it('does not create an output or dispatch a provider request when the required compiler is unavailable', async () => {
-    const registryEntry =
+  it('starts nothing when the compiler a model needs is unavailable', async () => {
+    const entry =
       imageGenerationBriefRegistry.getImageGenerationBriefRegistryEntry(
         QWEN_IMAGE_MODEL_KEY,
       );
-    if (!registryEntry) {
-      throw new Error('Qwen Image registry fixture is missing');
-    }
-    const registryLookup = vi
+    if (!entry) throw new Error('Qwen Image has no registry entry');
+    const lookup = vi
       .spyOn(
         imageGenerationBriefRegistry,
         'getImageGenerationBriefRegistryEntry',
       )
-      .mockReturnValueOnce(registryEntry)
+      .mockReturnValueOnce(entry)
       .mockReturnValueOnce(undefined);
-    const createAndLinkProcessingOutput = vi.fn();
-    const replicateService = { runModel: vi.fn() };
-    const helper = {
-      buildImageIngredientUrl: vi.fn(),
-      createAndLinkProcessingOutput,
-      requireBrandId: (brandId: unknown) => String(brandId),
-      wrapEngineExecutor,
-    } as unknown as WorkflowEngineExecutorHelperService;
-    const engine = new WorkflowEngine();
-
-    new WorkflowMediaGenerationExecutorRegistrarService(
-      helper,
-      { log: vi.fn() } as never,
-      new WorkflowMediaProviderPlanService(
-        helper,
-        { log: vi.fn() } as unknown as ConstructorParameters<
-          typeof WorkflowMediaProviderPlanService
-        >[1],
-        personasServiceStub(),
-        { buildPrompt: vi.fn() } as unknown as ConstructorParameters<
-          typeof WorkflowMediaProviderPlanService
-        >[3],
-        undefined,
-      ),
-      undefined,
-      replicateService as never,
-    ).register(engine);
+    const { run, world } = createWorld();
 
     try {
       await expect(
-        getActionExecutor(engine, 'imageGen')?.(
-          {
-            config: {
-              brandId: 'brand-1',
-              model: QWEN_IMAGE_MODEL_KEY,
-              prompt: 'A launch poster',
-            },
-            id: 'image-gen-1',
-            inputs: [],
-            label: 'Generate image',
-            type: 'imageGen',
-          },
-          new Map(),
-          {
-            organizationId: 'org-1',
-            runId: 'run-1',
-            userId: 'user-1',
-            workflowId: 'workflow-1',
-            workflowVersionId: 'version-1',
-          },
-        ),
+        run('imageGen', {
+          brandId: 'brand-1',
+          model: QWEN_IMAGE_MODEL_KEY,
+          prompt: 'A launch poster',
+        }),
       ).rejects.toBeInstanceOf(ServiceUnavailableException);
     } finally {
-      registryLookup.mockRestore();
+      lookup.mockRestore();
     }
-
-    expect(createAndLinkProcessingOutput).not.toHaveBeenCalled();
-    expect(replicateService.runModel).not.toHaveBeenCalled();
+    expect(world).toMatchObject(NOTHING_STARTED);
   });
 
-  it('registers video generation without a prompt builder and forwards the last frame', async () => {
-    const createAndLinkProcessingOutput = vi.fn(
-      async (
-        args: Parameters<
-          WorkflowEngineExecutorHelperService['createAndLinkProcessingOutput']
-        >[0],
-      ) => {
-        await args.runProvider('ingredient-1', 'continuation-1');
-        return { ingredientId: 'ingredient-1', metadataId: 'metadata-1' };
-      },
-    );
-    const helper = {
-      requireMediaAsset: async (id: string) => ({
-        id,
-        brandId: 'brand-1',
-        category: 'IMAGE',
-      }),
-      buildMediaIngredientUrl: (id: string) => `https://api.test/images/${id}`,
-      buildVideoIngredientUrl: (ingredientId: string) =>
-        `https://api.test/videos/${ingredientId}`,
-      createAndLinkProcessingOutput,
-      hasOrganizationAsset: async () => true,
-      extractIngredientId: (value: unknown) =>
-        typeof value === 'string'
-          ? value.match(/\/videos\/([^/?#]+)/i)?.[1]
-          : undefined,
-      requireBrandId: (brandId: unknown) => String(brandId),
-      wrapEngineExecutor,
-    } as unknown as WorkflowEngineExecutorHelperService;
-    const replicateService = {
-      runModel: vi.fn().mockResolvedValue('prediction-1'),
-    };
-    const engine = new WorkflowEngine();
+  it('sends the first and last frame of a video', async () => {
+    const { run, world } = createWorld({
+      library: [asset('first-1'), asset('last-1')],
+    });
 
-    new WorkflowMediaGenerationExecutorRegistrarService(
-      helper,
-      { log: vi.fn() } as never,
-      new WorkflowMediaProviderPlanService(
-        helper,
-        { log: vi.fn() } as unknown as ConstructorParameters<
-          typeof WorkflowMediaProviderPlanService
-        >[1],
-        personasServiceStub(),
-        undefined,
-        undefined,
-      ),
-      undefined,
-      replicateService as never,
-    ).register(engine);
+    const result = await run('videoGen', {
+      brandId: 'brand-1',
+      image: 'first-1',
+      lastFrame: 'last-1',
+      model: KLING,
+      prompt: 'A product rotates toward camera',
+    });
 
-    await getActionExecutor(engine, 'videoGen')?.(
-      {
-        config: {
-          brandId: 'brand-1',
-          image: 'first-frame-1',
-          lastFrame: 'last-frame-1',
-          model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_VIDEO,
-          prompt: 'A product rotates toward camera',
-        },
-        id: 'video-gen-1',
-        inputs: [],
-        label: 'Generate video',
-        type: 'videoGen',
-      },
-      new Map(),
-      {
-        organizationId: 'org-1',
-        runId: 'run-1',
-        userId: 'user-1',
-        workflowId: 'workflow-1',
-        workflowVersionId: 'version-1',
-      },
-    );
-
-    expect(replicateService.runModel).toHaveBeenCalledWith(
-      MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_VIDEO,
+    expect(world.jobs).toEqual([
       expect.objectContaining({
-        end_image: 'https://api.test/images/last-frame-1',
-        start_image: 'https://api.test/images/first-frame-1',
+        input: expect.objectContaining({
+          end_image: imageUrl('last-1'),
+          start_image: imageUrl('first-1'),
+        }),
+        model: KLING,
       }),
-      undefined,
-      'continuation-1',
-    );
+    ]);
+    expect(result).toMatchObject({
+      id: 'output-1',
+      videoUrl: videoUrl('output-1'),
+    });
   });
+});
 
-  describe('identity-locked clip-chain segments (#4653)', () => {
-    const executionContext = {
-      organizationId: 'org-1',
-      runId: 'run-1',
-      userId: 'user-1',
-      workflowId: 'workflow-1',
-      workflowVersionId: 'version-1',
-    };
-    const identityReferences = [
-      { assetId: 'character-1', role: 'character' },
-      { assetId: 'product-1', role: 'product' },
-    ];
+describe('identity-locked clip-chain segments (#4653)', () => {
+  const identityReferences = [
+    { assetId: 'character-1', role: 'character' },
+    { assetId: 'product-1', role: 'product' },
+  ];
+  const stills = [asset('character-1'), asset('product-1')];
+  const segment = {
+    brandId: 'brand-1',
+    identityReferences,
+    model: SEEDANCE,
+    prompt: 'Segment two beat',
+  };
+  const lastFrame = { image: imageUrl('last-1') };
 
-    function createIdentityHarness(options?: {
-      requireMediaAsset?: ReturnType<typeof vi.fn>;
-    }) {
-      const createAndLinkProcessingOutput = vi.fn(
-        async (
-          args: Parameters<
-            WorkflowEngineExecutorHelperService['createAndLinkProcessingOutput']
-          >[0],
-        ) => {
-          await args.runProvider('ingredient-1', 'continuation-1');
-          return { ingredientId: 'ingredient-1', metadataId: 'metadata-1' };
-        },
-      );
-      const requireMediaAsset =
-        options?.requireMediaAsset ??
-        vi.fn(async (value: unknown) => ({
-          brandId: 'brand-1',
-          category: 'IMAGE',
-          id: String(value),
-          storageKey: String(value),
-          storageType: 'images',
-        }));
-      const helper = {
-        buildMediaIngredientUrl: (ingredientId: string) =>
-          `https://api.test/images/${ingredientId}`,
-        buildVideoIngredientUrl: (ingredientId: string) =>
-          `https://api.test/videos/${ingredientId}`,
-        createAndLinkProcessingOutput,
-        hasOrganizationAsset: async () => true,
-        extractIngredientId: (value: unknown) =>
-          typeof value === 'string'
-            ? value.match(/\/(?:images|videos)\/([^/?#]+)/i)?.[1]
-            : undefined,
-        requireBrandId: (brandId: unknown) => String(brandId),
-        requireMediaAsset,
-        wrapEngineExecutor,
-      } as unknown as WorkflowEngineExecutorHelperService;
-      const replicateService = {
-        runModel: vi.fn().mockResolvedValue('prediction-1'),
-      };
-      const logger = { log: vi.fn(), warn: vi.fn() };
-      const engine = new WorkflowEngine();
-      new WorkflowMediaGenerationExecutorRegistrarService(
-        helper,
-        logger as never,
-        new WorkflowMediaProviderPlanService(
-          helper,
-          logger as unknown as ConstructorParameters<
-            typeof WorkflowMediaProviderPlanService
-          >[1],
-          personasServiceStub(),
-          undefined,
-          undefined,
-        ),
-        undefined,
-        replicateService as never,
-      ).register(engine);
+  it('leads the references with the last frame when a model takes no frames beside them', async () => {
+    const { run, world } = createWorld({
+      library: [...stills, asset('last-1')],
+    });
 
-      return {
-        createAndLinkProcessingOutput,
-        engine,
-        logger,
-        replicateService,
-        requireMediaAsset,
-      };
-    }
+    const result = await run('videoGen', segment, lastFrame);
 
-    it('sends the last-frame start image with the run identity stills as references on a model that cannot mix frames and references', async () => {
-      const {
-        createAndLinkProcessingOutput,
-        engine,
-        replicateService,
-        requireMediaAsset,
-      } = createIdentityHarness();
-
-      const result = await getActionExecutor(engine, 'videoGen')?.(
-        {
-          config: {
-            brandId: 'brand-1',
-            identityReferences,
-            model: MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
-            prompt: 'Segment two beat',
-          },
-          id: 'video-gen-2',
-          inputs: ['frame-extract-1'],
-          label: 'Segment 2 Video',
-          type: 'videoGen',
-        },
-        new Map([['image', 'https://api.test/images/last-frame-1']]),
-        executionContext,
-      );
-
-      expect(requireMediaAsset).toHaveBeenCalledWith(
-        'character-1',
-        'org-1',
-        expect.arrayContaining(['IMAGE', 'AVATAR']),
-      );
-      expect(replicateService.runModel).toHaveBeenCalledWith(
-        MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
-        expect.objectContaining({
-          // Seedance takes frames or references, never both, so the previous
-          // segment's last frame leads the reference images …
+    expect(world.jobs).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({
           reference_images: [
-            'https://api.test/images/last-frame-1',
-            // … followed by the identity stills.
-            'https://api.test/images/character-1',
-            'https://api.test/images/product-1',
+            imageUrl('last-1'),
+            imageUrl('character-1'),
+            imageUrl('product-1'),
           ],
         }),
-        undefined,
-        'continuation-1',
-      );
-      expect(createAndLinkProcessingOutput).toHaveBeenCalledWith(
-        expect.objectContaining({
-          output: expect.objectContaining({
-            providerData: expect.objectContaining({
-              appliedFields: expect.arrayContaining([
-                'references.subject',
-                'references.character',
-                'references.product',
-              ]),
-            }),
-            references: ['character-1', 'product-1'],
-          }),
+      }),
+    ]);
+    expect(world.outputs).toEqual([
+      expect.objectContaining({
+        providerData: expect.objectContaining({
+          appliedFields: expect.arrayContaining([
+            'references.subject',
+            'references.character',
+            'references.product',
+          ]),
         }),
-      );
-      expect(result).toMatchObject({
-        identityLock: {
-          omittedFrameRoles: [],
-          omittedReferences: [],
-          references: identityReferences,
-        },
-      });
+        sourceIds: ['character-1', 'product-1'],
+      }),
+    ]);
+    expect(result).toMatchObject({
+      identityLock: {
+        omittedFrameRoles: [],
+        omittedReferences: [],
+        references: identityReferences,
+      },
+    });
+  });
+
+  it('keeps the character and drops the last frame when a model has one image slot', async () => {
+    const { run, world } = createWorld({
+      library: [...stills, asset('last-1')],
     });
 
-    it('keeps the character still and omits the last-frame handoff when the model has a single start-frame slot', async () => {
-      const { engine, logger, replicateService } = createIdentityHarness();
+    const result = await run(
+      'videoGen',
+      { ...segment, model: MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_1_FAST },
+      lastFrame,
+    );
 
-      const result = await getActionExecutor(engine, 'videoGen')?.(
-        {
-          config: {
-            brandId: 'brand-1',
-            identityReferences,
-            model: MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_1_FAST,
-            prompt: 'Segment two beat',
-          },
-          id: 'video-gen-2',
-          inputs: ['frame-extract-1'],
-          label: 'Segment 2 Video',
-          type: 'videoGen',
-        },
-        new Map([['image', 'https://api.test/images/last-frame-1']]),
-        executionContext,
-      );
-
-      const [, input] = replicateService.runModel.mock.calls[0];
-      expect(input).toMatchObject({
-        image: 'https://api.test/images/character-1',
-      });
-      expect(input).not.toHaveProperty('last_frame');
-      expect(input).not.toHaveProperty('reference_images');
-      expect(result).toMatchObject({
-        identityLock: {
-          omittedFrameRoles: ['first_frame'],
-          omittedReferences: [{ assetId: 'product-1', role: 'product' }],
-          references: [{ assetId: 'character-1', role: 'character' }],
-        },
-      });
-      expect(logger.warn).toHaveBeenCalledWith(
+    const input = world.jobs[0]?.input;
+    expect(input).toMatchObject({ image: imageUrl('character-1') });
+    expect(input).not.toHaveProperty('last_frame');
+    expect(input).not.toHaveProperty('reference_images');
+    expect(result).toMatchObject({
+      identityLock: {
+        omittedFrameRoles: ['first_frame'],
+        omittedReferences: [{ assetId: 'product-1', role: 'product' }],
+        references: [{ assetId: 'character-1', role: 'character' }],
+      },
+    });
+    expect(world.warnings).toEqual([
+      [
         expect.stringContaining('identity lock omitted'),
         expect.objectContaining({
-          nodeId: 'video-gen-2',
+          nodeId: 'step-1',
           omittedFrameRoles: ['first_frame'],
         }),
-      );
-    });
-
-    it('fails a deleted or foreign identity still before any output or provider dispatch exists', async () => {
-      const requireMediaAsset = vi.fn(async () => {
-        throw new Error(
-          'Media asset is unavailable, unfinished, or has an incompatible type',
-        );
-      });
-      const { createAndLinkProcessingOutput, engine, replicateService } =
-        createIdentityHarness({ requireMediaAsset });
-
-      await expect(
-        getActionExecutor(engine, 'videoGen')?.(
-          {
-            config: {
-              brandId: 'brand-1',
-              identityReferences,
-              model: MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
-              prompt: 'Segment one beat',
-            },
-            id: 'video-gen-1',
-            inputs: [],
-            label: 'Segment 1 Video',
-            type: 'videoGen',
-          },
-          new Map(),
-          executionContext,
-        ),
-      ).rejects.toThrow(
-        'Identity character reference character-1 is unavailable for this organization',
-      );
-
-      expect(createAndLinkProcessingOutput).not.toHaveBeenCalled();
-      expect(replicateService.runModel).not.toHaveBeenCalled();
-    });
-
-    it('fails a malformed identity reference entry instead of silently dropping the lock', async () => {
-      const { createAndLinkProcessingOutput, engine, replicateService } =
-        createIdentityHarness();
-
-      await expect(
-        getActionExecutor(engine, 'videoGen')?.(
-          {
-            config: {
-              brandId: 'brand-1',
-              // Hand-edited entry without a role: the lock must not degrade
-              // to a last-frame-only generate.
-              identityReferences: [{ assetId: 'character-1' }],
-              model: MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
-              prompt: 'Segment one beat',
-            },
-            id: 'video-gen-1',
-            inputs: [],
-            label: 'Segment 1 Video',
-            type: 'videoGen',
-          },
-          new Map(),
-          executionContext,
-        ),
-      ).rejects.toThrow();
-
-      expect(createAndLinkProcessingOutput).not.toHaveBeenCalled();
-      expect(replicateService.runModel).not.toHaveBeenCalled();
-    });
-
-    it('rejects an identity still owned by another brand before dispatch', async () => {
-      const requireMediaAsset = vi.fn(async (value: unknown) => ({
-        brandId: 'brand-2',
-        category: 'IMAGE',
-        id: String(value),
-        storageKey: String(value),
-        storageType: 'images',
-      }));
-      const { createAndLinkProcessingOutput, engine, replicateService } =
-        createIdentityHarness({ requireMediaAsset });
-
-      await expect(
-        getActionExecutor(engine, 'videoGen')?.(
-          {
-            config: {
-              brandId: 'brand-1',
-              identityReferences,
-              model: MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
-              prompt: 'Segment one beat',
-            },
-            id: 'video-gen-1',
-            inputs: [],
-            label: 'Segment 1 Video',
-            type: 'videoGen',
-          },
-          new Map(),
-          executionContext,
-        ),
-      ).rejects.toThrow('does not belong to the run brand');
-
-      expect(createAndLinkProcessingOutput).not.toHaveBeenCalled();
-      expect(replicateService.runModel).not.toHaveBeenCalled();
-    });
+      ],
+    ]);
   });
 
-  it('stores speech storage keys on the ingredient and only media fields on metadata, and charges it once', async () => {
-    const failOutput = vi.fn();
-    const createWorkflowOutputIngredient = vi.fn().mockResolvedValue({
-      ingredientId: 'ingredient-1',
-      metadataId: 'metadata-1',
+  const UNAVAILABLE =
+    'Identity character reference character-1 is unavailable for this organization';
+  it.each([
+    {
+      character: { isDeleted: true },
+      error: UNAVAILABLE,
+      name: 'a deleted still',
+    },
+    {
+      character: { organizationId: 'org-2' },
+      error: UNAVAILABLE,
+      name: 'a still of another organization',
+    },
+    {
+      character: { category: IngredientCategory.VIDEO },
+      error: UNAVAILABLE,
+      name: 'a video in place of a still',
+    },
+    {
+      character: { brandId: 'brand-2' },
+      error: 'does not belong to the run brand',
+      name: 'a still of another brand',
+    },
+  ])('refuses $name and starts nothing', async ({ character, error }) => {
+    const { run, world } = createWorld({
+      library: [asset('character-1', character), asset('product-1')],
     });
-    const patchMetadata = vi.fn();
-    const completeOutput = vi.fn();
-    const helper = {
-      patchMetadata,
-      completeOutput,
-      buildMusicIngredientUrl: () => 'https://cdn/audio.mp3',
-      createWorkflowOutputIngredient,
-      failOutput,
-      readConfigString: () => undefined,
-      requireBrandId: (brandId: unknown) => String(brandId),
-      wrapEngineExecutor,
-    } as unknown as WorkflowEngineExecutorHelperService;
-    const elevenLabsService = {
-      generateAndUploadAudio: vi.fn().mockResolvedValue({
-        audioUrl: 'https://cdn/audio.mp3',
-        duration: 5,
-        uploadResult: {
-          s3Key: 'ingredients/musics/clip',
-          contentType: 'audio/mpeg',
-          size: 81,
-          publicUrl: 'https://cdn/audio.mp3',
-        },
+
+    await expect(run('videoGen', segment)).rejects.toThrow(error);
+    expect(world).toMatchObject(NOTHING_STARTED);
+  });
+
+  it('refuses a reference without a role instead of dropping the lock', async () => {
+    const { run, world } = createWorld({ library: stills });
+
+    await expect(
+      run('videoGen', {
+        ...segment,
+        identityReferences: [{ assetId: 'character-1' }],
       }),
-    };
-    const byokService = {
-      resolveApiKey: vi.fn().mockResolvedValue(undefined),
-    };
-    const ledger = createStepChargeLedger();
-    const engine = new WorkflowEngine();
+    ).rejects.toThrow();
+    expect(world).toMatchObject(NOTHING_STARTED);
+  });
+});
 
-    new WorkflowMediaGenerationExecutorRegistrarService(
-      helper,
-      { log: vi.fn() } as never,
-      new WorkflowMediaProviderPlanService(
-        helper,
-        { log: vi.fn() } as unknown as ConstructorParameters<
-          typeof WorkflowMediaProviderPlanService
-        >[1],
-        personasServiceStub(),
-        undefined,
-        undefined,
-      ),
-      elevenLabsService as never,
-      undefined,
-      byokService as never,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      ledger.stepCharge,
-    ).register(engine);
+describe('workflow reframe step', () => {
+  const reframe = { targetAspectRatio: '9:16' };
+  const stored = asset('source-1', { s3Key: 'ingredients/images/stored-1' });
 
-    await expect(
-      getActionExecutor(engine, 'textToSpeech')?.(
-        {
-          config: { brandId: 'brand-1', voiceId: 'voice-1' },
-          id: 'tts-1',
-          inputs: [],
-          label: 'Text to speech',
-          type: 'textToSpeech',
-        },
-        new Map([['text', 'Hello there']]),
-        {
-          organizationId: 'org-1',
-          runId: 'run-1',
-          userId: 'user-1',
-          workflowId: 'workflow-1',
-          workflowVersionId: 'version-1',
-        },
-      ),
-    ).resolves.toBeDefined();
-    expect(ledger.charges).toEqual([3]);
-
-    const metadata = patchMetadata.mock.calls[0][1];
-    expect(metadata).toMatchObject({
-      duration: 5,
-      size: 81,
-      hasAudio: true,
-      result: 'https://cdn/audio.mp3',
+  it('signs a Library image, makes a child of it and holds the price for the callback', async () => {
+    const { ledger, run, world } = createWorld({
+      hasGrants: true,
+      library: [stored],
     });
-    expect(metadata).not.toHaveProperty('s3Key');
-    expect(metadata).not.toHaveProperty('publicUrl');
-    expect(completeOutput.mock.calls[0][2]).toEqual({
-      s3Key: 'ingredients/musics/clip',
+
+    const result = await run('reframe', reframe, {
+      media: imageUrl('source-1'),
+    });
+
+    expect(world.jobs).toEqual([
+      {
+        apiKey: undefined,
+        continuationId: 'continuation-1',
+        input: {
+          aspect_ratio: '9:16',
+          image: 'https://cdn.test/signed/source-1?for=brand-1.user-1',
+        },
+        model: MODEL_KEYS.REPLICATE_LUMA_REFRAME_IMAGE,
+      },
+    ]);
+    expect(world.outputs).toEqual([
+      expect.objectContaining({ brandId: 'brand-1', parentId: 'source-1' }),
+    ]);
+    expect(ledger.outputHolds()).toEqual({ 'output-1': 3 });
+    expect(ledger.heldCredits()).toBe(0);
+    expect(result).toMatchObject({
+      format: 'image',
+      id: 'output-1',
+      mediaUrl: imageUrl('output-1'),
+      targetAspectRatio: '9:16',
     });
   });
 
-  it('starts and charges nothing when BYOK key resolution rejects', async () => {
-    const failOutput = vi.fn();
-    const createWorkflowOutputIngredient = vi.fn().mockResolvedValue({
-      ingredientId: 'ingredient-1',
-      metadataId: 'metadata-1',
+  it('sends a link that is already signed as it is', async () => {
+    const signed = 'https://cdn.test/images/stored-1?Signature=abc';
+    const { ledger, run, world } = createWorld({
+      hasGrants: true,
+      library: [stored],
     });
-    const helper = {
-      createWorkflowOutputIngredient,
-      failOutput,
-      readConfigString: () => undefined,
-      requireBrandId: (brandId: unknown) => String(brandId),
-      wrapEngineExecutor,
-    } as unknown as WorkflowEngineExecutorHelperService;
-    const elevenLabsService = { generateAndUploadAudio: vi.fn() };
-    const byokService = {
-      resolveApiKey: vi.fn().mockRejectedValue(new Error('BYOK unavailable')),
-    };
-    const ledger = createStepChargeLedger();
-    const engine = new WorkflowEngine();
 
-    new WorkflowMediaGenerationExecutorRegistrarService(
-      helper,
-      { log: vi.fn() } as never,
-      new WorkflowMediaProviderPlanService(
-        helper,
-        { log: vi.fn() } as unknown as ConstructorParameters<
-          typeof WorkflowMediaProviderPlanService
-        >[1],
-        personasServiceStub(),
-        undefined,
-        undefined,
-      ),
-      elevenLabsService as never,
-      undefined,
-      byokService as never,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      ledger.stepCharge,
-    ).register(engine);
+    await run('reframe', { ...reframe, brandId: 'brand-1' }, { media: signed });
+
+    expect(world.jobs).toEqual([
+      expect.objectContaining({
+        input: { aspect_ratio: '9:16', image: signed },
+      }),
+    ]);
+    expect(ledger.outputHolds()).toEqual({ 'output-1': 3 });
+  });
+
+  it('holds nothing and makes no output when the media cannot be found', async () => {
+    const { ledger, run, world } = createWorld({ hasGrants: true });
 
     await expect(
-      getActionExecutor(engine, 'textToSpeech')?.(
-        {
-          config: { brandId: 'brand-1', voiceId: 'voice-1' },
-          id: 'tts-1',
-          inputs: [],
-          label: 'Text to speech',
-          type: 'textToSpeech',
-        },
-        new Map([['text', 'Hello there']]),
-        {
-          organizationId: 'org-1',
-          runId: 'run-1',
-          userId: 'user-1',
-          workflowId: 'workflow-1',
-          workflowVersionId: 'version-1',
-        },
+      run(
+        'reframe',
+        { ...reframe, brandId: 'brand-1' },
+        { media: imageUrl('source-1') },
       ),
-    ).rejects.toThrow('BYOK unavailable');
-
-    expect(createWorkflowOutputIngredient).not.toHaveBeenCalled();
-    expect(elevenLabsService.generateAndUploadAudio).not.toHaveBeenCalled();
+    ).rejects.toThrow('Media is unavailable');
+    expect(world).toMatchObject(NOTHING_STARTED);
+    expect(ledger.outputHolds()).toEqual({});
     expect(ledger.heldCredits()).toBe(0);
   });
 
   it.each([
     {
-      apiKey: 'own-key',
-      charges: [],
-      name: 'does not charge speech on the own key',
+      error: new ReplicateProviderError(
+        AgentFailureReason.INSUFFICIENT_CREDITS,
+        'Replicate refused the job',
+        { isRetryable: false, statusCode: 402 },
+      ),
+      holds: {},
+      name: 'returns the held price when Replicate refuses the job',
     },
     {
-      apiKey: undefined,
-      charges: [],
-      error: 'voice down',
-      name: 'does not charge speech that fails',
+      error: new Error('socket hang up'),
+      holds: { 'output-1': 3 },
+      name: 'keeps the held price when Replicate may have taken the job',
     },
-  ])('$name', async ({ apiKey, charges, error }) => {
-    const failed: string[] = [];
-    const usedKeys: unknown[] = [];
-    const ledger = createStepChargeLedger();
-    const helper = {
-      buildMusicIngredientUrl: () => 'https://cdn/audio.mp3',
-      completeOutput: async () => undefined,
-      createWorkflowOutputIngredient: async () => ({
-        ingredientId: 'ingredient-1',
-        metadataId: 'metadata-1',
-      }),
-      failOutput: async (id: string) => failed.push(id),
-      patchMetadata: async () => undefined,
-      readConfigString: () => undefined,
-      requireBrandId: (brandId: unknown) => String(brandId),
-      wrapEngineExecutor,
-    } as unknown as WorkflowEngineExecutorHelperService;
-    const engine = new WorkflowEngine();
-    new WorkflowMediaGenerationExecutorRegistrarService(
-      helper,
-      { log: vi.fn() } as never,
-      new WorkflowMediaProviderPlanService(
-        helper,
-        { log: vi.fn() } as never,
-        personasServiceStub(),
-        undefined,
-        undefined,
-      ),
-      {
-        generateAndUploadAudio: async (...args: unknown[]) => {
-          usedKeys.push(args[5]);
-          if (error) throw new Error(error);
-          return {
-            audioUrl: 'https://cdn/audio.mp3',
-            duration: 2,
-            uploadResult: {},
-          };
-        },
-      } as never,
-      undefined,
-      { resolveApiKey: async () => (apiKey ? { apiKey } : undefined) } as never,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      ledger.stepCharge,
-    ).register(engine);
+  ])('$name', async ({ error, holds }) => {
+    const { ledger, run } = createWorld({
+      library: [stored],
+      replicateError: error,
+    });
 
-    const run = Promise.resolve(
-      getActionExecutor(engine, 'textToSpeech')?.(
-        {
-          config: { brandId: 'brand-1', voiceId: 'voice-1' },
-          id: 'tts-1',
-          inputs: [],
-          label: 'Text to speech',
-          type: 'textToSpeech',
+    await expect(
+      run('reframe', reframe, { media: imageUrl('source-1') }),
+    ).rejects.toThrow(error.message);
+    expect(ledger.outputHolds()).toEqual(holds);
+    expect(ledger.heldCredits()).toBe(0);
+    expect(ledger.charges).toEqual([]);
+  });
+});
+
+describe('workflow speech step', () => {
+  const speak = { brandId: 'brand-1', voiceId: 'voice-1' };
+  const text = { text: 'Hello there' };
+  const ownKey = { [ByokProvider.ELEVENLABS]: 'own-key' };
+
+  it('speaks on the own key for free and saves where the audio is stored', async () => {
+    const { ledger, run, world } = createWorld({
+      keys: ownKey,
+      speech: {
+        audioUrl: 'https://cdn.test/audio.mp3',
+        duration: 5,
+        uploadResult: {
+          contentType: 'audio/mpeg',
+          publicUrl: 'https://cdn.test/audio.mp3',
+          s3Key: 'ingredients/musics/clip',
+          size: 81,
         },
-        new Map([['text', 'Hello there']]),
-        {
-          organizationId: 'org-1',
-          runId: 'run-1',
-          userId: 'user-1',
-          workflowId: 'workflow-1',
-          workflowVersionId: 'version-1',
-        },
-      ),
+      },
+    });
+
+    const result = await run(
+      'textToSpeech',
+      { ...speak, language: 'fr', speed: 1.1 },
+      text,
     );
-    if (error) await expect(run).rejects.toThrow(error);
-    else await run;
 
-    expect(usedKeys).toEqual([apiKey]);
-    expect(failed).toEqual(error ? ['ingredient-1'] : []);
-    expect(ledger.charges).toEqual(charges);
+    expect(world.spoken).toEqual([
+      {
+        apiKey: 'own-key',
+        options: { languageCode: 'fr', speed: 1.1 },
+        organizationId: 'org-1',
+        outputId: 'output-1',
+        text: 'Hello there',
+        userId: 'user-1',
+        voiceId: 'voice-1',
+      },
+    ]);
+    expect(world.outputs).toEqual([
+      expect.objectContaining({
+        s3Key: 'ingredients/musics/clip',
+        status: IngredientStatus.GENERATED,
+      }),
+    ]);
+    const metadata = world.metadata.get('metadata-of-output-1');
+    expect(metadata).toMatchObject({
+      duration: 5,
+      hasAudio: true,
+      result: 'https://cdn.test/audio.mp3',
+      size: 81,
+    });
+    expect(metadata).not.toHaveProperty('s3Key');
+    expect(metadata).not.toHaveProperty('publicUrl');
+    expect(result).toMatchObject({
+      audioUrl: 'https://api.test/musics/output-1',
+      duration: 5,
+      id: 'output-1',
+    });
+    expect(ledger.charges).toEqual([]);
+    expect(ledger.heldCredits()).toBe(0);
+  });
+
+  it('fails the output when the voice provider fails', async () => {
+    const { ledger, run, world } = createWorld({
+      keys: ownKey,
+      speech: new Error('voice down'),
+    });
+
+    await expect(run('textToSpeech', speak, text)).rejects.toThrow(
+      'voice down',
+    );
+    expect(world.outputs).toEqual([
+      expect.objectContaining({ status: IngredientStatus.FAILED }),
+    ]);
+    expect(ledger.charges).toEqual([]);
+  });
+
+  it.each([
+    {
+      error: 'Connect your ElevenLabs account',
+      name: 'no account is connected',
+      options: { keys: { [ByokProvider.REPLICATE]: 'other-key' } },
+    },
+    {
+      error: 'BYOK unavailable',
+      name: 'the key lookup fails',
+      options: { keyLookupError: new Error('BYOK unavailable') },
+    },
+  ])('starts nothing when $name', async ({ error, options }) => {
+    const { ledger, run, world } = createWorld(options);
+
+    await expect(run('textToSpeech', speak, text)).rejects.toThrow(error);
+    expect(world).toMatchObject(NOTHING_STARTED);
     expect(ledger.heldCredits()).toBe(0);
   });
 });

@@ -10,6 +10,8 @@ export interface AgentChatContainerProps {
   knowledgeSelection?: KnowledgeSelection;
   /** Host-provided Knowledge picker rendered inside the composer. */
   knowledgeSection?: ReactNode;
+  /** Host-provided control beside the runtime picker of the composer. */
+  composerAction?: ReactNode;
   /**
    * When set (archived thread), the prompt bar is replaced by an alert +
    * Unarchive control. Cleared after a successful unarchive.

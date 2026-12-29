@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import type { AgentThreadAccessService } from '@api/collections/agent-threads/services/agent-thread-access.service';
@@ -60,6 +65,7 @@ describe('ReviewInboxService', () => {
     brand: { findMany: vi.fn() },
     credential: { findMany: vi.fn() },
     mcpApproval: { findMany: vi.fn(), updateMany: vi.fn() },
+    turboRunItem: { count: vi.fn() },
     workflowExecution: { findMany: vi.fn() },
   };
   const brandAccess = { resolve: vi.fn() };
@@ -81,6 +87,47 @@ describe('ReviewInboxService', () => {
       asConfigService({ cdnUrl: 'https://cdn.example.com/' }),
       {} as unknown as AgentThreadAccessService,
     );
+  });
+
+  describe('countWaiting', () => {
+    beforeEach(() => {
+      prisma.turboRunItem.count.mockResolvedValue(3);
+      prisma.workflowExecution.findMany.mockResolvedValue([
+        gateExecution({ brandId: 'brand-1', id: 'run-1' }),
+      ]);
+    });
+
+    it('adds the drafts waiting for a decision to the requests', async () => {
+      await expect(
+        service.countWaiting(
+          { brandId: 'brand-1', organizationId: 'org-1' },
+          ownerAccess,
+        ),
+      ).resolves.toBe(4);
+      expect(prisma.turboRunItem.count).toHaveBeenCalledWith({
+        where: {
+          brandId: { in: ['brand-1'] },
+          isDeleted: false,
+          organizationId: 'org-1',
+          reviewDecision: null,
+          status: 'COMPLETED',
+          turboRun: { is: { isDeleted: false } },
+        },
+      });
+    });
+
+    it('leaves out requests the viewer cannot decide', async () => {
+      await expect(
+        service.countWaiting(
+          { organizationId: 'org-1' },
+          {
+            brandIds: ['brand-1'],
+            canResolveMcpApprovals: false,
+            canResolveWorkflowGates: false,
+          },
+        ),
+      ).resolves.toBe(3);
+    });
   });
 
   describe('resolveViewerAccess', () => {
@@ -250,6 +297,20 @@ describe('ReviewInboxService', () => {
       });
     });
 
+    it('hands over the whole text of a long piece', async () => {
+      const article = `<p>${'A long paragraph. '.repeat(200)}</p><p>The end.</p>`;
+      const execution = gateExecution({ brandId: 'brand-1', id: 'exec-1' });
+      execution.result.metadata.pendingApproval.inputCaption = article;
+      prisma.workflowExecution.findMany.mockResolvedValue([execution]);
+
+      const [item] = await service.listPending(
+        { organizationId: 'org-1' },
+        ownerAccess,
+      );
+
+      expect(item?.preview.caption).toBe(article);
+    });
+
     it('lists pending MCP approvals for owners and admins without opaque ids', async () => {
       prisma.mcpApproval.findMany.mockResolvedValue([
         {
@@ -337,6 +398,86 @@ describe('ReviewInboxService', () => {
         brandLabel: 'Acme',
         preview: { caption: 'First post of the week' },
       });
+    });
+
+    it('shows the text, brand, account and time of one scheduled post', async () => {
+      prisma.credential.findMany.mockResolvedValue([
+        {
+          brandId: 'brand-1',
+          externalHandle: '@acme',
+          externalName: 'Acme',
+          id: 'cred-own',
+        },
+      ]);
+      prisma.mcpApproval.findMany.mockResolvedValue([
+        {
+          arguments: {
+            confirmed: false,
+            release: {
+              baseContent: 'One post to read',
+              scheduledDate: '2099-06-30T08:00:00.000Z',
+              status: 'scheduled',
+              targets: [{ credentialId: 'cred-own', platform: 'twitter' }],
+              timezone: 'Europe/Malta',
+              title: 'One post',
+            },
+          },
+          createdAt: new Date('2026-10-02T00:00:00.000Z'),
+          id: 'apr-one',
+          pricingQuote: null,
+          toolName: 'create_scheduled_release',
+          user: { email: null, firstName: 'Vincent', lastName: null },
+        },
+      ]);
+
+      const items = await service.listPending(
+        { organizationId: 'org-1' },
+        ownerAccess,
+      );
+
+      expect(items[0]).toMatchObject({
+        actionTitle: 'Schedule 1 post',
+        batchCount: null,
+        brandId: 'brand-1',
+        brandLabel: 'Acme',
+        preview: { caption: 'One post to read' },
+      });
+      expect(items[0].actionDetails).toContain('@acme');
+      expect(items[0].actionDetails).toContain(
+        '30 Jun 2099, 10:00 (Europe/Malta)',
+      );
+      expect(items[0].actionSummary).not.toContain('Confirmed');
+    });
+
+    it('hides one scheduled post from a member who cannot see its brand or account', async () => {
+      prisma.credential.findMany.mockResolvedValue([
+        { brandId: 'brand-1', id: 'cred-own' },
+        { brandId: 'brand-2', id: 'cred-other' },
+      ]);
+      const single = (id: string, release: Record<string, unknown>) => ({
+        arguments: { release: { baseContent: id, ...release } },
+        createdAt: new Date('2026-10-02T00:00:00.000Z'),
+        id,
+        pricingQuote: null,
+        toolName: 'create_scheduled_release',
+      });
+      prisma.mcpApproval.findMany.mockResolvedValue([
+        single('apr-other-brand', { brandId: 'brand-2' }),
+        single('apr-other-account', {
+          targets: [{ credentialId: 'cred-other' }],
+        }),
+        single('apr-own', {
+          brandId: 'brand-1',
+          targets: [{ credentialId: 'cred-own' }],
+        }),
+      ]);
+
+      const items = await service.listPending(
+        { organizationId: 'org-1' },
+        { ...ownerAccess, brandIds: ['brand-1'] },
+      );
+
+      expect(items.map((item) => item.approvalId)).toEqual(['apr-own']);
     });
 
     it('closes stale pending approvals before listing', async () => {
@@ -501,6 +642,60 @@ describe('ReviewInboxService', () => {
       expect(items.map((item) => item.id)).toEqual([
         'mcp_approval:apr-0',
         'workflow_review_gate:exec-1:review-1',
+      ]);
+    });
+  });
+
+  describe('requests naming YouTube', () => {
+    const channels = [
+      { id: 'channel-yt', platform: 'YOUTUBE' },
+      { id: 'channel-ig', platform: 'INSTAGRAM' },
+    ];
+    const targets = {
+      instagram: { credentialId: 'channel-ig', platform: 'instagram' },
+      youtube: { credentialId: 'channel-yt', platform: 'youtube' },
+      'youtube-channel': { credentialId: 'channel-yt' },
+    };
+    const pendingIds = async () => {
+      prisma.credential.findMany.mockImplementation(
+        async ({ where }: { where: { platform?: string } }) =>
+          channels.filter(
+            ({ platform }) => !where.platform || platform === where.platform,
+          ),
+      );
+      prisma.mcpApproval.findMany.mockResolvedValue(
+        Object.entries(targets).map(([id, target]) => ({
+          arguments: {
+            release: {
+              brandId: 'brand-1',
+              targets: [target],
+              title: 'Launch',
+            },
+          },
+          createdAt: new Date('2026-12-01T10:00:00.000Z'),
+          id,
+          pricingQuote: null,
+          toolName: 'create_scheduled_release',
+        })),
+      );
+      const items = await service.listPending(
+        { organizationId: 'org-1' },
+        ownerAccess,
+      );
+      return items.map((item) => item.id).sort();
+    };
+
+    it.each(OUTSIDE_CALLERS)('are left out for %s', async (_name, caller) => {
+      expect(await runWithActionOrigin(caller, pendingIds)).toEqual([
+        'mcp_approval:instagram',
+      ]);
+    });
+
+    it.each(IN_APP_CALLERS)('are listed for %s', async (_name, caller) => {
+      expect(await runWithActionOrigin(caller, pendingIds)).toEqual([
+        'mcp_approval:instagram',
+        'mcp_approval:youtube',
+        'mcp_approval:youtube-channel',
       ]);
     });
   });

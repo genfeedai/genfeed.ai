@@ -1,5 +1,4 @@
 import { SubscriptionStatus } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   mockActiveSubscription,
   mockExpiredSubscription,
@@ -16,8 +15,7 @@ import { SettingsPage } from '../../pages/settings.page';
  * `hasOrganizationBillingHint()`; its zero-read behavior is asserted in
  * `settings/billing.spec.ts`.
  *
- * `/settings/billing` is retired. Credits live at SETTINGS.CREDITS under the
- * org settings shell. All Stripe / payment processing is mocked.
+ * Credits opens in the Settings window. All Stripe / payment processing is mocked.
  */
 test.describe('Billing Settings (Cloud)', () => {
   test.describe('Page Load', () => {
@@ -34,10 +32,10 @@ test.describe('Billing Settings (Cloud)', () => {
       await settingsPage.goToBilling();
 
       await expect(authenticatedPage).toHaveURL(
-        new RegExp(`${APP_ROUTES.SETTINGS.CREDITS}`),
+        /[?&]settings=organization%2Fcredits(?:&|$)/,
       );
       await expect(
-        settingsPage.canvas.getByRole('progressbar', {
+        settingsPage.modalPage.getByRole('progressbar', {
           name: /% (used|left)$/,
         }),
       ).toBeVisible();
@@ -59,16 +57,16 @@ test.describe('Billing Settings (Cloud)', () => {
       await settingsPage.goToBilling();
 
       await expect(
-        settingsPage.canvas.getByRole('progressbar', {
+        settingsPage.modalPage.getByRole('progressbar', {
           name: /% (used|left)$/,
         }),
       ).toBeVisible();
       await expect(
-        settingsPage.canvas.getByRole('progressbar', { name: '20% used' }),
+        settingsPage.modalPage.getByRole('progressbar', { name: '20% used' }),
       ).toBeVisible();
-      await expect(settingsPage.canvas.getByText(/\b(500|625)\b/)).toHaveCount(
-        0,
-      );
+      await expect(
+        settingsPage.modalPage.getByText(/\b(500|625)\b/),
+      ).toHaveCount(0);
     });
 
     test('should display when usage resets', async ({ authenticatedPage }) => {
@@ -82,7 +80,7 @@ test.describe('Billing Settings (Cloud)', () => {
       await settingsPage.goToBilling();
 
       await expect(
-        settingsPage.canvas.getByText(/^Resets .*Jan 15/),
+        settingsPage.modalPage.getByText(/^Resets .*Jan 15/),
       ).toBeVisible();
     });
   });
@@ -99,7 +97,7 @@ test.describe('Billing Settings (Cloud)', () => {
       await settingsPage.goToBilling();
 
       await expect(
-        settingsPage.canvas.getByText('Usage running low'),
+        settingsPage.modalPage.getByText('Usage running low'),
       ).toBeVisible();
     });
   });
@@ -128,11 +126,11 @@ test.describe('Billing Settings (Cloud)', () => {
       ).toBeLessThan(Date.now());
 
       await expect(authenticatedPage).toHaveURL(
-        new RegExp(`${APP_ROUTES.SETTINGS.CREDITS}`),
+        /[?&]settings=organization%2Fcredits(?:&|$)/,
       );
       await expect(authenticatedPage.locator('body')).toBeVisible();
       await expect(
-        settingsPage.canvas.getByRole('progressbar', {
+        settingsPage.modalPage.getByRole('progressbar', {
           name: /% (used|left)$/,
         }),
       ).toBeVisible();
@@ -164,10 +162,10 @@ test.describe('Billing Settings (Cloud)', () => {
       await settingsPage.goToBilling();
 
       await expect(authenticatedPage).toHaveURL(
-        new RegExp(`${APP_ROUTES.SETTINGS.CREDITS}`),
+        /[?&]settings=organization%2Fcredits(?:&|$)/,
       );
       await expect(
-        settingsPage.canvas.getByText('Your usage could not be loaded.'),
+        settingsPage.modalPage.getByText('Your usage could not be loaded.'),
       ).toBeVisible();
       expect(creditReads).toBeGreaterThan(0);
     });
@@ -186,7 +184,7 @@ test.describe('Billing Settings (Cloud)', () => {
       await settingsPage.goToBilling();
 
       await expect(authenticatedPage).toHaveURL(
-        new RegExp(`${APP_ROUTES.SETTINGS.CREDITS}`),
+        /[?&]settings=organization%2Fcredits(?:&|$)/,
       );
     });
   });

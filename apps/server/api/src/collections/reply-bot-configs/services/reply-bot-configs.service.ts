@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  isYoutubeHiddenFrom,
+} from '@api/action-origin/youtube-app-only.policy';
 import { CreateReplyBotConfigDto } from '@api/collections/reply-bot-configs/dto/create-reply-bot-config.dto';
 import type { ReplyBotRateLimitsDto } from '@api/collections/reply-bot-configs/dto/reply-bot-rate-limits.dto';
 import { UpdateReplyBotConfigDto } from '@api/collections/reply-bot-configs/dto/update-reply-bot-config.dto';
@@ -16,6 +20,15 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { getTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
+
+/**
+ * Comment-to-DM rules are webhook-driven. Polling reply-bot discovery must not
+ * pick them up, so it filters them out. `type` is nullable, so a plain `not`
+ * would also drop legacy rows with no type.
+ */
+const EXCLUDE_COMMENT_TO_DM_RULES = {
+  OR: [{ type: null }, { type: { not: ReplyBotType.COMMENT_TO_DM } }],
+};
 
 const REPLY_BOT_CREATE_SCALAR_FIELDS = [
   'actionType',
@@ -160,10 +173,28 @@ export class ReplyBotConfigsService extends BaseService<
     };
   }
 
+  /** A YouTube reply bot is refused to an outside caller. */
+  override async findOne(
+    params: Parameters<BaseService<ReplyBotConfigDocument>['findOne']>[0],
+    populate: Parameters<
+      BaseService<ReplyBotConfigDocument>['findOne']
+    >[1] = [],
+  ): Promise<ReplyBotConfigDocument | null> {
+    const config = await super.findOne(params, populate);
+    if (config && isYoutubeHiddenFrom()) {
+      assertPlatformAvailable(
+        parseConfigJson((config as { config?: unknown }).config).platform ??
+          (config as { platform?: unknown }).platform,
+      );
+    }
+    return config;
+  }
+
   override async create(
     input: ReplyBotCreateInput,
     populate: (string | PopulateOption)[] = [],
   ): Promise<ReplyBotConfigDocument> {
+    assertPlatformAvailable(input.platform);
     if (!input.organizationId || !input.userId) {
       throw new BadRequestException(
         'Reply bot creation requires an organization and user id',
@@ -219,11 +250,13 @@ export class ReplyBotConfigsService extends BaseService<
     input: UpdateReplyBotConfigDto,
     populate: (string | PopulateOption)[] = [],
   ): Promise<ReplyBotConfigDocument> {
+    assertPlatformAvailable(input.platform);
     const configPatch = pickDefinedFields(input, REPLY_BOT_CONFIG_FIELDS);
     const needsExisting =
       Object.keys(configPatch).length > 0 ||
       input.isActive === true ||
-      input.monitoredAccountIds !== undefined;
+      input.monitoredAccountIds !== undefined ||
+      isYoutubeHiddenFrom();
     let existingOrganizationId: string | undefined;
     let config: Record<string, unknown> | undefined;
 
@@ -241,6 +274,7 @@ export class ReplyBotConfigsService extends BaseService<
       existingOrganizationId = existing.organizationId;
 
       const storedConfig = parseConfigJson(existing.config);
+      assertPlatformAvailable(storedConfig.platform);
       config = {
         ...storedConfig,
         ...configPatch,
@@ -291,7 +325,41 @@ export class ReplyBotConfigsService extends BaseService<
    * Find all active configs by organization (alias for findActiveByOrganization)
    */
   findActive(organizationId: string): Promise<ReplyBotConfigDocument[]> {
-    return this.find(scopedWhere(organizationId, { isActive: true }));
+    return this.find(
+      scopedWhere(organizationId, {
+        isActive: true,
+        ...EXCLUDE_COMMENT_TO_DM_RULES,
+      }),
+    );
+  }
+
+  /**
+   * Active comment-to-DM rules for one brand, scoped to the tenant. These are
+   * driven by the Instagram comments webhook, so the polling reply-bot
+   * discovery paths above deliberately never return them.
+   */
+  async findActiveCommentToDmRules(
+    organizationId: string,
+    brandId: string,
+  ): Promise<ReplyBotConfigDocument[]> {
+    const rows = await this.find(
+      scopedWhere(organizationId, {
+        brandId,
+        isActive: true,
+        type: ReplyBotType.COMMENT_TO_DM,
+      }),
+    );
+
+    // `create` keeps credentialId, filters and dmConfig inside the `config`
+    // JSON. Lift them to the domain properties; the row's own columns (id,
+    // organizationId, brandId, ...) stay authoritative.
+    return rows.map(
+      (row) =>
+        ({
+          ...parseConfigJson((row as unknown as { config?: unknown }).config),
+          ...row,
+        }) as ReplyBotConfigDocument,
+    );
   }
 
   /**
@@ -307,6 +375,7 @@ export class ReplyBotConfigsService extends BaseService<
     return this.find({
       isActive: true,
       organization: { is: { isDeleted: false } },
+      ...EXCLUDE_COMMENT_TO_DM_RULES,
     });
   }
 

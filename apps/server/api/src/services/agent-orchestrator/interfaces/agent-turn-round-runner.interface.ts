@@ -34,6 +34,11 @@ type AgentToolRoundUiBlocks = {
  * semantics without re-implementing accumulation.
  */
 export type AgentToolRoundState = {
+  /**
+   * Part of the turn's budget given to its helpers. They charge it on their own
+   * runs, so it is never part of `totalCreditsUsed`.
+   */
+  allocatedCredits: number;
   artifactMetadata: AgentArtifactCompletionMetadata[];
   highestRiskLevel: AgentToolRoundRiskLevel;
   /** Passages `search_knowledge` showed the model this turn; the only citable ones. */

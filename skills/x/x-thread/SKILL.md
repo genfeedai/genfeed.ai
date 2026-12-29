@@ -4,7 +4,7 @@ description: Write an X (Twitter) thread of 2 to 15 posts with a hook, a value c
 license: MIT
 metadata:
   author: genfeedai
-  version: 1.0.0
+  version: 1.0.1
   short-description: "Write an X (Twitter) thread of 2 to 15 posts with a hook, a value chain and a closing CTA."
   cover: "https://cdn.genfeed.ai/assets/cards/skills/x.webp"
   tags: x, twitter, threads, social-media, content-creation
@@ -89,6 +89,15 @@ Per-post limits follow X's rules for the account. For the live numbers use Genfe
 - Quote your own opener as a bump 4 to 6 hours later, with a new angle, not a copy.
 - Reply to every comment in the first hour.
 
+## Links
+
+Never put `utm_*` parameters on a `youtube.com` or `youtu.be` link. YouTube Analytics ignores them, and they can break the X preview card. Use one of these instead:
+
+- The clean link: `https://www.youtube.com/watch?v=<id>`, with no other tracking parameters. Keep `t=` when the link must open at a timestamp.
+- A first-party redirect link that counts clicks, such as a Genfeed short link, when click numbers matter. Do not add `utm_*` to its YouTube destination.
+
+`utm_*` is fine on websites that read it, such as a landing page or a blog.
+
 ## Output format
 
 ```
@@ -131,6 +140,7 @@ The skill works fully without Genfeed.
 - [ ] Every post stands alone
 - [ ] Numbers, quotes and results are real
 - [ ] No external link in post 1
+- [ ] No `utm_*` on any YouTube link
 - [ ] Strongest point is near the end, before the recap
 - [ ] The CTA asks for one thing
 - [ ] Every post fits X's limits for the account

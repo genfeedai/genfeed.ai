@@ -111,6 +111,37 @@ export function resolveWriteBrief(override: string | undefined): string {
   return override?.trim() || 'Draft';
 }
 
+/** The stored reservation behind a slot, created as missing on first use. */
+export const ensureReservation = traced(
+  'ensureReservation',
+  async (
+    reservationDelegate: ReservationDelegate,
+    organizationId: string,
+    slot: ICalendarSlot,
+  ): Promise<ReservationRecord> => {
+    return reservationDelegate.upsert({
+      create: {
+        brandId: slot.brandId,
+        cadenceId: slot.cadenceId,
+        credentialId: slot.credentialId,
+        format: slot.format,
+        identityKey: slot.identityKey,
+        instant: new Date(slot.instant),
+        organizationId,
+        state: CalendarSlotState.MISSING,
+        timezone: slot.timezone,
+      },
+      update: { isDeleted: false },
+      where: {
+        organizationId_identityKey: {
+          identityKey: slot.identityKey,
+          organizationId,
+        },
+      },
+    });
+  },
+);
+
 export async function pruneVanishedReservations(
   organizationId: string,
   cadence: CadenceRecord,

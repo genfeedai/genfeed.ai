@@ -6,6 +6,7 @@ import type {
 } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import {
   type ChangeEvent,
@@ -118,9 +119,7 @@ export function WorkflowExecuteCard({
       .catch((err: unknown) => {
         if (!controller.signal.aborted) {
           setError(
-            err instanceof Error
-              ? err.message
-              : 'Failed to load workflow interface',
+            getJsonApiErrorMessage(err, 'Failed to load workflow interface'),
           );
           setInterfaceState((prev) =>
             prev.workflowId === currentWorkflowId
@@ -215,9 +214,7 @@ export function WorkflowExecuteCard({
       if (controller.signal.aborted) {
         return;
       }
-      setError(
-        err instanceof Error ? err.message : 'Failed to execute workflow',
-      );
+      setError(getJsonApiErrorMessage(err, 'Failed to execute workflow'));
       setStatus('error');
     }
   }, [

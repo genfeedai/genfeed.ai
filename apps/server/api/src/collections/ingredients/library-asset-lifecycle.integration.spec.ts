@@ -580,7 +580,12 @@ describe('Library asset lifecycle', () => {
       logger,
       votesService as never,
     );
-    musicsController = new MusicsController(logger, musicsService);
+    musicsController = new MusicsController(
+      logger,
+      musicsService,
+      foldersService,
+      ingredientsService,
+    );
     voicesController = new VoicesController(
       new VoiceCloneService(
         { resolveApiKey: vi.fn() } as never,

@@ -5,7 +5,9 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { RequestTimeout } from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { DesktopKeyActsIn } from '@api/helpers/guards/api-key/desktop-key-organization.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { assertApiKeyAgentToolBaselineAccess } from '@api/helpers/utils/auth/api-key-baseline-scope.util';
 import { assertApiKeyAgentPublishingScope } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
@@ -27,9 +29,14 @@ import {
   AgentToolExecutorService,
   type ToolExecutionContext,
 } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import {
+  keyDefaultBrandId,
+  leavesKeyBrandOpen,
+} from '@api/services/agent-orchestrator/tools/agent-tool-key-brand.util';
 import { buildAgentInitiatingPrincipal } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
 import type { CuratedActionName } from '@genfeedai/actions';
 import {
+  type CanonicalToolDefinition,
   describeMissingMcpBrand,
   getToolByName,
   getToolsForSurface,
@@ -65,6 +72,7 @@ const ORGANIZATION_ROLE_CHECKED_TOOLS: ReadonlySet<string> = new Set([
   'create_brand_from_url',
 ]);
 
+@WithoutBrandLimit('own-conversation')
 @ApiTags('Agent Tools')
 @FeatureFlag('agent')
 @Controller('agent-tools')
@@ -173,33 +181,16 @@ export class AgentToolsController {
         );
       }
 
-      // MCP callers always name the brand (#5786); the MCP server enforces the
-      // same rule first, this keeps direct MCP-origin API calls from guessing one.
-      if (
-        getActionOriginContext().origin === ActionOrigin.MCP &&
-        isMcpBrandRequiredTool(name) &&
-        !readMcpBrandId(body.parameters)
-      ) {
-        return await this.brandRequiredResult(name, context);
+      const brand = await this.resolveToolBrand(
+        tool,
+        user,
+        body.parameters ?? {},
+        context,
+      );
+      if ('refusal' in brand) {
+        return brand.refusal;
       }
-
-      let parameters = body.parameters ?? {};
-      // A draft names its brand when the organization has several (#10071). A
-      // single brand is filled in so the draft is never left unattached.
-      if (
-        getActionOriginContext().origin === ActionOrigin.MCP &&
-        isMcpBrandRequiredWhenMultipleTool(name) &&
-        !readMcpBrandId(parameters)
-      ) {
-        const brands = await this.listCallerBrands(context);
-        if (brands.length > 1) {
-          return this.brandRequiredFailure(name, brands);
-        }
-        if (brands.length === 1) {
-          // The executor authorizes this brand like any caller-supplied one.
-          parameters = { ...parameters, brandId: brands[0].id };
-        }
-      }
+      const { parameters } = brand;
 
       const result = await this.executor.executeTool(name, parameters, context);
       const gated = await this.evaluateMcpResult(
@@ -231,6 +222,7 @@ export class AgentToolsController {
   // The member's own thread: a superadmin's organization override is refused.
   @TenantReadPolicy('owner')
   @Get('local-turns/:threadId/:turnId/cards')
+  @DesktopKeyActsIn('thread')
   @ApiKeyReadAccess()
   @ApiOperation({
     summary:
@@ -288,6 +280,61 @@ export class AgentToolsController {
     };
     const brandIds = await this.localTurn.assertOwner(user, ref);
     return { brandIds, ref };
+  }
+
+  /**
+   * The parameters a tool runs with once its brand is settled, or the refusal
+   * that asks the caller to name one.
+   */
+  private async resolveToolBrand(
+    tool: CanonicalToolDefinition,
+    user: User,
+    parameters: Record<string, unknown>,
+    context: ToolExecutionContext,
+  ): Promise<
+    { parameters: Record<string, unknown> } | { refusal: AgentToolResult }
+  > {
+    const { name } = tool;
+    const isMcp = getActionOriginContext().origin === ActionOrigin.MCP;
+
+    // MCP callers always name the brand (#5786); the MCP server enforces the
+    // same rule first, this keeps direct MCP-origin API calls from guessing one.
+    if (isMcp && isMcpBrandRequiredTool(name) && !readMcpBrandId(parameters)) {
+      return { refusal: await this.brandRequiredResult(name, context) };
+    }
+
+    let resolved = parameters;
+    // A draft names its brand when the organization has several (#10071). A
+    // single brand is filled in so the draft is never left unattached.
+    if (
+      isMcp &&
+      isMcpBrandRequiredWhenMultipleTool(name) &&
+      !readMcpBrandId(resolved)
+    ) {
+      const brands = await this.listCallerBrands(context);
+      if (brands.length > 1) {
+        return { refusal: this.brandRequiredFailure(name, brands) };
+      }
+      if (brands.length === 1) {
+        // The executor authorizes this brand like any caller-supplied one.
+        resolved = { ...resolved, brandId: brands[0].id };
+      }
+    }
+
+    // A brand-limited key's call that names no brand acts in the key's own,
+    // so no tool reads across brands.
+    if (
+      user.allowedBrandIds &&
+      leavesKeyBrandOpen(tool, context.brandId, resolved)
+    ) {
+      const keyBrandId = keyDefaultBrandId(user);
+      if (!keyBrandId) {
+        return { refusal: await this.brandRequiredResult(name, context) };
+      }
+      resolved = { ...resolved, brandId: keyBrandId };
+    }
+
+    return { parameters: resolved };
   }
 
   private async brandRequiredResult(

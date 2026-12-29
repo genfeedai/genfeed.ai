@@ -1,8 +1,4 @@
-import { AdBulkUploadJobsService } from '@api/collections/ad-bulk-upload-jobs/services/ad-bulk-upload-jobs.service';
 import { AdCreativeMappingsService } from '@api/collections/ad-creative-mappings/services/ad-creative-mappings.service';
-import { AdOptimizationAuditLogsService } from '@api/collections/ad-optimization-audit-logs/services/ad-optimization-audit-logs.service';
-import { AdOptimizationConfigsService } from '@api/collections/ad-optimization-configs/services/ad-optimization-configs.service';
-import { AdOptimizationRecommendationsService } from '@api/collections/ad-optimization-recommendations/services/ad-optimization-recommendations.service';
 import { AdPerformanceService } from '@api/collections/ad-performance/services/ad-performance.service';
 import { SERVER_TOKENS } from '@api/server.dependencies';
 import { MetaAdsService } from '@api/services/integrations/meta-ads/services/meta-ads.service';
@@ -14,11 +10,7 @@ import { HttpModule } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 
 const ADS_SERVICES = [
-  AdBulkUploadJobsService,
   AdCreativeMappingsService,
-  AdOptimizationAuditLogsService,
-  AdOptimizationConfigsService,
-  AdOptimizationRecommendationsService,
   AdPerformanceService,
   MetaAdsService,
 ] as const;

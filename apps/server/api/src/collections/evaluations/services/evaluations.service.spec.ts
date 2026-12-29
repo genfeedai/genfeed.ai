@@ -346,6 +346,7 @@ describe('EvaluationsService review and comparison workflow', () => {
     it('persists and reports a failed async evaluation without charging credits', async () => {
       mocks.postsService.findOne.mockResolvedValue({
         brand: { name: 'Genfeed' },
+        brandId: 'brand-1',
         description: 'Launch post',
         id: 'post-1',
       });
@@ -390,6 +391,7 @@ describe('EvaluationsService review and comparison workflow', () => {
           error: 'provider unavailable',
           status: Status.FAILED,
         },
+        { brandId: 'brand-1', organizationId, startedBy: reviewerId },
       ]);
       expect(
         mocks.creditsUtilsService.deductCreditsFromOrganization,
@@ -586,7 +588,7 @@ describe('EvaluationsService review and comparison workflow', () => {
           isDeleted: false,
           organizationId,
         },
-        select: { data: true },
+        select: { data: true, id: true },
       });
       expect(mocks.prisma.evaluation.update).toHaveBeenCalledWith({
         where: {

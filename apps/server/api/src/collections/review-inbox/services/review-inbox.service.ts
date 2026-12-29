@@ -3,6 +3,7 @@ import { BrandAccessService } from '@api/authorization/brand-access/brand-access
 import { AgentThreadAccessService } from '@api/collections/agent-threads/services/agent-thread-access.service';
 import { resolveBrandLogoCdnUrls } from '@api/collections/brands/utils/brand-logo-urls.util';
 import { approvalGenerationQuote } from '@api/collections/mcp-approvals/schemas/mcp-approval-pricing.schema';
+import { findHiddenYoutubeCalls } from '@api/collections/mcp-approvals/utils/hidden-youtube-approval.util';
 import {
   expireLateSchedulingApprovals,
   expireStaleMcpApprovals,
@@ -18,10 +19,16 @@ import type {
 } from '@api/collections/review-inbox/review-inbox.types';
 import { resolveAllowedBrandIds } from '@api/collections/review-inbox/utils/review-inbox-brand-scope.util';
 import {
+  describeScheduledRelease,
+  type ReleaseAccount,
+  releaseCredentialIds,
+} from '@api/collections/review-inbox/utils/scheduled-release-summary.util';
+import {
   RolesGuard,
   type RolesGuardRequest,
 } from '@api/helpers/guards/roles/roles.guard';
 import type { ITenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.types';
+import { READY_FOR_REVIEW_ITEM_FILTER } from '@api/services/turbo-run/turbo-run.constants';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { estimateToolCreditCost, getToolByName } from '@genfeedai/actions';
@@ -38,6 +45,7 @@ import {
   type IReviewInboxQuestion,
   type IReviewInboxQuestionOption,
   readScheduledReleaseBatch,
+  readScheduledReleases,
 } from '@genfeedai/contracts/interfaces';
 import {
   McpApprovalStatus,
@@ -49,6 +57,7 @@ import {
   readNonBlankStringOrNull as readString,
 } from '@genfeedai/utils/data/extract.util';
 import { ConfigService } from '@libs/config/config.service';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { HttpException, Injectable } from '@nestjs/common';
 
@@ -61,7 +70,6 @@ const REVIEW_INBOX_SOURCE_LIMIT = 200;
  * also reads its pending questions out of the snapshot.
  */
 const REVIEW_INBOX_QUESTION_THREAD_LIMIT = 50;
-const PREVIEW_MAX_LENGTH = 280;
 /** Who may decide a workflow review gate, as the workflow approve route allows. */
 const REVIEW_GATE_ROLES: MemberRole[] = [
   MemberRole.OWNER,
@@ -71,29 +79,25 @@ const REVIEW_GATE_ROLES: MemberRole[] = [
 const DEFAULT_REVIEW_GATE_TIMEOUT_HOURS = 24;
 const MEDIA_ARGUMENT_KEYS = ['mediaUrl', 'imageUrl', 'videoUrl'] as const;
 
-function releaseCredentialIds(release: unknown): string[] {
-  const targets =
-    isRecord(release) && Array.isArray(release.targets) ? release.targets : [];
-  return targets.flatMap((target) =>
-    isRecord(target) ? (readString(target.credentialId) ?? []) : [],
-  );
-}
-
-/** Every brand a week's releases and their channel accounts belong to. */
-function batchBrandIds(
-  batch: readonly unknown[] | null,
-  accountBrandIds: ReadonlyMap<string, string | null>,
+/** Every brand the releases and their channel accounts belong to. */
+function releaseBrandIds(
+  releases: readonly unknown[],
+  accounts: ReadonlyMap<string, ReleaseAccount>,
 ): string[] {
-  return (batch ?? []).flatMap((release) => {
+  return releases.flatMap((release) => {
     const releaseBrandId = isRecord(release)
       ? readString(release.brandId)
       : null;
-    const accounts = releaseCredentialIds(release).flatMap((credentialId) => {
-      const accountBrandId = accountBrandIds.get(credentialId);
-      // An account with no brand is outside every brand-limited member's reach.
-      return accountBrandId === undefined ? [] : [accountBrandId ?? ''];
-    });
-    return releaseBrandId ? [releaseBrandId, ...accounts] : accounts;
+    const accountBrandIds = releaseCredentialIds(release).flatMap(
+      (credentialId) => {
+        const account = accounts.get(credentialId);
+        // An account with no brand is outside every brand-limited member's reach.
+        return account ? [account.brandId ?? ''] : [];
+      },
+    );
+    return releaseBrandId
+      ? [releaseBrandId, ...accountBrandIds]
+      : accountBrandIds;
   });
 }
 
@@ -136,12 +140,9 @@ function readAgentQuestion(
   };
 }
 
-function excerpt(value: string | null): string | null {
-  if (!value) return null;
-  const text = value.trim();
-  return text.length <= PREVIEW_MAX_LENGTH
-    ? text
-    : `${text.slice(0, PREVIEW_MAX_LENGTH - 1).trimEnd()}…`;
+/** The whole text: a reviewer approves what they can read in full. */
+function readCaption(value: string | null): string | null {
+  return value?.trim() || null;
 }
 
 function readHttpUrl(value: unknown): string | null {
@@ -267,6 +268,28 @@ export class ReviewInboxService {
       .sort((left, right) => left.requestedAt.localeCompare(right.requestedAt));
   }
 
+  /** Everything on the Approvals page this viewer could decide or answer. */
+  async countWaiting(
+    input: ReviewInboxListInput,
+    access: ReviewInboxViewerAccess,
+  ): Promise<number> {
+    const allowedBrandIds = resolveAllowedBrandIds(
+      input.brandId ?? null,
+      access.brandIds,
+    );
+    const [drafts, requests] = await Promise.all([
+      this.prisma.turboRunItem.count({
+        where: scopedWhere(input.organizationId, {
+          ...READY_FOR_REVIEW_ITEM_FILTER,
+          ...(allowedBrandIds ? { brandId: { in: allowedBrandIds } } : {}),
+          turboRun: { is: { isDeleted: false } },
+        }),
+      }),
+      this.listPending(input, access),
+    ]);
+    return drafts + requests.filter((item) => item.isResolvable).length;
+  }
+
   private async listWorkflowReviewGates(
     organizationId: string,
     allowedBrandIds: string[] | undefined,
@@ -323,7 +346,7 @@ export class ReviewInboxService {
       const requestedAtMs = Date.parse(requestedAt);
       const workflowLabel = readString(execution.workflow.label) ?? 'Workflow';
       const preview: IReviewInboxItemPreview = {
-        caption: excerpt(readString(pending.inputCaption)),
+        caption: readCaption(readString(pending.inputCaption)),
         mediaUrl: readHttpUrl(pending.inputMedia),
       };
 
@@ -398,22 +421,36 @@ export class ReviewInboxService {
     );
     const approvals = pending.filter((approval) => !lateIds.has(approval.id));
 
-    const accountBrandIds = allowedBrandIds
-      ? await this.loadBatchAccountBrandIds(organizationId, approvals)
-      : new Map<string, string | null>();
+    const accounts = await this.loadReleaseAccounts(organizationId, approvals);
+
+    const isHiddenYoutube = await findHiddenYoutubeCalls(
+      this.prisma,
+      organizationId,
+      approvals.map((approval) => approval.arguments),
+    );
 
     return approvals.flatMap((approval): IReviewInboxItem[] => {
       const args = isRecord(approval.arguments) ? approval.arguments : {};
+      // A request for YouTube waits in the app, out of an outside caller's list.
+      if (isHiddenYoutube(args)) return [];
       const batch = readScheduledReleaseBatch(approval.toolName, args);
-      const firstRelease = batch && isRecord(batch[0]) ? batch[0] : null;
+      const releases = readScheduledReleases(approval.toolName, args);
+      const firstRelease = isRecord(releases[0]) ? releases[0] : null;
+      const single =
+        !batch && firstRelease
+          ? describeScheduledRelease(firstRelease, accounts)
+          : null;
       const brandId =
-        readString(args.brandId) ?? readString(firstRelease?.brandId);
+        readString(args.brandId) ??
+        readString(firstRelease?.brandId) ??
+        // A single post without a brand goes out under its account's brand.
+        (single ? releaseBrandIds(releases, accounts)[0] || null : null);
       // The row names the first release's brand, but a week may span brands:
       // the review page and the approval check every one, so the row is hidden
       // from a member who may not see any of them.
       const rowBrandIds = [
         ...(brandId ? [brandId] : []),
-        ...batchBrandIds(batch, accountBrandIds),
+        ...releaseBrandIds(releases, accounts),
       ];
       if (
         allowedBrandIds &&
@@ -424,7 +461,7 @@ export class ReviewInboxService {
       const definition = getToolByName(approval.toolName);
       const caption = (
         firstRelease
-          ? [readString(firstRelease.baseContent)]
+          ? [single?.text ?? readString(firstRelease.baseContent)]
           : MCP_APPROVAL_CAPTION_ARGUMENT_KEYS.map((key) =>
               readString(args[key]),
             )
@@ -448,7 +485,9 @@ export class ReviewInboxService {
             details: null,
             title: `Schedule ${batch.length} ${batch.length === 1 ? 'post' : 'posts'}`,
           }
-        : describeMcpApprovalAction(approval.toolName, args);
+        : single
+          ? { details: single.details, title: 'Schedule 1 post' }
+          : describeMcpApprovalAction(approval.toolName, args);
       const details =
         [action.details, quote?.pricingSummary].filter(Boolean).join(' · ') ||
         null;
@@ -481,7 +520,7 @@ export class ReviewInboxService {
           kind: 'mcp_approval',
           nodeId: null,
           preview: {
-            caption: excerpt(caption ?? null),
+            caption: readCaption(caption ?? null),
             mediaUrl: mediaUrl ?? null,
           },
           question: null,
@@ -558,9 +597,10 @@ export class ReviewInboxService {
     // sql-risk-audit: ignore raw-sql-review -- Bound to organizationId and isDeleted = false, read by the unique (organizationId, threadId) index for at most REVIEW_INBOX_QUESTION_THREAD_LIMIT thread ids, and selects one JSON path instead of the snapshot.
     // A newer question supersedes an older pending one, and the thread's answer
     // route refuses a superseded request, so those ids are read too and left out.
-    const rows = await this.prisma.$queryRaw<
-      { requests: unknown; superseded: unknown; threadId: string }[]
-    >(Prisma.sql`
+    const rows = await runHandledRawSql('checked-records', () =>
+      this.prisma.$queryRaw<
+        { requests: unknown; superseded: unknown; threadId: string }[]
+      >(Prisma.sql`
       SELECT "threadId",
         "data" -> 'pendingInputRequests' AS "requests",
         (
@@ -574,7 +614,8 @@ export class ReviewInboxService {
       FROM "agent_thread_snapshots"
       WHERE "organizationId" = ${organizationId}
         AND "isDeleted" = false
-        AND "threadId" IN (${Prisma.join(threadIds)})`);
+        AND "threadId" IN (${Prisma.join(threadIds)})`),
+    );
     const requestsByThread = new Map(
       rows.map((row) => [row.threadId, row.requests]),
     );
@@ -626,7 +667,10 @@ export class ReviewInboxService {
                 level === AgentThreadAccessLevel.COLLABORATE,
               kind: 'agent_input_request',
               nodeId: null,
-              preview: { caption: excerpt(question.prompt), mediaUrl: null },
+              preview: {
+                caption: readCaption(question.prompt),
+                mediaUrl: null,
+              },
               question,
               reasons: [],
               requestedAt:
@@ -645,31 +689,32 @@ export class ReviewInboxService {
     });
   }
 
-  /**
-   * The brand of every channel account a pending week posts to, by account id.
-   * An account with no brand maps to null, which no brand-limited member may see.
-   */
-  private async loadBatchAccountBrandIds(
+  /** The channel accounts the pending scheduling requests post to, by id. */
+  private async loadReleaseAccounts(
     organizationId: string,
     approvals: readonly { arguments: unknown; toolName: string }[],
-  ): Promise<Map<string, string | null>> {
+  ): Promise<Map<string, ReleaseAccount>> {
     const credentialIds = [
       ...new Set(
         approvals.flatMap((approval) =>
-          (
-            readScheduledReleaseBatch(approval.toolName, approval.arguments) ??
-            []
-          ).flatMap(releaseCredentialIds),
+          readScheduledReleases(approval.toolName, approval.arguments).flatMap(
+            releaseCredentialIds,
+          ),
         ),
       ),
     ];
     if (credentialIds.length === 0) return new Map();
     const credentials = await this.prisma.credential.findMany({
-      select: { brandId: true, id: true },
+      select: {
+        brandId: true,
+        externalHandle: true,
+        externalName: true,
+        id: true,
+      },
       where: scopedWhere(organizationId, { id: { in: credentialIds } }),
     });
     return new Map(
-      credentials.map((credential) => [credential.id, credential.brandId]),
+      credentials.map(({ id, ...account }) => [id, account] as const),
     );
   }
 

@@ -1,3 +1,4 @@
+import { readReleaseOutcome } from '@api/collections/posts/services/post-schedule-refusal.util';
 import { PublishingPaymentRequiredException } from '@api/exceptions/business-logic.exception';
 import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
 import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
@@ -13,7 +14,6 @@ import {
   HttpException,
   HttpStatus,
 } from '@nestjs/common';
-import * as Sentry from '@sentry/nestjs';
 import type { Request as ExpressRequest } from 'express';
 
 interface ValidatorFieldError {
@@ -117,10 +117,11 @@ export class HttpExceptionFilter extends AllExceptionFilter {
     // page Sentry — mirrors AllExceptionFilter's 4xx handling.
     recordWideEventError(exception, { code, message: detail, status });
     if (status >= 500 && this.SENTRY_ENVIRONMENT !== 'development') {
-      Sentry.captureException(exception);
+      this.captureServerError(exception);
     }
 
-    if (fieldErrors.length > 0) {
+    const outcome = readReleaseOutcome(exception);
+    if (!outcome && fieldErrors.length > 0) {
       res.status(status).json({
         errors: fieldErrors.map((fieldError, index) => ({
           ...(index === 0 &&
@@ -144,12 +145,14 @@ export class HttpExceptionFilter extends AllExceptionFilter {
     }
 
     this.writeJsonApiError(res, {
+      refusedTargets: this.scheduleRefusals(exception),
+      approvedTargetIds: outcome?.approved.map((target) => target.id),
       brandedGenerationReceiptId:
         exception instanceof BrandedGenerationBlockedException
           ? exception.brandedGenerationReceiptId
           : undefined,
       code,
-      detail,
+      detail: outcome?.message ?? detail,
       missingInputs:
         exception instanceof WorkflowMissingInputException
           ? exception.missingInputs

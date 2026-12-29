@@ -44,7 +44,7 @@ export class ArticleVersionService {
     try {
       const article = await findArticle({
         id: articleId,
-        OR: [{ userId }, { organizationId }],
+        organizationId,
         isDeleted: false,
       });
 
@@ -108,7 +108,7 @@ export class ArticleVersionService {
     try {
       const article = await findArticle({
         id: articleId,
-        OR: [{ userId }, { organizationId }],
+        organizationId,
         isDeleted: false,
       });
 
@@ -171,7 +171,7 @@ export class ArticleVersionService {
 
       const updatedArticle = await findArticle({
         id: articleId,
-        OR: [{ userId }, { organizationId }],
+        organizationId,
         isDeleted: false,
       });
 

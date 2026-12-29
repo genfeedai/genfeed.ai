@@ -1,4 +1,5 @@
 import { retryTransactionStart } from '@api/collections/workflows/utils/serializable-retry.util';
+import { DELAY_RECOVERY_WINDOW_MS } from '@api/collections/workflows/utils/workflow-delay-pause.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -19,7 +20,8 @@ const PURGE_TRANSACTION_MAX_WAIT_MS = 10_000;
  * A run still `PENDING` or `RUNNING` this long after its last write is not
  * waiting for anything: review gates time out after 24 hours and a delayed
  * node resumes from a queued job, so a week of silence means the worker or the
- * job is gone.
+ * job is gone. Only a delay may last longer, up to 30 days: a run is exempt
+ * until its recorded delay is over and can no longer be recovered (#14345).
  */
 const STALE_RUN_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 const STALE_RUN_ERROR = 'Run abandoned: no progress for over 7 days';
@@ -96,6 +98,10 @@ export class WorkflowExecutionPurgeService {
       now.getTime() - (options.staleAfterMs ?? STALE_RUN_AFTER_MS),
     );
     const purgeAt = new Date(now.getTime() + BACKGROUND_FAILURE_PURGE_MS);
+    // Compared as text: both sides are UTC ISO timestamps of one length.
+    const delayEndedBefore = new Date(
+      now.getTime() - DELAY_RECOVERY_WINDOW_MS,
+    ).toISOString();
 
     const failed = await retryTransactionStart(() =>
       this.prisma.$transaction(async (transaction) => {
@@ -110,6 +116,13 @@ export class WorkflowExecutionPurgeService {
           WHERE execution."status" IN ('PENDING', 'RUNNING')
             AND execution."isDeleted" = false
             AND execution."updatedAt" < ${staleBefore}
+            AND NOT EXISTS (
+              SELECT 1 FROM "workflow_execution_node_results" AS step
+              WHERE step."executionId" = execution."id"
+                AND step."nodeType" = 'delay'
+                AND step."output" ->> 'paused' = 'true'
+                AND step."output" ->> 'resumeAt' > ${delayEndedBefore}
+            )
           ORDER BY execution."updatedAt"
           LIMIT ${batchSize}
           FOR UPDATE OF execution SKIP LOCKED

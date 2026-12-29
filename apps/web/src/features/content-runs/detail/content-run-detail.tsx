@@ -1,4 +1,5 @@
 'use client';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import {
   ButtonVariant,
   CardGap,
@@ -38,9 +39,9 @@ import {
   CirclePlay,
   Clock,
   FileText,
+  Play,
   RefreshCw,
   Send,
-  Sparkles,
   TriangleAlert,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -530,7 +531,7 @@ function NavigationPanel({
             withWrapper={false}
           >
             <span className="flex items-center gap-2">
-              <Sparkles className="size-4" />
+              <Play className="size-4" />
 
               {translate('createRemixPack')}
             </span>
@@ -582,6 +583,10 @@ export default function ContentRunDetailPage({
     service: (token: string) => ContentRunsService.getInstance(token),
   });
   const run = runQuery.data ?? null;
+  useRegisterBreadcrumbLeaf(
+    runId,
+    run?.brief?.angle?.trim() || run?.brief?.hypothesis,
+  );
 
   const handleCreateRemixPack = async () => {
     setIsRemixing(true);
@@ -681,7 +686,7 @@ export default function ContentRunDetailPage({
 
             <Section
               title={translate('remixVariants')}
-              icon={<Sparkles className="size-4" />}
+              icon={<Play className="size-4" />}
             >
               <VariantsSection variants={run.variants} />
             </Section>

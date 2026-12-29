@@ -12,7 +12,7 @@ import { AdminSystemNotificationsService } from '@services/admin/system-notifica
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQueryClient } from '@tanstack/react-query';
-import ListRow from '@ui/lists/list-row/ListRow';
+import { ListRow } from '@ui/lists/list-row/ListRow';
 import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';

@@ -3,6 +3,7 @@
 import { useAnalyticsContext } from '@genfeedai/contexts/analytics/analytics-context';
 import type { Insight } from '@genfeedai/contracts/interfaces/analytics/insight-summary.interface';
 import { InsightsService } from '@genfeedai/services/analytics/insights.service';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
@@ -71,7 +72,9 @@ export function useInsights({
       : insights.length > 0
         ? 'available'
         : 'empty';
-  const unavailableReason = error instanceof Error ? error.message : null;
+  const unavailableReason = error
+    ? getJsonApiErrorMessage(error, 'Provider data is unavailable right now.')
+    : null;
 
   const refresh = useCallback(async () => {
     await refetch();

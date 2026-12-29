@@ -28,7 +28,7 @@ import {
   Library,
   type LucideIcon,
   MessageSquareText,
-  Sparkles,
+  SlidersHorizontal,
   Stamp,
   TriangleAlert,
 } from 'lucide-react';
@@ -56,7 +56,7 @@ const SUBMENU_ICONS: Record<string, LucideIcon> = {
   Danger: TriangleAlert,
   Library,
   Review: ClipboardCheck,
-  Transform: Sparkles,
+  Transform: SlidersHorizontal,
   convert: ArrowRightLeft,
   prompt: MessageSquareText,
   reframe: Crop,

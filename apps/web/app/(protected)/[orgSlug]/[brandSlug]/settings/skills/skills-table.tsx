@@ -48,7 +48,7 @@ export default function SkillsTable({
   onToggleSkill,
   skills,
 }: SkillsTableProps) {
-  const translate = useTranslations('common.settings.skills');
+  const translate = useTranslations('pages.settings.skills');
 
   return (
     <AppTable<Skill>

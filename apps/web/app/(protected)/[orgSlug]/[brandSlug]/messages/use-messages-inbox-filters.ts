@@ -15,7 +15,10 @@ import type {
   MessagesInboxView,
   MessagesSurface,
 } from './messages-conversation-sidebar';
-import { ALL_BRANDS_FILTER } from './messages-page.helpers';
+import {
+  ALL_BRANDS_FILTER,
+  isMessagesStatusTab,
+} from './messages-page.helpers';
 
 export type { UseMessagesInboxFiltersParams } from '@/features/messages/props/messages-inbox-filters.props';
 
@@ -93,9 +96,13 @@ function messagesInboxFiltersReducer(
         appliedSearch: action.search,
         conversationPage: 1,
       };
-    // Every filter back to its default; the search text is kept.
+    // Every filter back to its default; the search text and the status tab are
+    // kept, since neither is set in the Filters menu.
     case 'clear-filters': {
-      const view = resolveInboxViewStatus('inbox');
+      const currentView = deriveInboxView(state);
+      const view = resolveInboxViewStatus(
+        isMessagesStatusTab(currentView) ? currentView : 'inbox',
+      );
       return {
         ...state,
         automationState: 'all',

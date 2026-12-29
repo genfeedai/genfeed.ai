@@ -164,15 +164,47 @@ describe('SlackBotManager', () => {
         'Slack Bot Manager initialized with 0 bots',
       );
     });
+
+    it('starts the remaining integrations when one cannot connect', async () => {
+      httpService.get.mockReturnValue(
+        of(
+          httpResponse([
+            toApiIntegration({ ...mockIntegration, id: 'slack-broken' }),
+            toApiIntegration(mockIntegration),
+          ]),
+        ),
+      );
+      mockApp.start.mockRejectedValueOnce(new Error('invalid_auth'));
+
+      await service.initialize();
+
+      expect(service.getActiveCount()).toBe(1);
+    });
   });
 
-  describe('shutdown', () => {
-    it('should shutdown successfully', async () => {
+  describe('module lifecycle', () => {
+    it('starts the bots with the module and stops them with it', async () => {
+      mockApp.start.mockResolvedValue(undefined);
+      mockApp.stop.mockResolvedValue(undefined);
+      httpService.get.mockReturnValue(
+        of(httpResponse([toApiIntegration(mockIntegration)])),
+      );
+
+      await service.onModuleInit();
+      expect(service.getActiveCount()).toBe(1);
+
+      await service.onModuleDestroy();
+      expect(service.getActiveCount()).toBe(0);
+      expect(mockApp.stop).toHaveBeenCalledOnce();
+    });
+
+    it('leaves the Redis channels it shares with the other bots subscribed', async () => {
+      httpService.get.mockReturnValue(of(httpResponse([])));
+      await service.initialize();
+
       await service.shutdown();
 
-      expect(loggerRef.log).toHaveBeenCalledWith(
-        'Shutting down Slack Bot Manager',
-      );
+      expect(redisService.unsubscribe).not.toHaveBeenCalled();
     });
   });
 
@@ -238,17 +270,6 @@ describe('SlackBotManager', () => {
 
       await expect(service.createBotInstance(mockIntegration)).rejects.toThrow(
         'Failed to start Slack app',
-      );
-    });
-
-    it('should set up slash commands correctly', async () => {
-      mockApp.start.mockResolvedValue(undefined);
-
-      await service.createBotInstance(mockIntegration);
-
-      expect(mockApp.command).toHaveBeenCalledWith(
-        '/workflows',
-        expect.any(Function),
       );
     });
   });
@@ -455,7 +476,7 @@ describe('SlackBotManager', () => {
       await service['fetchAndAddIntegration']('slack-integration-1');
 
       expect(loggerRef.error).toHaveBeenCalledWith(
-        'Failed to fetch and add integration slack-integration-1',
+        'Failed to fetch and add integration slack-integration-1:',
         expect.objectContaining({ message: 'Fetch failed' }),
       );
       expect(service.getActiveCount()).toBe(0);
@@ -496,7 +517,7 @@ describe('SlackBotManager', () => {
       await service['fetchAndUpdateIntegration']('slack-integration-1');
 
       expect(loggerRef.error).toHaveBeenCalledWith(
-        'Failed to fetch and update integration slack-integration-1',
+        'Failed to fetch and update integration slack-integration-1:',
         expect.objectContaining({ message: 'Fetch failed' }),
       );
     });

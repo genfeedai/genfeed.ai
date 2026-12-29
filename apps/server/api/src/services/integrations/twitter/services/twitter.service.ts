@@ -5,6 +5,7 @@ import {
   type ServerCredentialStore,
 } from '@api/server.dependencies';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import type { TwitterMediaSource } from '@api/services/integrations/twitter/services/twitter-media-download.util';
 import type {
   TwitterListTimelineOptions,
@@ -14,8 +15,10 @@ import {
   isTwitterAuthorizationError,
   isTwitterRateLimitError,
   isTwitterScopeOrTierError,
+  readTwitterHttpStatus,
   toTwitterProviderError,
 } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
+import { observeXRequest } from '@api/services/integrations/twitter/utils/twitter-credit.util';
 import type { ArticleCreateDraftRequest } from '@api/services/integrations/twitter/utils/x-article-content-state.util';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import type { ChannelTargetSettings } from '@genfeedai/contracts/api-types/contracts';
@@ -26,7 +29,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { TwitterApi } from 'twitter-api-v2';
 import { TwitterAnalyticsService } from './twitter-analytics.service';
 import {
@@ -47,6 +50,7 @@ import {
 } from './twitter-read.service';
 import {
   type TwitterAnalyticsResult,
+  type TwitterConversationResponse,
   TwitterResponseMapper,
   type TwitterTrendResult,
 } from './twitter-response.mapper';
@@ -54,6 +58,10 @@ import {
   shouldRefreshTwitterAccessToken,
   TwitterTokenRefreshService,
 } from './twitter-token-refresh.service';
+import type {
+  TwitterConversationReply,
+  TwitterTweetDetail,
+} from './twitter-tweet.types';
 
 export type {
   TwitterDirectMessageListing,
@@ -104,6 +112,7 @@ export class TwitterService {
     private readonly credentialsService: ServerCredentialStore &
       ConditionalCredentialWriter,
     private readonly responseMapper: TwitterResponseMapper,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {
     this.twitterClient = new TwitterApi(
       // @ts-expect-error TS2769
@@ -121,6 +130,7 @@ export class TwitterService {
       this.loggerService,
       this.responseMapper,
       () => this.twitterClient,
+      this.creditAlerts,
     );
     this.inboxService = new TwitterInboxService(
       this.loggerService,
@@ -142,6 +152,7 @@ export class TwitterService {
       this.loggerService,
       this.responseMapper,
       () => this.twitterClient,
+      this.creditAlerts,
     );
   }
 
@@ -318,7 +329,10 @@ export class TwitterService {
       sortOrder?: 'relevancy' | 'recency';
     } = {},
   ): Promise<ITwitterSearchResult[]> {
-    return this.readService.searchRecentTweets(query, options);
+    return observeXRequest(
+      this.creditAlerts,
+      this.readService.searchRecentTweets(query, options),
+    );
   }
 
   /**
@@ -327,7 +341,10 @@ export class TwitterService {
   public async getUserByUsername(
     username: string,
   ): Promise<TwitterResolvedUser | null> {
-    return this.readService.getUserByUsername(username);
+    return observeXRequest(
+      this.creditAlerts,
+      this.readService.getUserByUsername(username),
+    );
   }
 
   /**
@@ -376,18 +393,27 @@ export class TwitterService {
     username: string,
     options: TwitterUserTimelineOptions = {},
   ): Promise<TwitterTimelinePost[]> {
-    return this.readService.getUserTimelineByUsername(username, options);
+    return observeXRequest(
+      this.creditAlerts,
+      this.readService.getUserTimelineByUsername(username, options),
+    );
   }
 
   public async getListName(listId: string): Promise<string | null> {
-    return this.readService.getListName(listId);
+    return observeXRequest(
+      this.creditAlerts,
+      this.readService.getListName(listId),
+    );
   }
 
   public async getListTimeline(
     listId: string,
     options: TwitterListTimelineOptions = {},
   ): Promise<TwitterTimelinePost[]> {
-    return this.readService.getListTimeline(listId, options);
+    return observeXRequest(
+      this.creditAlerts,
+      this.readService.getListTimeline(listId, options),
+    );
   }
 
   /**
@@ -404,23 +430,7 @@ export class TwitterService {
       /** Decrypted OAuth2 user access token (brand credential). */
       accessToken?: string;
     } = {},
-  ): Promise<
-    Array<{
-      id: string;
-      text: string;
-      createdAt?: Date;
-      authorId?: string;
-      authorUsername?: string;
-      authorName?: string;
-      authorFollowersCount?: number;
-      inReplyToId: string | null;
-      metrics?: {
-        likes: number;
-        comments: number;
-        shares: number;
-      };
-    }>
-  > {
+  ): Promise<TwitterConversationReply[]> {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     const cleanId = tweetId.trim();
     if (!cleanId) {
@@ -447,64 +457,13 @@ export class TwitterService {
         searchParams.since_id = options.sinceId;
       }
 
-      const result = (await client.v2.get(
-        'tweets/search/recent',
-        searchParams,
-      )) as {
-        data?: Array<{
-          id: string;
-          text?: string;
-          created_at?: string;
-          author_id?: string;
-          conversation_id?: string;
-          referenced_tweets?: Array<{ type: string; id: string }>;
-          public_metrics?: {
-            like_count?: number;
-            reply_count?: number;
-            retweet_count?: number;
-          };
-        }>;
-        includes?: {
-          users?: Array<{
-            id: string;
-            username?: string;
-            name?: string;
-            public_metrics?: { followers_count?: number };
-          }>;
-        };
-      };
-
-      const usersById = new Map(
-        (result.includes?.users ?? []).map((user) => [user.id, user]),
+      const replies = this.responseMapper.mapConversationReplies(
+        (await observeXRequest(
+          this.creditAlerts,
+          client.v2.get('tweets/search/recent', searchParams),
+        )) as TwitterConversationResponse,
+        cleanId,
       );
-
-      const replies = (result.data ?? [])
-        .filter((tweet) => tweet.id !== cleanId)
-        .map((tweet) => {
-          const author = usersById.get(tweet.author_id ?? '');
-          const repliedTo = tweet.referenced_tweets?.find(
-            (ref) => ref.type === 'replied_to',
-          );
-          return {
-            authorFollowersCount: author?.public_metrics?.followers_count,
-            authorId: tweet.author_id,
-            authorName: author?.name,
-            authorUsername: author?.username,
-            createdAt: tweet.created_at
-              ? new Date(tweet.created_at)
-              : undefined,
-            id: tweet.id,
-            inReplyToId: repliedTo?.id ?? cleanId,
-            metrics: tweet.public_metrics
-              ? {
-                  comments: tweet.public_metrics.reply_count ?? 0,
-                  likes: tweet.public_metrics.like_count ?? 0,
-                  shares: tweet.public_metrics.retweet_count ?? 0,
-                }
-              : undefined,
-            text: tweet.text ?? '',
-          };
-        });
 
       this.loggerService.log(
         `${caller} found ${replies.length} replies for conversation ${cleanId}`,
@@ -517,10 +476,18 @@ export class TwitterService {
       return replies;
     } catch (error: unknown) {
       const providerError = toTwitterProviderError(error);
-      this.loggerService.error(
-        `${caller} failed for conversation ${cleanId}`,
-        providerError,
-      );
+      // The caller may read the same replies with the app token next, so it
+      // reports the error once no token is left. This line says which one X
+      // refused.
+      this.loggerService.warn(`${caller} failed for conversation ${cleanId}`, {
+        error:
+          providerError instanceof Error
+            ? providerError.message
+            : String(providerError),
+        source: options.accessToken ? 'brand-oauth' : 'app-bearer',
+        statusCode: readTwitterHttpStatus(error),
+        tweetId: cleanId,
+      });
       throw providerError;
     }
   }
@@ -532,9 +499,12 @@ export class TwitterService {
     userId: string,
     options: { maxResults?: number } = {},
   ): Promise<TwitterResolvedUser[]> {
-    return this.readService.getUsers(
-      `users/${userId}/followers`,
-      options.maxResults,
+    return observeXRequest(
+      this.creditAlerts,
+      this.readService.getUsers(
+        `users/${userId}/followers`,
+        options.maxResults,
+      ),
     );
   }
 
@@ -545,9 +515,12 @@ export class TwitterService {
     tweetId: string,
     options: { maxResults?: number } = {},
   ): Promise<TwitterResolvedUser[]> {
-    return this.readService.getUsers(
-      `tweets/${tweetId}/liking_users`,
-      options.maxResults,
+    return observeXRequest(
+      this.creditAlerts,
+      this.readService.getUsers(
+        `tweets/${tweetId}/liking_users`,
+        options.maxResults,
+      ),
     );
   }
 
@@ -558,9 +531,12 @@ export class TwitterService {
     tweetId: string,
     options: { maxResults?: number } = {},
   ): Promise<TwitterResolvedUser[]> {
-    return this.readService.getUsers(
-      `tweets/${tweetId}/retweeted_by`,
-      options.maxResults,
+    return observeXRequest(
+      this.creditAlerts,
+      this.readService.getUsers(
+        `tweets/${tweetId}/retweeted_by`,
+        options.maxResults,
+      ),
     );
   }
 
@@ -582,11 +558,14 @@ export class TwitterService {
     options: { limit?: number; sinceId?: string } = {},
     credentialId?: string,
   ): Promise<TwitterInboxTweet[]> {
-    return this.inboxService.listMentions(
-      organizationId,
-      brandId,
-      options,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.inboxService.listMentions(
+        organizationId,
+        brandId,
+        options,
+        credentialId,
+      ),
     );
   }
 
@@ -604,11 +583,14 @@ export class TwitterService {
     } = {},
     credentialId?: string,
   ): Promise<TwitterMentionsPage> {
-    return this.inboxService.listMentionsPage(
-      organizationId,
-      brandId,
-      options,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.inboxService.listMentionsPage(
+        organizationId,
+        brandId,
+        options,
+        credentialId,
+      ),
     );
   }
 
@@ -641,11 +623,14 @@ export class TwitterService {
     options: { limit?: number; paginationToken?: string } = {},
     credentialId?: string,
   ): Promise<TwitterDirectMessageListing> {
-    return this.inboxService.listDirectMessages(
-      organizationId,
-      brandId,
-      options,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.inboxService.listDirectMessages(
+        organizationId,
+        brandId,
+        options,
+        credentialId,
+      ),
     );
   }
 
@@ -663,12 +648,15 @@ export class TwitterService {
     message: string,
     credentialId?: string,
   ): Promise<void> {
-    return this.inboxService.sendCommentReplyDm(
-      organizationId,
-      brandId,
-      recipientId,
-      message,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.inboxService.sendCommentReplyDm(
+        organizationId,
+        brandId,
+        recipientId,
+        message,
+        credentialId,
+      ),
     );
   }
 
@@ -690,17 +678,20 @@ export class TwitterService {
     mediaSource: TwitterMediaSource = 'external',
     inReplyToTweetId?: string,
   ): Promise<string> {
-    return this.publishingService.uploadMedia(
-      organizationId,
-      brandId,
-      mediaUrls,
-      caption,
-      mediaType,
-      quoteTweetId,
-      settings,
-      credentialId,
-      mediaSource,
-      inReplyToTweetId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.publishingService.uploadMedia(
+        organizationId,
+        brandId,
+        mediaUrls,
+        caption,
+        mediaType,
+        quoteTweetId,
+        settings,
+        credentialId,
+        mediaSource,
+        inReplyToTweetId,
+      ),
     );
   }
 
@@ -720,13 +711,16 @@ export class TwitterService {
     settings: ChannelTargetSettings = {},
     credentialId?: string,
   ): Promise<string> {
-    return this.publishingService.postTweet(
-      organizationId,
-      brandId,
-      text,
-      inReplyToTweetId,
-      settings,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.publishingService.postTweet(
+        organizationId,
+        brandId,
+        text,
+        inReplyToTweetId,
+        settings,
+        credentialId,
+      ),
     );
   }
 
@@ -740,19 +734,7 @@ export class TwitterService {
       credentialId?: string;
       organizationId?: string;
     } = {},
-  ): Promise<{
-    authorId?: string;
-    authorUsername?: string;
-    conversationId?: string;
-    createdAt?: string;
-    id: string;
-    likeCount?: number;
-    repliedToId?: string;
-    replyCount?: number;
-    retweetCount?: number;
-    text: string;
-    url: string;
-  }> {
+  ): Promise<TwitterTweetDetail> {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     try {
       let client = this.twitterClient;
@@ -769,19 +751,22 @@ export class TwitterService {
         client = new TwitterApi(EncryptionUtil.decrypt(accessToken));
       }
 
-      const response = await client.v2.singleTweet(tweetId, {
-        'tweet.fields': [
-          'created_at',
-          'public_metrics',
-          'author_id',
-          'text',
-          'conversation_id',
-          'referenced_tweets',
-          'note_tweet',
-        ],
-        expansions: ['author_id'],
-        'user.fields': ['username', 'name'],
-      });
+      const response = await observeXRequest(
+        this.creditAlerts,
+        client.v2.singleTweet(tweetId, {
+          'tweet.fields': [
+            'created_at',
+            'public_metrics',
+            'author_id',
+            'text',
+            'conversation_id',
+            'referenced_tweets',
+            'note_tweet',
+          ],
+          expansions: ['author_id'],
+          'user.fields': ['username', 'name'],
+        }),
+      );
 
       const tweet = response.data;
       if (!tweet?.id || !tweet.text) {
@@ -827,13 +812,16 @@ export class TwitterService {
     settings: ChannelTargetSettings = {},
     credentialId?: string,
   ): Promise<string> {
-    return this.publishingService.quoteTweet(
-      organizationId,
-      brandId,
-      text,
-      quoteTweetId,
-      settings,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.publishingService.quoteTweet(
+        organizationId,
+        brandId,
+        text,
+        quoteTweetId,
+        settings,
+        credentialId,
+      ),
     );
   }
 
@@ -846,11 +834,14 @@ export class TwitterService {
     tweetId: string,
     credentialId?: string,
   ): Promise<{ reposted: boolean; tweetId: string }> {
-    return this.publishingService.repostTweet(
-      organizationId,
-      brandId,
-      tweetId,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.publishingService.repostTweet(
+        organizationId,
+        brandId,
+        tweetId,
+        credentialId,
+      ),
     );
   }
 
@@ -863,11 +854,14 @@ export class TwitterService {
     tweetId: string,
     credentialId?: string,
   ): Promise<{ deleted: boolean; tweetId: string }> {
-    return this.publishingService.deleteTweet(
-      organizationId,
-      brandId,
-      tweetId,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.publishingService.deleteTweet(
+        organizationId,
+        brandId,
+        tweetId,
+        credentialId,
+      ),
     );
   }
 
@@ -882,12 +876,15 @@ export class TwitterService {
     credentialId?: string,
     mediaSource: TwitterMediaSource = 'external',
   ): Promise<string> {
-    return this.publishingService.uploadArticleImage(
-      organizationId,
-      brandId,
-      imageUrl,
-      credentialId,
-      mediaSource,
+    return observeXRequest(
+      this.creditAlerts,
+      this.publishingService.uploadArticleImage(
+        organizationId,
+        brandId,
+        imageUrl,
+        credentialId,
+        mediaSource,
+      ),
     );
   }
 
@@ -900,11 +897,14 @@ export class TwitterService {
     payload: ArticleCreateDraftRequest,
     credentialId?: string,
   ): Promise<CreateXArticleDraftResult> {
-    return this.publishingService.createArticleDraft(
-      organizationId,
-      brandId,
-      payload,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.publishingService.createArticleDraft(
+        organizationId,
+        brandId,
+        payload,
+        credentialId,
+      ),
     );
   }
 
@@ -917,11 +917,14 @@ export class TwitterService {
     articleId: string,
     credentialId?: string,
   ): Promise<PublishXArticleResult> {
-    return this.publishingService.publishArticle(
-      organizationId,
-      brandId,
-      articleId,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.publishingService.publishArticle(
+        organizationId,
+        brandId,
+        articleId,
+        credentialId,
+      ),
     );
   }
 

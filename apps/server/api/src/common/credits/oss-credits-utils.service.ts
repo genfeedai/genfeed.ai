@@ -151,6 +151,11 @@ export class OssCreditsUtilsService implements ICreditsUtilsService {
     return this.getWalletSnapshot(input.organizationId);
   }
 
+  // Unlimited wallets never place a hold or publish a balance change.
+  async releaseAgentRoundHolds(): Promise<undefined> {
+    return undefined;
+  }
+
   async releaseReservation(
     input: IReleaseCreditReservationInput,
   ): Promise<ICreditWalletSnapshot> {

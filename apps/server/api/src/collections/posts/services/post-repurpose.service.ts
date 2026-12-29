@@ -1,6 +1,8 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { ContentGeneratorService } from '@api/collections/content-intelligence/services/content-generator.service';
 import { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
 import type { PostDocument } from '@api/collections/posts/post.schema';
+import { assertAgentPostRoom } from '@api/collections/posts/services/agent-post-limit.util';
 import {
   type ChannelMediaItem,
   channelValidationIssues,
@@ -48,6 +50,8 @@ import {
 } from '@nestjs/common';
 
 export interface RepurposePostParams {
+  /** Set when a content agent asks, so the draft counts for its limits. */
+  agentRun?: { strategyId: string; workflowExecutionId?: string };
   credentialId?: string;
   mode: PostRepurposeMode;
   organizationId: string;
@@ -136,6 +140,7 @@ export class PostRepurposeService {
 
     const order = await this.resolveGroupOrder(params.organizationId, source);
     const draft = await this.postsService.create({
+      agentStrategyId: params.agentRun?.strategyId,
       brandId: source.brandId,
       category: source.category as PostCreateInput['category'],
       credentialId: credentialId ?? null,
@@ -153,6 +158,7 @@ export class PostRepurposeService {
       targetValidationState: outcome.validation.validationState,
       timezone: source.timezone || 'UTC',
       userId: params.userId,
+      workflowExecutionId: params.agentRun?.workflowExecutionId,
     });
 
     await this.recalculateGroup(params, source);
@@ -183,6 +189,11 @@ export class PostRepurposeService {
       });
     }
 
+    if (params.agentRun)
+      await assertAgentPostRoom(this.prisma, {
+        ...params.agentRun,
+        organizationId: params.organizationId,
+      });
     const generated = await this.contentGeneratorService.generateContent(
       params.organizationId,
       {
@@ -213,6 +224,7 @@ export class PostRepurposeService {
 
     const turboRun = await this.turboRunService.createManualReviewTurboRun(
       {
+        agentStrategyId: params.agentRun?.strategyId,
         brandId: source.brandId,
         items: [
           {
@@ -225,6 +237,7 @@ export class PostRepurposeService {
             prompt: this.buildRewriteInstruction(params.platform, source),
             sourceActionId: source.id,
             sourceWorkflowName: REPURPOSE_WORKFLOW_NAME,
+            workflowExecutionId: params.agentRun?.workflowExecutionId,
           },
         ],
       },
@@ -338,6 +351,8 @@ export class PostRepurposeService {
       throw new NotFoundException('Post', params.postId);
     }
 
+    assertPlatformAvailable(source.platform);
+    assertPlatformAvailable(params.platform);
     return source;
   }
 

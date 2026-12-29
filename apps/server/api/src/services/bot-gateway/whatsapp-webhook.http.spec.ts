@@ -10,6 +10,8 @@ import { BotGatewayService } from '@api/services/bot-gateway/bot-gateway.service
 import { BotChatService } from '@api/services/bot-gateway/chat/bot-chat.service';
 import { TelegramChatTransport } from '@api/services/bot-gateway/chat/telegram-chat.transport';
 import { WhatsappChatTransport } from '@api/services/bot-gateway/chat/whatsapp-chat.transport';
+import { DiscordChatInteractionsService } from '@api/services/bot-gateway/services/discord-chat-interactions.service';
+import { SlackChatEventsService } from '@api/services/bot-gateway/services/slack-chat-events.service';
 import { TelegramGroupConnectService } from '@api/services/bot-gateway/services/telegram-group-connect.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import { WhatsappService } from '@api/services/integrations/whatsapp/services/whatsapp.service';
@@ -124,7 +126,12 @@ describe('the WhatsApp webhook', () => {
           useValue: { handleInteraction: async () => reply },
         },
         { provide: DiscordBotAdapter, useValue: {} },
+        { provide: DiscordChatInteractionsService, useValue: {} },
         { provide: SlackBotAdapter, useValue: {} },
+        {
+          provide: SlackChatEventsService,
+          useValue: { answer: async () => null },
+        },
         { provide: TelegramBotAdapter, useValue: {} },
         { provide: TelegramChatTransport, useValue: {} },
         { provide: TelegramGroupConnectService, useValue: {} },

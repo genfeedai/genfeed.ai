@@ -16,6 +16,12 @@ inputs:
   genfeed-cloud:
     description: TEST-ONLY. Sets NEXT_PUBLIC_GENFEED_E2E_DEPLOYMENT because these production builds run on localhost against the hosted API. 'false' builds the Community default; 'true' builds the Cloud cohort that exercises org billing. Ignored on any *.genfeed.ai host.
     default: 'false'
+  stripe-price-payg:
+    description: Price the Cloud cohort buys credits with. A browser test against a real API passes the one its Stripe sells.
+    default: price_playwright_payg
+  node-version:
+    description: Node.js version that runs the tests and the app
+    default: '26.x'
   install-command:
     description: Dependency installation command
     default: bun install --frozen-lockfile
@@ -25,13 +31,14 @@ runs:
     - name: Setup Bun environment
       uses: ./.github/actions/setup-bun-env
       with:
+        node-version: ${{ inputs.node-version }}
         install-command: ${{ inputs.install-command }}
         cache-playwright: 'true'
     - name: Build app
       shell: bash
       env:
         NEXT_PUBLIC_PLAYWRIGHT_TEST: ${{ inputs.test-mode }}
-        NEXT_PUBLIC_STRIPE_PRICE_PAYG: ${{ inputs.genfeed-cloud == 'true' && 'price_playwright_payg' || '' }}
+        NEXT_PUBLIC_STRIPE_PRICE_PAYG: ${{ inputs.genfeed-cloud == 'true' && inputs.stripe-price-payg || '' }}
         NEXT_PUBLIC_GENFEED_E2E_DEPLOYMENT: ${{ inputs.genfeed-cloud == 'true' && 'cloud' || 'self-hosted' }}
         NEXT_PUBLIC_API_ENDPOINT: ${{ inputs.api-endpoint }}
         NEXT_PUBLIC_API_URL: ${{ inputs.api-endpoint }}

@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import {
   hasPartialSocialWarmupScopes,
@@ -31,6 +35,7 @@ import type {
 import { type Credential, type Prisma } from '@genfeedai/prisma';
 import { readString } from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 
@@ -140,7 +145,11 @@ export class AccountHealthService {
   ): Promise<AccountHealthSummary[]> {
     const credentials = await this.prisma.credential.findMany({
       orderBy: { createdAt: 'asc' },
-      where: scopedWhere(organizationId, { brandId, isConnected: true }),
+      where: scopedWhere(organizationId, {
+        brandId,
+        isConnected: true,
+        ...hiddenYoutubeWhere('YOUTUBE'),
+      }),
     });
 
     if (credentials.length === 0) return [];
@@ -257,7 +266,9 @@ export class AccountHealthService {
     // (TikTok authorized-signal persistence, token refreshes). A stale
     // read-modify-write replacement would erase their keys, so the health
     // signals are merged atomically with `jsonb ||` in the database instead.
-    await this.prisma.$executeRaw`
+    await runHandledRawSql(
+      'checked-records',
+      () => this.prisma.$executeRaw`
       UPDATE "credentials"
       SET "warmupAssessedAt" = ${assessedAt},
           "warmupRiskLevel" = ${summary.riskLevel},
@@ -269,7 +280,8 @@ export class AccountHealthService {
       WHERE "id" = ${credential.id}
         AND "organizationId" = ${params.organizationId}
         AND "isDeleted" = false
-    `;
+    `,
+    );
 
     return summary;
   }
@@ -289,6 +301,7 @@ export class AccountHealthService {
     if (!credential) {
       throw new NotFoundException('Credential');
     }
+    assertPlatformAvailable(credential.platform);
 
     return credential;
   }

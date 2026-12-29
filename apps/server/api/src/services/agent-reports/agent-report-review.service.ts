@@ -1,3 +1,8 @@
+import {
+  isYoutubeHiddenFromChatApps,
+  isYoutubePlatform,
+  YoutubeAppOnlyException,
+} from '@api/action-origin/youtube-app-only.policy';
 import { AgentReportAccessService } from '@api/services/agent-reports/agent-report-access.service';
 import {
   type AgentReportReviewToken,
@@ -90,6 +95,17 @@ export class AgentReportReviewService {
     });
     if (!strategy)
       throw new BadRequestException('This review action is unavailable');
+    if (isYoutubeHiddenFromChatApps()) {
+      const post = await this.prisma.post.findFirst({
+        select: { credential: { select: { platform: true } }, platform: true },
+        where: scopedWhere(input.organizationId, { id: receipt.postId }),
+      });
+      if (
+        isYoutubePlatform(post?.platform) ||
+        isYoutubePlatform(post?.credential?.platform)
+      )
+        throw new YoutubeAppOnlyException();
+    }
     const claimed = await this.cache.getdel<AgentReportReviewToken>(key);
     if (!claimed)
       throw new BadRequestException(

@@ -1,6 +1,7 @@
 import type { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
+import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
 import { CreditTransactionCategory } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -33,22 +34,26 @@ describe('CreditTransactionsService.getLatestPaidGrantCredits', () => {
     linkFindMany.mockResolvedValue([]);
   });
 
-  it('counts paid grants recorded on the shared billing account', async () => {
+  it('takes the newer of the own and billing account paid grants', async () => {
     organizationFindFirst.mockResolvedValue({ billingAccountId: 'ba_1' });
     billingAccountFindFirst.mockResolvedValue({ id: 'ba_1', isDeleted: false });
+    creditTransactionFindFirst.mockImplementation(
+      async ({ where }: { where: { billingAccountId?: string } }) =>
+        where.billingAccountId === 'ba_1'
+          ? { amount: 10_000, createdAt: new Date('2026-12-02T00:00:00.000Z') }
+          : { amount: 500, createdAt: new Date('2026-12-01T00:00:00.000Z') },
+    );
 
     await expect(
       buildService().getLatestPaidGrantCredits('org_b'),
     ).resolves.toBe(10_000);
 
-    const where = creditTransactionFindFirst.mock.calls[0][0].where;
-    expect(where.AND[1]).toEqual({
-      OR: [
-        { isDeleted: false, organizationId: 'org_b' },
-        { billingAccountId: 'ba_1', isDeleted: false },
-      ],
-    });
-    expect(where.AND[0].category).toEqual({ in: ['add', 'reset'] });
+    expect(
+      creditTransactionFindFirst.mock.calls.map(([query]) => query.where),
+    ).toEqual([
+      expect.objectContaining({ isDeleted: false, organizationId: 'org_b' }),
+      expect.objectContaining({ billingAccountId: 'ba_1', isDeleted: false }),
+    ]);
   });
 
   it("falls back to the organization's own grants without a billing account", async () => {
@@ -56,9 +61,26 @@ describe('CreditTransactionsService.getLatestPaidGrantCredits', () => {
 
     await buildService().getLatestPaidGrantCredits('org_a');
 
-    expect(creditTransactionFindFirst.mock.calls[0][0].where.AND[1]).toEqual({
-      OR: [{ isDeleted: false, organizationId: 'org_a' }],
+    expect(creditTransactionFindFirst).toHaveBeenCalledOnce();
+    expect(creditTransactionFindFirst.mock.calls[0][0].where).toMatchObject({
+      category: { in: ['add', 'reset'] },
+      organizationId: 'org_a',
     });
+  });
+
+  it('reads the wallet through the client it is given', async () => {
+    const tx = {
+      billingAccountOrganization: { findMany: async () => [] },
+      creditTransaction: {
+        findFirst: async () => ({ amount: 250, createdAt: new Date() }),
+      },
+      organization: { findFirst: async () => ({ billingAccountId: null }) },
+    } as unknown as PrismaTransactionClient;
+    organizationFindFirst.mockResolvedValue({ billingAccountId: null });
+
+    await expect(
+      buildService().getLatestPaidGrantCredits('org_a', tx),
+    ).resolves.toBe(250);
   });
 
   it('returns null when nothing was ever paid', async () => {

@@ -4,6 +4,7 @@ import type {
   ServerCredentialStore,
 } from '@api/collections/credentials/credentials.port';
 import type { CredentialPlatform } from '@genfeedai/contracts';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { traced } from '@libs/tracing/traced';
 
 /**
@@ -102,9 +103,7 @@ async function findRefreshedByPeer(options: RefreshDisconnectOptions): Promise<{
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (attempt > 0) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, options.graceMs ?? REFRESH_RACE_GRACE_MS),
-      );
+      await sleep(options.graceMs ?? REFRESH_RACE_GRACE_MS);
     }
 
     stored = await options.readStored();

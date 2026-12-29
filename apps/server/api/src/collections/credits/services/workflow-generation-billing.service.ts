@@ -1,7 +1,8 @@
 import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { ReservationEvidenceChangedException } from '@api/collections/credits/services/reservation-evidence-changed.exception';
-import { readWorkflowFalCompletionEvidence } from '@api/collections/credits/services/workflow-fal-completion-evidence.util';
+import { reportUnsettledWorkflowHold } from '@api/collections/credits/services/unsettled-workflow-hold.util';
+import { workflowOutputProof } from '@api/collections/credits/services/workflow-output-proof.util';
 import {
   MAX_SERIALIZABLE_CONFLICT_ATTEMPTS,
   retryTransactionStart,
@@ -12,6 +13,9 @@ import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.uti
 import {
   assertWorkflowExecutionAdmission,
   lockWorkflowExecutionFunding,
+  recordWorkflowResume,
+  renewWorkflowExecutionDeadline,
+  saveWorkflowResume,
 } from '@api/helpers/utils/credits/workflow-execution-admission.util';
 import {
   workflowExecutionGenerationBillingSchema as fundingSchema,
@@ -26,6 +30,8 @@ import {
 } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import { lockWorkflowFundingRecoveryExecution } from '@api/helpers/utils/credits/workflow-generation-recovery.util';
 import {
+  allocationHoldAmount,
+  assertWorkflowRunAffordable,
   calculateWorkflowGenerationSettlement,
   singleChargedWorkflowAsset,
   workflowGenerationHoldAmount,
@@ -70,11 +76,31 @@ const TERMINAL_CLOSE_MAX_PAGES = 10;
 @Traced()
 @Injectable()
 export class WorkflowGenerationBillingService {
+  private terminalSweepCursor?: string;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly credits: CreditsUtilsService,
     private readonly logger: LoggerService,
   ) {}
+
+  /**
+   * Refuses a run that could pay for its media but not for the lip-sync after
+   * it, before anything is held or generated. A run without lip-sync is judged
+   * by its hold alone.
+   */
+  async assertRunAffordable(
+    organizationId: string,
+    allocations: WorkflowGenerationManifest['allocations'],
+    lipSyncCredits: number,
+  ): Promise<void> {
+    if (lipSyncCredits <= 0) return;
+    assertWorkflowRunAffordable(
+      allocations,
+      lipSyncCredits,
+      await this.credits.getOrganizationCreditsBalance(organizationId),
+    );
+  }
 
   async prepareFunding(
     input: WorkflowGenerationManifest,
@@ -116,17 +142,7 @@ export class WorkflowGenerationBillingService {
         state: 'preparing',
         manifest,
         manifestHash: quoteSnapshotHash(manifest),
-        holdAmount: manifest.allocations
-          .reduce(
-            (amount, allocation) =>
-              amount.plus(
-                allocation.billingMode === 'credits'
-                  ? (allocation.quote?.credits ?? 0)
-                  : 0,
-              ),
-            new Prisma.Decimal(0),
-          )
-          .toString(),
+        holdAmount: allocationHoldAmount(manifest.allocations).toString(),
         reservationId: null,
         expiresAt: new Date(
           Date.now() + MEDIA_GENERATION_HOLD_TTL_MS,
@@ -257,6 +273,29 @@ export class WorkflowGenerationBillingService {
     return funded;
   }
 
+  /**
+   * Gives a run that waited, at a review or a delay, a new deadline for starting
+   * its next steps. The run keeps its one hold RESERVED until it ends, so this
+   * reserves nothing, charges nothing and changes neither amount nor price; the
+   * end of the run still settles or releases that hold. Funding that is closed
+   * stays closed.
+   */
+  async renewAdmission(
+    executionId: string,
+    organizationId: string,
+    now = new Date(),
+  ): Promise<void> {
+    await this.serializable(async (tx) => {
+      const renewed = await renewWorkflowExecutionDeadline(
+        tx,
+        executionId,
+        organizationId,
+        now,
+      );
+      if (renewed) await this.persist(tx, renewed);
+    });
+  }
+
   /** Legacy and hidden-mirror runs have no source or funding and stay unfenced. */
   async admitClaimedNode(
     tx: Prisma.TransactionClient,
@@ -363,6 +402,7 @@ export class WorkflowGenerationBillingService {
       nodeId: string;
       organizationId: string;
       provider: string;
+      providerResult?: unknown;
     },
     evidence:
       | {
@@ -411,33 +451,17 @@ export class WorkflowGenerationBillingService {
       return;
     }
     if (evidence.kind === 'completed') {
-      const fal =
-        continuation.provider === 'fal'
-          ? await readWorkflowFalCompletionEvidence(
-              tx,
-              { ...continuation, id: continuation.id ?? '' },
-              allocation,
-            )
-          : undefined;
       await this.recordOperationProof(
         tx,
         continuation.executionId,
         continuation.organizationId,
         {
-          artifacts: [
-            {
-              assetKey:
-                fal?.assetKey ??
-                `workflow-generation/${continuation.ingredientId}`,
-              ingredientId: continuation.ingredientId,
-              role: 'primary',
-            },
-          ],
-          completion: fal?.completion ?? {
-            ...allocation.dispatch.quantities,
-            completedOutputs: 1,
-            successfulRequests: 1,
-          },
+          ...(await workflowOutputProof(
+            tx,
+            continuation,
+            allocation,
+            evidence.providerJobId,
+          )),
           intentId: operationId,
           observedAt,
           operationId,
@@ -538,6 +562,22 @@ export class WorkflowGenerationBillingService {
     if (!plan) return;
     const updated = closeWorkflowDispatch(plan);
     if (updated !== plan) await this.persist(tx, updated);
+    else if (plan.resumedAt) await saveWorkflowResume(tx, plan, false);
+  }
+
+  /**
+   * A person continues a run that stopped for lack of credits: its media is
+   * paid for, so only the steps that hold their own credits may still start.
+   * Any other restart of the failed run takes that permission back.
+   */
+  async recordResume(
+    executionId: string,
+    organizationId: string,
+    isResumedByMember: boolean,
+  ): Promise<void> {
+    await this.serializable((tx) =>
+      recordWorkflowResume(tx, executionId, organizationId, isResumedByMember),
+    );
   }
 
   async closeExecution(
@@ -582,22 +622,23 @@ export class WorkflowGenerationBillingService {
   ): Promise<number> {
     const cutoff = new Date(now.getTime() - TERMINAL_CLOSE_GRACE_MS);
     let closed = 0;
-    let cursor: string | undefined;
-    // Holds of still-running executions sit at the front of an oldest-first
-    // scan, so page past them instead of re-reading the same rows each sweep.
+    // A hold that cannot close yet stays in this scan, so each sweep reads on
+    // from the last one and wraps around at the end.
     for (
       let page = 0;
       page < TERMINAL_CLOSE_MAX_PAGES && closed < limit;
       page++
     ) {
+      const after = this.terminalSweepCursor;
       // tenant-scope-ignore: platform maintenance sweep; every row carries its own organizationId and the close below is organization-scoped.
       const holds = await this.prisma.creditReservation.findMany({
-        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
         orderBy: { id: 'asc' },
         select: { id: true, organizationId: true, workloadId: true },
         take: TERMINAL_CLOSE_PAGE_SIZE,
         where: {
           createdAt: { lte: cutoff },
+          // A keyset, not a Prisma cursor: a settled hold leaves this filter.
+          ...(after ? { id: { gt: after } } : {}),
           isDeleted: false,
           status: CreditReservationStatus.RESERVED,
           workloadId: { not: null },
@@ -605,11 +646,15 @@ export class WorkflowGenerationBillingService {
         },
       });
       for (const { id, organizationId, workloadId } of holds) {
-        if (!workloadId || closed >= limit) continue;
+        if (closed >= limit) return closed;
+        this.terminalSweepCursor = id;
+        if (!workloadId) continue;
         closed += await this.closeIfTerminal(id, workloadId, organizationId);
       }
-      if (holds.length < TERMINAL_CLOSE_PAGE_SIZE) break;
-      cursor = holds[holds.length - 1].id;
+      if (holds.length < TERMINAL_CLOSE_PAGE_SIZE) {
+        this.terminalSweepCursor = undefined;
+        break;
+      }
     }
     return closed;
   }
@@ -633,7 +678,9 @@ export class WorkflowGenerationBillingService {
       });
       if (!execution) return 0;
       await this.closeExecution(executionId, organizationId);
-      const isUnsettled = await this.reportUnsettledHold(
+      const isUnsettled = await reportUnsettledWorkflowHold(
+        this.prisma,
+        this.logger,
         reservationId,
         executionId,
         organizationId,
@@ -646,40 +693,6 @@ export class WorkflowGenerationBillingService {
       });
       return 0;
     }
-  }
-
-  /**
-   * An operation that may have reached its provider keeps the whole hold until
-   * its outcome is proven. Nothing else reports that, so name what it waits on.
-   */
-  private async reportUnsettledHold(
-    reservationId: string,
-    executionId: string,
-    organizationId: string,
-  ): Promise<boolean> {
-    const hold = await this.prisma.creditReservation.findFirst({
-      select: { amount: true, metadata: true },
-      where: {
-        id: reservationId,
-        isDeleted: false,
-        organizationId,
-        status: CreditReservationStatus.RESERVED,
-      },
-    });
-    if (!hold) return false;
-    const metadata = z.record(z.string(), z.unknown()).parse(hold.metadata);
-    const { operations } = fundingSchema.parse(metadata.workflowFunding);
-    this.logger.warn('Workflow hold of a terminal execution cannot settle', {
-      amount: Number(hold.amount),
-      executionId,
-      operations: operations.map(({ operationId, phase }) => ({
-        operationId,
-        phase,
-      })),
-      organizationId,
-      reservationId,
-    });
-    return true;
   }
 
   /** Reattaches preparing/orphan holds and closes tombstones without inventing provider failure. */
@@ -847,6 +860,12 @@ export class WorkflowGenerationBillingService {
     if (hold.status !== CreditReservationStatus.RESERVED) return;
     const settlement = calculateWorkflowGenerationSettlement(plan);
     if (!settlement) return;
+    for (const operation of settlement.operations)
+      if (operation.absorbedCredits)
+        this.logger.warn('Workflow operation exceeded its hold', {
+          operationId: operation.operationId,
+          absorbedCredits: operation.absorbedCredits,
+        });
     const assetId = singleChargedWorkflowAsset(settlement.operations);
     if (settlement.actualAmount === 0)
       await this.credits.releaseReservation({
@@ -925,6 +944,7 @@ export class WorkflowGenerationBillingService {
           metadata: { equals: toPrismaJson(metadata) },
         },
         data: {
+          expiresAt: new Date(plan.expiresAt),
           metadata: toPrismaJson({ ...metadata, workflowFunding: plan }),
         },
       });

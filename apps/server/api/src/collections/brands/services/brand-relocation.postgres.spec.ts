@@ -28,6 +28,11 @@ import {
   vi,
 } from 'vitest';
 
+const runtime = vi.hoisted(() => ({ isCloud: false }));
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => runtime.isCloud,
+}));
 vi.unmock('@genfeedai/prisma');
 vi.unmock('@prisma/adapter-pg');
 // The service resolves the scheduler through ModuleRef; the real class pulls in
@@ -88,6 +93,7 @@ describe.skipIf(!connectionString)(
       });
     });
     beforeEach(() => {
+      runtime.isCloud = false;
       vi.clearAllMocks();
     });
     afterAll(async () => {
@@ -96,6 +102,30 @@ describe.skipIf(!connectionString)(
 
     const move = (s: Seed, to: string, actor = s.actor) =>
       service.relocateToOrganization(s.brand, { organizationId: to }, actor);
+
+    it('respects the brand limit of the destination, unless staff move the brand', async () => {
+      runtime.isCloud = true;
+      const s = await seed(prisma);
+      await prisma.organizationSetting.create({
+        data: { brandsLimit: 1, organizationId: s.destination },
+      });
+      const brandsInDestination = () =>
+        prisma.brand.count({
+          where: { isDeleted: false, organizationId: s.destination },
+        });
+
+      await expect(move(s, s.destination)).rejects.toMatchObject({
+        response: {
+          code: 'PLAN_LIMIT_EXCEEDED',
+          meta: { limit: 1, resource: 'brands' },
+        },
+        status: 403,
+      });
+      expect(await brandsInDestination()).toBe(1);
+
+      await move(s, s.destination, { ...s.actor, isSuperAdmin: true });
+      expect(await brandsInDestination()).toBe(2);
+    });
 
     async function orgOf(s: Seed): Promise<Record<string, string | null>> {
       const pick = async (
@@ -294,6 +324,48 @@ describe.skipIf(!connectionString)(
         ORDER BY 1, 2`;
 
       expect(notDeferrable).toEqual([]);
+    });
+
+    it('takes a moved thread off its computer and moves its turn claim along', async () => {
+      const s = await seed(prisma);
+      const { userId } = await prisma.organization.findUniqueOrThrow({
+        where: { id: s.source },
+      });
+      const device = await prisma.agentDevice.create({
+        data: {
+          installKey: randomUUID(),
+          name: 'Mac',
+          organizationId: s.source,
+          userId,
+        },
+      });
+      await prisma.agentThread.update({
+        data: { executionDeviceId: device.id },
+        where: { id: s.thread },
+      });
+      await prisma.agentTurnClaim.create({
+        data: {
+          deviceId: device.id,
+          expiresAt: new Date(),
+          organizationId: s.source,
+          threadId: s.thread,
+        },
+      });
+
+      await move(s, s.destination);
+
+      expect(
+        await prisma.agentThread.findUnique({
+          select: { executionDeviceId: true, organizationId: true },
+          where: { id: s.thread },
+        }),
+      ).toEqual({ executionDeviceId: null, organizationId: s.destination });
+      expect(
+        await prisma.agentTurnClaim.findUnique({
+          select: { organizationId: true },
+          where: { threadId: s.thread },
+        }),
+      ).toEqual({ organizationId: s.destination });
     });
 
     it('reopens and saves the relocated Video draft exclusively in its new organization', async () => {

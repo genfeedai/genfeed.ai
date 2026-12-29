@@ -60,19 +60,24 @@ function nonempty(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-/** The persisted request carries the actor; every other field is the closed scope. */
-export function buildBreakoutResponseExecutionRequest(
+/**
+ * The persisted input values: `request` is the closed scope the action node receives, and the
+ * actor sits beside it, where only the server-side admission reads it.
+ */
+export function buildBreakoutResponseExecutionInputValues(
   scope: BreakoutResponseExecutionScope,
   initiatingActor: WorkflowInitiatingActor,
 ) {
   return {
-    brandId: scope.brandId,
-    credentialId: scope.credentialId,
     initiatingActor,
-    organizationId: scope.organizationId,
-    platform: scope.platform,
-    responseId: scope.responseId,
-    strategyId: scope.strategyId,
+    request: {
+      brandId: scope.brandId,
+      credentialId: scope.credentialId,
+      organizationId: scope.organizationId,
+      platform: scope.platform,
+      responseId: scope.responseId,
+      strategyId: scope.strategyId,
+    },
   };
 }
 
@@ -103,7 +108,6 @@ export async function reauthorizeBreakoutActor(
 }
 
 const BREAKOUT_RESPONSE_RULE: HiddenWorkflowRule = {
-  holderKey: 'request',
   matches: (canonicalId) => canonicalId === BREAKOUT_RESPONSE_WORKFLOW_ID,
   // Only the native producer's direct enqueue; never a child of another workflow.
   rootSources: [BREAKOUT_RESPONSE_WORKFLOW_SOURCE],
@@ -118,12 +122,13 @@ async function readPinnedBreakoutExecution(
   tx: Prisma.TransactionClient,
   ref: HiddenExecutionRef,
 ): Promise<BreakoutResponseExecutionAdmission> {
-  const { actor, holder: persisted } = await validateHiddenExecutionChain(
+  const { actor, holder } = await validateHiddenExecutionChain(
     tx,
     ref,
     BREAKOUT_RESPONSE_RULE,
     { deny: denyBreakoutExecution },
   );
+  const persisted = record(holder.request);
   const { organizationId } = ref;
   for (const key of SCOPE_KEYS) {
     if (!nonempty(persisted[key])) denyBreakoutExecution();

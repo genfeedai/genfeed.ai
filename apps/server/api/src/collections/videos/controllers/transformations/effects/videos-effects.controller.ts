@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { settleSharedIngredientGeneration } from '@api/collections/ingredients/utils/ingredient-status-transition.util';
@@ -7,7 +6,6 @@ import { MetadataService } from '@api/collections/metadata/services/metadata.ser
 import { toStoredMediaMetadata } from '@api/collections/metadata/utils/stored-media-metadata.util';
 import { VideoRepostVariantDto } from '@api/collections/videos/dto/video-repost-variant.dto';
 import { VideosService } from '@api/collections/videos/services/videos.service';
-import { discardVideoOutput } from '@api/collections/videos/utils/video-processing-result.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -155,9 +153,8 @@ export class VideosEffectsController {
         const meta = await this.filesClientService.uploadToS3(
           ingredientData.id,
           `videos`,
-          { path: output, type: FileInputType.FILE },
+          { discardAfterUpload: true, path: output, type: FileInputType.FILE },
         );
-        discardVideoOutput(output, this.loggerService);
 
         await this.metadataService.patch(
           metadataData.id,
@@ -261,6 +258,7 @@ export class VideosEffectsController {
             ingredientData.id,
             `videos`,
             {
+              discardAfterUpload: true,
               path: output,
               type: FileInputType.FILE,
             },
@@ -294,15 +292,6 @@ export class VideosEffectsController {
               },
               user.id,
               getUserRoomName(user.id),
-            );
-          }
-
-          try {
-            fs.unlinkSync(output);
-          } catch (error: unknown) {
-            this.loggerService.warn(
-              `Failed to cleanup temp file: ${output}`,
-              error,
             );
           }
         })
@@ -408,7 +397,11 @@ export class VideosEffectsController {
           const meta = await this.filesClientService.uploadToS3(
             ingredientData.id,
             `videos`,
-            { path: output, type: FileInputType.FILE },
+            {
+              discardAfterUpload: true,
+              path: output,
+              type: FileInputType.FILE,
+            },
           );
 
           await this.metadataService.patch(
@@ -441,15 +434,6 @@ export class VideosEffectsController {
               },
               user.id,
               getUserRoomName(user.id),
-            );
-          }
-
-          try {
-            fs.unlinkSync(output);
-          } catch (error: unknown) {
-            this.loggerService.warn(
-              `Failed to cleanup temp file: ${output}`,
-              error,
             );
           }
         })

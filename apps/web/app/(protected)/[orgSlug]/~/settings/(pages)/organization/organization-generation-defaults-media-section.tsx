@@ -3,13 +3,12 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from '@ui/primitives/select';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import DefaultModelSelectItems from '@/features/models/components/models/DefaultModelSelectItems';
-import { useDefaultModelChoices } from '@/features/models/hooks/useDefaultModelChoices';
+import DefaultModelSelectValue from '@/features/models/components/models/DefaultModelSelectValue';
 import MixedBadge from '@/features/settings/modal/MixedBadge';
 import type { MediaSectionProps } from '@/features/settings/props/organization-generation-defaults-media-section.props';
 
@@ -55,6 +54,7 @@ const MEDIA_ROWS = [
 export default function OrganizationGenerationDefaultsMediaSection({
   models,
   values,
+  isReadOnly,
   mixedFields,
   onChange,
 }: MediaSectionProps) {
@@ -62,7 +62,6 @@ export default function OrganizationGenerationDefaultsMediaSection({
     'pages.organizationSettings.generationDefaults',
   );
   const translateMultiOrg = useTranslations('common.settings.multiOrg');
-  const { getSavedLabel } = useDefaultModelChoices();
 
   return (
     <SettingsSection
@@ -91,21 +90,22 @@ export default function OrganizationGenerationDefaultsMediaSection({
             label={translate(labelKey)}
           >
             <Select
+              disabled={isReadOnly}
               onValueChange={(value) =>
                 onChange(field, value === 'none' ? '' : value)
               }
               value={isMixed ? '' : values[field] || 'none'}
             >
               <SelectTrigger id={id} className="w-full">
-                <SelectValue
+                <DefaultModelSelectValue
+                  {...scope}
                   placeholder={
                     isMixed
                       ? translateMultiOrg('mixed')
                       : translate(placeholderKey)
                   }
-                >
-                  {isMixed ? undefined : getSavedLabel(scope, values[field])}
-                </SelectValue>
+                  savedKey={isMixed ? '' : values[field]}
+                />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">

@@ -18,7 +18,7 @@ import { getPendingApproval } from '@/features/workflows/utils/workflow-run';
 
 /** When a run started, how long it took and what it cost. */
 export default function RunFactLine({ execution }: RunSectionProps) {
-  const translate = useTranslations('common.automation.workflows.runDetail');
+  const translate = useTranslations('pages.automation.workflows.runDetail');
   const isActive = !isTerminalWorkflowExecutionStatus(execution.status);
   // Nothing is being made while the run waits for a person, so there is no
   // step in progress and no time left to estimate.

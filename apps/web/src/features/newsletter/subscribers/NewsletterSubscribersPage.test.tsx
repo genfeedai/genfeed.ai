@@ -57,6 +57,16 @@ describe('NewsletterSubscribersPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('leaves the newsletter settings to the menu', () => {
+    const { container } = render(<NewsletterSubscribersPage />, {
+      wrapper: queryClientWrapper(createTestQueryClient()),
+    });
+
+    expect(
+      container.querySelector('a[href$="/newsletter/settings"]'),
+    ).toBeNull();
+  });
+
   it.each([
     [1, 'subscriber'],
     [61, 'subscribers'],

@@ -1,3 +1,4 @@
+import { isDesktopSessionKey } from '@api/authorization/brand-access/mcp-session-brand-view.util';
 import {
   MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY,
   MCP_OAUTH_SESSION_KIND,
@@ -12,6 +13,7 @@ export interface ActorApiKeyLookup {
 }
 
 export interface ActorApiKey {
+  expiresAt: Date | null;
   metadata: Prisma.JsonValue;
   scopes: string[];
 }
@@ -28,11 +30,11 @@ function isSwitchableMcpSession(metadata: Prisma.JsonValue): boolean {
 
 /**
  * Reads the live API key behind an actor. The key row keeps the organization
- * it was issued for, while a switchable MCP session acts in another
- * organization of its user (`actor.organizationId`). So the key is found by
- * id and owner, and it counts only when it was issued for the acting
- * organization or is a session its user let switch organizations. Membership
- * in the acting organization is the caller's own check.
+ * it was issued for, while a switchable MCP session or a Desktop sign-in acts
+ * in another organization of its user (`actor.organizationId`). So the key is
+ * found by id and owner, and it counts only when it was issued for the acting
+ * organization or is one of those two sessions. Membership in the acting
+ * organization is the caller's own check.
  *
  * Organization is a root model, so reading the key through it does not
  * inherit the request tenant, which is the acting organization here.
@@ -56,7 +58,10 @@ export const findActorApiKey = traced(
       where: { apiKeys: { some: keyWhere } },
       select: {
         id: true,
-        apiKeys: { where: keyWhere, select: { metadata: true, scopes: true } },
+        apiKeys: {
+          where: keyWhere,
+          select: { expiresAt: true, metadata: true, scopes: true },
+        },
       },
     });
     const key = issuer?.apiKeys[0];
@@ -65,7 +70,8 @@ export const findActorApiKey = traced(
     }
     if (
       issuer.id !== actor.organizationId &&
-      !isSwitchableMcpSession(key.metadata)
+      !isSwitchableMcpSession(key.metadata) &&
+      !isDesktopSessionKey(key.metadata)
     ) {
       return null;
     }

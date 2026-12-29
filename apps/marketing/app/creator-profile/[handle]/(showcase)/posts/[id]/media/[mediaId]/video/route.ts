@@ -9,8 +9,8 @@ import { getPostMedia } from '@genfeedai/helpers/content/public-post.helper';
  * page that carries it (the homepage proof wall) is cached for much longer, so
  * the tile broke once the link in the cached HTML expired. This route reads the
  * public post again, so it only serves media the post lists as public, and
- * redirects to a freshly signed link. The redirect is kept for a minute only,
- * well inside the grant's life.
+ * redirects to a freshly signed link. The edge keeps the redirect for five
+ * minutes and a browser for one, so a link always has over half of its life left.
  */
 
 interface PostVideoRouteProps {
@@ -21,7 +21,7 @@ interface PostVideoRouteProps {
   }>;
 }
 
-const REDIRECT_CACHE_CONTROL = 'public, max-age=60, s-maxage=60';
+const REDIRECT_CACHE_CONTROL = 'public, max-age=60, s-maxage=300';
 
 export async function GET(
   _request: Request,

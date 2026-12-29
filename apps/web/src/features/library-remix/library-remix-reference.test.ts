@@ -1,11 +1,10 @@
 import { AGENT_ARTIFACT_SERIALIZER_BY_KIND } from '@genfeedai/contracts/interfaces';
-import { describe, expect, it } from 'vitest';
 import {
-  buildLibraryArtifactReference,
-  buildLibraryRemixIntentHref,
-  encodeLibraryRemixSource,
-  parseLibraryRemixSource,
-} from './library-remix-reference';
+  buildContextualRemixHref,
+  encodeContextualRemixSource,
+} from '@genfeedai/utils/url/contextual-remix-url.util';
+import { describe, expect, it } from 'vitest';
+import { buildLibraryArtifactReference } from './library-remix-reference';
 
 const context = {
   brandId: 'brand-1',
@@ -28,34 +27,57 @@ describe('Library Remix references', () => {
       recordVersion: '7',
       serializer: AGENT_ARTIFACT_SERIALIZER_BY_KIND.ingredient,
     });
-    expect(reference && encodeLibraryRemixSource(reference)).toBe(
+    expect(reference && encodeContextualRemixSource(reference)).toBe(
       'ingredient:ingredient_1',
     );
   });
 
-  it.each([
-    '',
-    'post:post-1',
-    'ingredient:',
-    ':ingredient-1',
-    'ingredient:../../forged',
-    'ingredient:undefined',
-  ])('rejects malformed or unsupported source intent %s', (value) => {
-    expect(parseLibraryRemixSource(value, context)).toBeNull();
-  });
+  it.each(['', 'ingredient:1', '../../forged', 'undefined', 'null'])(
+    'rejects malformed record id %s',
+    (recordId) => {
+      expect(
+        buildLibraryArtifactReference({
+          ...context,
+          kind: 'ingredient',
+          recordId,
+        }),
+      ).toBeNull();
+    },
+  );
 
   it('rejects a malformed source version pin', () => {
     expect(
-      parseLibraryRemixSource(
-        'ingredient:ingredient-1',
-        context,
-        '../../latest',
-      ),
+      buildLibraryArtifactReference({
+        ...context,
+        kind: 'ingredient',
+        recordId: 'ingredient-1',
+        recordVersion: '../../latest',
+      }),
     ).toBeNull();
   });
 
-  it('reconstructs scope from effective context rather than URL authority', () => {
-    expect(parseLibraryRemixSource('asset:asset-1', context)).toEqual({
+  it.each([{ brandId: ' ' }, { organizationId: '' }])(
+    'requires both parts of the effective scope',
+    (missing) => {
+      expect(
+        buildLibraryArtifactReference({
+          ...context,
+          ...missing,
+          kind: 'asset',
+          recordId: 'asset-1',
+        }),
+      ).toBeNull();
+    },
+  );
+
+  it('scopes an unversioned asset to the effective context', () => {
+    expect(
+      buildLibraryArtifactReference({
+        ...context,
+        kind: 'asset',
+        recordId: 'asset-1',
+      }),
+    ).toEqual({
       ...context,
       kind: 'asset',
       recordId: 'asset-1',
@@ -73,7 +95,7 @@ describe('Library Remix references', () => {
 
     expect(
       reference &&
-        buildLibraryRemixIntentHref(
+        buildContextualRemixHref(
           '/acme/moonrise/publishing/remix?thread=thread-1&overlay=library-picker&folder=recent',
           reference,
         ),

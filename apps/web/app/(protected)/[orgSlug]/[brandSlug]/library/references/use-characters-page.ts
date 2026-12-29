@@ -8,10 +8,6 @@ import {
   PersonaAvailabilityMode,
   QualityTier,
 } from '@genfeedai/contracts';
-import {
-  EMPTY_PAGE_TOTALS,
-  ITEMS_PER_PAGE,
-} from '@genfeedai/contracts/constants';
 import type {
   BrandCharacterListItem,
   CharacterReferenceItem,
@@ -19,7 +15,6 @@ import type {
   IPaginatedResponse,
 } from '@genfeedai/contracts/interfaces';
 import { CHARACTERS_CHANGED_EVENT } from '@genfeedai/helpers/content/character-mention.util';
-import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useSocketManager } from '@hooks/utils/use-socket-manager/use-socket-manager';
 import { PersonasService } from '@services/content/personas.service';
@@ -30,7 +25,6 @@ import { createMediaHandler } from '@services/core/socket-manager.service';
 import { ImagesService } from '@services/ingredients/images.service';
 import { useQueryClient } from '@tanstack/react-query';
 import { resolvePendingIds } from '@utils/network/generation.util';
-import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
   useCallback,
@@ -50,14 +44,11 @@ import {
   characterSheetWizardReducer,
   INITIAL_CHARACTER_SHEET_WIZARD,
 } from './character-sheet-wizard';
+import { REFERENCES_QUERY_KEY } from './use-references-list';
 
 function resolveCharacterImageUrl(id: string): string {
   return `${EnvironmentService.ingredientsEndpoint}/images/${id}`;
 }
-
-const EMPTY_CHARACTERS: BrandCharacterListItem[] = [];
-/** The Library characters table; the chat picker caches `brand-characters`. */
-const CHARACTERS_QUERY_KEY = 'library-characters';
 
 function createPersonasService(token: string): PersonasService {
   return PersonasService.getInstance(token);
@@ -77,16 +68,14 @@ function parseOptionalSeed(value: string): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+/** Creating, sharing and moving characters; the list is `useReferencesList`. */
 export function useCharactersPage(
   scope: PageScope.BRAND | PageScope.ORGANIZATION = PageScope.BRAND,
-  search = '',
 ): CharactersPageState {
   const isOrganizationScope = scope === PageScope.ORGANIZATION;
   const translate = useTranslations('common.settings.characters');
-  const { brandId, brands, organizationId } = useBrand();
+  const { brandId, brands } = useBrand();
   const queryClient = useQueryClient();
-  const searchParams = useSearchParams();
-  const currentPage = Number(searchParams.get('page')) || 1;
   const role = useUserRole();
   const canManageSharing =
     role === MemberRole.OWNER || role === MemberRole.ADMIN;
@@ -145,63 +134,12 @@ export function useCharactersPage(
     return () => cleanupSocket();
   }, [cleanupSocket]);
 
-  // One brand's characters (or every brand's, on the organization page), cached per viewer, brand, search and page: coming back
-  // paints the last page at once and refreshes it in the background, and a
-  // new page keeps the current rows on screen while it loads.
-  const charactersScopeKey = [
-    CHARACTERS_QUERY_KEY,
-    organizationId || null,
-    isOrganizationScope ? 'organization' : brandId || null,
-  ];
-  const charactersQuery = useAuthedQuery<
-    PersonasService,
-    IPaginatedResponse<BrandCharacterListItem>
-  >({
-    enabled: isOrganizationScope ? Boolean(organizationId) : Boolean(brandId),
-    keepPreviousDataWithin: charactersScopeKey,
-    queryFn: async (service, signal) => {
-      try {
-        return await service.listCharactersPage(
-          {
-            ...(isOrganizationScope ? { allBrands: true } : {}),
-            limit: ITEMS_PER_PAGE,
-            page: currentPage,
-            search,
-          },
-          signal,
-        );
-      } catch (error) {
-        if (!signal.aborted) {
-          logger.error('Failed to load brand characters', error);
-        }
-        throw error;
-      }
-    },
-    queryKey: [...charactersScopeKey, { page: currentPage, search }],
-    service: createPersonasService,
-  });
-  const charactersPage = charactersQuery.data;
-  const characters = charactersPage?.items ?? EMPTY_CHARACTERS;
-  const isLoading =
-    Boolean(isOrganizationScope ? organizationId : brandId) &&
-    charactersQuery.isPending;
-  const charactersLoadError = charactersQuery.error;
-  const hasCharactersPage = charactersPage !== undefined;
-
-  // A failed first read says so; a failed background refresh keeps the list.
-  // use-effect-audit: ignore reports a failed load to the logger or a notification
-  useEffect(() => {
-    if (charactersLoadError && !hasCharactersPage) {
-      notificationsService.error(translate('errors.loadFailed'));
-    }
-  }, [charactersLoadError, hasCharactersPage, notificationsService, translate]);
-
   // A save can change any brand's list (sharing, ownership moves), so every
-  // cached characters page re-reads; the visible one before this resolves.
-  const refreshCharacters = useCallback(
-    () => queryClient.invalidateQueries({ queryKey: [CHARACTERS_QUERY_KEY] }),
-    [queryClient],
-  );
+  // cached references page re-reads; the visible one before this resolves.
+  const refreshCharacters = useCallback(() => {
+    window.dispatchEvent(new Event(CHARACTERS_CHANGED_EVENT));
+    return queryClient.invalidateQueries({ queryKey: [REFERENCES_QUERY_KEY] });
+  }, [queryClient]);
 
   const waitForCandidate = useCallback(
     (pendingId: string) => {
@@ -357,7 +295,6 @@ export function useCharactersPage(
         handle: nextHandle,
         label: nextLabel,
       });
-      window.dispatchEvent(new Event(CHARACTERS_CHANGED_EVENT));
       notificationsService.success(translate('success'));
       discardCandidate();
       setDescription('');
@@ -408,7 +345,6 @@ export function useCharactersPage(
         brandIds: availabilityDraft.brandIds,
         mode: availabilityDraft.mode,
       });
-      window.dispatchEvent(new Event(CHARACTERS_CHANGED_EVENT));
       notificationsService.success(translate('availability.success'));
       setAvailabilityCharacter(null);
       await refreshCharacters();
@@ -437,7 +373,6 @@ export function useCharactersPage(
       try {
         const service = await getPersonasService();
         await service.moveOwnership(availabilityCharacter.id, targetBrandId);
-        window.dispatchEvent(new Event(CHARACTERS_CHANGED_EVENT));
         notificationsService.success(translate('ownership.success'));
         setAvailabilityCharacter(null);
         await refreshCharacters();
@@ -464,7 +399,7 @@ export function useCharactersPage(
         .sort((first, second) => first.position - second.position)
         .map((reference) => reference.ingredientId);
       queryClient.setQueriesData<IPaginatedResponse<BrandCharacterListItem>>(
-        { queryKey: [CHARACTERS_QUERY_KEY] },
+        { queryKey: [REFERENCES_QUERY_KEY] },
         (current) =>
           current
             ? {
@@ -530,13 +465,6 @@ export function useCharactersPage(
     candidate,
     canManageCharacter,
     canManageSharing,
-    characters,
-    pageTotals: charactersPage
-      ? {
-          totalDocs: charactersPage.total,
-          totalPages: charactersPage.totalPages,
-        }
-      : EMPTY_PAGE_TOTALS,
     create: {
       description,
       isNonHumanoid,
@@ -551,8 +479,8 @@ export function useCharactersPage(
     isCreateDialogOpen,
     isCreating,
     isGenerating,
-    isLoading,
     openCreateDialog,
+    refreshCharacters,
     setIsCreateDialogOpen: handleDialogOpenChange,
     step,
   };

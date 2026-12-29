@@ -3,10 +3,7 @@ import ChristmasPageShell from '@web-components/christmas/christmas-page-shell';
 import { filmCopy } from '@web-components/christmas/film-copy';
 import { FilmOrderPage } from '@web-components/christmas/film-order';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
-import {
-  isLocalizedMarketingLocale,
-  localizedPath,
-} from '@website-src/i18n/locale-pages';
+import { isLocalizedMarketingLocale } from '@website-src/i18n/locale-pages';
 import { notFound } from 'next/navigation';
 
 type Props = { params: Promise<{ locale?: string; token: string }> };
@@ -27,7 +24,7 @@ export default async function FilmPage(props: Props) {
     <ChristmasPageShell
       filmEntry
       isStandalone={locale === 'en'}
-      logoHref={localizedPath('/christmas', locale)}
+      locale={locale}
       primaryAction={null}
     >
       <FilmOrderPage slug="christmas" locale={locale} token={token} />

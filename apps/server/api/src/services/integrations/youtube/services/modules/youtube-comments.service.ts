@@ -8,7 +8,7 @@ import {
   isYoutubeVideoMissingError,
 } from '@api/services/integrations/youtube/services/modules/youtube-api-failure.util';
 import { YoutubeAuthService } from '@api/services/integrations/youtube/services/modules/youtube-auth.service';
-import { youtube, type youtube_v3 } from '@googleapis/youtube';
+import { lazyYoutubeClient } from '@api/services/integrations/youtube/utils/youtube-client.util';
 import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -18,14 +18,12 @@ import { Injectable } from '@nestjs/common';
 @Injectable()
 export class YoutubeCommentsService {
   private readonly constructorName = this.constructor.name;
-  private readonly youtubeAPI: youtube_v3.Youtube;
+  private readonly youtubeAPI = lazyYoutubeClient({ version: 'v3' });
 
   constructor(
     private readonly authService: YoutubeAuthService,
     private readonly loggerService: LoggerService,
-  ) {
-    this.youtubeAPI = youtube({ version: 'v3' });
-  }
+  ) {}
 
   private async getAuthenticatedChannelContext(
     organizationId: string,
@@ -43,7 +41,7 @@ export class YoutubeCommentsService {
       ),
     );
 
-    const channelResponse = await this.youtubeAPI.channels.list({
+    const channelResponse = await (await this.youtubeAPI()).channels.list({
       auth,
       mine: true,
       part: ['id'],
@@ -82,7 +80,7 @@ export class YoutubeCommentsService {
         credentialId,
       );
 
-      const response = await this.youtubeAPI.commentThreads.list({
+      const response = await (await this.youtubeAPI()).commentThreads.list({
         allThreadsRelatedToChannelId: channelId,
         auth,
         maxResults: Math.min(Math.max(options.maxResults ?? 25, 1), 100),
@@ -169,7 +167,7 @@ export class YoutubeCommentsService {
       );
 
       // Post the comment using commentThreads.insert
-      const response = await this.youtubeAPI.commentThreads.insert({
+      const response = await (await this.youtubeAPI()).commentThreads.insert({
         auth,
         part: ['snippet'],
         requestBody: {
@@ -226,7 +224,7 @@ export class YoutubeCommentsService {
         ),
       );
 
-      const response = await this.youtubeAPI.comments.insert({
+      const response = await (await this.youtubeAPI()).comments.insert({
         auth,
         part: ['snippet'],
         requestBody: {
@@ -283,7 +281,7 @@ export class YoutubeCommentsService {
           credentialId,
         ),
       );
-      const response = await this.youtubeAPI.commentThreads.list({
+      const response = await (await this.youtubeAPI()).commentThreads.list({
         auth,
         maxResults: Math.min(Math.max(maxResults, 1), 100),
         order: 'time',
@@ -374,7 +372,7 @@ export class YoutubeCommentsService {
           credentialId,
         ),
       );
-      const response = await this.youtubeAPI.comments.insert({
+      const response = await (await this.youtubeAPI()).comments.insert({
         auth,
         part: ['snippet'],
         requestBody: {

@@ -693,6 +693,32 @@ test('scopes public ECS tasks to service-required secrets and IAM', () => {
   assert.doesNotMatch(publicTask, /s3:PutObject|s3:DeleteObject|CdnBucket/);
 });
 
+test('gives the Apple push credentials to notifications only', () => {
+  const read = (file) =>
+    readFileSync(
+      fileURLToPath(
+        new URL(`../../infra/tofu/hosted-saas/${file}`, import.meta.url),
+      ),
+      'utf8',
+    );
+  const localsTf = read('locals.tf');
+
+  assert.match(
+    localsTf,
+    /\n {2}service_task_secrets = concat\(\n {4}\[for secret in local\.task_secrets : secret if secret\.name != "APNS_CREDENTIALS"\],/,
+  );
+  assert.match(
+    localsTf,
+    /\n {4}notifications = toset\(\[[^\]]*"APNS_CREDENTIALS"/,
+  );
+  assert.equal(localsTf.split('"APNS_CREDENTIALS"').length - 1, 2);
+  assert.doesNotMatch(
+    read('services.tf'),
+    /local\.task_secrets/,
+    'the unfiltered list must not reach a task',
+  );
+});
+
 test('injects each internal caller key only into the service that owns it', () => {
   const localsTf = readFileSync(
     fileURLToPath(

@@ -1,3 +1,5 @@
+import { IS_YOUTUBE_APP_ONLY } from '@genfeedai/contracts';
+
 export interface Integration {
   slug: string;
   name: string;
@@ -14,10 +16,18 @@ export interface Integration {
 }
 
 /**
- * One plain button label for every integration page. It opens the same sign-up
- * the other site buttons use.
+ * One plain button label for every channel an agent can reach. It opens the
+ * connect dialog.
  */
 export const INTEGRATION_CTA = 'Connect Agent';
+
+/**
+ * Channels members use inside the Genfeed app but no outside agent, MCP client,
+ * CLI or API key can reach. Agent and MCP channel lists leave them out.
+ */
+export function isAppOnlyChannel(slug: string): boolean {
+  return IS_YOUTUBE_APP_ONLY && slug === 'youtube';
+}
 
 /**
  * Every claim on these pages is read from the product, not from the platform's
@@ -39,7 +49,7 @@ export const INTEGRATION_CTA = 'Connect Agent';
 export const integrations: Integration[] = [
   {
     description:
-      'A brief becomes a YouTube video with its title, description and thumbnail ready. Genfeed uploads it to your channel.',
+      'Available only in the Genfeed app: a brief becomes a YouTube video with its title, description and thumbnail, uploaded to your channel.',
     features: [
       'Uploads video to your channel with the title, description and tags from the draft',
       'Sets a thumbnail taken from the video, in your brand cover style',
@@ -51,10 +61,11 @@ export const integrations: Integration[] = [
     name: 'YouTube',
     results: 'Likes, comments and views',
     slug: 'youtube',
-    tagline: 'Videos with titles and thumbnails, uploaded to your channel',
+    tagline:
+      'Videos uploaded with titles and thumbnails, only in the Genfeed app',
     workflow: [
       {
-        description: 'Tell your agent what the video is about.',
+        description: 'Describe the video in the Genfeed app.',
         step: 1,
         title: 'Brief',
       },

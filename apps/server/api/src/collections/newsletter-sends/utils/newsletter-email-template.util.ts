@@ -6,6 +6,7 @@ import type {
   NewsletterRecipientLinks,
 } from '@api/collections/newsletter-sends/interfaces/newsletter-email.interface';
 import { keepAbsoluteHostedImages } from '@api/collections/newsletters/utils/newsletter-html.util';
+import { replaceHtmlBlocks } from '@genfeedai/contracts/constants';
 import {
   escapeSystemEmailHtml,
   sanitizeSystemEmailUrl,
@@ -26,8 +27,8 @@ const MARKDOWN_STRIKE_PATTERN = /~~([^~\n]+)~~/g;
 const MARKDOWN_CODE_PATTERN = /`([^`\n]+)`/g;
 const MARKDOWN_BOLD_UNDERSCORE_PATTERN = /(^|[^\w])__([^_\n]+?)__(?=$|[^\w])/g;
 const MARKDOWN_ITALIC_UNDERSCORE_PATTERN = /(^|[^\w])_([^_\n]+?)_(?=$|[^\w])/g;
-const SCRIPT_OR_STYLE_BLOCK_PATTERN = /<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi;
-const INLINE_HTML_TAG_PATTERN = /<\/?[a-z][a-z0-9-]*(?:\s[^>]*)?\/?>/gi;
+const SCRIPT_OR_STYLE_OPENING_PATTERN = /<(script|style)\b/gi;
+const INLINE_HTML_TAG_PATTERN = /<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/gi;
 const MULTIPLE_SPACES_PATTERN = /[ \t]{2,}/g;
 const TRAILING_LINE_SPACE_PATTERN = /[ \t]+$/gm;
 const EXCESS_BLANK_LINES_PATTERN = /\n{3,}/g;
@@ -37,13 +38,13 @@ const FONT_KEY_EDGE_UNDERSCORE_PATTERN = /^_|_$/g;
 const WHITE_HEX_PATTERN = /^#(?:fff|ffffff)$/i;
 const STYLE_ATTR_PATTERN = /\bstyle\s*=/i;
 const PRESERVED_LINK_TOKEN_PATTERN = /@@GFLINK:(\d+)@@/g;
-const BODY_P_TAG_PATTERN = /<p\b[^>]*>/gi;
-const BODY_HEADING_TAG_PATTERN = /<h([1-3])\b[^>]*>/gi;
-const BODY_ANCHOR_TAG_PATTERN = /<a\b[^>]*>/gi;
-const BODY_IMG_TAG_PATTERN = /<img\b[^>]*>/gi;
-const BODY_BLOCKQUOTE_TAG_PATTERN = /<blockquote\b[^>]*>/gi;
-const BODY_PRE_TAG_PATTERN = /<pre\b[^>]*>/gi;
-const BODY_HR_TAG_PATTERN = /<hr\b[^>]*>/gi;
+const BODY_P_TAG_PATTERN = /<p\b[^<>]*>/gi;
+const BODY_HEADING_TAG_PATTERN = /<h([1-3])\b[^<>]*>/gi;
+const BODY_ANCHOR_TAG_PATTERN = /<a\b[^<>]*>/gi;
+const BODY_IMG_TAG_PATTERN = /<img\b[^<>]*>/gi;
+const BODY_BLOCKQUOTE_TAG_PATTERN = /<blockquote\b[^<>]*>/gi;
+const BODY_PRE_TAG_PATTERN = /<pre\b[^<>]*>/gi;
+const BODY_HR_TAG_PATTERN = /<hr\b[^<>]*>/gi;
 
 const UNSUBSCRIBE_PLACEHOLDER = '{{unsubscribeUrl}}';
 
@@ -236,8 +237,12 @@ function stripInlineEmphasis(text: string): string {
 /** Plain-text alternative from the issue's Markdown source. */
 export function markdownToPlainText(markdown: string): string {
   const preservedLinks: string[] = [];
-  const withPlaceholders = markdown
-    .replace(SCRIPT_OR_STYLE_BLOCK_PATTERN, '')
+  const withPlaceholders = replaceHtmlBlocks(
+    markdown,
+    SCRIPT_OR_STYLE_OPENING_PATTERN,
+    (name) => new RegExp(`</${name}>`, 'gi'),
+    '',
+  )
     .replace(MARKDOWN_FENCE_PATTERN, '')
     .replace(MARKDOWN_IMAGE_PATTERN, '')
     .replace(MARKDOWN_LINK_PATTERN, (_match, label: string, url: string) => {

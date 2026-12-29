@@ -36,6 +36,7 @@ import { MutationApprovalCard } from '@genfeedai/agent/components/MutationApprov
 import { NextStepsCard } from '@genfeedai/agent/components/NextStepsCard';
 import { OnboardingChecklistCard } from '@genfeedai/agent/components/OnboardingChecklistCard';
 import { PageControlChangeCard } from '@genfeedai/agent/components/PageControlChangeCard';
+import { PostListCard } from '@genfeedai/agent/components/PostListCard';
 import { PublishPostCard } from '@genfeedai/agent/components/PublishPostCard';
 import { ReviewGateCard } from '@genfeedai/agent/components/ReviewGateCard';
 import { SchedulePostCard } from '@genfeedai/agent/components/SchedulePostCard';
@@ -276,6 +277,9 @@ export function UiActionRenderer({
       card = liveApiService ? (
         <WorkflowExecuteCard action={action} apiService={liveApiService} />
       ) : null;
+      break;
+    case 'post_list_card':
+      card = <PostListCard action={action} />;
       break;
     case 'what_worked_card':
       card = <WhatWorkedCard action={action} onUiAction={liveOnUiAction} />;

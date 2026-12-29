@@ -13,7 +13,7 @@ import {
 } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import type { OnboardingAccessMode } from '@genfeedai/contracts/interfaces';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
@@ -25,7 +25,7 @@ import { UsersService } from '@services/organization/users.service';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
-import { ArrowLeft, ArrowUpRight, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Play } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -186,7 +186,7 @@ export default function SummaryContent() {
 
     setPendingMode('byok');
     await persistAccessMode('byok');
-    push(getConnectorsLandingPath('api-keys'));
+    push(getSettingsLandingPath('organization/api-keys'));
   };
 
   const handleContinueSelfHosted = async () => {
@@ -323,7 +323,7 @@ export default function SummaryContent() {
                 wrapperClassName="w-full md:w-auto"
               >
                 <Link
-                  href={getConnectorsLandingPath('api-keys')}
+                  href={getSettingsLandingPath('organization/api-keys')}
                   onClick={(event) => {
                     void handleByokClick(event);
                   }}
@@ -406,7 +406,7 @@ export default function SummaryContent() {
 
           <Badge
             className="shrink-0"
-            icon={<Sparkles />}
+            icon={<Play />}
             shape="pill"
             size="xl"
             variant="outline"

@@ -1,0 +1,384 @@
+{
+  "card": {
+    "actions": {
+      "copyPrompt": "Prompt kopieren",
+      "disclosureOnly": "Nur Offenlegungsanzeige – kann nicht geremixt werden",
+      "inspectAd": "{title} ansehen",
+      "openSource": "Quelle öffnen",
+      "remix": "Remixen",
+      "remixUnavailable": "Remix nicht verfügbar",
+      "saveAd": "Anzeige speichern",
+      "sendToAgent": "Agent fragen",
+      "unsaveAd": "Gespeicherte Anzeige entfernen",
+      "useAsContext": "Als Kontext verwenden"
+    },
+    "select": "{title} auswählen",
+    "untitled": "Ohne Titel",
+    "metrics": {
+      "comments": "Kommentare",
+      "likes": "Gefällt-mir-Angaben",
+      "shares": "geteilte Inhalte",
+      "views": "Aufrufe"
+    },
+    "velocityPerHour": "{value}/Std.",
+    "paidBadge": "Bezahlt",
+    "provenBadge": "Bewährt",
+    "readOn": "Gelesen",
+    "versions": "{count} Versionen",
+    "videoBadge": "Video",
+    "reelBadge": "Reel",
+    "carousel": "Bilder in {title}",
+    "previousSlide": "Vorheriges Bild",
+    "nextSlide": "Nächstes Bild",
+    "followingReason": "Aus einer gefolgten Quelle",
+    "savedReason": "Gespeicherte Referenz",
+    "topicReason": "Markenthema: {topic}",
+    "brandReason": "Markenrelevante Recherche",
+    "published": "Veröffentlicht",
+    "observed": "Beobachtet"
+  },
+  "desk": {
+    "filters": {
+      "origin": "Bezahlt / Organisch",
+      "origins": {
+        "all": "Alle",
+        "organic": "Organisch",
+        "paid": "Bezahlt"
+      },
+      "proven": "Bewährt",
+      "provenOptions": {
+        "all": "Alle",
+        "proven": "Bewährt ({days} T.+ oder {versions}+ Versionen)"
+      },
+      "source": "Quelle",
+      "menu": "Filter",
+      "clear": "Filter zurücksetzen",
+      "all": "Alle",
+      "activeCount": "{count, plural, one {# aktiver Filter} other {# aktive Filter}}",
+      "platforms": "Plattformen",
+      "contentType": "Inhaltstyp",
+      "sort": "Sortieren",
+      "types": {
+        "all": "Alle Typen",
+        "video": "Video",
+        "image": "Bild",
+        "post": "Beitrag"
+      },
+      "sortOptions": {
+        "velocity": "Geschwindigkeit",
+        "virality": "Viralität",
+        "recency": "Aktualität",
+        "engagement": "Engagement",
+        "days_running": "Laufzeit (Tage)"
+      }
+    },
+    "title": "Entdecken",
+    "searchPlaceholder": "Den Desk durchsuchen",
+    "signalsLoading": "Wird geladen",
+    "signalsCount": "{count} Signale",
+    "viewToggle": {
+      "desk": "Desk",
+      "lightTable": "Leuchttisch"
+    },
+    "errors": {
+      "loadTitle": "Eine Entdeckungsquelle ist nicht verfügbar",
+      "loadDescription": "Verfügbare Signale bleiben sichtbar. Erneut versuchen, um die neuesten Ergebnisse zu lesen.",
+      "retry": "Erneut versuchen",
+      "remixUnavailable": "Remix ist für dieses Element nicht verfügbar."
+    },
+    "loading": "Der Desk wird geladen…",
+    "emptyState": {
+      "connectAccounts": "Konten verbinden",
+      "followCreators": "Creators folgen",
+      "checkSourceHealth": "Quellenzustand prüfen",
+      "filteredTitle": "Keine passenden Signale",
+      "filteredDescription": "Keine geladenen Signale passen zu diesen Filtern. Filter zurücksetzen, um den gesammelten Feed zu sehen.",
+      "clearFilters": "Filter zurücksetzen",
+      "collectedTitle": "Noch keine Markensignale gesammelt",
+      "setupTitle": "Entdeckungsfeed personalisieren",
+      "collectedDescription": "Keine passenden Beobachtungen aus konfigurierten Quellen. Vor einem neuen Scan Quellenstatus und letzte Synchronisierung prüfen.",
+      "setupDescription": "Einer Quelle folgen oder Markenthemen festlegen. Aktualisieren liest vorhandene Ergebnisse ohne neuen Scan."
+    },
+    "selectionBar": {
+      "count": "{count} ausgewählt",
+      "remix": "{count} remixen",
+      "clear": "Zurücksetzen",
+      "skippedRemix": "{count} Elemente übersprungen – Remix ist für sie nicht verfügbar.",
+      "hints": {
+        "keyJ": "J",
+        "keyK": "K",
+        "moveLabel": "bewegen",
+        "keyX": "X",
+        "selectLabel": "auswählen",
+        "keyR": "R",
+        "remixLabel": "remixen",
+        "keyEsc": "Esc",
+        "clearLabel": "zurücksetzen"
+      }
+    },
+    "streamers": {
+      "title": "Streamer beobachten",
+      "description": "Vier YouTube-Kanäle stündlich prüfen. Vergleiche Uploads der letzten 72 Stunden mit älteren Videos desselben Kanals.",
+      "follow": "Kanälen folgen und synchronisieren",
+      "loading": "Neue Videos werden geladen…",
+      "failed": "Einige Kanäle konnten nicht aktualisiert werden. Prüfe die Quellenverwaltung.",
+      "empty": "Keine Uploads mit Aufrufen in den letzten 72 Stunden.",
+      "views": "{count, number} Aufrufe",
+      "median": "{ratio}× Median",
+      "review": "Prüfen",
+      "start": "Start (Sekunden)",
+      "end": "Ende (Sekunden)",
+      "search": "Aktuelle Beiträge auf X suchen",
+      "quote": "X-Beitragslink oder ID (optional)",
+      "local": "Stelle das Video lokal bereit und prüfe vor der Veröffentlichung die Audiorechte. Nur der Auftrag wird heruntergeladen.",
+      "approve": "Blender-Auftrag freigeben und herunterladen",
+      "range": "Prüfe den Zeitraum und ggf. den X-Link."
+    },
+    "sourcesMenu": {
+      "imported": "Importiert",
+      "followSource": "Quelle folgen",
+      "manageSources": "Quellen verwalten",
+      "syncAll": "Alle synchronisieren",
+      "watchCompetitors": "Wettbewerber beobachten",
+      "manageSourcesDescription": "{count, plural, one {# Quelle für diese Marke gefolgt.} other {# Quellen für diese Marke gefolgt.}}",
+      "noSourcesFollowed": "Noch keine Quellen gefolgt.",
+      "list": "Liste",
+      "search": "Suche"
+    },
+    "tableHeaders": {
+      "select": "Auswählen",
+      "author": "Autor",
+      "content": "Inhalt",
+      "source": "Quelle",
+      "velocity": "Geschwindigkeit",
+      "virality": "Viralität",
+      "engagement": "Engagement",
+      "published": "Veröffentlicht",
+      "actions": "Aktionen"
+    },
+    "following": {
+      "title": "Gefolgt",
+      "subtitle": "Eine Spalte pro Plattform – alle Beiträge der Creators, denen Sie folgen, neueste zuerst",
+      "emptyTitle": "Folgen Sie Creators, um Ihr Deck aufzubauen",
+      "emptyDescription": "Jede Plattform, der Sie folgen, wird zu einer eigenen Spalte, wie ein TweetDeck für jedes soziale Netzwerk.",
+      "openSource": "Original öffnen",
+      "remix": "Remixen",
+      "imported": "Importiert",
+      "video": "Video"
+    },
+    "sourcesLabel": "Entdeckungsquellen",
+    "sourceTabs": {
+      "all": "Alle",
+      "trends": "Öffentliche Trends",
+      "imported": "Importiert",
+      "ads": "Wettbewerber-Anzeigen",
+      "outliers": "Ausreißer"
+    },
+    "forYou": "Für dich",
+    "overviewDescription": "Markenthemen, gefolgte Quellen und gespeicherte Referenzen. Nach verfügbaren Zählerständen seit Veröffentlichung sortiert, ohne gemessenes Wachstum.",
+    "browseMarket": "Markttrends ansehen",
+    "editContext": "Markenkontext bearbeiten",
+    "sourceFailureTitle": "{count, plural, one {# gefolgte Quelle konnte nicht synchronisiert werden} other {# gefolgte Quellen konnten nicht synchronisiert werden}}",
+    "sourceFailureDescription": "{sources}. Frühere Beiträge bleiben im Feed; verbinden Sie sie unter Quellen neu.",
+    "readiness": {
+      "coverage": "Quellenabdeckung",
+      "locked": "Gesperrte Quellen",
+      "state": "Feedstatus",
+      "ready": "Bereit",
+      "waiting": "Wartend"
+    },
+    "refresh": "Aktualisieren"
+  },
+  "hookRemix": {
+    "brand": "Marke",
+    "cancel": "Abbrechen",
+    "create": "Remix erstellen",
+    "createFailed": "Hook-Remix konnte nicht erstellt werden",
+    "ctaClip": "CTA-Clip",
+    "description": "Extrahiere den viralen Hook aus diesem Video und kombiniere ihn mit deinem CTA-Clip zu einem neuen Remix.",
+    "hookDuration": "Hook-Dauer: {seconds}s",
+    "loadingClips": "Clips werden geladen...",
+    "seconds": "{seconds}s",
+    "selectBrand": "Marke auswählen",
+    "selectBrandFirst": "Zuerst eine Marke auswählen",
+    "selectCtaClip": "CTA-Clip auswählen",
+    "source": "Quelle",
+    "sourceValue": "{title} von @{handle}",
+    "title": "Hook-Remix",
+    "untitled": "Ohne Titel",
+    "views": "Aufrufe"
+  },
+  "outliers": {
+    "match": {
+      "creator": "Nur Konto passt",
+      "post": "Beitrag passt"
+    },
+    "rankedIntro": "Beiträge mit Bezug zur Nische stehen zuerst. Innerhalb jeder Gruppe haben Zahlen aus den letzten sieben Tagen Vorrang. Klicke auf eine Zeile, um sie zu öffnen.",
+    "openings": {
+      "browseTopics": "Themen und Videos ansehen",
+      "noPosts": "Mit diesen Filtern gibt es keine Ausreißer für {niche}. Wähle eine andere Nische oder setze die Filter zurück.",
+      "choose": "Wähle eine einzelne Nische, um Beitragsanfänge zu vergleichen.",
+      "creators": "Creator",
+      "examples": "Beispiele",
+      "intro": "Die ersten Wörter der Beitragstexte der letzten 45 Tage. Es zählen nur Beiträge mit Text oder Hashtags zum Thema „{niche}“.",
+      "median": "Median",
+      "opening": "Einstieg und Formel",
+      "sparse": "Zu wenig Daten. Mit diesen Filtern verwenden keine {count} verschiedenen Creator denselben Einstiegstyp.",
+      "title": "Beitragsanfänge",
+      "types": {
+        "pov": "POV",
+        "question": "Frage",
+        "list": "Liste",
+        "number": "Zahl",
+        "command": "Aufforderung",
+        "versus": "Vergleich"
+      }
+    },
+    "empty": "Keine Ausreißer entsprechen diesen Filtern",
+    "filters": {
+      "group": "Gruppieren nach",
+      "niche": "Nische",
+      "platform": "Plattform",
+      "postedBy": "Gepostet von",
+      "size": "Kontogröße",
+      "tier": "Größe des Erfolgs",
+      "type": "Typ"
+    },
+    "footnote": "Der Faktor sind die Aufrufe eines Beitrags geteilt durch den typischen Beitrag seines Creators: der Median seiner letzten 20 Beiträge, die älter als 48 Stunden sind (die Zahl in Klammern). Genfeed berechnet ihn aus den öffentlichen Zahlen der Plattform. YouTube kommt hinzu, sobald der Richtlinienschritt abgeschlossen ist.",
+    "groups": {
+      "creator": "Creator",
+      "none": "Keine Gruppierung"
+    },
+    "intro": "Aktuelle Beiträge, die den typischen Beitrag ihres Creators übertreffen. Klicken Sie auf eine Zeile, um ihn zu öffnen.",
+    "loadError": "Die Ausreißer-Liste konnte nicht geladen werden",
+    "openOriginal": "Original öffnen",
+    "platforms": {
+      "instagram": "Instagram",
+      "tiktok": "TikTok",
+      "youtube": "YouTube",
+      "twitter": "X"
+    },
+    "player": {
+      "summary": "{multiple} des Üblichen: {views} Aufrufe gegenüber typischen {median}",
+      "terms": "Wird im eigenen Player von {platform} abgespielt, mit dessen Branding und dem Namen des Creators. Genfeed speichert den Link und die Zahlen, nie die Videodatei. Zahlen abgelesen am {date}.",
+      "textTerms": "Beiträge von {platform} öffnen sich auf {platform}, unter dem Namen des Creators. Genfeed speichert den Link, den Textanfang und die Zahlen. Zahlen abgelesen am {date}."
+    },
+    "columns": {
+      "countsReadAt": "Zahlen erfasst",
+      "multiple": "Faktor",
+      "niche": "Nische",
+      "platform": "Plattform",
+      "posted": "Gepostet",
+      "tier": "Stufe",
+      "typical": "Typischer Beitrag",
+      "post": "Beitrag",
+      "views": "Aufrufe",
+      "format": "Format"
+    },
+    "remix": "Für meine Marke remixen",
+    "searchLabel": "Ausreißer durchsuchen",
+    "searchPlaceholder": "Ausreißer durchsuchen",
+    "tableLabel": "Ausreißer-Beiträge",
+    "tiers": {
+      "breakout": "Breakout, 10x oder mehr",
+      "outlier": "Ausreißer, 3x oder mehr"
+    },
+    "postBy": "Beitrag von {handle}",
+    "niches": {
+      "ai": "KI",
+      "beauty": "Beauty",
+      "business": "Business",
+      "education": "Bildung",
+      "entertainment": "Unterhaltung",
+      "fashion": "Mode",
+      "finance": "Finanzen",
+      "fitness": "Fitness",
+      "food": "Essen",
+      "gaming": "Gaming",
+      "health": "Gesundheit",
+      "home": "Zuhause",
+      "lifestyle": "Lifestyle",
+      "parenting": "Familie",
+      "pets": "Haustiere",
+      "travel": "Reisen"
+    },
+    "types": {
+      "post": "Beitrag",
+      "reel": "Reel",
+      "video": "Video"
+    },
+    "postedBy": {
+      "brand": "Marke",
+      "creator": "Creator"
+    },
+    "sizes": {
+      "macro": "1 Mio. Follower oder mehr",
+      "micro": "10.000 bis 100.000 Follower",
+      "mid": "100.000 bis 1 Mio. Follower",
+      "nano": "Unter 10.000 Follower"
+    },
+    "formats": {
+      "title": "Formate",
+      "format": "Format",
+      "intro": "So sind die besten Videos gemacht. Die KI hat {count, plural, one {# Video} other {# Videos}} aus dieser Liste angesehen. Ein Format erscheint, sobald 3 verschiedene Creator es genutzt haben.",
+      "sparse": "Nicht genug Daten. Kein Format kommt mit diesen Filtern bei {count} verschiedenen Creatorn vor.",
+      "notAnalysed": "Nicht analysiert",
+      "notAnalysedDetail": "Nicht analysiert. Das Video konnte nicht gelesen werden, daher gibt es weder Format noch Aufschlüsselung.",
+      "seen": "Im Video zu sehen",
+      "opening": "Einstieg",
+      "pacing": "Tempo",
+      "guess": "Warum es funktionieren könnte",
+      "guessNote": "Dieser Teil ist eine Vermutung der KI, keine gemessene Ursache.",
+      "types": {
+        "talking_head": {
+          "name": "Sprechende Person",
+          "description": "Eine Person spricht in die Kamera"
+        },
+        "tutorial": {
+          "name": "Anleitung",
+          "description": "Schritte in Reihenfolge bis zum Ergebnis"
+        },
+        "list": {
+          "name": "Liste",
+          "description": "Einzelne Punkte nacheinander"
+        },
+        "demo": {
+          "name": "Demo",
+          "description": "Ein Produkt oder Tool im Einsatz"
+        },
+        "before_after": {
+          "name": "Vorher und nachher",
+          "description": "Zwei Zustände im Vergleich"
+        },
+        "skit": {
+          "name": "Sketch",
+          "description": "Eine kurze gespielte Szene"
+        },
+        "interview": {
+          "name": "Interview",
+          "description": "Eine Person fragt, eine andere antwortet"
+        },
+        "reaction": {
+          "name": "Reaktion",
+          "description": "Eine Person reagiert auf einen anderen Clip"
+        },
+        "day_in_life": {
+          "name": "Ein Tag im Leben",
+          "description": "Momente eines Tages in Reihenfolge"
+        },
+        "voiceover_footage": {
+          "name": "Voiceover",
+          "description": "Eine Stimme über Aufnahmen, ohne sichtbare sprechende Person"
+        },
+        "text_on_screen": {
+          "name": "Text im Bild",
+          "description": "Text trägt die Botschaft, ohne Sprache"
+        },
+        "other": {
+          "name": "Andere",
+          "description": "Keines der genannten Formate"
+        }
+      }
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { assertYoutubeAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { CredentialPatch } from '@api/collections/credentials/credential.types';
 import {
   CredentialRefreshRejectedException,
@@ -38,11 +39,28 @@ export class YoutubeAuthService {
    * @param credentialId - which connected YouTube channel this runs as. A brand
    *   may hold several; without an id this falls back to its oldest one.
    */
+  /** The channel a login was connected to. */
+  async getConnectedChannelId(
+    organizationId: string,
+    brandId: string,
+    credentialId: string,
+  ): Promise<string | undefined> {
+    const credential = await this.credentialsService.resolveBrandAccount({
+      brandId,
+      credentialId,
+      organizationId,
+      platform: CredentialPlatform.YOUTUBE,
+    });
+    return credential?.externalId ?? undefined;
+  }
+
   async refreshToken(
     organizationId: string,
     brandId: string,
     credentialId?: string,
   ): Promise<OAuth2Client> {
+    // Every live YouTube call starts here: outside callers stop before a token.
+    assertYoutubeAvailable();
     const credentials = await this.credentialsService.resolveBrandAccount({
       brandId,
       credentialId,

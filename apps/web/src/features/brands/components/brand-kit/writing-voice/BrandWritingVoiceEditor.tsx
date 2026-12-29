@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import type { BrandWritingVoiceEditorProps } from '@props/pages/brand-detail.props';
+import ModelSelectValue from '@ui/models/ModelSelectValue';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import {
@@ -21,10 +22,11 @@ import {
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { MetaLine } from '@ui/typography/meta-line';
-import { Sparkles } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import TextModelSelectItems from '@/features/models/components/models/TextModelSelectItems';
+import { useWritingModelValue } from '@/features/models/hooks/useEnabledTextModelOptions';
 import AgentProfilePlatformOverride from './AgentProfilePlatformOverride';
 import AgentProfilePromptingFields from './AgentProfilePromptingFields';
 import AgentProfileVoiceFields from './AgentProfileVoiceFields';
@@ -36,7 +38,7 @@ import {
 } from './useBrandWritingProfile';
 
 /**
- * Full-page brand writing voice + agent profile editor (`/settings/brand-kit#voice`).
+ * Brand writing voice + agent profile editor, a section of the Brand Kit page.
  * Not speech/TTS — see Agent Defaults identity for default speaking voice.
  */
 export default function BrandWritingVoiceEditor({
@@ -62,6 +64,8 @@ export default function BrandWritingVoiceEditor({
     voiceCorpus,
   } = useBrandWritingProfile({ brand, brandId, onRefreshBrand });
   const translate = useTranslations('pages.brandAgentProfile');
+  const readWritingModel = useWritingModelValue();
+  const contentModel = readWritingModel(form.defaultModel);
 
   const [selectedPlatform, setSelectedPlatform] = useState(
     PLATFORM_OPTIONS[0]?.value ?? 'twitter',
@@ -105,7 +109,7 @@ export default function BrandWritingVoiceEditor({
                 onClick={handleGenerate}
                 isLoading={isGenerating}
                 isDisabled={isGenerating}
-                icon={<Sparkles className="size-3.5" />}
+                icon={<Pencil className="size-3.5" />}
               >
                 {translateText('generate')}
               </Button>
@@ -153,7 +157,7 @@ export default function BrandWritingVoiceEditor({
             title={translateText('contentModel')}
           >
             <Select
-              value={form.defaultModel || AUTO_MODEL_SELECT_VALUE}
+              value={contentModel || AUTO_MODEL_SELECT_VALUE}
               onValueChange={(value) =>
                 handleDefaultModelChange(
                   value === AUTO_MODEL_SELECT_VALUE ? '' : value,
@@ -168,7 +172,12 @@ export default function BrandWritingVoiceEditor({
                 )}
                 className="w-full"
               >
-                <SelectValue />
+                <ModelSelectValue modelKey={contentModel}>
+                  {
+                    textModelOptions.find(({ value }) => value === contentModel)
+                      ?.label
+                  }
+                </ModelSelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={AUTO_MODEL_SELECT_VALUE}>
@@ -176,7 +185,7 @@ export default function BrandWritingVoiceEditor({
                 </SelectItem>
                 <TextModelSelectItems
                   options={textModelOptions}
-                  savedKey={form.defaultModel}
+                  savedKey={contentModel}
                 />
               </SelectContent>
             </Select>
@@ -406,7 +415,12 @@ export default function BrandWritingVoiceEditor({
                     key={selectedPlatformOption.value}
                     textModelOptions={textModelOptions}
                     label={selectedPlatformOption.label}
-                    override={selectedOverride}
+                    override={{
+                      ...selectedOverride,
+                      defaultModel: readWritingModel(
+                        selectedOverride.defaultModel,
+                      ),
+                    }}
                     platformValue={selectedPlatformOption.value}
                     isDisabled={isGenerating}
                     showHeader={false}

@@ -34,6 +34,7 @@ describe('AgentTurnRoundRunnerService untrusted-content gate', () => {
 
   function createState(): AgentToolRoundState {
     return {
+      allocatedCredits: 0,
       artifactMetadata: [],
       highestRiskLevel: 'low',
       latestUiBlocks: null,

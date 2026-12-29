@@ -75,15 +75,25 @@ export function CharacterCounter({
   if (isPublished) {
     return null;
   }
+  const { ceiling, count, isThreadPost, maxLength } = state;
+  // A thread post keeps the standard length. A stand-alone post on a channel
+  // with a higher ceiling (X) is only counted until it passes that ceiling.
+  const limit = isThreadPost ? maxLength : (ceiling ?? maxLength);
+  const isCountOnly =
+    !limit ||
+    (!isThreadPost &&
+      maxLength !== undefined &&
+      limit > maxLength &&
+      count <= limit);
   return (
     <InlineMessage
       as="span"
       className="tabular-nums"
       role="none"
       size="xs"
-      tone={state.isOverLimit ? 'error' : 'muted'}
+      tone={limit && count > limit ? 'error' : 'muted'}
     >
-      {state.maxLength ? `${state.count}/${state.maxLength}` : state.count}
+      {isCountOnly ? count : `${count}/${limit}`}
     </InlineMessage>
   );
 }

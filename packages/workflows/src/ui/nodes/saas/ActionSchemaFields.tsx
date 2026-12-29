@@ -265,8 +265,16 @@ export function ActionSchemaFields({
 }: ActionSchemaFieldsProps) {
   const translate = useTranslations('pages.workflows.actionSchema');
   const { properties, required } = readActionObjectSchema(schema);
+  // The video resolver reads aspect_ratio before aspectRatio. Keep editing
+  // the saved spelling, and prefer the editor spelling for an unset value.
+  const hiddenAlias =
+    properties.aspect_ratio && properties.aspectRatio
+      ? values.aspect_ratio != null
+        ? 'aspectRatio'
+        : 'aspect_ratio'
+      : undefined;
   const entries = Object.entries(properties).filter(
-    ([field]) => !hiddenFields?.has(field),
+    ([field]) => field !== hiddenAlias && !hiddenFields?.has(field),
   );
 
   if (entries.length === 0) {

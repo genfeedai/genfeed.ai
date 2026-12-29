@@ -1,4 +1,10 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import {
+  isVersionRelation,
+  orderVersionHistory,
+  resolveActiveVersionId,
+  type VersionHistoryRow,
+} from '@api/collections/ingredients/utils/ingredient-version-history.util';
 import type { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import type { AvatarVideoBillingService } from '@api/collections/videos/services/avatar-video-billing.service';
 import { VideoTranslationService } from '@api/collections/videos/services/video-translation.service';
@@ -11,17 +17,14 @@ import type { HeyGenVideoToolsService } from '@api/services/integrations/heygen/
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import type { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import type { SharedService } from '@api/shared/services/shared/shared.service';
 import { IngredientStatus } from '@genfeedai/contracts';
 import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException, HttpStatus } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('@api/services/media-urls/processing-media-url.util', () => ({
-  resolveIngredientProcessingUrl: async () => 'https://cdn.test/source.mp4',
-}));
 
 const user = {
   brandId: 'brand-1',
@@ -31,7 +34,12 @@ const user = {
 } as User;
 
 /** Tracks what each output and each hold ends as, across the mocked services. */
-function setup(options: { bindingKind?: 'byok' | 'platform' } = {}) {
+function setup(
+  options: {
+    bindingKind?: 'byok' | 'platform';
+    generationKinds?: ReturnType<typeof generationKindsWithOff>;
+  } = {},
+) {
   const holds = new Map<string, 'bound' | 'refunded'>();
   const failed: string[] = [];
   const cached = new Map<string, unknown>();
@@ -42,7 +50,7 @@ function setup(options: { bindingKind?: 'byok' | 'platform' } = {}) {
   let createdCount = 0;
 
   const submit = vi.fn(
-    async ({ language }: { language: ContentLanguage }) =>
+    async ({ language }: { language: ContentLanguage; videoUrl: string }) =>
       `heygen-translation:${language}`,
   );
   const fund = vi.fn(async (_input: { useCustomerKey: boolean }) => {
@@ -63,6 +71,7 @@ function setup(options: { bindingKind?: 'byok' | 'platform' } = {}) {
       _where: object,
     ): Promise<{
       brandId: string;
+      category?: string;
       id: string;
       status: string;
     } | null> => ({
@@ -80,6 +89,7 @@ function setup(options: { bindingKind?: 'byok' | 'platform' } = {}) {
   });
 
   const service = new VideoTranslationService(
+    options.generationKinds ?? generationKindsWithOff(),
     {} as AuthorizedMediaUrlService,
     {
       bindRender: async (_request: object, _funding: object, id: string) => {
@@ -106,7 +116,7 @@ function setup(options: { bindingKind?: 'byok' | 'platform' } = {}) {
         return true;
       },
     } as unknown as CacheService,
-    {} as ConfigService,
+    asConfigService({ ingredientsEndpoint: 'https://media.test' }),
     {
       handleFailedVideoGeneration: async (_service: object, id: string) => {
         failed.push(id);
@@ -171,6 +181,54 @@ describe('VideoTranslationService', () => {
       { externalId: 'heygen-translation:fr', isByok: false },
     ]);
     expect(context.failed).toEqual([]);
+  });
+
+  it('leaves the original as the active version of its history', async () => {
+    const { videos } = await context.service.translateVideo(user, 'video-1', {
+      languages: ['es'],
+    });
+
+    const original: VersionHistoryRow = {
+      activeVersionId: null,
+      createdAt: new Date('2026-12-28T10:00:00Z'),
+      id: 'video-1',
+      parentId: null,
+      relationKind: null,
+      version: 1,
+    };
+    const history = [
+      original,
+      ...videos
+        .filter(({ relationKind }) => isVersionRelation(relationKind))
+        .map(({ id, parentId, relationKind }) => ({
+          ...original,
+          createdAt: new Date('2026-12-29T10:00:00Z'),
+          id,
+          parentId,
+          relationKind,
+        })),
+    ];
+    expect(videos).toHaveLength(1);
+    expect(
+      resolveActiveVersionId(
+        orderVersionHistory(history),
+        original.activeVersionId,
+      ),
+    ).toBe('video-1');
+  });
+
+  it('refuses before funding any language when video generation is off', async () => {
+    context = setup({ generationKinds: generationKindsWithOff('video') });
+
+    await expect(
+      context.service.translateVideo(user, 'video-1', {
+        languages: ['es', 'fr'],
+      }),
+    ).rejects.toMatchObject({ kind: 'video', status: 403 });
+
+    expect(context.holds.size).toBe(0);
+    expect(context.releasedPools).toEqual([]);
+    expect(context.scheduled).toEqual([]);
   });
 
   it('refunds and fails only the language HeyGen refused', async () => {
@@ -317,6 +375,26 @@ describe('VideoTranslationService', () => {
     });
 
     expect(videos).toHaveLength(1);
+  });
+
+  it('translates an avatar video from the avatars folder', async () => {
+    context.findOne.mockResolvedValueOnce({
+      brandId: 'brand-2',
+      category: 'AVATAR',
+      id: 'video-1',
+      status: IngredientStatus.GENERATED,
+    });
+
+    await context.service.translateVideo(user, 'video-1', {
+      languages: ['es'],
+    });
+
+    expect(context.findOne.mock.calls[0]?.[0]).toMatchObject({
+      category: { in: ['VIDEO', 'AVATAR'] },
+    });
+    expect(context.submit.mock.calls[0]?.[0].videoUrl).toBe(
+      'https://media.test/avatars/video-1',
+    );
   });
 
   it('looks only in the brands a restricted key may use', async () => {

@@ -1,5 +1,6 @@
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import { BetterAuthIdentityCacheService } from '@api/common/services/better-auth-identity-cache.service';
+import { MembershipAccessCacheService } from '@api/common/services/membership-access-cache.service';
 import { RequestContextCacheService } from '@api/common/services/request-context-cache.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -18,6 +19,7 @@ export class UserAccessCacheService {
     private readonly requestContextCacheService: RequestContextCacheService,
     private readonly accessBootstrapCacheService: AccessBootstrapCacheService,
     private readonly betterAuthIdentityCacheService: BetterAuthIdentityCacheService,
+    private readonly membershipAccessCacheService: MembershipAccessCacheService,
   ) {}
 
   async invalidateAll(userId: string): Promise<void> {
@@ -25,6 +27,7 @@ export class UserAccessCacheService {
       this.requestContextCacheService.invalidateForUser(userId),
       this.accessBootstrapCacheService.invalidateForUser(userId),
       this.betterAuthIdentityCacheService.invalidateForUser(userId),
+      this.membershipAccessCacheService.invalidateForUser(userId),
     ]);
   }
 }

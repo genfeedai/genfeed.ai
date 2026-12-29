@@ -127,6 +127,9 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
       grant: this.previewGrant(source),
       ingredientId: source.id,
       metadataId: source.metadataId,
+      ...(source.storageExpiredAt
+        ? { storageExpiredAt: source.storageExpiredAt.toISOString() }
+        : {}),
     };
   }
 

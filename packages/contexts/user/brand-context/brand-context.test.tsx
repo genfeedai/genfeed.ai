@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 'use client';
 
-import {
-  BrandProvider,
-  useBrand,
-} from '@genfeedai/contexts/user/brand-context/brand-context';
+import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
+import { BrandProvider } from '@genfeedai/contexts/user/brand-context/brand-provider';
 import { testId } from '@genfeedai/helpers/testing/test-id.helper';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
@@ -210,6 +208,23 @@ function SelectedBrandConsumer() {
   );
 }
 
+function CredentialsConsumer() {
+  const { credentials, selectedBrand } = useBrand();
+
+  return (
+    <div>
+      <span data-testid="channels">
+        {credentials.map((credential) => credential.id).join(',')}
+      </span>
+      <span data-testid="all-logins">
+        {selectedBrand?.credentials
+          .map((credential) => credential.id)
+          .join(',')}
+      </span>
+    </div>
+  );
+}
+
 function BrandReadyConsumer() {
   const { brandId, isReady, organizationId } = useBrand();
 
@@ -311,6 +326,43 @@ describe('BrandProvider', () => {
       enabledModelId,
     );
     expect(screen.getByTestId('fleet-brand-enabled')).toHaveTextContent('true');
+  });
+
+  it('keeps a Facebook login without a Page out of the channels', () => {
+    const facebook = { isConnected: true, platform: 'facebook' };
+    renderWithQueryClient(
+      <BrandProvider
+        initialBootstrap={
+          {
+            ...initialBootstrap,
+            brands: [
+              {
+                ...initialBootstrap.brands[0],
+                credentials: [
+                  {
+                    ...facebook,
+                    externalId: '111',
+                    externalName: 'Acme Page',
+                    id: 'page',
+                  },
+                  {
+                    ...facebook,
+                    externalId: null,
+                    externalName: 'Person',
+                    id: 'ads',
+                  },
+                ],
+              },
+            ],
+          } as never
+        }
+      >
+        <CredentialsConsumer />
+      </BrandProvider>,
+    );
+
+    expect(screen.getByTestId('channels')).toHaveTextContent(/^page$/);
+    expect(screen.getByTestId('all-logins')).toHaveTextContent(/^page,ads$/);
   });
 
   it('uses bootstrap data without triggering service calls on mount', () => {
@@ -461,6 +513,29 @@ describe('BrandProvider', () => {
       );
       expect(screen.getByTestId('brand-count')).toHaveTextContent('1');
     });
+  });
+
+  it('takes the organization from the server for a member without a brand', async () => {
+    loadClientProtectedBootstrapMock.mockResolvedValue({
+      ...initialBootstrap,
+      brandId: '',
+      brands: [],
+      organizationId: 'org_without_brand',
+    });
+
+    renderWithQueryClient(
+      <BrandProvider initialBootstrap={null}>
+        <EmptyBootstrapConsumer />
+      </BrandProvider>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('settings')).toHaveTextContent('present'),
+    );
+    expect(screen.getByTestId('organization-id')).toHaveTextContent(
+      'org_without_brand',
+    );
+    expect(screen.getByTestId('brand-count')).toHaveTextContent('0');
   });
 
   it('shows empty state when auth is not ready', () => {

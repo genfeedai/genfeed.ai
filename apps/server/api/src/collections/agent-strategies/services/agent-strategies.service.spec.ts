@@ -74,6 +74,8 @@ describe('AgentStrategiesService', () => {
       consecutiveFailures: 0,
       isActive: true,
       nextRunAt: expect.any(Date),
+      pausedAt: null,
+      pauseReason: null,
       requiresManualReactivation: false,
     });
   });
@@ -484,7 +486,7 @@ describe('AgentStrategiesService budget and atomic run persistence', () => {
       expect(prisma.$queryRaw).toHaveBeenCalledOnce();
     },
   );
-  it('uses the terminal transaction and latest counters with bounded ISO history', async () => {
+  it('uses the terminal transaction and latest counters with bounded ISO history, leaving the spend totals to the ledger', async () => {
     const performanceSnapshot = {
       bestPlatformFormatPairs: [],
       bestPostingWindows: [],
@@ -521,8 +523,8 @@ describe('AgentStrategiesService budget and atomic run persistence', () => {
     );
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(row.config).toMatchObject({
-      creditsUsedToday: 1.25,
-      creditsUsedThisWeek: 2.25,
+      creditsUsedToday: 1,
+      creditsUsedThisWeek: 2,
       consecutiveFailures: 0,
       lastRunAt: '2026-09-24T00:00:01.000Z',
     });

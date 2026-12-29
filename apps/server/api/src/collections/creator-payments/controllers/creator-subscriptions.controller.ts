@@ -7,6 +7,7 @@ import {
 import { CreatorSubscriptionsService } from '@api/collections/creator-payments/services/creator-subscriptions.service';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BrandScopeQueryDto } from '@api/helpers/dto/brand-scope-query.dto';
@@ -69,6 +70,7 @@ export class CreatorSubscriptionsController {
   }
 
   /** The signed-in reader's paid subscriptions. */
+  @WithoutBrandLimit('own-account')
   @Get('mine')
   @RequiredScopes(ApiKeyScope.CREDITS_READ)
   async listMine(
@@ -93,6 +95,7 @@ export class CreatorSubscriptionsController {
   }
 
   /** What a creator offers the reader, and whether they already subscribe. */
+  @WithoutBrandLimit('own-account')
   @Get('offers/:handle')
   async getOffer(
     @Param('handle') handle: string,
@@ -106,6 +109,7 @@ export class CreatorSubscriptionsController {
   }
 
   /** Subscribe and pay the first month from the reader's organization. */
+  @WithoutBrandLimit('own-account')
   @Post()
   // Spends the organization's credits: a person's session, or an admin key.
   @RequiredScopes(ApiKeyScope.ADMIN)
@@ -122,6 +126,7 @@ export class CreatorSubscriptionsController {
   }
 
   /** Cancel at period end, or keep the subscription after all. */
+  @WithoutBrandLimit('own-account')
   @Patch(':subscriptionId')
   @RequiredScopes(ApiKeyScope.ADMIN)
   async setCancelAtPeriodEnd(

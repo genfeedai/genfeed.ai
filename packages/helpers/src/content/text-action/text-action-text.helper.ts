@@ -113,7 +113,6 @@ export function createTextActionGate(input: {
 }
 
 const PROOFREAD_GROWTH = 1.05;
-const REWRITE_GROWTH = 1.25;
 
 /**
  * Proofreading never shortens the room an over-long draft already uses.
@@ -130,13 +129,12 @@ export function resolveTextActionLimit(input: {
   usesWeightedCharacters: boolean;
 }): number {
   const extended = input.extendedChannelLimit;
-  if (input.mode === 'rewrite' && extended === undefined) {
-    return input.channelLimit;
+  // A rewrite is a new stand-alone post: only the ceiling holds it.
+  if (input.mode === 'rewrite') {
+    return extended ?? input.channelLimit;
   }
   const used = measureChannelText(input.source, input.usesWeightedCharacters);
-  const grown = Math.ceil(
-    used * (input.mode === 'rewrite' ? REWRITE_GROWTH : PROOFREAD_GROWTH),
-  );
+  const grown = Math.ceil(used * PROOFREAD_GROWTH);
   const room = extended === undefined ? grown : Math.min(extended, grown);
   return Math.max(input.channelLimit, room);
 }

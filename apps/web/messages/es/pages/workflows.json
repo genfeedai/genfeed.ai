@@ -1,4 +1,5 @@
 {
+  "stepPrice": "{count, plural, one {{amount} crédito} other {{amount} créditos}}",
   "actionInspector": {
     "account": "Cuenta",
     "accounts": "Cuentas",
@@ -7,6 +8,7 @@
     "minScore": "Puntuación mínima",
     "minScorePlaceholder": "Retener por debajo de esta puntuación",
     "model": "Modelo",
+    "unsupportedResolution": "Este modelo no admite {size}. Elige entre {choices}.",
     "noStrategy": "Sin estrategia",
     "notices": {
       "namePlaceholder": "Escribe {placeholder} para saludar a quien comenta por su nombre.",
@@ -129,7 +131,7 @@
       "imageAlt": "Ejemplo de resultado de {name}",
       "videoLabel": "Vídeo de ejemplo de resultado de {name}"
     },
-    "noMatches": "Ningún flujo de trabajo coincide con estos filtros.",
+    "noMatches": "Ninguna plantilla coincide con tu búsqueda o tus filtros.",
     "retry": "Reintentar",
     "schedule": "Programación",
     "scheduled": "Programado",

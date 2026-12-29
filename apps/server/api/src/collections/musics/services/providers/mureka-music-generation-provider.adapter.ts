@@ -36,6 +36,12 @@ export class MurekaMusicGenerationProviderAdapter
     return provider === ModelProvider.MUREKA;
   }
 
+  maxPromptLength(
+    request: Omit<MusicGenerationPreflightRequest, 'prompt'>,
+  ): number {
+    return murekaPromptMaxLength(request);
+  }
+
   assertSupported(request: MusicGenerationPreflightRequest): void {
     // Fail before any ingredient exists when the platform has no Mureka key,
     // so the user gets a readable error instead of a failed tile.
@@ -46,7 +52,7 @@ export class MurekaMusicGenerationProviderAdapter
         title: 'Music model unavailable',
       });
     }
-    const maxLength = murekaPromptMaxLength(request);
+    const maxLength = this.maxPromptLength(request);
     if (request.prompt.length > maxLength) {
       throw new BadRequestException({
         detail: `Mureka accepts prompts up to ${maxLength} characters for this request (style included); this one has ${request.prompt.length}.`,

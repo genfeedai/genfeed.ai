@@ -1294,6 +1294,48 @@ describe('compileRemainingVideoGenerationBrief', () => {
     );
   });
 
+  it('compiles Seedance 2.0 Mini images and clips as references only', () => {
+    const compileWith = (
+      references: Array<{
+        assetId: string;
+        role: 'first_frame' | 'last_frame' | 'reference_video' | 'style';
+      }>,
+    ) =>
+      compileRemainingVideoGenerationBrief({
+        brief: videoGenerationBriefSchema.parse({
+          constraints: [],
+          fidelityMode: 'strict',
+          intent: { objective: 'follow the camera of @Video1' },
+          mediaKind: 'video',
+          output: { aspectRatio: '9:16', durationSeconds: 10 },
+          references,
+          version: 1,
+        }),
+        family: familyFor(MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_0_MINI),
+        modelKey: MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_0_MINI,
+      });
+
+    expect(
+      compileWith([
+        { assetId: 'cast', role: 'first_frame' },
+        { assetId: 'guide', role: 'reference_video' },
+      ]).dispatch,
+    ).toEqual({
+      aspect_ratio: '9:16',
+      duration: 10,
+      image_urls: ['cast'],
+      prompt: 'follow the camera of @Video1',
+      resolution: '720p',
+      video_urls: ['guide'],
+    });
+    expect(() => compileWith([])).toThrow(
+      'requires at least one reference image or video',
+    );
+    expect(() =>
+      compileWith([{ assetId: 'end', role: 'last_frame' }]),
+    ).toThrow();
+  });
+
   it('compiles Genjutsu motion transfer without aspect ratio or duration', () => {
     const family = familyFor(MODEL_KEYS.HIGGSFIELD_GENJUTSU);
     const profile = family.profiles.find(
@@ -1530,6 +1572,28 @@ describe('compileRemainingVideoGenerationBrief', () => {
     });
   });
 
+  it('keeps the first picture on a model without a start-frame input', () => {
+    const result = compileRemainingVideoGenerationBrief({
+      brief: videoGenerationBriefSchema.parse({
+        constraints: [],
+        fidelityMode: 'guided',
+        intent: { objective: 'a street' },
+        mediaKind: 'video',
+        output: {},
+        references: [
+          { assetId: 'main', role: 'first_frame' },
+          { assetId: 'side', role: 'subject' },
+        ],
+        version: 1,
+      }),
+      family: familyFor(MODEL_KEYS.HIGGSFIELD_CINEMA_STUDIO),
+      modelKey: MODEL_KEYS.HIGGSFIELD_CINEMA_STUDIO,
+    });
+
+    expect(result.dispatch).toMatchObject({ image_urls: ['main', 'side'] });
+    expect(result.evidence.omittedSignals).toEqual([]);
+  });
+
   it('matches the requested resolution to the catalog spelling in any case', () => {
     const brief = videoGenerationBriefSchema.parse({
       constraints: [],
@@ -1549,6 +1613,36 @@ describe('compileRemainingVideoGenerationBrief', () => {
 
     expect(result.dispatch).toMatchObject({ resolution: '480p' });
   });
+
+  it.each([
+    [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH, '720p', '1080p'],
+    [MODEL_KEYS.REPLICATE_MINIMAX_H3_HIGHSPEED, '768p', '2K'],
+  ])(
+    'accepts the one size %s makes, sends no resolution, and refuses another',
+    (modelKey, ownSize, otherSize) => {
+      const compile = (resolution: string) =>
+        compileRemainingVideoGenerationBrief({
+          brief: videoGenerationBriefSchema.parse({
+            constraints: [],
+            fidelityMode: 'guided',
+            intent: { objective: 'a street' },
+            mediaKind: 'video',
+            output: { aspectRatio: '16:9', durationSeconds: 5, resolution },
+            references: [],
+            version: 1,
+          }),
+          family: familyFor(modelKey),
+          modelKey,
+        });
+
+      const { dispatch } = compile(ownSize);
+      expect(dispatch.duration).toBe(5);
+      expect(dispatch).not.toHaveProperty('resolution');
+      expect(() => compile(otherSize)).toThrow(
+        `does not support resolution "${otherSize}"`,
+      );
+    },
+  );
 
   it('rejects an unsupported Cinema Studio resolution instead of dropping it', () => {
     const brief = videoGenerationBriefSchema.parse({

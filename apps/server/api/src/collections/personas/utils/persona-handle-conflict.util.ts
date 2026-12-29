@@ -1,34 +1,22 @@
 import { ValidationException } from '@api/exceptions/validation.exception';
+import { uniqueViolationIndex } from '@api/shared/utils/unique-violation.util';
 
-function isPersonaHandleUniqueViolation(error: unknown): boolean {
-  if (!error || typeof error !== 'object') {
-    return false;
-  }
-  const record = error as {
-    code?: unknown;
-    meta?: { target?: unknown; constraint?: unknown };
-  };
-  if (record.code !== 'P2002') {
-    return false;
-  }
-  const target = record.meta?.target;
-  const constraint = record.meta?.constraint;
-  const haystack = [
-    ...(Array.isArray(target) ? target.map(String) : [String(target ?? '')]),
-    String(constraint ?? ''),
-  ]
-    .join(' ')
-    .toLowerCase();
-  return haystack.includes('handle') || haystack.includes('org_brand_handle');
-}
+const HANDLE_INDEXES: ReadonlySet<string | undefined> = new Set([
+  'library_elements_org_brand_handle_live_key',
+  'personas_org_brand_handle_live_key',
+]);
 
+/**
+ * Maps a lost race for a handle to the refusal the check before the write
+ * gives. It never names the brand or the holder: the caller may not see them.
+ */
 export function rethrowHandleConflict(
   error: unknown,
   handle?: string | null,
 ): never {
-  if (isPersonaHandleUniqueViolation(error)) {
+  if (HANDLE_INDEXES.has(uniqueViolationIndex(error))) {
     throw new ValidationException(
-      'A character or element with this handle already exists in this brand',
+      `The handle @${handle} is already taken`,
       'handle',
       handle,
     );

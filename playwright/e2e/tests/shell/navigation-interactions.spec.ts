@@ -266,7 +266,7 @@ test.describe('Shell — navigation interactions', () => {
     await assertHealthy(authenticatedPage);
   });
 
-  test('sidebar leads with the assistant and its pages navigate', async ({
+  test('sidebar leads the threads with the assistant and its pages navigate', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.goto(`${BRAND_BASE}/workspace`, {
@@ -281,9 +281,13 @@ test.describe('Shell — navigation interactions', () => {
     });
     // The section's menu replaces the main menu until Back.
     await expect(sidebar.getByTestId('app-sidebar-back')).toBeVisible();
-    await expect(sidebar.getByTestId('app-sidebar-assistant')).toHaveCount(0);
+    await expect(
+      sidebar.getByTestId('agent-threads-panel-assistant'),
+    ).toHaveCount(0);
     await openMainMenu(authenticatedPage);
-    await expect(sidebar.getByTestId('app-sidebar-assistant')).toBeVisible();
+    await expect(
+      sidebar.getByTestId('agent-threads-panel-assistant'),
+    ).toBeVisible();
 
     const library = sidebar.getByTestId('app-sidebar-page-library');
     await library.click();
@@ -306,7 +310,7 @@ test.describe('Shell — navigation interactions', () => {
     const sidebar = await openMainMenu(authenticatedPage);
     const pages = sidebar.getByTestId('app-sidebar-pages').getByRole('link');
 
-    // Workspace is not a default page: it shows only while it is open.
+    // Workspace is not a default page: while it is open, More is marked.
     await expect
       .poll(() =>
         pages.evaluateAll((links) =>
@@ -314,15 +318,20 @@ test.describe('Shell — navigation interactions', () => {
         ),
       )
       .toEqual([
-        'app-sidebar-new-thread',
+        'app-sidebar-page-approvals',
         'app-sidebar-page-library',
         'app-sidebar-page-publishing',
         'app-sidebar-page-analytics',
-        'app-sidebar-page-workspace',
       ]);
+    await expect(sidebar.getByTestId('app-sidebar-more')).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
     await expect(
-      sidebar.getByTestId('app-sidebar-page-workspace'),
-    ).toHaveAttribute('aria-current', 'page');
+      sidebar
+        .getByTestId('agent-threads-panel')
+        .getByRole('link', { name: 'New thread' }),
+    ).toBeVisible();
 
     const settings = sidebar
       .getByTestId('app-rail-account')
@@ -341,7 +350,7 @@ test.describe('Shell — navigation interactions', () => {
     await assertHealthy(authenticatedPage);
   });
 
-  test('More pins and unpins a page, and a short window keeps Settings visible', async ({
+  test('More pins a page, its row unpins it, and a short window keeps Settings visible', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.setViewportSize({ height: 440, width: 1280 });
@@ -361,16 +370,84 @@ test.describe('Shell — navigation interactions', () => {
     await expect(messages).toHaveCount(0);
 
     await sidebar.getByTestId('app-sidebar-more').click();
-    await expect(
-      menu.getByTestId('app-sidebar-more-item-messages'),
-    ).toBeVisible();
+    await menu.getByTestId('app-sidebar-more-item-messages').hover();
     await menu.getByRole('button', { name: /^Pin Messages/ }).click();
     await expect(messages).toHaveCount(1);
-    await menu.getByRole('button', { name: /^Unpin Messages/ }).click();
-    await expect(messages).toHaveCount(0);
-
+    await expect(
+      menu.getByTestId('app-sidebar-more-item-messages'),
+    ).toHaveCount(0);
     await authenticatedPage.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
+
+    await messages.hover();
+    await sidebar.getByRole('button', { name: /^Unpin Messages/ }).click();
+    await expect(messages).toHaveCount(0);
+
+    await assertHealthy(authenticatedPage);
+  });
+
+  test('Customize sidebar chooses the pages and drags them into order', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.goto(`${BRAND_BASE}/workspace`, {
+      waitUntil: 'domcontentloaded',
+    });
+    await settle(authenticatedPage);
+
+    const sidebar = await openMainMenu(authenticatedPage);
+    await sidebar.getByTestId('app-sidebar-more').click();
+    await authenticatedPage
+      .getByTestId('app-sidebar-more-menu')
+      .getByRole('button', { name: 'Customize sidebar' })
+      .click();
+    const panel = sidebar.getByTestId('app-sidebar-customize');
+    await expect(panel.getByRole('button', { name: 'Done' })).toBeFocused();
+    await expect(sidebar.getByTestId('app-sidebar-pages')).toHaveCount(0);
+
+    await panel.getByRole('checkbox', { name: 'Messages' }).click();
+    await panel.getByRole('checkbox', { name: 'Calendar' }).click();
+
+    const handle = panel.getByRole('button', { name: 'Reorder Library' });
+    const target = panel.getByRole('button', { name: 'Reorder Analytics' });
+    const from = await handle.boundingBox();
+    const to = await target.boundingBox();
+    if (!from || !to) throw new Error('The handles have no layout box');
+    const { mouse } = authenticatedPage;
+    await mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await mouse.down();
+    await mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+    await mouse.up();
+
+    // A row from below the fold reaches the top: the list scrolls with it.
+    const rows = panel.getByRole('listitem');
+    const ads = panel.getByRole('button', { name: 'Reorder Ads' });
+    await expect(ads).not.toBeInViewport();
+    await ads.hover();
+    await expect(panel.getByRole('button', { name: 'Done' })).toBeInViewport();
+    await mouse.down();
+    await mouse.move(from.x, 70, { steps: 40 });
+    await expect(rows.first()).toHaveText('Ads');
+    await expect(ads).toBeInViewport();
+    await mouse.up();
+
+    await panel.getByRole('button', { name: 'Done' }).click();
+
+    const pages = sidebar.getByTestId('app-sidebar-pages').getByRole('link');
+    await expect(pages).toHaveText([
+      'Approvals',
+      'Analytics',
+      'Library',
+      'Messages',
+    ]);
+
+    await authenticatedPage.reload({ waitUntil: 'domcontentloaded' });
+    await openMainMenu(authenticatedPage);
+    await expect(pages).toHaveText([
+      'Approvals',
+      'Analytics',
+      'Library',
+      'Messages',
+    ]);
 
     await assertHealthy(authenticatedPage);
   });
@@ -425,7 +502,7 @@ test.describe('Shell — navigation interactions', () => {
       name: 'Navigation',
     });
     await openMainMenu(drawer);
-    const assistant = drawer.getByTestId('app-sidebar-assistant');
+    const assistant = drawer.getByTestId('agent-threads-panel-assistant');
     await expect(assistant).toBeVisible();
 
     // The drawer keeps its own width and leaves the close button's band clear.
@@ -496,23 +573,26 @@ test.describe('Shell — navigation interactions', () => {
   });
 
   for (const width of [320, 360, 1280]) {
-    test(`long organization and brand names keep topbar controls reachable at ${width}px`, async ({
+    test(`long organization and brand names keep the switcher's controls reachable at ${width}px`, async ({
       authenticatedPage,
     }) => {
+      const isPhone = width < 768;
       await authenticatedPage.setViewportSize({ height: 812, width });
       await mockLongScopeNames(authenticatedPage);
       await authenticatedPage.goto(`${BRAND_BASE}/workspace`, {
         waitUntil: 'domcontentloaded',
       });
 
-      const row = authenticatedPage.getByTestId('app-protected-topbar-inner');
-      const organization = row.getByTestId('organization-switcher-trigger');
-      const brand = row.getByTestId('brand-switcher-trigger');
-      await expect(organization).toHaveAttribute(
-        'title',
-        LONG_ORGANIZATION_NAME,
+      // On a phone the switcher shares the top bar; beside the open menu it has
+      // the menu's first row, with the organization under the brand.
+      const row = authenticatedPage.getByTestId(
+        isPhone ? 'app-protected-topbar-inner' : 'sidebar-scope-switcher',
       );
-      await expect(brand).toHaveAttribute('title', LONG_BRAND_NAME);
+      const switcher = row.getByTestId('scope-switcher-trigger');
+      await expect(switcher).toHaveAttribute(
+        'title',
+        `${LONG_BRAND_NAME} · ${LONG_ORGANIZATION_NAME}`,
+      );
 
       await expect
         .poll(() =>
@@ -527,47 +607,63 @@ test.describe('Shell — navigation interactions', () => {
         .poll(() =>
           row.evaluate((element) => {
             const bounds = element.getBoundingClientRect();
+            const boxOf = (testId: string) =>
+              element
+                .querySelector(`[data-testid="${testId}"]`)
+                ?.getBoundingClientRect();
+            const switcherBox = boxOf('scope-switcher-trigger');
+            const clearBox = boxOf('clear-brand-selection');
+            // The clear control takes the chevron's end of the switcher. The
+            // rest must stay free to open the list.
+            const clearOverlaysChevron =
+              switcherBox !== undefined &&
+              clearBox !== undefined &&
+              clearBox.right <= switcherBox.right &&
+              clearBox.left - switcherBox.left >= 32;
             const controls = Array.from(element.querySelectorAll('button'))
+              .filter(
+                (button) =>
+                  !clearOverlaysChevron ||
+                  button.dataset.testid !== 'clear-brand-selection',
+              )
               .map((button) => button.getBoundingClientRect())
               .filter((box) => box.width > 0 && box.height > 0);
             return (
-              bounds.height >= 32 &&
               bounds.height <= 48 &&
               element.scrollWidth <= element.clientWidth + 1 &&
               controls.every(
-                (box) =>
-                  box.height <= 32 &&
+                (box, index) =>
                   box.left >= bounds.left &&
                   box.right <= bounds.right &&
                   box.top >= bounds.top &&
-                  box.bottom <= bounds.bottom,
-              ) &&
-              controls.every(
-                (box, index) =>
-                  index === 0 || box.left >= controls[index - 1].right,
+                  box.bottom <= bounds.bottom &&
+                  (index === 0 || box.left >= controls[index - 1].right),
               )
             );
           }),
         )
         .toBe(true);
 
-      // Real dropdown interactions must work even when mobile labels are compact.
-      await organization.click();
-      const organizationOption = authenticatedPage
+      // Real menu interactions must work even when the label is cut short. The
+      // organization opens and closes its brands; a brand closes the menu.
+      await switcher.click();
+      const organization = authenticatedPage
         .getByRole('option')
         .filter({ hasText: LONG_ORGANIZATION_NAME });
-      await expect(organizationOption).toBeVisible();
-      await organizationOption.click();
-      await expect(organizationOption).toBeHidden();
-      await brand.click();
-      const brandOption = authenticatedPage
+      const brand = authenticatedPage
+        .getByRole('group', { name: LONG_ORGANIZATION_NAME })
         .getByRole('option')
         .filter({ hasText: LONG_BRAND_NAME });
-      await expect(brandOption).toBeVisible();
-      await brandOption.click();
-      await expect(brandOption).toBeHidden();
+      await expect(brand).toBeVisible();
+      await organization.click();
+      await expect(brand).toBeHidden();
+      await organization.click();
+      await expect(brand).toBeVisible();
+      await brand.click();
+      await expect(brand).toBeHidden();
+      await expect(organization).toBeHidden();
 
-      if (width < 768) {
+      if (isPhone) {
         await row.getByRole('button', { name: 'Open navigation menu' }).click();
         await expect(
           authenticatedPage
@@ -575,18 +671,8 @@ test.describe('Shell — navigation interactions', () => {
             .getByTestId('app-sidebar'),
         ).toBeVisible();
       } else {
-        await expect(organization).toHaveCSS('text-transform', 'capitalize');
-        await expect(organization).toContainText(LONG_ORGANIZATION_NAME, {
-          useInnerText: false,
-        });
-        await expect(
-          organization.getByText(LONG_ORGANIZATION_NAME),
-        ).toBeVisible();
-        await expect(brand).toHaveCSS('text-transform', 'capitalize');
-        await expect(brand).toContainText(LONG_BRAND_NAME, {
-          useInnerText: false,
-        });
-        await expect(brand.getByText(LONG_BRAND_NAME)).toBeVisible();
+        await expect(switcher.getByText(LONG_BRAND_NAME)).toBeVisible();
+        await expect(switcher.getByText(LONG_ORGANIZATION_NAME)).toBeVisible();
       }
       await assertHealthy(authenticatedPage);
     });
@@ -601,7 +687,7 @@ test.describe('Shell — navigation interactions', () => {
     await settle(authenticatedPage);
 
     const trigger = authenticatedPage
-      .getByTestId('brand-switcher-trigger')
+      .getByTestId('scope-switcher-trigger')
       .first();
 
     // Mandatory: a brand-scoped route always mounts the brand switcher. A silent

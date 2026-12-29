@@ -119,6 +119,28 @@ export type SegmentedControlProps<TValue extends string = string> =
       ))
   | (LinkProps<TValue> & (LinkSelection<TValue> | RouteSelection));
 
+/** Space left beside the active option, so its neighbour shows as well. */
+const ACTIVE_OPTION_MARGIN = 24;
+
+/**
+ * Keeps the active option in view when the bar is wider than its place, as on a
+ * phone: opening a page would otherwise put the bar back at its start, with the
+ * open tab out of sight. It moves the bar only, never the page.
+ */
+function revealActiveOption(item: HTMLElement | null): void {
+  const list = item?.parentElement;
+  if (!item || !list || list.scrollWidth <= list.clientWidth) {
+    return;
+  }
+  const itemBox = item.getBoundingClientRect();
+  const listBox = list.getBoundingClientRect();
+  if (itemBox.left < listBox.left) {
+    list.scrollLeft += itemBox.left - listBox.left - ACTIVE_OPTION_MARGIN;
+  } else if (itemBox.right > listBox.right) {
+    list.scrollLeft += itemBox.right - listBox.right + ACTIVE_OPTION_MARGIN;
+  }
+}
+
 function OptionContent({ option }: { option: SegmentedControlOption }) {
   return (
     <>
@@ -167,6 +189,7 @@ function LinkSegmentedControl<TValue extends string>({
             data-testid={option.testId}
             href={option.href}
             key={option.value}
+            ref={isActive ? revealActiveOption : undefined}
             scroll={option.scroll}
           >
             <OptionContent option={option} />
@@ -304,6 +327,9 @@ function ChoiceSegmentedControl<TValue extends string = string>(
               data-testid={option.testId}
               disabled={option.isDisabled}
               key={option.value}
+              ref={
+                option.value === props.value ? revealActiveOption : undefined
+              }
               value={option.value}
             >
               <OptionContent option={option} />

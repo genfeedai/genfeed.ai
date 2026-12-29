@@ -5,6 +5,7 @@ import {
   TargetValidationState,
 } from '../../src';
 import {
+  type ChannelMediaKind,
   channelTargetValidationResultSchema,
   getChannelCapability,
   getChannelThreadChildCapability,
@@ -182,6 +183,107 @@ describe('validateChannelTargetSettings', () => {
     expect(result.valid).toBe(true);
     expect(result.validationState).toBe(TargetValidationState.VALID);
     expect(result.errors).toEqual([]);
+  });
+
+  test.each([
+    ['private', undefined],
+    ['unlisted', undefined],
+    [undefined, undefined],
+    ['public', PostVisibility.PRIVATE],
+  ])(
+    'refuses to schedule a YouTube image post with privacy %s and visibility %s',
+    (privacyStatus, visibility) => {
+      const target = {
+        caption: 'Community update',
+        platform: CredentialPlatform.YOUTUBE,
+        settings: privacyStatus ? { privacyStatus } : {},
+        visibility,
+      };
+      const image = [{ id: 'asset_1', kind: 'image' as const }];
+      const publicOnly = expect.objectContaining({
+        code: 'channel_target.youtube_image_post_public_only',
+        field: 'settings.privacyStatus',
+      });
+
+      for (const publishMode of ['scheduled', 'publish_now'] as const) {
+        const result = validateChannelTargetSettings({
+          ...target,
+          media: image,
+          publishMode,
+        });
+        expect(result.valid).toBe(false);
+        expect(result.errors).toContainEqual(publicOnly);
+      }
+      expect(
+        validateChannelTargetSettings({
+          ...target,
+          media: image,
+          publishMode: 'draft',
+        }).errors,
+      ).not.toContainEqual(publicOnly);
+      expect(
+        validateChannelTargetSettings({
+          ...target,
+          media: [{ id: 'asset_1', kind: 'video' }],
+          publishMode: 'scheduled',
+        }).errors,
+      ).not.toContainEqual(publicOnly);
+    },
+  );
+
+  test('accepts a YouTube image carousel of 1-10 images and rejects 11 images or multiple videos', () => {
+    const accepted = validateChannelTargetSettings({
+      caption: 'Carousel update',
+      media: Array.from({ length: 10 }, (_, index) => ({
+        id: `asset_${index + 1}`,
+        kind: 'image' as const,
+      })),
+      platform: CredentialPlatform.YOUTUBE,
+      publishMode: 'scheduled',
+      settings: { privacyStatus: 'public' },
+    });
+    expect(accepted.valid).toBe(true);
+    expect(accepted.errors).toEqual([]);
+
+    const tooManyImages = validateChannelTargetSettings({
+      caption: 'Too many slides',
+      media: Array.from({ length: 11 }, (_, index) => ({
+        id: `asset_${index + 1}`,
+        kind: 'image' as const,
+      })),
+      platform: CredentialPlatform.YOUTUBE,
+      publishMode: 'scheduled',
+      settings: { privacyStatus: 'public' },
+    });
+    expect(tooManyImages.valid).toBe(false);
+    expect(tooManyImages.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'channel_target.too_many_media_items',
+          field: 'media',
+        }),
+      ]),
+    );
+
+    const tooManyVideos = validateChannelTargetSettings({
+      caption: 'Two videos',
+      media: [
+        { id: 'vid_1', kind: 'video' },
+        { id: 'vid_2', kind: 'video' },
+      ],
+      platform: CredentialPlatform.YOUTUBE,
+      publishMode: 'scheduled',
+      settings: { privacyStatus: 'public' },
+    });
+    expect(tooManyVideos.valid).toBe(false);
+    expect(tooManyVideos.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'channel_target.too_many_media_items',
+          field: 'media',
+        }),
+      ]),
+    );
   });
 
   test('accepts a Discord message and rejects one over the 2000 character limit', () => {
@@ -412,6 +514,7 @@ describe('validateChannelTargetSettings', () => {
     const result = validateChannelTargetSettings({
       caption: 'x'.repeat(1_200),
       platform: CredentialPlatform.TWITTER,
+      hasLongPosts: false,
       publishMode: 'scheduled',
     });
 
@@ -441,6 +544,7 @@ describe('validateChannelTargetSettings', () => {
     const result = validateChannelTargetSettings({
       caption: '日'.repeat(150),
       platform: CredentialPlatform.TWITTER,
+      hasLongPosts: false,
       publishMode: 'scheduled',
     });
 
@@ -453,6 +557,21 @@ describe('validateChannelTargetSettings', () => {
       ]),
     );
   });
+
+  test.each([undefined, true])(
+    'says nothing about a long X post when long posts are %s',
+    (hasLongPosts) => {
+      const result = validateChannelTargetSettings({
+        caption: 'x'.repeat(281),
+        hasLongPosts,
+        platform: CredentialPlatform.TWITTER,
+        publishMode: 'scheduled',
+      });
+
+      expect(result.valid).toBe(true);
+      expect(result.warnings).toEqual([]);
+    },
+  );
 
   test('holds X captions to the weighted publish ceiling of 25000', () => {
     const atCeiling = validateChannelTargetSettings({
@@ -1283,6 +1402,55 @@ describe('Instagram AI label setting', () => {
         aiGenerated: 'yes',
       }),
     ).toMatchObject({ aiGenerated: true });
+  });
+});
+
+describe('Instagram placement media', () => {
+  const target = (placement: string, ...kinds: ChannelMediaKind[]) =>
+    validateChannelTargetSettings({
+      media: kinds.map((kind) => ({ kind })),
+      platform: CredentialPlatform.INSTAGRAM,
+      publishMode: 'scheduled',
+      settings: { placement },
+    });
+
+  test('refuses an image-only Reel and explains how to fix it', () => {
+    expect(target('reel', 'image')).toMatchObject({
+      valid: false,
+      errors: [
+        {
+          code: 'channel_target.instagram_reel_video_required',
+          field: 'media',
+          message:
+            'Instagram reels require a video. Add a video or choose Feed for photos.',
+        },
+      ],
+    });
+  });
+
+  test('keeps the existing missing-media error for an empty Reel', () => {
+    expect(target('reel')).toMatchObject({
+      valid: false,
+      errors: [{ code: 'channel_target.media_required' }],
+    });
+  });
+
+  test.each(['video', 'short_video'] as const)(
+    'accepts a %s for a Reel or Story',
+    (kind) => {
+      expect(target('reel', kind).valid).toBe(true);
+      expect(target('story', kind).valid).toBe(true);
+    },
+  );
+
+  test('allows one Story image, and multiple images only in the feed', () => {
+    expect(target('story', 'image').valid).toBe(true);
+    expect(target('feed', 'image', 'image').valid).toBe(true);
+    expect(target('story', 'image', 'image')).toMatchObject({
+      valid: false,
+      errors: [{ message: 'An Instagram story is one image or one video' }],
+    });
+    expect(target('story', 'carousel').valid).toBe(false);
   });
 });
 

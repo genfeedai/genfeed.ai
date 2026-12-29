@@ -239,7 +239,7 @@ describe('PostComposerActions', () => {
     renderActions({ onAskAgent });
 
     const ask = screen.getByRole('button', { name: 'Ask agent' });
-    expect(ask).toHaveClass('capitalize');
+    expect(ask).toHaveClass('normal-case');
     fireEvent.click(ask);
 
     expect(onAskAgent).toHaveBeenCalledOnce();

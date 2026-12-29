@@ -169,7 +169,7 @@ complete checkout.</p>
 
 <h2>Find your balance</h2>
 <p>Open <strong>Settings</strong>, switch to your organization, and choose
-<strong>Credits</strong> (<code>/{orgSlug}/~/settings/credits</code>). The page
+<strong>Credits</strong>. The page
 shows your <strong>Balance</strong> and <strong>Credits left</strong>, a
 progress bar for <strong>Credits left this cycle</strong>, and a low-credit
 warning when the organization falls below 1,000 credits. The top bar shows the
@@ -217,7 +217,7 @@ list. A paid plan lets you choose the model per turn.</p>
 
 <h2>Manage your subscription</h2>
 <p>Open <strong>Settings &rarr; Subscription</strong>
-(<code>/{orgSlug}/~/settings/subscription</code>) to see your plan, when the
+to see your plan, when the
 current period ends, and the plan options. Choose <strong>Switch to
 &lt;plan&gt;</strong> to change tiers, or <strong>Open Billing Portal</strong>
 to manage the subscription in Stripe's hosted portal.</p>
@@ -301,10 +301,13 @@ invite controls. Everyone else sees the member list without them.</p>
 <h2>Invite a member</h2>
 <ol>
   <li>Open <strong>Settings</strong>, switch to your organization, and choose
-  <strong>Members</strong> (<code>/{orgSlug}/~/settings/members</code>).</li>
+  <strong>Members</strong>.</li>
   <li>Choose <strong>Invite Member</strong>.</li>
   <li>Enter the person's details and pick a role. The default role is
   <strong>User</strong>.</li>
+  <li>Pick the brands they can work in. Every role other than Owner and Admin
+  needs at least one. <strong>All brands</strong> picks every brand that exists
+  now; assign brands you add later to the member yourself.</li>
   <li>Send the invitation. You will see "Invitation sent successfully".</li>
 </ol>
 <p>Each invitation appears in the <strong>Invitations</strong> table with a
@@ -333,7 +336,10 @@ What is confirmed today:</p>
 <p>Owners and admins see <strong>All brands</strong>. For other members, choose
 the member in the list to open <strong>Edit Member</strong> and select which
 brands they can work in. This keeps agency clients or freelancers inside the
-brands they are meant to touch.</p>
+brands they are meant to touch. A member with no brand shows <strong>No
+brands</strong> and can be given some with <strong>Assign brands</strong>.
+Self-hosted installations ignore brand assignments: every member can access
+every brand.</p>
 
 <h2>Seats and plans</h2>
 <p>On Pay As You Go the workspace is a solo workspace. Genfeed shows "Unlock
@@ -358,7 +364,7 @@ sidebar shows only the pages for the scope you are in. Some pages appear only fo
 certain roles or plans.</p>
 
 <h2>Personal settings</h2>
-<p>Your account, at <code>/settings/personal</code>.</p>
+<p>Your account. Open <strong>Settings</strong> from your avatar.</p>
 <ul>
   <li><strong>Personal:</strong> your profile.</li>
   <li><strong>Notifications:</strong> what Genfeed notifies you about,
@@ -450,8 +456,8 @@ open <strong>Settings &rarr; Brands</strong> in your organization and create
 one from there. Creating a brand does not require a new organization.</p>
 
 <h2>Brand Kit</h2>
-<p>Open the brand's settings and choose <strong>Brand Kit</strong>
-(<code>/{orgSlug}/{brandSlug}/settings/brand-kit</code>). It has four tabs:</p>
+<p>Open the brand's settings and choose <strong>Brand Kit</strong>.
+It has four tabs:</p>
 <ul>
   <li><strong>Overview:</strong> a summary of the kit.</li>
   <li><strong>Visual identity:</strong> colors, fonts, logo, reference images
@@ -483,8 +489,8 @@ kinds reach the agent:</p>
   analytics, Genfeed adds what is working to the brand's context.</li>
 </ul>
 <p>To see exactly what the agent is given, open the brand's
-<strong>Agent settings</strong> and then <strong>Agent context</strong>
-(<code>/{orgSlug}/{brandSlug}/settings/agent/context</code>). It lists the
+<strong>Agent settings</strong> and then <strong>Agent context</strong>.
+It lists the
 same context a chat turn uses: identity, voice, strategy, visual identity,
 guidelines, injected memories, performance insights, retrieved knowledge and
 active skills. Brand context is capped so it never crowds out the conversation,
@@ -516,8 +522,8 @@ to a brand, so each brand can publish to its own accounts.</p>
 
 <h2>Connect an account</h2>
 <ol>
-  <li>Select your brand in the top bar, then open <strong>Profile</strong>
-  (<code>/{orgSlug}/{brandSlug}/settings/profile</code>).</li>
+  <li>Select your brand in the top bar, open its settings and choose
+  <strong>Accounts</strong>.</li>
   <li>Choose <strong>Connect account</strong>.</li>
   <li>Search or browse the platform list, grouped as <strong>Social
   networks</strong>, <strong>Video</strong>, <strong>Communities</strong>,
@@ -573,44 +579,42 @@ ${renderRelated([SLUGS.gettingStarted, SLUGS.brand, SLUGS.approvalQueue])}
 `;
 
 const APPROVAL_QUEUE = `
-<p>The approval queue is where generated drafts wait for a person to decide
-before anything is published. It lists drafts from generated batches that are
-waiting for a human decision, and lets you approve, reject, or send them back
-with notes.</p>
+<p>Approvals is where generated drafts wait for a person to decide before
+anything is published. You read one piece at a time, in full, and approve it,
+refuse it, or send it back with notes.</p>
 
-<h2>Open the queue</h2>
-<p>Go to <strong>Publishing &rarr; Posts</strong> and switch the view to
-<strong>Approvals</strong>
-(<code>/{orgSlug}/{brandSlug}/publishing/approvals</code>). The
-<strong>Approval queue</strong> opens on items that are <strong>Ready</strong>.
-Items waiting for review also appear on the home screen under
-<strong>Attention queue</strong>, with <strong>Approve</strong> and
-<strong>Open queue</strong> shortcuts. When nothing needs a decision it reads
-"Nothing is waiting for review."</p>
+<h2>Open Approvals</h2>
+<p>Choose <strong>Approvals</strong> at the top of the main menu
+(<code>/{orgSlug}/{brandSlug}/publishing/approvals</code>). The number beside
+it is how many pieces wait for you in the open brand. The page opens on the
+first piece that is <strong>Ready</strong>. Items waiting for review also
+appear on the home screen under <strong>Attention queue</strong>.</p>
 
-<h2>Filter by status</h2>
-<p>Use the status filter to show <strong>Ready</strong>,
-<strong>Pending</strong>, <strong>Approved</strong>, <strong>Changes</strong>,
-<strong>Failed</strong>, <strong>Skipped</strong> or <strong>All
-statuses</strong>.</p>
+<h2>Read one by one, or see them all</h2>
+<p><strong>One by one</strong> shows a whole post or article, with
+<strong>Previous</strong> and <strong>Next</strong> to move through the queue.
+<strong>All</strong> shows every piece as a card; choose a card to open it.</p>
 
 <h2>Make a decision</h2>
-<p>Select an item to see its preview and the <strong>Decision</strong> panel:
-"Approve, request changes, or reject this post." Add context in the
-<strong>Revision guidance or rejection context</strong> box, then choose:</p>
 <ul>
-  <li><strong>Approve and schedule</strong>, or <strong>Approve and open
-  draft</strong> for an item that already has a post but no schedule.</li>
+  <li><strong>Approve</strong> to let it publish on its date. When a post has
+  no date yet, its schedule opens so you can choose one.</li>
   <li><strong>Request changes</strong> to send it back with your notes.</li>
-  <li><strong>Reject</strong> to decline it.</li>
+  <li><strong>Refuse</strong> to decline it. Choose the reason that fits and
+  the next piece opens.</li>
 </ul>
-<p>To handle several at once, choose <strong>Add to bulk selection</strong> on
-each item. You can also discard a whole batch with <strong>Discard
+<p>To handle several at once, choose <strong>All</strong>, select the cards and
+approve or refuse them together.</p>
+
+<h2>Filter the queue</h2>
+<p>Use the filters to show <strong>Ready</strong>, <strong>Pending</strong>,
+<strong>Approved</strong>, <strong>Changes</strong>, <strong>Failed</strong>,
+<strong>Skipped</strong> or <strong>All statuses</strong>, or to keep to one
+batch. With one batch open you can discard it with <strong>Discard
 batch</strong>.</p>
 
 <h2>Turn the approval gate on or off</h2>
-<p>Open the brand's <strong>Publishing</strong> settings
-(<code>/{orgSlug}/{brandSlug}/settings/publishing</code>). While
+<p>Open the brand's <strong>Publishing</strong> settings. While
 <strong>Auto-publish</strong> is off, the page shows <strong>You have the final
 say</strong>: nothing publishes without your approval. Turning on Auto-publish
 removes that gate, and approved output publishes automatically.</p>

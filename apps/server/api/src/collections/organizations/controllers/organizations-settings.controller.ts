@@ -14,12 +14,14 @@ import {
   assertOrganizationSettingsPatchAllowed,
   assertPublishingQuotaPatchAllowed,
   patchesPublishingQuota,
+  validateDefaultAvatarIngredient,
 } from '@api/collections/organizations/utils/organization-settings-patch.util';
 import {
   resolveOrganizationId,
   resolveSettingsOrganizationId,
   runForOrganization,
 } from '@api/collections/organizations/utils/organization-settings-scope.util';
+import { serializeOrganizationSettings } from '@api/collections/organizations/utils/serialize-organization-settings.util';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
@@ -28,6 +30,7 @@ import {
   SkipRoles,
 } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import {
@@ -39,6 +42,7 @@ import {
   returnNotFound,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
+import { requireMarketplaceManager } from '@api/marketplace-integration/marketplace-access';
 import { ByokService } from '@api/services/byok/byok.service';
 import { WebhookDispatchService } from '@api/services/webhook-client/webhook-client.module';
 import { ApiKeyScope, ByokProvider, MemberRole } from '@genfeedai/contracts';
@@ -53,7 +57,6 @@ import {
 } from '@genfeedai/contracts/interfaces/billing';
 import {
   FleetCapabilitiesSerializer,
-  OrganizationSettingSerializer,
   SubscriptionSerializer,
 } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -116,26 +119,7 @@ export class OrganizationsSettingsController {
     );
   }
 
-  private async validateDefaultAvatarIngredient(
-    organizationId: string,
-    defaultAvatarIngredientId?: string | null,
-  ): Promise<void> {
-    if (defaultAvatarIngredientId == null) {
-      return;
-    }
-
-    const avatarIngredient = await this.ingredientsService.findAvatarImageById(
-      defaultAvatarIngredientId,
-      organizationId,
-    );
-
-    if (!avatarIngredient) {
-      throw new BadRequestException(
-        'Default avatar must reference an avatar image ingredient in this organization',
-      );
-    }
-  }
-
+  @WithoutBrandLimit('app-shell')
   @Get(':organizationId/settings')
   // No @SetMetadata = available to all organization members (guard checks membership)
   @AllowTargetOrganizationMembership()
@@ -172,7 +156,7 @@ export class OrganizationsSettingsController {
       },
     );
 
-    return serializeSingle(req, OrganizationSettingSerializer, ensuredData);
+    return serializeOrganizationSettings(req, ensuredData);
   }
 
   @Patch(':organizationId/settings')
@@ -208,6 +192,13 @@ export class OrganizationsSettingsController {
     const data = await runForOrganization(
       resolvedOrganizationId,
       async (orgId) => {
+        if (settingsDto.isMarketplaceMemberPurchaseEnabled !== undefined) {
+          await requireMarketplaceManager(
+            this.organizationSettingsService.prisma,
+            orgId,
+            req.user?.userId || req.user?.id || '',
+          );
+        }
         if (patchesPublishingQuota(settingsDto)) {
           assertPublishingQuotaPatchAllowed(
             settingsDto,
@@ -216,7 +207,8 @@ export class OrganizationsSettingsController {
           );
         }
 
-        await this.validateDefaultAvatarIngredient(
+        await validateDefaultAvatarIngredient(
+          this.ingredientsService,
           orgId,
           settingsDto.defaultAvatarIngredientId?.toString(),
         );
@@ -267,7 +259,7 @@ export class OrganizationsSettingsController {
     }
     await this.invalidateBootstrapSnapshots(resolvedOrganizationId);
 
-    return serializeSingle(req, OrganizationSettingSerializer, data);
+    return serializeOrganizationSettings(req, data);
   }
 
   @Post(':organizationId/settings/webhooks/test')
@@ -313,11 +305,7 @@ export class OrganizationsSettingsController {
       resolvedOrganizationId,
       async (orgId) =>
         await this.brandsService.findOne(
-          {
-            id: brandId,
-            organizationId: orgId,
-            isDeleted: false,
-          },
+          { id: brandId, organizationId: orgId, isDeleted: false },
           'none',
         ),
     );
@@ -334,6 +322,7 @@ export class OrganizationsSettingsController {
     });
   }
 
+  @WithoutBrandLimit('app-shell')
   @Get(':organizationId/subscription')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOneSubscription(
@@ -354,6 +343,7 @@ export class OrganizationsSettingsController {
   }
 
   @Get(':organizationId/settings/byok')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @AllowTargetOrganizationMembership()
   @SetMetadata('roles', ['superadmin', MemberRole.OWNER, MemberRole.ADMIN])
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -374,6 +364,7 @@ export class OrganizationsSettingsController {
   }
 
   @Get(':organizationId/settings/byok/:provider')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @AllowTargetOrganizationMembership()
   @SetMetadata('roles', ['superadmin', MemberRole.OWNER, MemberRole.ADMIN])
   @ApiParam({ enum: ByokProvider, name: 'provider', type: String })

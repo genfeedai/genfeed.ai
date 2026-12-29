@@ -8,6 +8,7 @@ import {
 import type { TrendRefreshHealth } from '@genfeedai/contracts/interfaces';
 import { getCollectionPlatformState } from '@genfeedai/helpers/ui/platform-status/platform-status.helper';
 import PlatformStatus from '@ui/display/platform-status/PlatformStatus';
+import SubbarOverflowMenu from '@ui/layout/subbar-overflow-menu/SubbarOverflowMenu';
 import { Button } from '@ui/primitives/button';
 import {
   Dialog,
@@ -44,13 +45,16 @@ function receiptState(receipt: TrendRefreshHealth): PlatformStatusState {
  * Source health as one button in the page header: it warns when a platform's
  * collection failed and opens a dialog with every platform, its provider, its
  * last attempt, its last success and why it failed. Nothing about health sits
- * in the page content.
+ * in the page content. On a phone the page passes `isInMenu`: a healthy or
+ * unrecorded state then sits in a "..." menu, and only a warning keeps the
+ * button on the title row.
  */
 export default function CorpusHealthButton({
   health,
   isUnavailable = false,
   selectedPlatforms = [],
   scope = 'all',
+  isInMenu = false,
 }: CorpusHealthButtonProps) {
   const translate = useTranslations('ui.discovery');
   const [isOpen, setIsOpen] = useState(false);
@@ -98,24 +102,39 @@ export default function CorpusHealthButton({
           ? translate('healthy')
           : translate('noCollection');
 
+  const icon = isWarning ? (
+    <TriangleAlert className="size-4 text-warning" />
+  ) : receipts.length ? (
+    <CircleCheck className="size-4 text-success" />
+  ) : (
+    <CircleDashed className="size-4 text-muted-foreground" />
+  );
+  const isDisabled = !health && !isUnavailable;
+
   return (
     <>
-      <Button
-        icon={
-          isWarning ? (
-            <TriangleAlert className="size-4 text-warning" />
-          ) : receipts.length ? (
-            <CircleCheck className="size-4 text-success" />
-          ) : (
-            <CircleDashed className="size-4 text-muted-foreground" />
-          )
-        }
-        isDisabled={!health && !isUnavailable}
-        label={label}
-        onClick={() => setIsOpen(true)}
-        size={ButtonSize.SM}
-        variant={ButtonVariant.SECONDARY}
-      />
+      {isInMenu && !isWarning ? (
+        <SubbarOverflowMenu
+          actions={[
+            {
+              icon,
+              id: 'source-health',
+              isDisabled,
+              label: translate('health'),
+              onSelect: () => setIsOpen(true),
+            },
+          ]}
+        />
+      ) : (
+        <Button
+          icon={icon}
+          isDisabled={isDisabled}
+          label={label}
+          onClick={() => setIsOpen(true)}
+          size={ButtonSize.SM}
+          variant={ButtonVariant.SECONDARY}
+        />
+      )}
       <Dialog onOpenChange={setIsOpen} open={isOpen}>
         <DialogContent size="2xl">
           <DialogHeader>

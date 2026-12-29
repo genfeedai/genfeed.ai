@@ -46,6 +46,10 @@ export default function ProtectedLayout() {
         />
         <Stack.Screen name="compose" options={{ title: 'New post' }} />
         <Stack.Screen name="review" options={{ title: 'Review' }} />
+        <Stack.Screen
+          name="notifications"
+          options={{ title: 'Notifications' }}
+        />
         <Stack.Screen name="analytics" options={{ title: 'Analytics' }} />
         <Stack.Screen name="ingredient/[id]" options={{ title: 'Details' }} />
       </Stack>

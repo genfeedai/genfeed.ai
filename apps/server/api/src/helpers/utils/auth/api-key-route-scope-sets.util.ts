@@ -43,6 +43,21 @@ export const API_KEY_MEDIA_WRITE_SCOPES = [
 ] as const;
 
 /**
+ * Scopes for reading Library assets: any image or video scope, or any scope
+ * that writes a post, since a post is built from Library media. Every
+ * self-service preset and sign-in key holds one of them.
+ */
+export const API_KEY_LIBRARY_READ_SCOPES = [
+  ApiKeyScope.IMAGES_READ,
+  ApiKeyScope.VIDEOS_READ,
+  ...API_KEY_MEDIA_WRITE_SCOPES,
+  ApiKeyScope.POSTS_DRAFT,
+  ApiKeyScope.POSTS_SCHEDULE,
+  ApiKeyScope.POSTS_APPROVE,
+  ApiKeyScope.POSTS_PUBLISH,
+] as const;
+
+/**
  * Scopes for the approval routes the Genfeed MCP server calls around a write
  * tool: queuing an action, answering it in the client, claiming it and
  * recording its result. Any scope an MCP grant can carry for a write opens

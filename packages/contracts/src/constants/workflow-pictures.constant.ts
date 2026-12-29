@@ -7,7 +7,6 @@
 export const WORKFLOW_PICTURE_SIZES: Readonly<
   Record<string, readonly [width: number, height: number]>
 > = {
-  'ad-optimization': [1200, 900],
   'ad-remix-review': [1122, 1402],
   'ad-sync-google': [1200, 900],
   'ad-sync-meta': [1200, 900],
@@ -24,6 +23,7 @@ export const WORKFLOW_PICTURE_SIZES: Readonly<
   'assemble-dialogue-scenes': [941, 1672],
   'avatar-ugc-heygen': [941, 1672],
   'avatar-ugc-x-landscape-heygen': [1200, 675],
+  'blockout-character-orbit': [720, 1280],
   'camera-motion-test': [1200, 675],
   'carousel-brand-titles': [1122, 1402],
   'compose-video-scenes': [1200, 675],
@@ -64,6 +64,7 @@ export const WORKFLOW_PICTURE_SIZES: Readonly<
   'outreach-campaign-dispatch': [1200, 675],
   'paid-creative-research-ingestion': [1122, 1402],
   'proactive-agent-strategies': [1200, 900],
+  'product-label-video': [1200, 1200],
   'provider-integration-post': [1200, 675],
   'release-loop': [1122, 1402],
   'release-x-post': [1200, 675],
@@ -92,6 +93,7 @@ export const WORKFLOW_PICTURE_SIZES: Readonly<
   'trend-summary-notifications-hourly': [1200, 1200],
   'trend-summary-notifications-weekly': [1122, 1402],
   'ugc-creator-swap': [941, 1672],
+  'ugc-hook-test': [941, 1672],
   'ugc-product-demo': [941, 1672],
   'virtual-staging-rescue': [1200, 900],
   'weekly-article-batch': [1122, 1402],

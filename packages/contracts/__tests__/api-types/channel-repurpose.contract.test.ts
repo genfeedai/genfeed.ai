@@ -229,7 +229,7 @@ describe('repurposePostContent media compatibility', () => {
     const outcome = repurposePostContent({
       caption: 'Carousel recap',
       media: [{ kind: 'carousel' }],
-      targetPlatform: CredentialPlatform.YOUTUBE,
+      targetPlatform: CredentialPlatform.FACEBOOK,
     });
 
     expect(outcome.ok).toBe(false);

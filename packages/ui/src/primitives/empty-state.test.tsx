@@ -126,4 +126,30 @@ describe('EmptyState', () => {
       container.querySelector('[data-slot="empty-state-preview"]'),
     ).toHaveAttribute('aria-hidden', 'true');
   });
+
+  it('drops a column that does not fit instead of cutting its heading off', () => {
+    const { container } = render(
+      <EmptyState
+        title="No posts yet"
+        preview="rows"
+        previewColumns={['Post', 'Platform', 'Status']}
+      />,
+    );
+
+    const cell = screen.getByText('Platform').parentElement;
+    const header = cell?.parentElement;
+    // One line high: a cell that wraps to the next line is out of sight whole.
+    expect(header).toHaveClass('flex-wrap', 'h-10', 'overflow-hidden');
+    expect(cell).toHaveClass('basis-24');
+
+    // Every row wraps at the same place, so bars stay under their headings.
+    const widths = (row: Element | null | undefined) =>
+      [...(row?.children ?? [])].map((child) => child.className);
+    const row = header?.nextElementSibling;
+    expect(widths(row)).toHaveLength(3);
+    expect(widths(row)).toEqual(widths(header));
+    expect(
+      container.querySelector('[data-slot="empty-state-preview"]'),
+    ).toContainElement(header as HTMLElement);
+  });
 });

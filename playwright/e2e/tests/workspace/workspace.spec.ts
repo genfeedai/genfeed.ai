@@ -6,6 +6,7 @@ import {
   mockWorkspaceTasks,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { openMainMenu } from '../../utils/app-chrome';
 import { chooseFilterOption, filtersTrigger } from '../../utils/filter-menu';
 
 /** The workspace sidebar's first entry: the Overview home (#6533 renamed it from Dashboard). */
@@ -84,10 +85,10 @@ test.describe('Workspace', () => {
     await authenticatedPage
       .getByRole('button', { name: 'Open navigation menu', exact: true })
       .click();
-    await authenticatedPage
-      .getByRole('dialog', { name: 'Navigation' })
-      .getByRole('button', { name: 'Open command palette' })
-      .click();
+    const menu = authenticatedPage.getByRole('dialog', { name: 'Navigation' });
+    // The Inbox menu takes the place of the main menu, where Search is.
+    await openMainMenu(menu);
+    await menu.getByRole('button', { name: 'Open command palette' }).click();
     await authenticatedPage
       .getByPlaceholder('Type a command or search…')
       .fill('new task');

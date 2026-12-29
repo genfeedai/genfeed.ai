@@ -3,6 +3,7 @@ import { competitors } from '@data/competitors.data';
 import { integrations } from '@data/integrations.data';
 import { MCP_SCHEDULE_PATH } from '@data/mcp-schedule.data';
 import { POSTIZ_ALTERNATIVE_PATH } from '@data/postiz-alternative.data';
+import { IS_YOUTUBE_OUTLIERS_PAUSED } from '@genfeedai/contracts';
 
 import { appProducts, getRelatedAppProducts } from './app-products.data';
 
@@ -150,7 +151,7 @@ interface LandingEntry {
 
 const PLATFORM_LANDINGS: readonly LandingEntry[] = [
   {
-    description: 'Long-form and Shorts, written and cut by your agent.',
+    description: 'Long-form and Shorts, written and cut in the Genfeed app.',
     integration: 'youtube',
     label: 'YouTube',
     slug: 'youtube',
@@ -327,20 +328,24 @@ const TOOLS: readonly RelatedLink[] = [
     href: '/tools/ai-model-selector',
     label: 'AI model selector',
   },
+  ...(IS_YOUTUBE_OUTLIERS_PAUSED
+    ? []
+    : [
+        {
+          description: "Find a channel's breakout videos.",
+          href: '/tools/youtube-outliers',
+          label: 'YouTube outlier finder',
+        },
+      ]),
   {
-    description: "Find a channel's breakout videos.",
-    href: '/tools/youtube-outliers',
-    label: 'YouTube outlier finder',
-  },
-  {
-    description: 'Turn a public YouTube video into short clips.',
+    description: 'Upload a video and get short clips.',
     href: '/tools/youtube-clipper',
-    label: 'YouTube clipper',
+    label: 'Video clipper',
   },
   {
-    description: 'Turn a long video into posts, a script and clips.',
+    description: 'Upload a video and get an article or newsletter.',
     href: '/tools/youtube-long-form',
-    label: 'YouTube long-form to content',
+    label: 'Video to article',
   },
 ];
 

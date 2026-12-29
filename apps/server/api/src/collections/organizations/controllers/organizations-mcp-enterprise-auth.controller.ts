@@ -60,6 +60,7 @@ export class OrganizationsMcpEnterpriseAuthController {
   }
 
   @Get(':organizationId/settings/mcp-enterprise-auth')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @SetMetadata('roles', ['superadmin', MemberRole.OWNER])
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async get(

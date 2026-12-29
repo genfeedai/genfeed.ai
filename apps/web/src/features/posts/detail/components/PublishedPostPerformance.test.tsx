@@ -35,11 +35,15 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(state.search),
 }));
 vi.mock('./PostDetailAnalytics', () => ({
-  default: ({ stats }: { stats: Array<{ label: string; value: string }> }) => (
+  default: ({
+    stats,
+  }: {
+    stats: Array<{ label: string; unavailableLabel?: string; value: string }>;
+  }) => (
     <div>
       {stats.map((stat) => (
         <p key={stat.label}>
-          {stat.label}: {stat.value}
+          {stat.label}: {stat.unavailableLabel ?? stat.value}
         </p>
       ))}
     </div>
@@ -103,6 +107,23 @@ describe('published destination performance', () => {
       startDate: '2026-01-01',
       endDate: '2026-01-07',
     });
+  });
+  it('marks views as unavailable when no destination reports them', () => {
+    state.query.data = {
+      overview: {
+        totalViews: 0,
+        totalEngagement: 2,
+        totalImpressions: null,
+        viewDestinations: 0,
+        coveredDestinations: 1,
+        publishedDestinations: 1,
+        eligibleDestinations: 1,
+      },
+      destinations: [],
+    };
+    render(<PublishedPostPerformance postId="post" />);
+    expect(screen.getByText('Views: Unavailable')).toBeVisible();
+    expect(screen.getByText('Engagement: 2')).toBeVisible();
   });
   it('shows an explicit load failure and retry', () => {
     state.query.isError = true;

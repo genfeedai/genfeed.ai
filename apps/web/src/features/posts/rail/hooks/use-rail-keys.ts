@@ -1,5 +1,6 @@
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { useEffect, useRef, useState } from 'react';
+import { isEditableTarget } from '@/lib/keyboard/is-editable-target';
 
 export interface UseRailKeysOptions {
   enabled?: boolean;
@@ -12,19 +13,6 @@ export interface UseRailKeysResult {
   activeIndex: number;
   registerItem: (index: number) => (element: HTMLElement | null) => void;
   setActiveIndex: (index: number) => void;
-}
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return false;
-  }
-  const tagName = target.tagName;
-  return (
-    tagName === 'INPUT' ||
-    tagName === 'TEXTAREA' ||
-    tagName === 'SELECT' ||
-    target.isContentEditable
-  );
 }
 
 /**
@@ -54,7 +42,7 @@ export function useRailKeys({
     function handleKeyDown(event: KeyboardEvent) {
       // Modified keys belong to app shortcuts (⌘R reload, ⌘J the agent dock).
       if (
-        isTypingTarget(event.target) ||
+        isEditableTarget(event.target) ||
         event.metaKey ||
         event.ctrlKey ||
         event.altKey

@@ -23,6 +23,10 @@ import { buildBotChatRequestId } from '@api/services/bot-gateway/chat/bot-chat-r
 import { BotChatThreadsService } from '@api/services/bot-gateway/chat/bot-chat-threads.service';
 import { BotChatTransportsService } from '@api/services/bot-gateway/chat/bot-chat-transports.service';
 import { CacheService } from '@api/services/cache/cache.service';
+import {
+  GenerationEntryAttribution,
+  GenerationEntryChannel,
+} from '@genfeedai/contracts/interfaces/content/generation-entry.interface';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
@@ -37,6 +41,10 @@ const PRESS_FAILED: BotChatNotice = {
   isOnlyReply: true,
   text: 'Something went wrong. Please press the button again.',
 };
+/** Chat apps' business rules ask for a way to reach a person; it needs no account. */
+const HELP_REQUEST = /^\/?(help|support|human)[.!?]*$/i;
+const HELP =
+  'I am the Genfeed agent. Tell me what to make, like a post, an image or a video, and I will ask before I publish anything. To reach a person, write to support@genfeed.ai.';
 
 /**
  * A person talking to the Genfeed agent from a chat app. The turn runs like one
@@ -67,6 +75,10 @@ export class BotChatService {
   async handleMessage(message: BotChatMessage): Promise<void> {
     const transport = this.transports.get(message.platform);
     if (!transport) return;
+    if (HELP_REQUEST.test(message.text.trim())) {
+      await transport.sendText(message.remoteUserId, HELP);
+      return;
+    }
 
     const link = await this.accountLinks.resolve(
       message.platform,
@@ -124,12 +136,20 @@ export class BotChatService {
     press: BotChatPress,
   ): Promise<void> {
     const target = this.buttons.read(press.data);
-    const card = target ? await this.buttons.take(target.token) : null;
-    const action = target ? card?.actions[target.index] : undefined;
-    const link = card
+    const seen = target ? await this.buttons.peek(target.token) : null;
+    const link = seen
       ? await this.accountLinks.resolve(press.platform, press.remoteUserId)
       : null;
-    if (!target || !card || !action || !this.isOwnCard(card, link)) {
+    if (seen && !this.isOwnCard(seen, link)) {
+      // The card and its buttons stay for the person they were sent to.
+      await this.bestEffort(() =>
+        transport.acknowledgePress(press, DEAD_BUTTON),
+      );
+      return;
+    }
+    const card = target && seen ? await this.buttons.take(target.token) : null;
+    const action = target ? card?.actions[target.index] : undefined;
+    if (!target || !card || !action) {
       await this.closeCard(transport, press, DEAD_BUTTON);
       return;
     }
@@ -306,6 +326,11 @@ export class BotChatService {
   private contextOf(owner: BotAccountOwner): AgentChatContext {
     const { organizationId, userId } = owner;
     return {
+      // A linked chat app is outside the Genfeed app: the turn keeps that.
+      generationEntry: {
+        attribution: GenerationEntryAttribution.SERVER_VERIFIED,
+        channel: GenerationEntryChannel.CHAT_APP,
+      },
       initiatingPrincipal: buildAgentInitiatingPrincipal({
         auth: { isApiKey: false, scopes: [] },
         organizationId,

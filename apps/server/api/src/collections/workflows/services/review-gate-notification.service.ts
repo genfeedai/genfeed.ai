@@ -1,3 +1,7 @@
+import {
+  isYoutubeHiddenFromChatApps,
+  isYoutubeHiddenFromWebhooks,
+} from '@api/action-origin/youtube-app-only.policy';
 import type { CreateTaskDto } from '@api/collections/tasks/dto/create-task.dto';
 import type { TasksService } from '@api/collections/tasks/services/tasks.service';
 import { TASKS_SERVICE } from '@api/collections/tasks/tasks.tokens';
@@ -13,6 +17,7 @@ import {
   ActivityKey,
   ActivitySource,
   NotificationChannel,
+  YOUTUBE_APP_ONLY_MESSAGE,
 } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -32,6 +37,8 @@ export interface ReviewGateNotificationContext {
   organizationId: string;
   ownerUserId: string;
   brandId?: string;
+  /** The workflow has a YouTube step, so the draft under review may be YouTube's. */
+  isYoutubeWorkflow?: boolean;
 }
 
 const WEBHOOK_POST_TIMEOUT_MS = 8000;
@@ -124,8 +131,11 @@ export class ReviewGateNotificationService {
   /**
    * Close the task-inbox task linked to a resolved review gate. Safe to call
    * with an undefined id (no-op) and never throws into the resolution path.
+   * Someone may have closed the task by hand before the gate resolved: it then
+   * keeps its status and only records the gate's decision.
    */
   async resolvePendingTask(
+    organizationId: string,
     taskId: string | undefined,
     outcome: 'approved' | 'rejected' | 'timeout',
   ): Promise<void> {
@@ -133,12 +143,12 @@ export class ReviewGateNotificationService {
       return;
     }
 
-    const reviewState = outcome === 'approved' ? 'approved' : 'dismissed';
     try {
-      await this.tasksService.patch(taskId, {
-        reviewState,
-        status: outcome === 'approved' ? 'done' : 'cancelled',
-      });
+      await this.tasksService.closeReviewed(
+        organizationId,
+        taskId,
+        outcome === 'approved',
+      );
     } catch (error: unknown) {
       this.logger.error(
         `Failed to close review-gate task ${taskId}`,
@@ -185,6 +195,10 @@ export class ReviewGateNotificationService {
       ? pending.slackChannel?.trim()
       : undefined;
     if (slackChannel) {
+      const caption =
+        ctx.isYoutubeWorkflow && isYoutubeHiddenFromChatApps()
+          ? YOUTUBE_APP_ONLY_MESSAGE
+          : pending.inputCaption;
       destinations.push({
         destination: slackChannel,
         message: {
@@ -192,7 +206,7 @@ export class ReviewGateNotificationService {
           payload: {
             chatId: slackChannel,
             message: `:eyes: Review needed for *${ctx.workflowLabel}* — a workflow step is awaiting approval.${
-              pending.inputCaption ? `\n> ${pending.inputCaption}` : ''
+              caption ? `\n> ${caption}` : ''
             }`,
           },
           type: 'slack',
@@ -244,15 +258,20 @@ export class ReviewGateNotificationService {
         ? { httpsAgent: pinnedAgent }
         : { httpAgent: pinnedAgent };
 
+    // The receiver is outside the app: it learns a review waits, not the draft.
+    const isDraftWithheld =
+      ctx.isYoutubeWorkflow === true && isYoutubeHiddenFromWebhooks();
+
     await firstValueFrom(
       this.httpService.post(
         url,
         {
           event: 'review_gate.pending',
           executionId: ctx.executionId,
-          inputCaption: pending.inputCaption,
-          inputMedia: pending.inputMedia,
+          inputCaption: isDraftWithheld ? null : pending.inputCaption,
+          inputMedia: isDraftWithheld ? null : pending.inputMedia,
           nodeId: pending.nodeId,
+          ...(isDraftWithheld ? { notice: YOUTUBE_APP_ONLY_MESSAGE } : {}),
           organizationId: ctx.organizationId,
           requestedAt: pending.requestedAt,
           workflowId: ctx.workflowId,

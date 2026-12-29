@@ -1,5 +1,6 @@
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import type { PostDocument } from '@api/collections/posts/post.schema';
+import { assertAgentPostRoom } from '@api/collections/posts/services/agent-post-limit.util';
 import {
   channelValidationIssues,
   toChannelMedia,
@@ -34,11 +35,14 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
 
 export interface TranslatePostParams {
+  /** Set when a content agent asks, so the drafts count for its limits. */
+  agentRun?: { strategyId: string; workflowExecutionId?: string };
   languages: ContentLanguage[];
   organizationId: string;
   postId: string;
@@ -73,6 +77,16 @@ export class PostTranslationService {
     const texts = thread.map(toTranslationText);
     const characters = this.assertTranslatable(thread, texts, params.languages);
 
+    if (params.agentRun)
+      await assertAgentPostRoom(
+        this.postsService.prisma,
+        { ...params.agentRun, organizationId: params.organizationId },
+        params.languages.map((language) => ({
+          id: language,
+          language,
+          originalPostId: thread[0].id,
+        })),
+      );
     await assertOrganizationCreditsAvailable(
       this.creditsUtilsService,
       params.organizationId,
@@ -106,6 +120,13 @@ export class PostTranslationService {
     });
 
     if (drafts.length === 0) {
+      // Another run took the last place meanwhile: say so, not "retry".
+      for (const outcome of outcomes)
+        if (
+          outcome.status === 'rejected' &&
+          outcome.reason instanceof ConflictException
+        )
+          throw outcome.reason;
       throw new ServiceUnavailableException({
         detail: 'The translation failed. Nothing was saved or charged. Retry.',
         title: 'Post translation failed',
@@ -286,6 +307,7 @@ export class PostTranslationService {
       : undefined;
 
     return {
+      agentStrategyId: params.agentRun?.strategyId,
       brandId: source.brandId,
       category: source.category as PostCreateInput['category'],
       credentialId: source.credentialId ?? null,
@@ -310,6 +332,7 @@ export class PostTranslationService {
       threadDelayMinutes: source.threadDelayMinutes ?? undefined,
       timezone: source.timezone || 'UTC',
       userId: params.userId,
+      workflowExecutionId: params.agentRun?.workflowExecutionId,
       ...(source.visibility
         ? { visibility: source.visibility as PostCreateInput['visibility'] }
         : {}),

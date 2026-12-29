@@ -74,6 +74,18 @@ describe('TaskDetailView', () => {
     },
   );
 
+  it('shows the title in the modal only, as the page header has it', () => {
+    const { unmount } = render(<TaskDetailView layout="modal" model={model} />);
+    expect(
+      screen.getByRole('heading', { name: 'Plan launch' }),
+    ).toBeInTheDocument();
+    unmount();
+
+    render(<TaskDetailView layout="page" model={model} />);
+    expect(screen.queryByText('Plan launch')).not.toBeInTheDocument();
+    expect(screen.getByText('GEN-5')).toBeVisible();
+  });
+
   it('lets the modal body shrink to the dialog instead of past its edge', () => {
     render(<TaskDetailView layout="modal" model={model} />);
 

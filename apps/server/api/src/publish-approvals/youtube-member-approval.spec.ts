@@ -7,6 +7,7 @@ import {
   assertYoutubeMemberApproval,
   YoutubeMemberApprovalRequiredException,
 } from '@api/publish-approvals/youtube-member-approval';
+import { createMemberTables } from '@api/shared/testing/member-tables.fixture';
 import {
   ActionOrigin,
   CredentialPlatform,
@@ -14,6 +15,21 @@ import {
   PublishApprovalStatus,
 } from '@genfeedai/contracts';
 import { describe, expect, it, vi } from 'vitest';
+
+// This code waits behind the app-only rule. These tests lift the rule, so the
+// member approval stays covered until YouTube opens to outside callers again.
+// `youtube-app-only.policy.spec.ts` covers the rule itself.
+vi.mock(
+  '@api/action-origin/youtube-app-only.policy',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@api/action-origin/youtube-app-only.policy')
+    >()),
+    assertPlatformAvailable: vi.fn(),
+    assertYoutubeAvailable: vi.fn(),
+    isYoutubeHiddenFrom: vi.fn(() => false),
+  }),
+);
 
 const NOW = new Date('2026-12-09T10:00:00.000Z');
 
@@ -97,6 +113,12 @@ describe('assertYoutubeMemberApproval', () => {
     },
   );
 
+  it('names the live chat message a member has to approve', () => {
+    expect(() =>
+      assertYoutubeMemberApproval('chat', { origin: ActionOrigin.WORKFLOW }),
+    ).toThrow('A member must approve this YouTube live chat message');
+  });
+
   it('answers with the code the MCP adapter queues an approval from', () => {
     const error = new YoutubeMemberApprovalRequiredException('edit');
     expect(error.getResponse()).toMatchObject({
@@ -126,6 +148,11 @@ function createService(platform: CredentialPlatform) {
     update: vi.fn().mockResolvedValue(makePost(platform)),
   };
   const prisma = {
+    ...createMemberTables({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    }).delegates,
     $transaction: vi.fn(async (callback) =>
       callback({ post, publishApproval }),
     ),
@@ -277,10 +304,11 @@ describe('PublishApprovalsService YouTube claim', () => {
         credential: {
           findFirst: vi.fn().mockResolvedValue({ id: 'credential-1' }),
         },
-        member: { findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }) },
-        organization: {
-          findFirst: vi.fn().mockResolvedValue({ userId: 'user-1' }),
-        },
+        ...createMemberTables({
+          brandId: 'brand-1',
+          organizationId: 'org-1',
+          userId: 'user-1',
+        }).delegates,
         post: {
           findFirst: vi
             .fn()

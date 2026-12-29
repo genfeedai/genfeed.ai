@@ -38,11 +38,6 @@ Content-Type: application/json
 }
 
 
-### Check Video Generation Status
-GET {{apiBaseUrl}}/integrations/opuspro/status/{{opusProVideoId}}
-Authorization: Bearer {{bearerToken}}
-
-
 ########################################
 # Webhook (Public)
 ########################################
@@ -72,11 +67,6 @@ Content-Type: application/json
 ########################################
 # Test Cases
 ########################################
-
-### Test: Invalid Video ID
-GET {{apiBaseUrl}}/integrations/opuspro/status/invalid-id
-Authorization: Bearer {{bearerToken}}
-
 
 ### Test: Unauthorized Access
 POST {{apiBaseUrl}}/integrations/opuspro/generate

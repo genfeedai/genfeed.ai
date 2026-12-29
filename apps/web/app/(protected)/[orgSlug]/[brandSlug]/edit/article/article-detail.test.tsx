@@ -588,7 +588,7 @@ describe('ArticleDetail', () => {
     render(<ArticleDetail articleId="article-1" />);
 
     expect(screen.getByTestId('article-facts')).toHaveTextContent(
-      '820 words · 4 min read',
+      '820 words 4 min read',
     );
     expect(screen.queryByText('Article Info')).not.toBeInTheDocument();
   });

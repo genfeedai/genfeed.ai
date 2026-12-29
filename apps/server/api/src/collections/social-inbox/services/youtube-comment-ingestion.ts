@@ -1,3 +1,5 @@
+import type { AccountIdentity } from '@api/collections/credentials/utils/same-account.util';
+import { publicYoutubeInboxPostFilter } from '@api/collections/posts/services/post-publication-capture.filters';
 import type {
   SocialConversationDocument,
   SocialMessageDocument,
@@ -9,6 +11,7 @@ import type {
   YoutubeCommentIngestResult,
   YoutubeInboxPostFailure,
 } from '@api/collections/social-inbox/services/social-inbox.types';
+import type { ReceivingAccount } from '@api/collections/social-inbox/services/social-inbox-brand-scope.util';
 import {
   isYoutubeCommentsDisabledError,
   isYoutubeVideoMissingError,
@@ -17,6 +20,7 @@ import {
   type YoutubeApiErrorShape,
 } from '@api/services/integrations/youtube/services/modules/youtube-api-failure.util';
 import { Platform, SocialConversationType } from '@genfeedai/contracts';
+import type { Prisma } from '@genfeedai/prisma';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
@@ -24,12 +28,9 @@ const WHITESPACE_RUNS_PATTERN = /\s+/g;
 const YOUTUBE_POST_FAILURE_MESSAGE_LIMIT = 240;
 const REDACTED_DIAGNOSIS = '[redacted]';
 
-type YoutubeInboxCredential = {
-  brandId: string | null;
+type YoutubeInboxCredential = AccountIdentity & {
   externalHandle: string | null;
-  externalId: string | null;
   externalName: string | null;
-  id: string;
   label: string | null;
   userId: string | null;
   username: string | null;
@@ -75,18 +76,19 @@ export type OwnedYoutubeCommentIngestPorts = {
   ) => Promise<YoutubeInboxCredential[]>;
   findExistingExternalIds: (
     organizationId: string,
+    account: ReceivingAccount,
     threadIds: string[],
     commentIds: string[],
   ) => Promise<ExistingSocialExternalIds>;
   findOwnedPosts: (
     organizationId: string,
-    credential: Pick<YoutubeInboxCredential, 'id' | 'brandId'>,
+    postFilter: Prisma.PostWhereInput,
   ) => Promise<OwnedYoutubePost[]>;
   ingestSyncedMessage: (
     input: InboundSocialMessageInput,
     knownMessage: SocialMessageDocument | undefined,
     knownConversation: SocialConversationDocument | undefined,
-  ) => Promise<string>;
+  ) => Promise<unknown>;
   listVideoComments: (
     organizationId: string,
     brandId: string,
@@ -178,7 +180,10 @@ export async function ingestOwnedYoutubeComments(
   const postFailures: YoutubeInboxPostFailure[] = [];
 
   for (const credential of credentials) {
-    const posts = await ports.findOwnedPosts(scope.organizationId, credential);
+    const posts = await ports.findOwnedPosts(
+      scope.organizationId,
+      publicYoutubeInboxPostFilter(credential),
+    );
 
     for (const post of posts) {
       postsScanned++;
@@ -202,6 +207,7 @@ export async function ingestOwnedYoutubeComments(
         // sharing a thread within the same batch are only counted once.
         const existing = await ports.findExistingExternalIds(
           scope.organizationId,
+          { brandId: post.brandId, externalId: credential.externalId },
           comments.map((comment) => comment.threadId),
           comments.map((comment) => comment.commentId),
         );

@@ -3,7 +3,7 @@ export interface McpCatalogActionSpec {
   action: string;
   /** Name of the original tool that executes the action. */
   executes: string;
-  /** What the action does when the first sentence of the original's description is not enough. */
+  /** What the action does, when the original tool's own description does not suit MCP. */
   summary?: string;
 }
 
@@ -14,7 +14,7 @@ export interface McpCatalogActionSpec {
  */
 export interface McpCatalogToolSpec {
   name: string;
-  /** What the tool is for. The per-action lines are appended from the originals. */
+  /** What the tool is for. Each action is described on its own input option. */
   description: string;
   /** Shorter wording for MCP `tools/list`; the same pricing note is appended. */
   mcpDescription?: string;

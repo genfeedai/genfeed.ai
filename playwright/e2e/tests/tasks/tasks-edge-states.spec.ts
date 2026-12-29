@@ -256,7 +256,7 @@ test.describe('Tasks Edge States', () => {
     // The title shows once, as the visible heading of the task.
     await expect(
       authenticatedPage.getByRole('heading', {
-        level: 2,
+        level: 1,
         name: 'Expand task center coverage',
       }),
     ).toBeVisible();
@@ -280,7 +280,7 @@ test.describe('Tasks Edge States', () => {
       taskExists: false,
     });
 
-    // Org-scoped (#5397): the "Back to tasks" link is built from
+    // Org-scoped (#5397): the breadcrumb's "Tasks" link is built from
     // `useOrgUrl()`'s `href()`, which resolves the org (and brand, if any)
     // scope from the route itself; bare paths redirect to this canonical
     // scoped route (#5414).
@@ -293,9 +293,13 @@ test.describe('Tasks Edge States', () => {
     // its own "Task not found" fallback card, not a framework error page.
     await assertNoErrorBoundaryFallback(authenticatedPage, taskRoute);
 
-    await expect(authenticatedPage.getByText('Task not found')).toBeVisible();
     await expect(
-      authenticatedPage.getByRole('link', { name: 'Back to tasks' }),
+      authenticatedPage.getByRole('heading', { name: 'Task not found' }),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage
+        .getByRole('navigation', { name: 'Breadcrumb' })
+        .getByRole('link', { name: 'Tasks' }),
     ).toHaveAttribute('href', orgPath(APP_ROUTES.WORKSPACE.TASKS));
   });
 });

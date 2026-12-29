@@ -7,6 +7,7 @@ import {
   parseVoiceProviders,
   toLibraryVoiceDocument,
 } from '@api/collections/voices/utils/voice-provider.util';
+import { brandOrUnbrandedClauses } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { customLabels } from '@api/helpers/utils/pagination.util';
 import { QueryDefaultsUtil } from '@api/helpers/utils/query-defaults/query-defaults.util';
@@ -14,6 +15,7 @@ import { handleQuerySort } from '@api/helpers/utils/sort/sort.util';
 import { scopedWhere } from '@api/index';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import { IngredientCategory } from '@genfeedai/contracts';
+import type { Prisma } from '@genfeedai/prisma';
 import { TenantIsolationError } from '@libs/prisma/tenant-guard';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -23,6 +25,9 @@ import {
   Injectable,
 } from '@nestjs/common';
 import type { Request } from 'express';
+
+/** A voice's name is the label of its metadata. */
+const VOICE_NAME_INCLUDE = { metadata: true } as const;
 
 @Traced()
 @Injectable()
@@ -54,6 +59,16 @@ export class VoiceLibraryService {
 
     try {
       const normalizedSearch = query.search?.trim();
+      // BaseQueryDto defaults sort even when no order was requested. Keep
+      // the shared catalog alphabetical until the user chooses a date order.
+      const explicitSort =
+        request?.query?.sort === undefined ? undefined : query.sort;
+      const direction =
+        explicitSort === 'createdAt: -1'
+          ? 'desc'
+          : explicitSort === 'createdAt: 1'
+            ? 'asc'
+            : undefined;
       const sort = query.sort || 'metadata.label: 1, createdAt: -1';
       const where: Record<string, unknown> = scopedWhere(
         tenant.organizationId,
@@ -63,6 +78,7 @@ export class VoiceLibraryService {
             { externalVoiceCatalogId: { not: null } },
             { voiceSource: 'imported' },
           ],
+          ...(tenant.brandId ? { brandId: tenant.brandId } : {}),
           category: IngredientCategory.VOICE,
         },
       );
@@ -80,38 +96,50 @@ export class VoiceLibraryService {
         where.voiceProvider = { in: requestedProviders };
       }
 
+      const clauses: Record<string, unknown>[] = brandOrUnbrandedClauses(user);
+      where.AND = clauses;
+
       if (normalizedSearch) {
-        where.AND = [
-          {
-            OR: [
-              {
+        clauses.push({
+          OR: [
+            {
+              metadata: {
                 label: { contains: normalizedSearch, mode: 'insensitive' },
               },
-              {
-                externalVoiceId: {
-                  contains: normalizedSearch,
-                  mode: 'insensitive',
-                },
+            },
+            {
+              externalVoiceId: {
+                contains: normalizedSearch,
+                mode: 'insensitive',
               },
-              {
-                voiceProvider: {
-                  contains: normalizedSearch,
-                  mode: 'insensitive',
-                },
+            },
+            // A provider is one of a fixed set, so it is matched by name here.
+            {
+              voiceProvider: {
+                in: requestedProviders.filter((provider) =>
+                  provider
+                    .toLowerCase()
+                    .includes(normalizedSearch.toLowerCase()),
+                ),
               },
-            ],
-          },
-        ];
+            },
+          ],
+        } satisfies Prisma.IngredientWhereInput);
       }
 
       const ingredientResult = await this.voicesService.findAll(
-        { orderBy: handleQuerySort(sort), where },
+        {
+          include: VOICE_NAME_INCLUDE,
+          orderBy: direction
+            ? { createdAt: direction === 'asc' ? 1 : -1, id: 1 }
+            : handleQuerySort(sort),
+          where,
+        },
         options,
       );
 
-      // Catalogue entries are not the org's default voice, so a default filter
-      // applies to the org's own voices only.
-      if (query.isDefault !== undefined) {
+      // Shared entries have neither a brand nor an organization default.
+      if (tenant.brandId || query.isDefault !== undefined) {
         return ingredientResult;
       }
 
@@ -120,6 +148,7 @@ export class VoiceLibraryService {
         limit: options.limit,
         page: options.page,
         providers: requestedProviders,
+        direction,
         search: normalizedSearch,
       });
     } catch (error: unknown) {
@@ -146,6 +175,7 @@ export class VoiceLibraryService {
       limit: number;
       page: number;
       providers: ReturnType<typeof parseVoiceProviders>;
+      direction?: 'asc' | 'desc';
       search?: string;
     },
   ): Promise<AggregatePaginateResult<IngredientDocument>> {
@@ -157,6 +187,9 @@ export class VoiceLibraryService {
     const catalog = await this.externalVoiceCatalogService.findRange({
       isActive: params.isActive,
       providers: params.providers,
+      ...(params.direction && {
+        orderBy: [{ createdAt: params.direction }, { id: 'asc' }],
+      }),
       search: params.search,
       skip: Math.max(0, offset - orgTotal),
       take: params.limit - orgDocs.length,
@@ -209,6 +242,7 @@ export class VoiceLibraryService {
     try {
       return await this.voicesService.findAll(
         {
+          include: VOICE_NAME_INCLUDE,
           orderBy: { createdAt: -1 as const },
           where: scopedWhere(tenant.organizationId, {
             ...(tenant.isOrganizationOverride && tenant.brandId
@@ -216,6 +250,7 @@ export class VoiceLibraryService {
               : {}),
             category: IngredientCategory.VOICE,
             isCloned: true,
+            AND: brandOrUnbrandedClauses(user),
           }),
         },
         options,

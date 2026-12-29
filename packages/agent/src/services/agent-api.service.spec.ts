@@ -740,7 +740,7 @@ describe('AgentApiService', () => {
         'execution-2',
       ]);
       expect(mockFetch).toHaveBeenCalledWith(
-        'http://api.test/workflow-executions?limit=100&offset=0&status=PENDING',
+        'http://api.test/workflow-executions?limit=100&offset=0&status=PENDING&view=list',
         expect.any(Object),
       );
     });

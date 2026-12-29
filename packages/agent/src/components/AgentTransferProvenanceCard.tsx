@@ -16,6 +16,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { AgentTransferPresentation } from '@genfeedai/contracts/interfaces';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import { ClipboardService } from '@genfeedai/services/core/clipboard.service';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -147,7 +148,7 @@ export function AgentTransferProvenanceCard({
       await apiService.retryAgentTransfer(transfer.id);
       setLocalStatus('QUEUED');
     } catch (error: unknown) {
-      setLocalError(error instanceof Error ? error.message : 'Retry failed.');
+      setLocalError(getJsonApiErrorMessage(error, 'Retry failed.'));
     } finally {
       setIsRetrying(false);
     }
@@ -166,9 +167,7 @@ export function AgentTransferProvenanceCard({
         updated.status ?? (decision === 'accept' ? 'PENDING' : 'DECLINED'),
       );
     } catch (error: unknown) {
-      setLocalError(
-        error instanceof Error ? error.message : translate('answerFailed'),
-      );
+      setLocalError(getJsonApiErrorMessage(error, translate('answerFailed')));
     } finally {
       setIsAnswering(false);
     }

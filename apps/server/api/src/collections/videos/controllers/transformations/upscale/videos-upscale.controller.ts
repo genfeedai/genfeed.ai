@@ -52,6 +52,7 @@ export class VideosUpscaleController {
     // #5294 no allowByokBypass: dispatchUpscale() calls
     // replicateService.runModel with no key override, so credits charge
     // normally by default.
+    isBodyModelPriced: true,
     modelKey: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
     source: ActivitySource.VIDEO_UPSCALE,
   })

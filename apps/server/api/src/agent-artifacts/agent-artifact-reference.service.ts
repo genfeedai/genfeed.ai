@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import {
   flattenLoadedPostIngredients,
   orderedPostIngredientLinks,
@@ -27,16 +28,25 @@ import {
   NewsletterSerializer,
   PostSerializer,
 } from '@genfeedai/serializers';
+import {
+  type BrandLimit,
+  runWithBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import {
   ConflictException,
   ForbiddenException,
   HttpException,
-  HttpStatus,
   Inject,
   Injectable,
   Optional,
 } from '@nestjs/common';
+import {
+  artifactNotFound,
+  artifactOutputFailed,
+  isArtifactNotFound,
+  isArtifactOutputFailed,
+} from './agent-artifact-error.util';
 import {
   buildArtifactContentDigest,
   buildArtifactVersionPinIdempotencyKey,
@@ -84,6 +94,11 @@ export interface AssertVersionPinCurrentParams {
 }
 
 export interface ResolveMessageArtifactReferencesParams {
+  /**
+   * The brands the reader sees now, undefined for all. The message itself is
+   * theirs to read; only the records it points to are held to these.
+   */
+  contentLimit?: BrandLimit;
   messageId: string;
   readContext: AgentArtifactReferenceReadContext;
   telemetry?: AgentArtifactReferenceTelemetryContext;
@@ -122,39 +137,6 @@ const SERIALIZERS = {
   newsletter: NewsletterSerializer,
   post: PostSerializer,
 } as const;
-
-function artifactNotFound(label: string, id: string): HttpException {
-  return new HttpException(
-    {
-      detail: `${label} with identifier '${id}' was not found in the authorized scope.`,
-      source: { parameter: id },
-      title: 'Resource Not Found',
-    },
-    HttpStatus.NOT_FOUND,
-  );
-}
-
-/**
- * A generated output whose render failed is not a produced or reusable
- * artifact, even when a reference to it was stored while it was still queued.
- */
-function artifactOutputFailed(id: string): HttpException {
-  return new HttpException(
-    {
-      code: 'agent_artifact_output_failed',
-      detail: `Ingredient '${id}' failed to render and is not a usable output.`,
-      source: { parameter: id },
-      title: 'Generated output failed',
-    },
-    HttpStatus.GONE,
-  );
-}
-
-function isArtifactOutputFailed(error: unknown): boolean {
-  return (
-    error instanceof HttpException && error.getStatus() === HttpStatus.GONE
-  );
-}
 
 /**
  * Resolves a closed set of typed references over existing canonical records.
@@ -340,6 +322,15 @@ export class AgentArtifactReferenceService {
   async resolveMessageReferences(
     params: ResolveMessageArtifactReferencesParams,
   ): Promise<ResolvedAgentArtifactReference[]> {
+    const { contentLimit } = params;
+    const readContent = <T>(work: () => Promise<T>): Promise<T> =>
+      contentLimit
+        ? runWithBrandLimit(
+            contentLimit.brandIds,
+            work,
+            contentLimit.sharedCharactersIn,
+          )
+        : work();
     const message = await this.prisma.agentMessage.findFirst({
       where: scopedWhere(params.readContext.organizationId, {
         id: params.messageId,
@@ -368,15 +359,21 @@ export class AgentArtifactReferenceService {
       });
       this.recordReferenceTelemetry('canonical', params);
       // A render that failed after its reference was stored drops out of
-      // the message's outputs; the message's other outputs still resolve.
+      // the message's outputs; the message's other outputs still resolve. So
+      // does a record of a brand the reader no longer sees.
       const resolved = await Promise.all(
         typedReferences.map((reference) =>
-          this.resolveReference(reference, params.readContext).catch(
-            (error: unknown) => {
-              if (isArtifactOutputFailed(error)) return undefined;
-              throw error;
-            },
-          ),
+          readContent(() =>
+            this.resolveReference(reference, params.readContext),
+          ).catch((error: unknown) => {
+            if (
+              isArtifactOutputFailed(error) ||
+              (contentLimit && isArtifactNotFound(error))
+            ) {
+              return undefined;
+            }
+            throw error;
+          }),
         ),
       );
       return resolved.filter(
@@ -434,10 +431,12 @@ export class AgentArtifactReferenceService {
     const resolved: ResolvedAgentArtifactReference[] = [];
     for (const candidate of candidates) {
       try {
-        const state = await this.loadCanonicalRecord(
-          candidate.kind,
-          candidate.recordId,
-          params.readContext.organizationId,
+        const state = await readContent(() =>
+          this.loadCanonicalRecord(
+            candidate.kind,
+            candidate.recordId,
+            params.readContext.organizationId,
+          ),
         );
         const reference = this.buildReference(
           candidate.kind,
@@ -447,9 +446,8 @@ export class AgentArtifactReferenceService {
             organizationId: params.readContext.organizationId,
           },
         );
-        const canonical = await this.resolveReference(
-          reference,
-          params.readContext,
+        const canonical = await readContent(() =>
+          this.resolveReference(reference, params.readContext),
         );
         resolved.push({ ...canonical, source: 'legacy-message' });
       } catch (error: unknown) {
@@ -630,6 +628,7 @@ export class AgentArtifactReferenceService {
     if (!loaded) {
       throw artifactNotFound('Post', recordId);
     }
+    assertPlatformAvailable(loaded.platform);
 
     const record = readArtifactRecord(flattenLoadedPostIngredients(loaded));
     const children = Array.isArray(record.children)

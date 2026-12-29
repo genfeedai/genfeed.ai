@@ -76,6 +76,7 @@ describe('AgentTurnRoundRunnerService parallel reads', () => {
     strategy: AgentToolRoundStrategy = {},
   ) {
     const state: AgentToolRoundState = {
+      allocatedCredits: 0,
       artifactMetadata: [],
       highestRiskLevel: 'low',
       latestUiBlocks: null,

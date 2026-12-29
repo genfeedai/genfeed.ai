@@ -1,6 +1,7 @@
 'use client';
 
 import { TargetExecutionState } from '@genfeedai/contracts';
+import { isRefusedSchedule } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { IPost, IReleaseGroup } from '@genfeedai/contracts/interfaces';
 import { PostsService } from '@genfeedai/services/content/posts.service';
 import { ReleaseGroupsService } from '@genfeedai/services/content/release-groups.service';
@@ -15,6 +16,7 @@ import { useCallback, useState } from 'react';
 interface FailedReleaseTarget {
   id: string;
   platform: string;
+  isPaused?: boolean;
   /** Why the target failed, when the release recorded a reason. */
   message?: string;
   recovery?: ReturnType<typeof publishRecovery>;
@@ -58,10 +60,14 @@ export function usePostDetailFailedTargets(
     .filter(
       (target) =>
         target.id !== postId &&
-        target.executionState === TargetExecutionState.FAILED,
+        (target.executionState === TargetExecutionState.FAILED ||
+          isRefusedSchedule(target.executionState, target.error)),
     )
     .map<FailedReleaseTarget>((target) => ({
       id: target.id,
+      ...(target.executionState === TargetExecutionState.PAUSED
+        ? { isPaused: true }
+        : {}),
       recovery: publishRecovery(target.error),
       message: target.error?.message?.trim() || undefined,
       platform: String(target.platform),

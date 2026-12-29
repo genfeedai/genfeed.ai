@@ -41,6 +41,7 @@ function makeDeps(overrides: Partial<StreamSubscriptionDeps> = {}): {
     isThreadVisible: vi.fn(() => true),
     markThreadRunning: vi.fn(),
     pendingCompletionRef: { current: null },
+    reloadLiveText: vi.fn(),
     resetStreamState: vi.fn(),
     setActiveRun: vi.fn(),
     setActiveRunStatus: vi.fn(),
@@ -49,6 +50,7 @@ function makeDeps(overrides: Partial<StreamSubscriptionDeps> = {}): {
     setPendingInputRequest: vi.fn(),
     setRunStartedAt: vi.fn(),
     setStreamingReasoning: vi.fn(),
+    syncStreamText: vi.fn(() => true),
     subscribe: <T>(event: string, handler: (payload: T) => void) => {
       const wrapped = handler as Handler;
       handlers.set(event, [...(handlers.get(event) ?? []), wrapped]);

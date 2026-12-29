@@ -22,9 +22,19 @@ describe('outlier library list query', () => {
     });
   });
 
+  it('reads comma separated video formats into a list', async () => {
+    const query = await new ValidationPipe({ transform: true }).transform(
+      { videoFormat: 'demo,list' },
+      { metatype: OutlierLibraryQueryDto, type: 'query' },
+    );
+    expect(query.videoFormat).toEqual(['demo', 'list']);
+  });
+
   it.each([
     { platform: 'myspace' },
     { tier: 'winner' },
+    { postedBy: 'agency' },
+    { videoFormat: ['made_up'] },
     { page: 0 },
     { limit: 101 },
   ])('rejects %j', async (input) =>

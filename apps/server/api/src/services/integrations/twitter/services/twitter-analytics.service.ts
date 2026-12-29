@@ -1,4 +1,10 @@
-import { readTwitterHttpStatus } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
+import { AnalyticsBatch } from '@api/analytics/analytics-batch';
+import type { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
+import {
+  readMissingTweetIds,
+  readTwitterHttpStatus,
+} from '@api/services/integrations/twitter/utils/twitter-api-error.util';
+import { observeXRequest } from '@api/services/integrations/twitter/utils/twitter-credit.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -35,6 +41,7 @@ export class TwitterAnalyticsService {
     private readonly loggerService: LoggerService,
     private readonly responseMapper: TwitterResponseMapper,
     private readonly resolveDefaultClient: () => TwitterApi,
+    private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
 
   /**
@@ -64,10 +71,10 @@ export class TwitterAnalyticsService {
   async getMediaAnalyticsBatch(
     tweetIds: string[],
     accessToken?: string,
-  ): Promise<Map<string, TwitterAnalyticsResult>> {
+  ): Promise<AnalyticsBatch<TwitterAnalyticsResult>> {
     const url = `TwitterService ${CallerUtil.getCallerName()}`;
     if (tweetIds.length === 0) {
-      return new Map();
+      return new AnalyticsBatch();
     }
     if (tweetIds.length > 100) {
       throw new Error('Twitter API supports maximum 100 tweet IDs per request');
@@ -75,8 +82,12 @@ export class TwitterAnalyticsService {
 
     try {
       const response = await this.fetchTweetMetrics(tweetIds, accessToken);
-      this.loggerService.log('Twitter API  client.v2.get tweets', response);
-      const results = this.responseMapper.mapAnalyticsBatch(response);
+      const results = new AnalyticsBatch(
+        this.responseMapper.mapAnalyticsBatch(response),
+      );
+      for (const id of response.missingTweetIds ?? []) {
+        results.missingIds.add(id);
+      }
       this.loggerService.log(
         `${url} success - fetched analytics for ${results.size} tweets`,
       );
@@ -112,7 +123,7 @@ export class TwitterAnalyticsService {
     // public metrics, so request them again without the private fields.
     const returnedIds = new Set((response.data ?? []).map((tweet) => tweet.id));
     const missingIds = tweetIds.filter((id) => !returnedIds.has(id));
-    const { followersCount, pinnedTweetId } =
+    const { followersCount, isLoginConfirmed, pinnedTweetId } =
       await this.fetchAuthenticatedUserSnapshot(client);
     if (missingIds.length === 0) {
       return { ...response, followersCount, pinnedTweetId };
@@ -132,6 +143,9 @@ export class TwitterAnalyticsService {
           ...(fallback.includes?.media ?? []),
         ],
       },
+      missingTweetIds: isLoginConfirmed
+        ? readMissingTweetIds(fallback.errors)
+        : [],
       pinnedTweetId,
     };
   }
@@ -144,21 +158,27 @@ export class TwitterAnalyticsService {
   @Traced()
   private async fetchAuthenticatedUserSnapshot(client: TwitterApi): Promise<{
     followersCount?: number;
+    isLoginConfirmed: boolean;
     pinnedTweetId: string | null | undefined;
   }> {
     try {
-      const response = await client.v2.get<{
-        data?: {
-          pinned_tweet_id?: string;
-          public_metrics?: { followers_count?: number };
-        };
-      }>('users/me', { 'user.fields': 'pinned_tweet_id,public_metrics' });
+      const response = await observeXRequest(
+        this.creditAlerts,
+        client.v2.get<{
+          data?: {
+            id?: string;
+            pinned_tweet_id?: string;
+            public_metrics?: { followers_count?: number };
+          };
+        }>('users/me', { 'user.fields': 'pinned_tweet_id,public_metrics' }),
+      );
       const rawFollowers = response.data?.public_metrics?.followers_count;
       return {
         followersCount:
           typeof rawFollowers === 'number' && Number.isFinite(rawFollowers)
             ? rawFollowers
             : undefined,
+        isLoginConfirmed: typeof response.data?.id === 'string',
         pinnedTweetId: response.data?.pinned_tweet_id ?? null,
       };
     } catch (error: unknown) {
@@ -166,7 +186,7 @@ export class TwitterAnalyticsService {
         'Twitter user snapshot lookup failed; pinned status and followers stay unknown',
         error,
       );
-      return { pinnedTweetId: undefined };
+      return { isLoginConfirmed: false, pinnedTweetId: undefined };
     }
   }
 
@@ -175,12 +195,15 @@ export class TwitterAnalyticsService {
     tweetIds: string[],
     fields: string,
   ): Promise<TwitterAnalyticsResponse> {
-    return client.v2.get<TwitterAnalyticsResponse>('tweets', {
-      expansions: 'attachments.media_keys',
-      ids: tweetIds.join(','),
-      'media.fields': `${fields},type`,
-      'tweet.fields': `${fields},attachments`,
-    });
+    return observeXRequest(
+      this.creditAlerts,
+      client.v2.get<TwitterAnalyticsResponse>('tweets', {
+        expansions: 'attachments.media_keys',
+        ids: tweetIds.join(','),
+        'media.fields': `${fields},type`,
+        'tweet.fields': `${fields},attachments`,
+      }),
+    );
   }
 
   private handleError(url: string, error: unknown): never {

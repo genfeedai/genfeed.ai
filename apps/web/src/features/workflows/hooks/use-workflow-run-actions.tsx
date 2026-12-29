@@ -45,9 +45,9 @@ export function useWorkflowRunActions(
   execution: ExecutionResult | null,
   onBusyChange: (action: WorkflowRunBusyAction | null) => void,
 ): WorkflowRunActions {
-  const translate = useTranslations('common.automation.workflows.runDetail');
+  const translate = useTranslations('pages.automation.workflows.runDetail');
   const translateStatus = useTranslations(
-    'common.automation.workflowExecutions',
+    'pages.automation.workflowExecutions',
   );
   const { href } = useOrgUrl();
   const queryClient = useQueryClient();

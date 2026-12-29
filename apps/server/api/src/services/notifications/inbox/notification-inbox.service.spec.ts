@@ -1,6 +1,15 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { SOCIAL_REPLY_NOTIFICATION_TOPIC } from '@genfeedai/contracts/interfaces';
 import { Test } from '@nestjs/testing';
 import { NotificationInboxService } from './notification-inbox.service';
+
+const runtime = vi.hoisted(() => ({ cloud: false }));
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => runtime.cloud,
+}));
 
 const member = {
   role: { key: 'owner' },
@@ -46,6 +55,33 @@ async function setup() {
 }
 
 describe('NotificationInboxService', () => {
+  it('links operator credit failures to the provider balances page', async () => {
+    const { service, prisma } = await setup();
+    const failure = {
+      title: 'Replicate is out of credit',
+      summary: 'Generations on Replicate are failing.',
+      recovery: null,
+    };
+    prisma.notificationInboxItem.findMany.mockResolvedValue([
+      fixture(1, {
+        topic: 'operator.alerts',
+        event: {
+          sourceId: 'replicate',
+          sourceType: 'provider_credit',
+          eventKey: 'provider.credit.refused',
+          payload: { failure },
+        },
+      }),
+    ]);
+    expect((await service.list('org', 'operator')).docs).toMatchObject([
+      {
+        outcome: 'failed',
+        sourceHref: '/admin/economics/costs',
+        failure,
+      },
+    ]);
+  });
+
   it('rejects revoked membership for history, count, and both mutations', async () => {
     const { service, prisma } = await setup();
     prisma.member.findFirst.mockResolvedValue(null);
@@ -438,7 +474,7 @@ describe('NotificationInboxService', () => {
     ]);
 
     expect((await service.list('org', 'recipient')).docs[0]).toMatchObject({
-      sourceHref: '/acme/~/settings/credits',
+      sourceHref: '/acme/~/agent?settings=organization%2Fcredits',
     });
   });
   it('does not use a revoked strategy or payload route to reveal its home', async () => {
@@ -761,6 +797,53 @@ describe('NotificationInboxService', () => {
       }),
     );
   });
+  it('opens no brand to a hosted member with none assigned, keeping brandless work', async () => {
+    const { service, prisma } = await setup();
+    prisma.member.findFirst.mockResolvedValue({
+      ...member,
+      role: { key: 'member' },
+      brands: [],
+    });
+    prisma.notificationInboxItem.findMany.mockResolvedValue([
+      fixture(1),
+      fixture(2, {
+        topic: 'social.reply',
+        event: {
+          sourceId: 'credential-1',
+          sourceType: 'social_credential',
+          eventKey: 'social.reply.received',
+          payload: {
+            version: 2,
+            kind: 'social_reply',
+            brandId: 'brand-1',
+            accountHandle: null,
+            replyCount: 1,
+            newestConversationId: 'conversation-1',
+            conversationIds: ['conversation-1'],
+          },
+        },
+      }),
+    ]);
+
+    runtime.cloud = true;
+    try {
+      await service.list('org', 'recipient');
+    } finally {
+      runtime.cloud = false;
+    }
+
+    expect(prisma.brand.findMany).not.toHaveBeenCalled();
+    const where = prisma.workflowExecution.findMany.mock.calls[0]?.[0].where;
+    expect(where.workflow.is.OR).toEqual([
+      { brandId: null },
+      {
+        brand: {
+          is: { organizationId: 'org', isDeleted: false, id: { in: [] } },
+        },
+      },
+    ]);
+  });
+
   it('writes only unread owned rows and propagates failed mutations', async () => {
     const { service, prisma } = await setup();
     await service.markRead('org', 'recipient', ['item-1']);
@@ -925,6 +1008,43 @@ describe('NotificationInboxService', () => {
     });
   });
 
+  it('links a refusal to its post only in a visible brand', async () => {
+    const { service, prisma } = await setup();
+    prisma.notificationInboxItem.findMany.mockResolvedValue([
+      fixture(1, {
+        topic: 'publishing.status',
+        event: {
+          sourceId: 'activity-1',
+          sourceType: 'activity',
+          eventKey: 'content-publish-failed',
+          payload: {
+            kind: 'alert_email',
+            event: 'post_failed',
+            postId: 'p1',
+            brandId: 'brand-1',
+            version: 1,
+            label: 'Launch',
+            headline: 'This post won’t go out on X',
+            summary: 'Needs approval.',
+          },
+        },
+      }),
+    ]);
+    prisma.brand.findMany
+      .mockResolvedValueOnce([{ id: 'brand-1', slug: 'main' }])
+      .mockResolvedValueOnce([]);
+    expect((await service.list('org', 'recipient')).docs[0]).toMatchObject({
+      sourceHref: '/acme/main/publishing/posts/p1',
+      failure: {
+        title: 'This post won’t go out on X',
+        summary: 'Needs approval.',
+      },
+    });
+    expect(
+      (await service.list('org', 'recipient')).docs[0].sourceHref,
+    ).toBeNull();
+  });
+
   describe('drafts ready alerts', () => {
     const draftsReadyItem = (
       id: string,
@@ -971,6 +1091,78 @@ describe('NotificationInboxService', () => {
 
       const [doc] = (await service.list('org', 'recipient')).docs;
       expect(doc.sourceHref).toBeNull();
+    });
+  });
+
+  describe.each(OUTSIDE_CALLERS)('for %s', (_name, caller) => {
+    it('leaves YouTube alerts out and keeps the page moving', async () => {
+      const { service, prisma } = await setup();
+      const tables = {
+        breakoutResponse: { findMany: vi.fn().mockResolvedValue([]) },
+        credential: {
+          findMany: vi
+            .fn()
+            .mockResolvedValue([{ id: 'channel', platform: 'YOUTUBE' }]),
+        },
+        post: {
+          findMany: vi.fn().mockResolvedValue([
+            { credential: null, id: 'video', platform: 'youtube' },
+            { credential: null, id: 'tweet', platform: 'twitter' },
+          ]),
+        },
+        socialConversation: {
+          findMany: vi.fn().mockResolvedValue([
+            { id: 'yt-comments', platform: 'youtube' },
+            { id: 'x-replies', platform: 'twitter' },
+          ]),
+        },
+      };
+      Object.assign(prisma, tables);
+      const about = (entityModel: string, entityId: string, value = '') => ({
+        activity: {
+          data: { value },
+          entityId,
+          entityModel,
+          organizationId: 'org',
+        },
+      });
+      const replies = (newestConversationId: string) => ({
+        event: {
+          eventKey: 'social-reply',
+          payload: {
+            accountHandle: 'acme',
+            brandId: 'brand',
+            kind: 'social_reply',
+            newestConversationId,
+            replyCount: 1,
+            version: 2,
+          },
+          sourceId: newestConversationId,
+          sourceType: 'social_conversation',
+        },
+        topic: SOCIAL_REPLY_NOTIFICATION_TOPIC,
+      });
+      prisma.notificationInboxItem.findMany.mockResolvedValue([
+        fixture(0, about('Post', 'video')),
+        fixture(1, about('Post', 'tweet')),
+        fixture(2, about('Credential', 'channel')),
+        fixture(
+          3,
+          about('Post', 'gone', 'Published to YouTube: https://youtu.be/1'),
+        ),
+        fixture(4, replies('yt-comments')),
+        fixture(5, replies('x-replies')),
+        ...Array.from({ length: 25 }, (_, i) => fixture(6 + i)),
+      ]);
+
+      const page = await runWithActionOrigin(caller, () =>
+        service.list('org', 'recipient'),
+      );
+
+      const ids = page.docs.map(({ id }) => id);
+      expect(ids).toHaveLength(26);
+      expect(ids.slice(0, 3)).toEqual(['item-1', 'item-5', 'item-6']);
+      expect(page.nextCursor).toBe('2026-09-05T10:00:00.000Z|item-29');
     });
   });
 });

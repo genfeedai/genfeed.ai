@@ -50,7 +50,14 @@ export interface RoutedOrganizationContextValue
    */
   refreshOrganizations: () => Promise<void>;
   retry: () => void;
-  switchOrganization: (organizationId: string) => Promise<string | null>;
+  /**
+   * Resolves with the confirmed slug, or null. `onRefused` runs when the API
+   * refused and the previous organization is back.
+   */
+  switchOrganization: (
+    organizationId: string,
+    onRefused?: () => void,
+  ) => Promise<string | null>;
 }
 
 const RoutedOrganizationContext =
@@ -211,7 +218,8 @@ export function RoutedOrganizationProvider({
     [controller],
   );
   const switchOrganization = useCallback(
-    (organizationId: string) => controller.switchOrganization(organizationId),
+    (organizationId: string, onRefused?: () => void) =>
+      controller.switchOrganization(organizationId, onRefused),
     [controller],
   );
 

@@ -33,6 +33,116 @@ describe('DesktopCloudService', () => {
     globalThis.fetch = originalFetch;
   });
 
+  it('reads who wrote each saved message, and skips the ones without text', async () => {
+    globalThis.fetch = (async () =>
+      Response.json({
+        data: [
+          { attributes: { content: 'Hi', role: 'user' }, id: '1' },
+          { attributes: { content: '  ', role: 'assistant' }, id: '2' },
+          { attributes: { content: 'Rules', role: 'system' }, id: '3' },
+          {
+            attributes: {
+              content: 'Hello',
+              metadata: {
+                externalRuntime: {
+                  runtimeKey: 'local/codex-cli',
+                  sessionId: 'sess-1',
+                },
+              },
+              role: 'assistant',
+            },
+            id: '4',
+          },
+        ],
+      })) as unknown as typeof fetch;
+    const service = new DesktopCloudService(environment, () => session);
+
+    expect(await service.getAgentThreadMessages('thread-1')).toEqual([
+      { content: 'Hi', role: 'user', sessionId: null },
+      { content: 'Hello', role: 'assistant', sessionId: 'sess-1' },
+    ]);
+  });
+
+  it('never falls back to running without a hold on a hidden thread', async () => {
+    globalThis.fetch = (async () =>
+      Response.json({}, { status: 404 })) as unknown as typeof fetch;
+    await expect(
+      new DesktopCloudService(environment, () => session).startLocalTurn(
+        'thread',
+        {
+          deviceName: 'Mac',
+          installKey: 'install',
+          turnId: 'turn',
+        },
+      ),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('keeps the reason the API gave for a refusal', async () => {
+    globalThis.fetch = (async () =>
+      Response.json(
+        { errors: [{ code: 'agent_thread_on_other_computer' }] },
+        { status: 409 },
+      )) as unknown as typeof fetch;
+    const service = new DesktopCloudService(environment, () => session);
+
+    await expect(
+      service.startLocalTurn('thread-1', {
+        deviceName: 'Mac',
+        installKey: 'install-1',
+        turnId: 'turn-1',
+      }),
+    ).rejects.toMatchObject({
+      code: 'agent_thread_on_other_computer',
+      status: 409,
+    });
+  });
+
+  const appendTurn = async (statuses: number[]) => {
+    const bodies: unknown[] = [];
+    globalThis.fetch = (async (
+      _input: RequestInfo | URL,
+      init?: RequestInit,
+    ): Promise<Response> => {
+      bodies.push(init?.body);
+      const status = statuses[bodies.length - 1] ?? 200;
+      if (status === 0) throw new TypeError('fetch failed');
+      return new Response(
+        JSON.stringify({ data: { attributes: {}, id: 'thread-1' } }),
+        { status },
+      );
+    }) as typeof fetch;
+    const service = new DesktopCloudService(environment, () => session);
+    const isSaved = await service
+      .appendExternalAgentTurn('thread-1', {
+        assistantMessage: 'Hello',
+        runtimeKey: 'local/claude-cli',
+        turnId: 'turn-1',
+        userMessage: 'Hi',
+      })
+      .then(
+        () => true,
+        () => false,
+      );
+    return { bodies, isSaved };
+  };
+
+  it.each([[0], [503]])(
+    'sends the same turn once more after a lost response (%i)',
+    async (status) => {
+      const { bodies, isSaved } = await appendTurn([status, 200]);
+      expect(isSaved).toBe(true);
+      expect(bodies).toHaveLength(2);
+      expect(bodies[1]).toBe(bodies[0]);
+    },
+  );
+
+  it('does not repeat a turn the API refused', async () => {
+    const { bodies, isSaved } = await appendTurn([400]);
+    expect(isSaved).toBe(false);
+    expect(bodies).toHaveLength(1);
+  });
+
   it('lists projects with the desktop bearer token and maps the response', async () => {
     globalThis.fetch = (async (
       input: RequestInfo | URL,
@@ -494,6 +604,42 @@ describe('DesktopCloudService agent threads', () => {
         title: 'Option B',
       }),
     ).toBe('child');
+  });
+
+  it('names the organization of a new thread only when it is given one', async () => {
+    const organizations: Array<string | null> = [];
+    globalThis.fetch = (async (
+      _input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      organizations.push(
+        new Headers(init?.headers).get('x-genfeed-organization'),
+      );
+      return new Response(
+        JSON.stringify({
+          data: {
+            attributes: { runtimeKey: 'local/claude-cli' },
+            id: 'thread-1',
+          },
+        }),
+        { headers: { 'content-type': 'application/json' }, status: 200 },
+      );
+    }) as typeof fetch;
+    const service = new DesktopCloudService(environment, () => session);
+    const input = {
+      brandId: null,
+      runtimeKey: 'local/claude-cli',
+      source: 'desktop-cli',
+      title: 'Hooks',
+    } as const;
+
+    await service.createAgentThread(input);
+    await service.createAgentThread({
+      ...input,
+      organizationId: 'org-of-parent',
+    });
+
+    expect(organizations).toEqual([null, 'org-of-parent']);
   });
 
   it('creates CLI runtime threads and appends external turns', async () => {

@@ -83,14 +83,14 @@ describe('launch-path contracts (hermetic E2E tier)', () => {
     expect(source).not.toContain('validation skipped (missing secret)');
   });
 
-  it('continues prior executions on job retry instead of re-triggering', () => {
+  it('keys queued runs by delivery so redelivery does not re-trigger', () => {
     const source = readSourceOf('WorkflowExecutionProcessor', {
       root: WORKERS_SRC,
     });
+    expect(source).toContain('idempotencyKeyPrefix');
+    // Jobs queued before runs were keyed are still continued by id.
     expect(source).toContain('priorExecutionIds');
     expect(source).toContain('continueExistingExecution');
-    expect(source).toContain('continuedOnRetry');
-    expect(source).toContain('attemptsMade');
   });
 
   it('executes content pipelines as persisted action graphs without a parallel queue engine', () => {
@@ -590,7 +590,7 @@ describe('launch-path contracts (hermetic E2E tier)', () => {
     expect(vocabulary).toContain("'troll'");
     expect(intent).toContain('DEFAULT_REPLY_MAX_AGE_HOURS = 24');
     expect(intent).toContain('MAX_REPLY_MAX_AGE_HOURS = 48');
-    expect(authorLoop).toContain('? 48 : DEFAULT_REPLY_MAX_AGE_HOURS');
+    expect(authorLoop).toContain('defaultReplyMaxAgeHours(platform)');
     expect(authorInbox).toContain('clampReplyMaxAgeHours(params.hours ?? 48)');
     // Non-YouTube inbox path. Leading `:` so this cannot match `?? 48`.
     expect(authorInbox).toContain(': clampReplyMaxAgeHours(params.hours)');

@@ -11,6 +11,7 @@ describe('ScheduledPublishWorkflowProcessor', () => {
   let released: Ask[];
   let delayedTo: number[];
   let ran: string[];
+  let ranWithToken: Array<string | undefined>;
   let decision: PublishGateDecision;
   let isRunFailing: boolean;
   let processor: ScheduledPublishWorkflowProcessor;
@@ -33,14 +34,16 @@ describe('ScheduledPublishWorkflowProcessor', () => {
     released = [];
     delayedTo = [];
     ran = [];
+    ranWithToken = [];
     decision = { isAdmitted: true };
     isRunFailing = false;
     // The graph run is the base class's; only the gate around it is under test.
     vi.spyOn(
       WorkflowExecutionProcessor.prototype,
       'process',
-    ).mockImplementation(async (job) => {
+    ).mockImplementation(async (job, token) => {
       ran.push(String(job.id));
+      ranWithToken.push(token);
       if (isRunFailing) throw new Error('publish failed');
       return 'published';
     });
@@ -77,6 +80,12 @@ describe('ScheduledPublishWorkflowProcessor', () => {
       released: [{ jobId: 'scheduled-post-op-1', provider: 'twitter' }],
       result: 'published',
     });
+  });
+
+  it('hands the job lock to the run so a held node claim can delay the job', async () => {
+    await processor.process(jobFor('twitter'), 'token');
+
+    expect(ranWithToken).toEqual(['token']);
   });
 
   it('frees the provider slot when the publish throws', async () => {

@@ -1,4 +1,5 @@
 import {
+  CLAIM_BONUS_REFERENCE_TYPE,
   RETURN_REFERENCE_TYPE,
   WITHDRAWAL_REFERENCE_TYPE,
 } from '@api/collections/credits/services/credit-payment-reversal.service';
@@ -32,7 +33,6 @@ import { Injectable, Optional } from '@nestjs/common';
 
 const REWARD_EXPIRY_MS = 365 * 24 * 60 * 60 * 1000;
 const ANSWER_CAMPAIGN = 'onboarding-answer';
-const CLAIM_CAMPAIGN = 'agent-signup-claim';
 const CLAIM_BONUS_CREDITS = ONBOARDING_STARTER_PACK.bonus ?? 0;
 const JOURNEY_CAMPAIGN = 'onboarding-journey';
 
@@ -272,16 +272,18 @@ export class OnboardingCreditGrantsService {
 
   /**
    * The starter pack's bonus for a person who proved their email by claiming
-   * the workspace their agent opened (#6760), once per person. Withheld while
-   * the payment is refunded or disputed. Returns whether the workspace has it,
+   * the workspace their agent opened (#6760), once per person. It belongs to
+   * the payment that opened the workspace, and is withheld while a payment is
+   * refunded or disputed. Returns whether the workspace has it,
    * so a repeated claim answers the same.
    */
   async grantAgentSignupClaimBonus(
     organizationId: string,
     userId: string,
+    checkoutSessionId: string,
   ): Promise<boolean> {
     if (!usesMeteredCredits() || isSelfHostedDeployment()) return false;
-    const idempotencyKey = `${CLAIM_CAMPAIGN}:${userId}`;
+    const idempotencyKey = `${CLAIM_BONUS_REFERENCE_TYPE}:${userId}`;
     const outcome = await this.runSerializable(
       'onboarding.claim',
       async (tx) => {
@@ -295,7 +297,7 @@ export class OnboardingCreditGrantsService {
         }
         const eligibility = this.signupGrantEligibility
           ? await this.signupGrantEligibility.evaluate(tx, {
-              source: CLAIM_CAMPAIGN,
+              source: CLAIM_BONUS_REFERENCE_TYPE,
               userId,
             })
           : ALREADY_ELIGIBLE;
@@ -307,15 +309,15 @@ export class OnboardingCreditGrantsService {
               description: 'Bonus for connecting your email',
               expiresAt: new Date(Date.now() + REWARD_EXPIRY_MS),
               organizationId,
-              source: CLAIM_CAMPAIGN,
+              source: CLAIM_BONUS_REFERENCE_TYPE,
               options: {
                 actorUserId: userId,
                 idempotencyKey,
-                referenceId: organizationId,
-                referenceType: CLAIM_CAMPAIGN,
+                referenceId: checkoutSessionId,
+                referenceType: CLAIM_BONUS_REFERENCE_TYPE,
                 metadata: {
                   kind: 'promotional',
-                  campaign: CLAIM_CAMPAIGN,
+                  campaign: CLAIM_BONUS_REFERENCE_TYPE,
                   ...(eligibility.emailKey
                     ? { emailKey: eligibility.emailKey }
                     : {}),

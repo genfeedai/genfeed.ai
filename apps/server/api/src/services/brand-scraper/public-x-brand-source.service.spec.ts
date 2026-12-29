@@ -71,7 +71,7 @@ describe('public X brand source', () => {
     expect(cache.getOrSetWithLock).toHaveBeenCalledWith(
       expect.any(String),
       expect.any(Function),
-      { ttl: 86400 },
+      { isBrandNeutral: true, ttl: 86400 },
       expect.any(Number),
     );
   });

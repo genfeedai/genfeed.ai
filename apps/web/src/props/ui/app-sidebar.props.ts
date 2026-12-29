@@ -28,21 +28,12 @@ export interface AppSidebarPendingPage {
   isPending: true;
 }
 
-interface AppSidebarAssistant {
-  href: string;
-  isActive: boolean;
-  label: string;
-  subtitle: string;
-}
-
 interface AppSidebarBack {
   label: string;
   onOpen: () => void;
 }
 
 export interface AppSidebarFrameProps {
-  /** The assistant, pinned above everything. Left out where there is none. */
-  assistant?: AppSidebarAssistant;
   /**
    * Set while the open page's own menu is shown. That menu then takes the place
    * of the whole main menu, with this row on top.
@@ -50,20 +41,32 @@ export interface AppSidebarFrameProps {
   back?: AppSidebarBack;
   /** What fills the rest of the height: the threads, or a page's own menu. */
   children?: ReactNode;
+  /** Shown in place of the pages and More while the person arranges them. */
+  customize?: ReactNode;
   footer?: ReactNode;
   /** Accessible name of the navigation. */
   label: string;
   /** The "More" entry, under the pages. */
   more?: ReactNode;
-  newThread?: Pick<AppSidebarPage, 'href' | 'isActive' | 'label' | 'onOpen'>;
+  /** Moves a page's row to More. Leave out where the rows are fixed. */
+  onUnpinPage?: (pageId: string) => void;
   pages: readonly (AppSidebarPage | AppSidebarPendingPage)[];
   /** Shown first, for the phone drawer's search row. */
   search?: ReactNode;
 }
 
-/** A page listed under "More". Its click can be stopped, e.g. to open Admin in
- * the browser from the desktop app. */
-export interface AppSidebarMoreLink extends Omit<AppSidebarPage, 'onOpen'> {
+/** The account row of someone who is not signed in. */
+export interface SignedOutAccount {
+  signInHref: string;
+  /** Leave out in the desktop app, where accounts start in the browser. */
+  signUpHref?: string;
+}
+
+/** Admin, as an entry of the account menu. Its click can be stopped, to open it
+ * in the browser from the desktop app. */
+export interface AccountAdminLink {
+  href: string;
+  label: string;
   onOpen?: (event: MouseEvent<HTMLElement>) => void;
 }
 
@@ -72,9 +75,18 @@ export interface AppSidebarMorePage extends AppSidebarPage {
 }
 
 export interface AppSidebarMoreProps {
-  /** Pages with no pin, e.g. Admin. */
-  extraPages?: readonly AppSidebarMoreLink[];
+  /** Opens the arranging of the pages. Leave out where they are fixed. */
+  onCustomize?: () => void;
+  /** Leave out where nothing can be pinned, e.g. signed out. */
+  onKeepChange?: (pageId: string, isKept: boolean) => void;
+  pages: readonly AppSidebarMorePage[];
+}
+
+export interface AppSidebarCustomizeProps {
+  onDone: () => void;
   onKeepChange: (pageId: string, isKept: boolean) => void;
+  onOrderChange: (pageIds: readonly string[]) => void;
+  /** Every page the person has, in sidebar order. */
   pages: readonly AppSidebarMorePage[];
 }
 

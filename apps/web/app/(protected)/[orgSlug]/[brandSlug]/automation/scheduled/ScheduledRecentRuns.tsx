@@ -19,7 +19,7 @@ const RECENT_RUNS_LIMIT = 10;
 
 /** The latest runs of a scheduled workflow or agent, each linked to its page. */
 export default function ScheduledRecentRuns({ item }: ScheduledItemProps) {
-  const translate = useTranslations('common.automation.scheduled.panel');
+  const translate = useTranslations('pages.automation.scheduled.panel');
   const { href } = useOrgUrl();
   // Runs of a conversation are threads, which the run list does not hold.
   const hasRunList = item.kind !== 'conversation';

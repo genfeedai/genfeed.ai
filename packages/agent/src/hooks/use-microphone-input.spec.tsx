@@ -242,6 +242,30 @@ describe('useMicrophoneInput', () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
+  it('tells the reason the API gives for a refused recording', async () => {
+    vi.mocked(global.fetch).mockResolvedValue({
+      json: async () => ({
+        errors: [{ detail: 'This audio is longer than 30 minutes.' }],
+      }),
+      ok: false,
+      status: 422,
+    } as unknown as Response);
+    const { onError, result } = renderMic();
+
+    await act(async () => {
+      result.current.startListening();
+    });
+    await act(async () => {
+      result.current.stopListening();
+    });
+
+    await waitFor(() => {
+      expect(onError).toHaveBeenCalledWith(
+        'This audio is longer than 30 minutes.',
+      );
+    });
+  });
+
   it('surfaces a failed transcription response', async () => {
     vi.mocked(global.fetch).mockResolvedValue({
       json: async () => ({}),

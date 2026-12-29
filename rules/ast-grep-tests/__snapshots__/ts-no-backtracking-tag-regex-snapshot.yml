@@ -1,0 +1,38 @@
+id: ts-no-backtracking-tag-regex
+snapshots:
+  "const bracketed = /^<([^>]+)>$/;":
+    labels:
+    - source: ^<([^>]+)>$
+      style: primary
+      start: 19
+      end: 30
+  "const figure = /<figure\\b[^>]*>/gi;":
+    labels:
+    - source: <figure\b[^>]*>
+      style: primary
+      start: 16
+      end: 31
+  "const inline = /<\\/?[a-zA-Z][^>\\n]*>/g;":
+    labels:
+    - source: <\/?[a-zA-Z][^>\n]*>
+      style: primary
+      start: 16
+      end: 36
+  "const oneOrMore = /<[^>]+>/g;":
+    labels:
+    - source: <[^>]+>
+      style: primary
+      start: 19
+      end: 26
+  "const spaced = /<\\/?[a-z]+(?:\\s[^>]*)?\\/?>/gi;":
+    labels:
+    - source: <\/?[a-z]+(?:\s[^>]*)?\/?>
+      style: primary
+      start: 16
+      end: 42
+  "const tags = /<[^>]*>/g;":
+    labels:
+    - source: <[^>]*>
+      style: primary
+      start: 14
+      end: 21

@@ -300,90 +300,6 @@ const UI_TEST_MESSAGES = {
       expand: 'Expand details',
       open: 'Open details',
     },
-    oauth: {
-      platformCallback: {
-        selectAccount: {
-          alreadyConnected: 'Already connected',
-          back: 'Go back',
-          cancel: 'Cancel',
-          confirm:
-            '{count, plural, =0 {Connect accounts} one {Connect # account} other {Connect # accounts}}',
-          confirmError: 'Failed to connect these accounts. Please try again.',
-          confirming: 'Connecting…',
-          continue: 'Continue',
-          description:
-            'Meta shared more than one account with Genfeed. Tick every account this brand should use. Each one connects as its own account.',
-          empty: 'No eligible accounts were found.',
-          error: 'Failed to load accounts. Please try again.',
-          loading: 'Loading accounts…',
-          partial:
-            'Connected {connected} of {selected} accounts. Not connected: {missing}. Run connect again to add them.',
-          retry: 'Try again',
-          title: 'Choose accounts',
-        },
-        selectAdsAccount: {
-          alreadyConnected: 'Already connected',
-          back: 'Go back',
-          cancel: 'Cancel',
-          confirm: 'Connect account',
-          confirmError: 'Failed to connect this account. Please try again.',
-          confirming: 'Connecting…',
-          description:
-            'Google shared more than one Google Ads account with Genfeed. Pick the account this brand should read campaigns from. Manager accounts group other accounts and have no campaigns of their own, so their client accounts are listed instead.',
-          empty: 'No Google Ads accounts were found for this Google login.',
-          error: 'Failed to load accounts. Please try again.',
-          loading: 'Loading accounts…',
-          managerBadge: 'Manager',
-          ownAccounts: 'Your accounts',
-          retry: 'Try again',
-          title: 'Choose an ads account',
-        },
-        selectLocation: {
-          alreadyConnected: 'Already connected',
-          back: 'Go back',
-          cancel: 'Cancel',
-          confirm:
-            '{count, plural, =0 {Connect locations} one {Connect # location} other {Connect # locations}}',
-          confirmError: 'Failed to connect these locations. Please try again.',
-          confirming: 'Connecting…',
-          continue: 'Continue',
-          description:
-            'Google shared more than one business location with Genfeed. Tick every location this brand should post to. Each one connects as its own channel.',
-          empty: 'No locations were found.',
-          error: 'Failed to load locations. Please try again.',
-          limit: 'Connect up to {max} locations at a time.',
-          limitReached:
-            '{max} locations selected, the most one connect can add. Untick one to choose another.',
-          loading: 'Loading locations…',
-          partial:
-            'Connected {connected} of {selected} locations. Not connected: {missing}. Run connect again to add them.',
-          retry: 'Try again',
-          title: 'Choose locations',
-        },
-        selectPage: {
-          alreadyConnected: 'Already connected',
-          back: 'Go back',
-          cancel: 'Cancel',
-          confirm:
-            '{count, plural, =0 {Connect Pages} one {Connect # Page} other {Connect # Pages}}',
-          confirmError: 'Failed to connect these Pages. Please try again.',
-          confirming: 'Connecting…',
-          continue: 'Continue',
-          description:
-            'Facebook shared more than one Page with Genfeed. Tick every Page this brand should post to. Each one connects as its own channel.',
-          empty: 'No Pages were found.',
-          error: 'Failed to load Pages. Please try again.',
-          limit: 'Connect up to {max} Pages at a time.',
-          limitReached:
-            '{max} Pages selected, the most one connect can add. Untick one to choose another.',
-          loading: 'Loading Pages…',
-          partial:
-            'Connected {connected} of {selected} Pages. Not connected: {missing}. Run connect again to add them.',
-          retry: 'Try again',
-          title: 'Choose Pages',
-        },
-      },
-    },
     libraryCanvas: {
       fit: 'Fit',
       fitBoard: 'Fit board',
@@ -571,6 +487,10 @@ const UI_TEST_MESSAGES = {
     },
   },
   ui: {
+    promptBarSubmitSlot: {
+      voiceInput:
+        'Voice input: 1 credit per {seconds} seconds, up to {minutes} minutes',
+    },
     creditsStatus: { lowLabel: 'Usage running low' },
     usageBar: {
       available: 'Usage available',
@@ -581,6 +501,9 @@ const UI_TEST_MESSAGES = {
     },
     assetLabel: { untitled: 'Untitled asset' },
     usageCostNote: {
+      bounds: 'Up to {maximum} credits. Unused credits are returned.',
+      workflowEstimate:
+        'Estimated {estimate} credits. Price checked again at launch.',
       large: 'Uses about {percent}% of your remaining usage',
       notEnough: 'Not enough usage left',
     },
@@ -987,7 +910,8 @@ const UI_TEST_MESSAGES = {
       splitIntoThreadHelp:
         'Publishes to X as a linked thread, split into posts of 280 characters or fewer.',
       threadCount: '{count} posts in this thread',
-      longPostHelp: 'Over 280 characters, X publishes this as a long post.',
+      longPostsUnavailable:
+        'This X account does not have long posts, so X will probably refuse this post. Your text is kept as written.',
       linkCostHelp:
         'A link in an X post uses more credits to publish than a post without one.',
       titleOptional: 'Title',
@@ -1175,6 +1099,90 @@ const UI_TEST_MESSAGES = {
     },
   },
   pages: {
+    oauth: {
+      platformCallback: {
+        selectAccount: {
+          alreadyConnected: 'Already connected',
+          back: 'Go back',
+          cancel: 'Cancel',
+          confirm:
+            '{count, plural, =0 {Connect accounts} one {Connect # account} other {Connect # accounts}}',
+          confirmError: 'Failed to connect these accounts. Please try again.',
+          confirming: 'Connecting…',
+          continue: 'Continue',
+          description:
+            'Meta shared more than one account with Genfeed. Tick every account this brand should use. Each one connects as its own account.',
+          empty: 'No eligible accounts were found.',
+          error: 'Failed to load accounts. Please try again.',
+          loading: 'Loading accounts…',
+          partial:
+            'Connected {connected} of {selected} accounts. Not connected: {missing}. Run connect again to add them.',
+          retry: 'Try again',
+          title: 'Choose accounts',
+        },
+        selectAdsAccount: {
+          alreadyConnected: 'Already connected',
+          back: 'Go back',
+          cancel: 'Cancel',
+          confirm: 'Connect account',
+          confirmError: 'Failed to connect this account. Please try again.',
+          confirming: 'Connecting…',
+          description:
+            'Google shared more than one Google Ads account with Genfeed. Pick the account this brand should read campaigns from. Manager accounts group other accounts and have no campaigns of their own, so their client accounts are listed instead.',
+          empty: 'No Google Ads accounts were found for this Google login.',
+          error: 'Failed to load accounts. Please try again.',
+          loading: 'Loading accounts…',
+          managerBadge: 'Manager',
+          ownAccounts: 'Your accounts',
+          retry: 'Try again',
+          title: 'Choose an ads account',
+        },
+        selectLocation: {
+          alreadyConnected: 'Already connected',
+          back: 'Go back',
+          cancel: 'Cancel',
+          confirm:
+            '{count, plural, =0 {Connect locations} one {Connect # location} other {Connect # locations}}',
+          confirmError: 'Failed to connect these locations. Please try again.',
+          confirming: 'Connecting…',
+          continue: 'Continue',
+          description:
+            'Google shared more than one business location with Genfeed. Tick every location this brand should post to. Each one connects as its own channel.',
+          empty: 'No locations were found.',
+          error: 'Failed to load locations. Please try again.',
+          limit: 'Connect up to {max} locations at a time.',
+          limitReached:
+            '{max} locations selected, the most one connect can add. Untick one to choose another.',
+          loading: 'Loading locations…',
+          partial:
+            'Connected {connected} of {selected} locations. Not connected: {missing}. Run connect again to add them.',
+          retry: 'Try again',
+          title: 'Choose locations',
+        },
+        selectPage: {
+          alreadyConnected: 'Already connected',
+          back: 'Go back',
+          cancel: 'Cancel',
+          confirm:
+            '{count, plural, =0 {Connect Pages} one {Connect # Page} other {Connect # Pages}}',
+          confirmError: 'Failed to connect these Pages. Please try again.',
+          confirming: 'Connecting…',
+          continue: 'Continue',
+          description:
+            'Facebook shared more than one Page with Genfeed. Tick every Page this brand should post to. Each one connects as its own channel.',
+          empty: 'No Pages were found.',
+          error: 'Failed to load Pages. Please try again.',
+          limit: 'Connect up to {max} Pages at a time.',
+          limitReached:
+            '{max} Pages selected, the most one connect can add. Untick one to choose another.',
+          loading: 'Loading Pages…',
+          partial:
+            'Connected {connected} of {selected} Pages. Not connected: {missing}. Run connect again to add them.',
+          retry: 'Try again',
+          title: 'Choose Pages',
+        },
+      },
+    },
     posts: {
       detail: {
         threadFooter: {
@@ -1309,6 +1317,7 @@ const UI_TEST_MESSAGES = {
         modelUnavailable: 'This 3D model could not be loaded.',
         openPreview: 'Open full-size preview',
         origin: 'Origin',
+        originallyFrom: 'Which was made from',
         prompt: 'Prompt',
         provider: 'Provider',
         showFullPrompt: 'Show full prompt',

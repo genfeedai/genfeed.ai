@@ -16,7 +16,12 @@ import {
 } from '@genfeedai/workflows/engine';
 
 /** Steps priced by the same quote that funds a run. */
-const QUOTED_ACTION_IDS = new Set(['imageGen', 'motionControl', 'videoGen']);
+const QUOTED_ACTION_IDS = new Set([
+  'imageGen',
+  'lipSync',
+  'motionControl',
+  'videoGen',
+]);
 const FREE_ACTION_CATEGORIES = new Set([
   'composition',
   'input',
@@ -42,6 +47,7 @@ const UNCHARGED_ACTION_IDS = new Set([
   'seoScore',
   'socialRead',
   'soundOverlay',
+  'textToSpeech',
   'trendHashtagInspiration',
   'trendSoundInspiration',
   'trendVideoInspiration',

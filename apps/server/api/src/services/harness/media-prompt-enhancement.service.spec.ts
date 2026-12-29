@@ -938,6 +938,43 @@ describe('MediaPromptEnhancementService', () => {
     expect(voiceReceipt.structuredPrompt?.assetType).toBe('voice');
   });
 
+  it('keeps the brand sound apart from a music prompt and cites no facts', async () => {
+    const { service, harness, promptEnhancement } = setup(true);
+    harness.resolveBrief.mockResolvedValue({
+      appliedPacks: [],
+      guardrails: ['Never write: hype'],
+      metadata: { contentType: 'music' },
+      sources: [
+        {
+          content: 'Founded in 1999.',
+          id: 'fact',
+          kind: 'brand_voice',
+          metadata: { citation: { sourceId: 'source-1', versionId: 'v-1' } },
+        },
+      ],
+      styleDirectives: ['Tone: warm.'],
+      systemDirectives: [],
+    });
+    promptEnhancement.enhance.mockResolvedValue({
+      isByok: false,
+      result: 'Slow jazz.',
+      tokensUsed: 1,
+    });
+
+    const receipt = await service.enhance({
+      ...input,
+      contentType: 'music',
+      prompt: 'a song',
+    });
+
+    expect(receipt).toMatchObject({
+      brandSound: 'Tone: warm.',
+      enhancedPrompt: 'Slow jazz.',
+      status: 'applied',
+    });
+    expect(receipt).not.toHaveProperty('knowledgeReceipts');
+  });
+
   it('applies the same visual rules to Studio and MCP image requests', async () => {
     const { service, harness } = setup();
     harness.resolveBrief.mockResolvedValue({
@@ -1132,6 +1169,7 @@ describe('MediaPromptEnhancementService', () => {
         brandId: input.brandId,
         contentType: 'post',
         organizationId: input.organizationId,
+        userId: input.actorUserId,
       });
       return { copyBrief, receipt };
     }

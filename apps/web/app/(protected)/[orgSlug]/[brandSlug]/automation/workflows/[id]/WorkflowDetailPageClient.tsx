@@ -1,6 +1,7 @@
 'use client';
 
 import { useAgentChatStore } from '@genfeedai/agent';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import type { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { useGeometryRunGuard } from '@genfeedai/workflows/ui';
 import {
@@ -10,6 +11,7 @@ import {
 import { useWorkflowStore } from '@genfeedai/workflows/ui/stores';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { EnvironmentService } from '@services/core/environment.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { Alert } from '@ui/primitives/alert';
@@ -25,6 +27,7 @@ import { useTranslations } from 'next-intl';
 import { WorkflowCanvasTools } from '@/features/workflows/components/editor/WorkflowCanvasTools';
 import { WorkflowEditorContextPanel } from '@/features/workflows/components/editor/WorkflowEditorContextPanel';
 import { WorkflowEditorSectionTopbar } from '@/features/workflows/components/editor/WorkflowEditorSectionTopbar';
+import { WorkflowStepPrice } from '@/features/workflows/components/editor/WorkflowStepPrice';
 import { WorkflowScheduleDialog } from '@/features/workflows/components/schedule/WorkflowScheduleDialog';
 import { useWorkflowRunQuestion } from '@/features/workflows/hooks/use-workflow-run-question';
 import { useCloudWorkflow } from '@/features/workflows/hooks/useCloudWorkflow';
@@ -97,7 +100,7 @@ export default function WorkflowDetailPageClient({
   workflowId,
   initialExecutionId,
 }: WorkflowDetailPageClientProps) {
-  const translate = useTranslations('common.automation.workflows');
+  const translate = useTranslations('pages.automation.workflows');
   const [activeExecutionId, setActiveExecutionId] = useState<string | null>(
     null,
   );
@@ -129,6 +132,7 @@ export default function WorkflowDetailPageClient({
   } = useCloudWorkflow({ autoSave: true, workflowId });
   const currentWorkflowId = useWorkflowStore((state) => state.workflowId);
   const workflowName = useWorkflowStore((state) => state.workflowName);
+  useRegisterBreadcrumbLeaf(currentWorkflowId ?? '', workflowName);
   const hasRunInputs = inputVariables.length > 0;
   const checkGeometry = useGeometryRunGuard();
 
@@ -153,6 +157,7 @@ export default function WorkflowDetailPageClient({
 
   const workflowUiConfig = useMemo<WorkflowUIConfig>(
     () => ({
+      StepPrice: WorkflowStepPrice,
       actionParameterDefaults,
       applyEditOperations,
       confirmRun: askToRun,
@@ -272,9 +277,10 @@ export default function WorkflowDetailPageClient({
           return;
         }
         NotificationsService.getInstance().error(
-          error instanceof Error
-            ? error.message
-            : 'Could not start workflow. Check Runs before trying again.',
+          getJsonApiErrorMessage(
+            error,
+            'Could not start workflow. Check Runs before trying again.',
+          ),
         );
         logger.error('Failed to run workflow', {
           error,

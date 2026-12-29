@@ -1,583 +1,520 @@
-vi.mock('@genfeedai/prisma', async () => {
-  const { canonicalPrismaMock } = await import(
-    '@api/shared/testing/prisma-mock'
-  );
-  return canonicalPrismaMock();
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import type { CreateListeningTopicDto } from '@api/collections/listening-topics/dto/create-listening-topic.dto';
+import {
+  CONTEXT,
+  createListeningTopicsWorld,
+  type ListeningTopicsWorld,
+  NOW,
+  SCOPE,
+} from '@api/collections/listening-topics/services/listening-topics.world.testing';
+import type { CollectedSourcePost } from '@api/services/source-collector/source-collector.types';
+import { ListeningEvidenceType, SocialSourceType } from '@genfeedai/contracts';
+
+vi.unmock('@genfeedai/prisma');
+
+const HOUR = 3_600_000;
+const NOT_FOUND = 'Listening topic not found';
+
+/** A post the topic of these specs listens for, an hour old. */
+const post = (
+  id: string | undefined,
+  columns: Partial<CollectedSourcePost> = {},
+): Partial<CollectedSourcePost> => ({
+  createdAt: new Date(NOW.getTime() - HOUR),
+  id,
+  platform: 'twitter',
+  text: 'AI agents in production',
+  ...columns,
 });
 
-import { ListeningTopicCollectorService } from '@api/collections/listening-topics/services/listening-topic-collector.service';
-import {
-  ListeningEvidenceType,
-  ListeningSourcePlatform,
-  SocialSourceType,
-} from '@genfeedai/contracts';
-import { asPrismaService } from '@libs/prisma/prisma.mock';
-
-const context = {
-  brandId: 'brand-1',
-  organizationId: 'org-1',
-  userId: 'user-1',
-};
-
-function createTopic(sourceCount = 1) {
-  return {
-    brandId: context.brandId,
-    excludedKeywords: ['crypto'],
-    freshnessHours: 24,
-    id: 'topic-1',
-    isActive: true,
-    keywords: ['ai agents'],
-    languages: ['en'],
-    organizationId: context.organizationId,
-    sources: Array.from({ length: sourceCount }, (_, index) => ({
-      collectionCursor: `cursor-${index + 1}`,
-      id: `topic-source-${index + 1}`,
-      platform: ListeningSourcePlatform.TWITTER,
-      source: {
-        brandId: context.brandId,
-        credentialId: `credential-${index + 1}`,
-        handle: `source-${index + 1}`,
-        id: `source-${index + 1}`,
-        isActive: true,
-        organizationId: context.organizationId,
-        platform: ListeningSourcePlatform.TWITTER,
-        sourceType: SocialSourceType.ACCOUNT as SocialSourceType,
-        userId: context.userId,
-      },
-      sourceId: `source-${index + 1}`,
-      topicId: 'topic-1',
-    })),
-  };
-}
-
-function createHarness(
-  topic: ReturnType<typeof createTopic> | null = createTopic(),
-) {
-  const listeningEvidence = { upsert: vi.fn().mockResolvedValue({}) };
-  const listeningTopicSource = { update: vi.fn().mockResolvedValue({}) };
-  const transactionTopic = { update: vi.fn().mockResolvedValue({}) };
-  const transactionClient = {
-    listeningEvidence,
-    listeningTopic: transactionTopic,
-    listeningTopicSource,
-  };
-  const transaction = vi.fn(
-    async (callback: (client: typeof transactionClient) => Promise<unknown>) =>
-      callback(transactionClient),
-  );
-  const listeningTopic = {
-    findFirst: vi
-      .fn()
-      .mockResolvedValueOnce(topic)
-      .mockResolvedValue(topic ? { ...topic, sources: topic.sources } : null),
-  };
-  const failedStateUpdate = vi.fn().mockResolvedValue({});
-  const prisma = {
-    $transaction: transaction,
-    listeningTopic,
-    listeningTopicSource: { update: failedStateUpdate },
-  };
-  const sourceCollector = {
-    collectList: vi.fn(),
-    collectSearch: vi.fn(),
-    collectTimeline: vi.fn(),
-  };
-  const sourcePostsService = { upsertCollectedPosts: vi.fn() };
-  const service = new ListeningTopicCollectorService(
-    asPrismaService(prisma),
-    sourceCollector as never,
-    sourcePostsService as never,
-  );
-
-  return {
-    failedStateUpdate,
-    listeningEvidence,
-    listeningTopic,
-    listeningTopicSource,
-    service,
-    sourceCollector,
-    sourcePostsService,
-    transaction,
-    transactionTopic,
-  };
-}
-
 describe('ListeningTopicCollectorService', () => {
+  let world: ListeningTopicsWorld;
+
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-08-26T10:00:00.000Z'));
+    vi.setSystemTime(NOW);
+    world = createListeningTopicsWorld();
   });
-
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it('rejects an inactive or out-of-scope topic before provider or evidence work', async () => {
-    const harness = createHarness(null);
+  const createTopic = (body: Partial<CreateListeningTopicDto> = {}) =>
+    world.topics.createScoped(
+      {
+        excludedKeywords: ['crypto'],
+        keywords: ['AI agents'],
+        label: 'Agents',
+        languages: ['en'],
+        sourceIds: ['x-1'],
+        ...body,
+      },
+      CONTEXT,
+    );
+  const collect = (id: string, topicSourceIds?: string[]) =>
+    world.collector.collectScoped(id, {}, SCOPE, topicSourceIds);
+  const answer = (...posts: Partial<CollectedSourcePost>[]) => {
+    world.world.onCollect = async () => posts;
+  };
+  const membership = (sourceId = 'x-1') =>
+    world.rows('listeningTopicSource').find((row) => row.sourceId === sourceId);
+  const foundPosts = () =>
+    world.rows('listeningEvidence').map(({ externalId }) => externalId);
+  const readHandles = () => world.requests.map(({ handle }) => handle);
 
-    await expect(
-      harness.service.collectScoped('foreign-topic', {}, context),
-    ).rejects.toThrow('Listening topic not found');
-
-    expect(harness.sourceCollector.collectTimeline).not.toHaveBeenCalled();
-    expect(
-      harness.sourcePostsService.upsertCollectedPosts,
-    ).not.toHaveBeenCalled();
-    expect(harness.listeningEvidence.upsert).not.toHaveBeenCalled();
-  });
-
-  it('filters topic evidence and commits dedupe plus cursor after persistence', async () => {
-    const harness = createHarness();
-    harness.sourceCollector.collectTimeline.mockResolvedValue({
-      handle: 'source-1',
-      platform: ListeningSourcePlatform.TWITTER,
-      posts: [
-        {
-          authorId: 'author-1',
-          authorUsername: 'operator',
-          contentUrl: 'https://x.com/operator/status/match',
-          createdAt: new Date('2026-08-26T09:00:00.000Z'),
-          id: 'post-match',
-          language: 'en',
-          metrics: { likes: 7 },
-          platform: ListeningSourcePlatform.TWITTER,
-          text: 'AI agents are changing public support',
-        },
-        {
-          id: 'post-excluded',
-          language: 'en',
-          platform: ListeningSourcePlatform.TWITTER,
-          text: 'AI agents and crypto speculation',
-        },
-        {
-          id: 'post-wrong-language',
-          language: 'fr',
-          platform: ListeningSourcePlatform.TWITTER,
-          text: 'AI agents en production',
-        },
-        {
-          id: 'post-no-keyword',
-          language: 'en',
-          platform: ListeningSourcePlatform.TWITTER,
-          text: 'A general company update',
-        },
-      ],
-      provider: 'app-bearer',
-    });
-    harness.sourcePostsService.upsertCollectedPosts.mockResolvedValue({
-      posts: [{ externalId: 'post-match', id: 'source-post-1' }],
-      rejectedCount: 0,
-    });
-
-    await harness.service.collectScoped('topic-1', { limit: 40 }, context);
-
-    expect(harness.listeningTopic.findFirst).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({
-        include: {
-          sources: expect.objectContaining({
-            where: {
-              brandId: 'brand-1',
-              isDeleted: false,
-              organizationId: 'org-1',
-              source: {
-                is: {
-                  brandId: 'brand-1',
-                  isActive: true,
-                  isDeleted: false,
-                  organizationId: 'org-1',
-                },
-              },
-            },
-          }),
-        },
-        where: {
-          brandId: 'brand-1',
-          id: 'topic-1',
-          isActive: true,
-          isDeleted: false,
-          organizationId: 'org-1',
-        },
+  it('stores a matching post with where it came from', async () => {
+    const { id } = await createTopic({ freshnessHours: 48 });
+    const createdAt = new Date(NOW.getTime() - HOUR);
+    answer(
+      post('post-1', {
+        authorId: 'author-1',
+        authorUsername: 'operator',
+        contentUrl: 'https://x.com/operator/status/1',
+        metrics: { likes: 7, views: undefined },
+        text: ` AI Agents ${'a'.repeat(1000)}`,
       }),
     );
-    expect(harness.sourceCollector.collectTimeline).toHaveBeenCalledWith(
-      ListeningSourcePlatform.TWITTER,
-      'source-1',
+
+    const topic = await collect(id);
+
+    const [stored] = world.rows('sourcePost');
+    expect(stored).toMatchObject({ externalId: 'post-1', sourceId: 'x-1' });
+    expect(world.rows('listeningEvidence')).toMatchObject([
       {
-        brandId: 'brand-1',
-        credentialId: 'credential-1',
+        ...SCOPE,
+        authorExternalId: 'author-1',
+        authorHandle: 'operator',
+        collectedAt: NOW,
+        contentExcerpt: `AI Agents ${'a'.repeat(990)}`,
+        eventType: ListeningEvidenceType.POST,
+        externalId: 'post-1',
+        freshnessExpiresAt: new Date(createdAt.getTime() + 48 * HOUR),
+        metadata: {
+          collectorProvider: 'app-bearer',
+          rawEvidenceReference: { sourcePostId: stored.id },
+        },
+        metrics: { likes: 7 },
+        occurredAt: createdAt,
+        platform: 'twitter',
+        sourcePostId: stored.id,
+        sourceUrl: 'https://x.com/operator/status/1',
+        topicId: id,
+        topicSourceId: membership()?.id,
+      },
+    ]);
+    expect(membership()).toMatchObject({
+      collectionCursor: 'post-1',
+      collectionState: 'success',
+      lastCollectedAt: NOW,
+      lastCollectionError: null,
+      rateLimitedAt: null,
+    });
+    expect(topic).toMatchObject({
+      id,
+      lastCollectedAt: NOW,
+      sources: [{ collectionState: 'success', sourceId: 'x-1' }],
+    });
+  });
+
+  it('stores each post with its own text and numbers', async () => {
+    const { id } = await createTopic();
+    const one = { metrics: { likes: 1 }, text: 'AI agents, part one' };
+    const two = {
+      metrics: { likes: 2, views: undefined },
+      text: 'AI agents, part two',
+    };
+    answer(post('post-1', one), post(' post-2 ', two));
+
+    await collect(id);
+
+    expect(
+      world
+        .rows('listeningEvidence')
+        .map(({ contentExcerpt, externalId, metrics }) => [
+          externalId,
+          contentExcerpt,
+          Object.entries(metrics ?? {}),
+        ]),
+    ).toEqual([
+      ['post-1', one.text, [['likes', 1]]],
+      ['post-2', two.text, [['likes', 2]]],
+    ]);
+  });
+
+  it('dates a post without a date by when it was read, and knows a reply', async () => {
+    const { id } = await createTopic();
+    answer(post('reply', { createdAt: undefined, inReplyToId: 'someone' }));
+
+    await collect(id);
+
+    expect(world.rows('listeningEvidence')).toMatchObject([
+      { eventType: ListeningEvidenceType.REPLY, occurredAt: NOW },
+    ]);
+  });
+
+  it.each<[string, Partial<CollectedSourcePost>, boolean]>([
+    ['in any case', { text: 'New: AI AGENTS' }, true],
+    ['without the words', { text: 'A company update' }, false],
+    ['with a word to leave out', { text: 'AI agents buy Crypto' }, false],
+    ['in the language', { language: 'EN' }, true],
+    ['in a regional form of the language', { language: 'en-GB' }, true],
+    ['in another language', { language: 'fr' }, false],
+    ['in a language X could not tell', { language: 'und' }, true],
+    ['without a language', { language: undefined }, true],
+  ])('decides on a post %s', async (_name, columns, isFound) => {
+    const { id } = await createTopic();
+    answer(post('post-1', columns));
+
+    await collect(id);
+
+    expect(foundPosts()).toEqual(isFound ? ['post-1'] : []);
+  });
+
+  it('takes a post in the general language for a regional one', async () => {
+    const { id } = await createTopic({ languages: ['pt-BR'] });
+    answer(
+      post('general', { language: 'pt' }),
+      post('other', { language: 'es' }),
+    );
+
+    await collect(id);
+
+    expect(foundPosts()).toEqual(['general']);
+  });
+
+  it('takes posts in every language for a topic without one', async () => {
+    const { id } = await createTopic({ languages: [] });
+    answer(post('french', { language: 'fr' }));
+
+    await collect(id);
+
+    expect(foundPosts()).toEqual(['french']);
+  });
+
+  it('keeps one row for a post it reads twice, with the latest numbers', async () => {
+    const { id } = await createTopic();
+    answer(post('post-1', { metrics: { likes: 1 } }));
+    await collect(id);
+    const [found] = world.rows('listeningEvidence');
+    found.isDeleted = true;
+    const later = new Date(NOW.getTime() + HOUR);
+    vi.setSystemTime(later);
+    answer(post('post-1', { metrics: { likes: 9 } }));
+
+    await collect(id);
+
+    expect(world.rows('listeningEvidence')).toHaveLength(1);
+    expect(found).toMatchObject({
+      collectedAt: later,
+      isDeleted: false,
+      metrics: { likes: 9 },
+    });
+  });
+
+  it('reads on from the newest post, also when no post matched', async () => {
+    const { id } = await createTopic();
+    const text = 'A company update';
+    answer(
+      post('older', { createdAt: new Date(NOW.getTime() - 2 * HOUR), text }),
+      post(' newest ', { text }),
+      post('undated', { createdAt: undefined, text }),
+    );
+
+    await collect(id);
+    await collect(id);
+
+    expect(world.requests.map(({ context }) => context.sinceId)).toEqual([
+      undefined,
+      'newest',
+    ]);
+    expect(membership()).toMatchObject({
+      collectionState: 'empty',
+      lastCollectedAt: NOW,
+      lastCollectionError: null,
+    });
+    expect(world.rows('listeningTopic')).toMatchObject([
+      { lastCollectedAt: NOW },
+    ]);
+  });
+
+  it('keeps its place when nothing new was posted', async () => {
+    const { id } = await createTopic();
+    answer(post('post-1'));
+    await collect(id);
+    answer();
+
+    await collect(id);
+
+    expect(membership()).toMatchObject({
+      collectionCursor: 'post-1',
+      collectionState: 'empty',
+    });
+  });
+
+  it('skips posts without an id and says how many', async () => {
+    const { id } = await createTopic();
+    answer(post(undefined), post('post-1'));
+    await collect(id);
+    expect(foundPosts()).toEqual(['post-1']);
+    expect(membership()).toMatchObject({
+      collectionState: 'success',
+      lastCollectionError:
+        'Skipped 1 collected post without a stable external identifier',
+    });
+
+    answer(post(undefined), post(' '));
+    await collect(id);
+    expect(membership()).toMatchObject({
+      collectionCursor: 'post-1',
+      collectionState: 'empty',
+      lastCollectionError:
+        'Skipped 2 collected posts without a stable external identifier',
+    });
+  });
+
+  it('stores no found post when saving them fails half way', async () => {
+    const { id } = await createTopic();
+    answer(post('post-1'), post('post-2'));
+    let saved = 0;
+    world.world.onQuery = (statement) => {
+      if (statement === 'listeningEvidence.upsert' && ++saved === 2)
+        throw new Error('Connection lost');
+    };
+
+    await collect(id);
+
+    expect(foundPosts()).toEqual([]);
+    expect(membership()).toMatchObject({
+      collectionState: 'failed',
+      lastCollectionError: 'Connection lost',
+    });
+    expect(membership()?.collectionCursor).toBeUndefined();
+  });
+
+  describe('when a provider fails', () => {
+    it.each([
+      ['HTTP 429', 'rate_limited', NOW],
+      ['Too many requests', 'rate_limited', NOW],
+      ['Quota used up', 'rate_limited', NOW],
+      ['Provider unavailable', 'failed', null],
+    ])(
+      '(%s) it is noted, and the other sources are still read',
+      async (message, collectionState, rateLimitedAt) => {
+        const { id } = await createTopic({ sourceIds: ['x-1', 'instagram-1'] });
+        answer(post('post-1'));
+        await collect(id);
+        world.world.onCollect = async ({ handle }) => {
+          if (handle === 'x-1') throw new Error(message);
+          return [];
+        };
+
+        await collect(id);
+
+        expect(membership()).toMatchObject({
+          collectionCursor: 'post-1',
+          collectionState,
+          lastCollectionError: message,
+          rateLimitedAt,
+        });
+        expect(membership('instagram-1')?.collectionState).toBe('empty');
+      },
+    );
+
+    it.each([
+      ['a post', [post('post-1')], 'success'],
+      ['nothing', [], 'empty'],
+    ])(
+      'forgets the failure once a read finds %s',
+      async (_name, posts, collectionState) => {
+        const { id } = await createTopic();
+        world.world.onCollect = async () => {
+          throw new Error('HTTP 429');
+        };
+        await collect(id);
+        answer(...posts);
+
+        await collect(id);
+
+        expect(membership()).toMatchObject({
+          collectionState,
+          lastCollectionError: null,
+          rateLimitedAt: null,
+        });
+      },
+    );
+  });
+
+  it('notes a network that has no reader', async () => {
+    world.follow('reddit-1', 'reddit');
+    const { id } = await createTopic({ sourceIds: ['reddit-1'] });
+
+    await collect(id);
+
+    expect(world.requests).toEqual([]);
+    expect(membership('reddit-1')).toMatchObject({
+      collectionState: 'failed',
+      lastCollectionError: 'No source collectors registered for reddit',
+    });
+  });
+
+  it('asks the provider as the account of the source', async () => {
+    const { id } = await createTopic();
+
+    await world.collector.collectScoped(id, { limit: 40 }, SCOPE);
+    await collect(id);
+
+    const request = {
+      context: {
+        ...SCOPE,
+        credentialId: 'credential-x-1',
         includeReplies: true,
         includeReposts: false,
         limit: 40,
-        organizationId: 'org-1',
-        sinceId: 'cursor-1',
       },
-    );
-    expect(
-      harness.sourcePostsService.upsertCollectedPosts,
-    ).toHaveBeenCalledWith(expect.objectContaining({ id: 'source-1' }), [
-      expect.objectContaining({ externalId: 'post-match' }),
+      handle: 'x-1',
+      kind: 'timeline',
+      platform: 'twitter',
+    };
+    expect(world.requests).toEqual([
+      request,
+      { ...request, context: { ...request.context, limit: 25 } },
     ]);
-    expect(harness.listeningEvidence.upsert).toHaveBeenCalledTimes(1);
-    expect(harness.listeningEvidence.upsert).toHaveBeenCalledWith({
-      create: expect.objectContaining({
-        eventType: ListeningEvidenceType.POST,
-        externalId: 'post-match',
-        organizationId: 'org-1',
-        sourcePostId: 'source-post-1',
-        topicId: 'topic-1',
-        topicSourceId: 'topic-source-1',
-      }),
-      update: expect.objectContaining({
-        isDeleted: false,
-        sourcePostId: 'source-post-1',
-      }),
-      where: {
-        topicId_platform_externalId: {
-          externalId: 'post-match',
-          platform: ListeningSourcePlatform.TWITTER,
-          topicId: 'topic-1',
-        },
-      },
-    });
-    expect(harness.listeningTopicSource.update).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        collectionCursor: 'post-match',
-        collectionState: 'success',
-        lastCollectionError: null,
-        lastCollectedAt: new Date('2026-08-26T10:00:00.000Z'),
-        rateLimitedAt: null,
-      }),
-      where: expect.objectContaining({
-        brandId: 'brand-1',
-        id: 'topic-source-1',
-        organizationId: 'org-1',
-        topicId: 'topic-1',
-      }),
-    });
-    expect(
-      harness.listeningEvidence.upsert.mock.invocationCallOrder[0],
-    ).toBeLessThan(
-      harness.listeningTopicSource.update.mock.invocationCallOrder[0],
-    );
   });
 
-  it('keeps valid evidence aligned when an identifier-less match is rejected', async () => {
-    const harness = createHarness();
-    harness.sourceCollector.collectTimeline.mockResolvedValue({
-      handle: 'source-1',
-      platform: ListeningSourcePlatform.TWITTER,
-      posts: [
-        {
-          id: undefined,
-          language: 'en',
-          platform: ListeningSourcePlatform.TWITTER,
-          text: 'AI agents without an identifier',
-        },
-        {
-          id: 'post-valid',
-          language: 'en',
-          platform: ListeningSourcePlatform.TWITTER,
-          text: 'AI agents with a stable identifier',
-        },
-      ],
-      provider: 'apify',
-    } as never);
-    harness.sourcePostsService.upsertCollectedPosts.mockResolvedValue({
-      posts: [{ externalId: 'post-valid', id: 'source-post-valid' }],
-      rejectedCount: 1,
-    });
+  it.each([
+    [SocialSourceType.LIST, 'twitter', '42', 'list'],
+    [SocialSourceType.SEARCH, 'threads', 'ai video', 'search'],
+  ])('reads a %s source as one', async (sourceType, platform, handle, kind) => {
+    world.follow('special', platform, { handle, sourceType });
+    const { id } = await createTopic({ sourceIds: ['special'] });
 
-    await harness.service.collectScoped('topic-1', {}, context);
+    await collect(id);
 
-    expect(harness.listeningEvidence.upsert).toHaveBeenCalledTimes(1);
-    expect(harness.listeningEvidence.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        create: expect.objectContaining({
-          externalId: 'post-valid',
-          sourcePostId: 'source-post-valid',
-        }),
-      }),
-    );
-    expect(harness.listeningTopicSource.update).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        collectionCursor: 'post-valid',
-        collectionState: 'success',
-        lastCollectionError:
-          'Skipped 1 collected post without a stable external identifier',
-      }),
-      where: expect.objectContaining({ id: 'topic-source-1' }),
-    });
+    expect(world.requests).toMatchObject([{ handle, kind }]);
   });
 
-  it('records an empty source without advancing its cursor', async () => {
-    const harness = createHarness();
-    harness.sourceCollector.collectTimeline.mockResolvedValue({
-      handle: 'source-1',
-      platform: ListeningSourcePlatform.TWITTER,
-      posts: [],
-      provider: 'brand-oauth',
-    });
-    harness.sourcePostsService.upsertCollectedPosts.mockResolvedValue({
-      posts: [],
-      rejectedCount: 0,
-    });
-
-    await harness.service.collectScoped('topic-1', {}, context);
-
-    expect(harness.listeningEvidence.upsert).not.toHaveBeenCalled();
-    expect(harness.listeningTopicSource.update).toHaveBeenCalledWith({
-      data: {
-        collectionState: 'empty',
-        lastCollectionError: null,
-        lastCollectedAt: new Date('2026-08-26T10:00:00.000Z'),
-        rateLimitedAt: null,
-      },
-      where: expect.objectContaining({ id: 'topic-source-1' }),
-    });
-  });
-
-  it('records a rate limit and continues collecting the remaining sources', async () => {
-    const topic = createTopic(2);
-    const harness = createHarness(topic);
-    harness.sourceCollector.collectTimeline
-      .mockRejectedValueOnce(new Error('provider returned HTTP 429'))
-      .mockResolvedValueOnce({
-        handle: 'source-2',
-        platform: ListeningSourcePlatform.TWITTER,
-        posts: [],
-        provider: 'brand-oauth',
+  it('reads no more than three sources at a time', async () => {
+    const sourceIds = ['a', 'b', 'c', 'd', 'e'];
+    for (const id of sourceIds) world.follow(id, 'twitter');
+    const { id } = await createTopic({ sourceIds });
+    const finish: Array<() => void> = [];
+    world.world.onCollect = () =>
+      new Promise((resolve) => {
+        finish.push(() => resolve([]));
       });
-    harness.sourcePostsService.upsertCollectedPosts.mockResolvedValue({
-      posts: [],
-      rejectedCount: 0,
+
+    const collection = collect(id);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readHandles()).toEqual(['a', 'b', 'c']);
+
+    finish[0]();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readHandles()).toEqual(['a', 'b', 'c', 'd']);
+
+    for (const end of finish) end();
+    await vi.advanceTimersByTimeAsync(0);
+    finish[4]();
+    await collection;
+    expect(readHandles()).toEqual(sourceIds);
+  });
+
+  describe('reads', () => {
+    it('only the asked sources of the topic', async () => {
+      const { id } = await createTopic({ sourceIds: ['x-1', 'instagram-1'] });
+
+      await collect(id, [String(membership('instagram-1')?.id)]);
+
+      expect(readHandles()).toEqual(['instagram-1']);
     });
 
-    await expect(
-      harness.service.collectScoped('topic-1', {}, context),
-    ).resolves.toEqual(expect.objectContaining({ id: 'topic-1' }));
+    it('no source the topic dropped, or that is no longer followed', async () => {
+      for (const id of ['dropped', 'stopped', 'removed'])
+        world.follow(id, 'twitter');
+      const { id } = await createTopic({
+        sourceIds: ['dropped', 'removed', 'stopped', 'x-1'],
+      });
+      const source = (wanted: string) =>
+        world.rows('socialSource').find((row) => row.id === wanted);
+      Object.assign(membership('dropped') ?? {}, { isDeleted: true });
+      Object.assign(source('stopped') ?? {}, { isActive: false });
+      Object.assign(source('removed') ?? {}, { isDeleted: true });
 
-    expect(harness.sourceCollector.collectTimeline).toHaveBeenCalledTimes(2);
-    expect(harness.failedStateUpdate).toHaveBeenCalledWith({
-      data: {
-        collectionState: 'rate_limited',
-        lastCollectionError: 'provider returned HTTP 429',
-        rateLimitedAt: new Date('2026-08-26T10:00:00.000Z'),
+      await collect(id);
+
+      expect(readHandles()).toEqual(['x-1']);
+    });
+
+    it.each([
+      { brandId: 'brand-2', organizationId: 'org-1' },
+      { brandId: 'brand-1', organizationId: 'org-2' },
+    ])('nothing for $organizationId, $brandId', async (scope) => {
+      const { id } = await createTopic();
+
+      await expect(
+        world.collector.collectScoped(id, {}, scope),
+      ).rejects.toThrow(NOT_FOUND);
+      expect(world.requests).toEqual([]);
+    });
+
+    it.each([{ isActive: false }, { isDeleted: true }])(
+      'nothing for a topic with %j',
+      async (columns) => {
+        const { id } = await createTopic();
+        Object.assign(world.rows('listeningTopic')[0], columns);
+
+        await expect(collect(id)).rejects.toThrow(NOT_FOUND);
+        expect(world.requests).toEqual([]);
       },
-      where: expect.objectContaining({
-        id: 'topic-source-1',
-        organizationId: 'org-1',
-      }),
-    });
-    expect(harness.listeningTopicSource.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ collectionState: 'empty' }),
-        where: expect.objectContaining({ id: 'topic-source-2' }),
-      }),
     );
   });
 
-  it('collects independent sources concurrently with a bounded provider fan-out', async () => {
-    vi.useRealTimers();
-    const harness = createHarness(createTopic(5));
-    let active = 0;
-    let maxActive = 0;
-    const releases: Array<() => void> = [];
-    harness.sourceCollector.collectTimeline.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          active += 1;
-          maxActive = Math.max(maxActive, active);
-          releases.push(() => {
-            active -= 1;
-            resolve({
-              handle: 'source',
-              platform: ListeningSourcePlatform.TWITTER,
-              posts: [],
-              provider: 'brand-oauth',
-            });
-          });
-        }),
-    );
+  it('finds nothing when the topic is paused while it is read', async () => {
+    const { id } = await createTopic();
+    world.world.onCollect = async () => {
+      world.rows('listeningTopic')[0].isActive = false;
+      return [];
+    };
 
-    const collection = harness.service.collectScoped('topic-1', {}, context);
-    await vi.waitFor(() =>
-      expect(harness.sourceCollector.collectTimeline).toHaveBeenCalledTimes(3),
-    );
-    expect(maxActive).toBe(3);
-
-    for (const release of releases.splice(0)) {
-      release();
-    }
-    await vi.waitFor(() =>
-      expect(harness.sourceCollector.collectTimeline).toHaveBeenCalledTimes(5),
-    );
-    for (const release of releases.splice(0)) {
-      release();
-    }
-
-    await expect(collection).resolves.toEqual(
-      expect.objectContaining({ id: 'topic-1' }),
-    );
-    expect(maxActive).toBe(3);
+    await expect(collect(id)).rejects.toThrow(NOT_FOUND);
   });
 
-  it('records a recoverable failure without mutating the previous cursor', async () => {
-    const harness = createHarness();
-    harness.sourceCollector.collectTimeline.mockRejectedValue(
-      new Error('provider unavailable'),
-    );
+  describe('YouTube stays in the Genfeed app', () => {
+    const MIXED = { sourceIds: ['x-1', 'youtube-1'] };
+    const ONLY_YOUTUBE = { sourceIds: ['youtube-1'] };
 
-    await harness.service.collectScoped('topic-1', {}, context);
+    it.each(OUTSIDE_CALLERS)('for %s', async (_name, origin) => {
+      const mixed = await createTopic(MIXED);
+      const youtube = await createTopic(ONLY_YOUTUBE);
 
-    expect(harness.failedStateUpdate).toHaveBeenCalledWith({
-      data: {
-        collectionState: 'failed',
-        lastCollectionError: 'provider unavailable',
-        rateLimitedAt: null,
-      },
-      where: expect.objectContaining({ id: 'topic-source-1' }),
-    });
-    expect(
-      harness.failedStateUpdate.mock.calls[0]?.[0].data,
-    ).not.toHaveProperty('collectionCursor');
-  });
+      await runWithActionOrigin(origin, async () => {
+        await expect(collect(youtube.id)).rejects.toMatchObject({
+          response: { code: 'youtube_app_only' },
+        });
+        const topic = await collect(mixed.id);
+        expect(topic.sources).toMatchObject([{ sourceId: 'x-1' }]);
+      });
 
-  it('reads an X List source as a list, from the last post it read', async () => {
-    const topic = createTopic();
-    topic.sources[0].source.sourceType = SocialSourceType.LIST;
-    topic.sources[0].source.handle = '42';
-    const harness = createHarness(topic);
-    harness.sourceCollector.collectList.mockResolvedValue({
-      handle: '42',
-      platform: ListeningSourcePlatform.TWITTER,
-      posts: [],
-      provider: 'app-bearer',
+      expect(readHandles()).toEqual(['x-1']);
     });
 
-    await harness.service.collectScoped('topic-1', { limit: 10 }, context);
+    it.each(IN_APP_CALLERS)('and is read for %s', async (_name, origin) => {
+      const { id } = await createTopic(MIXED);
 
-    expect(harness.sourceCollector.collectList).toHaveBeenCalledWith(
-      '42',
-      expect.objectContaining({
-        brandId: 'brand-1',
-        limit: 10,
-        organizationId: 'org-1',
-        sinceId: 'cursor-1',
-      }),
-    );
-    expect(harness.sourceCollector.collectTimeline).not.toHaveBeenCalled();
-  });
+      await runWithActionOrigin(origin, () => collect(id));
 
-  it('reads a Threads search by its phrase, from the last post it read', async () => {
-    const topic = createTopic();
-    topic.sources[0].source.sourceType = SocialSourceType.SEARCH;
-    topic.sources[0].source.platform = ListeningSourcePlatform.THREADS;
-    topic.sources[0].source.handle = 'ai video';
-    const harness = createHarness(topic);
-    harness.sourceCollector.collectSearch.mockResolvedValue({
-      handle: 'ai video',
-      platform: ListeningSourcePlatform.THREADS,
-      posts: [],
-      provider: 'brand-oauth',
+      expect(readHandles()).toEqual(['x-1', 'youtube-1']);
     });
 
-    await harness.service.collectScoped('topic-1', { limit: 10 }, context);
+    it('and is read in the scheduled sweep', async () => {
+      const { id } = await createTopic(ONLY_YOUTUBE);
 
-    expect(harness.sourceCollector.collectSearch).toHaveBeenCalledWith(
-      'ai video',
-      expect.objectContaining({
-        brandId: 'brand-1',
-        limit: 10,
-        organizationId: 'org-1',
-        sinceId: 'cursor-1',
-      }),
-    );
-    expect(harness.sourceCollector.collectTimeline).not.toHaveBeenCalled();
-  });
+      await collect(id);
 
-  it('reads only the requested sources of the topic, still inside the tenant', async () => {
-    const harness = createHarness();
-    harness.sourceCollector.collectTimeline.mockResolvedValue({
-      handle: 'source-1',
-      platform: ListeningSourcePlatform.TWITTER,
-      posts: [],
-      provider: 'app-bearer',
+      expect(readHandles()).toEqual(['youtube-1']);
     });
-
-    await harness.service.collectScoped('topic-1', {}, context, [
-      'topic-source-1',
-    ]);
-
-    const [query] = harness.listeningTopic.findFirst.mock.calls[0];
-    expect(query.include.sources.where).toMatchObject({
-      brandId: 'brand-1',
-      id: { in: ['topic-source-1'] },
-      isDeleted: false,
-      organizationId: 'org-1',
-    });
-  });
-
-  it('moves past posts that matched nothing, so the next read does not pay for them again', async () => {
-    const harness = createHarness();
-    harness.sourceCollector.collectTimeline.mockResolvedValue({
-      handle: 'source-1',
-      platform: ListeningSourcePlatform.TWITTER,
-      posts: [
-        {
-          createdAt: new Date('2026-08-26T09:00:00.000Z'),
-          id: 'post-newest',
-          platform: ListeningSourcePlatform.TWITTER,
-          text: 'A general company update',
-        },
-        {
-          createdAt: new Date('2026-08-26T08:00:00.000Z'),
-          id: 'post-older',
-          platform: ListeningSourcePlatform.TWITTER,
-          text: 'Another update',
-        },
-      ],
-      provider: 'app-bearer',
-    });
-
-    await harness.service.collectScoped('topic-1', {}, context);
-
-    expect(harness.listeningEvidence.upsert).not.toHaveBeenCalled();
-    expect(harness.listeningTopicSource.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ collectionCursor: 'post-newest' }),
-      }),
-    );
-  });
-
-  it('keeps a post whose language is unknown and drops one in another language', async () => {
-    const harness = createHarness();
-    harness.sourceCollector.collectTimeline.mockResolvedValue({
-      handle: 'source-1',
-      platform: ListeningSourcePlatform.TWITTER,
-      posts: [undefined, 'und', 'fr'].map((language) => ({
-        createdAt: new Date('2026-08-26T09:00:00.000Z'),
-        id: `post-${language ?? 'missing'}`,
-        language,
-        platform: ListeningSourcePlatform.TWITTER,
-        text: 'AI agents in production',
-      })),
-      provider: 'app-bearer',
-    });
-    harness.sourcePostsService.upsertCollectedPosts.mockResolvedValue({
-      posts: [
-        { externalId: 'post-missing', id: 'source-post-1' },
-        { externalId: 'post-und', id: 'source-post-2' },
-      ],
-      rejectedCount: 0,
-    });
-
-    await harness.service.collectScoped('topic-1', {}, context);
-
-    const [, stored] =
-      harness.sourcePostsService.upsertCollectedPosts.mock.calls[0];
-    expect(
-      stored.map(({ externalId }: { externalId: string }) => externalId),
-    ).toEqual(['post-missing', 'post-und']);
   });
 });

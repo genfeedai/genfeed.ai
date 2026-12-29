@@ -121,23 +121,6 @@ describe('PinterestService', () => {
     expect(tokens).toEqual({ accessToken: 'a', refreshToken: 'r' });
   });
 
-  it('searchPins returns items', async () => {
-    (httpServiceMock.get as Mock).mockReturnValue(
-      of({ data: { items: [{ id: 1 }] } }),
-    );
-
-    const res = await service.searchPins('token', 'q');
-
-    expect(httpServiceMock.get).toHaveBeenCalledWith(
-      'https://api.pinterest.com/v5/search/pins',
-      expect.objectContaining({
-        headers: { Authorization: 'Bearer token' },
-        params: { query: 'q' },
-      }),
-    );
-    expect(res).toEqual([{ id: 1 }]);
-  });
-
   it('getPinAnalytics requests analytics', async () => {
     (httpServiceMock.get as Mock).mockReturnValue(
       of({ data: { metrics: {} } }),

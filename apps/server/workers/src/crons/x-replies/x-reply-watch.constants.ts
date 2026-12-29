@@ -7,8 +7,8 @@
 const X_REPLY_WATCH_INTERVAL_MINUTES = 60;
 const X_REPLY_WATCH_WINDOW_HOURS = 24;
 
-// Top of every hour: a step of 60 is not valid in the minute field.
-export const X_REPLY_WATCH_SCHEDULE = '0 * * * *';
+// Once an hour: a step of 60 is not valid in the minute field.
+export const X_REPLY_WATCH_SCHEDULE = '23 * * * *';
 const X_REPLY_WATCH_INTERVAL_MS = X_REPLY_WATCH_INTERVAL_MINUTES * 60_000;
 export const X_REPLY_WATCH_WINDOW_MS = X_REPLY_WATCH_WINDOW_HOURS * 3_600_000;
 /**
@@ -39,8 +39,6 @@ export const X_REPLY_WATCH_CURSOR_TTL_SECONDS = 7 * 24 * 60 * 60;
 /** Rate-limit waits without a provider reset hint, and the longest we honour. */
 export const X_REPLY_WATCH_RATE_LIMIT_FALLBACK_MS = X_REPLY_WATCH_INTERVAL_MS;
 export const X_REPLY_WATCH_RATE_LIMIT_MAX_MS = 6 * 3_600_000;
-/** A tier or scope refusal will not clear within the window. */
-export const X_REPLY_WATCH_TIER_BACKOFF_MS = X_REPLY_WATCH_WINDOW_MS;
 
 export function xReplyWatchCursorKey(credentialId: string): string {
   return `x-reply-watch:cursor:${credentialId}`;

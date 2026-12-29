@@ -2,13 +2,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { ContextSidebarContextValue } from '@genfeedai/props/ui/context-sidebar.props';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { Drawer, DrawerContent } from '@ui/primitives/drawer';
 import { describe, expect, it, vi } from 'vitest';
-import WorkspaceAgentContext from './WorkspaceAgentContext';
-import {
-  WorkspaceContextSidebarDrawerBody,
-  WorkspaceContextSidebarRail,
-} from './WorkspaceContextSidebar';
+import { WorkspaceContextSidebarRail } from './WorkspaceContextSidebar';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
@@ -22,6 +17,8 @@ function buildContextSidebar(
 ): ContextSidebarContextValue {
   return {
     close: vi.fn(),
+    collapse: vi.fn(),
+    holdAutomaticSelections: vi.fn(),
     isMobileOpen: true,
     isOpen: true,
     portalTarget: null,
@@ -38,27 +35,9 @@ function buildContextSidebar(
     setHeaderTarget: vi.fn(),
     setIsMobileOpen: vi.fn(),
     setMobileTarget: vi.fn(),
-    toggle: vi.fn(),
     ...overrides,
   };
 }
-
-describe('WorkspaceContextSidebarDrawerBody', () => {
-  it('gives the drawer a named close control that closes the selection', () => {
-    const contextSidebar = buildContextSidebar();
-
-    render(
-      <Drawer open>
-        <DrawerContent>
-          <WorkspaceContextSidebarDrawerBody contextSidebar={contextSidebar} />
-        </DrawerContent>
-      </Drawer>,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
-    expect(contextSidebar.close).toHaveBeenCalledTimes(1);
-  });
-});
 
 describe('WorkspaceContextSidebarRail', () => {
   it('renders its own topbar and close control when it is the only chrome', () => {
@@ -72,39 +51,20 @@ describe('WorkspaceContextSidebarRail', () => {
       'Launch still',
     );
   });
-
-  it('holds the title in one 48px row with no panel toggle when the host owns the topbar', () => {
-    const contextSidebar = buildContextSidebar();
-
-    render(
-      <WorkspaceContextSidebarRail
-        contextSidebar={contextSidebar}
-        isTopbarHosted
-      />,
-    );
-
-    const title = screen.getByTestId('context-sidebar-title');
-    expect(title).toHaveTextContent('Launch still');
-    const header = screen.getByTestId('context-sidebar-header');
-    expect(header).toHaveClass('h-12', 'border-b');
-    expect(header).toContainElement(title);
-
-    // The topbar's Context toggle is the only one: the row repeats nothing.
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
-    expect(screen.queryByTestId('context-sidebar-close')).toBeNull();
-  });
 });
 
-// The right sidebar has exactly one header row and one close control in it.
-// Details content never brings its own collapse button or sidebar-toggle icon.
-describe('right sidebar single topbar guard', () => {
+// The side panel is opened and closed from the top bar. What a page shows in it
+// never brings its own collapse button or sidebar-toggle icon.
+describe('side panel single toggle guard', () => {
   const repoRoot = path.resolve(__dirname, '../../../../..');
   const SIDEBAR_ICONS =
     /\b(PanelRightClose|PanelRightOpen|PanelLeftClose|PanelLeftOpen)\b/;
   const ALLOWED_SIDEBAR_ICON_FILES = new Set([
     'apps/web/src/components/workspace-shell/WorkspaceContextSidebar.tsx',
-    // The dock panel's own collapse control, in its header.
-    'apps/web/src/components/workspace-shell/WorkspacePanelHeader.tsx',
+    // The phone drawer's close button; the top bar is behind the drawer.
+    'apps/web/src/components/side-panel/SidePanelFrame.tsx',
+    // The top bar's side panel toggle.
+    'apps/web/src/components/side-panel/TopbarSidePanelToggle.tsx',
     // The top bar's menu toggle.
     'apps/web/src/components/shell/topbar-leading/SidebarToggleButton.tsx',
     'apps/web/src/components/prompt-bars/components/essentials/PromptBarEssentials.tsx',
@@ -128,25 +88,6 @@ describe('right sidebar single topbar guard', () => {
   const sources = ['apps/web', 'packages/ui/src'].flatMap((root) =>
     listSources(path.join(repoRoot, root)),
   );
-
-  it('has the shell host selected context in a header row, not a second topbar', () => {
-    const shell = readFileSync(
-      path.join(
-        repoRoot,
-        'apps/web/src/components/workspace-shell/UniversalWorkspaceShell.tsx',
-      ),
-      'utf8',
-    );
-
-    expect(shell).toMatch(/<WorkspaceAgentContext\b/);
-
-    render(<WorkspaceAgentContext contextSidebar={buildContextSidebar()} />);
-
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
-    expect(screen.getByTestId('context-sidebar-title')).toHaveTextContent(
-      'Launch still',
-    );
-  });
 
   it('keeps the context-sidebar close control in the rail header only', () => {
     const offenders = sources

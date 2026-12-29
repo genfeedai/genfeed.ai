@@ -2,9 +2,7 @@ import path from 'node:path';
 import { ConfigService } from '@files/config/config.service';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { FilesService } from '@files/services/files/files.service';
-import { FileRuntimeSettingsService } from '@files/services/runtime-settings/file-runtime-settings.service';
 import { LoggerService } from '@libs/logger/logger.service';
-import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 
 export interface PortraitBlurOptions {
@@ -16,14 +14,12 @@ export interface PortraitBlurOptions {
 @Injectable()
 export class FilesPortraitBlurService extends FilesService {
   constructor(
-    runtimeSettings: FileRuntimeSettingsService,
     public readonly configService: ConfigService,
     public readonly loggerService: LoggerService,
-    public readonly httpService: HttpService,
 
     private readonly ffmpegService: FFmpegService,
   ) {
-    super(runtimeSettings, configService, loggerService, httpService);
+    super(configService, loggerService);
   }
 
   public async landscapeToPortrait(

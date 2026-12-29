@@ -186,17 +186,6 @@ export const ID_DERIVED_MEDIA_URL_ALLOWANCES: IdDerivedMediaUrlAllowance[] = [
   },
   {
     count: 1,
-    file: 'apps/server/files/src/processors/file.processor.ts',
-    reason: 'Gated by the authorized-delivery flag.',
-  },
-  {
-    count: 1,
-    file: 'apps/server/files/src/services/files/files.service.ts',
-    reason:
-      'Legacy script-video builder (prepare-all-files); nothing in the API calls it. Delete with that path.',
-  },
-  {
-    count: 1,
     file: 'apps/server/files/src/services/youtube/youtube.service.ts',
     reason: 'Gated by the authorized-delivery flag.',
   },

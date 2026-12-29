@@ -4,7 +4,7 @@ import {
   MINUTE_MS,
 } from '@api/agent-auth/agent-signup.constants';
 import type { AgentSignupClaimDto } from '@api/agent-auth/dto/agent-auth.dto';
-import { agentSignupClaimUrl } from '@api/agent-auth/utils/agent-signup-claim-url.util';
+import { agentSignupClaimCallbackUrl } from '@api/agent-auth/utils/agent-signup-claim-url.util';
 import { BetterAuthService } from '@api/auth/better-auth/better-auth.service';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
@@ -161,7 +161,7 @@ export class AgentSignupClaimService {
 
     try {
       await this.betterAuthService.requestMagicLink({
-        callbackURL: agentSignupClaimUrl(appUrl, dto.checkout_session),
+        callbackURL: agentSignupClaimCallbackUrl(appUrl, dto.checkout_session),
         email: signup.payerEmail,
       });
     } catch (error) {
@@ -218,6 +218,7 @@ export class AgentSignupClaimService {
           await this.onboardingCreditGrantsService.grantAgentSignupClaimBonus(
             signup.organizationId,
             claimerId,
+            dto.checkout_session,
           );
         return {
           has_login_bonus: hasLoginBonus,

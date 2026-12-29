@@ -1,6 +1,7 @@
 import { AgentGoalsService } from '@api/collections/agent-goals/services/agent-goals.service';
 import type { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
@@ -20,7 +21,7 @@ function guard(operation: string, args: unknown): void {
 
 describe('AgentGoalsService', () => {
   const goalRow = {
-    brandId: null,
+    brandId: null as string | null,
     config: { metric: 'views', targetValue: 100 },
     id: GOAL_ID,
     isDeleted: false,
@@ -110,5 +111,53 @@ describe('AgentGoalsService', () => {
       ),
     ).rejects.toThrow();
     expect(storedGoal.config).toEqual(goalRow.config);
+  });
+
+  describe('for a member held to some brands', () => {
+    const limited = <T>(work: () => Promise<T>) =>
+      runWithBrandLimit(['brand-a'], () =>
+        runWithTenantContext({ organizationId: ORGANIZATION_ID }, work),
+      );
+
+    it('neither reads nor saves the progress of an organization-wide goal', async () => {
+      await expect(
+        limited(() => service.refreshProgress(GOAL_ID, ORGANIZATION_ID)),
+      ).rejects.toThrow('covers the whole organization');
+      await expect(
+        limited(() =>
+          service.update(GOAL_ID, { targetValue: 10 }, ORGANIZATION_ID),
+        ),
+      ).rejects.toThrow('covers the whole organization');
+      await expect(
+        limited(() =>
+          service.create(
+            { label: 'Reach', metric: 'views', targetValue: 10 },
+            ORGANIZATION_ID,
+            'user-1',
+          ),
+        ),
+      ).rejects.toThrow('covers the whole organization');
+      expect(storedGoal).toEqual(goalRow);
+      expect(agentGoal.create).not.toHaveBeenCalled();
+    });
+
+    it('lists only goals of a brand', async () => {
+      agentGoal.findMany.mockResolvedValue([
+        goalRow,
+        { ...goalRow, brandId: 'brand-a', id: 'goal_brand' },
+      ]);
+
+      await expect(
+        limited(() => service.list(ORGANIZATION_ID)),
+      ).resolves.toEqual([expect.objectContaining({ id: 'goal_brand' })]);
+    });
+
+    it('refreshes a goal of one of their brands', async () => {
+      storedGoal = { ...goalRow, brandId: 'brand-a' };
+
+      await expect(
+        limited(() => service.refreshProgress(GOAL_ID, ORGANIZATION_ID)),
+      ).resolves.toMatchObject({ currentValue: 40 });
+    });
   });
 });

@@ -53,6 +53,7 @@ export function desktopSession() {
 
           return ctx.json({
             expiresAt: session.expiresAt,
+            sessionId: session.id,
             token: session.token,
           });
         },

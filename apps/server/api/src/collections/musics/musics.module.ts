@@ -6,6 +6,7 @@ mood-based music selection, and audio file storage.
 import { ActivitiesModule } from '@api/collections/activities/activities.module';
 import { BrandsCoreModule } from '@api/collections/brands/brands-core.module';
 import { CreditsModule } from '@api/collections/credits/credits.module';
+import { FoldersModule } from '@api/collections/folders/folders.module';
 import { IngredientsModule } from '@api/collections/ingredients/ingredients.module';
 import { MetadataModule } from '@api/collections/metadata/metadata.module';
 import { ModelsModule } from '@api/collections/models/models.module';
@@ -30,14 +31,12 @@ import { ModelsGuard } from '@api/helpers/guards/models/models.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { ByokModule } from '@api/services/byok/byok.module';
 import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
-import { ContentHarnessModule } from '@api/services/harness/harness.module';
 import { MediaPromptEnhancementModule } from '@api/services/harness/media-prompt-enhancement.module';
 import { FalModule } from '@api/services/integrations/fal/fal.module';
 import { MurekaModule } from '@api/services/integrations/mureka/mureka.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
 import { PromptBuilderModule } from '@api/services/prompt-builder/prompt-builder.module';
 import { RouterModule } from '@api/services/router/router.module';
-import { SkillRuntimeModule } from '@api/services/skill-runtime/skill-runtime.module';
 import { FailedGenerationModule } from '@api/shared/services/failed-generation/failed-generation.module';
 import { IngredientCompletionModule } from '@api/shared/services/poll-until/ingredient-completion.module';
 import { Module } from '@nestjs/common';
@@ -59,7 +58,7 @@ import { Module } from '@nestjs/common';
     BrandsCoreModule,
     ByokModule,
     CreditsModule,
-    ContentHarnessModule,
+    FoldersModule,
     MediaPromptEnhancementModule,
     FailedGenerationModule,
     FalModule,
@@ -73,7 +72,6 @@ import { Module } from '@nestjs/common';
     PromptsModule,
     ReplicateModule,
     RouterModule,
-    SkillRuntimeModule,
     IngredientCompletionModule,
     WebhooksMediaModule,
   ],

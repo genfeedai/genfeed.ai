@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildUsageRowsCsv,
   usageDailySeries,
   usageModelLabel,
   usageSharePercent,
@@ -42,13 +41,5 @@ describe('usage report presentation', () => {
   it('rounds a share to one decimal and reads no usage as zero', () => {
     expect(usageSharePercent(1, 3)).toBe(33.3);
     expect(usageSharePercent(0, 0)).toBe(0);
-  });
-  it('escapes exported text while preserving numeric credits', () => {
-    expect(
-      buildUsageRowsCsv([
-        [' =SUM(1,1)', -2.5],
-        ['quoted "label"', 0],
-      ]),
-    ).toBe('"\' =SUM(1,1)","-2.5"\r\n"quoted ""label""","0"');
   });
 });

@@ -1,12 +1,11 @@
-import { ButtonSize, ButtonVariant, CardGap } from '@genfeedai/contracts';
-import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useDraft } from '@hooks/utils/use-draft/use-draft';
 import type { AgentStrategy } from '@services/automation/agent-strategies.service';
 import { AgentStrategiesService } from '@services/automation/agent-strategies.service';
-import { WorkflowsService } from '@services/automation/workflows.service';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
-import Card from '@ui/card/Card';
+import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import {
@@ -16,17 +15,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import SettingsRow from '@ui/settings/SettingsRow';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import type {
   OverrideRow,
   Props,
-  WorkflowOption,
 } from '@/features/automation/props/agent-workflow-bind-card.props';
+import { useWorkflowPicker } from '@/features/workflows/workspace/useWorkflowPicker';
 
 const CLEAR_BINDING = '__clear__';
-const EMPTY_OPTIONS: WorkflowOption[] = [];
 
 function newOverrideRow(key = '', value = ''): OverrideRow {
   return {
@@ -54,7 +54,7 @@ export default function AgentWorkflowBindCard({
   onBound,
   strategy,
 }: Props) {
-  const translate = useTranslations('common.automation.workflowBinding');
+  const translate = useTranslations('pages.automation.workflowBinding');
   const getAgentService = useAuthedService((token: string) =>
     AgentStrategiesService.getInstance(token),
   );
@@ -62,29 +62,25 @@ export default function AgentWorkflowBindCard({
   // The brand's workflows read through React Query, so coming back to the
   // agent paints the cached choices at once.
   const brandId = strategy.brandId ?? strategy.brand?.id ?? null;
-  const workflowsQuery = useAuthedQuery<WorkflowsService, WorkflowOption[]>({
-    queryFn: async (service, signal) => {
-      const rows = await service.findAll(
-        brandId
-          ? { brandId, isDeleted: false, limit: 50 }
-          : { isDeleted: false, limit: 50 },
-        signal,
-      );
-      return rows.map((workflow) => ({
-        id: workflow.id,
-        label:
-          (typeof workflow.label === 'string' && workflow.label.trim()) ||
-          workflow.id.slice(0, 8),
-      }));
-    },
-    queryKey: ['agent-bind-workflows', brandId],
-    service: (token: string) => WorkflowsService.getInstance(token),
+  const {
+    visibleWorkflows,
+    hasNextPage,
+    page,
+    pages,
+    setPage,
+    isLoading,
+    error,
+    retry,
+  } = useWorkflowPicker({
+    activeBrandId: brandId,
+    organizationWide: !brandId,
   });
-  const options = workflowsQuery.data ?? EMPTY_OPTIONS;
-  const isLoading = workflowsQuery.isPending;
-  const { error: loadError } = workflowsQuery;
-  const reportedLoadErrorRef = useRef<Error | null>(null);
-
+  const options = visibleWorkflows.map((workflow, index) => ({
+    id: workflow.id,
+    label:
+      workflow.label?.trim() || translate('untitled', { number: index + 1 }),
+  }));
+  const pager = useTranslations('pages.automation.workflows');
   // The form loads the saved binding once per agent; a later read of the same
   // agent never rewrites what is being typed.
   const [selectedId, setSelectedId] = useDraft(
@@ -97,16 +93,15 @@ export default function AgentWorkflowBindCard({
   );
   const [isSaving, setIsSaving] = useState(false);
 
-  // Each failed read is reported once, however often the card re-renders.
-  // use-effect-audit: ignore reports a failed load to the logger or a notification
-  useEffect(() => {
-    if (!loadError || reportedLoadErrorRef.current === loadError) {
-      return;
-    }
-    reportedLoadErrorRef.current = loadError;
-    logger.error('Failed to list workflows for agent bind', loadError);
-    toast.error(translate('errors.load'));
-  }, [loadError, translate]);
+  const [picked, setPicked] = useDraft({ id: '', label: '' }, strategy.id);
+  const current = options.find((option) => option.id === selectedId);
+  const selectedLabel =
+    current?.label ||
+    (picked.id === selectedId ? picked.label : translate('current'));
+  function changePage(next: number) {
+    if (current) setPicked(current);
+    setPage(next);
+  }
 
   const handleSave = useCallback(async () => {
     setIsSaving(true);
@@ -138,9 +133,7 @@ export default function AgentWorkflowBindCard({
       await onBound();
     } catch (error) {
       logger.error('Failed to bind workflow to agent', error);
-      toast.error(
-        error instanceof Error ? error.message : translate('errors.save'),
-      );
+      toast.error(getJsonApiErrorMessage(error, translate('errors.save')));
     } finally {
       setIsSaving(false);
     }
@@ -149,67 +142,74 @@ export default function AgentWorkflowBindCard({
   const currentTemplate = strategy.preferredWorkflowTemplateId;
 
   return (
-    <Card gap={CardGap.LG}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0 flex-1 space-y-2">
-          <h3 className="text-sm font-semibold text-foreground">
-            {translate('title')}
-          </h3>
-          <p className="text-xs text-foreground/60">
+    <SettingsSection title={translate('title')}>
+      <SettingsRow
+        description={
+          <>
             {translate('description')}
-          </p>
-          {currentTemplate && !strategy.preferredWorkflowId ? (
-            <p className="text-xs text-foreground/50">
-              {translate('templateDefault')}{' '}
-              <span className="font-medium text-foreground">
-                {currentTemplate}
-              </span>
-            </p>
-          ) : null}
-          <Select
-            value={selectedId || CLEAR_BINDING}
-            onValueChange={setSelectedId}
-            disabled={isLoading || isSaving}
-          >
-            <SelectTrigger aria-label="Select workflow to bind">
-              <SelectValue
-                placeholder={
-                  isLoading ? 'Loading workflows…' : 'Select a workflow'
-                }
-              />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={CLEAR_BINDING}>
-                {translate('unbound')}
+            {currentTemplate && !strategy.preferredWorkflowId
+              ? ` ${translate('templateDefault')} ${currentTemplate}`
+              : null}
+          </>
+        }
+        htmlFor="agent-bound-workflow"
+        label={translate('workflow')}
+      >
+        <Select
+          value={selectedId || CLEAR_BINDING}
+          onValueChange={(id) => {
+            setSelectedId(id);
+            const choice = options.find((option) => option.id === id);
+            if (choice) setPicked(choice);
+          }}
+          disabled={isLoading || isSaving}
+        >
+          <SelectTrigger className="w-full" id="agent-bound-workflow">
+            <SelectValue
+              placeholder={
+                isLoading ? 'Loading workflows…' : 'Select a workflow'
+              }
+            />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={CLEAR_BINDING}>
+              {translate('unbound')}
+            </SelectItem>
+            {selectedId && selectedId !== CLEAR_BINDING && !current && (
+              <SelectItem value={selectedId}>{selectedLabel}</SelectItem>
+            )}
+            {options.map((option) => (
+              <SelectItem key={option.id} value={option.id}>
+                {option.label}
               </SelectItem>
-              {options.map((option) => (
-                <SelectItem key={option.id} value={option.id}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      <div className="space-y-2 border-t border-foreground/10 pt-3">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h4 className="text-sm font-medium text-foreground">
-              {translate('overrides.title')}
-            </h4>
-            <p className="text-xs text-foreground/50">
-              {translate('overrides.description')}
-            </p>
-          </div>
+            ))}
+          </SelectContent>
+        </Select>
+        {error && (
           <Button
-            label="Add row"
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
-            disabled={isSaving}
-            onClick={() => setOverrides((prev) => [...prev, newOverrideRow()])}
+            variant={ButtonVariant.GHOST}
+            onClick={retry}
+            label={translate('retry')}
           />
-        </div>
+        )}
+        {(page > 1 || hasNextPage) && (
+          <PaginationStepper
+            hasNext={hasNextPage}
+            hasPrevious={page > 1}
+            isDisabled={isLoading || isSaving}
+            onNext={() => changePage(page + 1)}
+            onPrevious={() => changePage(page - 1)}
+            previousLabel={translate('previous')}
+            nextLabel={translate('next')}
+            status={pager('library.pageStatus', { page, pages })}
+          />
+        )}
+      </SettingsRow>
+      <SettingsRow
+        description={translate('overrides.description')}
+        isStacked
+        label={translate('overrides.title')}
+      >
         <div className="space-y-2">
           {overrides.map((row, index) => (
             <div
@@ -260,17 +260,23 @@ export default function AgentWorkflowBindCard({
             </div>
           ))}
         </div>
-      </div>
-
-      <div className="flex justify-end">
-        <Button
-          label={isSaving ? 'Saving…' : 'Save binding'}
-          size={ButtonSize.SM}
-          variant={ButtonVariant.DEFAULT}
-          disabled={isLoading || isSaving}
-          onClick={() => void handleSave()}
-        />
-      </div>
-    </Card>
+        <div className="flex justify-between gap-2 pt-1.5">
+          <Button
+            label="Add row"
+            size={ButtonSize.SM}
+            variant={ButtonVariant.SECONDARY}
+            disabled={isSaving}
+            onClick={() => setOverrides((prev) => [...prev, newOverrideRow()])}
+          />
+          <Button
+            label={isSaving ? 'Saving…' : 'Save binding'}
+            size={ButtonSize.SM}
+            variant={ButtonVariant.DEFAULT}
+            disabled={isLoading || isSaving}
+            onClick={() => void handleSave()}
+          />
+        </div>
+      </SettingsRow>
+    </SettingsSection>
   );
 }

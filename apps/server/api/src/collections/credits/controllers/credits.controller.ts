@@ -8,7 +8,9 @@ import {
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { RefuseBrandLimitedKeys } from '@api/helpers/decorators/scopes/refuse-brand-limited-keys.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -44,6 +46,10 @@ export class CreditsController {
   @RateLimit({ limit: 20, scope: 'user', windowMs: 60000 })
   @Cache({
     keyGenerator: (req) => {
+      // A brand-limited key gets a shorter answer, so it is never cached.
+      if ((req.user as User | undefined)?.allowedBrandIds) {
+        return '';
+      }
       const orgId =
         (req as RequestWithContext).context?.organizationId ??
         (req.user as User | undefined)?.organizationId ??
@@ -61,8 +67,10 @@ export class CreditsController {
     const organizationId =
       req.context?.organizationId ?? user.organizationId.toString();
 
-    const data =
-      await this.creditTransactionsService.getUsageMetrics(organizationId);
+    // Usage figures add up the whole organization's ledger (#14151).
+    const data = user.allowedBrandIds
+      ? await this.creditTransactionsService.getBalanceMetrics(organizationId)
+      : await this.creditTransactionsService.getUsageMetrics(organizationId);
 
     return serializeSingle(req, CreditUsageSerializer, data);
   }
@@ -73,6 +81,7 @@ export class CreditsController {
    */
   @TenantReadPolicy('selected')
   @Get('transactions')
+  @RefuseBrandLimitedKeys()
   @RequiredScopes(ApiKeyScope.CREDITS_READ)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60000 })
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -111,6 +120,7 @@ export class CreditsController {
     return serializeCollection(req, CreditTransactionSerializer, { docs });
   }
 
+  @WithoutBrandLimit('app-shell')
   @Get('topbar-balances')
   @RequiredScopes(ApiKeyScope.CREDITS_READ)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60000 })
@@ -127,8 +137,10 @@ export class CreditsController {
     return serializeSingle(req, TopbarBalancesSerializer, data);
   }
 
+  @WithoutBrandLimit('app-shell')
   @TenantReadPolicy('mutating')
   @Get('last-purchase-baseline')
+  @RefuseBrandLimitedKeys()
   @RequiredScopes(ApiKeyScope.CREDITS_READ)
   @RateLimit({ limit: 20, scope: 'user', windowMs: 60000 })
   @Cache({

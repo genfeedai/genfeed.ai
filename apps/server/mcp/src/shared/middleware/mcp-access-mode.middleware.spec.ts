@@ -9,7 +9,7 @@ describe('Claude endpoint routing', () => {
       const req = { path: '/mcp/claude', query } as unknown as McpRequest;
       const next = vi.fn();
       mcpAccessModeMiddleware(req, {} as Response, next);
-      expect(req.routeAccessMode).toBe('claude');
+      expect(req.routeEndpoint).toBe('claude');
       expect(next).toHaveBeenCalledOnce();
     },
   );
@@ -19,7 +19,7 @@ describe('Claude endpoint routing', () => {
       const req = { path, query: {} } as unknown as McpRequest;
       const next = vi.fn();
       mcpAccessModeMiddleware(req, {} as Response, next);
-      expect(req.routeAccessMode).toBe('claude');
+      expect(req.routeEndpoint).toBe('claude');
       expect(next).toHaveBeenCalledOnce();
     },
   );
@@ -32,14 +32,20 @@ describe('Admin endpoint routing', () => {
       const req = { path, query: {} } as unknown as McpRequest;
       const next = vi.fn();
       mcpAccessModeMiddleware(req, {} as Response, next);
-      expect(req.routeAccessMode).toBe('admin');
+      expect(req.routeEndpoint).toBe('admin');
       expect(next).toHaveBeenCalledOnce();
     },
   );
 
+  it('assigns the ChatGPT route before authentication', () => {
+    const req = { path: '/mcp/ChatGPT/', query: {} } as unknown as McpRequest;
+    mcpAccessModeMiddleware(req, {} as Response, vi.fn());
+    expect(req.routeEndpoint).toBe('chatgpt');
+  });
+
   it('keeps /mcp standard', () => {
     const req = { path: '/mcp', query: {} } as unknown as McpRequest;
     mcpAccessModeMiddleware(req, {} as Response, vi.fn());
-    expect(req.routeAccessMode).toBe('standard');
+    expect(req.routeEndpoint).toBe('standard');
   });
 });

@@ -13,13 +13,15 @@ import {
 } from '@api/services/integrations/direct-media/direct-media.types';
 import { requestDirectMediaJson } from '@api/services/integrations/direct-media/direct-media-transport';
 import {
+  GOOGLE_DIRECT_IMAGE_MODEL,
   GOOGLE_DIRECT_ORIGIN,
-  GOOGLE_DIRECT_VEO_MODEL,
   validateGoogleDirectRequest,
 } from '@api/services/integrations/direct-media/google/google-direct.contract';
 
 const LINE_BREAK_CHAR_PATTERN = /[\r\n]/;
 const PERCENT_ENCODED_BYTES_PATTERN = /%[0-9a-f]{2}/gi;
+// Recovery for jobs already submitted before the preview shut down.
+const LEGACY_VEO_MODEL = 'veo-3.1-generate-preview';
 const VEO_OPERATION_NAME_PATTERN =
   /^models\/veo-3\.1-generate-preview\/operations\/[A-Za-z0-9_-]+$/;
 const GOOGLE_FILE_DOWNLOAD_PATH_PATTERN =
@@ -75,7 +77,7 @@ function operationUrl(task: DirectMediaTask, apiKey: string): string {
     typeof task.externalId !== 'string' ||
     !VEO_OPERATION_NAME_PATTERN.test(task.externalId) ||
     hasCredentialReflection(task.externalId, apiKey) ||
-    (task.model !== undefined && task.model !== GOOGLE_DIRECT_VEO_MODEL)
+    (task.model !== undefined && task.model !== LEGACY_VEO_MODEL)
   ) {
     throw new DirectMediaProviderError(
       'GOOGLE_RECOVERY_UNSUPPORTED',
@@ -135,12 +137,13 @@ export class GoogleDirectClient implements DirectMediaClient {
       requireKey(context);
       const response = record(
         await this.request(
-          `${GOOGLE_DIRECT_ORIGIN}/v1beta/models/gemini-3.1-flash-image`,
+          `${GOOGLE_DIRECT_ORIGIN}/v1beta/models/${GOOGLE_DIRECT_IMAGE_MODEL}`,
           'GET',
           context,
         ),
       );
-      if (response.name !== 'models/gemini-3.1-flash-image') responseInvalid();
+      if (response.name !== `models/${GOOGLE_DIRECT_IMAGE_MODEL}`)
+        responseInvalid();
       return { isValid: true };
     } catch (error) {
       return {
@@ -172,28 +175,15 @@ export class GoogleDirectClient implements DirectMediaClient {
       await this.request(endpoint, 'POST', context, body),
       true,
     );
-    if (model === GOOGLE_DIRECT_VEO_MODEL) {
-      if (
-        typeof response.name !== 'string' ||
-        hasCredentialReflection(response.name, context.apiKey)
-      )
-        responseInvalid(true);
-      const task = { externalId: response.name, model };
-      let pollingUrl: string;
-      try {
-        pollingUrl = operationUrl(task, context.apiKey);
-      } catch {
-        return responseInvalid(true);
-      }
-      return { kind: 'task', ...task, pollingUrl };
-    }
     // Background media execution is deliberately unsupported: never invent a pollable task.
     if (
+      response.name !== undefined ||
       (response.status !== undefined && response.status !== 'completed') ||
       !Array.isArray(response.steps)
     )
       responseInvalid(true);
-    const expectedType = model === 'gemini-3.1-flash-image' ? 'image' : 'video';
+    const expectedType =
+      model === GOOGLE_DIRECT_IMAGE_MODEL ? 'image' : 'video';
     const outputs: DirectMediaOutput[] = [];
     for (const stepValue of response.steps) {
       const step = record(stepValue, true);

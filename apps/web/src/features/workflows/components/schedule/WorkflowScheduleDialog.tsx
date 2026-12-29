@@ -99,7 +99,7 @@ export function WorkflowScheduleDialog({
   onSaved,
   workflowId,
 }: WorkflowScheduleDialogProps) {
-  const translate = useTranslations('common.automation.workflows.schedule');
+  const translate = useTranslations('pages.automation.workflows.schedule');
   const getService = useAuthedService(createWorkflowApiService);
   const queryClient = useQueryClient();
   // The stored schedule reads through React Query, so reopening the dialog

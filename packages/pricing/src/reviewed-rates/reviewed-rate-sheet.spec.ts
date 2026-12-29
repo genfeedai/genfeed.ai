@@ -1,12 +1,16 @@
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
   FLUX_3_PROVIDER_COSTS,
+  MODEL_KEYS,
   MODEL_PROVIDER_ASSOCIATIONS,
   UNIFIED_MODEL_CATALOG,
 } from '@genfeedai/contracts/constants';
 import type { ModelBillablePricingProfile } from '@genfeedai/contracts/interfaces';
 import { describe, expect, it } from 'vitest';
-import { quoteModelBillablePricing } from '../model-billable-quote';
+import {
+  quoteModelBillableCompletion,
+  quoteModelBillablePricing,
+} from '../model-billable-quote';
 import { classifyModelPricingAttention } from '../model-pricing-attention';
 import { hashReviewedProviderRates } from '../reviewed-rate-hash';
 import {
@@ -48,6 +52,160 @@ function profileFor(
 }
 
 describe('reviewed rate sheet', () => {
+  it.each([
+    [
+      'fal-ai/nano-banana',
+      MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
+      'fal',
+      undefined,
+      0.0398,
+      0.039,
+    ],
+    [
+      'fal-ai/nano-banana/edit',
+      MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
+      'fal',
+      undefined,
+      0.0398,
+      0.039,
+    ],
+    [
+      'google/gemini-omni-1.2-flash',
+      MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH,
+      'replicate',
+      '360p',
+      0.035,
+      0.0273,
+    ],
+    [
+      'google/gemini-omni-1.2-flash',
+      MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH,
+      'replicate',
+      '720p',
+      0.105,
+      0.0819,
+    ],
+    [
+      'google/gemini-omni-1.2-flash',
+      MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH,
+      'replicate',
+      '1080p',
+      0.155,
+      0.1229,
+    ],
+    [
+      'google/gemini-omni-1.2-flash',
+      MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH,
+      'replicate',
+      '4k',
+      0.31,
+      0.2457,
+    ],
+  ] as const)(
+    'preserves the original tariff with only %s eligible, case %#',
+    (endpoint, key, provider, resolution, expense, retail) => {
+      const row = findReviewedRateSheetEntry(provider, endpoint);
+      if (!row) throw new Error('missing alternate tariff');
+      const duration = resolution ? 10 : 1;
+      const quote = quoteModelBillablePricing(
+        { ...profileFor(row), key },
+        {
+          modelKey: key,
+          provider,
+          ...(resolution ? { duration, selectors: { resolution } } : {}),
+        },
+        10,
+        '2026-12-31T00:00:00Z',
+      );
+      if (quote.status !== 'priced') throw new Error(quote.reason);
+      expect(quote.snapshot.providerCostUsd).toBeCloseTo(duration * expense);
+      const credits = Math.round(retail * duration * 1000);
+      expect(quote.snapshot.credits).toBe(credits);
+      expect(
+        quoteModelBillableCompletion(quote.snapshot, {
+          completedOutputs: 1,
+          successfulRequests: 1,
+        }),
+      ).toMatchObject({ status: 'priced', credits });
+    },
+  );
+  it.each([
+    ['480p', 0.66, 74],
+    ['1080p', 2.46, 296],
+  ] as const)(
+    'records current Kling 4.5 fal expense at %s without changing settlement',
+    (resolution, expense, credits) => {
+      for (const endpoint of [
+        'kling/v4.5-preview/text-to-video',
+        'kling/v4.5-preview/image-to-video',
+      ]) {
+        const row = findReviewedRateSheetEntry('fal', endpoint);
+        if (!row) throw new Error('missing fal tariff');
+        for (const key of [
+          MODEL_KEYS.FAL_KLING_V4_5_PREVIEW,
+          'kwaivgi/kling-v4.5-preview',
+          endpoint,
+        ]) {
+          const quote = quoteModelBillablePricing(
+            { ...profileFor(row), key },
+            {
+              modelKey: key,
+              provider: 'fal',
+              duration: 10,
+              selectors: { resolution },
+            },
+            1.5,
+            '2026-12-31T00:00:00Z',
+          );
+          if (quote.status !== 'priced') throw new Error(quote.reason);
+          expect(quote.snapshot.providerCostUsd).toBeCloseTo(expense);
+          expect(quote.snapshot.credits).toBe(credits);
+          expect(
+            quoteModelBillableCompletion(quote.snapshot, {
+              completedOutputs: 1,
+              successfulRequests: 1,
+            }),
+          ).toMatchObject({ status: 'priced', credits });
+        }
+      }
+    },
+  );
+
+  it.each([
+    ['480p', 0.2, 30],
+    ['768p', 0.35, 30],
+    ['1080p', 0.75, 90],
+    ['2k', 0.75, 90],
+  ] as const)(
+    'keeps HeyGen Video 1 customer credits on either offer at %s',
+    (resolution, expense, credits) => {
+      expect(UNPRICED_MODELS[MODEL_KEYS.HEYGEN_VIDEO]).toBeUndefined();
+      for (const [provider, endpoint] of [
+        ['heygen', MODEL_KEYS.HEYGEN_VIDEO],
+        ['fal', 'heygen/heygen-video/text-to-video'],
+      ]) {
+        const row = findReviewedRateSheetEntry(provider, endpoint);
+        if (!row) throw new Error('Missing published HeyGen rates');
+        const key = MODEL_KEYS.FAL_HEYGEN_VIDEO;
+        const quote = quoteModelBillablePricing(
+          { ...profileFor(row), key },
+          { modelKey: key, provider, duration: 10, selectors: { resolution } },
+          1.5,
+          '2026-12-31T00:00:00Z',
+        );
+        if (quote.status !== 'priced') throw new Error(quote.reason);
+        expect(quote.snapshot.providerCostUsd).toBeCloseTo(expense);
+        expect(quote.snapshot.credits).toBe(credits);
+        expect(
+          quoteModelBillableCompletion(quote.snapshot, {
+            completedOutputs: 1,
+            successfulRequests: 1,
+          }),
+        ).toMatchObject({ status: 'priced', credits });
+      }
+    },
+  );
+
   it('covers every provider offer association with reviewed provider pricing', () => {
     for (const offer of MODEL_PROVIDER_ASSOCIATIONS)
       expect(
@@ -138,6 +296,60 @@ describe('reviewed rate sheet', () => {
     expect(uncovered).toEqual([]);
   });
 
+  it('prices the exact Klein target and repeats the same measured inputs for each request', () => {
+    const modelKey = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B;
+    const entry = findReviewedRateSheetEntry('replicate', modelKey);
+    expect(UNPRICED_MODELS[modelKey]).toBeUndefined();
+    if (!entry) throw new Error('Missing Klein rate');
+    const quote = (inputMegapixels?: number, outputs = 1, output = '1') =>
+      quoteModelBillablePricing(
+        profileFor(entry),
+        {
+          provider: 'replicate',
+          modelKey,
+          selectors: { output_megapixels: output },
+          outputs,
+          requests: outputs,
+          inputMegapixels,
+        },
+        1.5,
+        entry.verifiedAt,
+      );
+    expect(quote().status).toBe('unresolved');
+    expect(quote(0, 1, '3').status).toBe('unresolved');
+    expect(quote(0)).toMatchObject({
+      snapshot: { credits: 2, providerCostUsd: 0.001 },
+    });
+    expect(quote(1.048576, 1, '0.5')).toMatchObject({
+      snapshot: { credits: 2, providerCostUsd: 0.001548576 },
+    });
+    for (const [megapixels, credits] of [
+      [12, 2],
+      [16, 3],
+      [20, 4],
+      [24, 4],
+    ] as const) {
+      expect(quote(megapixels)).toMatchObject({ snapshot: { credits } });
+    }
+    const batch = quote(20, 2);
+    expect(batch).toMatchObject({
+      snapshot: { credits: 7, providerCostUsd: 0.042 },
+    });
+    if (batch.status !== 'priced') throw new Error('Batch quote missing');
+    expect(
+      quoteModelBillableCompletion(batch.snapshot, {
+        completedOutputs: 2,
+        successfulRequests: 2,
+      }),
+    ).toMatchObject({ credits: 7 });
+    expect(
+      quoteModelBillableCompletion(batch.snapshot, {
+        completedOutputs: 1,
+        successfulRequests: 1,
+        inputMegapixels: 20,
+      }),
+    ).toMatchObject({ credits: 4 });
+  });
   it('keeps input-megapixel models unresolved until dispatch can meter them', () => {
     for (const endpoint of [
       'black-forest-labs/flux-2-dev',

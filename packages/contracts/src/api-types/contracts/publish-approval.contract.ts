@@ -62,7 +62,8 @@ export const publishApprovalStatusTransitions = {
   ],
   [PublishApprovalStatus.PUBLISHED]: [],
   [PublishApprovalStatus.CANCELLED]: [],
-  [PublishApprovalStatus.INVALIDATED]: [],
+  // An edit back to an approved version approves that same scope again.
+  [PublishApprovalStatus.INVALIDATED]: [PublishApprovalStatus.APPROVED],
 } as const satisfies Readonly<
   Record<PublishApprovalStatus, readonly PublishApprovalStatus[]>
 >;

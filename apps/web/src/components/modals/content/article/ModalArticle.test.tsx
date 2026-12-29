@@ -50,6 +50,14 @@ vi.mock('@genfeedai/hooks/auth/use-authed-service/use-authed-service', () => ({
     }),
 }));
 
+vi.mock('@ui/primitives/input.form', () => ({
+  FormInput: (props: { name: string }) => <input name={props.name} />,
+}));
+
+vi.mock('@ui/primitives/textarea.form', () => ({
+  FormTextarea: (props: { name: string }) => <textarea name={props.name} />,
+}));
+
 vi.mock('react-hook-form', () => ({
   useForm: () => ({
     clearErrors: vi.fn(),
@@ -80,7 +88,7 @@ describe('ModalArticle', () => {
     expect(screen.getByTestId('modal')).toBeInTheDocument();
   });
 
-  it('listens on ModalEnum.ARTICLE so list Create can open it', () => {
+  it('listens on ModalEnum.ARTICLE for the publishing calendar', () => {
     render(<ModalArticle {...defaultProps} />);
 
     expect(screen.getByTestId('modal')).toHaveAttribute(

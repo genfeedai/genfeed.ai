@@ -1,7 +1,10 @@
 'use client';
 
 import { AssetCategory, AssetScope, ButtonVariant } from '@genfeedai/contracts';
-import { creatorProfilePath, MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  CLOUD_QUALITY_IMAGE_MODEL_KEY,
+  creatorProfilePath,
+} from '@genfeedai/contracts/constants';
 import { isPublicAssetScope } from '@genfeedai/helpers';
 import { useElements } from '@hooks/data/elements/use-elements/use-elements';
 import { EnvironmentService } from '@services/core/environment.service';
@@ -66,9 +69,11 @@ export default function BrandDetail() {
       return 5;
     }
     const modelToUse =
-      brand.defaultImageModel || MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4_FAST;
+      brand.defaultImageModel ||
+      imageModels.find((image) => image.isDefault)?.key ||
+      CLOUD_QUALITY_IMAGE_MODEL_KEY;
     const model = imageModels.find((m) => m.key === modelToUse);
-    return model?.cost || 5;
+    return model?.cost ?? 5;
   }, [brand, generateModalType, imageModels]);
 
   if (!hasBrandId) {

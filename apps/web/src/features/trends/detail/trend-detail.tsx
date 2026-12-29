@@ -1,5 +1,6 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
@@ -22,7 +23,7 @@ import {
   Flame,
   Globe,
   Hash,
-  Sparkles,
+  Repeat2,
   TrendingUp,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -45,7 +46,7 @@ const TREND_KPI_METRICS = [
     key: 'growthRate',
   },
   {
-    icon: Sparkles,
+    icon: Repeat2,
     tone: 'muted' as const,
     key: 'viralityScore',
   },
@@ -92,6 +93,7 @@ export default function TrendDetail({ trendId }: TrendDetailProps) {
   });
   const { errorUpdatedAt, isError, isPending: isLoading } = trendQuery;
   const data = trendQuery.data ?? null;
+  useRegisterBreadcrumbLeaf(trendId, data?.trend?.topic);
 
   useNotifyOnLoadError({
     errorUpdatedAt,
@@ -160,7 +162,7 @@ export default function TrendDetail({ trendId }: TrendDetailProps) {
         },
         {
           ...metricCopy('viralityScore'),
-          icon: Sparkles,
+          icon: Repeat2,
           value: `${trend.viralityScore}/100`,
           tone: 'muted' as const,
         },
@@ -209,7 +211,7 @@ export default function TrendDetail({ trendId }: TrendDetailProps) {
                 label={translate('remixInAgent')}
                 variant={ButtonVariant.DEFAULT}
                 size={ButtonSize.SM}
-                icon={<Sparkles className="size-4" />}
+                icon={<Repeat2 className="size-4" />}
                 onClick={() => router.push(buildTrendAgentHref(trend))}
               />
             }
@@ -255,7 +257,7 @@ export default function TrendDetail({ trendId }: TrendDetailProps) {
           {/* Sample Content */}
           {trend.metadata?.sampleContent && (
             <div className="mt-6">
-              <Card label={translate('sampleContent')} icon={Sparkles}>
+              <Card label={translate('sampleContent')} icon={Repeat2}>
                 <p className="text-foreground/80 whitespace-pre-wrap">
                   {trend.metadata.sampleContent}
                 </p>

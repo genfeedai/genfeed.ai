@@ -67,7 +67,6 @@ describe('buildExpertHarnessDraft', () => {
       brandId: 'brand-1',
       brandLabel: 'Cash Design',
       generatedAt: new Date('2026-09-19T00:00:00.000Z'),
-      platforms: ['linkedin'],
       score,
       voice: {
         audience: ['Bootstrapped founders'],
@@ -87,7 +86,6 @@ describe('buildExpertHarnessDraft', () => {
         generatedAt: '2026-09-19T00:00:00.000Z',
         source: EXPERT_HARNESS_DRAFT_SOURCE,
       },
-      platforms: ['linkedin'],
       positioning: score,
       scope: 'founder',
       status: 'active',
@@ -120,7 +118,6 @@ describe('buildExpertHarnessDraft', () => {
       answers: {},
       brandId: 'brand-1',
       brandLabel: 'Acme',
-      platforms: [],
       score: scoreExpertPositioning({}),
       voice: {},
     });

@@ -1,3 +1,8 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
+import { findSameAccountWhere } from '@api/collections/credentials/utils/same-account.util';
 import type {
   SocialConversationDocument,
   SocialMessageDocument,
@@ -80,7 +85,7 @@ export class SocialInboxQueryService {
   ): Promise<SocialInboxPage<SocialConversationDocument>> {
     const page = boundPage(query.page);
     const limit = boundLimit(query.limit);
-    const where = this.buildConversationWhere(scope, query);
+    const where = await this.buildConversationWhere(scope, query);
     const [docs, totalDocs] = await Promise.all([
       this.prisma.socialConversation.findMany({
         orderBy: [
@@ -117,6 +122,8 @@ export class SocialInboxQueryService {
     const unreadCount = await this.prisma.socialConversation.count({
       where: scopedWhere(scope.organizationId, {
         ...(brandId ? { OR: [{ brandId }, { brandId: null }] } : {}),
+        ...hiddenYoutubeWhere('youtube'),
+        isInboxVisible: true,
         ...this.unreadFilter(),
       }),
     });
@@ -148,6 +155,7 @@ export class SocialInboxQueryService {
       { where: this.buildConversationIdentityWhere(scope, conversationId) },
       'Social conversation',
     );
+    assertPlatformAvailable(conversation.platform);
 
     return withEffectiveAvailability(conversation);
   }
@@ -158,6 +166,7 @@ export class SocialInboxQueryService {
     platform: string,
     externalMessageId: string,
   ): Promise<string | null> {
+    assertPlatformAvailable(platform);
     const message = await this.prisma.socialMessage.findFirst({
       select: { conversationId: true },
       where: scopedWhere(scope.organizationId, {
@@ -181,7 +190,7 @@ export class SocialInboxQueryService {
     const page = boundPage(options.page);
     const where: Prisma.SocialMessageWhereInput = scopedWhere(
       scope.organizationId,
-      { conversationId },
+      { conversationId, isInboxVisible: true },
     );
 
     const [docs, totalDocs] = await Promise.all([
@@ -254,6 +263,7 @@ export class SocialInboxQueryService {
             where: scopedWhere(conversation.organizationId, {
               conversationId: conversation.id,
               id: reference.messageId,
+              isInboxVisible: true,
             }),
           },
           'Social message',
@@ -303,6 +313,7 @@ export class SocialInboxQueryService {
     // conversations from any brand in the organization.
     return scopedWhere(scope.organizationId, {
       id: conversationId,
+      isInboxVisible: true,
     });
   }
 
@@ -322,23 +333,38 @@ export class SocialInboxQueryService {
     return scope.brandId;
   }
 
-  private buildConversationWhere(
+  private async buildConversationWhere(
     scope: SocialInboxScope,
     query: SocialInboxListQuery,
-  ): Prisma.SocialConversationWhereInput {
+  ): Promise<Prisma.SocialConversationWhereInput> {
     const brandId = this.resolveListBrandId(scope, query);
     const where: Prisma.SocialConversationWhereInput = scopedWhere(
       scope.organizationId,
       {
         ...(brandId ? { OR: [{ brandId }, { brandId: null }] } : {}),
+        isInboxVisible: true,
       },
     );
 
-    if (query.platform) where.platform = query.platform;
+    if (query.platform) {
+      assertPlatformAvailable(query.platform);
+      where.platform = query.platform;
+    } else {
+      Object.assign(where, hiddenYoutubeWhere('youtube'));
+    }
     if (query.status) where.status = query.status;
     if (query.automationState) where.automationState = query.automationState;
     if (query.conversationType) where.conversationType = query.conversationType;
-    if (query.credentialId) where.credentialId = query.credentialId;
+    if (query.credentialId) {
+      Object.assign(
+        where,
+        await findSameAccountWhere(
+          this.prisma,
+          scope.organizationId,
+          query.credentialId,
+        ),
+      );
+    }
     if (query.assignedOwnerId) where.assignedOwnerId = query.assignedOwnerId;
     if (query.tag) where.tags = { has: query.tag };
     if (query.unread) {

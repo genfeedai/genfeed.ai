@@ -236,6 +236,27 @@ async function quoteAndGenerate(
 }
 
 describe('StoryboardStillsService quote', () => {
+  it('prices each sketch from the pictures attached to that shot', async () => {
+    const { service, estimate } = setup();
+    estimate.estimate
+      .mockResolvedValueOnce({ isAvailable: true, credits: 3, modelKey: KLEIN })
+      .mockResolvedValueOnce({
+        isAvailable: true,
+        credits: 2,
+        modelKey: KLEIN,
+      });
+    const quote = await service.quote('org-1', 'brand-1', 'run-1', {
+      expectedRevision: 4,
+    });
+    expect(quote.total).toBe(5);
+    expect(quote.items.map((row) => row.credits)).toEqual([3, 2]);
+    expect(estimate.estimate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        referenceUrls: expect.arrayContaining(['mia-1']),
+      }),
+      expect.anything(),
+    );
+  });
   it('quotes every shot without a fresh still at the catalog price', async () => {
     const { service, estimate } = setup();
     const quote = await service.quote('org-1', 'brand-1', 'run-1', {

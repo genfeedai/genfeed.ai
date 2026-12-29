@@ -110,12 +110,14 @@ export const storyboardAssetBibleSchema = z
  * What one generation call makes for an entry:
  * - `variants`: new candidates from the brief and the entry's sources.
  * - `angles`: the chosen image seen from other angles.
+ * - `sheet`: one image of a prop from four sides, drawn from its real photos.
  * - `costume`: a real person's photo dressed in the chosen costume.
  * - `edit`: the chosen place changed by an instruction, structure kept.
  */
 export const storyboardAssetActionSchema = z.enum([
   'variants',
   'angles',
+  'sheet',
   'costume',
   'edit',
 ]);

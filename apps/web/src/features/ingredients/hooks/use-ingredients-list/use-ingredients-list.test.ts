@@ -93,7 +93,6 @@ vi.mock(
       upscaleConfirmData: null,
     }));
     return {
-      default: mockFn,
       useIngredientActions: mockFn,
     };
   },

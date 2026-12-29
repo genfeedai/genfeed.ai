@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { SocialInboxService } from '@api/collections/social-inbox/services/social-inbox.service';
 import type { SocialInboxRealtimeService } from '@api/collections/social-inbox/services/social-inbox-realtime.service';
 import { SocialInboxSyncWorkflowService } from '@api/collections/social-inbox/services/social-inbox-sync-workflow.service';
@@ -125,7 +130,9 @@ describe('SocialInboxSyncWorkflowService', () => {
         SOCIAL_INBOX_SYNC_ACTION_IDS.YOUTUBE_COMMENTS,
       );
       return action?.({
-        input: { state: { credentialId, organizationId: 'org-1' } },
+        input: {
+          state: { brandId: 'brand-1', credentialId, organizationId: 'org-1' },
+        },
       });
     }
 
@@ -187,16 +194,22 @@ describe('SocialInboxSyncWorkflowService', () => {
         realtime,
       );
 
-      expect(realtime.emitSyncResult).toHaveBeenCalledWith('org-1', {
-        commentsSeen: 2,
-        conversationType: 'comment',
-        conversationsCreated: 1,
-        kind: 'sync-completed',
-        messagesCreated: 2,
-        platform: 'youtube',
-        postFailureCount: 0,
-        postsScanned: 1,
-      });
+      expect(realtime.emitSyncResult).toHaveBeenCalledWith(
+        expect.objectContaining({
+          brandId: 'brand-1',
+          organizationId: 'org-1',
+        }),
+        {
+          commentsSeen: 2,
+          conversationType: 'comment',
+          conversationsCreated: 1,
+          kind: 'sync-completed',
+          messagesCreated: 2,
+          platform: 'youtube',
+          postFailureCount: 0,
+          postsScanned: 1,
+        },
+      );
     });
 
     it('publishes a failed sync and still fails the job', async () => {
@@ -217,7 +230,10 @@ describe('SocialInboxSyncWorkflowService', () => {
       ).rejects.toThrow('no connected account');
 
       expect(realtime.emitSyncResult).toHaveBeenCalledWith(
-        'org-1',
+        expect.objectContaining({
+          brandId: 'brand-1',
+          organizationId: 'org-1',
+        }),
         expect.objectContaining({
           kind: 'sync-failed',
           message: expect.stringContaining('no connected account'),
@@ -241,5 +257,43 @@ describe('SocialInboxSyncWorkflowService', () => {
         ),
       ).rejects.toThrow('no connected account');
     });
+  });
+
+  it.each(OUTSIDE_CALLERS)(
+    'syncs Instagram but not YouTube for %s',
+    async (_name, caller) => {
+      const { service, workflowQueue } = createService();
+      await runWithActionOrigin(caller, async () => {
+        await expect(
+          service.enqueue({
+            conversationType: SocialConversationType.COMMENT,
+            organizationId: 'org-1',
+            platform: Platform.YOUTUBE,
+            userId: 'user-1',
+          }),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+        expect(workflowQueue.queueSystemWorkflow).not.toHaveBeenCalled();
+        await service.enqueue({
+          conversationType: SocialConversationType.COMMENT,
+          organizationId: 'org-1',
+          platform: Platform.INSTAGRAM,
+          userId: 'user-1',
+        });
+      });
+      expect(workflowQueue.queueSystemWorkflow).toHaveBeenCalled();
+    },
+  );
+
+  it.each(IN_APP_CALLERS)('syncs YouTube for %s', async (_name, caller) => {
+    const { service, workflowQueue } = createService();
+    await runWithActionOrigin(caller, () =>
+      service.enqueue({
+        conversationType: SocialConversationType.COMMENT,
+        organizationId: 'org-1',
+        platform: Platform.YOUTUBE,
+        userId: 'user-1',
+      }),
+    );
+    expect(workflowQueue.queueSystemWorkflow).toHaveBeenCalled();
   });
 });

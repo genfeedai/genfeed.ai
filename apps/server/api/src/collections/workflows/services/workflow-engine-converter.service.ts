@@ -62,6 +62,7 @@ const BRAND_ID_REQUIRED_NODE_TYPES = new Set([
   'motionControl',
   'musicSource',
   'newFollowerTrigger',
+  'orbitBlockout',
   'postReply',
   'sendDm',
   'soundOverlay',

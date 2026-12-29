@@ -1,3 +1,4 @@
+import { hiddenYoutubeWhere } from '@api/action-origin/youtube-app-only.policy';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import type { KnowledgeActor } from '@api/collections/contexts/interfaces/knowledge-actor.interface';
 import { KnowledgeRecordsService } from '@api/collections/contexts/services/knowledge-records.service';
@@ -237,6 +238,7 @@ export class KnowledgeContextCoverageService {
         // A row that never connected is an abandoned sign-in, not a connection to report.
         where: scopedWhere(actor.organizationId, {
           brandId,
+          ...hiddenYoutubeWhere('YOUTUBE'),
           OR: [{ isConnected: true }, { connectedAt: { not: null } }],
         }),
       });

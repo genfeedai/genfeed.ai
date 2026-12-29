@@ -78,7 +78,7 @@ export default function DeskFilterRail({
   sort: DiscoveryDeskSort;
   source: string;
 }) {
-  const translate = useTranslations('common.trends.desk');
+  const translate = useTranslations('pages.discoveryTrends.desk');
   const platforms = Array.from(
     new Set([
       ...summary.connectedPlatforms,

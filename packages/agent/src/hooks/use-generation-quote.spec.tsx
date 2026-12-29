@@ -10,6 +10,28 @@ describe('useGenerationQuote', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
   const input = { category: 'image' as const, prompt: 'A car' };
+  it('clears a metered ceiling as soon as the settings change', async () => {
+    const api = {
+      estimateGenerationCredits: vi.fn().mockResolvedValue({
+        credits: 5,
+        estimatedCredits: 5,
+        maximumCredits: 5,
+        modelKey: 'concrete',
+        isAvailable: true,
+      }),
+    } as unknown as AgentApiService;
+    const { result, rerender } = renderHook(
+      ({ key }) => useGenerationQuote(api, input, key),
+      { initialProps: { key: 'old' } },
+    );
+    await act(() => vi.advanceTimersByTimeAsync(401));
+    expect(result.current).toMatchObject({
+      estimatedCredits: 5,
+      maximumCredits: 5,
+    });
+    rerender({ key: 'new' });
+    expect(result.current.maximumCredits).toBeUndefined();
+  });
   it('starts pending and invalidates immediately through A/B/A edits', async () => {
     const estimateGenerationCredits = vi.fn().mockResolvedValue({
       credits: 0,

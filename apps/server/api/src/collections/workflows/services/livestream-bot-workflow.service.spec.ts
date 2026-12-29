@@ -8,7 +8,10 @@ describe('LivestreamBotWorkflowService atomic actions', () => {
     };
     const service = new LivestreamBotWorkflowService(
       livestream as never,
-      {} as never,
+      {
+        acquireLock: async () => true,
+        releaseLock: async () => undefined,
+      } as never,
     );
 
     await expect(

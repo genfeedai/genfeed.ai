@@ -96,6 +96,8 @@ export const CURATED_MEDIA_MODELS = [
     description: 'Replicate Nano Banana image generation model',
     isDefault: false,
     isHighlighted: false,
+    isActive: false,
+    lifecycle: ModelLifecycle.RETIRED,
     key: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
     label: 'Nano Banana',
     provider: ModelProvider.REPLICATE,
@@ -181,15 +183,10 @@ export const CURATED_MEDIA_MODELS = [
     providerConfig: { name: 'flux-schnell', owner: 'black-forest-labs' },
     providerCostUsd: 0.003,
   },
-  /**
-   * Draft model for storyboard sketch stills (#6738). Replicate bills $0.001
-   * per output megapixel plus $0.001 per input megapixel, and dispatch does
-   * not report input megapixels, so the flat row covers a 1 MP output with up
-   * to five references totalling about 9 MP.
-   */
+  /** Base quote for one 1 MP output. The reviewed tariff also meters each reference. */
   {
     category: ModelCategory.IMAGE,
-    cost: 4,
+    cost: 2,
     costTier: CostTier.LOW,
     qualityTier: QualityTier.BASIC,
     speedTier: SpeedTier.FAST,
@@ -199,10 +196,10 @@ export const CURATED_MEDIA_MODELS = [
     isHighlighted: false,
     key: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B,
     label: 'FLUX.2 klein 4B',
-    pricingType: PricingType.FLAT,
+    pricingType: PricingType.PER_MEGAPIXEL,
     provider: ModelProvider.REPLICATE,
     providerConfig: { name: 'flux-2-klein-4b', owner: 'black-forest-labs' },
-    providerCostUsd: 0.01,
+    providerCostUsd: 0.001,
   },
   /**
    * Cloud default. H3 costs $0.08/s at 768P and $0.13/s at 2K. Seed the
@@ -426,15 +423,43 @@ export const CURATED_MEDIA_MODELS = [
     providerCostUsd: 0.197,
   },
   /**
-   * fal price (2026-12-18): $0.0226 per 1,000 tokens at 720p, where tokens are
-   * width x height x seconds x 24 / 1024, so $0.48816/s at 16:9. The resolution
-   * quote raises 1080p and 4K. Text, image and reference endpoints match.
-   * Credits are ceil(usd / 0.003): 5 s = $2.44; `minCost` is a 4 s clip.
+   * fal price (2026-12-23): $0.007 per 1,000 tokens at 480p and 720p, so
+   * $0.1512/s at 720p 16:9. With a reference clip, input and output both bill
+   * at $0.0042. Credits are ceil(usd / 0.003); `minCost` is a 4 s clip.
    */
   {
     category: ModelCategory.VIDEO,
-    cost: 814,
-    costPerUnit: 163,
+    cost: 252,
+    costPerUnit: 51,
+    costTier: CostTier.MEDIUM,
+    qualityTier: QualityTier.STANDARD,
+    speedTier: SpeedTier.FAST,
+    description:
+      'ByteDance Seedance 2.0 Mini via fal — 4–15 second video up to 720p with native audio, guided by up to nine reference images and three reference clips.',
+    endpoint: 'bytedance/seedance-2.0/mini/reference-to-video',
+    isDefault: false,
+    isHighlighted: false,
+    key: MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_0_MINI,
+    label: 'Seedance 2.0 Mini Reference to Video',
+    minCost: 202,
+    pricingType: PricingType.PER_SECOND,
+    provider: ModelProvider.FAL,
+    providerConfig: {
+      name: 'seedance-2.0/mini/reference-to-video',
+      owner: 'bytedance',
+    },
+    providerCostUsd: 0.1512,
+  },
+  /**
+   * fal price (2026-12-28): $0.0234 per 1,000 tokens at 720p, where tokens are
+   * width x height x seconds x 24 / 1024, so $0.50544/s at 16:9. The resolution
+   * quote raises 1080p and 4K. Text, image and reference endpoints match.
+   * Credits are ceil(usd / 0.003): 5 s = $2.53; `minCost` is a 4 s clip.
+   */
+  {
+    category: ModelCategory.VIDEO,
+    cost: 843,
+    costPerUnit: 169,
     costTier: CostTier.HIGH,
     qualityTier: QualityTier.ULTRA,
     speedTier: SpeedTier.SLOW,
@@ -445,14 +470,14 @@ export const CURATED_MEDIA_MODELS = [
     isHighlighted: true,
     key: MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6,
     label: 'Seedance 2.6',
-    minCost: 651,
+    minCost: 674,
     pricingType: PricingType.PER_SECOND,
     provider: ModelProvider.FAL,
     providerConfig: {
       name: 'seedance-2.6/text-to-video',
       owner: 'bytedance',
     },
-    providerCostUsd: 0.48816,
+    providerCostUsd: 0.50544,
   },
   /**
    * fal price (2026-12-17): $0.08/s at 720p, the only resolution, which is
@@ -807,10 +832,6 @@ export const CURATED_MEDIA_MODELS = [
     },
     providerCostUsd: 0.0405,
   },
-  /**
-   * GPT Image 1.5 — still selectable via the Legacy pill. Seed at `high`
-   * (the model's top OpenAPI quality band) so we never undercharge.
-   */
   {
     category: ModelCategory.IMAGE,
     cost: 18,
@@ -821,16 +842,14 @@ export const CURATED_MEDIA_MODELS = [
       'OpenAI GPT Image 1.5 — previous GPT Image generation and editing model.',
     isDefault: false,
     isHighlighted: false,
+    isActive: false,
+    lifecycle: ModelLifecycle.RETIRED,
     key: MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_1_5,
     label: 'GPT Image 1.5',
-    lifecycle: ModelLifecycle.LEGACY,
     provider: ModelProvider.REPLICATE,
     providerConfig: { name: 'gpt-image-1.5', owner: 'openai' },
     providerCostUsd: 0.053,
   },
-  /**
-   * GPT Image 2 — still in the main picker. Seed at `high`, its top quality band.
-   */
   {
     category: ModelCategory.IMAGE,
     cost: 18,
@@ -841,6 +860,8 @@ export const CURATED_MEDIA_MODELS = [
       'OpenAI GPT Image 2 — instruction-following image generation and editing.',
     isDefault: false,
     isHighlighted: false,
+    isActive: false,
+    lifecycle: ModelLifecycle.RETIRED,
     key: MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_2,
     label: 'GPT Image 2',
     provider: ModelProvider.REPLICATE,
@@ -891,7 +912,7 @@ export const CURATED_MEDIA_MODELS = [
    * has published no 2.6 per-image table, so the rate is its published 2.5
    * table (same token prices) at 1024×1024: $0.05268 at `high`, the top
    * quality fal accepts. Seeded at `high` so a missing quality never
-   * undercharges. Replicate does not list 2.6.
+   * undercharges. Replicate is the standby provider when fal refuses.
    */
   {
     category: ModelCategory.IMAGE,

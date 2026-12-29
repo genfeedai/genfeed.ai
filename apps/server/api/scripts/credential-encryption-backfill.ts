@@ -1,4 +1,8 @@
-import { createCipheriv, createHash, randomBytes } from 'node:crypto';
+import {
+  deriveEncryptionKey,
+  encryptWithKey,
+  isEncryptedValue,
+} from '@libs/crypto/credential-cipher';
 import type { Client, QueryResult } from 'pg';
 
 const BATCH_ARG_PATTERN = /^--batch=[1-9]\d*$/;
@@ -11,7 +15,6 @@ const SECRET_FIELDS = [
   'oauthTokenSecret',
   'refreshToken',
 ] as const;
-const CIPHERTEXT_PATTERN = /^[0-9a-f]{32}:(?:[0-9a-f]{2})+:[0-9a-f]{32}$/i;
 type SecretField = (typeof SECRET_FIELDS)[number];
 type CredentialRow = { id: string } & Record<SecretField, string | null>;
 
@@ -60,7 +63,7 @@ export async function runCredentialEncryptionBackfill(
   ) {
     throw new Error('batchSize must be an integer between 1 and 5000');
   }
-  const key = createHash('sha256').update(secret).digest();
+  const key = deriveEncryptionKey(secret);
   const report: CredentialBackfillReport = {
     skipped: false,
     rowsScanned: 0,
@@ -123,16 +126,8 @@ export async function runCredentialEncryptionBackfill(
           const values: string[] = [row.id];
           for (const field of SECRET_FIELDS) {
             const value = row[field];
-            if (!value || CIPHERTEXT_PATTERN.test(value)) continue;
-            const iv = randomBytes(16);
-            const cipher = createCipheriv('aes-256-gcm', key, iv);
-            const encrypted = Buffer.concat([
-              cipher.update(value, 'utf8'),
-              cipher.final(),
-            ]);
-            values.push(
-              `${iv.toString('hex')}:${encrypted.toString('hex')}:${cipher.getAuthTag().toString('hex')}`,
-            );
+            if (!value || isEncryptedValue(value)) continue;
+            values.push(encryptWithKey(key, value));
             updates.push(`"${field}" = $${values.length}`);
             report.fieldsEncrypted += 1;
           }

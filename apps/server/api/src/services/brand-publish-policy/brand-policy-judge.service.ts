@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { BRAND_POLICY_TEXT_TOO_LONG_DETAIL } from '@api/services/brand-publish-policy/brand-policy-check.constants';
 import {
   buildPolicyJudgeMessages,
   MAX_POLICY_JUDGE_TEXT_LENGTH,
@@ -115,7 +116,7 @@ export class BrandPolicyJudgeService {
   ): Promise<IBrandPolicyViolation[]> {
     if (!request.text.trim()) return [];
     if (request.text.length > MAX_POLICY_JUDGE_TEXT_LENGTH)
-      return unavailable('The draft is too long for the Policy judge to read.');
+      return unavailable(BRAND_POLICY_TEXT_TOO_LONG_DETAIL);
     const key = cacheKey(request);
     const cached = this.readCache(key);
     if (cached) return cached;

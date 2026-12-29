@@ -2,7 +2,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
 import PromptBarCompactSelect from '@ui/prompt-bars/components/toolbar/PromptBarCompactSelect';
 import PromptBarToolbar from '@ui/prompt-bars/components/toolbar/PromptBarToolbar';
-import { Sparkles } from 'lucide-react';
+import { BotMessageSquare } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type {
   TaskPreset,
@@ -71,7 +71,7 @@ export function WorkspaceTaskToolbar({
             disabled={isEnhancementBusy || !hasRequest}
             onClick={onEnhance}
           >
-            <Sparkles className="size-3.5" />
+            <BotMessageSquare className="size-3.5" />
             {isEnhancementBusy ? translate('enhancing') : translate('enhance')}
           </Button>
         </>

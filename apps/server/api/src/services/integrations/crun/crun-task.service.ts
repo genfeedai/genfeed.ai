@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { retryTransactionStart } from '@api/collections/workflows/utils/serializable-retry.util';
 import {
   generationQuoteGroupMetadataSchema,
   generationQuoteGroupReceiptSchema,
@@ -786,45 +787,48 @@ export class CrunTaskService {
 
   /** Deployment-global sweep; every claim re-enters the row's tenant scope. */
   async claimDue(now = new Date()): Promise<CrunGenerationTask[]> {
-    return this.prisma.$transaction(async (transaction) => {
-      // tenant-scope-ignore: explicitly deployment-global bounded sweep, followed by tenant-scoped CAS per row.
-      const rows = await transaction.crunGenerationTask.findMany({
-        orderBy: { nextPollAt: 'asc' },
-        take: 100,
-        where: {
-          isDeleted: false,
-          state: {
-            in: [
-              'submitting',
-              'pending',
-              'running',
-              'provider-success',
-              'provider-failed',
-            ],
-          },
-          nextPollAt: { lte: now },
-          OR: [{ leaseUntil: null }, { leaseUntil: { lte: now } }],
-        },
-      });
-      const claimed: CrunGenerationTask[] = [];
-      for (const row of rows) {
-        if (claimed.length >= 4) break;
-        const leaseUntil = new Date(now.getTime() + 60000);
-        const result = await transaction.crunGenerationTask.updateMany({
-          data: { leaseUntil, version: { increment: 1 } },
+    // The job has one attempt, and a claim that never started wrote nothing.
+    return retryTransactionStart(() =>
+      this.prisma.$transaction(async (transaction) => {
+        // tenant-scope-ignore: explicitly deployment-global bounded sweep, followed by tenant-scoped CAS per row.
+        const rows = await transaction.crunGenerationTask.findMany({
+          orderBy: { nextPollAt: 'asc' },
+          take: 100,
           where: {
-            id: row.id,
-            organizationId: row.organizationId,
             isDeleted: false,
-            version: row.version,
+            state: {
+              in: [
+                'submitting',
+                'pending',
+                'running',
+                'provider-success',
+                'provider-failed',
+              ],
+            },
+            nextPollAt: { lte: now },
             OR: [{ leaseUntil: null }, { leaseUntil: { lte: now } }],
           },
         });
-        if (result.count === 1)
-          claimed.push({ ...row, leaseUntil, version: row.version + 1 });
-      }
-      return claimed;
-    });
+        const claimed: CrunGenerationTask[] = [];
+        for (const row of rows) {
+          if (claimed.length >= 4) break;
+          const leaseUntil = new Date(now.getTime() + 60000);
+          const result = await transaction.crunGenerationTask.updateMany({
+            data: { leaseUntil, version: { increment: 1 } },
+            where: {
+              id: row.id,
+              organizationId: row.organizationId,
+              isDeleted: false,
+              version: row.version,
+              OR: [{ leaseUntil: null }, { leaseUntil: { lte: now } }],
+            },
+          });
+          if (result.count === 1)
+            claimed.push({ ...row, leaseUntil, version: row.version + 1 });
+        }
+        return claimed;
+      }),
+    );
   }
 
   async markRecovery(task: CrunGenerationTask, recoveryCode: string) {

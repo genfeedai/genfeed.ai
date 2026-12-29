@@ -21,6 +21,10 @@
       "sha256": "4cd983f8ace5ce35fba6d7e8aaa194c54deaa6bf0c3d0fba1180e2fdc84c0b23"
     },
     {
+      "path": "blockout-character-orbit/workflow.json",
+      "sha256": "c6db7d7e9a3a23a1934f188b64b8dfedecace1d9407c1dbd3b11d183a53ac9ba"
+    },
+    {
       "path": "camera-motion-test/workflow.json",
       "sha256": "a00958adf73c99730bcc18e77204dfeb043fd1d1fa6341d1dd1a5c297aae3526"
     },
@@ -106,7 +110,7 @@
     },
     {
       "path": "micro-drama-season/workflow.json",
-      "sha256": "ee2de84d4a8f633b16686a987a3acb3c0ca4b8e55aa49c86e0deddaca2581daf"
+      "sha256": "4840ac9ea87cc6bb6db41b87202e3aac63fe6849eafd87f513088699c2951f23"
     },
     {
       "path": "model-comparison/workflow.json",
@@ -119,6 +123,10 @@
     {
       "path": "multi-platform-resize/workflow.json",
       "sha256": "605089eb509802de59f544c0a671af3c0d7b8f382d58c0555bc3cd2ef9f94201"
+    },
+    {
+      "path": "product-label-video/workflow.json",
+      "sha256": "ba049b13d6c5240ea872e6278f8f8f8afd655f5878e4c3f63a1f4e4ed2f95481"
     },
     {
       "path": "provider-integration-post/workflow.json",
@@ -158,27 +166,27 @@
     },
     {
       "path": "story-film-illustration/workflow.json",
-      "sha256": "3015e96e20f62a0e89ae4b6c32b6a9afdfc1f34ea45aee4591cb94f120d9736a"
+      "sha256": "6ab91ba9ede2a47483b99338bdc762b21221c39fa3a83ad369a9420a7f926840"
     },
     {
       "path": "story-film-motion/workflow.json",
-      "sha256": "d090556bbe5d853388e19f3fe13427936de0aecef2359992b4859072f20e56d6"
+      "sha256": "cfa66f4c5466b910feeb3e0207325eb40d591b3f1e368386ac6504c7183b0015"
     },
     {
       "path": "story-film-poster/workflow.json",
-      "sha256": "8d3cfac4016fa821f09280c4c066954c87625b43a5170cf9329eee8f37a53a87"
+      "sha256": "42d9e26389d57aff6516923262001286a415283d3cb8d848483fef4c16afe2ee"
     },
     {
       "path": "story-film-render/workflow.json",
-      "sha256": "ada82b29ce69e9f257078f23dedeaf0fa21cc23c44119ba0a400edd8b7d0a693"
+      "sha256": "3fc2e27d841492c075e4098e334dc5731893c91fa5eb47fdec6dd9c5d94ac27f"
     },
     {
       "path": "story-film-scenes/workflow.json",
-      "sha256": "27e969f2566af29f27476a7c26a4157d3496afcde1dde333500b5fb54c844264"
+      "sha256": "e937cdd8ce3377c84a481e0a31dd13ff93736e92096311f0de5c7848b23863b4"
     },
     {
       "path": "story-film-script/workflow.json",
-      "sha256": "4d5ac5a19f6ddcdb9f2cc22f57135f33fb5d37a62fae43d5764511f04f04e811"
+      "sha256": "4e1f29b3e71f205ddf21f17740d42255181f81765c4cbafd9c1b77b655b7c869"
     },
     {
       "path": "story-film-speech/workflow.json",
@@ -198,11 +206,15 @@
     },
     {
       "path": "ugc-creator-swap/workflow.json",
-      "sha256": "1fb23e9c1e5873da57a30820507057680bc578ae47c603d5eb8b86a8549b5694"
+      "sha256": "ee196021e81c3df9905021cf15da0b6281667fab325d4d7bbe342869fa361d59"
+    },
+    {
+      "path": "ugc-hook-test/workflow.json",
+      "sha256": "db34b28acebb4b1b70acb8d8dd48a20693c93235bbfe650cffb8a63b75d776ca"
     },
     {
       "path": "ugc-product-demo/workflow.json",
-      "sha256": "b44aca911389cf1224cbb10226685fd6300e4ab533f81d41ecf04d6045d6b595"
+      "sha256": "d506376989a97569f5c62e51390521dfb7f1421287d0ed950cdfdf166c7c1add"
     },
     {
       "path": "virtual-staging-rescue/workflow.json",
@@ -238,7 +250,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "96ad3d2ee61a0ed348b30acea1d4668fc08d3e15",
-  "sourceCommittedAt": "2026-12-19T09:37:40.000Z",
+  "sourceCommit": "ea7c80f272106756da452df4d80850d29a2d9cda",
+  "sourceCommittedAt": "2026-12-28T19:11:51.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

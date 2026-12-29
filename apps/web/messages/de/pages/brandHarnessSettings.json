@@ -1,7 +1,4 @@
 {
-  "badges": {
-    "scopePrefix": "Geltungsbereich: {scope}"
-  },
   "brandMissing": "Marke nicht gefunden.",
   "description": "Das Agenten-Laufzeitprofil dieser Marke: Struktur, Stilregler und Beispiele. Auf die Marke beschränkt (nicht organisationsweit).",
   "fields": {
@@ -18,7 +15,7 @@
       "label": "Negativbeispiele"
     },
     "bannedPhrases": {
-      "helper": "Eine unzulässige Formulierung pro Zeile.",
+      "helper": "Wörter und Ausdrücke, die nicht vorkommen dürfen. Begrenzen Sie einen Ausdruck auf bestimmte Plattformen.",
       "label": "Verbotene Formulierungen"
     },
     "beliefs": {
@@ -42,7 +39,7 @@
       "label": "Gute Beispiele"
     },
     "guardrails": {
-      "helper": "Eine Leitplanke pro Zeile.",
+      "helper": "Was der Inhalt einhalten muss. Begrenzen Sie eine Regel auf bestimmte Plattformen.",
       "label": "Leitplanken"
     },
     "label": {
@@ -50,7 +47,7 @@
       "label": "Bezeichnung"
     },
     "lineRules": {
-      "helper": "Eine Formatierungsregel pro Zeile.",
+      "helper": "Wie Zeilen geschrieben werden. Begrenzen Sie eine Regel auf bestimmte Plattformen.",
       "label": "Zeilenregeln"
     },
     "longFormSkeleton": {
@@ -61,10 +58,6 @@
       "helper": "Eine Sache, die dieses Konto verkauft oder anbietet, pro Zeile.",
       "label": "Angebote"
     },
-    "platforms": {
-      "helper": "Eine Plattform pro Zeile (x, linkedin, instagram, tiktok).",
-      "label": "Plattformen"
-    },
     "proofPoints": {
       "helper": "Ein Beleg pro Zeile.",
       "label": "Belege"
@@ -72,10 +65,6 @@
     "sarcasm": {
       "helper": "Wie viel trockenen Humor Sie zulassen.",
       "label": "Sarkasmus"
-    },
-    "scope": {
-      "helper": "Auf dieser Einstellungsseite an die Marke gebunden.",
-      "label": "Geltungsbereich"
     },
     "shortFormSkeleton": {
       "helper": "Ein Beat pro Zeile für One-Liner und kurze Beiträge.",
@@ -118,12 +107,13 @@
     "completedRefreshFailed": "Die Aktion wurde abgeschlossen, aber die Statusaktualisierung ist fehlgeschlagen. Aktualisieren Sie den Status, bevor Sie eine weitere Aktion ausführen.",
     "configVersion": "Konfigurationsversion",
     "conflict": "Der Status hat sich geändert oder die Aktion stand im Konflikt. Prüfen Sie den aktualisierten Status, bevor Sie eine andere Aktion wählen.",
+    "connectAccount": "Konto verbinden",
     "consentVersion": "Version der Beitragseinwilligung",
     "decisionId": "ID der gewählten Entscheidung",
-    "description": "Prüfen Sie den Kontostatus und separate Deskriptor-Belege oder beschränken Sie ein Konto ausdrücklich mit Sicherheitskontrollen. Der Modus allein belegt weder eine aktivierte private Richtlinie noch erfolgreiches Lernen.",
+    "description": "Prüfen Sie den Lernstatus jedes verbundenen Kontos und beschränken Sie es mit seinen Sicherheitskontrollen.",
     "descriptorHash": "Deskriptor-Hash",
     "drift": "Drift-Status",
-    "empty": "Keine verbundenen Konten.",
+    "empty": "Keine verbundenen Konten",
     "epoch": "Epoche",
     "exclusions": "Gründe für Nichtverfügbarkeit",
     "exposureSource": "Expositionsquelle",
@@ -145,12 +135,10 @@
     "platform": "Plattform",
     "readOnly": "Der Lernstatus ist für Ihre Rolle schreibgeschützt.",
     "receiving": "Empfangspräferenz",
-    "receivingExplanation": "Der Empfang geteilter Strategien erteilt keine Beitragseinwilligung. Diese Präferenzen sind hier schreibgeschützt.",
     "refresh": "Status aktualisieren",
     "retryAction": "Dieselbe Aktion wiederholen",
     "retryLoad": "Laden erneut versuchen",
     "revision": "Revision",
-    "safetyExplanation": "Pausieren, Shadow und Deaktivieren senden eine ausdrückliche Sicherheitsaktion für dieses Konto in der angezeigten Revision. Das Anhalten bereits eingereihter Generierungen wird von dieser Ansicht nicht sichergestellt.",
     "scopeUnavailable": "Wählen Sie eine aufgelöste Organisation und die passende Marke, um den Lernstatus zu sehen.",
     "scopedEvidence": "Deskriptor-Belege",
     "selectedArm": "ID des gewählten Arms",
@@ -158,7 +146,6 @@
     "selectedStrategy": "Gewählte Strategie",
     "selectionExplanation": "Diese gewählte Strategie belegt nicht, dass sie auf die Generierung angewendet wurde.",
     "selectionUnavailable": "Die Auswahl ist nicht verfügbar.",
-    "threshold": "Die Schwelle von 20 Stichproben ist informativ. Sie zu erreichen bedeutet allein nicht trainiert, berechtigt oder angewendet.",
     "title": "Lernen",
     "unauthorized": "Sie sind nicht berechtigt, diese Aktion auszuführen.",
     "unavailable": "Nicht verfügbar",
@@ -173,13 +160,20 @@
   },
   "promote": "Gewinner ins Gedächtnis übernehmen",
   "promoting": "Wird übernommen…",
+  "rules": {
+    "add": "Regel hinzufügen",
+    "addTo": "Regel zu {label} hinzufügen",
+    "allPlatforms": "Alle Plattformen",
+    "platforms": "Plattformen für {label} {position}: {platforms}",
+    "remove": "{label} {position} entfernen",
+    "text": "{label} {position}"
+  },
   "save": "Inhaltsregeln speichern",
   "saving": "Wird gespeichert…",
-  "tabs": {
+  "sections": {
     "delivery": "Ausdruck",
     "examples": "Beispiele",
     "identity": "Identität",
-    "learning": "Lernen",
     "structure": "Struktur",
     "thesis": "These"
   },

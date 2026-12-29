@@ -26,10 +26,6 @@ vi.mock('grammy', () => {
   };
 });
 
-vi.mock('rxjs', () => ({
-  firstValueFrom: vi.fn(),
-}));
-
 // Overlay, not replace. A bare factory swaps out the *whole* module, so any
 // export this spec's import graph reaches transitively disappears. Telegram's
 // `ConfigService` now composes schemas from `@genfeedai/config`, whose barrel
@@ -41,45 +37,10 @@ vi.mock('@genfeedai/contracts', async (importOriginal) => ({
   ParseMode: { MARKDOWN: 'Markdown' },
 }));
 
-vi.mock('@genfeedai/integrations', () => ({
-  BaseBotManager: class {
-    protected readonly logger: unknown;
-    protected readonly bots = new Map();
-    constructor(logger: unknown) {
-      this.logger = logger;
-    }
-    protected sanitizeErrorForLog(error: unknown) {
-      return {
-        message: error instanceof Error ? error.message : String(error),
-      };
-    }
-    getActiveCount() {
-      return this.bots.size;
-    }
-    async addIntegration(integration: Record<string, unknown>) {
-      const instance = await (
-        this as Record<string, unknown> & {
-          createBotInstance: (i: Record<string, unknown>) => Promise<unknown>;
-        }
-      ).createBotInstance(integration);
-      this.bots.set(integration.id, instance);
-    }
-    async updateIntegration(integration: Record<string, unknown>) {
-      await this.addIntegration(integration);
-    }
-    async removeIntegration(id: string) {
-      const bot = this.bots.get(id);
-      if (bot) {
-        await (
-          this as Record<string, unknown> & {
-            destroyBotInstance: (b: unknown) => Promise<void>;
-          }
-        ).destroyBotInstance(bot);
-        this.bots.delete(id);
-      }
-    }
-    async handleRedisEvent() {}
-  },
+vi.mock('@genfeedai/integrations', async (importOriginal) => ({
+  // The real base class: its lifecycle is what these managers run on.
+  ...(await importOriginal<typeof import('@genfeedai/integrations')>()),
+  BotWorkflowExecutionClient: class {},
   BotInternalApiClient: class {
     resolveAgentReportReview = resolveReview;
     fetchActiveIntegrations = vi.fn().mockResolvedValue([]);
@@ -88,41 +49,11 @@ vi.mock('@genfeedai/integrations', () => ({
     fetchWorkflow = vi.fn().mockResolvedValue(null);
   },
   IMAGE_MODELS: ['flux-pro', 'sdxl'],
-  REDIS_EVENTS: {
-    INTEGRATION_CREATED: 'integration:created',
-    INTEGRATION_DELETED: 'integration:deleted',
-    INTEGRATION_UPDATED: 'integration:updated',
-  },
   VIDEO_MODELS: ['kling', 'runway'],
-  WorkflowDefinition: {},
-  extractWorkflowExecutionSnapshot: vi.fn(),
   extractWorkflowInputs: vi.fn().mockReturnValue([]),
   extractWorkflowOutputsFromExecution: vi.fn().mockReturnValue([]),
-  isBotOpenToAllUsers: vi.fn(
-    (config: { allowedUserIds?: string[]; isOpenToAllUsers?: boolean }) =>
-      (config.allowedUserIds?.length ?? 0) === 0 &&
-      config.isOpenToAllUsers === true,
-  ),
-  isBotUserAuthorized: vi.fn(
-    (
-      config: {
-        allowedUserIds?: string[];
-        isOpenToAllUsers?: boolean;
-      },
-      userId?: string | null,
-    ) => {
-      const normalizedUserId = userId?.trim();
-      if (!normalizedUserId) return false;
-      const allowedUserIds = config.allowedUserIds ?? [];
-      return allowedUserIds.length > 0
-        ? allowedUserIds.includes(normalizedUserId)
-        : config.isOpenToAllUsers === true;
-    },
-  ),
-  isWorkflowExecutionTerminalStatus: vi.fn().mockReturnValue(false),
 }));
 
-import { firstValueFrom } from 'rxjs';
 import { TelegramBotManager } from './telegram-bot-manager.service';
 
 const mockConfigService = {
@@ -166,83 +97,24 @@ const mockIntegration = {
   updatedAt: new Date(),
 };
 
-describe('TelegramBotManager', () => {
-  let manager: TelegramBotManager;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    (firstValueFrom as ReturnType<typeof vi.fn>).mockResolvedValue({
-      data: [],
-    });
-    manager = createManager();
-  });
-
-  it('should initialize and subscribe to redis events', async () => {
-    await manager.initialize();
-    expect(mockRedisService.subscribe).toHaveBeenCalled();
-    expect(manager.getActiveCount()).toBe(0);
-  });
-
-  it('should return 0 active bots initially', () => {
-    expect(manager.getActiveCount()).toBe(0);
-  });
-
-  it('should create a bot instance with grammy Bot', async () => {
-    const instance = await manager.createBotInstance(mockIntegration as never);
-    expect(instance).toHaveProperty('bot');
-    expect(instance).toHaveProperty('id', 'int-1');
-    expect(instance).toHaveProperty('orgId', 'org-1');
-  });
-
-  it('should destroy bot instance without throwing', async () => {
-    const instance = await manager.createBotInstance(mockIntegration as never);
-    await expect(
-      manager.destroyBotInstance(instance as never),
-    ).resolves.not.toThrow();
-  });
-
-  it('should shutdown and clear bots', async () => {
-    await manager.shutdown();
-    expect(manager.getActiveCount()).toBe(0);
-  });
-
-  it('should handle empty integrations from API', async () => {
-    (firstValueFrom as ReturnType<typeof vi.fn>).mockResolvedValue({
-      data: [],
-    });
-    await manager.initialize();
-    expect(manager.getActiveCount()).toBe(0);
-  });
-
-  it('should handle API failure during fetchActiveIntegrations', async () => {
-    (firstValueFrom as ReturnType<typeof vi.fn>).mockRejectedValue(
-      new Error('network error'),
-    );
-    await manager.initialize();
-    expect(manager.getActiveCount()).toBe(0);
-  });
-
-  it('should NOT unsubscribe shared Redis channels on shutdown (starves other bots)', async () => {
-    // Shared integration channels are intentionally not unsubscribed because
-    // RedisService has no per-handler granularity — unsubscribing would starve
-    // Discord and Slack managers.  Cleanup happens in RedisService.onModuleDestroy.
-    await manager.initialize();
-    await manager.shutdown();
-    expect(mockRedisService.unsubscribe).not.toHaveBeenCalled();
-  });
-});
-
 describe('Telegram agent report reviews', () => {
   const token = 'a'.repeat(32);
+  // Records what the Telegram user sees, so tests assert the whole outcome.
   function context(data: string) {
+    const seen = { acknowledgements: 0, replies: [] as string[] };
     return {
-      answerCallbackQuery: vi.fn().mockResolvedValue(undefined),
+      seen,
+      answerCallbackQuery: async () => {
+        seen.acknowledgements += 1;
+      },
       callbackQuery: { data },
       chat: { id: -777 },
       from: { id: 42 },
       organizationId: 'untrusted-org',
       userId: 'untrusted-canonical-user',
-      reply: vi.fn().mockResolvedValue(undefined),
+      reply: async (text: string) => {
+        seen.replies.push(text);
+      },
     };
   }
 
@@ -276,7 +148,6 @@ describe('Telegram agent report reviews', () => {
       const { callback, authorize } = await handlers();
       const ctx = context(`agent-review:${token}:${decision}`);
       await authorize(ctx, () => callback(ctx));
-      expect(ctx.answerCallbackQuery).toHaveBeenCalledOnce();
       expect(resolveReview).toHaveBeenCalledWith({
         organizationId: 'org-1',
         remoteUserId: '42',
@@ -284,7 +155,10 @@ describe('Telegram agent report reviews', () => {
         token,
         decision,
       });
-      expect(ctx.reply).toHaveBeenCalledWith('Review recorded');
+      expect(ctx.seen).toEqual({
+        acknowledgements: 1,
+        replies: ['Review recorded'],
+      });
     },
   );
 
@@ -296,9 +170,9 @@ describe('Telegram agent report reviews', () => {
     };
     await authorize(ctx, () => callback(ctx));
     expect(resolveReview).not.toHaveBeenCalled();
-    expect(ctx.reply).toHaveBeenCalledWith(
+    expect(ctx.seen.replies).toEqual([
       'You are not authorized to use this bot.',
-    );
+    ]);
   });
 
   it('does not resolve callbacks without an authenticated actor', async () => {
@@ -309,10 +183,10 @@ describe('Telegram agent report reviews', () => {
     };
     await callback(ctx);
     expect(resolveReview).not.toHaveBeenCalled();
-    expect(ctx.answerCallbackQuery).toHaveBeenCalledOnce();
-    expect(ctx.reply).toHaveBeenCalledWith(
-      expect.stringContaining('may have expired'),
-    );
+    expect(ctx.seen).toEqual({
+      acknowledgements: 1,
+      replies: [expect.stringContaining('may have expired')],
+    });
   });
 
   it('returns a generic error and acknowledges only once when review resolution fails', async () => {
@@ -322,11 +196,11 @@ describe('Telegram agent report reviews', () => {
     const { callback } = await handlers();
     const ctx = context(`agent-review:${token}:reject`);
     await callback(ctx);
-    expect(ctx.answerCallbackQuery).toHaveBeenCalledOnce();
-    expect(ctx.reply).toHaveBeenCalledWith(
-      expect.stringContaining('may have expired'),
-    );
-    expect(JSON.stringify(ctx.reply.mock.calls)).not.toContain('secret-token');
+    expect(ctx.seen).toEqual({
+      acknowledgements: 1,
+      replies: [expect.stringContaining('may have expired')],
+    });
+    expect(ctx.seen.replies.join()).not.toContain('secret-token');
   });
 
   it.each([
@@ -339,7 +213,7 @@ describe('Telegram agent report reviews', () => {
     const ctx = context(data);
     await callback(ctx);
     expect(resolveReview).not.toHaveBeenCalled();
-    expect(ctx.reply).not.toHaveBeenCalled();
+    expect(ctx.seen.replies).toEqual([]);
   });
 
   it('preserves workflow cancellation callbacks', async () => {
@@ -347,8 +221,8 @@ describe('Telegram agent report reviews', () => {
     const ctx = context('confirm:cancel');
     await callback(ctx);
     expect(resolveReview).not.toHaveBeenCalled();
-    expect(ctx.reply).toHaveBeenCalledWith(
+    expect(ctx.seen.replies).toEqual([
       'Cancelled. Use /workflows to start again.',
-    );
+    ]);
   });
 });

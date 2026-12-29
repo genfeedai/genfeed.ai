@@ -312,6 +312,7 @@ export class LlmDispatcherService {
       if (
         organizationId &&
         provider === 'openai' &&
+        !params.signal?.aborted &&
         apiKeyOverride &&
         this.isUnauthorizedError(error)
       ) {
@@ -392,6 +393,7 @@ export class LlmDispatcherService {
     params: Omit<OpenRouterMediaCompletionParams, 'format'> & {
       schema: ZodType<TResult>;
       schemaName: string;
+      maxAttempts?: 1 | 2;
       onAttempt?: (
         response: OpenRouterChatCompletionResponse,
       ) => void | Promise<void>;
@@ -412,6 +414,7 @@ export class LlmDispatcherService {
       toStructuredJsonSchema(params.schema),
     ).json_schema;
     return runStructuredCompletion({
+      maxAttempts: params.maxAttempts,
       schema: params.schema,
       schemaName: params.schemaName,
       attempt: async (repair) => {
@@ -510,6 +513,7 @@ export class LlmDispatcherService {
       if (
         organizationId &&
         provider === 'openai' &&
+        !params.signal?.aborted &&
         apiKeyOverride &&
         this.isUnauthorizedError(error)
       ) {
@@ -546,6 +550,7 @@ export class LlmDispatcherService {
     isByok: boolean,
     callContext?: ILlmCompletionCallContext,
   ): Promise<OpenRouterChatCompletionResponse> {
+    params.signal?.throwIfAborted();
     const startedAt = Date.now();
     const workflowLedgerId =
       await this.llmCompletionTelemetryService.beginWorkflowOperation(
@@ -555,7 +560,34 @@ export class LlmDispatcherService {
         isByok,
         callContext,
       );
-    const response = await run();
+    const telemetry = {
+      ...callContext,
+      workflowLedgerId,
+      organizationId,
+      provider,
+      isByok,
+      model: params.model,
+    };
+    let response: OpenRouterChatCompletionResponse;
+    try {
+      params.signal?.throwIfAborted();
+      response = await run();
+    } catch (error) {
+      if (params.signal?.aborted) {
+        try {
+          await this.llmCompletionTelemetryService.recordInterrupted({
+            ...telemetry,
+            latencyMs: Date.now() - startedAt,
+          });
+        } catch (failure) {
+          this.loggerService.error(
+            'Interrupted model cost logging failed',
+            failure,
+          );
+        }
+      }
+      throw error;
+    }
     // `is_byok` is owned here, not by the provider: a round served with the
     // organization's own key is BYOK whether or not the provider reported a
     // cost (native Anthropic/OpenAI never do), and a platform-key round is
@@ -567,13 +599,10 @@ export class LlmDispatcherService {
     const promptDetails = billedResponse.usage?.prompt_tokens_details;
     try {
       await this.llmCompletionTelemetryService.recordCompletion({
-        workflowLedgerId,
-        brandId: callContext?.brandId,
+        ...telemetry,
         completionTokens: billedResponse.usage?.completion_tokens ?? 0,
-        isByok,
         latencyMs: Date.now() - startedAt,
         model: billedResponse.model ?? params.model,
-        organizationId,
         promptTokens: billedResponse.usage?.prompt_tokens ?? 0,
         ...(promptDetails
           ? {
@@ -581,10 +610,6 @@ export class LlmDispatcherService {
               cacheWriteTokens: promptDetails.cache_write_tokens,
             }
           : {}),
-        provider,
-        runId: callContext?.runId,
-        threadId: callContext?.threadId,
-        userId: callContext?.userId,
         ...(typeof billedResponse.usage.cost === 'number'
           ? {
               vendorCostMicros: isByok
@@ -619,7 +644,10 @@ export class LlmDispatcherService {
             apiKeyOverride,
           );
         } catch (error: unknown) {
-          if (!this.shouldFallbackFreeRouter(params.model, error)) {
+          if (
+            params.signal?.aborted ||
+            !this.shouldFallbackFreeRouter(params.model, error)
+          ) {
             throw error;
           }
           this.loggerService.warn(
@@ -663,7 +691,10 @@ export class LlmDispatcherService {
             onToken,
           );
         } catch (error: unknown) {
-          if (!this.shouldFallbackFreeRouter(params.model, error)) {
+          if (
+            params.signal?.aborted ||
+            !this.shouldFallbackFreeRouter(params.model, error)
+          ) {
             throw error;
           }
           this.loggerService.warn(

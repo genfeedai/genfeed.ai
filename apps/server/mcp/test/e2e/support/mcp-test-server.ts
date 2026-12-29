@@ -107,7 +107,7 @@ export async function startMcpTestServer(
 
   const app = express();
   app.post(
-    ['/mcp', '/mcp/claude', '/mcp/admin'],
+    ['/mcp', '/mcp/claude', '/mcp/chatgpt', '/mcp/admin'],
     express.json({ limit: '1mb' }),
     mcpAccessModeMiddleware,
     authenticate,

@@ -13,6 +13,8 @@ so a delete is permanent.
   references it. Do not leave superseded art on the CDN.
 - Publish a new version of an asset under the key it replaces. If the key must
   change, delete the old key in the same change.
+- Link-preview videos (`assets/og/*.mp4`) are the exception: social apps cache
+  them by URL, so publish each version under a new key and keep the old one.
 - Back up a key before deleting it, and delete one key at a time.
 
 ## Refreshing art without a code release

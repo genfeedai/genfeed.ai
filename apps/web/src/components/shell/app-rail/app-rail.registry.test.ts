@@ -1,4 +1,3 @@
-import { findAnimatedIcon } from '@ui/primitives/animated-icons/animated-icon.registry';
 import { describe, expect, it } from 'vitest';
 import {
   ADMIN_RAIL_APP,
@@ -15,20 +14,6 @@ import {
 } from './app-rail.registry';
 
 describe('app rail registry', () => {
-  it('gives every rail icon an animated twin, so every one reacts to hover', () => {
-    for (const app of [
-      ...APP_RAIL_REGISTRY,
-      ADMIN_RAIL_APP,
-      ADMIN_RAIL_BACK_APP,
-      ...ADMIN_RAIL_CATEGORIES,
-    ]) {
-      expect(
-        findAnimatedIcon(app.icon),
-        `${app.id} uses an icon with no animated twin`,
-      ).toBeDefined();
-    }
-  });
-
   it('keeps the core loop and the launcher apps in the contracted order (#5502)', () => {
     expect(APP_RAIL_REGISTRY.map((app) => app.id)).toEqual([
       'agent',
@@ -110,7 +95,7 @@ describe('app rail registry', () => {
       getActiveAppId(APP_RAIL_REGISTRY, '/acme/~/analytics/overview'),
     ).toBe('analytics');
     expect(
-      getActiveAppId(APP_RAIL_REGISTRY, '/settings/personal'),
+      getActiveAppId(APP_RAIL_REGISTRY, '/acme/~/connect/social'),
     ).toBeUndefined();
     expect(getActiveAppId([ADMIN_RAIL_APP], '/admin/customers/users')).toBe(
       'admin',
@@ -129,7 +114,6 @@ describe('app rail registry', () => {
     );
     // Workspace is the home and has no flag; non-module routes have none.
     expect(getAppRailFlagKeyForPath('/acme/brand/workspace')).toBeUndefined();
-    expect(getAppRailFlagKeyForPath('/settings/personal')).toBeUndefined();
     expect(getAppRailFlagKeyForPath('/admin/customers/users')).toBeUndefined();
   });
 

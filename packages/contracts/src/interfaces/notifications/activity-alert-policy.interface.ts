@@ -4,6 +4,7 @@ import {
   BREAKOUT_REMIX_NOTIFICATION_TOPIC,
   type NotificationTopic,
   PUBLISHING_DRAFTS_READY_NOTIFICATION_TOPIC,
+  PUBLISHING_PUBLISHED_NOTIFICATION_TOPIC,
   SOCIAL_REPLY_NOTIFICATION_TOPIC,
 } from './notification-preference.interface';
 
@@ -121,24 +122,31 @@ export const ACTIVITY_ALERT_POLICIES = {
     severity: 'warning',
     topic: 'generation.status',
   },
+  // A post went live. Its own topic, so a busy calendar can be muted without
+  // losing the failures below.
+  [ActivityKey.POST_PUBLISHED]: {
+    recipients: [{ channels: ['in_app', 'push'], recipient: 'actor' }],
+    severity: 'success',
+    topic: PUBLISHING_PUBLISHED_NOTIFICATION_TOPIC,
+  },
   // A scheduled post that ended FAILED reaches the owner off screen. Producers
   // that record POST_FAILED for a failed generation narrow this to the bell.
   [ActivityKey.POST_FAILED]: {
-    recipients: [{ channels: ['in_app', 'email'], recipient: 'actor' }],
+    recipients: [{ channels: ['in_app', 'push', 'email'], recipient: 'actor' }],
     severity: 'critical',
     topic: 'publishing.status',
   },
   // X would not take a quote post through the API: the person posts it by hand
   // and is reminded until they do. Email as well, so it reaches them off screen.
   [ActivityKey.POST_MANUAL_POST_NEEDED]: {
-    recipients: [{ channels: ['in_app', 'email'], recipient: 'actor' }],
+    recipients: [{ channels: ['in_app', 'push', 'email'], recipient: 'actor' }],
     severity: 'warning',
     topic: 'publishing.status',
   },
   // The platform never confirmed a publish: the post may be live or not, and
   // only the owner can check the account. Email as well, so it reaches them.
   [ActivityKey.POST_PUBLISH_UNVERIFIED]: {
-    recipients: [{ channels: ['in_app', 'email'], recipient: 'actor' }],
+    recipients: [{ channels: ['in_app', 'push', 'email'], recipient: 'actor' }],
     severity: 'warning',
     topic: 'publishing.status',
   },
@@ -272,7 +280,7 @@ export const ACTIVITY_ALERT_POLICIES = {
     topic: 'workflow.status',
   },
   [ActivityKey.TREND_SUMMARY_READY]: {
-    recipients: [{ channels: ['in_app'], recipient: 'actor' }],
+    recipients: [{ channels: ['in_app', 'push'], recipient: 'actor' }],
     severity: 'info',
     topic: 'trends.summary',
   },

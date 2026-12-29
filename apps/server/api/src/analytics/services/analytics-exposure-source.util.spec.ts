@@ -96,6 +96,8 @@ function harness(
     async () => new Map([['external-a', await providerFetch()]]),
   );
   const provider = {
+    getCommentAnalytics: providerFetch,
+    isAccountReadable: vi.fn(async () => true),
     getMediaAnalytics: providerFetch,
     getPostAnalytics: providerFetch,
     getThreadInsights: providerFetch,
@@ -120,12 +122,12 @@ function harness(
     markFailed: vi.fn(async () => {}),
     markFailedBatch: vi.fn(async () => {}),
     markFailedTargets: vi.fn(async () => {}),
+    markMissing: vi.fn(async () => {}),
   } satisfies ServerAnalyticsCollectionState;
   const snapshots = {
     upsertDailySnapshot: vi.fn(async () => {}),
   } as unknown as AccountAnalyticsSnapshotService;
   const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() };
-  const posts = { patch: vi.fn(async () => {}) };
   const post = {
     id: source.postId,
     organizationId: source.organizationId,
@@ -158,7 +160,10 @@ function harness(
     }
     if (platform === Platform.YOUTUBE) {
       const service = new AnalyticsYouTubeCollectionService(
-        { getMediaAnalyticsBatch: batchFetch },
+        {
+          getMediaAnalyticsBatch: batchFetch,
+          isAccountReadable: vi.fn().mockResolvedValue(true),
+        },
         analytics,
         state,
         credentials,
@@ -192,12 +197,9 @@ function harness(
         state as unknown as ConstructorParameters<
           typeof AnalyticsProviderCollectionService
         >[4],
-        posts as unknown as ConstructorParameters<
-          typeof AnalyticsProviderCollectionService
-        >[5],
         logger as unknown as ConstructorParameters<
           typeof AnalyticsProviderCollectionService
-        >[6],
+        >[5],
         snapshots,
       );
       return platform === Platform.FACEBOOK
@@ -211,7 +213,6 @@ function harness(
       provider,
       provider,
       analytics,
-      posts,
       state,
       credentials,
       logger,

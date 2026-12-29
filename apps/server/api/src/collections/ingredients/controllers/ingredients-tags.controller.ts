@@ -94,8 +94,9 @@ export class IngredientsTagsController {
    * Add or remove one tag on up to 200 assets in one action.
    *
    * Assets the member cannot edit, or that the tag cannot be attached to, are
-   * skipped and counted, never an error for the whole request. The response
-   * reports `changed`, `skipped` and `failed` counts.
+   * skipped and counted. Naming an asset of a brand the caller does not work in
+   * is a 404 for the whole request, and tags nothing. The response reports
+   * `changed`, `skipped` and `failed` counts.
    */
   @Post('tags/bulk')
   @RequiredScopes(...API_KEY_MEDIA_WRITE_SCOPES)

@@ -395,6 +395,31 @@ describe.skipIf(!connectionString)(
         expect((await readRun(done))?.status).toBe('COMPLETED');
       });
 
+      it.each([
+        ['still runs', '2026-11-20T00:00:00.000Z', 'RUNNING'],
+        ['ended within a day', '2026-11-16T00:00:00.000Z', 'RUNNING'],
+        ['ended over a day ago', '2026-11-15T11:00:00.000Z', 'FAILED'],
+      ])(
+        'gives a run paused for weeks the right end when its delay %s (#14345)',
+        async (name, resumeAt, status) => {
+          const id = await insertRun(`stale-delay-${name}`, {
+            purgeAt: null,
+            retentionPolicy: 'kept',
+            status: 'RUNNING',
+            updatedAt: longAgo,
+          });
+          await db().$executeRaw`
+            UPDATE workflow_execution_node_results
+            SET "nodeType" = 'delay',
+                output = ${JSON.stringify({ paused: true, resumeAt })}::jsonb
+            WHERE id = ${`${id}-result`}`;
+
+          await service().failStaleExecutions({ now });
+
+          expect((await readRun(id))?.status).toBe(status);
+        },
+      );
+
       it('lets the purge delete a failed stale background run with its claim once due', async () => {
         const id = await insertRun('stale-purged', {
           purgeAt: null,

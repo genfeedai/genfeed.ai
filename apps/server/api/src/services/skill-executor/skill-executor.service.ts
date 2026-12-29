@@ -1,4 +1,12 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
+import type { ChargeScopeOptions } from '@api/collections/credits/interfaces/charge-scope.interface';
+import {
+  chargedWorkloadId,
+  chargeScopeRuntime,
+} from '@api/collections/credits/utils/charge-scope.util';
+import {
+  noteUsageRefusal,
+  withTypedUsageRefusal,
+} from '@api/collections/credits/utils/usage-refusal.util';
 import { isExecutableBuiltInSkillIdentity } from '@api/collections/skills/constants/skill-validation.constant';
 import { SkillLibraryService } from '@api/collections/skills/services/skill-library.service';
 import { SkillsService } from '@api/collections/skills/services/skills.service';
@@ -7,7 +15,6 @@ import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
-import { InsufficientCreditsException } from '@api/exceptions/business-logic.exception';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ContentGeoOptimizerHandler } from '@api/services/skill-executor/handlers/content-geo-optimizer.handler';
 import { ContentWritingHandler } from '@api/services/skill-executor/handlers/content-writing.handler';
@@ -36,14 +43,6 @@ import { Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 @Injectable()
 export class SkillWorkflowService implements OnModuleInit {
   private readonly handlers: Record<ExecutableSkillSlug, SkillHandler>;
-
-  /**
-   * The workflow engine keeps only an error's text. A run that was refused for
-   * lack of usage records the refusal here, so the caller gets it back typed.
-   */
-  private readonly activeRun = new AsyncLocalStorage<{
-    refusal?: InsufficientCreditsException;
-  }>();
 
   constructor(
     private readonly skillsService: SkillsService,
@@ -81,6 +80,7 @@ export class SkillWorkflowService implements OnModuleInit {
     context: SkillExecutionContext,
     params: Record<string, unknown> = {},
     userId?: string,
+    options: ChargeScopeOptions = {},
   ): Promise<SkillExecutionResult> {
     if (!isExecutableSkillSlug(skillSlug)) {
       throw new NotFoundException(`Skill not found: ${skillSlug}`);
@@ -92,21 +92,17 @@ export class SkillWorkflowService implements OnModuleInit {
       context,
       userId,
     );
-    const run: { refusal?: InsufficientCreditsException } = {};
-    const execution = await this.activeRun
-      .run(run, () =>
-        this.workflowRunner.runWorkflow<GeneratedContent>({
-          actionType: SKILL_ACTION_IDS[skillSlug],
-          canonicalId: SKILL_WORKFLOW_IDS[skillSlug],
-          inputValues: { context: pinnedContext, params },
-          organizationId: context.organizationId,
-          source: 'SkillWorkflowService.execute',
-          userId,
-        }),
-      )
-      .catch((error: unknown) => {
-        throw run.refusal ?? error;
-      });
+    const execution = await withTypedUsageRefusal(() =>
+      this.workflowRunner.runWorkflow<GeneratedContent>({
+        actionType: SKILL_ACTION_IDS[skillSlug],
+        canonicalId: SKILL_WORKFLOW_IDS[skillSlug],
+        inputValues: { context: pinnedContext, params },
+        organizationId: context.organizationId,
+        runtimeContext: chargeScopeRuntime(options.chargeScope),
+        source: 'SkillWorkflowService.execute',
+        userId,
+      }),
+    );
 
     return {
       draft: execution.result,
@@ -130,21 +126,14 @@ export class SkillWorkflowService implements OnModuleInit {
       request.context.userId,
       this.readRecord(request.input.context, 'context'),
     );
-    const { executionId, nodeId } = request.provenance;
     const scoped: SkillRunContext = {
       ...context,
       userId: request.context.userId,
-      workloadId: `${executionId}:${nodeId ?? skillSlug}`,
+      workloadId: chargedWorkloadId(request, skillSlug),
     };
     const draft = await this.handlers[skillSlug]
       .execute(scoped, this.readRecord(request.input.params, 'params'))
-      .catch((error: unknown) => {
-        const run = this.activeRun.getStore();
-        if (run && error instanceof InsufficientCreditsException) {
-          run.refusal = error;
-        }
-        throw error;
-      });
+      .catch(noteUsageRefusal);
     // A handler's brief lookup records the fallback on the context it was given.
     return scoped.brandRulesNotice
       ? {

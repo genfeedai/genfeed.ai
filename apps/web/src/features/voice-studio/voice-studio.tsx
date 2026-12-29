@@ -2,6 +2,7 @@
 
 import { ButtonVariant, CardVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
 import Container from '@ui/layout/container/Container';
@@ -10,7 +11,6 @@ import { Skeleton } from '@ui/primitives/skeleton';
 import { Mic } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import { useVoiceStudio } from '@/features/voice-studio/hooks/use-voice-studio';
 import VoiceStudioRecorder from '@/features/voice-studio/voice-studio-recorder';
 
@@ -22,7 +22,7 @@ import VoiceStudioRecorder from '@/features/voice-studio/voice-studio-recorder';
 export default function VoiceStudio() {
   const translate = useTranslations('pages.library.voiceStudio');
   const { href } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const {
     connectedProviders,
     create,
@@ -68,7 +68,7 @@ export default function VoiceStudio() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild withWrapper={false}>
-              <Link href={connectorsHref('providers')}>
+              <Link href={settingsModalHref('organization/integrations')}>
                 {translate('connect.action')}
               </Link>
             </Button>

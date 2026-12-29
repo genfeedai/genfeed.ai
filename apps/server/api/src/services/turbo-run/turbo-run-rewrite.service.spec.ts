@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { TurboRunRewriteService } from '@api/services/turbo-run/turbo-run-rewrite.service';
@@ -84,11 +89,13 @@ function setup() {
         ]),
     },
   };
+  const queuedJobIds: string[] = [];
   const queue = {
     add: vi.fn(
-      async (_name: string, _data: unknown, opts: { jobId: string }) => ({
-        id: opts.jobId,
-      }),
+      async (_name: string, _data: unknown, opts: { jobId: string }) => {
+        queuedJobIds.push(opts.jobId);
+        return { id: opts.jobId };
+      },
     ),
     getDeduplicationJobId: vi.fn().mockResolvedValue(null),
     getJob: vi.fn().mockResolvedValue(undefined),
@@ -104,7 +111,7 @@ function setup() {
     activities as unknown as ActivityRecorderService,
     websocket as unknown as NotificationsPublisherService,
   );
-  return { activities, prisma, queue, service, websocket };
+  return { activities, prisma, queue, queuedJobIds, service, websocket };
 }
 
 describe('TurboRunRewriteService', () => {
@@ -376,5 +383,72 @@ describe('TurboRunRewriteService', () => {
     await expect(
       service.getActiveJob('run-1', 'other-org'),
     ).resolves.toBeNull();
+  });
+
+  describe('a YouTube post', () => {
+    const enqueueYoutube = () => {
+      const context = setup();
+      context.prisma.post.findMany.mockResolvedValue([
+        {
+          id: 'post-1',
+          platform: 'youtube',
+          targetExecutionState: 'draft',
+          updatedAt,
+        },
+      ]);
+      const run = () =>
+        context.service.enqueue({
+          credits,
+          itemIds: ['item-1'],
+          organizationId: 'org-1',
+          turboRunId: 'run-1',
+          userId: 'user-1',
+        });
+      return { queuedJobIds: context.queuedJobIds, run };
+    };
+
+    it.each(OUTSIDE_CALLERS)(
+      'is not rewritten for %s',
+      async (_name, caller) => {
+        const { queuedJobIds, run } = enqueueYoutube();
+        await expect(runWithActionOrigin(caller, run)).rejects.toMatchObject({
+          response: { code: 'youtube_app_only' },
+        });
+        expect(queuedJobIds).toEqual([]);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'is not rewritten before it has a post for %s',
+      async (_name, caller) => {
+        const { prisma, queuedJobIds, service } = setup();
+        prisma.turboRun.findFirst.mockResolvedValue({
+          brandId: 'brand-1',
+          id: 'run-1',
+          items: [{ ...items[1], platform: 'youtube' }],
+          updatedAt,
+        });
+        await expect(
+          runWithActionOrigin(caller, () =>
+            service.enqueue({
+              credits,
+              itemIds: ['item-2'],
+              organizationId: 'org-1',
+              turboRunId: 'run-1',
+              userId: 'user-1',
+            }),
+          ),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+        expect(queuedJobIds).toEqual([]);
+      },
+    );
+
+    it.each(IN_APP_CALLERS)('is rewritten for %s', async (_name, caller) => {
+      const { queuedJobIds, run } = enqueueYoutube();
+      await expect(runWithActionOrigin(caller, run)).resolves.toMatchObject({
+        status: TurboRewriteJobStatus.QUEUED,
+      });
+      expect(queuedJobIds).toHaveLength(1);
+    });
   });
 });

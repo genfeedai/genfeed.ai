@@ -2,15 +2,39 @@
   "files": [
     {
       "path": "ad-screen-demo/prompt.json",
-      "sha256": "671e5e49df0e79e44153028983c2bb2f538ee612c2c37b86ff04d8523efbe08a"
+      "sha256": "13f5f121ddb12c6b0e813de4ce9f8f49b1588fc4b10193d62843e2291ccab209"
     },
     {
       "path": "ad-talking-head/prompt.json",
-      "sha256": "d6c2864fc0232207aa859aff7fa0cb3b1acad70a721c11d00fa5b05296f98e2f"
+      "sha256": "a09780bf2de294e0689a512cf0ee8df75c3e2bc01a17ee5667029e16493f5139"
     },
     {
       "path": "ad-ugc-selfie/prompt.json",
-      "sha256": "251ceaa164474b38a2b8ccb0996614638a29f8b1f97b5e2e8d24615a9c229bd5"
+      "sha256": "5fdbb2b4dc464b7827181c3e9a81351582baf4f0eada14ced7a407770bce2a09"
+    },
+    {
+      "path": "story-credits-song/prompt.json",
+      "sha256": "a970fd0746ff72d8dbd948957b91ea1908bb91626a28847b79a7c36a31b14b12"
+    },
+    {
+      "path": "story-film-illustration/prompt.json",
+      "sha256": "0b170f0bc1ccab1bbb1f225f9cdc9eb605985468a20099621fef396815b2920b"
+    },
+    {
+      "path": "story-film-motion/prompt.json",
+      "sha256": "8df552206254c6ef357b1f210952e7b91ad7b693af1ceabca965e3af87d689a9"
+    },
+    {
+      "path": "story-film-poster/prompt.json",
+      "sha256": "ec1ba692bf450b4f6f03d076c8a344db57a22a2e2fd2755909da3a2847f73ebc"
+    },
+    {
+      "path": "story-film-script/prompt.json",
+      "sha256": "98811475704bf33894e89735fe54b842b42998257ea912db9e32e76ac2b3296b"
+    },
+    {
+      "path": "story-radio-play/prompt.json",
+      "sha256": "be1a7a3c246d0c54995ff5541fc6505a46a943d68a9e982dfcc7ba1cb6d30fbc"
     },
     {
       "path": "studio-animation/prompt.json",
@@ -58,7 +82,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "c007f9fe964d51ace04e11f6fa3c86fe2e64ab81",
-  "sourceCommittedAt": "2026-12-04T23:09:56.000Z",
+  "sourceCommit": "ea7c80f272106756da452df4d80850d29a2d9cda",
+  "sourceCommittedAt": "2026-12-28T19:11:51.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

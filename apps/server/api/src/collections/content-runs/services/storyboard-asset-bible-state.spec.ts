@@ -54,6 +54,41 @@ describe('planAssetRequest', () => {
   });
 });
 
+describe('planAssetRequest: product sheet', () => {
+  it('draws four views in one image from the real product photos', () => {
+    const request = planAssetRequest(
+      plan,
+      { ...clock, sourceAssetIds: ['photo-1', 'photo-2'] },
+      { action: 'sheet' },
+    );
+    expect(request).toMatchObject({
+      stepId: 'asset-angles',
+      aspectRatio: '16:9',
+      items: [{ referenceAssetIds: ['photo-1', 'photo-2'] }],
+    });
+    expect(request.items[0]?.prompt).toContain(
+      'front, three-quarter, side and top-down',
+    );
+  });
+
+  it('starts from the chosen image when there is no photo', () => {
+    expect(
+      planAssetRequest(plan, clock, { action: 'sheet' }).items[0]
+        ?.referenceAssetIds,
+    ).toEqual(['clock-2']);
+  });
+
+  it('is for props only', () => {
+    expect(() =>
+      planAssetRequest(
+        plan,
+        { ...clock, kind: 'environment' },
+        { action: 'sheet' },
+      ),
+    ).toThrow('Only a prop takes a product sheet.');
+  });
+});
+
 describe('mergeAssetBibleEdit', () => {
   it('keeps the variants the server recorded and drops a choice that is not the entry’s own', () => {
     expect(

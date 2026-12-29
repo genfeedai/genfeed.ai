@@ -93,27 +93,24 @@ export default function AdminModelsPageContent({
             fallback={fallback}
             onClose={closeFallback}
           />
-          <div className="mb-3 flex justify-end">
-            <Select
-              value={String(usagePeriodDays)}
-              onValueChange={(value) => setUsagePeriodDays(Number(value))}
-            >
-              <SelectTrigger
-                aria-label={t('usagePeriodLabel')}
-                className="w-44"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {USAGE_PERIOD_DAYS.map((days) => (
-                  <SelectItem key={days} value={String(days)}>
-                    {t('usagePeriodOption', { days })}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
         </>
+      }
+      dateRange={
+        <Select
+          value={String(usagePeriodDays)}
+          onValueChange={(value) => setUsagePeriodDays(Number(value))}
+        >
+          <SelectTrigger aria-label={t('usagePeriodLabel')} className="w-44">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {USAGE_PERIOD_DAYS.map((days) => (
+              <SelectItem key={days} value={String(days)}>
+                {t('usagePeriodOption', { days })}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       }
       usage={usage ?? undefined}
       getModelHref={(model) =>

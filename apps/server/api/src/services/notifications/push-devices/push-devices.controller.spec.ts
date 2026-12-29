@@ -84,14 +84,14 @@ describe('PushDevicesController', () => {
   it('registers a device scoped to the authenticated user and organization and serializes it', async () => {
     const response = await controller.register(request, user, {
       platform: 'ios',
-      token: 'ExponentPushToken[abc123]',
+      token: 'abc123',
     });
 
     expect(registered).toEqual([
       {
         organizationId: 'org_1',
         platform: 'ios',
-        token: 'ExponentPushToken[abc123]',
+        token: 'abc123',
         userId: 'user_1',
       },
     ]);
@@ -100,7 +100,7 @@ describe('PushDevicesController', () => {
         attributes: {
           organizationId: 'org_1',
           platform: 'ios',
-          token: 'ExponentPushToken[abc123]',
+          token: 'abc123',
           userId: 'user_1',
         },
         id: 'dev_1',
@@ -111,14 +111,14 @@ describe('PushDevicesController', () => {
 
   it('unregisters a device scoped to the authenticated user and organization', async () => {
     const result = await controller.unregister(user, {
-      token: 'ExponentPushToken[abc123]',
+      token: 'abc123',
     });
 
     expect(result).toEqual({ unregistered: true });
     expect(unregistered).toEqual([
       {
         organizationId: 'org_1',
-        token: 'ExponentPushToken[abc123]',
+        token: 'abc123',
         userId: 'user_1',
       },
     ]);

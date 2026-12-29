@@ -1,12 +1,33 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import type {
   ServerBrandMemorySync,
   ServerLogger,
   ServerPrisma,
 } from '@api/server.dependencies';
+import { getActionDefinition } from '@genfeedai/actions';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 import { PerformanceSource } from '../schemas/content-performance.schema';
 import { AnalyticsSyncService } from './analytics-sync.service';
 
 const NOW = new Date('2026-08-01T00:00:00.000Z');
+
+function contractFor(actionId: string) {
+  const action = getActionDefinition(actionId);
+  if (!action) throw new Error(`Missing action ${actionId}`);
+  return compileActionContract(actionId, {
+    inputSchema: action.inputSchema as Readonly<Record<string, unknown>>,
+    outputSchema: action.outputSchema as Readonly<Record<string, unknown>>,
+  });
+}
+
+const PROVENANCE = {
+  nodeId: 'node',
+  runId: 'run',
+  workflowId: 'workflow',
+  workflowVersionId: 'version',
+};
 
 describe('AnalyticsSyncService action operations', () => {
   const analyticsFindMany = vi.fn();
@@ -229,12 +250,77 @@ describe('AnalyticsSyncService action operations', () => {
       }),
     );
 
+    await service.persistItem('org-1', {
+      ...item,
+      impressions: 4000,
+      platform: 'TWITTER',
+    });
+    expect(performanceUpsert.mock.lastCall?.[0].create).toMatchObject({
+      data: { engagementRate: 0.5, views: 1000 },
+      engagementRate: 0.5,
+      views: 1000,
+    });
+
     performanceFindFirst.mockResolvedValueOnce(null);
     performanceUpsert.mockRejectedValueOnce(new Error('write failed'));
     await expect(service.persistItem('org-1', item)).rejects.toThrow(
       'write failed',
     );
   });
+
+  it.each([
+    ['with impressions', { impressions: 4000 }],
+    ['without impressions', {}],
+  ])(
+    'passes a row %s through the contracts the engine enforces',
+    async (_label, metrics) => {
+      analyticsFindMany.mockResolvedValue([
+        {
+          brandId: 'brand-1',
+          date: NOW,
+          id: 'analytics-1',
+          platform: 'twitter',
+          postId: 'post-1',
+          totalComments: 5,
+          totalLikes: 10,
+          totalSaves: 2,
+          totalShares: 3,
+          totalViews: 1000,
+          userId: 'user-1',
+          ...metrics,
+        },
+      ]);
+      postFindMany.mockResolvedValue([
+        {
+          brandId: 'brand-1',
+          category: 'TEXT',
+          description: 'Post',
+          id: 'post-1',
+          isDeleted: false,
+          organizationId: 'org-1',
+          userId: 'user-1',
+        },
+      ]);
+
+      const discovered = await service.discoverItems({
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+      });
+      expect(discovered.items).toHaveLength(1);
+      contractFor('analytics.generic.discover').validateOutput(
+        discovered,
+        PROVENANCE,
+      );
+      for (const item of discovered.items) {
+        const persist = contractFor('analytics.generic.persist');
+        persist.validateInput({ item }, PROVENANCE);
+        persist.validateOutput(
+          await service.persistItem('org-1', item),
+          PROVENANCE,
+        );
+      }
+    },
+  );
 
   it('runs memory sync and alert detection as separate fail-closed operations', async () => {
     const persisted = {
@@ -283,4 +369,68 @@ describe('AnalyticsSyncService action operations', () => {
       }),
     });
   });
+
+  it('reads no YouTube metrics in a run an outside caller started', async () => {
+    const stored = [{ platform: 'YOUTUBE' }, { platform: 'TIKTOK' }];
+    const platformsRead = async (isYoutubeExcluded?: boolean) => {
+      analyticsFindMany.mockClear();
+      await service.discoverItems({
+        isYoutubeExcluded,
+        organizationId: 'org-1',
+      });
+      const [{ where }] = analyticsFindMany.mock.calls[0];
+      return rowsMatchingPlatformWhere(stored, where).map(
+        (row) => row.platform,
+      );
+    };
+    await expect(platformsRead(true)).resolves.toEqual(['TIKTOK']);
+    await expect(platformsRead()).resolves.toEqual(['YOUTUBE', 'TIKTOK']);
+  });
+
+  it('reads YouTube from its own last measurement when the window moved past it', async () => {
+    const since = new Date('2026-08-05T00:00:00.000Z');
+    const youtubeSince = new Date('2026-08-01T00:00:00.000Z');
+    await service.discoverItems({
+      organizationId: 'org-1',
+      since,
+      youtubeSince,
+    });
+    expect(analyticsFindMany.mock.calls[0][0].where.OR).toEqual([
+      { date: { gte: since } },
+      { date: { gt: youtubeSince }, platform: 'YOUTUBE' },
+    ]);
+  });
+
+  it('asks for a YouTube catch-up only when YouTube is behind the window', async () => {
+    const since = new Date('2026-08-05T00:00:00.000Z');
+    const measured = (value: string) =>
+      performanceFindFirst.mockResolvedValue({ measuredAt: new Date(value) });
+    measured('2026-08-01T00:00:00.000Z');
+    await expect(
+      service.getYoutubeCatchUpDate('org-1', since),
+    ).resolves.toEqual(new Date('2026-08-01T00:00:00.000Z'));
+    measured('2026-08-05T00:00:00.000Z');
+    await expect(
+      service.getYoutubeCatchUpDate('org-1', since),
+    ).resolves.toBeNull();
+  });
+
+  it.each(OUTSIDE_CALLERS)(
+    'dates the last sync without YouTube for %s',
+    async (_caller, origin) => {
+      await runWithActionOrigin(origin, () => service.getLastSyncDate('org-1'));
+      const [{ where }] = performanceFindFirst.mock.calls[0];
+      expect(
+        rowsMatchingPlatformWhere(
+          [
+            { platform: 'YOUTUBE' },
+            { platform: 'youtube' },
+            { platform: 'TIKTOK' },
+            { platform: null },
+          ],
+          where,
+        ),
+      ).toEqual([{ platform: 'TIKTOK' }, { platform: null }]);
+    },
+  );
 });

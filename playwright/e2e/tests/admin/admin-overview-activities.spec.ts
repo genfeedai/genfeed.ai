@@ -79,7 +79,7 @@ test.describe('Admin Overview Activities', () => {
     });
     await adminPage.getByText('Generated a video').click();
 
-    const toggle = adminPage.getByTestId('topbar-context-toggle');
+    const toggle = adminPage.getByTestId('topbar-side-panel-toggle');
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 
     await toggle.click();

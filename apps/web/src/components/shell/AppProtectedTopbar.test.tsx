@@ -1,15 +1,12 @@
 import CloudSyncIndicator from '@/components/cloud-sync-indicator/CloudSyncIndicator';
 
-vi.mock('@/components/shell/NotificationInboxToggle', () => ({
-  default: (props: { isPressed: boolean; onToggle: () => void }) => (
+vi.mock('@/components/side-panel/TopbarSidePanelToggle', () => ({
+  default: ({ isAdminChrome }: { isAdminChrome: boolean }) => (
     <button
-      aria-expanded={props.isPressed}
-      data-testid="topbar-notifications-toggle"
-      onClick={props.onToggle}
+      data-admin={isAdminChrome}
+      data-testid="topbar-side-panel-toggle"
       type="button"
-    >
-      Notifications
-    </button>
+    />
   ),
 }));
 vi.mock('@/components/shell/GenerationToasts', () => ({
@@ -19,7 +16,7 @@ vi.mock('@/components/shell/TopbarAppsMenu', () => ({
   default: () => <button data-testid="topbar-apps-menu" type="button" />,
 }));
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import {
   type ButtonHTMLAttributes,
   cloneElement,
@@ -29,35 +26,9 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let mockSearchParams = new URLSearchParams();
-const brandSwitcherSpy = vi.hoisted(() => vi.fn());
 const mockPush = vi.hoisted(() => vi.fn());
 const mockPathname = vi.hoisted(() => ({
   value: '/acme/brand/workspace',
-}));
-const agentDockState = vi.hoisted(() => ({
-  value: null as {
-    isAvailable: boolean;
-    isOpen: boolean;
-    panel?: {
-      activeView: 'agent' | 'details' | 'history' | 'notifications' | null;
-      canShowContext: boolean;
-      close: () => void;
-      selectView: (
-        view: 'agent' | 'details' | 'history' | 'notifications',
-      ) => void;
-    } | null;
-    toggle: () => void;
-  } | null,
-}));
-const contextSidebarState = vi.hoisted(() => ({
-  value: null as {
-    isMobileOpen: boolean;
-    isOpen: boolean;
-    reveal: () => void;
-    selection: { id: string; kind: 'asset'; title: string } | null;
-    setIsMobileOpen: (isMobileOpen: boolean) => void;
-    toggle: () => void;
-  } | null,
 }));
 const originalLocation = window.location;
 
@@ -182,19 +153,6 @@ vi.mock('@ui/primitives/button', () => ({
   },
 }));
 
-vi.mock('@contexts/ui/agent-dock-context', async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import('@contexts/ui/agent-dock-context')>();
-  return {
-    ...actual,
-    useAgentDock: () => agentDockState.value,
-  };
-});
-
-vi.mock('@contexts/ui/context-sidebar-context', () => ({
-  useContextSidebar: () => contextSidebarState.value,
-}));
-
 vi.mock('next-intl', () => ({
   useTranslations: (namespace: string) => (key: string) =>
     (
@@ -202,11 +160,6 @@ vi.mock('next-intl', () => ({
         'common.apps': { title: 'Apps', breadcrumbLabel: 'Breadcrumb' },
         'common.appRail': {
           launcher: 'Apps',
-        },
-        'common.agentDock': {
-          close: 'Close agent',
-          open: 'Open agent',
-          unavailable: 'Agent is the main view here',
         },
         'common.sidebar': {
           collapse: 'Collapse sidebar',
@@ -220,50 +173,13 @@ vi.mock('next-intl', () => ({
     )[namespace]?.[key] ?? key,
 }));
 
-vi.mock('@/components/shell/use-available-rail-apps', () => ({
-  useHasAppsBeyondDashboard: () => true,
-}));
-
-vi.mock(
-  '@/components/menus/organization-switcher/OrganizationSwitcher',
-  () => ({
-    default: () => (
-      <button type="button" data-testid="organization-switcher">
-        Organization
+vi.mock('@/components/menus/scope-switcher/ScopeSwitcher', () => ({
+  default: (props: { isAdminChrome?: boolean }) =>
+    props.isAdminChrome ? null : (
+      <button type="button" data-testid="scope-switcher">
+        Scope
       </button>
     ),
-  }),
-);
-
-vi.mock('@/components/menus/switchers/MenuBrandSwitcher', () => ({
-  default: (props: {
-    brandId?: string;
-    clearSelectionAction?: {
-      ariaLabel?: string;
-      onSelect: () => void;
-    };
-    variant?: string;
-  }) => {
-    brandSwitcherSpy(props);
-
-    return (
-      <div>
-        <button type="button" data-testid="brand-switcher">
-          {props.variant}:{props.brandId || 'none'}
-        </button>
-        {props.clearSelectionAction ? (
-          <button
-            type="button"
-            data-testid="clear-brand-selection"
-            aria-label={props.clearSelectionAction.ariaLabel}
-            onClick={props.clearSelectionAction.onSelect}
-          >
-            clear
-          </button>
-        ) : null}
-      </div>
-    );
-  },
 }));
 
 vi.mock('@/components/topbars/credits-bar/CreditsLiveSync', () => ({
@@ -315,9 +231,6 @@ describe('AppProtectedTopbar', () => {
   beforeEach(() => {
     mockSearchParams = new URLSearchParams();
     mockPathname.value = '/acme/brand/workspace';
-    contextSidebarState.value = null;
-    agentDockState.value = null;
-    brandSwitcherSpy.mockClear();
     brandContextState.brands = [
       {
         id: 'brand',
@@ -344,22 +257,7 @@ describe('AppProtectedTopbar', () => {
     });
   });
 
-  function mountShellPanel() {
-    agentDockState.value = {
-      isAvailable: true,
-      isOpen: false,
-      panel: {
-        activeView: null,
-        canShowContext: true,
-        close: vi.fn(),
-        selectView: vi.fn(),
-      },
-      toggle: vi.fn(),
-    };
-  }
-
-  it('leads with the brand switcher and a left-aligned breadcrumb', () => {
-    mountShellPanel();
+  it('leads with the brand and organization switcher, then a left-aligned breadcrumb', () => {
     render(
       <AppProtectedTopbar
         orgSlug="acme"
@@ -368,29 +266,17 @@ describe('AppProtectedTopbar', () => {
       />,
     );
 
-    const brand = screen.getByTestId('brand-switcher');
+    const brand = screen.getByTestId('scope-switcher');
     const breadcrumbs = screen.getByRole('navigation', {
       name: 'Breadcrumb',
     });
-    const activityMenu = screen.getByTestId('topbar-notifications-toggle');
+    const panelToggle = screen.getByTestId('topbar-side-panel-toggle');
     const cloudSyncIndicator = screen.getByTestId('cloud-sync-indicator');
     const topbarInner = screen.getByTestId('app-protected-topbar-inner');
 
-    expect(topbarInner).toHaveClass('gap-1', 'px-2', 'md:gap-3');
-    expect(topbarInner).not.toHaveClass('md:px-3');
-    // While both sides fit around it, the breadcrumb sits in the middle
-    // column of the grid, centred in the row.
-    expect(topbarInner).toHaveAttribute('data-breadcrumb-fit', 'center');
-    expect(topbarInner).toHaveClass(
-      'md:grid',
-      'md:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]',
-    );
     expect(
       screen.getByTestId('app-protected-topbar-breadcrumb'),
     ).toContainElement(breadcrumbs);
-    expect(screen.getByTestId('app-protected-topbar-breadcrumb')).toHaveClass(
-      'md:justify-center',
-    );
     expect(topbarInner).not.toHaveClass('justify-center');
     expect(breadcrumbs).toHaveTextContent('Playground');
     expect(
@@ -398,17 +284,16 @@ describe('AppProtectedTopbar', () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
-      breadcrumbs.compareDocumentPosition(activityMenu) &
+      breadcrumbs.compareDocumentPosition(panelToggle) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
-      cloudSyncIndicator.compareDocumentPosition(activityMenu) &
+      cloudSyncIndicator.compareDocumentPosition(panelToggle) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 
   it('keeps the breadcrumb and the account controls on the trailing edge on a plain page', () => {
-    mountShellPanel();
     render(
       <AppProtectedTopbar
         orgSlug="acme"
@@ -420,74 +305,87 @@ describe('AppProtectedTopbar', () => {
     expect(
       screen.getByRole('navigation', { name: 'Breadcrumb' }),
     ).toHaveTextContent('Playground');
-    // In the centred grid the controls take the last column, never the
-    // middle one, so they cannot drift to the centre of the bar.
-    // A phone has no grid, so there the controls push themselves right.
     expect(screen.getByTestId('app-protected-topbar-trailing')).toHaveClass(
       'ml-auto',
-      'md:col-start-3',
-      'md:ml-0',
     );
-    expect(
-      screen.getByTestId('app-protected-topbar-trailing'),
-    ).toContainElement(screen.getByTestId('topbar-notifications-toggle'));
   });
 
-  it('puts the Apps menu before the panel toggles', () => {
-    mountShellPanel();
+  it("keeps the panel toggle in the side panel's header, apart from the page's controls", () => {
+    render(<AppProtectedTopbar orgSlug="acme" brandSlug="brand" />);
+
+    const panelHeader = screen.getByTestId('topbar-panel-header');
+    const pageControls = screen.getByTestId('app-protected-topbar-trailing');
+    const toggles = screen.getByTestId('topbar-side-panel-toggle');
+    expect(panelHeader).toContainElement(toggles);
+    expect(pageControls).not.toContainElement(toggles);
+    expect(pageControls).toContainElement(
+      screen.getByTestId('topbar-apps-menu'),
+    );
+    // As wide as the open panel.
+    expect(panelHeader).toHaveClass(
+      'md:min-w-[var(--workspace-inspector-width,0px)]',
+    );
+    // The last page control never touches an open panel's edge.
+    expect(screen.getByTestId('app-protected-topbar-page')).toHaveClass(
+      'md:pr-[min(0.75rem,var(--workspace-inspector-width,0px))]',
+    );
+  });
+
+  it('leaves the switcher to the menu while it is open beside the page', () => {
+    const { rerender } = render(
+      <AppProtectedTopbar orgSlug="acme" brandSlug="brand" isBesideMenu />,
+    );
+    expect(screen.queryByTestId('scope-switcher')).not.toBeInTheDocument();
+
+    rerender(<AppProtectedTopbar orgSlug="acme" brandSlug="brand" />);
+    expect(screen.getByTestId('scope-switcher')).toBeInTheDocument();
+  });
+
+  it('puts the Apps menu before the panel toggle', () => {
     render(<AppProtectedTopbar orgSlug="acme" brandSlug="brand" />);
 
     const apps = screen.getByTestId('topbar-apps-menu');
-    const activityMenu = screen.getByTestId('topbar-notifications-toggle');
+    const panelToggle = screen.getByTestId('topbar-side-panel-toggle');
 
     expect(
-      apps.compareDocumentPosition(activityMenu) &
+      apps.compareDocumentPosition(panelToggle) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 
-  it('leaves no slot between Apps and the panel controls without cloud sync', () => {
+  it('leaves no slot after Apps without cloud sync', () => {
     vi.mocked(CloudSyncIndicator).mockReturnValueOnce(null);
-    mountShellPanel();
     render(<AppProtectedTopbar orgSlug="acme" brandSlug="brand" />);
 
-    const appsGroup = screen.getByTestId('topbar-apps-menu').parentElement;
-    expect(appsGroup?.nextElementSibling).toBe(
-      screen.getByTestId('topbar-panel-toggles'),
-    );
+    expect(
+      screen.getByTestId('app-protected-topbar-trailing').lastElementChild,
+    ).toContainElement(screen.getByTestId('topbar-apps-menu'));
   });
 
-  it('gives every trailing group one gap and the panel toggle the shared icon size', () => {
-    mountShellPanel();
+  it('gives every trailing group one gap', () => {
     render(<AppProtectedTopbar orgSlug="acme" brandSlug="brand" />);
 
     const trailing = screen.getByTestId('app-protected-topbar-trailing');
     const apps = screen.getByTestId('topbar-apps-menu');
-    const chat = screen.getByTestId('topbar-agent-dock-toggle');
-
-    // The Apps and Notifications buttons are mocked here; their own tests
-    // assert the same size.
-    expect(chat).toHaveClass('size-8', 'shrink-0');
 
     // No group spaces its icons differently: the cluster, the Apps group and
-    // the panel toggles all use the same gap at every width.
+    // the panel's controls all use the same gap at every width.
     for (const group of [
       trailing,
       apps.parentElement,
-      screen.getByTestId('topbar-panel-toggles'),
+      screen.getByTestId('topbar-side-panel-toggle').parentElement,
     ]) {
       expect(group).toHaveClass('gap-1');
       expect(group?.className).not.toMatch(/\bmd:gap-/);
     }
   });
 
-  it('shows a single Apps breadcrumb with organization selection and no brand selector', () => {
+  it('shows a single Apps breadcrumb on the Apps page', () => {
     mockPathname.value = '/acme/~/apps';
     render(<AppProtectedTopbar orgSlug="acme" currentApp="workspace" />);
     expect(
       screen.getByRole('navigation', { name: 'Breadcrumb' }),
     ).toHaveTextContent(/^Apps$/);
-    expect(screen.queryByTestId('brand-switcher')).toBeNull();
   });
 
   it('leaves app navigation to the rail', () => {
@@ -511,7 +409,7 @@ describe('AppProtectedTopbar', () => {
     expect(
       screen.getByRole('navigation', { name: 'Breadcrumb' }),
     ).toHaveTextContent('Admin');
-    expect(screen.queryByTestId('brand-switcher')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('scope-switcher')).not.toBeInTheDocument();
     expect(
       screen.queryByTestId('topbar-activity-menu'),
     ).not.toBeInTheDocument();
@@ -525,22 +423,21 @@ describe('AppProtectedTopbar', () => {
     expect(screen.queryByTestId('topbar-apps-menu')).not.toBeInTheDocument();
   });
 
-  it('keeps the wallet synced and puts the credits status before the panel toggles', () => {
-    mountShellPanel();
+  it('keeps the wallet synced and puts the credits status before the panel toggle', () => {
     render(<AppProtectedTopbar />);
 
-    const activityMenu = screen.getByTestId('topbar-notifications-toggle');
+    const panelToggle = screen.getByTestId('topbar-side-panel-toggle');
     const cloudSyncIndicator = screen.getByTestId('cloud-sync-indicator');
     const creditsStatus = screen.getByTestId('topbar-credits-status');
 
     expect(screen.getByTestId('credits-live-sync')).toBeInTheDocument();
     expect(screen.queryByTestId('topbar-credits-trigger')).toBeNull();
     expect(
-      creditsStatus.compareDocumentPosition(activityMenu) &
+      creditsStatus.compareDocumentPosition(panelToggle) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
-      cloudSyncIndicator.compareDocumentPosition(activityMenu) &
+      cloudSyncIndicator.compareDocumentPosition(panelToggle) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
@@ -568,26 +465,6 @@ describe('AppProtectedTopbar', () => {
     );
   });
 
-  it('puts organization, brand, then the breadcrumb', () => {
-    render(<AppProtectedTopbar brandSlug="brand" orgSlug="acme" />);
-
-    const organization = screen.getByTestId('organization-switcher');
-    const brand = screen.getByTestId('brand-switcher');
-    const breadcrumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
-
-    expect(
-      organization.compareDocumentPosition(brand) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      brand.compareDocumentPosition(breadcrumbs) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      screen.queryByRole('button', { name: 'Collapse sidebar' }),
-    ).not.toBeInTheDocument();
-  });
-
   it('does not mount a topbar account menu when the sidebar is collapsed', () => {
     const { container } = render(<AppProtectedTopbar onMenuToggle={vi.fn()} />);
 
@@ -595,264 +472,5 @@ describe('AppProtectedTopbar', () => {
     expect(
       container.querySelector('[data-testid="user-dropdown-trigger"]'),
     ).toBeNull();
-  });
-
-  function selectAsset(
-    overrides: Partial<NonNullable<typeof contextSidebarState.value>> = {},
-  ) {
-    const state = {
-      isMobileOpen: false,
-      isOpen: true,
-      selection: {
-        id: 'asset-1',
-        kind: 'asset' as const,
-        title: 'Launch still',
-      },
-      reveal: vi.fn(),
-      setIsMobileOpen: vi.fn(),
-      toggle: vi.fn(),
-      ...overrides,
-    };
-    contextSidebarState.value = state;
-    return state;
-  }
-
-  it('opens the selection from the Context toggle when no shell panel exists', () => {
-    const state = selectAsset({ isOpen: false });
-
-    render(<AppProtectedTopbar chrome="admin" />);
-
-    const button = screen.getByTestId('topbar-context-toggle');
-    expect(button).toHaveAccessibleName('Open context');
-    expect(button).toHaveAttribute('aria-expanded', 'false');
-    expect(button).toHaveAttribute('data-active', 'false');
-    fireEvent.click(button);
-    expect(state.reveal).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId('topbar-agent-dock-toggle')).toBeNull();
-  });
-
-  it('closes the selection from the Context toggle on desktop and in the drawer', () => {
-    const state = selectAsset();
-    const { rerender } = render(<AppProtectedTopbar chrome="admin" />);
-
-    const button = screen.getByTestId('topbar-context-toggle');
-    expect(button).toHaveAccessibleName('Close context');
-    expect(button).toHaveAttribute('data-active', 'true');
-    fireEvent.click(button);
-    expect(state.toggle).toHaveBeenCalledTimes(1);
-
-    const drawerState = selectAsset({ isMobileOpen: true, isOpen: false });
-    rerender(<AppProtectedTopbar chrome="admin" />);
-    fireEvent.click(screen.getByTestId('topbar-context-toggle'));
-    expect(drawerState.setIsMobileOpen).toHaveBeenCalledWith(false);
-  });
-
-  it('keeps Context disabled in admin without a selection', () => {
-    render(<AppProtectedTopbar chrome="admin" />);
-
-    expect(screen.getByTestId('topbar-context-toggle')).toBeDisabled();
-  });
-
-  it('drives the shell panel from Chat and Context, with History under Chat', () => {
-    const panel = {
-      activeView: 'agent' as
-        | 'agent'
-        | 'details'
-        | 'history'
-        | 'notifications'
-        | null,
-      canShowContext: true,
-      close: vi.fn(),
-      selectView: vi.fn(),
-    };
-    agentDockState.value = {
-      isAvailable: true,
-      isOpen: true,
-      panel,
-      toggle: vi.fn(),
-    };
-
-    const { rerender } = render(<AppProtectedTopbar />);
-
-    const chat = screen.getByTestId('topbar-agent-dock-toggle');
-    const context = screen.getByTestId('topbar-context-toggle');
-    expect(chat).toHaveAttribute('aria-expanded', 'true');
-    expect(context).toHaveAttribute('aria-expanded', 'false');
-    expect(context).toHaveAccessibleName('Open context');
-
-    fireEvent.click(context);
-    expect(panel.selectView).toHaveBeenCalledWith('details');
-    fireEvent.click(chat);
-    expect(panel.close).toHaveBeenCalledTimes(1);
-
-    agentDockState.value = {
-      ...agentDockState.value,
-      panel: { ...panel, activeView: 'details' },
-    };
-    rerender(<AppProtectedTopbar />);
-    expect(screen.getByTestId('topbar-context-toggle')).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-    expect(screen.getByTestId('topbar-agent-dock-toggle')).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    fireEvent.click(screen.getByTestId('topbar-agent-dock-toggle'));
-    expect(panel.selectView).toHaveBeenCalledWith('agent');
-
-    agentDockState.value = {
-      ...agentDockState.value,
-      panel: { ...panel, activeView: 'history' },
-    };
-    rerender(<AppProtectedTopbar />);
-    expect(screen.getByTestId('topbar-agent-dock-toggle')).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-  });
-
-  it('opens Notifications in the shell panel and closes it from the bell', () => {
-    const panel = {
-      activeView: null as 'agent' | 'notifications' | null,
-      canShowContext: true,
-      close: vi.fn(),
-      selectView: vi.fn(),
-    };
-    agentDockState.value = {
-      isAvailable: true,
-      isOpen: false,
-      panel,
-      toggle: vi.fn(),
-    };
-
-    const { rerender } = render(<AppProtectedTopbar />);
-
-    const bell = screen.getByTestId('topbar-notifications-toggle');
-    expect(bell).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(bell);
-    expect(panel.selectView).toHaveBeenCalledWith('notifications');
-
-    agentDockState.value = {
-      ...agentDockState.value,
-      panel: { ...panel, activeView: 'notifications' },
-    };
-    rerender(<AppProtectedTopbar />);
-    expect(screen.getByTestId('topbar-notifications-toggle')).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-    expect(screen.getByTestId('topbar-agent-dock-toggle')).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    fireEvent.click(screen.getByTestId('topbar-notifications-toggle'));
-    expect(panel.close).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows the Context toggle with the panel icon, not the help icon', () => {
-    agentDockState.value = {
-      isAvailable: true,
-      isOpen: false,
-      panel: {
-        activeView: null,
-        canShowContext: true,
-        close: vi.fn(),
-        selectView: vi.fn(),
-      },
-      toggle: vi.fn(),
-    };
-
-    render(<AppProtectedTopbar />);
-
-    const context = screen.getByTestId('topbar-context-toggle');
-    expect(context.querySelector('.lucide-panel-right')).not.toBeNull();
-    expect(context.querySelector('.lucide-info')).toBeNull();
-  });
-
-  it('offers no bell in admin or without a shell panel', () => {
-    agentDockState.value = {
-      isAvailable: true,
-      isOpen: false,
-      panel: {
-        activeView: null,
-        canShowContext: true,
-        close: vi.fn(),
-        selectView: vi.fn(),
-      },
-      toggle: vi.fn(),
-    };
-    const { rerender } = render(<AppProtectedTopbar chrome="admin" />);
-    expect(screen.queryByTestId('topbar-notifications-toggle')).toBeNull();
-
-    agentDockState.value = {
-      isAvailable: true,
-      isOpen: false,
-      toggle: vi.fn(),
-    };
-    rerender(<AppProtectedTopbar />);
-    expect(screen.queryByTestId('topbar-notifications-toggle')).toBeNull();
-  });
-
-  it('disables Context where the shell has nothing to show', () => {
-    agentDockState.value = {
-      isAvailable: false,
-      isOpen: false,
-      panel: {
-        activeView: null,
-        canShowContext: false,
-        close: vi.fn(),
-        selectView: vi.fn(),
-      },
-      toggle: vi.fn(),
-    };
-
-    render(<AppProtectedTopbar />);
-
-    const button = screen.getByTestId('topbar-context-toggle');
-    expect(button).toBeDisabled();
-    expect(button).toHaveAccessibleName('No sidebar available on this page.');
-    expect(button).toHaveAttribute('data-active', 'false');
-    expect(button).not.toHaveAttribute('aria-controls');
-    expect(screen.queryByTestId('topbar-agent-dock-toggle')).toBeNull();
-  });
-
-  it('toggles the agent panel from the topbar', () => {
-    const toggle = vi.fn();
-    agentDockState.value = { isAvailable: true, isOpen: false, toggle };
-
-    render(<AppProtectedTopbar />);
-
-    const button = screen.getByTestId('topbar-agent-dock-toggle');
-    expect(button).toHaveAccessibleName('Open agent');
-    expect(button).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(button);
-    expect(toggle).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows the agent panel toggle as open while the panel is open', () => {
-    agentDockState.value = {
-      isAvailable: true,
-      isOpen: true,
-      toggle: vi.fn(),
-    };
-
-    render(<AppProtectedTopbar />);
-
-    const button = screen.getByTestId('topbar-agent-dock-toggle');
-    expect(button).toHaveAccessibleName('Close agent');
-    expect(button).toHaveAttribute('aria-expanded', 'true');
-  });
-
-  it('hides the agent panel toggle when the dock is unavailable', () => {
-    agentDockState.value = {
-      isAvailable: false,
-      isOpen: false,
-      toggle: vi.fn(),
-    };
-
-    render(<AppProtectedTopbar />);
-
-    expect(screen.queryByTestId('topbar-agent-dock-toggle')).toBeNull();
   });
 });

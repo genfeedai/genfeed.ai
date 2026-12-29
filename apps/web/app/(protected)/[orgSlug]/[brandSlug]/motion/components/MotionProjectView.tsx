@@ -1,6 +1,7 @@
 'use client';
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { ButtonVariant, IngredientCategory } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
@@ -10,7 +11,6 @@ import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import Container from '@ui/layout/container/Container';
-import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
@@ -76,22 +76,10 @@ function MotionProjectViewBody({
     source,
     viewSource,
   } = controller;
+  useRegisterBreadcrumbLeaf(project?.id ?? '', project?.label);
 
   return (
-    <Container
-      label={project?.label ?? t('title')}
-      right={
-        <SubbarControls
-          secondaryActions={
-            <Button asChild variant={ButtonVariant.SECONDARY}>
-              <Link href={href(APP_ROUTES.STUDIO.MOTION)}>
-                {t('allProjects')}
-              </Link>
-            </Button>
-          }
-        />
-      }
-    >
+    <Container label={project?.label ?? t('title')}>
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
         {isModuleWorkEnabled ? null : <MotionNotice controller={controller} />}
         {api.project.isLoading ? (

@@ -4,10 +4,13 @@ import { DiscordBotAdapter } from '@api/services/bot-gateway/adapters/discord-bo
 import { SlackBotAdapter } from '@api/services/bot-gateway/adapters/slack-bot.adapter';
 import { TelegramBotAdapter } from '@api/services/bot-gateway/adapters/telegram-bot.adapter';
 import { WhatsappBotAdapter } from '@api/services/bot-gateway/adapters/whatsapp-bot.adapter';
+import { sendBotCommandReply } from '@api/services/bot-gateway/bot-command-reply.util';
 import { BotGatewayService } from '@api/services/bot-gateway/bot-gateway.service';
 import { BotChatService } from '@api/services/bot-gateway/chat/bot-chat.service';
 import { TelegramChatTransport } from '@api/services/bot-gateway/chat/telegram-chat.transport';
 import { WhatsappChatTransport } from '@api/services/bot-gateway/chat/whatsapp-chat.transport';
+import { DiscordChatInteractionsService } from '@api/services/bot-gateway/services/discord-chat-interactions.service';
+import { SlackChatEventsService } from '@api/services/bot-gateway/services/slack-chat-events.service';
 import { TelegramGroupConnectService } from '@api/services/bot-gateway/services/telegram-group-connect.service';
 import { readWhatsappSender } from '@api/services/bot-gateway/whatsapp-inbound.util';
 import {
@@ -31,8 +34,9 @@ import {
   Post,
   type RawBodyRequest,
   Req,
+  Res,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 
 const EMPTY_TWIML = '<Response/>';
 
@@ -47,7 +51,9 @@ export class BotGatewayController {
     private readonly loggerService: LoggerService,
     private readonly botGatewayService: BotGatewayService,
     private readonly discordAdapter: DiscordBotAdapter,
+    private readonly discordChat: DiscordChatInteractionsService,
     private readonly slackAdapter: SlackBotAdapter,
+    private readonly slackChat: SlackChatEventsService,
     private readonly telegramAdapter: TelegramBotAdapter,
     private readonly telegramGroupConnect: TelegramGroupConnectService,
     private readonly telegramChat: TelegramChatTransport,
@@ -63,6 +69,7 @@ export class BotGatewayController {
     @Body() body: unknown, // body-validation-audit: ignore - the Ed25519 signature over the raw body is verified before the adapter reads the interaction
     @Headers('x-signature-ed25519') signature: string,
     @Headers('x-signature-timestamp') timestamp: string,
+    @Res({ passthrough: true }) httpResponse: Response,
   ): Promise<Record<string, unknown>> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -73,7 +80,7 @@ export class BotGatewayController {
     }
 
     if (!signature || !timestamp) {
-      this.loggerService.error(`${url} missing signature headers`);
+      this.loggerService.warn(`${url} missing signature headers`);
       throw new BadRequestException('Invalid request: missing signature');
     }
 
@@ -100,6 +107,17 @@ export class BotGatewayController {
     if (interactionType === BotInteractionType.PING) {
       this.loggerService.log(`${url} responding to PING`);
       return this.botGatewayService.handlePing(CredentialPlatform.DISCORD);
+    }
+
+    const answer = await this.discordChat.answer(body);
+    if (answer) {
+      // Follow-ups to an interaction fail until Discord has the first answer.
+      httpResponse.once('finish', () => {
+        answer.afterReply().catch((error: unknown) => {
+          this.loggerService.error(`${url} Discord chat failed`, error);
+        });
+      });
+      return answer.reply;
     }
 
     if (interactionType === BotInteractionType.APPLICATION_COMMAND) {
@@ -293,21 +311,10 @@ export class BotGatewayController {
       CredentialPlatform.WHATSAPP,
       body,
     );
-    if (response.type === 'media' && response.mediaUrl && response.mediaType) {
-      await this.whatsappAdapter.sendFollowupMedia(
-        '',
-        sender.remoteUserId,
-        response.mediaUrl,
-        response.mediaType,
-        response.message,
-      );
-      return;
-    }
-    await this.whatsappAdapter.sendFollowupMessage(
-      '',
+    await sendBotCommandReply(
+      this.whatsappAdapter,
       sender.remoteUserId,
-      response.message || 'Command processed',
-      response.link,
+      response,
     );
   }
 
@@ -315,17 +322,12 @@ export class BotGatewayController {
   @Post('slack')
   async handleSlackEvent(
     @Req() request: RawBodyRequest<Request>,
-    @Body() body: Record<string, unknown>, // body-validation-audit: ignore - the Slack signature is verified before the adapter reads the command; only the URL challenge is answered earlier
+    @Body() body: Record<string, unknown>, // body-validation-audit: ignore - the Slack signature over the raw body is verified before anything reads the event, the press or the command
     @Headers('x-slack-signature') signature: string,
     @Headers('x-slack-request-timestamp') timestamp: string,
+    @Res({ passthrough: true }) httpResponse: Response,
   ): Promise<Record<string, unknown>> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    // Handle URL verification challenge
-    if (body.type === 'url_verification') {
-      this.loggerService.log(`${url} responding to Slack URL verification`);
-      return { challenge: body.challenge };
-    }
 
     const rawBody = request.rawBody;
     if (!rawBody) {
@@ -334,7 +336,7 @@ export class BotGatewayController {
     }
 
     if (!signature || !timestamp) {
-      this.loggerService.error(`${url} missing Slack signature headers`);
+      this.loggerService.warn(`${url} missing Slack signature headers`);
       throw new BadRequestException('Invalid request: missing signature');
     }
 
@@ -352,9 +354,30 @@ export class BotGatewayController {
       );
     }
 
+    // Slack signs the URL challenge too, so it is answered once verified.
+    if (body.type === 'url_verification') {
+      this.loggerService.log(`${url} responding to Slack URL verification`);
+      return { challenge: body.challenge };
+    }
+
     this.loggerService.log(`${url} received Slack event`, {
       type: body.type || body.command,
     });
+
+    // A button press comes as a form whose `payload` field holds the JSON.
+    const event =
+      typeof body.payload === 'string' ? this.readSlackPayload(body) : body;
+    if (await this.slackChat.removeInstallation(event)) return { ok: true };
+    const answer = await this.slackChat.answer(event);
+    if (answer) {
+      // Slack sends the event again unless it has a 200 within 3 seconds.
+      httpResponse.once('finish', () => {
+        answer.afterReply().catch((error: unknown) => {
+          this.loggerService.error(`${url} Slack chat failed`, error);
+        });
+      });
+      return { ok: true };
+    }
 
     const interactionType = this.slackAdapter.getInteractionType(body);
 
@@ -387,5 +410,13 @@ export class BotGatewayController {
     }
 
     return { ok: true };
+  }
+
+  private readSlackPayload(body: Record<string, unknown>): unknown {
+    try {
+      return JSON.parse(String(body.payload));
+    } catch {
+      throw new BadRequestException('Invalid request: unreadable payload');
+    }
   }
 }

@@ -14,7 +14,12 @@ vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
     .useTestViewer,
 }));
 vi.mock('@/features/workflows/services/workflow-api', () => ({
-  createWorkflowApiService: () => ({ list }),
+  createWorkflowApiService: () => ({
+    listPage: async (params: unknown) => ({
+      items: await list(params),
+      pagination: { pages: 2 },
+    }),
+  }),
 }));
 vi.mock('@services/core/logger.service', () => ({
   logger: { error: vi.fn() },

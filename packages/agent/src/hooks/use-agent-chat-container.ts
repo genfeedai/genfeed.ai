@@ -4,7 +4,7 @@ import { AGENT_MESSAGE_PAGE_SIZE } from '@genfeedai/agent/constants/agent-messag
 import {
   type HandleUiActionDeps,
   handleAgentUiAction,
-  hasPendingPlanReview,
+  resolveReviewedPlan,
 } from '@genfeedai/agent/hooks/agent-chat-container.ui-actions';
 import type { AgentRunHandoff } from '@genfeedai/agent/hooks/agent-chat-stream.types';
 import { useAgentChat } from '@genfeedai/agent/hooks/use-agent-chat';
@@ -32,7 +32,7 @@ import {
   readConversationComposerDraft,
   writeConversationComposerAttachments,
 } from '@genfeedai/agent/stores/conversation-composer-draft.store';
-import type { MappedSnapshotRunStatus } from '@genfeedai/agent/utils/agent-thread-snapshot.util';
+import { isAgentRunActive } from '@genfeedai/agent/utils/agent-thread-snapshot.util';
 import type { ComposerFollowUp } from '@genfeedai/agent/utils/composer-follow-up-queue.util';
 import {
   computeStableTimelineEntries,
@@ -50,11 +50,18 @@ import {
 import { hasRenderableThreadState } from '@genfeedai/agent/utils/has-renderable-thread-state';
 import { resolveRetryPrompt } from '@genfeedai/agent/utils/resolve-retry-prompt';
 import { UploadStatus } from '@genfeedai/contracts';
+import {
+  AGENT_TURN_CLAIM_TTL_MS,
+  readAgentLocalTurnId,
+} from '@genfeedai/contracts/constants';
+import type { IAgentThreadComputer } from '@genfeedai/contracts/interfaces';
 import type {
   AttachmentItem,
   ChatAttachment,
 } from '@genfeedai/props/ui/attachments.props';
 import { ClipboardService } from '@genfeedai/services/core/clipboard.service';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
+import { logger } from '@genfeedai/services/core/logger.service';
 import { useAttachments } from '@hooks/ui/use-attachments/use-attachments';
 import {
   useCallback,
@@ -64,9 +71,11 @@ import {
   useRef,
   useState,
 } from 'react';
+import { reloadThreadMessages } from './use-agent-shared-thread-sync';
 import { useRestoreActiveRun } from './use-restore-active-run';
 
 interface UseAgentChatContainerParams {
+  threadComputer?: IAgentThreadComputer | null;
   apiService: AgentApiService;
   isLoadingThread: boolean;
   isReadOnly: boolean;
@@ -80,10 +89,6 @@ interface UseAgentChatContainerParams {
 }
 
 const CANCEL_SETTLE_TIMEOUT_MS = 10_000;
-
-function isAgentRunActive(status: MappedSnapshotRunStatus): boolean {
-  return status === 'running' || status === 'cancelling';
-}
 
 function restoreComposerAttachments(
   attachments: PersistedConversationComposerAttachment[],
@@ -132,6 +137,7 @@ export function useAgentChatContainer({
   onRegenerate,
   onCreateFollowUpTasks,
   onSelectIngredient: onSelectIngredientProp,
+  threadComputer,
   workspacePlanningTaskId,
 }: UseAgentChatContainerParams) {
   const composerShell = useConversationComposerShell();
@@ -179,7 +185,7 @@ export function useAgentChatContainer({
     (s) => s.clearPendingInputRequest,
   );
   const clearStaleActiveRun = useAgentChatStore((s) => s.clearStaleActiveRun);
-  const latestProposedPlan = useAgentChatStore((s) => s.latestProposedPlan);
+  const storedProposedPlan = useAgentChatStore((s) => s.latestProposedPlan);
   const uiActionStates = useAgentChatStore((s) =>
     activeThreadId ? s.uiActionStatesByThread[activeThreadId] : undefined,
   );
@@ -209,7 +215,7 @@ export function useAgentChatContainer({
 
   // Threads on `local/claude-cli` / `local/codex-cli` run in Genfeed Desktop
   // on the user's own CLI subscription instead of the hosted API stream.
-  const desktopCliChat = useDesktopCliAgentChat({ apiService });
+  const desktopCliChat = useDesktopCliAgentChat({ apiService, threadComputer });
   const cancelDesktopCliTurn = desktopCliChat.cancelActiveTurn;
   const desktopCliBlockedReason = desktopCliChat.blockedReason;
   const sendMessage = desktopCliChat.isEnabled
@@ -278,7 +284,6 @@ export function useAgentChatContainer({
   const wasLoadingThreadRef = useRef(isLoadingThread);
   const scrolledThreadIdRef = useRef<string | null>(null);
   const [isAtBottom, setIsAtBottom] = useState(true);
-  const [elapsedNow, setElapsedNow] = useState(() => Date.now());
   const [isSubmittingInputRequest, setIsSubmittingInputRequest] =
     useState(false);
   const activeUiActionRef = useRef<string | null>(null);
@@ -294,6 +299,13 @@ export function useAgentChatContainer({
     setActiveUiActionState(action);
   }, []);
   const isBusy = isTransportBusy || Boolean(activeUiAction);
+  // Every plan surface (prompt bar dock, conversation card, task list) reads
+  // the plan as decided the moment its review is sent.
+  const latestProposedPlan = useMemo(
+    () =>
+      resolveReviewedPlan(storedProposedPlan, uiActionStates, activeUiAction),
+    [activeUiAction, storedProposedPlan, uiActionStates],
+  );
   // A stalled turn is quiet, not finished: anything the turn produces (a
   // token, a tool update, a message, a work event) restarts the stall clock.
   const stallProgressKey = [
@@ -345,28 +357,6 @@ export function useAgentChatContainer({
       : null;
   }, [activeThreadId, threads]);
 
-  const runDurationLabel = useMemo(() => {
-    if (!runStartedAt || !isRunActive) {
-      return null;
-    }
-
-    const startedAtMs = new Date(runStartedAt).getTime();
-    if (Number.isNaN(startedAtMs)) {
-      return null;
-    }
-
-    const elapsedMs = Math.max(0, elapsedNow - startedAtMs);
-    const totalSeconds = Math.floor(elapsedMs / 1000);
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-
-    if (minutes <= 0) {
-      return `${seconds}s`;
-    }
-
-    return `${minutes}m ${seconds}s`;
-  }, [elapsedNow, isRunActive, runStartedAt]);
-
   // Historical entries depend only on `messages` + `workEvents`, never on
   // `streamState` — so streamed tokens (which mutate `streamState` on every
   // chunk) no longer force this memo, or anything downstream of it, to
@@ -396,6 +386,10 @@ export function useAgentChatContainer({
     return nextState.result;
   }, [historicalTimeline.entries]);
 
+  // The streaming row ticks the elapsed time itself, so only the start time
+  // travels through the timeline.
+  const timedRunStartedAt = isRunActive ? runStartedAt : null;
+
   const timeline = useMemo(
     () =>
       composeTimelineWithStream(
@@ -404,14 +398,14 @@ export function useAgentChatContainer({
           entries: stableHistoricalEntries,
         },
         streamState,
-        runDurationLabel,
+        timedRunStartedAt,
         isTurnStalled,
       ),
     [
       historicalTimeline.activeEvents,
       stableHistoricalEntries,
       streamState,
-      runDurationLabel,
+      timedRunStartedAt,
       isTurnStalled,
     ],
   );
@@ -467,8 +461,40 @@ export function useAgentChatContainer({
 
     setActiveRunStatus('cancelling');
 
+    const settleCancelled = () => {
+      cancelSettleTimerRef.current = null;
+      const state = useAgentChatStore.getState();
+      const liveRun = selectActiveRun(state);
+      if (liveRun.runId !== activeRunId || liveRun.status !== 'cancelling') {
+        return;
+      }
+      state.setActiveRunStatus('cancelled');
+      state.setIsGenerating(false);
+      state.resetStreamState();
+      if (state.activeThreadId) {
+        state.updateThread(state.activeThreadId, {
+          attentionState: null,
+          pendingInputCount: 0,
+          runStatus: 'cancelled',
+        });
+      }
+    };
+    const localTurnId = readAgentLocalTurnId(activeRunId);
+
     try {
-      await apiService.cancelWorkflowExecution(activeRunId);
+      if (localTurnId && activeThreadId) {
+        const { isStopping } = await apiService.stopLocalTurn(
+          activeThreadId,
+          localTurnId,
+        );
+        if (!isStopping) {
+          settleCancelled();
+          await reloadThreadMessages(activeThreadId, apiService);
+          return true;
+        }
+      } else {
+        await apiService.cancelWorkflowExecution(activeRunId);
+      }
       // The server confirms a stop with an `agent:error` "cancelled" event. If
       // the run's stream is already gone (server restart, dropped socket) that
       // event never comes and the composer would sit on "cancelling" forever.
@@ -476,26 +502,23 @@ export function useAgentChatContainer({
       if (cancelSettleTimerRef.current) {
         clearTimeout(cancelSettleTimerRef.current);
       }
-      cancelSettleTimerRef.current = setTimeout(() => {
-        cancelSettleTimerRef.current = null;
-        const state = useAgentChatStore.getState();
-        const liveRun = selectActiveRun(state);
-        if (liveRun.runId !== activeRunId || liveRun.status !== 'cancelling') {
-          return;
-        }
-        state.setActiveRunStatus('cancelled');
-        state.setIsGenerating(false);
-        state.resetStreamState();
-        if (state.activeThreadId) {
-          state.updateThread(state.activeThreadId, {
-            attentionState: null,
-            pendingInputCount: 0,
-            runStatus: 'cancelled',
-          });
-        }
-      }, CANCEL_SETTLE_TIMEOUT_MS);
+      // A computer that never confirms has lost its hold on the thread by then.
+      cancelSettleTimerRef.current = setTimeout(
+        settleCancelled,
+        localTurnId ? AGENT_TURN_CLAIM_TTL_MS : CANCEL_SETTLE_TIMEOUT_MS,
+      );
       return true;
     } catch (error) {
+      if (localTurnId) {
+        // It is still running: only its owner may stop it, or the request failed.
+        setActiveRunStatus('running');
+        setError(
+          error instanceof AgentApiRequestError && error.status === 404
+            ? 'Only the owner of this conversation can stop it.'
+            : 'Failed to stop the turn on the computer that runs it.',
+        );
+        return false;
+      }
       if (error instanceof AgentApiRequestError && error.status === 404) {
         clearStaleActiveRun();
         return true;
@@ -507,6 +530,7 @@ export function useAgentChatContainer({
   }, [
     activeRunId,
     activeRunStatus,
+    activeThreadId,
     apiService,
     cancelDesktopCliTurn,
     clearStaleActiveRun,
@@ -778,6 +802,7 @@ export function useAgentChatContainer({
       let handoff: AgentRunHandoff | null = null;
       setIsSubmittingInputRequest(true);
       setError(null);
+      useAgentChatStore.getState().setRefusedInputRequestId(null);
       clearPendingInputRequest();
       try {
         const workEventId = `input-resolved-${request.inputRequestId}`;
@@ -814,7 +839,7 @@ export function useAgentChatContainer({
             cancelRunHandoff(handoff);
           }
         }
-      } catch {
+      } catch (error) {
         if (handoff) {
           cancelRunHandoff(handoff, request);
         }
@@ -834,20 +859,30 @@ export function useAgentChatContainer({
         ) {
           currentState.setPendingInputRequest(request);
         }
-        if (currentState.activeThreadId !== request.threadId)
-          throw new Error('Failed to submit the requested input.');
-        addWorkEvent({
-          createdAt: new Date().toISOString(),
-          detail: normalizedAnswer,
-          event: AgentWorkEventType.INPUT_SUBMITTED,
-          id: `input-resolved-${request.inputRequestId}`,
+        logger.error('Failed to submit the requested input', {
+          error,
           inputRequestId: request.inputRequestId,
-          label: 'User input submission failed',
-          runId: request.runId,
-          status: AgentWorkEventStatus.FAILED,
+          reportToSentry: !(
+            error instanceof AgentApiRequestError && error.source === 'network'
+          ),
           threadId: request.threadId,
-        } satisfies AgentWorkEvent);
-        setError('Failed to submit the requested input.');
+        });
+        // No run failed: the question is still open, and it says itself that
+        // the answer was not saved. Undo the optimistic "submitted" step.
+        currentState.setRefusedInputRequestId(request.inputRequestId);
+        if (currentState.activeThreadId === request.threadId) {
+          addWorkEvent({
+            createdAt: new Date().toISOString(),
+            detail: request.prompt,
+            event: AgentWorkEventType.INPUT_REQUESTED,
+            id: `input-resolved-${request.inputRequestId}`,
+            inputRequestId: request.inputRequestId,
+            label: request.title,
+            runId: request.runId,
+            status: AgentWorkEventStatus.PENDING,
+            threadId: request.threadId,
+          } satisfies AgentWorkEvent);
+        }
         throw new Error('Failed to submit the requested input.');
       } finally {
         if (submissionSequence === inputSubmissionSequenceRef.current)
@@ -926,9 +961,10 @@ export function useAgentChatContainer({
       );
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to create follow-up tasks from this plan.',
+        getJsonApiErrorMessage(
+          err,
+          'Failed to create follow-up tasks from this plan.',
+        ),
       );
     } finally {
       setIsCreatingFollowUpTasks(false);
@@ -1047,11 +1083,6 @@ export function useAgentChatContainer({
       olderMessagesAbortControllerRef.current?.abort();
     };
   }, []);
-
-  const isPlanReviewPending = hasPendingPlanReview(
-    uiActionStates,
-    latestProposedPlan?.id,
-  );
 
   const isEmpty = !hasRenderableThreadState({
     hasLatestProposedPlan: Boolean(latestProposedPlan),
@@ -1183,20 +1214,6 @@ export function useAgentChatContainer({
     };
   }, [activeThreadId, isAtBottom, isEmpty, isLoadingThread, messages]);
 
-  // Elapsed timer for run duration
-  // use-effect-audit: ignore runs the elapsed-time timer and clears it on cleanup
-  useEffect(() => {
-    if (!isRunActive || !runStartedAt) {
-      return;
-    }
-
-    const interval = window.setInterval(() => {
-      setElapsedNow(Date.now());
-    }, 1000);
-
-    return () => window.clearInterval(interval);
-  }, [isRunActive, runStartedAt]);
-
   useRestoreActiveRun(apiService, activeThreadId, activeRunId);
 
   return {
@@ -1214,13 +1231,11 @@ export function useAgentChatContainer({
     workEvents,
     // derived
     isBusy,
-    isPlanReviewPending,
     isRunActive,
     isTurnStalled,
     isStreamingActive,
     isEmpty,
     activeThreadTitle,
-    runDurationLabel,
     timeline,
     // local state
     isAtBottom,

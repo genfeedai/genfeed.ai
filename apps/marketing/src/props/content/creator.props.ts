@@ -3,7 +3,6 @@ import type { ButtonVariant } from '@genfeedai/contracts';
 import type {
   BrandSubscriberPublicSource,
   CreatorProfileTab,
-  PublicMediaSort,
 } from '@genfeedai/contracts/constants';
 import type {
   IImage,
@@ -153,8 +152,9 @@ export interface CreatorPostMediaProps {
   alt: string;
   media: CreatorPostMediaItem[];
   /**
-   * The post the media belongs to. When set, pictures are served from the
-   * post's permanent resized addresses (#11617) instead of the signed original.
+   * The post the media belongs to. When set, media is served from the post's
+   * permanent addresses (#11617) instead of signed links, which expire while
+   * the page that carries them is still cached.
    */
   rendition?: { handle: string; postId: string };
 }
@@ -251,19 +251,31 @@ export interface CommunitySectionLayoutProps {
   title: string;
 }
 
-export interface CommunitySortMenuProps {
-  active: PublicMediaSort;
-  /** The gallery page the order applies to, e.g. `/community/videos`. */
-  basePath: string;
-}
-
-/** The query of a community gallery page. */
-export interface CommunityGalleryRouteProps {
-  searchParams: Promise<{ sort?: string | string[] }>;
-}
-
-export interface CommunityCreatorsRouteProps {
+/** The query of a paged community page. */
+export interface CommunityPostsRouteProps {
   searchParams: Promise<{ page?: string | string[] }>;
+}
+
+/** Which posts a community wall lists by what they carry; omit for all. */
+export type CommunityPostMedia = 'any' | 'image' | 'video';
+
+export interface CommunityPostsSectionProps extends CommunityPostsRouteProps {
+  active: CommunitySection;
+  description: string;
+  emptyDescription: string;
+  media?: CommunityPostMedia;
+  title: string;
+}
+
+/** A public post with the creator whose profile it links to. */
+export interface CommunityPost {
+  brand: Brand;
+  handle: string;
+  post: Post;
+}
+
+export interface CommunityPostsProps {
+  posts: CommunityPost[];
 }
 
 /** The image or video an operator featured at the top of /community. */
