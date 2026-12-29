@@ -3,6 +3,7 @@ import type { GenerateClipsDto } from '@api/collections/clipper-projects/dto/gen
 import type { ClipperProjectDocument } from '@api/collections/clipper-projects/schemas/clipper-project.schema';
 import { readTranscriptSegments } from '@api/collections/clipper-projects/services/clip-srt.util';
 import {
+  type ClipperGenerationInput,
   type ClipperGenerationResult as ClipperGenerationJobResult,
   ClipperGenerationService,
 } from '@api/collections/clipper-projects/services/clipper-generation.service';
@@ -128,6 +129,7 @@ export class ClipperGenerationDispatchService {
     await this.clipperProjectsService.patch(
       projectId,
       {
+        error: null,
         highlights: persistedHighlights,
         ...(mode === 'raw-cut' && project.settings?.preset === 'podcast'
           ? {
@@ -150,7 +152,7 @@ export class ClipperGenerationDispatchService {
       organizationId,
     );
 
-    const result = await this.clipperGenerationService.generateClips({
+    const result = await this.dispatchGeneration(project, organizationId, {
       ...clipperGenerationIdentity(identity),
       avatarQuality: dto.avatarQuality,
       highlights: selectedEditedHighlights,
@@ -193,6 +195,45 @@ export class ClipperGenerationDispatchService {
       ...(reference.application ? { reference: reference.application } : {}),
       status: toDispatchedStatus(result),
     });
+  }
+
+  /**
+   * Starts the generation run. A run that throws must not leave the project
+   * generating forever: clips it already created settle the project, and
+   * without any the project goes back to where the clips can be made again.
+   */
+  private async dispatchGeneration(
+    project: ClipperProjectDocument,
+    organizationId: string,
+    request: ClipperGenerationInput,
+  ): Promise<ClipperGenerationJobResult> {
+    const { projectId } = request;
+    try {
+      return await this.clipperGenerationService.generateClips(request);
+    } catch (error: unknown) {
+      const clips = await this.clipperResultsService.findByProject(
+        projectId,
+        organizationId,
+      );
+      if (clips.length > 0) {
+        await this.clipperProjectsService.reconcileTerminalState(
+          projectId,
+          organizationId,
+        );
+      } else {
+        await this.clipperProjectsService.patch(
+          projectId,
+          {
+            error: 'Your clips could not be made. Generate them again.',
+            progress: project.progress,
+            status: project.status,
+          },
+          [],
+          organizationId,
+        );
+      }
+      throw error;
+    }
   }
 
   async retryFailedClips(
