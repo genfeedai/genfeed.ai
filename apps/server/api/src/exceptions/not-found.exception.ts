@@ -1,5 +1,8 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 
+/** A text that already says so, rather than the name of a resource. */
+const ALREADY_NOT_FOUND = /\bnot found\b/i;
+
 /**
  * Canonical JSON:API-shaped 404. Every "not found" in the API should throw
  * this (never `@nestjs/common`'s built-in) so clients get one consistent
@@ -28,7 +31,7 @@ export class NotFoundException extends HttpException {
       ? resourceOrOptions.message
       : identifier
         ? `${resourceOrOptions} with identifier '${identifier}' not found`
-        : /\bnot found\b/i.test(resourceOrOptions)
+        : ALREADY_NOT_FOUND.test(resourceOrOptions)
           ? resourceOrOptions
           : `${resourceOrOptions} not found`;
 
