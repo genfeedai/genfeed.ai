@@ -1,54 +1,74 @@
 import { CronPostQualityCheckService } from '@workers/crons/posts/cron.post-quality-check.service';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-function build(isFree = true) {
-  const lease = {
-    extend: vi.fn().mockResolvedValue(true),
-    release: vi.fn().mockResolvedValue(undefined),
+/** A lock that frees itself after two minutes unless it is renewed. */
+const LOCK_TTL_MS = 120_000;
+
+function build(work: () => Promise<number>) {
+  const state = { errors: 0, lockedUntil: 0, runs: 0 };
+  const renew = async () => {
+    state.lockedUntil = Date.now() + LOCK_TTL_MS;
+    return true;
   };
-  const checkDuePosts = vi.fn().mockResolvedValue(0);
-  const logger = { error: vi.fn() };
   const service = new CronPostQualityCheckService(
-    { checkDuePosts } as never,
-    { acquire: vi.fn().mockResolvedValue(isFree ? lease : null) } as never,
-    logger as never,
+    {
+      checkDuePosts: async () => {
+        state.runs++;
+        return await work();
+      },
+    } as never,
+    {
+      acquire: async () => {
+        if (state.lockedUntil > Date.now()) return null;
+        await renew();
+        return {
+          extend: renew,
+          release: async () => {
+            state.lockedUntil = 0;
+          },
+        };
+      },
+    } as never,
+    { error: () => state.errors++ } as never,
   );
-  return { checkDuePosts, lease, logger, service };
+  return { service, state };
 }
 
 describe('CronPostQualityCheckService', () => {
   afterEach(() => vi.useRealTimers());
 
-  it('does nothing while another run is still busy', async () => {
-    const { checkDuePosts, service } = build(false);
-    await service.checkDuePosts();
-    expect(checkDuePosts).not.toHaveBeenCalled();
-  });
-
-  it('keeps its lock through a slow run, then gives it back', async () => {
+  it('keeps later runs out for as long as a slow run takes, then lets them in', async () => {
     vi.useFakeTimers();
-    const { checkDuePosts, lease, service } = build();
     let finish = () => {};
-    checkDuePosts.mockReturnValue(
-      new Promise<number>((resolve) => {
-        finish = () => resolve(1);
-      }),
+    const { service, state } = build(
+      () =>
+        new Promise<number>((resolve) => {
+          finish = () => resolve(1);
+        }),
     );
-    const run = service.checkDuePosts();
-    await vi.advanceTimersByTimeAsync(5 * 60_000);
-    expect(lease.extend.mock.calls.length).toBeGreaterThanOrEqual(5);
-    expect(lease.release).not.toHaveBeenCalled();
+    const slow = service.checkDuePosts();
+    for (let minute = 0; minute < 6; minute++) {
+      await vi.advanceTimersByTimeAsync(60_000);
+      await service.checkDuePosts();
+    }
+    expect(state.runs).toBe(1);
+
     finish();
-    await run;
-    expect(lease.release).toHaveBeenCalledTimes(1);
+    await slow;
     expect(vi.getTimerCount()).toBe(0);
+    const next = service.checkDuePosts();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(state.runs).toBe(2);
+    finish();
+    await next;
   });
 
-  it('gives the lock back when a run fails', async () => {
-    const { checkDuePosts, lease, logger, service } = build();
-    checkDuePosts.mockRejectedValue(new Error('no database'));
+  it('logs a failed run and lets the next one in', async () => {
+    const { service, state } = build(async () => {
+      throw new Error('no database');
+    });
     await service.checkDuePosts();
-    expect(logger.error).toHaveBeenCalled();
-    expect(lease.release).toHaveBeenCalledTimes(1);
+    await service.checkDuePosts();
+    expect(state).toMatchObject({ errors: 2, lockedUntil: 0, runs: 2 });
   });
 });

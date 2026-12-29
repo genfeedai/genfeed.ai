@@ -15,6 +15,7 @@ import {
   DEFAULT_VIDEO_QA_LOUDNESS_TOLERANCE_LUFS,
 } from '@genfeedai/workflows/video-qa';
 import { readIngredientMediaUrl } from '@libs/media/media-url.util';
+import { traced } from '@libs/tracing/traced';
 
 export interface FileLook {
   inspection: VideoQaInspection;
@@ -25,48 +26,54 @@ export interface FileLook {
  * Looks at one file with ffmpeg on Genfeed's own servers: no model, no
  * provider and no cost. It throws when the file could not be fetched or read.
  */
-export async function lookAtFile(
-  files: Pick<FilesClientService, 'inspectVideoQa'>,
-  params: Pick<
-    VideoQaInspectionParams,
-    | 'endFrameUrl'
-    | 'isAudio'
-    | 'isBorderCheckEnabled'
-    | 'isStill'
-    | 'shots'
-    | 'videoUrl'
-  >,
-): Promise<FileLook> {
-  const inspection = await files.inspectVideoQa({
-    blackDurationSeconds: DEFAULT_VIDEO_QA_BLACK_DURATION_SECONDS,
-    freezeDurationSeconds: DEFAULT_VIDEO_QA_FREEZE_DURATION_SECONDS,
-    isContactSheetEnabled: false,
-    ...params,
-  });
-  return {
-    inspection,
-    report: buildVideoQaReport({
-      contract: {
-        loudnessTargetLufs: DEFAULT_VIDEO_QA_LOUDNESS_TARGET_LUFS,
-        loudnessToleranceLufs: DEFAULT_VIDEO_QA_LOUDNESS_TOLERANCE_LUFS,
-      },
+export const lookAtFile = traced(
+  'lookAtFile',
+  async (
+    files: Pick<FilesClientService, 'inspectVideoQa'>,
+    params: Pick<
+      VideoQaInspectionParams,
+      | 'endFrameUrl'
+      | 'isAudio'
+      | 'isBorderCheckEnabled'
+      | 'isStill'
+      | 'shots'
+      | 'videoUrl'
+    >,
+  ): Promise<FileLook> => {
+    const inspection = await files.inspectVideoQa({
+      blackDurationSeconds: DEFAULT_VIDEO_QA_BLACK_DURATION_SECONDS,
+      freezeDurationSeconds: DEFAULT_VIDEO_QA_FREEZE_DURATION_SECONDS,
+      isContactSheetEnabled: false,
+      ...params,
+    });
+    return {
       inspection,
-    }),
-  };
-}
+      report: buildVideoQaReport({
+        contract: {
+          loudnessTargetLufs: DEFAULT_VIDEO_QA_LOUDNESS_TARGET_LUFS,
+          loudnessToleranceLufs: DEFAULT_VIDEO_QA_LOUDNESS_TOLERANCE_LUFS,
+        },
+        inspection,
+      }),
+    };
+  },
+);
 
 /** The image the request asked a clip to end on. */
-export async function findEndFrameUrl(
-  prisma: Pick<PrismaService, 'ingredient'>,
-  organizationId: string,
-  endFrameId: string | undefined,
-): Promise<string | undefined> {
-  if (!endFrameId) return undefined;
-  const frame = await prisma.ingredient.findFirst({
-    where: scopedWhere(organizationId, {
-      category: IngredientCategory.IMAGE,
-      id: endFrameId,
-    }),
-  });
-  return readIngredientMediaUrl(frame);
-}
+export const findEndFrameUrl = traced(
+  'findEndFrameUrl',
+  async (
+    prisma: Pick<PrismaService, 'ingredient'>,
+    organizationId: string,
+    endFrameId: string | undefined,
+  ): Promise<string | undefined> => {
+    if (!endFrameId) return undefined;
+    const frame = await prisma.ingredient.findFirst({
+      where: scopedWhere(organizationId, {
+        category: IngredientCategory.IMAGE,
+        id: endFrameId,
+      }),
+    });
+    return readIngredientMediaUrl(frame);
+  },
+);
