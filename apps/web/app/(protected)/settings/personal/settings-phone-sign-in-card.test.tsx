@@ -73,7 +73,7 @@ describe('SettingsPhoneSignInCard', () => {
       );
       await vi.advanceTimersByTimeAsync(5_000);
       expect(scrollIntoView).toHaveBeenCalledTimes(1);
-      expect(scrollIntoView.mock.contexts[0].contains(qr)).toBe(true);
+      expect(scrollIntoView.mock.contexts[0]).toContainElement(qr);
     } finally {
       Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
     }
