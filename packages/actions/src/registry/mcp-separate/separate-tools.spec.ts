@@ -332,9 +332,10 @@ describe('one-shot and separate videos', () => {
   });
 
   it('asks for an exact number of shots, down to one', () => {
-    expect(
-      inputOf('draft_storyboard_video_shots')?.properties,
-    ).toHaveProperty('shotCount.minimum', 1);
+    expect(inputOf('draft_storyboard_video_shots')?.properties).toHaveProperty(
+      'shotCount.minimum',
+      1,
+    );
   });
 
   it('removes shots without changing any other', () => {

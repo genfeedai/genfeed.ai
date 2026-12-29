@@ -85,7 +85,8 @@ describe('long-form storyboard tool schemas', () => {
     };
     expect(storyboardLongFormToolSchema.safeParse(draft).success).toBe(true);
     expect(
-      storyboardLongFormToolSchema.safeParse({ ...draft, shotCount: 1 }).success,
+      storyboardLongFormToolSchema.safeParse({ ...draft, shotCount: 1 })
+        .success,
     ).toBe(false);
   });
 

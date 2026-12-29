@@ -73,7 +73,8 @@ describe('storyboard slideshow tool schemas', () => {
     };
     expect(storyboardSlideshowToolSchema.safeParse(draft).success).toBe(true);
     expect(
-      storyboardSlideshowToolSchema.safeParse({ ...draft, shotCount: 1 }).success,
+      storyboardSlideshowToolSchema.safeParse({ ...draft, shotCount: 1 })
+        .success,
     ).toBe(false);
   });
 
