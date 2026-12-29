@@ -112,6 +112,28 @@ describe('PostGroupBatchService.assertBatchShape', () => {
   });
 });
 
+describe('PostGroupBatchService.validateRelease (#11425)', () => {
+  const parse = (release: unknown) => ({ ...(release as object), targets: [] });
+  const release = { media: [{ assetId: 'image-1' }], title: 'Launch' };
+
+  it('is null for a release that can be created', async () => {
+    const { service } = build({
+      ingredients: [{ category: 'IMAGE', id: 'image-1' }],
+      parse,
+    });
+
+    expect(await service.validateRelease('org-1', release)).toBeNull();
+  });
+
+  it('refuses media the organization does not have', async () => {
+    const { service } = build({ ingredients: [], parse });
+
+    expect(await service.validateRelease('org-1', release)).toContain(
+      'Media image-1 not found',
+    );
+  });
+});
+
 describe('PostGroupBatchService.validate', () => {
   it('names each release the single-release rules refuse, by position', async () => {
     const { service } = build({
