@@ -100,6 +100,8 @@ export interface CreateAdSetParams {
   lifetimeBudget?: number;
   billingEvent: string;
   optimizationGoal: string;
+  /** The pixel event to optimize for. */
+  promotedObject?: { pixelId: string; customEventType: 'PURCHASE' };
   startTime?: string;
   endTime?: string;
 }

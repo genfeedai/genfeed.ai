@@ -1,3 +1,16 @@
+/**
+ * What a new Meta ad is for. Meta looks for people who buy, as a tracking
+ * pixel reports it, or for people who open the link.
+ */
+export const META_DRAFT_GOALS = ['SALES', 'TRAFFIC'] as const;
+
+export type MetaDraftGoal = (typeof META_DRAFT_GOALS)[number];
+
+export const META_DRAFT_GOAL_LABELS: Record<MetaDraftGoal, string> = {
+  SALES: 'Sales',
+  TRAFFIC: 'Traffic',
+};
+
 /** The most ads one Meta draft makes: every media, headline and text combined. */
 export const META_DRAFT_MAX_ADS = 50;
 

@@ -1,6 +1,10 @@
 import { FORBID_NON_WHITELISTED } from '@api/helpers/pipes/validation.pipe';
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
-import { META_DRAFT_MAX_TEXTS } from '@genfeedai/contracts/constants/meta-draft-ads.constant';
+import {
+  META_DRAFT_GOALS,
+  META_DRAFT_MAX_TEXTS,
+  type MetaDraftGoal,
+} from '@genfeedai/contracts/constants/meta-draft-ads.constant';
 import {
   META_AD_AGE,
   META_AD_MAX_COUNTRIES,
@@ -30,10 +34,12 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
 const ACCOUNT = /^act_[0-9]+$/;
+const PIXEL = /^[0-9]+$/;
 const TEXT = /\S/;
 
 /** All of it or none of it: a person reviews budget and audience together. */
@@ -79,6 +85,18 @@ export class MetaLibraryDraftDto implements MetaLibraryDraftInput {
   @ArrayUnique()
   @IsIn(META_SPECIAL_AD_CATEGORIES, { each: true })
   readonly specialAdCategories!: MetaSpecialAdCategory[];
+
+  /** Stated by the caller. It is never assumed: it decides who Meta looks for. */
+  @IsIn(META_DRAFT_GOALS)
+  readonly goal!: MetaDraftGoal;
+
+  @ValidateIf(
+    ({ goal, pixelId }: MetaLibraryDraftDto) =>
+      goal === 'SALES' || pixelId !== undefined,
+  )
+  @Matches(PIXEL)
+  @MaxLength(64)
+  readonly pixelId?: string;
 
   @IsArray()
   @ArrayMinSize(1)

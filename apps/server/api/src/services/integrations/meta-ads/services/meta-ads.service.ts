@@ -30,6 +30,7 @@ import {
 } from '@api/services/integrations/meta-ads/utils/meta-ad-creative-read.util';
 import { readMetaAdImageBytes } from '@api/services/integrations/meta-ads/utils/meta-ad-image.util';
 import {
+  buildMetaAdSet,
   META_AD_SET_FIELDS,
   readMetaAdSet,
 } from '@api/services/integrations/meta-ads/utils/meta-ad-set.util';
@@ -52,7 +53,15 @@ import {
   metaInsightsQuery,
   normalizeMetaInsights,
 } from '@api/services/integrations/meta-ads/utils/meta-insights.util';
-import type { MetaDraftDefaults } from '@genfeedai/contracts/interfaces';
+import {
+  META_PIXEL_FIELDS,
+  type MetaGraphPixel,
+  readMetaPixels,
+} from '@api/services/integrations/meta-ads/utils/meta-pixel.util';
+import type {
+  MetaAdPixel,
+  MetaDraftDefaults,
+} from '@genfeedai/contracts/interfaces';
 import { sleep } from '@genfeedai/helpers/async/sleep';
 import {
   getIntegrationProviderDefinition,
@@ -240,6 +249,25 @@ export class MetaAdsService {
         getMetaBudgetOffset(account.currency),
       ),
     };
+  }
+
+  /** Every pixel this ad account can use for its ads. */
+  async listAdPixels(
+    accessToken: string,
+    adAccountId: string,
+  ): Promise<MetaAdPixel[]> {
+    try {
+      const pixels = await this.listGraphPages<MetaGraphPixel>(
+        accessToken,
+        `${adAccountId}/adspixels`,
+        { fields: META_PIXEL_FIELDS, limit: 100 },
+        true,
+      );
+      return readMetaPixels(pixels);
+    } catch (error: unknown) {
+      this.loggerService.error('Meta pixels could not be read', error);
+      throw error;
+    }
   }
 
   async getAdAccounts(accessToken: string): Promise<MetaAdAccount[]> {
@@ -806,26 +834,10 @@ export class MetaAdsService {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const data: Record<string, unknown> = {
-        billing_event: params.billingEvent,
-        campaign_id: params.campaignId,
-        name: params.name,
-        optimization_goal: params.optimizationGoal,
-        status: 'PAUSED',
-        targeting: buildMetaAdSetTargeting(params.targeting, true),
-      };
-
-      Object.assign(
-        data,
+      const data = buildMetaAdSet(
+        params,
         await this.buildAccountBudget(accessToken, adAccountId, params),
       );
-      if (params.startTime) {
-        data.start_time = params.startTime;
-      }
-      if (params.endTime) {
-        data.end_time = params.endTime;
-      }
-
       const response = await this.makePostRequest<{ id: string }>(
         accessToken,
         `${adAccountId}/adsets`,

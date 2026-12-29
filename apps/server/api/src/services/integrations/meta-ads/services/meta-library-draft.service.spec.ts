@@ -33,9 +33,19 @@ const input: MetaLibraryDraftDto = {
   linkUrl: 'https://example.com',
   assetIds: ['image', 'video'],
   specialAdCategories: ['NONE'],
+  goal: 'TRAFFIC',
 };
-function setup(failure?: 'reject' | 'lost' | 'thumbnail' | 'missing') {
+const SHOP_PIXEL = {
+  id: '111',
+  last_fired_time: '2026-12-20T10:00:00+0000',
+  name: 'Shop pixel',
+};
+function setup(
+  failure?: 'reject' | 'lost' | 'thumbnail' | 'missing',
+  pixels: Record<string, unknown>[] | Error = [SHOP_PIXEL],
+) {
   const created: string[] = [];
+  const pixelReads: string[] = [];
   const payloads: Record<string, string>[] = [];
   let stored: { receipt: string } | undefined;
   let shouldFail = Boolean(failure);
@@ -89,6 +99,12 @@ function setup(failure?: 'reject' | 'lost' | 'thumbnail' | 'missing') {
     get(url: string) {
       if (url.endsWith('/thumbnails'))
         return of({ data: { data: [{ uri: 'https://example.com/poster' }] } });
+      if (url.endsWith('/adspixels')) {
+        pixelReads.push(url);
+        return pixels instanceof Error
+          ? throwError(() => pixels)
+          : of({ data: { data: pixels } });
+      }
       return of({
         data: {
           id: 'act_1',
@@ -129,11 +145,15 @@ function setup(failure?: 'reject' | 'lost' | 'thumbnail' | 'missing') {
       return of({ data: { id: String(created.length) } });
     },
   };
-  function run(body = input) {
-    const meta = new MetaAdsService(
-      http as unknown as HttpService,
-      createMockLogger(),
+  const connect = () =>
+    new MetaAdsService(http as unknown as HttpService, createMockLogger());
+  const defaults = () =>
+    new MetaLibraryDraftService(asPrismaService(db), connect()).defaults(
+      ctx,
+      'act_1',
     );
+  function run(body = input) {
+    const meta = connect();
     if (failure === 'thumbnail' && shouldFail)
       meta.getAdVideoThumbnailUrl = async () => {
         shouldFail = false;
@@ -144,7 +164,7 @@ function setup(failure?: 'reject' | 'lost' | 'thumbnail' | 'missing') {
       body,
     );
   }
-  return { run, created, payloads };
+  return { run, defaults, created, payloads, pixelReads };
 }
 
 describe('Meta Library drafts', () => {
@@ -428,6 +448,167 @@ describe('Meta Library drafts', () => {
         run({ ...input, delivery: { ...delivery, dailyBudget: 500 } }),
       ).rejects.toThrow('original approved input');
       expect(created).toEqual(before);
+    });
+  });
+  describe('with a goal', () => {
+    const sales: MetaLibraryDraftDto = {
+      ...input,
+      goal: 'SALES',
+      pixelId: SHOP_PIXEL.id,
+    };
+    const requests = (payloads: Record<string, string>[]) => ({
+      adSet: {
+        billing: payloads[1].billing_event,
+        goal: payloads[1].optimization_goal,
+        promoted: payloads[1].promoted_object,
+        status: payloads[1].status,
+      },
+      campaign: {
+        objective: payloads[0].objective,
+        status: payloads[0].status,
+      },
+    });
+
+    it('asks Meta for link clicks, without a pixel, for traffic', async () => {
+      const { run, payloads, pixelReads } = setup();
+      expect(await run()).toMatchObject({ outcome: 'complete' });
+      expect(requests(payloads)).toEqual({
+        adSet: {
+          billing: 'IMPRESSIONS',
+          goal: 'LINK_CLICKS',
+          promoted: undefined,
+          status: 'PAUSED',
+        },
+        campaign: { objective: 'OUTCOME_TRAFFIC', status: 'PAUSED' },
+      });
+      expect(pixelReads).toEqual([]);
+    });
+
+    it('asks Meta for purchases on the chosen pixel for sales', async () => {
+      const { run, payloads, pixelReads } = setup(undefined, [
+        { id: '222', name: 'Blog pixel' },
+        SHOP_PIXEL,
+      ]);
+      expect(await run(sales)).toMatchObject({ outcome: 'complete' });
+      const { adSet, campaign } = requests(payloads);
+      expect(campaign).toEqual({
+        objective: 'OUTCOME_SALES',
+        status: 'PAUSED',
+      });
+      expect(adSet).toMatchObject({
+        billing: 'IMPRESSIONS',
+        goal: 'OFFSITE_CONVERSIONS',
+        status: 'PAUSED',
+      });
+      expect(JSON.parse(adSet.promoted)).toEqual({
+        custom_event_type: 'PURCHASE',
+        pixel_id: '111',
+      });
+      expect(pixelReads).toEqual([expect.stringContaining('/act_1/adspixels')]);
+    });
+
+    it.each([
+      [
+        'a pixel of another ad account',
+        [SHOP_PIXEL],
+        '999',
+        'Shop pixel (111)',
+      ],
+      [
+        'a pixel Meta marks unavailable',
+        [{ ...SHOP_PIXEL, is_unavailable: true }],
+        '111',
+        'no pixel',
+      ],
+      ['any pixel when the account has none', [], '111', 'no pixel'],
+      ['a missing pixel', [SHOP_PIXEL], undefined, 'cannot use that pixel'],
+    ])(
+      'refuses %s before creating anything',
+      async (_name, pixels, pixelId, message) => {
+        const { run, created } = setup(undefined, pixels);
+        await expect(run({ ...sales, pixelId })).rejects.toThrow(message);
+        expect(created).toEqual([]);
+      },
+    );
+
+    it('creates nothing while the pixels cannot be checked', async () => {
+      const { run, created } = setup(undefined, new Error('offline'));
+      expect(await run(sales)).toMatchObject({
+        adIds: [],
+        campaignId: undefined,
+        outcome: 'partial',
+      });
+      expect(created).toEqual([]);
+    });
+
+    it('refuses a pixel on a traffic ad', async () => {
+      const { run, created } = setup();
+      await expect(run({ ...input, pixelId: '111' })).rejects.toThrow(
+        'Only a sales ad',
+      );
+      expect(created).toEqual([]);
+    });
+
+    it('resumes a half-made sales ad without a second campaign or ad set', async () => {
+      const { run, created } = setup('reject');
+      expect(await run(sales)).toMatchObject({
+        adIds: ['4'],
+        outcome: 'partial',
+      });
+      expect(await run(sales)).toMatchObject({
+        adIds: ['4', '6'],
+        campaignId: '1',
+        outcome: 'complete',
+      });
+      expect(created.filter((edge) => edge === 'campaigns')).toHaveLength(1);
+      expect(created.filter((edge) => edge === 'adsets')).toHaveLength(1);
+    });
+
+    it.each([
+      ['goal', { ...input }],
+      ['pixel', { ...sales, pixelId: '222' }],
+    ])(
+      'refuses a retry that changes the approved %s',
+      async (_name, changed) => {
+        const { run, created } = setup('reject', [
+          SHOP_PIXEL,
+          { id: '222', name: 'Blog pixel' },
+        ]);
+        await run(sales);
+        const before = [...created];
+        await expect(run(changed)).rejects.toThrow('original approved input');
+        expect(created).toEqual(before);
+      },
+    );
+
+    it('lists the usable pixels with their last event', async () => {
+      const { defaults } = setup(undefined, [
+        SHOP_PIXEL,
+        { id: '222', last_fired_time: '1970-01-01T00:00:00+0000' },
+        { id: '333', is_unavailable: true, name: 'Old pixel' },
+      ]);
+      expect(await defaults()).toEqual({
+        country: 'MT',
+        currency: 'USD',
+        minDailyBudget: 1.25,
+        pixels: [
+          {
+            id: '111',
+            lastEventAt: '2026-12-20T10:00:00.000Z',
+            name: 'Shop pixel',
+          },
+          { id: '222', name: '222' },
+        ],
+      });
+    });
+
+    it('tells no pixels from pixels it could not read', async () => {
+      expect(await setup(undefined, []).defaults()).toMatchObject({
+        pixels: [],
+      });
+      const unread = await setup(undefined, new Error('offline')).defaults();
+      expect(unread).toMatchObject({ currency: 'USD' });
+      expect(unread).not.toHaveProperty('pixels');
     });
   });
   it('refuses missing assets and private links before creating anything', async () => {

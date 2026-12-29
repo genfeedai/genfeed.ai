@@ -40,10 +40,14 @@ export function useAdsLogins(): AdsLogins {
   };
 }
 
-/** The chosen login and ad account, of one platform when `only` names it. */
+/**
+ * The chosen login and ad account, of one platform when `only` names it.
+ * `pickAccount` decides what stands in for an account nobody chose.
+ */
 export function useAdsAccount(
   location: AdsManagerLocation,
   only?: AdsPlatform,
+  pickAccount = pickAdAccount,
 ): AdsAccountSelection {
   const adsLogins = useAdsLogins();
   const logins = only
@@ -52,7 +56,7 @@ export function useAdsAccount(
   const login = pickAdsLogin(logins, location.credential);
   const platform = login ? getCredentialAdsPlatform(login) : undefined;
   const accounts = useAdAccounts(login, platform);
-  const account = pickAdAccount(accounts.data ?? [], location.account);
+  const account = pickAccount(accounts.data ?? [], location.account);
   const scope: AdsAccountScope | undefined =
     login && platform && account
       ? {

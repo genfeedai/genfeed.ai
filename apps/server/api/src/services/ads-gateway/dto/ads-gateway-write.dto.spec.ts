@@ -56,6 +56,7 @@ describe('ads gateway write bodies', () => {
       ...context,
       requestId: ID,
       specialAdCategories: ['NONE'],
+      goal: 'TRAFFIC',
       assetIds: [ID],
       name: 'Draft',
       headline: 'Headline',
@@ -63,6 +64,10 @@ describe('ads gateway write bodies', () => {
       linkUrl: 'https://example.com',
     };
     expect(await run(MetaLibraryDraftDto, draft)).toMatchObject(draft);
+    const sales = { goal: 'SALES', pixelId: '111' };
+    expect(
+      await run(MetaLibraryDraftDto, { ...draft, ...sales }),
+    ).toMatchObject(sales);
     const extra = { extraBodies: ['Text 2'], extraHeadlines: ['Headline 2'] };
     expect(
       await run(MetaLibraryDraftDto, { ...draft, ...extra }),
@@ -78,6 +83,11 @@ describe('ads gateway write bodies', () => {
       { specialAdCategories: [] },
       { specialAdCategories: ['CREDIT'] },
       { requestId: 'invalid' },
+      { goal: undefined },
+      { goal: 'OUTCOME_SALES' },
+      { goal: 'SALES' },
+      { goal: 'SALES', pixelId: 'act_1/adspixels' },
+      { pixelId: '' },
       { headline: ' ' },
       { extraHeadlines: [] },
       { extraHeadlines: [' '] },
@@ -97,6 +107,7 @@ describe('ads gateway write bodies', () => {
       ...context,
       requestId: ID,
       specialAdCategories: ['NONE'],
+      goal: 'TRAFFIC',
       assetIds: [ID],
       name: 'Draft',
       headline: 'Headline',

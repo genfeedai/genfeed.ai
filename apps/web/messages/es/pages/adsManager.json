@@ -238,6 +238,40 @@
       "content": "Lo que ve la gente",
       "delivery": "Público y presupuesto"
     },
+    "account": {
+      "title": "Cuenta publicitaria",
+      "label": "¿Para qué cuenta publicitaria es este anuncio?",
+      "placeholder": "Elige una cuenta publicitaria",
+      "option": "{name} ({currency})",
+      "help": "Esta conexión llega a varias cuentas publicitarias. El anuncio se crea en la que elijas y su presupuesto va en la moneda de esa cuenta."
+    },
+    "goal": {
+      "label": "Objetivo",
+      "SALES": {
+        "title": "Ventas",
+        "description": "Meta muestra el anuncio a personas con probabilidad de comprar en tu sitio."
+      },
+      "TRAFFIC": {
+        "title": "Tráfico",
+        "description": "Meta muestra el anuncio a personas con probabilidad de abrir tu enlace."
+      }
+    },
+    "pixel": {
+      "label": "Píxel de seguimiento",
+      "placeholder": "Elige un píxel",
+      "help": "Meta aprende quién compra con las compras que registra este píxel.",
+      "lastEvent": "Último evento de cualquier tipo: {date}.",
+      "noEvent": "Meta no registra ningún evento de este píxel. Comprueba antes que funciona en tu sitio.",
+      "none": {
+        "title": "Esta cuenta publicitaria no tiene píxel",
+        "description": "Un anuncio de ventas necesita uno para registrar las compras. Añade un píxel a esta cuenta en el Administrador de eventos de Meta o elige Tráfico."
+      },
+      "unavailable": {
+        "title": "No se pudieron cargar los píxeles de esta cuenta publicitaria",
+        "description": "Un anuncio de ventas necesita uno. Inténtalo de nuevo o elige Tráfico.",
+        "retry": "Reintentar"
+      }
+    },
     "mediaHelp": "Elige de 1 a 10 imágenes o videos. Cada uno se combina con cada título y cada texto.",
     "name": "Nombre",
     "nameHelp": "Solo tú ves este nombre.",
@@ -256,6 +290,7 @@
       "ISSUES_ELECTIONS_POLITICS": "Temas sociales, elecciones o política"
     },
     "dailyBudget": "Presupuesto diario ({currency})",
+    "budgetAccount": "Lo paga {account} en {currency}.",
     "budgetHelp": "Meta acepta {minimum} al día o más para esta cuenta publicitaria.",
     "countries": {
       "label": "Países",
@@ -283,12 +318,15 @@
       "countries": "Elige de 1 a 25 países",
       "ages": "La edad máxima no puede ser menor que la mínima",
       "tooMany": "Se crearían {count} anuncios. El máximo es {maximum}, así que quita algunos archivos, títulos o textos.",
-      "duplicate": "Ya está en la lista"
+      "duplicate": "Ya está en la lista",
+      "goal": "Elige Ventas o Tráfico",
+      "pixel": "Elige un píxel"
     },
     "review": {
       "title": "{count, plural, one {¿Crear este anuncio?} other {¿Crear estos # anuncios?}}",
       "description": "Todo se crea en pausa. No se gasta nada hasta que lo actives en el administrador de anuncios de Meta.",
       "account": "Cuenta publicitaria",
+      "currency": "Moneda",
       "ads": "Se crea",
       "budget": "Presupuesto",
       "budgetValue": "{amount} al día en total, cuando lo actives",
