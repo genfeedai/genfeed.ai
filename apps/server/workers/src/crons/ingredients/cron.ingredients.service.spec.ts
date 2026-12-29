@@ -9,6 +9,7 @@ import {
   IngredientOrigin,
   IngredientStatus,
 } from '@genfeedai/contracts';
+<<<<<<< tests-worker-services
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import {
   HIGGSFIELD_POLL_MAX_ATTEMPTS,
@@ -18,6 +19,18 @@ import {
 } from '@genfeedai/contracts/queue';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+=======
+import {
+  IMAGE_GENERATION_QUEUE,
+  REPLICATE_POLL_MAX_ATTEMPTS,
+} from '@genfeedai/contracts/queue';
+import { LoggerService } from '@libs/logger/logger.service';
+import { PrismaService } from '@libs/prisma/prisma.service';
+import { getQueueToken } from '@nestjs/bullmq';
+import { Test, TestingModule } from '@nestjs/testing';
+import * as Sentry from '@sentry/nestjs';
+import { ConfigService } from '@workers/config/config.service';
+>>>>>>> origin/master
 import { CronIngredientsService } from '@workers/crons/ingredients/cron.ingredients.service';
 
 type Report = {
@@ -29,12 +42,35 @@ vi.mock('@sentry/nestjs', () => ({
   captureMessage: (_message: string, details: unknown) => reports.push(details),
 }));
 
+<<<<<<< tests-worker-services
 const ORG = 'org-1';
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
 const TIMED_OUT = 'Processing timed out';
 const { IMAGE, VIDEO, VOICE } = IngredientCategory;
 const { FAILED, GENERATED, PROCESSING } = IngredientStatus;
+=======
+describe('CronIngredientsService', () => {
+  let service: CronIngredientsService;
+  // One mock serves the activity lookup and the recording API.
+  let activitiesService: {
+    findOne: ReturnType<typeof vi.fn>;
+    update: ReturnType<typeof vi.fn>;
+  };
+  let ingredientsService: Mocked<IngredientsService>;
+  let metadataService: Mocked<MetadataService>;
+  let filesClientService: Mocked<FilesClientService>;
+  let configService: Mocked<ConfigService>;
+  let cacheService: Mocked<CacheService>;
+  let loggerService: Mocked<LoggerService>;
+  const prisma = {
+    mediaGenerationDispatch: { findMany: vi.fn() },
+    workflowNodeContinuation: { findMany: vi.fn() },
+  };
+  /** When a worker took each queued image job, by job id. */
+  const imageJobs = new Map<string, { processedOn?: number }>();
+  let replicatePollQueue: { recover: ReturnType<typeof vi.fn> };
+>>>>>>> origin/master
 
 type Reader = Record<
   string,
@@ -48,7 +84,106 @@ function createWorld() {
       ingredient: {
         metadata: { from: 'metadataId', table: 'metadata', to: 'id' },
       },
+<<<<<<< tests-worker-services
     },
+=======
+      {
+        category: IngredientCategory.IMAGE,
+        id: 'ingredient-id-4',
+        metadata: null,
+        metadataId: 'metadata-id-2',
+      },
+    ],
+  };
+
+  beforeEach(async () => {
+    imageJobs.clear();
+    prisma.mediaGenerationDispatch.findMany.mockReset().mockResolvedValue([]);
+    prisma.workflowNodeContinuation.findMany.mockReset().mockResolvedValue([]);
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        CronIngredientsService,
+        { provide: PrismaService, useValue: prisma },
+        {
+          provide: getQueueToken(IMAGE_GENERATION_QUEUE),
+          useValue: { getJob: async (id: string) => imageJobs.get(id) },
+        },
+        {
+          provide: VideoProviderPollQueueService,
+          useValue: { recover: vi.fn() },
+        },
+        { provide: VoyagerPollQueueService, useValue: { schedule: vi.fn() } },
+        {
+          provide: HiggsFieldPollQueueService,
+          useValue: { schedule: vi.fn() },
+        },
+        {
+          provide: ActivitiesService,
+          useValue: {
+            findOne: vi.fn(),
+            update: vi.fn(),
+          },
+        },
+        { provide: ActivityRecorderService, useExisting: ActivitiesService },
+        {
+          provide: IngredientsService,
+          useValue: {
+            findAll: vi.fn(),
+            patchAll: vi.fn(),
+          },
+        },
+        {
+          provide: MetadataService,
+          useValue: {
+            patch: vi.fn(),
+          },
+        },
+        {
+          provide: FilesClientService,
+          useValue: {
+            extractMetadataFromUrl: vi.fn(),
+            getPresignedDownloadUrlForObjectKey: vi.fn(),
+          },
+        },
+        {
+          provide: ConfigService,
+          useValue: {
+            ingredientsEndpoint: 'https://test-ingredients',
+          },
+        },
+        {
+          provide: CacheService,
+          useValue: {
+            acquireLock: vi.fn().mockResolvedValue(true),
+            releaseLock: vi.fn().mockResolvedValue(undefined),
+          },
+        },
+        {
+          provide: LoggerService,
+          useValue: {
+            debug: vi.fn(),
+            error: vi.fn(),
+            log: vi.fn(),
+            warn: vi.fn(),
+          },
+        },
+        {
+          provide: ReplicatePollQueueService,
+          useValue: { recover: vi.fn().mockResolvedValue('job-1') },
+        },
+      ],
+    }).compile();
+
+    service = module.get<CronIngredientsService>(CronIngredientsService);
+    activitiesService = module.get(ActivitiesService);
+    ingredientsService = module.get(IngredientsService);
+    metadataService = module.get(MetadataService);
+    filesClientService = module.get(FilesClientService);
+    configService = module.get(ConfigService);
+    cacheService = module.get(CacheService);
+    loggerService = module.get(LoggerService);
+    replicatePollQueue = module.get(ReplicatePollQueueService);
+>>>>>>> origin/master
   });
   const ingredients = tables.table('ingredient');
   const locks = new Set<string>();
@@ -358,9 +493,360 @@ describe('failing an ingredient that hangs', () => {
       resultId: 'voice',
       resultType: 'VOICE',
     });
+<<<<<<< tests-worker-services
     expect(JSON.parse(String(plain.value))).toEqual({
       error: TIMED_OUT,
       ingredientId: 'plain',
+=======
+
+    it('reports timed-out generations to Sentry with the provider and model', async () => {
+      ingredientsService.findAll.mockResolvedValue({
+        docs: [
+          {
+            category: IngredientCategory.VIDEO,
+            generationStage: 'queued',
+            id: 'ingredient-id-1',
+            metadata: {
+              externalId: 'pred-1',
+              externalProvider: 'replicate',
+              model: 'bytedance/seedance-2.5',
+            },
+            modelUsed: 'bytedance/seedance-2.5',
+            status: IngredientStatus.PROCESSING,
+          },
+          {
+            category: IngredientCategory.VIDEO,
+            generationStage: 'queued',
+            id: 'ingredient-id-2',
+            metadata: {
+              externalId: null,
+              externalProvider: 'replicate',
+              model: 'bytedance/seedance-2.5',
+            },
+            modelUsed: 'bytedance/seedance-2.5',
+            status: IngredientStatus.PROCESSING,
+          },
+          {
+            category: IngredientCategory.IMAGE,
+            id: 'ingredient-id-3',
+            metadata: null,
+            status: IngredientStatus.PROCESSING,
+          },
+        ],
+      } as unknown as AggregatePaginateResult<IngredientEntity>);
+      ingredientsService.patchAll.mockResolvedValue({
+        modifiedCount: 3,
+        modifiedIds: ['ingredient-id-1', 'ingredient-id-2', 'ingredient-id-3'],
+      });
+
+      await service.checkStuckProcessingIngredients();
+
+      expect(Sentry.captureMessage).toHaveBeenCalledTimes(2);
+      expect(Sentry.captureMessage).toHaveBeenCalledWith(
+        'Studio generations timed out while processing',
+        {
+          extra: {
+            count: 2,
+            dispatchStates: { accepted: 1, unrecorded: 1 },
+            ingredientIds: ['ingredient-id-1', 'ingredient-id-2'],
+            lastStages: ['queued'],
+            modifiedCount: 3,
+          },
+          level: 'error',
+          tags: {
+            category: IngredientCategory.VIDEO,
+            cron: 'ingredient-processing-timeout',
+            model: 'bytedance/seedance-2.5',
+            origin: 'unknown',
+            provider: 'replicate',
+          },
+        },
+      );
+      expect(Sentry.captureMessage).toHaveBeenCalledWith(
+        'Studio generations timed out while processing',
+        expect.objectContaining({
+          extra: expect.objectContaining({
+            count: 1,
+            dispatchStates: { unrecorded: 1 },
+            ingredientIds: ['ingredient-id-3'],
+          }),
+          tags: {
+            category: IngredientCategory.IMAGE,
+            cron: 'ingredient-processing-timeout',
+            model: 'unknown',
+            origin: 'unknown',
+            provider: 'unknown',
+          },
+        }),
+      );
+    });
+
+    it('leaves a direct upload alone for the hour its caller was given', async () => {
+      ingredientsService.findAll.mockResolvedValue({
+        docs: [],
+      } as unknown as AggregatePaginateResult<IngredientEntity>);
+
+      await service.checkStuckProcessingIngredients();
+
+      const [{ where }] = ingredientsService.findAll.mock
+        .calls[0] as unknown as [
+        {
+          where: {
+            NOT: Array<{ createdAt: { gte: Date }; origin?: IngredientOrigin }>;
+          };
+        },
+      ];
+      const kept = where.NOT.filter(
+        (clause) => clause.origin === IngredientOrigin.UPLOADED,
+      ).map((clause) =>
+        Math.round((Date.now() - clause.createdAt.gte.getTime()) / 60_000),
+      );
+      expect(kept).toEqual([60]);
+    });
+
+    it('reports a stalled generation, not an upload nobody finished', async () => {
+      const image = (id: string, origin: IngredientOrigin) => ({
+        category: IngredientCategory.IMAGE,
+        id,
+        metadata: null,
+        organizationId: 'org-test',
+        origin,
+        status: IngredientStatus.PROCESSING,
+      });
+      ingredientsService.findAll.mockResolvedValue({
+        docs: [
+          image('upload-1', IngredientOrigin.UPLOADED),
+          image('generation-1', IngredientOrigin.GENERATED),
+        ],
+      } as unknown as AggregatePaginateResult<IngredientEntity>);
+      ingredientsService.patchAll.mockResolvedValue({
+        modifiedCount: 2,
+        modifiedIds: ['upload-1', 'generation-1'],
+      });
+
+      await service.checkStuckProcessingIngredients();
+
+      const reports = vi
+        .mocked(Sentry.captureMessage)
+        .mock.calls.map(([, context]) => {
+          const { extra, tags } = context as {
+            extra: { ingredientIds: string[] };
+            tags: { origin: string };
+          };
+          return [tags.origin, extra.ingredientIds];
+        });
+      expect(reports).toEqual([[IngredientOrigin.GENERATED, ['generation-1']]]);
+      // The upload is still closed.
+      expect(ingredientsService.patchAll).toHaveBeenCalledWith(
+        expect.objectContaining({ id: { in: ['upload-1', 'generation-1'] } }),
+        expect.anything(),
+        expect.anything(),
+      );
+    });
+
+    describe('how far a timed-out generation got', () => {
+      const image = (id: string, sourceActionId?: string) => ({
+        category: IngredientCategory.IMAGE,
+        id,
+        metadata: { externalId: null, model: 'google/nano-banana-pro' },
+        organizationId: 'org-test',
+        sourceActionId,
+        status: IngredientStatus.PROCESSING,
+      });
+      const claim = (
+        ingredientId: string,
+        sourceActionId: string,
+        ingredientIds: string[],
+        submission: string,
+        state = 'active',
+      ) => ({
+        category: IngredientCategory.IMAGE,
+        ingredientId,
+        ingredientIds,
+        organizationId: 'org-test',
+        sourceActionId,
+        state,
+        submission,
+      });
+      const timeOut = async (docs: ReturnType<typeof image>[]) => {
+        vi.mocked(Sentry.captureMessage).mockClear();
+        ingredientsService.findAll.mockResolvedValue({
+          docs,
+        } as unknown as AggregatePaginateResult<IngredientEntity>);
+        ingredientsService.patchAll.mockResolvedValue({
+          modifiedCount: docs.length,
+          modifiedIds: docs.map((doc) => doc.id),
+        });
+        await service.checkStuckProcessingIngredients();
+        return vi.mocked(Sentry.captureMessage).mock.calls.map(
+          ([, details]) =>
+            details as {
+              extra: { dispatchStates: Record<string, number> };
+              tags: { provider: string };
+            },
+        );
+      };
+
+      it('separates claimed, queued, submitted and failed requests', async () => {
+        prisma.mediaGenerationDispatch.findMany.mockResolvedValue([
+          claim('claimed', 'action-1', ['claimed'], 'pending'),
+          claim(
+            'queued',
+            'action-2',
+            ['queued', 'queued', 'queued-2'],
+            'pending',
+          ),
+          claim('sent', 'action-3', ['sent', 'sent'], 'started'),
+          claim(
+            'failed',
+            'action-4',
+            ['failed', 'failed'],
+            'started',
+            'failed',
+          ),
+        ]);
+
+        const reports = await timeOut([
+          image('claimed', 'action-1'),
+          image('queued', 'action-2'),
+          image('queued-2', 'action-2'),
+          image('sent', 'action-3'),
+          image('failed', 'action-4'),
+          image('no-record'),
+        ]);
+
+        expect(reports.map((report) => report.extra.dispatchStates)).toEqual([
+          {
+            claimed: 1,
+            failed: 1,
+            'outcome-unknown': 1,
+            queued: 2,
+            unrecorded: 1,
+          },
+        ]);
+      });
+
+      it('separates an image job still in the queue from one a worker took', async () => {
+        imageJobs.set('image-gen-waiting', {});
+        imageJobs.set('image-gen-taken', { processedOn: 1 });
+        imageJobs.set('image-gen-sent', { processedOn: 1 });
+        prisma.mediaGenerationDispatch.findMany.mockResolvedValue([
+          claim('waiting', 'action-1', ['waiting', 'waiting'], 'pending'),
+          claim('taken', 'action-2', ['taken', 'taken', 'taken-2'], 'pending'),
+          claim('sent', 'action-3', ['sent', 'sent'], 'started'),
+        ]);
+
+        const reports = await timeOut([
+          image('waiting', 'action-1'),
+          image('taken', 'action-2'),
+          image('taken-2', 'action-2'),
+          image('sent', 'action-3'),
+        ]);
+
+        expect(reports.map((report) => report.extra.dispatchStates)).toEqual([
+          { 'outcome-unknown': 1, 'picked-up': 2, queued: 1 },
+        ]);
+      });
+
+      it('names the provider of a workflow output with no receipt', async () => {
+        const continuation = {
+          externalId: null,
+          ingredientId: 'image-1',
+          organizationId: 'org-test',
+          provider: 'replicate',
+          status: 'PENDING_SUBMISSION',
+        };
+        prisma.workflowNodeContinuation.findMany.mockResolvedValue([
+          continuation,
+          {
+            ...continuation,
+            externalId: 'prediction-2',
+            ingredientId: 'image-2',
+            status: 'WAITING_PROVIDER',
+          },
+        ]);
+
+        const reports = await timeOut([image('image-1'), image('image-2')]);
+
+        expect(reports).toHaveLength(1);
+        expect(reports[0]?.tags.provider).toBe('replicate');
+        expect(reports[0]?.extra.dispatchStates).toEqual({
+          accepted: 1,
+          'outcome-unknown': 1,
+        });
+      });
+
+      it("ignores another organization's claim on the same action", async () => {
+        prisma.mediaGenerationDispatch.findMany.mockResolvedValue([
+          {
+            ...claim('image-1', 'action-1', ['image-1'], 'started'),
+            organizationId: 'org-other',
+          },
+        ]);
+
+        const [report] = await timeOut([image('image-1', 'action-1')]);
+
+        expect(report?.extra.dispatchStates).toEqual({ unrecorded: 1 });
+      });
+
+      it('still reports when the dispatch state cannot be read', async () => {
+        prisma.workflowNodeContinuation.findMany.mockRejectedValue(
+          new Error('database unavailable'),
+        );
+
+        const [report] = await timeOut([image('image-1')]);
+
+        expect(report?.extra.dispatchStates).toEqual({ unknown: 1 });
+      });
+    });
+
+    it('does not report to Sentry when nothing timed out', async () => {
+      ingredientsService.findAll.mockResolvedValue({
+        docs: [],
+      } as unknown as AggregatePaginateResult<IngredientEntity>);
+
+      await service.checkStuckProcessingIngredients();
+
+      expect(Sentry.captureMessage).not.toHaveBeenCalled();
+    });
+
+    it('should skip if already running', async () => {
+      cacheService.acquireLock.mockResolvedValueOnce(false);
+
+      await service.checkStuckProcessingIngredients();
+
+      expect(loggerService.debug).toHaveBeenCalledWith(
+        expect.stringContaining('lock held'),
+        expect.any(String),
+      );
+    });
+
+    it('should handle no stuck ingredients found', async () => {
+      ingredientsService.findAll.mockResolvedValue({
+        docs: [],
+      } as unknown as AggregatePaginateResult<IngredientEntity>);
+
+      await service.checkStuckProcessingIngredients();
+
+      expect(ingredientsService.patchAll).not.toHaveBeenCalled();
+      expect(loggerService.debug).toHaveBeenCalledWith(
+        expect.stringContaining('No stuck processing ingredients found'),
+        expect.any(String),
+      );
+    });
+
+    it('should handle errors gracefully', async () => {
+      const error = new Error('Database error');
+      ingredientsService.findAll.mockRejectedValue(error);
+
+      await service.checkStuckProcessingIngredients();
+
+      expect(loggerService.error).toHaveBeenCalledWith(
+        expect.stringContaining('Ingredient timeout check cycle failed'),
+        error,
+        expect.any(String),
+      );
+>>>>>>> origin/master
     });
     expect([broken, plain, voice, foreign].map(({ key }) => key)).toEqual([
       ActivityKey.VOICE_PROCESSING,
