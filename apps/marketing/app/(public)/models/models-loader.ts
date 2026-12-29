@@ -1,3 +1,4 @@
+import type { PublicModelCreditRate } from '@genfeedai/contracts/interfaces';
 import { EnvironmentService } from '@services/core/environment.service';
 import { cache } from 'react';
 
@@ -9,6 +10,8 @@ export interface PublicModelCatalogItem {
   capabilities: string[];
   category: string;
   costTier?: string;
+  /** What a customer pays per unit and variant; empty when not stated. */
+  creditRates: PublicModelCreditRate[];
   defaultAspectRatio?: string;
   defaultDuration?: number;
   description?: string;
@@ -55,6 +58,19 @@ function numberArray(value: unknown): number[] {
     : [];
 }
 
+function creditRates(value: unknown): PublicModelCreditRate[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (rate): rate is PublicModelCreditRate =>
+      typeof rate?.unit === 'string' &&
+      typeof rate.creditsPerUnit === 'number' &&
+      Number.isFinite(rate.creditsPerUnit) &&
+      rate.creditsPerUnit >= 0 &&
+      typeof rate.when === 'object' &&
+      rate.when !== null,
+  );
+}
+
 function toCatalogItem(
   resource: CatalogResource,
 ): PublicModelCatalogItem | null {
@@ -78,6 +94,7 @@ function toCatalogItem(
     ...(typeof attributes.costTier === 'string'
       ? { costTier: attributes.costTier }
       : {}),
+    creditRates: creditRates(attributes.creditRates),
     ...(typeof attributes.defaultAspectRatio === 'string'
       ? { defaultAspectRatio: attributes.defaultAspectRatio }
       : {}),
@@ -116,7 +133,7 @@ export const getPublicModels = cache(
       for (let page = 1; page <= MAX_CATALOG_PAGES; page += 1) {
         const response = await fetch(
           `${EnvironmentService.apiEndpoint}/public/models?limit=${CATALOG_PAGE_SIZE}&page=${page}`,
-          { next: { revalidate: 3600 } },
+          { next: { revalidate: 600 } },
         );
 
         if (!response.ok) {

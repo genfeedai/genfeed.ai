@@ -3,9 +3,7 @@
 import type { PublicModelDetail } from '@genfeedai/contracts/interfaces';
 import ModelBenchmarkComparisonSection from '@public/models/[slug]/model-benchmark-comparison';
 import type { ModelBenchmarkSummary } from '@public/models/[slug]/model-benchmark-loader';
-import ModelPricingExplorer, {
-  ModelPriceHistorySection,
-} from '@public/models/[slug]/model-pricing-explorer';
+import ModelPricingExplorer from '@public/models/[slug]/model-pricing-explorer';
 import ModelSampleOutputsSection from '@public/models/[slug]/model-sample-outputs';
 import {
   SegmentedControl,
@@ -14,7 +12,7 @@ import {
 import { MetaLine } from '@ui/typography/meta-line';
 import { useMemo, useState } from 'react';
 
-type ModelSectionTab = 'pricing' | 'outputs' | 'history' | 'specs';
+type ModelSectionTab = 'pricing' | 'outputs' | 'specs';
 
 interface ModelDetailTabsProps {
   benchmark?: ModelBenchmarkSummary | null;
@@ -56,16 +54,9 @@ export default function ModelDetailTabs({
         value: 'outputs',
       });
     }
-    if (model.priceHistory.length > 0) {
-      items.push({
-        badge: String(model.priceHistory.length),
-        label: 'Price history',
-        value: 'history',
-      });
-    }
     items.push({ label: 'Specs', value: 'specs' });
     return items;
-  }, [hasOutputsTab, model.priceHistory.length, totalOutputsCount]);
+  }, [hasOutputsTab, totalOutputsCount]);
 
   const resolvedTab: ModelSectionTab = options.some(
     (option) => option.value === activeTab,
@@ -103,10 +94,6 @@ export default function ModelDetailTabs({
             />
           ) : null}
         </div>
-      ) : null}
-
-      {resolvedTab === 'history' ? (
-        <ModelPriceHistorySection model={model} />
       ) : null}
 
       {resolvedTab === 'specs' ? (

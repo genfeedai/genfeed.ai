@@ -13,8 +13,6 @@ export type ScanLimitToken = {
 export interface PricingTokens {
   /** Number formatted for the page language. */
   fmt: (value: number) => string;
-  /** Markup on provider price that generation is billed at, in percent. */
-  generationMarkupPercent: number;
   /** Dollar amount formatted for the page language. */
   usd: (value: number) => string;
   apiRateCreator: number;
@@ -23,8 +21,6 @@ export interface PricingTokens {
   creatorName: string;
   creatorPrice: number;
   doneWithYouMonthlyPrice: number;
-  imageMaxCredits: number;
-  imageMinCredits: number;
   /** The Pro launch promotion, or null once it is retired. */
   launch: {
     launchPrice: number;
@@ -144,6 +140,8 @@ export interface PricingPageCopy {
     creditsRange: (credits: number, maxCredits?: number) => string;
     labels: readonly [string, string, string, string, string, string];
     note: string;
+    /** Stands in for a price the API did not give. */
+    priceInStudio: string;
     pricedByLength: string;
     title: string;
   };

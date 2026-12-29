@@ -140,7 +140,7 @@ export const buildFaqCategoriesDe: FaqCategoriesBuilder = (t) => ({
         question: 'Gibt es eine kostenlose Option?',
       },
       {
-        answer: `Ein FLUX.3-Bild kostet ${t.imageMinCredits} bis ${t.imageMaxCredits} Credits bei 1K bis 2K. Video, Avatar, Stimme und Artikel hängen von Modell und Länge ab: der Preis des Anbieters plus ${t.generationMarkup} %. Jeder Auftrag zeigt seinen Preis vor dem Start, und Sie können jeden Betrag ab ${t.paygMinPurchase} aufladen.`,
+        answer: `${t.imageCredits ? `Ein FLUX.3-Bild kostet ${t.imageCredits.text} Credits bei 1K bis 2K. Video` : 'Die Preise für Bild, Video'}, Avatar, Stimme und Artikel hängen von Modell und Länge ab. Der Preis steht in Credits und wird vor dem Generieren angezeigt. Sie können jeden Betrag ab ${t.paygMinPurchase} aufladen.`,
         question: 'Was kosten die Ergebnisse?',
       },
       {

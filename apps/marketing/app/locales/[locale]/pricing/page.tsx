@@ -1,3 +1,4 @@
+import { getModelPrices } from '@data/model-prices-loader';
 import PricingContent from '@public/pricing/pricing-content';
 import {
   buildPricingJsonLdScript,
@@ -11,6 +12,9 @@ import {
 } from '@website-src/i18n/marketing-locales';
 import type { Metadata, ResolvingMetadata } from 'next';
 import { notFound } from 'next/navigation';
+
+/** The API caches prices for an hour; a changed one shows soon after. */
+export const revalidate = 600;
 
 interface LocalePricingPageProps {
   params: Promise<{ locale: string }>;
@@ -52,7 +56,7 @@ export default async function LocalePricingPage({
       <script type="application/ld+json">
         {buildPricingJsonLdScript(locale)}
       </script>
-      <PricingContent locale={locale} />
+      <PricingContent locale={locale} prices={await getModelPrices()} />
     </>
   );
 }
