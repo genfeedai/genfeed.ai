@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { GENERATION_CANCELLED_BY_USER } from '@api/collections/ingredients/constants/generation-cancellation.constants';
 import {
   INGREDIENT_PROCESSING_TIMEOUT_ERROR,
   INGREDIENT_TIMEOUT_RECOVERY_WINDOW_MS,
@@ -18,7 +19,11 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type { IFileMetadata } from '@genfeedai/contracts/interfaces';
 import type { WorkflowGenerationNodeAllocation } from '@genfeedai/contracts/interfaces/billing';
-import { Prisma, WorkflowNodeContinuationStatus } from '@genfeedai/prisma';
+import {
+  Prisma,
+  type WorkflowNodeContinuation,
+  WorkflowNodeContinuationStatus,
+} from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -175,6 +180,7 @@ export class WorkflowFalOutputFinalizationService {
         status: WorkflowNodeContinuationStatus.WAITING_PROVIDER,
         OR: [
           { externalId: { startsWith: OUTPUT_URL_PREFIX } },
+          { ingredient: { is: { isDeleted: true } } },
           {
             ingredient: {
               is: {
@@ -210,6 +216,36 @@ export class WorkflowFalOutputFinalizationService {
   }
 
   /**
+   * Deleting a video before it is stored cancels it: nobody reads it any more.
+   * It is closed like any other cancel, so restoring it from the trash brings
+   * back a cancelled video, not one that is still expected. A video that was
+   * stored first keeps its state, and with it its charge.
+   */
+  private async cancelDeletedOutput(
+    ingredientId: string,
+    organizationId: string,
+  ): Promise<void> {
+    await this.prisma.ingredient.updateMany({
+      data: {
+        generationError: GENERATION_CANCELLED_BY_USER,
+        status: IngredientStatus.FAILED,
+      },
+      where: {
+        id: ingredientId,
+        isDeleted: true,
+        OR: [
+          { status: IngredientStatus.PROCESSING },
+          {
+            generationError: INGREDIENT_PROCESSING_TIMEOUT_ERROR,
+            status: IngredientStatus.FAILED,
+          },
+        ],
+        organizationId,
+      },
+    });
+  }
+
+  /**
    * Where the poll queue left a video the supplier accepted as a job. It only
    * still reads one that is processing, or that timed out inside the recovery
    * window; every other failure, a user's cancel included, is final.
@@ -220,9 +256,10 @@ export class WorkflowFalOutputFinalizationService {
   ): Promise<
     { state: 'stored' | 'waiting' } | { error: string; state: 'failed' }
   > {
+    // tenant-scope-ignore: scoped by organizationId; a deleted output still ends its step
     const output = await this.prisma.ingredient.findFirst({
       select: { createdAt: true, generationError: true, status: true },
-      where: { id: ingredientId, organizationId, isDeleted: false },
+      where: { id: ingredientId, organizationId },
     });
     if (!output || output.status === IngredientStatus.PROCESSING)
       return { state: 'waiting' };
@@ -238,12 +275,12 @@ export class WorkflowFalOutputFinalizationService {
     ingredientId: string,
     organizationId: string,
   ): Promise<void> {
+    // tenant-scope-ignore: scoped by organizationId; a stored output is charged even after it was deleted
     const stored = await this.prisma.ingredient.findFirst({
       select: { s3Key: true, status: true },
       where: {
         id: ingredientId,
         organizationId,
-        isDeleted: false,
         category: IngredientCategory.VIDEO,
       },
     });
@@ -283,6 +320,39 @@ export class WorkflowFalOutputFinalizationService {
     return allocation;
   }
 
+  /**
+   * Ends a wait that has nothing to store: the output was cancelled or failed,
+   * or it is still being made. Null when there is an output to store.
+   */
+  private async settleWithoutStoring(
+    row: Pick<
+      WorkflowNodeContinuation,
+      'externalId' | 'id' | 'ingredientId' | 'provider'
+    >,
+    organizationId: string,
+  ): Promise<boolean | null> {
+    await this.cancelDeletedOutput(row.ingredientId, organizationId);
+    const polled = await this.readPolledOutput(
+      row.ingredientId,
+      organizationId,
+    );
+    const isCancelled =
+      polled.state === 'failed' &&
+      polled.error === GENERATION_CANCELLED_BY_USER;
+    if (row.externalId?.startsWith(OUTPUT_URL_PREFIX) && !isCancelled)
+      return null;
+    if (polled.state === 'waiting') return false;
+    if (polled.state !== 'failed') return null;
+    await this.continuations.recordProviderSettlement({
+      error: polled.error,
+      identity: { continuationId: row.id, organizationId },
+      provider: row.provider,
+      providerResult: { externalId: row.externalId },
+      succeeded: false,
+    });
+    return true;
+  }
+
   async finalize(
     continuationId: string,
     organizationId: string,
@@ -305,23 +375,8 @@ export class WorkflowFalOutputFinalizationService {
     )
       return false;
     const isOutputUrl = row.externalId.startsWith(OUTPUT_URL_PREFIX);
-    if (!isOutputUrl) {
-      const polled = await this.readPolledOutput(
-        row.ingredientId,
-        organizationId,
-      );
-      if (polled.state === 'waiting') return false;
-      if (polled.state === 'failed') {
-        await this.continuations.recordProviderSettlement({
-          error: polled.error,
-          identity: { continuationId, organizationId },
-          provider,
-          providerResult: { externalId: row.externalId },
-          succeeded: false,
-        });
-        return true;
-      }
-    }
+    const settled = await this.settleWithoutStoring(row, organizationId);
+    if (settled !== null) return settled;
     const lease = record(original.falOutputIngestion);
     if (
       typeof lease.startedAt === 'string' &&
@@ -345,12 +400,12 @@ export class WorkflowFalOutputFinalizationService {
     });
     if (claimed.count !== 1) return false;
     try {
+      // tenant-scope-ignore: scoped by organizationId; a stored output is charged even after it was deleted
       const artifact = await this.prisma.ingredient.findFirst({
         include: { metadata: true },
         where: {
           id: row.ingredientId,
           organizationId: organizationId,
-          isDeleted: false,
           category: IngredientCategory.VIDEO,
         },
       });
