@@ -70,6 +70,21 @@ describe('PlannedRuns', () => {
     );
   });
 
+  it('keeps the next run beside the name, where a phone has no other column', () => {
+    state.items = [schedule('a', '2026-12-30T09:00:00.000Z')];
+    render(<PlannedRuns query="" />);
+    const time = 'Wed, Dec 30, 9:00 AM UTC';
+    const [name, , nextRun] = within(screen.getByRole('table')).getAllByRole(
+      'cell',
+    );
+
+    expect(name).toHaveTextContent(time);
+    expect(within(name as HTMLElement).getByText(time)).toHaveClass(
+      'md:hidden',
+    );
+    expect(nextRun).toHaveClass('hidden', 'md:table-cell');
+  });
+
   it('narrows to the search', () => {
     render(<PlannedRuns query="schedule B" />);
 

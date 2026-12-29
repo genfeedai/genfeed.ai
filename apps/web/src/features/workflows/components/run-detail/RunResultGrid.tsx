@@ -6,7 +6,10 @@ import CollectionGrid from '@ui/collection/CollectionGrid';
 import RunResultCard from '@/features/workflows/components/run-detail/RunResultCard';
 import type { RunResultGridProps } from '@/features/workflows/props/run-detail.props';
 
-/** Every asset of a run: one fills the page, several share it. */
+/**
+ * Every asset of a run, final one first. A result its last step made alone
+ * fills the page, with what led to it below; versions of one step share it.
+ */
 export default function RunResultGrid({
   ingredients,
   isLoadingMedia,
@@ -28,9 +31,23 @@ export default function RunResultGrid({
     />
   ));
 
-  return cards.length === 1 ? (
-    cards[0]
-  ) : (
-    <CollectionGrid maxColumns={2}>{cards}</CollectionGrid>
+  const stepOf = (index: number) => outputs[index]?.nodeIds.join();
+  const hasVersions = outputs.some(
+    (_, index) => index > 0 && stepOf(index) === stepOf(0),
+  );
+  const lead = hasVersions ? [] : cards.slice(0, 1);
+  const shared = cards.slice(lead.length);
+
+  return (
+    <>
+      {lead}
+      {shared.length > 0 ? (
+        // A deleted result is a short note, so it must not stretch to the
+        // height of the picture beside it.
+        <CollectionGrid className="items-start" maxColumns={2}>
+          {shared}
+        </CollectionGrid>
+      ) : null}
+    </>
   );
 }
