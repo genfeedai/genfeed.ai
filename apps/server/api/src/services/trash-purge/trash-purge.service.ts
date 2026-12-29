@@ -94,7 +94,7 @@ export class TrashPurgeService {
       for (let i = 0; i < rows.length; i += DELETE_CONCURRENCY) {
         const chunk = rows.slice(i, i + DELETE_CONCURRENCY);
         const outcomes = await Promise.all(
-          chunk.map((row) => this.purge(row, cutoff, now)),
+          chunk.map((row) => this.purge(row, cutoff)),
         );
         for (const outcome of outcomes) {
           if (outcome === 'purged') {
@@ -173,13 +173,12 @@ export class TrashPurgeService {
    * listed is not claimed and nothing is deleted for it. A failed delete gives
    * the claim back so the next run retries.
    */
-  private async purge(
-    row: TrashRow,
-    cutoff: Date,
-    now: Date,
-  ): Promise<PurgeOutcome> {
+  private async purge(row: TrashRow, cutoff: Date): Promise<PurgeOutcome> {
     const organizationId = row.organizationId;
     if (!organizationId) return 'skipped';
+    // The real time, not the start of the run: an import of the same source waits
+    // from here until the files are gone (`TRASH_PURGE_DELETE_WINDOW_MS`).
+    let claimedAt: Date;
 
     try {
       const coveredPost = await this.prisma.post.findFirst({
@@ -193,8 +192,9 @@ export class TrashPurgeService {
       });
       if (coveredPost) return 'skipped';
 
+      claimedAt = new Date();
       const claim = await this.prisma.ingredient.updateMany({
-        data: { storagePurgedAt: now },
+        data: { storagePurgedAt: claimedAt },
         where: scopedWhere(organizationId, {
           ...TrashPurgeService.purgeableWhere(cutoff),
           id: row.id,
@@ -213,7 +213,7 @@ export class TrashPurgeService {
       return 'purged';
     } catch (error: unknown) {
       this.reportFailure(error, organizationId, row.id);
-      await this.releaseClaim(organizationId, row.id, now);
+      await this.releaseClaim(organizationId, row.id, claimedAt);
       return 'failed';
     }
   }

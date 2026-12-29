@@ -10,6 +10,7 @@ import type {
   SourceUrlImport,
   SourceUrlImportScope,
 } from '@api/services/agent-source-ingest/agent-source-ingest.interface';
+import { TRASH_PURGE_DELETE_WINDOW_MS } from '@api/services/trash-purge/trash-purge.constants';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientOrigin } from '@genfeedai/contracts';
 import {
@@ -253,12 +254,51 @@ export class AgentSourceIngestService {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
-      )
+      ) {
+        if (await this.reviveDeletedSource(input.ingredientId, context)) return;
         throw new ConflictException(
-          'This source import already exists. Reopen it before retrying.',
+          'This source import already exists, or its old files are still being deleted. Reopen it, or try again in 10 minutes.',
         );
+      }
       throw error;
     }
+  }
+
+  /**
+   * Imports again into the ingredient of the same source that was deleted from
+   * the Library: its id is fixed, so a second row can never be added. Not while
+   * the trash purge may still delete its files: it would delete the new one too.
+   */
+  private async reviveDeletedSource(
+    ingredientId: string,
+    context: SourceUrlImportScope,
+  ): Promise<boolean> {
+    const revived = await this.prisma.ingredient.updateMany({
+      where: {
+        id: ingredientId,
+        organizationId: context.organizationId,
+        brandId: context.brandId ?? null,
+        isDeleted: true,
+        OR: [
+          { storagePurgedAt: null },
+          {
+            storagePurgedAt: {
+              lt: new Date(Date.now() - TRASH_PURGE_DELETE_WINDOW_MS),
+            },
+          },
+        ],
+      },
+      data: {
+        isDeleted: false,
+        status: IngredientStatus.PROCESSING,
+        generationError: null,
+        generationStage: null,
+        storagePurgedAt: null,
+        // The purge deletes the thumbnail with the other files.
+        thumbnailKey: null,
+      },
+    });
+    return revived.count === 1;
   }
 
   private async useExistingSource(

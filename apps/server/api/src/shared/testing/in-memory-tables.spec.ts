@@ -216,6 +216,69 @@ describe('in-memory tables', () => {
     );
   });
 
+  it('writes the one row a row points to with it, all or nothing', async () => {
+    const tables = createInMemoryTables({
+      relations: {
+        post: {
+          author: { from: 'authorId', table: 'author', to: 'id' },
+          detail: { from: 'detailId', table: 'detail', to: 'id' },
+        },
+      },
+      unique: { detail: ['label'], post: ['slug'] },
+    });
+    const prisma = createInMemoryPrisma(tables) as Client;
+    tables.insert('author', { id: 'ann' });
+    const create = (authorId: string) =>
+      prisma.post.create({
+        data: {
+          author: { connect: { id: authorId } },
+          detail: {
+            create: { label: tables.table('post').length ? 'again' : 'first' },
+          },
+          id: 'a',
+          slug: 'one',
+        },
+        include: { detail: true },
+      });
+
+    await expect(create('ann')).resolves.toMatchObject({
+      authorId: 'ann',
+      detail: { label: 'first' },
+    });
+    await expect(create('ann')).rejects.toMatchObject({ code: 'P2002' });
+    await expect(create('nobody')).rejects.toMatchObject({ code: 'P2025' });
+    await expect(
+      prisma.post.upsert({
+        create: { detail: { create: { label: 'other' } }, slug: 'one' },
+        update: {},
+        where: { id: 'x' },
+      }),
+    ).rejects.toMatchObject({ code: 'P2002' });
+    expect(tables.table('detail')).toHaveLength(1);
+
+    const relabel = (id: string) =>
+      prisma.post.update({
+        data: { detail: { update: { label: 'second' } } },
+        where: { id },
+      });
+    await relabel('a');
+    expect(tables.table('detail')).toMatchObject([{ label: 'second' }]);
+    tables.insert('post', { id: 'b' });
+    await expect(relabel('b')).rejects.toMatchObject({ code: 'P2025' });
+
+    tables.insert('detail', { id: 'taken', label: 'third' });
+    await expect(
+      prisma.post.update({
+        data: { detail: { update: { label: 'third' } } },
+        where: { id: 'a' },
+      }),
+    ).rejects.toMatchObject({ code: 'P2002' });
+    expect(tables.table('detail')).toMatchObject([
+      { label: 'second' },
+      { label: 'third' },
+    ]);
+  });
+
   it('deletes the rows it finds, and undoes it with its transaction', async () => {
     const { ids, prisma } = createWorld();
     const posts = (client: Client) =>
