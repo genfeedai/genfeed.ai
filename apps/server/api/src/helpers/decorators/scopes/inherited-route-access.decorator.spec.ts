@@ -57,6 +57,10 @@ describe('InheritedRouteAccess', () => {
     expect(scopesOf(PlainController as never)).toBeUndefined();
   });
 
+  it('keeps the route name, which the OpenAPI operation id is built from', () => {
+    expect(ScopedController.prototype.findOne.name).toBe('findOne');
+  });
+
   it('still serves the inherited route on the right instance', async () => {
     const module = await Test.createTestingModule({
       controllers: [PlainController, ScopedController],

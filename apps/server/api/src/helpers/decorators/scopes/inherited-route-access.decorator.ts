@@ -37,6 +37,8 @@ export function InheritedRouteAccess(
       const handler: RouteHandler = function (...args) {
         return inherited.apply(this, args);
       };
+      // The OpenAPI operation id is built from the handler's name.
+      Object.defineProperty(handler, 'name', { value: route });
       for (const key of Reflect.getMetadataKeys(inherited)) {
         Reflect.defineMetadata(
           key,

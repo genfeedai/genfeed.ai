@@ -2,24 +2,11 @@ import {
   assertPlatformAvailable,
   hiddenYoutubePostFilters,
 } from '@api/action-origin/youtube-app-only.policy';
-import { POST_LIST_INCLUDE } from '@api/collections/posts/constants/post-list-include.constant';
-import { orderedPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
-import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
-import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
-import { RefusePartnerKeys } from '@api/helpers/decorators/scopes/refuse-partner-keys.decorator';
-import { UnclaimedAgentAccess } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
-/**
- * PostsController - CRUD operations for posts
- * Handles: POST /, GET /, GET /:postId, PATCH /:postId, DELETE /:postId
- *
- * All other operations (generate, batch, thread, reply, enhance)
- * are in PostsOperationsController
- */
-
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { ContentEvaluationProjectionService } from '@api/collections/evaluations/services/content-evaluation-projection.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { POST_LIST_INCLUDE } from '@api/collections/posts/constants/post-list-include.constant';
 import { CreatePostDto } from '@api/collections/posts/dto/create-post.dto';
 import { PostsQueryDto } from '@api/collections/posts/dto/posts-query.dto';
 import { UpdatePostDto } from '@api/collections/posts/dto/update-post.dto';
@@ -31,17 +18,22 @@ import {
   assertPostExecutionTransition,
   storedExecutionState,
 } from '@api/collections/posts/services/post-execution-transition.util';
+import { orderedPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import {
   NOT_LIVE_WHERE,
   PUBLISHED_AND_LIVE_WHERE,
   postRollupExecutionStateFilter,
 } from '@api/collections/posts/services/post-provider-draft.filter';
 import { PostsService } from '@api/collections/posts/services/posts.service';
+import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
+import { RefusePartnerKeys } from '@api/helpers/decorators/scopes/refuse-partner-keys.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BrandScopeQueryDto } from '@api/helpers/dto/brand-scope-query.dto';
+import { UnclaimedAgentAccess } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import {

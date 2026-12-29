@@ -470,13 +470,12 @@ export class AgentThreadRuntimeController {
   }
 
   private resolveOrganizationId(user: User): string {
-    const organization = user.organizationId;
-    if (!organization) {
+    if (!user.organizationId) {
       throw new UnauthorizedException(
         'Invalid organization context. Please sign in again.',
       );
     }
-    return organization;
+    return user.organizationId;
   }
 
   private async resolveDatabaseUserId(user: User): Promise<string> {
@@ -485,14 +484,13 @@ export class AgentThreadRuntimeController {
       return metadataUserId;
     }
 
-    const userId = user.id;
-    if (!userId) {
+    if (!user.id) {
       throw new UnauthorizedException(
         'Missing user identity. Please sign in again.',
       );
     }
 
-    const dbUser = await this.usersService.findOne({ id: userId }, []);
+    const dbUser = await this.usersService.findOne({ id: user.id }, []);
     if (!dbUser?.id) {
       throw new UnauthorizedException('User account not found');
     }

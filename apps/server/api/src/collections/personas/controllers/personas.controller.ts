@@ -455,11 +455,8 @@ export class PersonasController extends BaseCRUDController<
   }
 
   /**
-   * Overrides the generic PATCH route to fold in member assignment: when
-   * `memberIds` is present in the body, apply the assignment (replaces the
-   * persona's assigned members) using the same service logic the former
-   * `POST /personas/:id/assign` route used, then delegate the rest of the
-   * update (ownership check, remaining fields) to the base PATCH flow.
+   * `memberIds` in the body replaces the persona's assigned members; the base
+   * PATCH flow does the rest (ownership check, remaining fields).
    */
   @Patch(':id')
   @RequiredScopes(...API_KEY_BRAND_EDIT_SCOPES)
@@ -477,8 +474,7 @@ export class PersonasController extends BaseCRUDController<
         'organizationId',
       );
       const memberIds = validatePersonaMemberIds(updateDto.memberIds);
-      // Applied directly here (not via the generic field patch) because
-      // assignedMembers is a relation set, not a plain scalar update.
+      // A relation set, so the generic field patch cannot write it.
       await this.personasService.assignMembers(personaId, memberIds, orgId);
     }
 

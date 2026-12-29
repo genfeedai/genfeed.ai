@@ -327,10 +327,8 @@ export class UsersController {
   }
 
   /**
-   * First-asset unlock gate — persist the per-user "explore anyway" escape hatch.
-   * Invalidates the access caches so the next `/auth/bootstrap` reflects the new
-   * `hasDismissedAssetGate` immediately (the payload is Redis-cached ~30s), which
-   * is what lets the client clear the locked nav/overlay without a stale window.
+   * First-asset unlock gate: stores the "explore anyway" choice and drops the
+   * access caches, so the next `/auth/bootstrap` (cached ~30s) unlocks the app.
    */
   @AnyMemberWrite()
   @ApiExcludeEndpoint()

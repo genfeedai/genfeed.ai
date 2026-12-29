@@ -496,6 +496,4 @@ export class OrganizationsRelationshipsController {
       return serializeCollection(request, IngredientSerializer, data);
     });
   }
-
-  // Nested videos/tags duals removed: prefer GET /videos and GET /tags?organization=
 }

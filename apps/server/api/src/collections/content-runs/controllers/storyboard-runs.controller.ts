@@ -112,14 +112,11 @@ export class StoryboardRunsController {
     @Param('runId') runId: string,
     @CurrentUser() user: User,
   ) {
+    const { organizationId } = resolveTenantReadScope(user);
     return serializeSingle(
       request,
       StoryboardRunSerializer,
-      await this.runs.get(
-        resolveTenantReadScope(user).organizationId,
-        brandId,
-        runId,
-      ),
+      await this.runs.get(organizationId, brandId, runId),
     );
   }
 
