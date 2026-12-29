@@ -85,6 +85,7 @@ export interface OutreachCampaignDocument
   schedule?: CampaignSchedule;
   startedAt?: Date | null;
   status: CampaignStatus;
+  totalDmsSent?: number;
   totalReplies?: number;
   totalSuccessful?: number;
   [key: string]: unknown;
