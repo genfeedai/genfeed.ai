@@ -3,6 +3,7 @@ import { AnalyticsProviderCollectionService } from '@api/analytics/services/anal
 import { AnalyticsSocialCollectionService } from '@api/analytics/services/analytics-social-collection.service';
 import { AnalyticsTwitterCollectionService } from '@api/analytics/services/analytics-twitter-collection.service';
 import { AnalyticsYouTubeCollectionService } from '@api/analytics/services/analytics-youtube-collection.service';
+import { CapturedReplyAnalyticsService } from '@api/analytics/services/captured-reply-analytics.service';
 import { PostAnalyticsCollectionStateService } from '@api/analytics/services/post-analytics-collection-state.service';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { BotActivitiesService } from '@api/collections/bot-activities/services/bot-activities.service';
@@ -145,6 +146,7 @@ describe('system workflow registration composition', () => {
           AnalyticsProviderCollectionService,
           AnalyticsSocialCollectionService,
           AnalyticsTwitterCollectionService,
+          CapturedReplyAnalyticsService,
           AnalyticsYouTubeCollectionService,
           AnalyticsSyncService,
           WorkflowExecutionQueueService,
