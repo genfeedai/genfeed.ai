@@ -12,6 +12,13 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // Every pinned post is looked up as a draft of the prepared brand in the
+      // workspace's own organization: a post of another organization is
+      // refused and no link is stored.
+      fields: ['MintContentPreviewDto.postIds'],
+      spec: 'endpoints/admin/warmup-accounts/warmup-previews.service.spec.ts',
+    },
+    {
       // The original and every picture are looked up inside the caller's
       // organization and brand: one from another organization has no price, so
       // no run can start and nothing is stored.

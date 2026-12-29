@@ -143,6 +143,8 @@ describe('redactSensitiveValue', () => {
     ['/v1/public/newsletter/c/', ''],
     ['/v1/public/newsletter/confirm/', ''],
     ['/v1/public/newsletter/unsubscribe/', '#top'],
+    ['/v1/public/previews/', ''],
+    ['/v1/public/previews/', '/claim'],
     ['/v1/public/youtube-clipper/', '/preview'],
   ])('redacts the key of a %s request URL', (before, after) => {
     for (const origin of ['', 'https://api.test']) {

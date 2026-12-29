@@ -11,21 +11,21 @@ import { useState } from 'react';
 type ClaimStatus = 'idle' | 'sending' | 'sent' | 'failed';
 
 /**
- * "Claim this profile" on a profile Genfeed prepared for someone. The header
- * renders it only while the profile can be claimed. It emails the claim link to the
- * address the profile was prepared for, never to the visitor, so only that
- * person can take it.
+ * "Claim this profile" on a profile Genfeed prepared for someone, shown only
+ * while the profile can be claimed. It emails the claim link to the address
+ * the profile was prepared for, never to the visitor, so only that person can
+ * take it.
  */
 export default function ClaimProfileButton({
-  brandId,
   className,
+  ...target
 }: ClaimProfileButtonProps): React.ReactElement {
   const [status, setStatus] = useState<ClaimStatus>('idle');
 
   async function claim(): Promise<void> {
     setStatus('sending');
     try {
-      setStatus((await requestProfileClaim(brandId)) ? 'sent' : 'failed');
+      setStatus((await requestProfileClaim(target)) ? 'sent' : 'failed');
     } catch {
       setStatus('failed');
     }

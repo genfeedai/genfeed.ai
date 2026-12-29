@@ -615,6 +615,29 @@ describe('warm-up workspace', () => {
       expect(world.outside()).toEqual(before);
     });
 
+    it('marks the private links of this workspace claimed, and no other', async () => {
+      const link = (id: string, organizationId: string, accountId: string) =>
+        world.table('contentPreview').push({
+          claimedAt: null,
+          id,
+          isDeleted: false,
+          organizationId,
+          warmupAccountId: accountId,
+        });
+      link('link-1', 'org-1', 'warmup-1');
+      link('link-2', 'org-2', 'warmup-2');
+
+      await claim();
+
+      expect(world.table('contentPreview')).toEqual([
+        expect.objectContaining({
+          claimedAt: NOW,
+          claimedByUserId: 'customer-1',
+        }),
+        expect.objectContaining({ claimedAt: null }),
+      ]);
+    });
+
     it('gives the admin role, whatever other roles there are', async () => {
       world.table('role').unshift({ id: 'role-x', isDeleted: false, key: 'x' });
 
