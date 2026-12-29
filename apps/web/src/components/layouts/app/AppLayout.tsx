@@ -21,8 +21,8 @@ import {
   useState,
 } from 'react';
 import NavigationProgress from '@/components/shell/NavigationProgress';
-import { ShellPanelToggleProvider } from '@/components/shell/topbar-leading/shell-panel-toggle.context';
 import TopbarLeadingControls from '@/components/shell/topbar-leading/TopbarLeadingControls';
+import { useSidePanel } from '@/components/side-panel/side-panel.context';
 import type { AppLayoutProps } from '@/props/layout/app-layout.props';
 import CollapsedSidebarToggle from './CollapsedSidebarToggle';
 import DesktopRail from './DesktopRail';
@@ -79,6 +79,8 @@ export default function AppLayout({
     railComponent,
     topbarComponent,
   });
+
+  const isPageCovered = useSidePanel()?.isFullWidth ?? false;
 
   // The drawer opens from a button elsewhere in the shell, not from a Dialog
   // trigger, so Radix has nothing to hand focus back to on close. Remember the
@@ -381,6 +383,7 @@ export default function AppLayout({
                   ) : null}
                   {hasPageHeader ? (
                     <PageHeader
+                      isCovered={isPageCovered}
                       isPinned={isDesktopNavigation}
                       onControlsElement={setControlsElement}
                       onIconActionsElement={setIconActionsElement}
@@ -413,17 +416,13 @@ export default function AppLayout({
     </SidebarNavigationProvider>
   );
 
-  const shellContent = (
-    <ShellPanelToggleProvider>{layoutContent}</ShellPanelToggleProvider>
-  );
-
   return (
     <ErrorBoundary>
       {providers
         ? (cloneElement(providers as ReactElement<{ children: ReactNode }>, {
-            children: shellContent,
+            children: layoutContent,
           }) as ReactElement)
-        : shellContent}
+        : layoutContent}
     </ErrorBoundary>
   );
 }

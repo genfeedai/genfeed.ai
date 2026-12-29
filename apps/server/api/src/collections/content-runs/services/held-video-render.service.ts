@@ -237,6 +237,36 @@ export class HeldVideoRenderService {
   }
 
   /**
+   * Gives up on a clip the provider delivered but the run cannot use. It is
+   * marked failed and refunded, so nobody pays for or keeps a broken version.
+   */
+  async reject(
+    scope: HeldVideoRenderScope,
+    render: HeldVideoRender,
+    error: unknown,
+    errorCode: string,
+  ): Promise<HeldVideoRenderOutcome> {
+    if (render.assetId)
+      await this.prisma.ingredient.updateMany({
+        where: scopedWhere(scope.organizationId, {
+          brandId: scope.brandId,
+          id: render.assetId,
+        }),
+        data: { generationError: errorCode, status: 'FAILED' as const },
+      });
+    const isReleased = await this.releaseHeld(scope, render);
+    this.report(scope, error, errorCode, {
+      operationId: render.operationId,
+      assetId: render.assetId,
+    });
+    return {
+      state: 'failed',
+      billing: isReleased ? 'released' : 'none',
+      errorCode,
+    };
+  }
+
+  /**
    * Fails a placeholder the provider never accepted so the Library stops
    * showing it as generating. Returns false when it may still be running.
    */

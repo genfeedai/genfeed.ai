@@ -4,6 +4,7 @@ import { expect, test } from '../../fixtures/auth.fixture';
 import { expectEmptyProjectLayout } from '../../utils/agent-output-layout';
 import { brandPath } from '../../utils/app-chrome';
 import { assertRouteRenders } from '../../utils/route-assertions';
+import { sidePanelToggle } from '../../utils/side-panel';
 
 // Client-side navigation, so Next keeps the previous route mounted in a
 // hidden React Activity (cacheComponents) the way a user's click does.
@@ -21,7 +22,7 @@ async function pushRoute(page: Page, route: string): Promise<void> {
  * Every page has the same columns, each with its own header row: the menu's
  * controls and the organization and brand switchers on the left, the
  * breadcrumb naming the page and the page's controls in the middle, and the
- * side panel's toggles in the window's right corner.
+ * side panel's toggle in the window's right corner.
  *
  * Auth and every API call are mocked by the fixtures.
  */
@@ -57,7 +58,7 @@ test.describe('Shell — top bar layout', () => {
       const breadcrumbBox = await breadcrumb.boundingBox();
       const trailingBox = await trailing.boundingBox();
       const togglesBox = await authenticatedPage
-        .getByTestId('topbar-panel-toggles')
+        .getByTestId('topbar-side-panel-toggle')
         .boundingBox();
       if (!rowBox || !breadcrumbBox || !trailingBox || !togglesBox) {
         throw new Error('The top bar did not lay out');
@@ -100,11 +101,11 @@ test.describe('Shell — top bar layout', () => {
 
     // So is the side panel once open, and the page's controls end where it
     // starts.
-    const chat = page.getByTestId('topbar-agent-dock-toggle');
-    await expect(chat).toBeEnabled();
-    const closedChat = await boxOf(chat);
-    await chat.click();
-    await expect(page.getByTestId('workspace-panel-title')).toBeVisible();
+    const toggle = sidePanelToggle(page);
+    await expect(toggle).toBeEnabled();
+    const closedToggle = await boxOf(toggle);
+    await toggle.click();
+    await expect(page.getByTestId('side-panel-list')).toBeVisible();
     const panelBox = await boxOf(panel);
     expect(panelBox).toMatchObject({ height: 800, y: 0 });
     expect(panelBox.x + panelBox.width).toBe(1440);
@@ -113,7 +114,7 @@ test.describe('Shell — top bar layout', () => {
     );
     expect(controls.x + controls.width).toBeLessThanOrEqual(panelBox.x);
     // Its toggle stays under the pointer.
-    expect((await boxOf(chat)).x).toBe(closedChat.x);
+    expect((await boxOf(toggle)).x).toBe(closedToggle.x);
 
     // With the menu closed, its toggle and the switcher move to the page's row.
     await page.getByRole('button', { name: 'Collapse sidebar' }).click();

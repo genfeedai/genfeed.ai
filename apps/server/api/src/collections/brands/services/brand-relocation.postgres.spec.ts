@@ -28,6 +28,11 @@ import {
   vi,
 } from 'vitest';
 
+const runtime = vi.hoisted(() => ({ isCloud: false }));
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => runtime.isCloud,
+}));
 vi.unmock('@genfeedai/prisma');
 vi.unmock('@prisma/adapter-pg');
 // The service resolves the scheduler through ModuleRef; the real class pulls in
@@ -88,6 +93,7 @@ describe.skipIf(!connectionString)(
       });
     });
     beforeEach(() => {
+      runtime.isCloud = false;
       vi.clearAllMocks();
     });
     afterAll(async () => {
@@ -96,6 +102,30 @@ describe.skipIf(!connectionString)(
 
     const move = (s: Seed, to: string, actor = s.actor) =>
       service.relocateToOrganization(s.brand, { organizationId: to }, actor);
+
+    it('respects the brand limit of the destination, unless staff move the brand', async () => {
+      runtime.isCloud = true;
+      const s = await seed(prisma);
+      await prisma.organizationSetting.create({
+        data: { brandsLimit: 1, organizationId: s.destination },
+      });
+      const brandsInDestination = () =>
+        prisma.brand.count({
+          where: { isDeleted: false, organizationId: s.destination },
+        });
+
+      await expect(move(s, s.destination)).rejects.toMatchObject({
+        response: {
+          code: 'PLAN_LIMIT_EXCEEDED',
+          meta: { limit: 1, resource: 'brands' },
+        },
+        status: 403,
+      });
+      expect(await brandsInDestination()).toBe(1);
+
+      await move(s, s.destination, { ...s.actor, isSuperAdmin: true });
+      expect(await brandsInDestination()).toBe(2);
+    });
 
     async function orgOf(s: Seed): Promise<Record<string, string | null>> {
       const pick = async (

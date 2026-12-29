@@ -159,7 +159,7 @@ describe('PostingCadencesService', () => {
   };
   const modelsService = { findOne: vi.fn() };
   const harnessGenerationService = {
-    formatBrief: vi.fn(),
+    formatBriefWithinBudget: vi.fn(),
     resolveTextBrief: vi.fn(),
   };
   const slotReservation = {
@@ -277,7 +277,7 @@ describe('PostingCadencesService', () => {
     harnessGenerationService.resolveTextBrief.mockResolvedValue({
       id: 'brief',
     });
-    harnessGenerationService.formatBrief.mockReturnValue(
+    harnessGenerationService.formatBriefWithinBudget.mockReturnValue(
       'Brand voice: direct, operator-to-operator.\nGuardrails: no hype claims.',
     );
     const copyService = new PostingCadenceCopyService(
@@ -727,7 +727,9 @@ describe('PostingCadencesService', () => {
       findFirst.mockResolvedValue(cadenceRow());
       slotReservation.upsert.mockResolvedValue(missingReservation());
       harnessGenerationService.resolveTextBrief.mockResolvedValue(brief);
-      harnessGenerationService.formatBrief.mockReturnValue(formatted);
+      harnessGenerationService.formatBriefWithinBudget.mockReturnValue(
+        formatted,
+      );
 
       await expect(
         service.generate(ORG_ID, USER_ID, IDENTITY_KEY),

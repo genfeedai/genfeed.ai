@@ -39,13 +39,13 @@ function store(rows = [video]) {
         rows.find((row) =>
           Object.entries(filter).every(([key, value]) => {
             if (
-              key === 'status' &&
+              (key === 'status' || key === 'category') &&
               typeof value === 'object' &&
               value !== null &&
               'in' in value &&
               Array.isArray(value.in)
             )
-              return value.in.includes(row.status);
+              return value.in.includes(row[key]);
             return Object.entries(row).some(
               ([field, stored]) => field === key && stored === value,
             );
@@ -66,6 +66,12 @@ describe('owned source-video edit admission', () => {
       },
       inputDuration: 5,
     });
+  });
+  it('edits an avatar video like any other video', async () => {
+    const avatar = { ...video, category: IngredientCategory.AVATAR };
+    await expect(
+      resolveSourceVideoEdit(store([avatar]), request),
+    ).resolves.toMatchObject({ sourceVideo: { assetId: 'source' } });
   });
   it.each([
     { organizationId: 'foreign-org' },

@@ -19,6 +19,7 @@ import {
   NotificationsService,
 } from '@api/services/notifications/notifications.service';
 import { NotificationPreferenceService } from '@api/services/notifications/workflow-notifications/notification-preference.service';
+import { readOrganizationChannelRefusal } from '@api/services/notifications/workflow-notifications/organization-channel-switch.util';
 import { WorkflowNotificationQueueService } from '@api/services/notifications/workflow-notifications/workflow-notification-queue.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -197,6 +198,17 @@ export class EmailPerformanceService {
         typeof payload.subject !== 'string'
       )
         throw new EmailDeliveryError(false, 400);
+      const refusal = await readOrganizationChannelRefusal(this.prisma, row);
+      if (refusal) {
+        await this.recordDeliverySkipped(
+          deliveryId,
+          organizationId,
+          userId,
+          legacyId,
+          refusal,
+        );
+        return;
+      }
       const recipientHash = user.email
         ? emailIdentityHash(user.email.trim().toLowerCase())
         : null;
@@ -217,6 +229,7 @@ export class EmailPerformanceService {
           organizationId,
           userId,
           legacyId,
+          'recipient_preference_or_eligibility',
         );
         return;
       }
@@ -345,6 +358,7 @@ export class EmailPerformanceService {
     organizationId: string,
     userId: string,
     legacyId: string | null,
+    reason: string,
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       // sql-risk-audit: ignore bulk-write-tenant-review -- scopedWhere pins the delivery id inside its own organization, so this updates exactly one row.
@@ -354,7 +368,7 @@ export class EmailPerformanceService {
           status: NotificationDeliveryStatus.SKIPPED,
           skippedAt: new Date(),
           lockedAt: null,
-          lastError: 'recipient_preference_or_eligibility',
+          lastError: reason,
         },
       });
       if (legacyId)

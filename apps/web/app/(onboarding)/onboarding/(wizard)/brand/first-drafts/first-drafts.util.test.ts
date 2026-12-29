@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { isValidOnboardingLink, toOnboardingLink } from './first-drafts.util';
+import {
+  isBrandDescription,
+  isValidOnboardingLink,
+  toOnboardingLink,
+} from './first-drafts.util';
 
 describe('isValidOnboardingLink', () => {
   it.each([
@@ -32,4 +36,22 @@ describe('toOnboardingLink', () => {
   it('turns a bare handle into an X profile link', () => {
     expect(toOnboardingLink(' @acme ')).toBe('https://x.com/acme');
   });
+});
+
+describe('isBrandDescription', () => {
+  it.each([
+    'I sell handmade soy candles',
+    'handmade candles',
+    '  a calendar app for dentists ',
+    'candles, see acme.co',
+  ])('takes %j as a description', (text) => {
+    expect(isBrandDescription(text)).toBe(true);
+  });
+
+  it.each(['', 'na', 'acme.co', '@acme', 'my site.com', 'rassen,tech'])(
+    'does not take %j as a description',
+    (text) => {
+      expect(isBrandDescription(text)).toBe(false);
+    },
+  );
 });

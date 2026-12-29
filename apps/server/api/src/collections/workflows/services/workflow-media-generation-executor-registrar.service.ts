@@ -21,6 +21,7 @@ import { ElevenLabsConnectionService } from '@api/services/integrations/elevenla
 import { isReplicateSubmissionRejected } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { MediaLocalizationService } from '@api/services/media-localization/media-localization.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import {
   ByokProvider,
   IngredientCategory,
@@ -49,6 +50,7 @@ import { Injectable, Optional } from '@nestjs/common';
 @Injectable()
 export class WorkflowMediaGenerationExecutorRegistrarService {
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly helper: WorkflowEngineExecutorHelperService,
     private readonly loggerService: LoggerService,
     private readonly providerPlan: WorkflowMediaProviderPlanService,
@@ -87,6 +89,10 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
     const replicateService = this.replicateService;
 
     imageGenExecutor.setResolver(async (model, params, context, node) => {
+      await this.generationKinds.assertGenerationKindAllowed(
+        context.organizationId,
+        'image',
+      );
       const funded = await this.authorizeMediaDispatch(node, context);
       const prepared =
         funded?.prepared.actionId === 'imageGen'
@@ -159,6 +165,10 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
     const videoGenExecutor = new VideoGenExecutor();
 
     videoGenExecutor.setResolver(async (model, params, context, node) => {
+      await this.generationKinds.assertGenerationKindAllowed(
+        context.organizationId,
+        'video',
+      );
       const funded = await this.authorizeMediaDispatch(node, context);
       const prepared =
         funded?.prepared.actionId === 'videoGen'
@@ -225,6 +235,10 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
 
     const motionControlExecutor = new MotionControlExecutor();
     motionControlExecutor.setResolver(async (model, params, context, node) => {
+      await this.generationKinds.assertGenerationKindAllowed(
+        context.organizationId,
+        'video',
+      );
       const funded = await this.authorizeMediaDispatch(node, context);
       const prepared =
         funded?.prepared.actionId === 'motionControl'
@@ -293,6 +307,10 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
     if (!localizer) return;
     const executor = new LocalizeSpeechExecutor();
     executor.setResolver(async (video, options, context) => {
+      await this.generationKinds.assertGenerationKindAllowed(
+        context.organizationId,
+        'video',
+      );
       const source = await this.helper.requireMediaAsset(
         video,
         context.organizationId,
@@ -526,6 +544,10 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
     const brandId =
       this.helper.readConfigString(node.config, 'brandId') ?? asset.brandId;
     const isVideo = asset.category === IngredientCategory.VIDEO;
+    await this.generationKinds.assertGenerationKindAllowed(
+      context.organizationId,
+      isVideo ? 'video' : 'image',
+    );
     const funding = await this.upscaleFunding.fund({
       brandId,
       category: asset.category,
@@ -629,6 +651,10 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
       params.mediaUrl,
     );
     const isVideo = outputCategory === IngredientCategory.VIDEO;
+    await this.generationKinds.assertGenerationKindAllowed(
+      params.context.organizationId,
+      isVideo ? 'video' : 'image',
+    );
     const model = isVideo ? params.modelVideo : params.modelImage;
     const inputKey = isVideo ? 'video' : 'image';
     const parentIngredientId = this.helper.extractIngredientId(params.mediaUrl);

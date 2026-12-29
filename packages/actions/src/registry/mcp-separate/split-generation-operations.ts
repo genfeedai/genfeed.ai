@@ -490,6 +490,53 @@ export const GENERATION_SPLIT_TOOLS: readonly McpSplitToolSpec[] = [
     ],
   },
   {
+    executes: 'ad_versions',
+    picker: 'action',
+    reference: 'quote_ad_versions',
+    notes: {
+      runId: 'Id of the run of versions.',
+      sourceVideoId: 'The original video.',
+      versionId: 'Id of the version, from get_ad_versions.',
+      isKept: 'True to pick the version, false to undo.',
+    },
+    operations: [
+      {
+        value: 'quote',
+        name: 'quote_ad_versions',
+        description:
+          'Get the credit price of versions of a finished ad or video in other languages and with other people, the video model that would make them, and the inputHash that start_ad_versions needs. Starts nothing.',
+        fields: ['brandId', 'selection'],
+        required: ['brandId', 'selection'],
+        isReadOnly: true,
+      },
+      {
+        value: 'list',
+        name: 'list_ad_versions',
+        description:
+          'List the runs of versions already made from one ad or video, newest first.',
+        fields: ['brandId', 'sourceVideoId'],
+        required: ['brandId', 'sourceVideoId'],
+        isReadOnly: true,
+      },
+      {
+        value: 'get',
+        name: 'get_ad_versions',
+        description:
+          'Collect the finished versions of an ad and show the state of each one, with its Library asset id.',
+        fields: ['brandId', 'runId'],
+        required: ['brandId', 'runId'],
+      },
+      {
+        value: 'keep',
+        name: 'keep_ad_version',
+        description:
+          'Mark a finished version of an ad as picked, or undo it. Posts nothing.',
+        fields: ['brandId', 'runId', 'versionId', 'isKept'],
+        required: ['brandId', 'runId', 'versionId', 'isKept'],
+      },
+    ],
+  },
+  {
     executes: 'storyboard_slideshow',
     picker: 'action',
     reference: 'get_slideshow',

@@ -33,7 +33,7 @@ import { z } from 'zod';
 const CAMPAIGN_PLAN_BRAND_CONTEXT_UNAVAILABLE =
   'Brand context could not be loaded for this campaign plan, so nothing was drafted. Try again.';
 
-export const campaignPlanSchema = z.object({
+const campaignPlanSchema = z.object({
   objective: z.string().trim().min(1).max(1000),
   brief: z.string().trim().min(1).max(8000),
 });
@@ -189,7 +189,9 @@ export class CampaignPlanningService {
       topic,
       userId,
     });
-    const formatted = this.harnessGenerationService.formatBrief(brief).trim();
+    const formatted = this.harnessGenerationService
+      .formatBriefWithinBudget(brief, BRAND_CONTEXT_CHARACTER_BUDGET)
+      .trim();
     if (
       !brief ||
       !formatted ||

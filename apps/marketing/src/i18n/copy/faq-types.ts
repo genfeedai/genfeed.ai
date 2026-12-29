@@ -45,7 +45,6 @@ export interface FaqCategoriesCopy {
 }
 
 export interface FaqPageCopy {
-  bookCall: string;
   contactUs: string;
   description: string;
   getStarted: string;

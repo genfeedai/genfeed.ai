@@ -68,11 +68,11 @@ const ANALYTICS_CARD = {
 };
 const TRENDS_CARD = {
   id: 'trends-tiktok-1766150000000',
-  outcomeBullets: ['Cozy gaming'],
+  posts: [],
   primaryCta: { href: '/discovery/trends?source=trends', label: 'Open trends' },
-  status: 'completed',
-  title: 'TikTok trends loaded',
-  type: 'completion_summary_card',
+  title: 'Trends on TikTok',
+  topics: [{ label: 'Cozy gaming', platform: 'tiktok' }],
+  type: 'post_list_card',
 };
 const WORKFLOW = testWorkflows[0];
 const WORKFLOW_CARD = {

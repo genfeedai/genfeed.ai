@@ -1191,6 +1191,7 @@ describe('event taxonomy', () => {
         'handle_claimed',
         'navigation_blocked',
         'onboarding_completed',
+        'onboarding_step',
         'post_published',
         'public_youtube_clipper_project_claimed',
         'signup_completed',

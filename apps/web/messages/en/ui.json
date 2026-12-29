@@ -537,6 +537,8 @@
     "repostVariantTooltip": "Make a new version to repost",
     "translate": "Translate",
     "translateTooltip": "Dub this video into other languages",
+    "multiply": "Multiply",
+    "multiplyTooltip": "Make versions with other avatars and languages, and compare them",
     "resizeFormats": {
       "landscape": "Landscape",
       "portrait": "Portrait",
@@ -1603,6 +1605,7 @@
     "showPrompt": "Show prompt"
   },
   "iconLabels": {
+    "back": "Back",
     "clearReference": "Clear reference",
     "close": "Close",
     "removeEffect": "Remove effect",

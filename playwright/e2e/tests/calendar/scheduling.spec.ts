@@ -626,7 +626,10 @@ test.describe('Calendar — Scheduling', () => {
       /\/publishing\/posts\/cal-nav-001/,
     );
     await expect(
-      authenticatedPage.getByRole('heading', { name: 'Navigable Post' }),
+      authenticatedPage.getByRole('heading', {
+        level: 1,
+        name: 'Navigable Post',
+      }),
     ).toBeVisible();
     await assertNoErrorBoundaryFallback(
       authenticatedPage,
@@ -659,7 +662,7 @@ test.describe('Calendar — Scheduling', () => {
       /\/publishing\/posts\/cal-arrow-001/,
     );
     await expect(
-      authenticatedPage.getByRole('heading', { name: 'Arrow Post' }),
+      authenticatedPage.getByRole('heading', { level: 1, name: 'Arrow Post' }),
     ).toBeVisible();
   });
 

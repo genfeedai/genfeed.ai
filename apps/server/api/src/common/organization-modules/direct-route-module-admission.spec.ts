@@ -6,6 +6,7 @@ import { CampaignsController } from '@api/collections/campaigns/controllers/camp
 import { CreatorsController } from '@api/collections/content-intelligence/controllers/creators.controller';
 import { GenerateController } from '@api/collections/content-intelligence/controllers/generate.controller';
 import { PatternsController } from '@api/collections/content-intelligence/controllers/patterns.controller';
+import { AdMultiplierRunsController } from '@api/collections/content-runs/controllers/ad-multiplier-runs.controller';
 import { BrandRemixGenerationController } from '@api/collections/content-runs/controllers/brand-remix-generation.controller';
 import { ContentRunsController } from '@api/collections/content-runs/controllers/content-runs.controller';
 import { CredentialsPublishingController } from '@api/collections/credentials/controllers/credentials-publishing.controller';
@@ -16,7 +17,6 @@ import { MonitoredAccountsController } from '@api/collections/monitored-accounts
 import { NewslettersController } from '@api/collections/newsletters/controllers/newsletters.controller';
 import { OptimizersController } from '@api/collections/optimizers/controllers/optimizers.controller';
 import { OutreachCampaignsController } from '@api/collections/outreach-campaigns/controllers/outreach-campaigns.controller';
-import { ProfilesController } from '@api/collections/profiles/controllers/profiles.controller';
 import { SocialInboxController } from '@api/collections/social-inbox/controllers/social-inbox.controller';
 import { SocialReplyCampaignController } from '@api/collections/social-inbox/controllers/social-reply-campaign.controller';
 import { SocialTimelineController } from '@api/collections/social-sources/controllers/social-timeline.controller';
@@ -85,7 +85,6 @@ const surfaces = [
   { controller: AssetsOperationsController, moduleId: 'playground' },
   { controller: EngagementRulesController, moduleId: 'publishing' },
   { controller: SocialWarmupEnrollmentsController, moduleId: 'publishing' },
-  { controller: ProfilesController, moduleId: 'playground' },
   { controller: CampaignsController, moduleId: 'publishing' },
   { controller: MonitoredAccountsController, moduleId: 'discovery' },
   { controller: SocialTimelineController, moduleId: 'discovery' },
@@ -96,6 +95,7 @@ const surfaces = [
   { controller: SpeechController, moduleId: 'playground' },
   { controller: OptimizersController, moduleId: 'playground' },
   { controller: SourcePostsController, moduleId: 'discovery' },
+  { controller: AdMultiplierRunsController, moduleId: 'playground' },
   { controller: BrandRemixGenerationController, moduleId: 'playground' },
   { controller: ContentRunsController, moduleId: 'playground' },
   { controller: ArticlesTransformationsController, moduleId: 'playground' },

@@ -59,7 +59,11 @@ describe('VoiceLibraryService', () => {
           AND: [
             {
               OR: expect.arrayContaining([
-                { label: { contains: 'narrator', mode: 'insensitive' } },
+                {
+                  metadata: {
+                    label: { contains: 'narrator', mode: 'insensitive' },
+                  },
+                },
               ]),
             },
           ],
@@ -110,6 +114,46 @@ describe('VoiceLibraryService', () => {
       ]);
     },
   );
+  it.each([
+    ['eleven', [VoiceProvider.ELEVENLABS]],
+    ['narrator', []],
+  ])('searches %s among the provider names', async (search, matches) => {
+    await service.findAll(
+      user,
+      tenantReadQuery(VoicesQueryDto, { search }),
+      tenantReadRequest(user),
+    );
+    // The database accepts whole providers only, never a part of a name.
+    expect(
+      voicesService.findAll.mock.calls[0][0].where.AND[0].OR,
+    ).toContainEqual({ voiceProvider: { in: matches } });
+  });
+
+  it.each(['findAll', 'findCloned'] as const)(
+    'reads the names of the voices in %s',
+    async (method) => {
+      // Like the database: a relation comes back only when it is asked for.
+      voicesService.findAll.mockImplementation(
+        async ({ include }: { include?: { metadata?: boolean } }) => ({
+          docs: [
+            {
+              id: 'voice-1',
+              ...(include?.metadata ? { metadata: { label: 'Narrator' } } : {}),
+            },
+          ],
+          totalDocs: 1,
+        }),
+      );
+
+      const { docs } = await service[method](
+        user,
+        tenantReadQuery(VoicesQueryDto, {}),
+      );
+
+      expect(docs).toMatchObject([{ metadata: { label: 'Narrator' } }]);
+    },
+  );
+
   it('ignores query attempts to override tenant scope', async () => {
     await service.findAll(user, {
       brand: 'attacker-brand',

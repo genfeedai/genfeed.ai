@@ -6,6 +6,7 @@ import type {
 import type { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import { resolvePublishRetry } from '@api/collections/posts/services/assert-publish-retry';
 import {
+  describeScheduleRefusal,
   reportScheduleRefusals,
   type ScheduleRefusal,
   scheduleRefusalError,
@@ -202,7 +203,7 @@ export const reapproveEditedTarget = traced(
             nextState: TargetExecutionState.PAUSED,
             organizationId: params.organizationId,
             postId: params.targetId,
-            reason: 'Re-approval of the edited channel target failed',
+            reason: `Re-approval of the edited channel target failed: ${describeScheduleRefusal(error)}`,
           });
         } catch {
           // A pause that fails too must not hide what failed first.

@@ -35,6 +35,7 @@ interface MockPrisma {
     updateMany: MockFn;
   };
   member: {
+    count: MockFn;
     create: MockFn;
     findFirst: MockFn;
     update: MockFn;
@@ -155,7 +156,10 @@ function buildPrisma(): MockPrisma {
       findFirst: vi.fn().mockResolvedValue({ id: 'brand_default_123' }),
       findMany: vi.fn().mockResolvedValue([]),
     },
-    $queryRaw: vi.fn(),
+    // The hosted seat check reads the plan here: one with free seats.
+    $queryRaw: vi
+      .fn()
+      .mockResolvedValue([{ seatsLimit: 5, subscriptionTier: 'pro' }]),
     $transaction: vi.fn(),
     invitation: {
       count: vi.fn(),
@@ -167,6 +171,7 @@ function buildPrisma(): MockPrisma {
       updateMany: vi.fn(),
     },
     member: {
+      count: vi.fn().mockResolvedValue(1),
       create: vi.fn(),
       findFirst: vi.fn(),
       update: vi.fn(),
@@ -579,7 +584,7 @@ describe('InvitationService', () => {
         'new@example.com',
         "You're invited to Acme",
         expect.stringContaining(
-          'https://api.public.test/accept-invitation?token=',
+          'https://api.public.test/v1/accept-invitation?token=',
         ),
       );
       expect(result).toMatchObject({
@@ -621,6 +626,7 @@ describe('InvitationService', () => {
         id: orgId,
         label: 'Acme',
       });
+      prisma.brand.findMany.mockResolvedValue([{ id: 'brand_a' }]);
       prisma.user.findFirst.mockResolvedValue(null);
       prisma.invitation.updateMany
         .mockResolvedValueOnce({ count: 0 })
@@ -637,6 +643,7 @@ describe('InvitationService', () => {
 
       // A delivery failure must stay non-fatal — the invitation row is committed.
       const result = await service.createInvitation({
+        brandIds: ['brand_a'],
         email: 'invitee@example.com',
         invitedByUserId: userId,
         organizationId: orgId,
@@ -797,7 +804,7 @@ describe('InvitationService', () => {
     it('rotates delivery on the same invitation record', async () => {
       const { notificationsService, prisma, service } = buildService();
       prisma.invitation.findFirst.mockResolvedValue(
-        makeInvitation({ status: 'delivery-failed' }),
+        makeInvitation({ brandIds: ['brand_a'], status: 'delivery-failed' }),
       );
       prisma.organization.findFirst.mockResolvedValue({
         id: orgId,
@@ -849,7 +856,10 @@ describe('InvitationService', () => {
 
     it('restores the prior token and marks delivery failed when retry transport fails', async () => {
       const { notificationsService, prisma, service } = buildService();
-      const invitation = makeInvitation({ status: 'delivered' });
+      const invitation = makeInvitation({
+        brandIds: ['brand_a'],
+        status: 'delivered',
+      });
       prisma.invitation.findFirst.mockResolvedValue(invitation);
       prisma.organization.findFirst.mockResolvedValue({
         id: orgId,
@@ -1087,6 +1097,7 @@ describe('InvitationService', () => {
         data: {
           emailVerified: true,
           isInvited: false,
+          isOnboardingCompleted: true,
           lastUsedOrganizationId: orgId,
         },
         where: { id: userId },
@@ -1161,6 +1172,7 @@ describe('InvitationService', () => {
           email: 'new@example.com',
           emailVerified: true,
           isInvited: false,
+          isOnboardingCompleted: true,
           lastUsedOrganizationId: orgId,
         }),
       });
@@ -1362,6 +1374,7 @@ describe('InvitationService', () => {
         label: 'Acme',
       });
       prisma.user.findFirst.mockResolvedValue(null);
+      prisma.brand.findMany.mockResolvedValue([{ id: 'brand_a' }]);
 
       const rows: InvitationRow[] = [];
       const locks = new Map<string, Promise<void>>();
@@ -1436,6 +1449,7 @@ describe('InvitationService', () => {
       );
 
       const input = {
+        brandIds: ['brand_a'],
         email: 'new@example.com',
         invitedByUserId: userId,
         organizationId: orgId,

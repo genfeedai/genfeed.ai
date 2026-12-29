@@ -11,6 +11,7 @@ import {
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
+import ConnectAgentLink from '@web-components/buttons/connect-agent/ConnectAgentLink';
 import NewsletterSubscribeForm from '@web-components/newsletter/NewsletterSubscribeForm';
 import { getChromeCopy } from '@website-src/i18n/copy/chrome';
 import {
@@ -26,6 +27,8 @@ interface FooterLink {
   href: string;
   label: string;
   external?: boolean;
+  /** Opens the agent connect dialog in place; `href` serves new tabs and crawlers. */
+  opensAgentConnect?: boolean;
   reloadDocument?: boolean;
 }
 
@@ -156,7 +159,11 @@ export default function SiteFooter({
                 </Heading>
                 <ul className="text-sm text-muted-foreground sm:space-y-3">
                   {section.links.map((link) => {
-                    const Destination = link.reloadDocument ? 'a' : Link;
+                    const Destination = link.opensAgentConnect
+                      ? ConnectAgentLink
+                      : link.reloadDocument
+                        ? 'a'
+                        : Link;
                     return (
                       <li key={link.href}>
                         <Destination

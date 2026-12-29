@@ -68,7 +68,7 @@ export default function ModalBrandCreate({
         </DialogHeader>
 
         <Form
-          className="flex min-h-0 flex-1 flex-col"
+          className="flex min-h-0 flex-1 flex-col gap-4"
           spacing="none"
           onSubmit={(event) => {
             if (!canSubmit || isSubmitting) {

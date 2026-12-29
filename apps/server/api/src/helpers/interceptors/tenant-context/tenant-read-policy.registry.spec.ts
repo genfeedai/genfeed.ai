@@ -254,8 +254,6 @@ const observedTemplates = [
   '/v1/post-groups/{id}',
   '/v1/posting-cadences',
   '/v1/presets',
-  '/v1/profiles',
-  '/v1/profiles/{profileId}',
   '/v1/prompts/{promptId}',
   '/v1/remotion-compositions/{id}',
   '/v1/reply-bot-configs/author-reply/inbox',
@@ -324,21 +322,21 @@ const observedTemplates = [
 
 describe('combined tenant read policy registry', () => {
   it('covers the exact canonical routes, prefixes and distinct owned controllers', () => {
-    expect(routes).toHaveLength(236);
-    expect(new Set(routes.map((entry) => entry.route)).size).toBe(236);
+    expect(routes).toHaveLength(234);
+    expect(new Set(routes.map((entry) => entry.route)).size).toBe(234);
     expect(new Set(routes.map((entry) => entry.route.split('/')[2])).size).toBe(
-      72,
+      71,
     );
-    expect(new Set(routes.map((entry) => entry.controller)).size).toBe(118);
+    expect(new Set(routes.map((entry) => entry.controller)).size).toBe(117);
     expect(routes.map((entry) => entry.route).sort()).toEqual(
       [...observedTemplates].sort(),
     );
-    expect(cohorts.map((cohort) => cohort.length)).toEqual([55, 62, 119]);
+    expect(cohorts.map((cohort) => cohort.length)).toEqual([53, 62, 119]);
     expect(
       cohorts.map(
         (cohort) => new Set(cohort.map((entry) => entry.controller)).size,
       ),
-    ).toEqual([25, 32, 61]);
+    ).toEqual([24, 32, 61]);
     const owners = new Map<object, number>();
     cohorts.forEach((cohort, index) => {
       cohort.forEach((entry) => {

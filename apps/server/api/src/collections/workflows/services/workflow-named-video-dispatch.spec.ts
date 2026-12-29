@@ -6,6 +6,7 @@ import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/ser
 import { createWorkflowVideoDispatch } from '@api/collections/workflows/services/workflow-video-dispatch.testing';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import { IngredientCategory } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
@@ -172,6 +173,7 @@ function fixture(options: { isDeliveryAuthorized: boolean }) {
       return 'prediction-1';
     };
     new WorkflowMediaGenerationExecutorRegistrarService(
+      generationKindsWithOff(),
       helper,
       { log: () => undefined } as never,
       plan,

@@ -43,6 +43,21 @@ vi.mock('@genfeedai/hooks/media/use-authorized-media-preview', () => ({
   ) => ingredient?.mediaDelivery ?? null,
 }));
 
+// Covered by MadeWithAssets.test.tsx.
+vi.mock('@/features/library/references/MadeWithAssets', () => ({
+  default: ({ characterId }: { characterId: string }) => (
+    <p>{`Assets of ${characterId}`}</p>
+  ),
+}));
+
+function readMenu(name: string) {
+  fireEvent.keyDown(
+    screen.getByRole('button', { name: `More actions for ${name}` }),
+    { key: 'Enter' },
+  );
+  return screen.getAllByRole('menuitem').map((item) => item.textContent);
+}
+
 describe('CharactersTable', () => {
   beforeEach(() => {
     mocks.ingredients = new Map();
@@ -73,6 +88,8 @@ describe('CharactersTable', () => {
         onCreate={vi.fn()}
         onManageAvailability={vi.fn()}
         onManageReferences={vi.fn()}
+        onMerge={vi.fn()}
+        onRemove={vi.fn()}
       />,
     );
 
@@ -82,7 +99,7 @@ describe('CharactersTable', () => {
     );
     // A reference without a readable URL shows a placeholder, not a broken image.
     expect(
-      screen.getByRole('img', { name: 'Reference 2 of Anna' }),
+      screen.getAllByRole('img', { name: 'Picture 2 of Anna' })[0],
     ).not.toHaveAttribute('data-src');
   });
 
@@ -96,6 +113,8 @@ describe('CharactersTable', () => {
         onCreate={onCreate}
         onManageAvailability={vi.fn()}
         onManageReferences={vi.fn()}
+        onMerge={vi.fn()}
+        onRemove={vi.fn()}
       />,
     );
 
@@ -113,6 +132,8 @@ describe('CharactersTable', () => {
         isLoading={false}
         onManageAvailability={vi.fn()}
         onManageReferences={vi.fn()}
+        onMerge={vi.fn()}
+        onRemove={vi.fn()}
       />,
     );
 
@@ -126,6 +147,8 @@ describe('CharactersTable', () => {
         canManageSharing={false}
         onManageAvailability={vi.fn()}
         onManageReferences={vi.fn()}
+        onMerge={vi.fn()}
+        onRemove={vi.fn()}
         characters={[
           {
             avatarIngredientId: 'img-1',
@@ -156,19 +179,23 @@ describe('CharactersTable', () => {
         onCreate={vi.fn()}
         onManageAvailability={vi.fn()}
         onManageReferences={vi.fn()}
+        onMerge={vi.fn()}
+        onRemove={vi.fn()}
       />,
     );
 
-    expect(
-      screen.getByRole('link', {
-        name: 'View assets made with Anna in Library',
-      }),
-    ).toHaveAttribute('href', '/acme/main/library/assets?characters=p1');
-    expect(
-      screen.getByRole('link', {
-        name: 'View assets made with Vincent in Library',
-      }),
-    ).toHaveAttribute('href', '/acme/main/library/assets?characters=p2');
+    for (const [name, id] of [
+      ['Anna', 'p1'],
+      ['Vincent', 'p2'],
+    ]) {
+      readMenu(name);
+      const link = screen.getByRole('menuitem', { name: 'View in Library' });
+      expect(link).toHaveAttribute(
+        'href',
+        `/acme/main/library/assets?characters=${id}`,
+      );
+      fireEvent.keyDown(link, { key: 'Escape' });
+    }
   });
 
   it('shows the first four reference thumbnails and counts the rest', () => {
@@ -200,14 +227,18 @@ describe('CharactersTable', () => {
         onCreate={vi.fn()}
         onManageAvailability={vi.fn()}
         onManageReferences={vi.fn()}
+        onMerge={vi.fn()}
+        onRemove={vi.fn()}
       />,
     );
 
-    expect(screen.getAllByText(/^Reference \d+ of Anna$/)).toHaveLength(4);
-    expect(screen.getByText('+2')).toBeInTheDocument();
+    const pictures = within(screen.getByRole('cell', { name: /^Picture 1/ }));
+    expect(pictures.getAllByText(/^Picture \d+ of Anna$/)).toHaveLength(4);
+    expect(pictures.getByText('+2')).toBeInTheDocument();
+    expect(pictures.getByText('6 of 14 pictures')).toBeInTheDocument();
   });
 
-  it('opens reference management from the row action', () => {
+  it('opens the pictures from the add tile', () => {
     const onManageReferences = vi.fn();
     const anna = { id: 'p1', label: 'Anna', referenceIngredientIds: [] };
     render(
@@ -218,16 +249,18 @@ describe('CharactersTable', () => {
         onCreate={vi.fn()}
         onManageAvailability={vi.fn()}
         onManageReferences={onManageReferences}
+        onMerge={vi.fn()}
+        onRemove={vi.fn()}
       />,
     );
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Manage references for Anna' }),
+      screen.getAllByRole('button', { name: 'Add pictures of Anna' })[0],
     );
     expect(onManageReferences).toHaveBeenCalledWith(anna);
   });
 
-  it('opens a character summary in the sidebar on row click', () => {
+  it('opens the character, its references and its assets in the sidebar on row click', () => {
     const onManageReferences = vi.fn();
     const anna = {
       handle: 'anna',
@@ -244,6 +277,8 @@ describe('CharactersTable', () => {
           onCreate={vi.fn()}
           onManageAvailability={vi.fn()}
           onManageReferences={onManageReferences}
+          onMerge={vi.fn()}
+          onRemove={vi.fn()}
         />
         <ContextSidebarOutlet testId="rail" />
       </ContextSidebarProvider>,
@@ -252,15 +287,15 @@ describe('CharactersTable', () => {
     fireEvent.click(screen.getByText('@anna'));
 
     const rail = within(screen.getByTestId('rail'));
+    expect(rail.getByRole('heading', { name: 'Anna' })).toBeVisible();
+    expect(rail.getByText('@anna')).toBeVisible();
+    expect(rail.getByText('Assets of p1')).toBeVisible();
+    expect(rail.getByText('This brand only')).toBeVisible();
     fireEvent.click(
-      rail.getByRole('button', { name: 'Manage references for Anna' }),
+      rail.getByRole('button', { name: 'Manage pictures of Anna' }),
     );
-    expect(onManageReferences).toHaveBeenCalledWith(anna);
-    expect(
-      rail.getByRole('link', {
-        name: 'View assets made with Anna in Library',
-      }),
-    ).toHaveAttribute('href', '/acme/main/library/assets?characters=p1');
+    fireEvent.click(rail.getByRole('button', { name: 'Add pictures of Anna' }));
+    expect(onManageReferences.mock.calls).toEqual([[anna], [anna]]);
   });
 
   it('hides management actions in the row and the sidebar for a character the brand cannot manage', () => {
@@ -279,29 +314,32 @@ describe('CharactersTable', () => {
           isLoading={false}
           onManageAvailability={vi.fn()}
           onManageReferences={vi.fn()}
+          onMerge={vi.fn()}
+          onRemove={vi.fn()}
         />
         <ContextSidebarOutlet testId="rail" />
       </ContextSidebarProvider>,
     );
 
     expect(
-      screen.queryByRole('button', { name: 'Manage references for Anna' }),
+      screen.queryByRole('button', { name: 'Add pictures of Anna' }),
     ).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'Manage availability for Anna' }),
-    ).toBeNull();
+    expect(readMenu('Anna')).toEqual(['View in Library']);
+    // An open menu hides the rest of the page from the queries below.
+    fireEvent.keyDown(screen.getByRole('menuitem'), { key: 'Escape' });
 
     fireEvent.click(screen.getByText('@anna'));
 
     const rail = within(screen.getByTestId('rail'));
     expect(
-      rail.queryByRole('button', { name: 'Manage references for Anna' }),
+      rail.queryByRole('button', { name: 'Manage pictures of Anna' }),
     ).toBeNull();
     expect(
       rail.queryByRole('button', { name: 'Manage availability for Anna' }),
     ).toBeNull();
     expect(
-      rail.getByRole('link', { name: 'View assets made with Anna in Library' }),
-    ).toBeInTheDocument();
+      rail.queryByRole('button', { name: 'Add pictures of Anna' }),
+    ).toBeNull();
+    expect(rail.getByText('Assets of p1')).toBeVisible();
   });
 });

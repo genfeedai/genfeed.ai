@@ -37,10 +37,7 @@ export default function ProductPricingCTA({
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
           {status && githubUrl ? (
             <>
-              <ButtonRequestAccess
-                label={cta}
-                variant={ButtonVariant.DEFAULT}
-              />
+              <ButtonRequestAccess label={cta} />
               <Button
                 variant={ButtonVariant.SECONDARY}
                 size={ButtonSize.PUBLIC}
@@ -69,10 +66,7 @@ export default function ProductPricingCTA({
             </Button>
           ) : (
             <>
-              <ButtonRequestAccess
-                label={cta}
-                variant={ButtonVariant.DEFAULT}
-              />
+              <ButtonRequestAccess label={cta} />
               <Button
                 variant={ButtonVariant.SECONDARY}
                 size={ButtonSize.PUBLIC}

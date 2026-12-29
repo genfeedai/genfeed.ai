@@ -12,6 +12,7 @@ import {
   readAlertEmailAccount,
   readAlertPostPath,
 } from '@api/services/notifications/workflow-notifications/alert-email-account.util';
+import { readOrganizationChannelRefusal } from '@api/services/notifications/workflow-notifications/organization-channel-switch.util';
 import { PushDeliveryService } from '@api/services/notifications/workflow-notifications/push-delivery.service';
 import { readTopicEmail } from '@api/services/notifications/workflow-notifications/topic-email.util';
 import {
@@ -181,6 +182,12 @@ export class WorkflowNotificationDeliveryService {
         delivery.organizationId,
         'Retry limit exceeded after interrupted delivery',
       );
+      return;
+    }
+
+    const refusal = await readOrganizationChannelRefusal(this.prisma, delivery);
+    if (refusal) {
+      await this.skip(deliveryId, delivery.organizationId, refusal);
       return;
     }
 

@@ -1,5 +1,8 @@
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
-import { resolveSourceVideoEdit } from '@api/collections/videos/services/source-video-edit.util';
+import {
+  resolveSourceVideoEdit,
+  sourceVideoEditSeconds,
+} from '@api/collections/videos/services/source-video-edit.util';
 import { runVideoGenerationBrief } from '@api/services/generation-brief';
 import type {
   AgentGenerationEstimateService,
@@ -75,7 +78,10 @@ export const quoteSourceVideoEdit = traced(
     return services.estimate.estimateWithSnapshot({
       category: 'video',
       dimensions: { height: sourceVideo.height, width: sourceVideo.width },
-      duration: sourceVideo.durationSeconds,
+      duration: sourceVideoEditSeconds(
+        input.model,
+        sourceVideo.durationSeconds,
+      ),
       modelKey: input.model,
       organizationId: input.organizationId,
       outputs: 1,

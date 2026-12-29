@@ -112,6 +112,14 @@ export interface CuratedActionCatalogEntry {
  */
 export const CURATED_ACTION_CATALOG = [
   {
+    category: 'generation',
+    mcpCardKind: 'summary',
+    mutationPolicy: 'direct',
+    name: 'ad_versions',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'ads',
+  },
+  {
     annotationHint: 'non-destructive-write',
     category: 'content',
     mcpBrandRequiredWhenMultiple: true,
@@ -250,6 +258,13 @@ export const CURATED_ACTION_CATALOG = [
     name: 'check_channel',
     surfaces: ['mcp'],
     toolset: 'scheduler',
+  },
+  {
+    category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
+    name: 'check_character',
+    surfaces: ['mcp'],
+    toolset: 'content',
   },
   {
     category: 'other',
@@ -516,6 +531,17 @@ export const CURATED_ACTION_CATALOG = [
     mcpApproval: 'removal',
     mutationPolicy: 'approval-required',
     name: 'delete_asset',
+    surfaces: ['mcp'],
+    toolset: 'content',
+  },
+  {
+    annotationHint: 'destructive',
+    category: 'content',
+    isMcpAgentConfirmed: true,
+    mcpApproval: 'removal',
+    mcpBrandRequiredWhenMultiple: true,
+    mutationPolicy: 'approval-required',
+    name: 'delete_character',
     surfaces: ['mcp'],
     toolset: 'content',
   },
@@ -1682,6 +1708,17 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'social-inbox',
   },
   {
+    annotationHint: 'destructive',
+    category: 'content',
+    isMcpAgentConfirmed: true,
+    mcpApproval: 'removal',
+    mcpBrandRequiredWhenMultiple: true,
+    mutationPolicy: 'approval-required',
+    name: 'merge_characters',
+    surfaces: ['mcp'],
+    toolset: 'content',
+  },
+  {
     annotationHint: 'non-destructive-write',
     category: 'content',
     mcpBrandRequiredWhenMultiple: true,
@@ -2273,6 +2310,17 @@ export const CURATED_ACTION_CATALOG = [
     name: 'star_asset',
     surfaces: ['agent'],
     toolset: 'ui',
+  },
+  {
+    actionClass: 'credit-spending',
+    category: 'generation',
+    isOpenWorld: true,
+    mcpCardKind: 'summary',
+    mutationPolicy: 'direct',
+    name: 'start_ad_versions',
+    quoteTool: 'ad_versions',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'ads',
   },
   {
     actionClass: 'brand-context',

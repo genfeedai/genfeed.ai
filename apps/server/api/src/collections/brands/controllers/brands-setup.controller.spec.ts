@@ -3,6 +3,8 @@ import { BrandsSetupController } from '@api/collections/brands/controllers/brand
 import type { BrandSetupService } from '@api/collections/brands/services/brand-setup.service';
 import type { BrandWebsitePreviewService } from '@api/collections/brands/services/brand-website-preview.service';
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
+import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
+import { findStoredBrand } from '@api/shared/testing/brand-store.fixture';
 import { createMockLogger } from '@libs/logger/logger.mock';
 
 interface BrandRow {
@@ -32,24 +34,6 @@ describe('BrandsSetupController', () => {
   let logs: Array<{ context: unknown; message: string }>;
   let controller: BrandsSetupController;
 
-  // Emulates the database `where`, `OR` included, so a scope that is too
-  // broad (e.g. userId-or-org) would resolve a foreign row.
-  const matchesWhere = (
-    row: BrandRow,
-    where: Record<string, unknown>,
-  ): boolean =>
-    Object.entries(where).every(([key, value]) =>
-      key === 'OR'
-        ? (value as Record<string, unknown>[]).some((branch) =>
-            matchesWhere(row, branch),
-          )
-        : key === 'AND'
-          ? (value as Record<string, unknown>[]).every((branch) =>
-              matchesWhere(row, branch),
-            )
-          : (row as unknown as Record<string, unknown>)[key] === value,
-    );
-
   beforeEach(() => {
     brands = [
       {
@@ -65,8 +49,9 @@ describe('BrandsSetupController', () => {
     logs = [];
 
     const brandsService = {
-      findOne: async (where: Record<string, unknown>) =>
-        brands.find((row) => matchesWhere(row, where)) ?? null,
+      brandAccessService: brandAccessFixture(),
+      // A scope that is too broad (e.g. userId-or-org) finds a foreign row here.
+      findOne: (where: object) => findStoredBrand(brands, where),
     };
     const brandSetupService = {
       addReferenceImages: async (id: string, images: unknown, user: User) => {

@@ -8,6 +8,7 @@ import type { SavedInputRowProps } from '@/features/admin/props/customer-setting
  * A value that cannot be saved stays in the field with what is wrong with it.
  */
 export default function SavedInputRow({
+  description,
   id,
   inputMode,
   label,
@@ -37,7 +38,12 @@ export default function SavedInputRow({
   };
 
   return (
-    <SettingsRow error={error} htmlFor={id} label={label}>
+    <SettingsRow
+      description={description}
+      error={error}
+      htmlFor={id}
+      label={label}
+    >
       <Input
         aria-invalid={error ? true : undefined}
         id={id}

@@ -108,7 +108,7 @@ describe('LeonardoaiWebhookController', () => {
 
       expect(loggerService.log).toHaveBeenCalledWith(
         'LeonardoaiWebhookController leonardoai callback received',
-        body,
+        { customId: body.customId, type: body.type },
       );
       expect(result).toEqual({
         message: 'Webhook processed successfully',

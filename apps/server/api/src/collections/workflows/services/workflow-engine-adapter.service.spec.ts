@@ -21,6 +21,7 @@ import { WorkflowTrendPublishExecutorRegistrarService } from '@api/collections/w
 import { WorkflowVideoEffectExecutorRegistrarService } from '@api/collections/workflows/services/workflow-video-effect-executor-registrar.service';
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import { isPersistableWorkflowNodeType } from '@api/collections/workflows/workflow-version-definition';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { MemberRole } from '@genfeedai/contracts';
@@ -109,6 +110,7 @@ function createWorkflowEngineAdapterForTest(
     dependency(44),
   );
   const mediaGeneration = new WorkflowMediaGenerationExecutorRegistrarService(
+    generationKindsWithOff(),
     helper,
     dependency(1),
     new WorkflowMediaProviderPlanService(
@@ -126,6 +128,7 @@ function createWorkflowEngineAdapterForTest(
     dependency(19),
   );
   const lipSync = new WorkflowLipSyncExecutorRegistrarService(
+    generationKindsWithOff(),
     helper,
     {} as never,
     dependency(16),
@@ -182,6 +185,7 @@ function createWorkflowEngineAdapterForTest(
       dependency(1),
     ),
     new WorkflowStoryExecutorRegistrarService(
+      generationKindsWithOff(),
       dependency(1),
       dependency(1),
       dependency(1),

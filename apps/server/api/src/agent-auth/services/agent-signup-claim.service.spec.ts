@@ -43,6 +43,7 @@ function table(rows: Row[]) {
   const update = ({ data, where }: Query) =>
     find(where).map((row) => Object.assign(row, data));
   return {
+    count: async ({ where }: Query) => find(where).length,
     create: async ({ data }: { data: Row }) => {
       const row = { id: `new-${rows.length}`, isActive: true, ...data };
       rows.push(row);
@@ -132,6 +133,8 @@ function buildService(signupOverrides: Row = {}) {
     },
   ];
   const tables = {
+    // The hosted seat check reads the plan here: one with free seats.
+    $queryRaw: async () => [{ seatsLimit: 5, subscriptionTier: 'pro' }],
     agentSignup: table([signup]),
     apiKey: table(keys),
     billingAccountMember: {

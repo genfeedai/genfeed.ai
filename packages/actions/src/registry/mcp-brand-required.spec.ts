@@ -80,15 +80,18 @@ describe('MCP brand-required generation tools', () => {
   it('keeps the multiple-brand rule apart from the always-required generation set', () => {
     expect([...MCP_BRAND_REQUIRED_WHEN_MULTIPLE_TOOL_NAMES]).toEqual([
       'add_character_pictures',
+      'check_character',
       'create_article_draft',
       'create_library_folder',
       'create_newsletter_draft',
       'create_post',
+      'delete_character',
       'delete_library_folder',
       'get_library_folders',
       'get_newsletter_results',
       'get_newsletter_subscribers',
       'get_newsletters',
+      'merge_characters',
       'move_assets_to_folder',
       'remove_character_picture',
       'rename_assets',

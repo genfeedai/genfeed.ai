@@ -62,7 +62,7 @@ describe('OrganizationsSettingsController', () => {
   const mockOrganizationSettings = {
     createdAt: new Date(),
     id: testId('setting'),
-    isWhitelabelEnabled: false,
+    isVoiceControlEnabled: false,
     organizationId: testId('org'),
     updatedAt: new Date(),
   };
@@ -514,7 +514,7 @@ describe('OrganizationsSettingsController', () => {
 
     const organizationId = testId('org');
     const updateDto = {
-      isWhitelabelEnabled: true,
+      isVoiceControlEnabled: true,
     };
 
     it('starts the free trial (grants trial credits) when onboarding is skipped', async () => {
@@ -555,7 +555,7 @@ describe('OrganizationsSettingsController', () => {
           user: { id: 'user-1', organizationId, userId: 'user-1' },
         } as unknown as Request,
         organizationId,
-        { isFirstLogin: true, isWhitelabelEnabled: true },
+        { isFirstLogin: true, isVoiceControlEnabled: true },
       );
 
       expect(mockEventEmitter.emitAsync).not.toHaveBeenCalled();
@@ -629,7 +629,7 @@ describe('OrganizationsSettingsController', () => {
             controller.updateSettings(
               memberRequest(organizationA),
               organizationA,
-              { isWhitelabelEnabled: true, ...billingPatch },
+              { isVoiceControlEnabled: true, ...billingPatch },
             ),
           ).rejects.toMatchObject({ status: 400 });
           expect(
@@ -1058,7 +1058,7 @@ describe('OrganizationsSettingsController', () => {
 
       await expect(
         controller.updateSettings(memberRequest(organizationA), organizationA, {
-          isWhitelabelEnabled: true,
+          isVoiceControlEnabled: true,
         }),
       ).rejects.toBeInstanceOf(ForbiddenException);
 
@@ -1078,7 +1078,7 @@ describe('OrganizationsSettingsController', () => {
         memberRequest(organizationA),
         organizationA,
         {
-          isWhitelabelEnabled: true,
+          isVoiceControlEnabled: true,
         },
       );
 
@@ -1129,7 +1129,7 @@ describe('OrganizationsSettingsController', () => {
       await controller.updateSettings(
         memberRequest(organizationA),
         organizationA,
-        { isWhitelabelEnabled: true },
+        { isVoiceControlEnabled: true },
       );
 
       await expectOnlyOrganizationASnapshotDropped();

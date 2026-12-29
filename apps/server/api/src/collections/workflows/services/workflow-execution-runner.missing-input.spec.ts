@@ -257,7 +257,14 @@ describe('WorkflowExecutionRunnerService required input check (#11075)', () => {
         {
           $transaction: async (work: (tx: unknown) => Promise<unknown>) =>
             work({}),
-          member: { findFirst: async () => ({ id: 'member-1' }) },
+          // An owner reaches every brand, so no brand limit stops these runs.
+          member: {
+            findFirst: async () => ({
+              brands: [],
+              id: 'member-1',
+              role: { key: 'owner' },
+            }),
+          },
           workflow: { update: async () => undefined },
           workflowExecution: { count: async () => 0 },
         } as never,

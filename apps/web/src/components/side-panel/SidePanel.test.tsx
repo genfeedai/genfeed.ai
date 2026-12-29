@@ -1,0 +1,448 @@
+import {
+  ContextSidebarPanel,
+  ContextSidebarProvider,
+} from '@contexts/ui/context-sidebar-context';
+import type { ContextSidebarSelectionOrigin } from '@genfeedai/props/ui/context-sidebar.props';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { type ReactNode, useState } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import SidePanelDetails from './SidePanelDetails';
+import SidePanelFrame from './SidePanelFrame';
+import SidePanelProvider from './SidePanelProvider';
+import SidePanelTabContent from './SidePanelTabContent';
+import { useSidePanel } from './side-panel.context';
+import { SIDE_PANEL_STORAGE_KEY } from './side-panel-storage.util';
+import TopbarSidePanelToggle from './TopbarSidePanelToggle';
+
+const app = vi.hoisted(() => ({
+  appIds: new Set<string>(),
+  brandId: 'brand-1',
+  canReadBrandData: true,
+  isBrandScopeResolved: true,
+  isPending: false,
+  organizationId: 'org-1',
+  pathname: '/acme/moonrise/library/references',
+  unreadCount: 0,
+}));
+
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
+vi.mock('next/navigation', () => ({ usePathname: () => app.pathname }));
+vi.mock('@contexts/user/brand-context/brand-context', () => ({
+  useBrand: () => ({
+    brandId: app.brandId,
+    isBrandScopeResolved: app.isBrandScopeResolved,
+    organizationId: app.organizationId,
+  }),
+}));
+vi.mock('@/components/shell/use-available-rail-apps', () => ({
+  useOrganizationAppAvailability: () => ({
+    appIds: app.appIds,
+    isPending: app.isPending,
+  }),
+}));
+vi.mock(
+  '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
+  () => ({ useCanReadBrandData: () => app.canReadBrandData }),
+);
+vi.mock('@/components/shell/use-notification-inbox', () => ({
+  useNotificationInbox: () => ({
+    count: { data: { unreadCount: app.unreadCount } },
+  }),
+}));
+
+// Stand in for the real tabs: each says which brand it loads for.
+function FakeTab({ name }: { readonly name: string }) {
+  const [brand] = useState(app.brandId);
+  return (
+    <div>
+      <p>{`${name} of ${brand}`}</p>
+      <label>
+        Search
+        <input />
+      </label>
+    </div>
+  );
+}
+vi.mock('./tabs/AssetsTab', () => ({
+  default: () => <FakeTab name="Assets" />,
+}));
+vi.mock('./tabs/PostTab', () => ({
+  default: () => <FakeTab name="Posts" />,
+}));
+vi.mock('./tabs/NotificationsTab', () => ({
+  default: () => <FakeTab name="Notifications" />,
+}));
+
+function stubViewport(isCompact: boolean) {
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    addEventListener: vi.fn(),
+    matches: isCompact && query === '(max-width: 767px)',
+    media: query,
+    removeEventListener: vi.fn(),
+  }));
+}
+
+type PageProps = {
+  readonly initial?: string | null;
+  readonly origin?: ContextSidebarSelectionOrigin;
+};
+
+function Page({ initial = null, origin = 'user' }: PageProps) {
+  const [name, setName] = useState<string | null>(initial);
+
+  return (
+    <>
+      <button onClick={() => setName('Maya Rivers')} type="button">
+        Pick Maya
+      </button>
+      <button onClick={() => setName('Theo Lane')} type="button">
+        Pick Theo
+      </button>
+      <ContextSidebarPanel
+        onClose={() => setName(null)}
+        selection={
+          name ? { id: name, kind: 'character', origin, title: name } : null
+        }
+      >
+        <p>{`About ${name}`}</p>
+      </ContextSidebarPanel>
+    </>
+  );
+}
+
+function tree(page: ReactNode) {
+  return (
+    <ContextSidebarProvider>
+      <SidePanelProvider isAdmin={false} isHosted>
+        <TopbarSidePanelToggle isAdminChrome={false} />
+        {page}
+        <SidePanelFrame>
+          <SidePanelDetails />
+          <SidePanelTabContent />
+          <PanelProbe />
+        </SidePanelFrame>
+      </SidePanelProvider>
+    </ContextSidebarProvider>
+  );
+}
+
+const panel: { current: ReturnType<typeof useSidePanel> } = { current: null };
+function PanelProbe() {
+  panel.current = useSidePanel();
+  return null;
+}
+
+const toggle = () => screen.getByTestId('topbar-side-panel-toggle');
+const tabNames = () =>
+  screen
+    .queryAllByRole('tab')
+    .map((tab) => tab.getAttribute('aria-label') ?? '');
+const activeTab = () => screen.getByRole('tab', { selected: true });
+const press = (key: string, init: KeyboardEventInit = {}) =>
+  fireEvent.keyDown(document.activeElement ?? document.body, { key, ...init });
+
+describe('side panel', () => {
+  beforeEach(() => {
+    app.appIds = new Set(['automation', 'library', 'publishing', 'storyboard']);
+    app.brandId = 'brand-1';
+    app.canReadBrandData = true;
+    app.isBrandScopeResolved = true;
+    app.isPending = false;
+    app.organizationId = 'org-1';
+    app.pathname = '/acme/moonrise/library/references';
+    app.unreadCount = 0;
+    window.localStorage.clear();
+    stubViewport(false);
+  });
+
+  it('opens on the list of tabs and opens one by its letter', async () => {
+    render(tree(<Page />));
+    expect(screen.queryByTestId('side-panel-list')).toBeNull();
+
+    fireEvent.click(toggle());
+
+    const list = screen.getByRole('group', { name: 'Open a Tab' });
+    expect(list).toHaveFocus();
+    expect(
+      within(list)
+        .getAllByRole('button')
+        .map((entry) => entry.textContent),
+    ).toEqual([
+      'ChatC',
+      'AssetsA',
+      'ReferencesR',
+      'PostP',
+      'StoryboardS',
+      'Workflow RunsW',
+      'NotificationsN',
+    ]);
+
+    press('a');
+
+    expect(await screen.findByText('Assets of brand-1')).toBeVisible();
+    expect(activeTab()).toHaveAccessibleName('Assets');
+    expect(screen.queryByTestId('side-panel-list')).toBeNull();
+  });
+
+  it('keeps the letters to the list, never while typing or with a modifier', async () => {
+    render(tree(<Page />));
+    fireEvent.click(toggle());
+    press('a', { metaKey: true });
+    expect(tabNames()).toEqual([]);
+
+    press('a');
+    const search = await screen.findByLabelText('Search');
+    search.focus();
+    press('p');
+
+    expect(tabNames()).toEqual(['Assets']);
+  });
+
+  it('says why an entry cannot be opened, and does not open it', () => {
+    app.appIds = new Set(['library']);
+    app.brandId = '';
+    render(tree(<Page />));
+    fireEvent.click(toggle());
+
+    const assets = screen.getByRole('button', { name: /^Assets/ });
+    const post = screen.getByRole('button', { name: /^Post/ });
+    expect(assets).toHaveAttribute('aria-disabled', 'true');
+    expect(assets).toHaveTextContent('Choose a brand first');
+    expect(post).toHaveTextContent('Turned off for this organization');
+
+    fireEvent.click(assets);
+    press('p');
+    expect(tabNames()).toEqual([]);
+  });
+
+  it('keeps one Details tab, named after what the page has selected', () => {
+    render(tree(<Page />));
+    fireEvent.click(screen.getByText('Pick Maya'));
+    expect(tabNames()).toEqual(['Maya Rivers']);
+    expect(screen.getByText('About Maya Rivers')).toBeVisible();
+
+    fireEvent.click(screen.getByText('Pick Theo'));
+    expect(tabNames()).toEqual(['Theo Lane']);
+    expect(screen.getByText('About Theo Lane')).toBeVisible();
+  });
+
+  it('covers an open tab with a new selection and gives it back on close', async () => {
+    render(tree(<Page />));
+    fireEvent.click(toggle());
+    press('a');
+    await screen.findByText('Assets of brand-1');
+
+    fireEvent.click(screen.getByText('Pick Maya'));
+    expect(tabNames()).toEqual(['Maya Rivers', 'Assets']);
+    expect(activeTab()).toHaveAccessibleName('Maya Rivers');
+    // Behind another tab there is nothing mounted to load or poll.
+    expect(screen.queryByText('Assets of brand-1')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close Maya Rivers' }));
+    expect(tabNames()).toEqual(['Assets']);
+    expect(await screen.findByText('Assets of brand-1')).toBeVisible();
+  });
+
+  it('shows the list after the last tab closes', async () => {
+    render(tree(<Page />));
+    fireEvent.click(toggle());
+    press('a');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Close Assets' }),
+    );
+
+    expect(tabNames()).toEqual([]);
+    expect(screen.getByTestId('side-panel-list')).toHaveFocus();
+  });
+
+  it('keeps a selection the page made on its own behind the open tab', async () => {
+    const { rerender } = render(tree(null));
+    fireEvent.click(toggle());
+    press('a');
+    await screen.findByText('Assets of brand-1');
+
+    rerender(tree(<Page initial="Maya Rivers" origin="automatic" />));
+
+    expect(activeTab()).toHaveAccessibleName('Assets');
+    expect(tabNames()).toEqual(['Maya Rivers', 'Assets']);
+  });
+
+  it('keeps tabs open across pages and a reload, but never across brands', async () => {
+    const { rerender, unmount } = render(tree(<Page />));
+    fireEvent.click(toggle());
+    press('a');
+    await screen.findByText('Assets of brand-1');
+
+    app.pathname = '/acme/moonrise/publishing/posts';
+    rerender(tree(<Page />));
+    expect(screen.getByText('Assets of brand-1')).toBeVisible();
+
+    app.brandId = 'brand-2';
+    rerender(tree(<Page />));
+    expect(tabNames()).toEqual([]);
+    expect(screen.queryByText('Assets of brand-1')).toBeNull();
+
+    app.brandId = 'brand-1';
+    unmount();
+    render(tree(<Page />));
+    expect(await screen.findByText('Assets of brand-1')).toBeVisible();
+  });
+
+  it('waits for the brand before it opens, so a reload finds the open tab', async () => {
+    app.brandId = '';
+    app.isBrandScopeResolved = false;
+    const { rerender, unmount } = render(tree(<Page />));
+    expect(toggle()).toBeDisabled();
+    press('j', { metaKey: true });
+    expect(tabNames()).toEqual([]);
+
+    app.brandId = 'brand-1';
+    app.isBrandScopeResolved = true;
+    rerender(tree(<Page />));
+    press('j', { metaKey: true });
+    expect(tabNames()).toEqual(['Chat']);
+
+    unmount();
+    render(tree(<Page />));
+    expect(tabNames()).toEqual(['Chat']);
+  });
+
+  it('loads the same tab afresh for another brand', async () => {
+    const { rerender } = render(tree(<Page />));
+    act(() => panel.current?.openTab('assets'));
+    await screen.findByText('Assets of brand-1');
+    app.brandId = 'brand-2';
+    rerender(tree(<Page />));
+    act(() => panel.current?.openTab('assets'));
+    await screen.findByText('Assets of brand-2');
+
+    // Both brands now have Assets open: switching must remount the tab.
+    app.brandId = 'brand-1';
+    rerender(tree(<Page />));
+
+    expect(await screen.findByText('Assets of brand-1')).toBeVisible();
+    expect(screen.queryByText('Assets of brand-2')).toBeNull();
+  });
+
+  it('stores which tabs are open and nothing about their contents', async () => {
+    render(tree(<Page />));
+    fireEvent.click(screen.getByText('Pick Maya'));
+    act(() => panel.current?.openTab('assets'));
+
+    await waitFor(() =>
+      expect(
+        JSON.parse(window.localStorage.getItem(SIDE_PANEL_STORAGE_KEY) ?? '{}'),
+      ).toEqual({
+        'org-1:brand-1': {
+          activeTab: 'assets',
+          isOpen: true,
+          tabs: ['assets'],
+        },
+      }),
+    );
+  });
+
+  it('ignores a damaged stored state', () => {
+    window.localStorage.setItem(
+      SIDE_PANEL_STORAGE_KEY,
+      JSON.stringify({
+        'org-1:brand-1': {
+          activeTab: 'payroll',
+          isOpen: true,
+          tabs: ['payroll', 'post', 'post'],
+        },
+      }),
+    );
+    render(tree(<Page />));
+
+    expect(tabNames()).toEqual(['Post']);
+    expect(screen.getByTestId('side-panel-list')).toBeVisible();
+  });
+
+  it('closes Details so the same record can be picked again', () => {
+    render(tree(<Page />));
+    fireEvent.click(screen.getByText('Pick Maya'));
+    fireEvent.click(toggle());
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(screen.getByText('Pick Maya'));
+    expect(screen.getByText('About Maya Rivers')).toBeVisible();
+  });
+
+  it('returns focus to the toggle when the panel closes', () => {
+    render(tree(<Page />));
+    fireEvent.click(toggle());
+    expect(screen.getByTestId('side-panel-list')).toHaveFocus();
+
+    act(() => panel.current?.close());
+
+    expect(toggle()).toHaveFocus();
+  });
+
+  it('shows the dot for unread notifications only while the panel is closed', () => {
+    app.unreadCount = 3;
+    render(tree(<Page />));
+    expect(screen.getByTestId('side-panel-unread-dot')).toBeVisible();
+    expect(toggle()).toHaveAccessibleName(
+      'Open Side Panel, 3 unread notifications',
+    );
+
+    fireEvent.click(toggle());
+
+    expect(screen.queryByTestId('side-panel-unread-dot')).toBeNull();
+    expect(toggle()).toHaveAccessibleName('Close Side Panel');
+  });
+
+  it('takes the page area at full width and gives it back on another page', () => {
+    const { container, rerender } = render(tree(<Page />));
+    fireEvent.click(toggle());
+    const aside = container.querySelector('#workspace-context-inspector');
+    expect(aside).toHaveAttribute('data-full-width', 'false');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Full Width' }));
+    expect(aside).toHaveAttribute('data-full-width', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Exit Full Width' }));
+    expect(aside).toHaveAttribute('data-full-width', 'false');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Full Width' }));
+    app.pathname = '/acme/moonrise/publishing/posts';
+    rerender(tree(<Page />));
+    expect(aside).toHaveAttribute('data-full-width', 'false');
+  });
+
+  it('is a drawer with the same tabs on a phone, closed after a reload', async () => {
+    window.localStorage.setItem(
+      SIDE_PANEL_STORAGE_KEY,
+      JSON.stringify({
+        'org-1:brand-1': {
+          activeTab: 'assets',
+          isOpen: true,
+          tabs: ['assets', 'post'],
+        },
+      }),
+    );
+    stubViewport(true);
+    render(tree(<Page />));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.click(toggle());
+
+    const drawer = screen.getByRole('dialog', { name: 'Side Panel' });
+    expect(
+      within(drawer)
+        .getAllByRole('tab')
+        .map((tab) => tab.getAttribute('aria-label')),
+    ).toEqual(['Assets', 'Post']);
+    expect(await within(drawer).findByText('Assets of brand-1')).toBeVisible();
+  });
+});

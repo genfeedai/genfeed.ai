@@ -188,10 +188,12 @@ test.describe('Settings scope dropdown', () => {
     await switcher.click();
     await page.getByRole('option', { name: 'Brand 2' }).click();
 
-    const question = page
-      .getByRole('alertdialog')
-      .or(page.getByRole('dialog', { name: 'Leave without saving?' }));
+    // The question takes the page's place: never a second modal.
+    const question = page.getByRole('region', {
+      name: 'Leave without saving?',
+    });
     await expect(question).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
     await question.getByRole('button', { name: 'Keep editing' }).click();
     await expect(label).toHaveValue('House rules');
     await expect(page).toHaveURL(/\/test-org\/brand-1\//);

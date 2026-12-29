@@ -1,3 +1,8 @@
+import type {
+  CharacterMergePreview,
+  CharacterUsage,
+} from '@genfeedai/contracts/interfaces';
+
 /** A Library image to save as a character of a brand (POST /personas/from-sheet). */
 export interface SaveCharacterParams {
   assetId: string;
@@ -16,6 +21,13 @@ export interface CharacterPictureScope {
 export interface CharacterPicturesResponse {
   characterId: string;
   pictureAssetIds: string[];
+}
+
+/** What uses a character, and what merging a duplicate into it would do. */
+export interface CharacterCheckResponse {
+  characterId: string;
+  merge?: CharacterMergePreview;
+  usage: CharacterUsage;
 }
 
 /** The character the API saved. */

@@ -37,7 +37,7 @@ async function openFailedKnowledgeSources(
   await page.goto(ROUTE);
 
   // Outside a production build the shell also reports each failed request in
-  // its own dialog. The query retries once, so wait for the page's alert, which
+  // place of the page. The query retries once, so wait for the page's alert, which
   // renders after the last attempt, before closing the dialog: closed any
   // earlier, the retry opens it again over the alert.
   await expect(
@@ -45,10 +45,10 @@ async function openFailedKnowledgeSources(
       hasText: MESSAGE,
     }),
   ).toBeAttached();
-  const debugDialog = page.getByRole('dialog', { name: 'Request failed' });
+  const debugDialog = page.getByRole('region', { name: 'Request failed' });
   if (await debugDialog.isVisible()) {
     await debugDialog
-      .getByRole('button', { name: 'Close', exact: true })
+      .getByRole('button', { name: 'Back', exact: true })
       .click();
   }
 

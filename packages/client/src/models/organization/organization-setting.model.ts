@@ -9,7 +9,6 @@ export class OrganizationSetting
   extends BaseEntity
   implements IOrganizationSetting
 {
-  declare public isWhitelabelEnabled: boolean;
   declare public isVoiceControlEnabled: boolean;
 
   declare public isNotificationsDiscordEnabled: boolean;

@@ -13,6 +13,7 @@ import type { ByokService } from '@api/services/byok/byok.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import type { FalService } from '@api/services/integrations/fal/services/fal.service';
+import type { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import {
   ByokProvider,
   FileInputType,
@@ -42,6 +43,7 @@ const audio = [
   IngredientCategory.VOICE,
 ];
 interface Services {
+  generationKinds: GenerationKindAccessService;
   helper: WorkflowEngineExecutorHelperService;
   files: FilesClientService;
   queue: FileQueueService;
@@ -54,7 +56,7 @@ interface Services {
  * The guest executor has separate authority over its order's private keys. */
 export function registerStoryActions(
   engine: WorkflowEngine,
-  { files, helper, base, queue, byok, fal }: Services,
+  { files, generationKinds, helper, base, queue, byok, fal }: Services,
 ) {
   for (const action of [
     'story.poster-overlay',
@@ -128,6 +130,10 @@ export function registerStoryActions(
           };
         }
         case 'story.generate-song': {
+          await generationKinds.assertGenerationKindAllowed(
+            organizationId,
+            'music',
+          );
           const key = await byok?.resolveApiKey(
             organizationId,
             ByokProvider.FAL,
@@ -153,9 +159,6 @@ export function registerStoryActions(
         }
         default: {
           const clips = shotsSchema.parse(input.clips);
-          const wideClips = shotsSchema
-            .length(clips.length)
-            .parse(input.wideClips);
           const voices = z
             .array(
               z.object({
@@ -215,18 +218,14 @@ export function registerStoryActions(
               audio,
               Math.ceil(result.duration * 1000),
             );
-          for (const [kind, shots] of [
-            ['clip', clips],
-            ['wideClip', wideClips],
-          ] as const)
-            for (const [i, { result }] of shots.entries())
-              await add(
-                kind,
-                i,
-                result.videoUrl,
-                [IngredientCategory.VIDEO],
-                await shotLength(result.videoUrl),
-              );
+          for (const [i, { result }] of clips.entries())
+            await add(
+              'clip',
+              i,
+              result.videoUrl,
+              [IngredientCategory.VIDEO],
+              await shotLength(result.videoUrl),
+            );
           await add('music', 0, input.musicUrl, audio);
           if (input.songUrl) await add('song', 0, input.songUrl, audio, 30000);
           const render = async (kind: string) => {

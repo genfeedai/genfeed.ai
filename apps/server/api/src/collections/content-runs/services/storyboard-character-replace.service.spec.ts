@@ -2,6 +2,7 @@ import { StoryboardCharacterReplaceService } from '@api/collections/content-runs
 import type { CharacterOperation } from '@api/collections/content-runs/services/storyboard-character-replace-state';
 import { storyboardConfigHash } from '@api/collections/content-runs/services/storyboard-config-hash';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import { STORYBOARD_CHARACTER_REPLACE_MODEL_KEY } from '@genfeedai/contracts/api-types/contracts/storyboard-character-replace.contract';
 import { ConflictException } from '@nestjs/common';
@@ -12,7 +13,7 @@ const config = () => ({
   plan: { shots: [{ id: 'shot-1', title: 'Walk' }] },
   sourceSnapshot: { selector: { kind: 'uploaded_video', assetId: 'video-1' } },
 });
-function harness() {
+function harness(generationKinds = generationKindsWithOff()) {
   let stored: object = config();
   const findMany = vi.fn(async (args: { where: { id: { in: string[] } } }) =>
     args.where.id.in.map((id) => ({
@@ -56,6 +57,7 @@ function harness() {
   const mediaUrl = vi.fn((key: string) => `https://fixture.invalid/${key}`);
   const personas = personasServiceStub();
   const service = new StoryboardCharacterReplaceService(
+    generationKinds,
     { ingredient: { findMany } } as never,
     { read, save } as never,
     { revalidate } as never,
@@ -125,6 +127,17 @@ describe('durable character replacement', () => {
         path: 'storyboard',
       }),
     );
+    expect(h.generate).not.toHaveBeenCalled();
+    expect(h.save).not.toHaveBeenCalled();
+  });
+  it('refuses before journaling or sending anything when video generation is off', async () => {
+    const h = harness(generationKindsWithOff('video'));
+
+    await expect(replace(h)).rejects.toMatchObject({
+      kind: 'video',
+      status: 403,
+    });
+
     expect(h.generate).not.toHaveBeenCalled();
     expect(h.save).not.toHaveBeenCalled();
   });

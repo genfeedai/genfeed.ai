@@ -17,6 +17,7 @@ import { resolveIngredientProcessingUrl } from '@api/services/media-urls/process
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import {
@@ -51,6 +52,7 @@ const LEGACY_CONTROLLER_NAME = 'ImagesTransformationsController';
 @Injectable()
 export class ImageReframeService {
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly activityRecorder: ActivityRecorderService,
     private readonly configService: ConfigService,
     private readonly failedGenerationService: FailedGenerationService,
@@ -91,6 +93,10 @@ export class ImageReframeService {
   ): Promise<IngredientDocument> {
     let url = `${LEGACY_CONTROLLER_NAME} reframeImage`;
     this.loggerService.log(url, { body: createImageDto, params: { imageId } });
+    await this.generationKinds.assertGenerationKindAllowed(
+      user.organizationId,
+      'image',
+    );
 
     const parent = await this.imagesService.findOne(
       {

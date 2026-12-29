@@ -8,6 +8,7 @@ import { ReplicateService } from '@api/services/integrations/replicate/services/
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import { brandLimitedLookup } from '@api-test/fixtures/brand-limited-lookup.fixture';
@@ -126,6 +127,7 @@ describe('ImageUpscaleService', () => {
     };
 
     service = new ImageUpscaleService(
+      generationKindsWithOff(),
       activitiesService as unknown as ActivityRecorderService,
       {
         ingredientsEndpoint: 'https://api.example.com/ingredients',

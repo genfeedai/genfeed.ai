@@ -31,6 +31,7 @@ import OrganizationIdentityCard from './organization-identity-card';
 import OrganizationIdentityDefaultsCard from './organization-identity-defaults-card';
 import OrganizationPromptEnhancementCard from './organization-prompt-enhancement-card';
 import OrganizationPublishingCapsCard from './organization-publishing-caps-card';
+import OrganizationSwitchesCard from './organization-switches-card';
 
 // The pseudo-locale is a QA instrument, not a language — offering it to an
 // entire organization would put every member on accented, padded English.
@@ -164,9 +165,11 @@ export default function SettingsOrganizationPage() {
       </SettingsSection>
 
       {isAllOrganizations ? null : <OrganizationIdentityDefaultsCard />}
+      <OrganizationSwitchesCard group="organizationGeneration" />
       <OrganizationGenerationDefaultsCard />
       {isAllOrganizations ? null : <OrganizationPromptEnhancementCard />}
       <OrganizationPublishingCapsCard />
+      <OrganizationSwitchesCard group="organizationNotifications" />
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('SkillBrandBriefService', () => {
   const harnessGenerationService = {
-    formatBrief: vi.fn(),
+    formatBriefWithinBudget: vi.fn(),
     resolveTextBrief: vi.fn(),
   };
   const logger = { warn: vi.fn() };
@@ -31,7 +31,7 @@ describe('SkillBrandBriefService', () => {
     harnessGenerationService.resolveTextBrief.mockResolvedValue({
       id: 'brief',
     });
-    harnessGenerationService.formatBrief.mockReturnValue(
+    harnessGenerationService.formatBriefWithinBudget.mockReturnValue(
       '  Brand voice: direct.  ',
     );
 
@@ -63,7 +63,7 @@ describe('SkillBrandBriefService', () => {
     ],
   ])('fails with a retryable 503 when %s', async (_name, brief, formatted) => {
     harnessGenerationService.resolveTextBrief.mockResolvedValue(brief);
-    harnessGenerationService.formatBrief.mockReturnValue(formatted);
+    harnessGenerationService.formatBriefWithinBudget.mockReturnValue(formatted);
 
     await expect(
       service.resolve(context, { contentType: 'article' }),
@@ -75,7 +75,9 @@ describe('SkillBrandBriefService', () => {
     harnessGenerationService.resolveTextBrief.mockResolvedValue({
       receipts: { brandOs: 'none', fallback: 'default_packs' },
     });
-    harnessGenerationService.formatBrief.mockReturnValue('Default voice');
+    harnessGenerationService.formatBriefWithinBudget.mockReturnValue(
+      'Default voice',
+    );
 
     const brief = await service.resolve(fallbackContext, {
       contentType: 'post',
@@ -92,7 +94,9 @@ describe('SkillBrandBriefService', () => {
     harnessGenerationService.resolveTextBrief.mockResolvedValue({
       receipts: { brandOs: 'applied' },
     });
-    harnessGenerationService.formatBrief.mockReturnValue('Brand voice');
+    harnessGenerationService.formatBriefWithinBudget.mockReturnValue(
+      'Brand voice',
+    );
 
     await service.resolve(brandContext, { contentType: 'post' });
 
