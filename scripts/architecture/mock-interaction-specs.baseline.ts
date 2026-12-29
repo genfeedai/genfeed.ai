@@ -138,26 +138,14 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/services/uploads/presigned-upload.service.spec.ts',
   'apps/server/api/src/services/video-completion/video-completion.service.spec.ts',
   'apps/server/api/src/shared/services/base/base.service.spec.ts',
-  'apps/server/discord/src/services/__tests__/discord-bot-manager.service.spec.ts',
-  'apps/server/discord/src/services/discord-bot-manager.commands.spec.ts',
-  'apps/server/files/src/processors/video.processor.spec.ts',
-  'apps/server/files/src/queues/video-queue.service.spec.ts',
   // keep: A facade whose only behaviour is routing each method to the right sub-service.
   'apps/server/files/src/services/ffmpeg/services/ffmpeg.service.spec.ts',
-  'apps/server/files/src/services/remotion/remotion-render-job.service.spec.ts',
   // keep: The ffmpeg invocation, temp-file cleanup and storage keys are the behaviour.
   'apps/server/files/src/services/thumbnails/video-thumbnail.service.spec.ts',
-  'apps/server/files/src/services/video-merge/video-merge-job.service.spec.ts',
-  'apps/server/mcp/src/services/tool-registry.alias.spec.ts',
-  'apps/server/mcp/src/services/tool-registry.campaign.spec.ts',
   // keep: Security guard: which terminal sockets are rejected, accepted or sent events, by origin and token.
   'apps/server/notifications/src/services/terminal/terminal.gateway.spec.ts',
-  'apps/server/slack/src/services/__tests__/slack-bot-manager.service.spec.ts',
-  'apps/server/slack/src/services/__tests__/slack-bot-manager.workflows.spec.ts',
   // keep: Handler wiring: each command and action delegates to the workflow service with the right ids; there is no result to return.
   'apps/server/slack/src/services/slack-bot-handlers.spec.ts',
-  'apps/server/telegram/src/services/__tests__/telegram-bot-handlers.spec.ts',
-  'apps/server/telegram/src/services/__tests__/telegram-bot-manager.service.spec.ts',
   'apps/server/workers/src/crons/ingredients/cron.ingredients.service.spec.ts',
   'apps/server/workers/src/crons/tiktok/cron.tiktok-status.service.spec.ts',
   'apps/server/workers/src/monitoring/queue-health-monitor.service.spec.ts',
