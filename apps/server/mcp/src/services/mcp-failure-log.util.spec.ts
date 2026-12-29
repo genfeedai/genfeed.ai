@@ -203,6 +203,8 @@ describe('MCP failure logs', () => {
       ['scheduler', 'second'],
     ] as const) {
       await callCrashingTool(buildLogger().logger, fault, marker);
+      // Events are prepared side by side, so wait to keep them in order.
+      await sentEvents();
     }
 
     const groups = (await sentEvents()).map((event) =>
