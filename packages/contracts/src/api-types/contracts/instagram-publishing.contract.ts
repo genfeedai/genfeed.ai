@@ -11,6 +11,19 @@ export const INSTAGRAM_REEL_VIDEO_REQUIRED =
 export const INSTAGRAM_STORY_MEDIA_REQUIRED =
   'An Instagram story is one image or one video';
 
+/**
+ * The settings with a placement: a single video is a Reel, images and
+ * carousels go to the feed. A placement someone already chose stays.
+ */
+export function withInstagramPlacement(
+  settings: Record<string, unknown>,
+  isSingleVideo: boolean,
+): Record<string, unknown> {
+  return settings.placement
+    ? settings
+    : { ...settings, placement: isSingleVideo ? 'reel' : 'feed' };
+}
+
 /** Instagram target setting that labels a post as AI-generated. */
 export const INSTAGRAM_AI_GENERATED_SETTING_KEY = 'aiGenerated';
 

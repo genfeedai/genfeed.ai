@@ -305,6 +305,13 @@ async function openRowMenu(name: string, item: string) {
   fireEvent.click(screen.getByRole('menuitem', { name: item }));
 }
 
+/** Opens a select box and picks one of its options. */
+async function chooseOption(control: string, option: string) {
+  const user = userEvent.setup({ pointerEventsCheck: 0 });
+  await user.click(await screen.findByRole('combobox', { name: control }));
+  await user.click(await screen.findByRole('option', { name: option }));
+}
+
 function renderPage() {
   return render(<LibraryCharactersPage />, { wrapper: queryClientWrapper() });
 }
@@ -587,11 +594,12 @@ describe('LibraryCharactersPage', () => {
       const organizations = [
         {
           brands: [
-            { id: 'brand-x', label: 'Show' },
-            { id: 'brand-y', label: 'Clips' },
+            { id: 'brand-x', label: 'Show', logoUrl: null },
+            { id: 'brand-y', label: 'Clips', logoUrl: null },
           ],
           id: 'org-2',
           label: 'ShipShit Show',
+          logoUrl: null,
         },
       ];
 
@@ -626,14 +634,12 @@ describe('LibraryCharactersPage', () => {
         renderPage();
 
         await openRowMenu('Ben', 'Availability');
-        fireEvent.click(
-          await screen.findByRole('radio', { name: 'ShipShit Show' }),
-        );
+        await chooseOption('Organization', 'ShipShit Show');
         fireEvent.click(
           await screen.findByRole('radio', { name: 'Selected brands' }),
         );
         expect(screen.getByTestId('grant-character')).toBeDisabled();
-        fireEvent.click(screen.getByRole('checkbox', { name: 'Show' }));
+        await chooseOption('Brands that can use the character', 'Show');
         fireEvent.click(screen.getByTestId('grant-character'));
 
         await waitFor(() => {
@@ -718,7 +724,7 @@ describe('LibraryCharactersPage', () => {
           }),
         ).toBeInTheDocument();
         expect(
-          screen.getByRole('radio', { name: 'ShipShit Show' }),
+          screen.getByRole('combobox', { name: 'Organization' }),
         ).toBeInTheDocument();
       });
 
@@ -749,7 +755,7 @@ describe('LibraryCharactersPage', () => {
 
       await openRowMenu('Anna', 'Availability');
       expect(screen.getByTestId('move-ownership')).toBeDisabled();
-      fireEvent.click(await screen.findByRole('radio', { name: 'Newsletter' }));
+      await chooseOption('Owning brand', 'Newsletter');
       fireEvent.click(screen.getByTestId('move-ownership'));
 
       await waitFor(() => {
@@ -784,10 +790,10 @@ describe('LibraryCharactersPage', () => {
         await screen.findByRole('radio', { name: /Selected brands/ }),
       );
 
-      expect(
-        screen.getByRole('checkbox', { name: 'Podcast (owner)' }),
-      ).toBeDisabled();
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Newsletter' }));
+      await chooseOption('Brands that can use this character', 'Newsletter');
+      const owner = screen.getByRole('option', { name: 'Podcast (owner)' });
+      expect(owner).toHaveAttribute('aria-selected', 'true');
+      expect(owner).toHaveAttribute('aria-disabled', 'true');
       fireEvent.click(screen.getByTestId('save-availability'));
 
       await waitFor(() => {

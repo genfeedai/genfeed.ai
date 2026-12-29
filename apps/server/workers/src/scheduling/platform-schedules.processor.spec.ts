@@ -43,6 +43,7 @@ describe('PlatformSchedulesProcessor', () => {
     checkStuckProcessingIngredients: handler(),
     refreshMissingMetadataDimensions: handler(),
   };
+  const unfinishedTextRuns = { failUnfinishedRuns: handler() };
   const mediaPerception = { queueDuePerceptions: handler() };
   const modelDeprecation = { deprecateSupersededModels: handler() };
   const replicateModels = { discoverNewModels: handler() };
@@ -57,6 +58,7 @@ describe('PlatformSchedulesProcessor', () => {
   const oauthClientCleanup = { deleteAbandonedClients: handler() };
   const patterns = { computeDailyPatterns: handler() };
   const posts = { publishScheduledPosts: handler() };
+  const postQualityCheck = { checkDuePosts: handler() };
   const manualPostReminders = { sendDueReminders: handler() };
   const editorRenderBacklog = { publishBacklog: handler() };
   const queueMetrics = { publishQueueMetrics: handler() };
@@ -209,6 +211,10 @@ describe('PlatformSchedulesProcessor', () => {
         ingredients.checkStuckProcessingIngredients,
       ],
       [
+        PLATFORM_SCHEDULED_TASKS.UNFINISHED_TEXT_RUN_RECONCILE,
+        unfinishedTextRuns.failUnfinishedRuns,
+      ],
+      [
         PLATFORM_SCHEDULED_TASKS.MEDIA_DELIVERY_RECOVERY,
         mediaDeliveryRecovery.recoverMedia,
       ],
@@ -255,6 +261,10 @@ describe('PlatformSchedulesProcessor', () => {
       [
         PLATFORM_SCHEDULED_TASKS.POSTS_MANUAL_POST_REMINDERS,
         manualPostReminders.sendDueReminders,
+      ],
+      [
+        PLATFORM_SCHEDULED_TASKS.POSTS_QUALITY_CHECK,
+        postQualityCheck.checkDuePosts,
       ],
       [
         PLATFORM_SCHEDULED_TASKS.EDITOR_RENDER_BACKLOG_PUBLISH,
@@ -410,6 +420,7 @@ describe('PlatformSchedulesProcessor', () => {
           video as never,
           crun as never,
           avatarTwins as never,
+          unfinishedTextRuns as never,
         ),
         routingSettings as never,
       ),
@@ -426,9 +437,9 @@ describe('PlatformSchedulesProcessor', () => {
         engagement as never,
         patterns as never,
         trends as never,
-        streaks as never,
         reviewGate as never,
         brandedDispatchRecovery as never,
+        postQualityCheck as never,
       ),
       new PlatformAccountTaskHandlers(
         agentSignupCleanup as never,
@@ -445,6 +456,7 @@ describe('PlatformSchedulesProcessor', () => {
         history as never,
         listeningTopics as never,
         xMentions as never,
+        streaks as never,
       ),
     );
   });

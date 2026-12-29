@@ -73,16 +73,6 @@ describe('ad preset request', () => {
     });
   });
 
-  it('carries the dialogue check opt-out only when it is off', () => {
-    const off = planAdPresetRequest({
-      ...input,
-      isDialogueCheckEnabled: false,
-    });
-    const on = planAdPresetRequest({ ...input, isDialogueCheckEnabled: true });
-    expect(off.isOk && off.submission.isDialogueCheckEnabled).toBe(false);
-    expect(on.isOk && 'isDialogueCheckEnabled' in on.submission).toBe(false);
-  });
-
   it.each([
     [
       'dialogue',

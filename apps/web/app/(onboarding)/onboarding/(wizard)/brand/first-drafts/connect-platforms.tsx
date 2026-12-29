@@ -94,7 +94,7 @@ export default function ConnectPlatforms({
                   ariaLabel={t(
                     isConnected
                       ? 'connections.connectedLabel'
-                      : 'schedule.connect',
+                      : 'connections.connectPlatform',
                     { platform: label },
                   )}
                   onClick={() => {

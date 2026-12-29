@@ -212,6 +212,80 @@ describe('PostGroupsService with posts older than releases', () => {
       ]);
     });
 
+    describe('for Instagram, from a draft with no placement', () => {
+      const createInstagram = async (kind: 'image' | 'video') => {
+        world.connect('cred-ig', { platform: CredentialPlatform.INSTAGRAM });
+        world.seed('ingredient', {
+          category:
+            kind === 'video'
+              ? IngredientCategory.VIDEO
+              : IngredientCategory.IMAGE,
+          id: 'media-1',
+          organizationId: ORG,
+        });
+        const [post] = await createLegacy(null, {
+          media: [{ assetId: 'media-1', kind }],
+          targets: [
+            target({
+              credentialId: 'cred-ig',
+              platform: CredentialPlatform.INSTAGRAM,
+              settings: { placement: kind === 'video' ? 'reel' : 'feed' },
+            }),
+          ],
+        });
+        post.targetSettings = {};
+        return post;
+      };
+
+      it.each([
+        ['image', 'feed'],
+        ['video', 'reel'],
+      ] as const)('publishes one %s as a %s', async (kind, placement) => {
+        const post = await createInstagram(kind);
+
+        const release = await ensure(post.id);
+        await world.service.publishTargetNow(
+          ORG,
+          MEMBER,
+          release.id,
+          String(post.id),
+        );
+
+        expect(post).toMatchObject({
+          targetExecutionState: SCHEDULED,
+          targetSettings: { placement },
+        });
+        expect(world.jobs).toMatchObject([{ postId: post.id }]);
+      });
+
+      it('repairs a draft that already has a release', async () => {
+        const post = await createInstagram('image');
+        const { id } = await ensure(post.id);
+        post.targetSettings = {};
+
+        expect((await ensure(post.id)).id).toBe(id);
+        expect(post.targetSettings).toEqual({ placement: 'feed' });
+      });
+
+      it('leaves an approved post as it was approved', async () => {
+        const post = await createInstagram('image');
+        post.publishApprovalId = 'approval-1';
+
+        await ensure(post.id);
+
+        expect(post.targetSettings).toEqual({});
+      });
+
+      it('changes nothing for another organization', async () => {
+        const post = await createInstagram('image');
+
+        await expect(ensure(post.id, 'org-2')).rejects.toBeInstanceOf(
+          NotFoundException,
+        );
+        expect(post.targetSettings).toEqual({});
+      });
+    });
+
     it('makes one release for two requests at the same time', async () => {
       const [post] = await createLegacy(null);
 

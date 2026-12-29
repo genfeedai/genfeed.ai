@@ -3,6 +3,7 @@ import { CampaignTargetsService } from '@api/collections/campaign-targets/servic
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { OutreachCampaignTargetOperationsService } from '@api/collections/outreach-campaigns/services/outreach-campaign-target-operations.service';
 import { OutreachCampaignsService } from '@api/collections/outreach-campaigns/services/outreach-campaigns.service';
+import type { OutreachDispatcherService } from '@api/collections/outreach-campaigns/services/outreach-dispatcher.service';
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { CampaignDiscoveryService } from '@api/services/campaign/campaign-discovery.service';
 import { CampaignExecutorService } from '@api/services/campaign/campaign-executor.service';
@@ -55,7 +56,11 @@ function createWorld(campaignRow: Row = {}) {
   const prisma = asPrismaService(createInMemoryPrisma(tables) as object);
   const logger = createMockLogger();
   const targetsService = new CampaignTargetsService(prisma, logger);
-  const campaignsService = new OutreachCampaignsService(prisma, logger);
+  const campaignsService = new OutreachCampaignsService(
+    prisma,
+    logger,
+    {} as OutreachDispatcherService,
+  );
 
   const social = {
     /** Each search, with how many results it asked for. */
@@ -242,6 +247,17 @@ describe('OutreachCampaignTargetOperationsService', () => {
         })),
       );
       expect(campaign.config).toEqual({ totalTargets: 7 });
+    });
+
+    it('keeps the date of the post, which its id tells', async () => {
+      const { service, targets } = createWorld();
+      await service.addTargets('campaign-1', USER, {
+        // The last is no real id: it is kept without a date.
+        urls: [tweet('1460323737035677698'), tweet('9'.repeat(30))],
+      });
+      const [real, unreal] = targets().map(({ data }) => data as Row);
+      expect(real.contentCreatedAt).toMatch(/^2021-11-15T19:0/);
+      expect(unreal).not.toHaveProperty('contentCreatedAt');
     });
 
     it('adds none when one is on another platform', async () => {

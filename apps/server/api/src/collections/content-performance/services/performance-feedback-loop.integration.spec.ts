@@ -37,7 +37,9 @@ type Query = {
   where?: Row;
 };
 
-const OPERATORS = new Set(['in', 'gt', 'gte', 'lt', 'lte', 'not']);
+type GroupQuery = { _max: Row; by: string[]; where?: Row };
+
+const OPERATORS = new Set(['in', 'notIn', 'gt', 'gte', 'lt', 'lte', 'not']);
 const comparable = (value: unknown) =>
   value instanceof Date ? value.getTime() : (value as number);
 
@@ -51,6 +53,8 @@ function matchesCondition(value: unknown, condition: unknown): boolean {
   ) {
     const ops = condition as Record<string, unknown>;
     if ('in' in ops && !(ops.in as unknown[]).includes(value)) return false;
+    if ('notIn' in ops && (ops.notIn as unknown[]).includes(value))
+      return false;
     if ('not' in ops && value === ops.not) return false;
     if (value === null || value === undefined) {
       return !('gt' in ops || 'gte' in ops || 'lt' in ops || 'lte' in ops);
@@ -77,6 +81,8 @@ function createStore() {
   const matches = (row: Row, where: Row = {}): boolean =>
     Object.entries(where).every(([key, condition]) => {
       if (condition === undefined) return true;
+      if (key === 'AND')
+        return (condition as Row[]).every((part) => matches(row, part));
       if (key === 'OR')
         return (condition as Row[]).some((part) => matches(row, part));
       if (key === 'post') {
@@ -128,6 +134,23 @@ function createStore() {
     }),
     findFirst: vi.fn(async (query: Query) => select(table, query)[0] ?? null),
     findMany: vi.fn(async (query: Query) => select(table, query)),
+    groupBy: vi.fn(async ({ _max, by, where }: GroupQuery) =>
+      select(table, { distinct: by, where }).map((group) => ({
+        ...Object.fromEntries(by.map((field) => [field, group[field]])),
+        _max: Object.fromEntries(
+          Object.keys(_max).map((field) => [
+            field,
+            select(table, {
+              orderBy: { [field]: 'desc' },
+              where: {
+                ...where,
+                ...Object.fromEntries(by.map((key) => [key, group[key]])),
+              },
+            })[0][field],
+          ]),
+        ),
+      })),
+    ),
     update: vi.fn(async ({ data, where }: { data: Row; where: Row }) => {
       const [row] = select(table, { where });
       if (!row) throw new Error('Record to update not found');

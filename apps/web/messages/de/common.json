@@ -112,6 +112,7 @@
     "characters": {
       "availability": {
         "brandsLabel": "Marken, die diese Figur verwenden können",
+        "brandsPlaceholder": "Marken auswählen",
         "cancel": "Abbrechen",
         "column": "Verfügbarkeit",
         "description": "Wählen Sie, welche Marken in dieser Organisation {name} verwenden können. Marken, die den Zugriff verlieren, behalten die bereits generierten Assets.",
@@ -133,8 +134,10 @@
             "label": "Ausgewählte Marken"
           }
         },
+        "noMatch": "Keine Treffer",
         "owner": "{brand} (Inhaber)",
         "save": "Verfügbarkeit speichern",
+        "searchBrands": "Marken suchen",
         "sharedBadge": "Geteilt · {brand} · {count, plural, one {# Marke} other {# Marken}}",
         "sharedBadgeAllBrands": "Von {brand} mit allen Marken geteilt",
         "sharedBadgeAllBrandsUnnamed": "Mit allen Marken geteilt",
@@ -157,10 +160,12 @@
         "grantedByBadge": "Freigegeben von {organization}",
         "grantedTo": "Freigegeben für",
         "organization": "Organisation",
+        "organizationPlaceholder": "Organisation auswählen",
         "revoke": "Widerrufen",
         "revokeError": "Die Freigabe konnte nicht widerrufen werden.",
         "revokeFor": "Freigabe für {name} widerrufen",
         "revoked": "Freigabe widerrufen.",
+        "searchOrganizations": "Organisationen suchen",
         "selectedBrands": "Ausgewählte Marken",
         "success": "Figur freigegeben.",
         "title": "Für eine andere Organisation freigeben"
@@ -169,6 +174,7 @@
         "description": "{brand} besitzt diese Figur. Übertragen Sie das Eigentum auf eine andere Marke, die sie verwenden kann, zum Beispiel bevor Sie {brand} löschen.",
         "error": "Das Eigentum konnte nicht übertragen werden. Prüfen Sie, dass der neue Inhaber keine Figur mit demselben @Handle hat.",
         "move": "Eigentum übertragen",
+        "placeholder": "Marke auswählen",
         "success": "Eigentum übertragen.",
         "title": "Besitzende Marke"
       },
@@ -1030,6 +1036,7 @@
       "skipped": "{operation, select, import {Import bestehender Beiträge aus {articleSubject} übersprungen} other {{articleSubject} übersprungen}}"
     },
     "post": {
+      "check_found": "Prüfen Sie diesen Beitrag, bevor er veröffentlicht wird",
       "manual": "Diesen Beitrag manuell posten",
       "ready": "Der Inhalt ist zur Prüfung bereit",
       "transition": "{fromState, select, none {Beitragsstatus geändert} other {Beitrag von {fromState} nach {toState} verschoben}}",
@@ -1921,6 +1928,10 @@
     "loading": "Wird geladen… bisher {count}",
     "noPreview": "Keine Vorschau",
     "videoBadge": "Video"
+  },
+  "videoDeleted": {
+    "title": "Aus der Bibliothek gelöscht",
+    "description": "Stelle es innerhalb von {days} Tagen aus dem Papierkorb wieder her, um es hier erneut abzuspielen."
   },
   "videoRetention": {
     "title": "Video abgelaufen",

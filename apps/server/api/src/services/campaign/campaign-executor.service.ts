@@ -9,6 +9,7 @@
  */
 
 import { type CampaignTargetDocument } from '@api/collections/campaign-targets/schemas/campaign-target.schema';
+import { isPostTooOld } from '@api/collections/campaign-targets/services/campaign-post-age.util';
 import { CampaignTargetsService } from '@api/collections/campaign-targets/services/campaign-targets.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import {
@@ -30,9 +31,14 @@ import {
   CAMPAIGN_REPLY_ACTION_IDS,
   CAMPAIGN_REPLY_BATCH_WORKFLOW_ID,
   CAMPAIGN_REPLY_PREVIEW_WORKFLOW_ID,
-  CAMPAIGN_REPLY_WORKFLOW_ID,
 } from '@api/services/campaign/campaign-reply-workflow-definition';
 import { resolveCampaignScope } from '@api/services/campaign/campaign-scope.util';
+import {
+  failCampaignTarget,
+  failTargetOnError,
+  findSendableTargets,
+  skipCampaignTarget,
+} from '@api/services/campaign/campaign-target-progress.util';
 import {
   isCampaignOutreachPairExecutable,
   requireExecutableOutreachPair,
@@ -50,7 +56,6 @@ import {
   CampaignPlatform,
   CampaignSkipReason,
   CampaignStatus,
-  CampaignTargetStatus,
   ReplyLength,
   ReplyTone,
   WorkflowExecutionTrigger,
@@ -108,6 +113,13 @@ export class CampaignExecutorService implements OnModuleInit {
     private readonly systemWorkflowRunner: SystemWorkflowRunnerService,
   ) {}
 
+  private get services() {
+    return {
+      campaigns: this.campaignsService,
+      targets: this.campaignTargetsService,
+    };
+  }
+
   onModuleInit(): void {
     this.systemWorkflowRunner.registerWorkflow(
       buildCampaignReplyWorkflowDefinition(),
@@ -126,11 +138,31 @@ export class CampaignExecutorService implements OnModuleInit {
       [CAMPAIGN_REPLY_ACTION_IDS.CLAIM, this.claimTargetAction.bind(this)],
       [
         CAMPAIGN_REPLY_ACTION_IDS.LOAD_CONTEXT,
-        this.loadContextAction.bind(this),
+        failTargetOnError(
+          this.loggerService,
+          this.loadContextAction.bind(this),
+        ),
       ],
-      [CAMPAIGN_REPLY_ACTION_IDS.GENERATE, this.generateReplyAction.bind(this)],
-      [CAMPAIGN_REPLY_ACTION_IDS.RESERVE, this.reserveReplyAction.bind(this)],
-      [CAMPAIGN_REPLY_ACTION_IDS.SEND, this.sendReplyAction.bind(this)],
+      [
+        CAMPAIGN_REPLY_ACTION_IDS.GENERATE,
+        failTargetOnError(
+          this.loggerService,
+          this.generateReplyAction.bind(this),
+        ),
+      ],
+      [
+        CAMPAIGN_REPLY_ACTION_IDS.RESERVE,
+        failTargetOnError(
+          this.loggerService,
+          this.reserveReplyAction.bind(this),
+        ),
+      ],
+      [
+        CAMPAIGN_REPLY_ACTION_IDS.SEND,
+        failTargetOnError(this.loggerService, this.sendReplyAction.bind(this), {
+          isSending: true,
+        }),
+      ],
       [CAMPAIGN_REPLY_ACTION_IDS.FINALIZE, this.finalizeReplyAction.bind(this)],
       [
         CAMPAIGN_REPLY_ACTION_IDS.PREVIEW_VALIDATE,
@@ -142,73 +174,6 @@ export class CampaignExecutorService implements OnModuleInit {
       ],
     ] as const;
     registerRunOrganizationActions(this.systemWorkflowRunner, actions);
-  }
-
-  /**
-   * Execute a single target
-   */
-  async executeTarget(
-    campaign: OutreachCampaignDocument,
-    target: CampaignTargetDocument,
-  ): Promise<ExecutionResult> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    const campaignId = campaign.id.toString();
-    const targetId = target.id.toString();
-
-    try {
-      const scope = resolveCampaignScope(campaign);
-      const { result } =
-        await this.systemWorkflowRunner.runWorkflow<ExecutionResult>({
-          actionType: CAMPAIGN_REPLY_WORKFLOW_ID,
-          canonicalId: CAMPAIGN_REPLY_WORKFLOW_ID,
-          inputValues: {
-            request: {
-              campaignId,
-              organizationId: scope.organizationId,
-              targetId,
-            },
-          },
-          organizationId: scope.organizationId,
-          source: 'CampaignExecutorService.executeTarget',
-          trigger: WorkflowExecutionTrigger.SCHEDULED,
-          userId: scope.userId,
-        });
-
-      if (result.success) {
-        this.loggerService.log(`${url} success`, {
-          campaignId,
-          replyId: result.replyExternalId,
-          targetId,
-        });
-      }
-      return result;
-    } catch (error: unknown) {
-      const errorMessage = (error as Error)?.message || 'Unknown error';
-
-      this.loggerService.error(`${url} failed`, {
-        campaignId,
-        error,
-        targetId,
-      });
-
-      if (campaign.organizationId) {
-        await this.campaignTargetsService.markAsFailed(
-          targetId,
-          campaign.organizationId,
-          errorMessage,
-          (target.retryCount || 0) + 1,
-        );
-        await this.campaignsService.incrementFailedCounter(
-          campaignId,
-          campaign.organizationId,
-        );
-      }
-
-      return {
-        error: errorMessage,
-        success: false,
-      };
-    }
   }
 
   private async discoverTargetsAction(
@@ -242,12 +207,9 @@ export class CampaignExecutorService implements OnModuleInit {
       typeof request.limit === 'number'
         ? Math.max(1, Math.min(100, Math.floor(request.limit)))
         : 10;
-    const targets = await this.campaignTargetsService.getPendingTargets(
-      campaignId,
-      organizationId,
-      limit,
-      { scheduleVersion: readCampaignScheduleVersion(campaign.schedule) },
-    );
+    const targets = await findSendableTargets(this.services, campaign, limit, {
+      scheduleVersion: readCampaignScheduleVersion(campaign.schedule),
+    });
     return {
       interItemDelayMs:
         Math.max(0, campaign.rateLimits?.delayBetweenRepliesSeconds ?? 0) *
@@ -273,11 +235,29 @@ export class CampaignExecutorService implements OnModuleInit {
       return { ...state, outcome: { error: refusal.message, success: false } };
     }
     if (campaign.status !== CampaignStatus.ACTIVE) {
-      await this.skipTarget(state, CampaignSkipReason.CAMPAIGN_PAUSED);
+      await skipCampaignTarget(
+        this.services,
+        state,
+        CampaignSkipReason.CAMPAIGN_PAUSED,
+      );
       return {
         ...state,
         outcome: {
           skipReason: CampaignSkipReason.CAMPAIGN_PAUSED,
+          success: false,
+        },
+      };
+    }
+    if (isPostTooOld(target)) {
+      await skipCampaignTarget(
+        this.services,
+        state,
+        CampaignSkipReason.CONTENT_TOO_OLD,
+      );
+      return {
+        ...state,
+        outcome: {
+          skipReason: CampaignSkipReason.CONTENT_TOO_OLD,
           success: false,
         },
       };
@@ -288,7 +268,7 @@ export class CampaignExecutorService implements OnModuleInit {
         state.organizationId,
       ))
     ) {
-      await this.skipTarget(state, CampaignSkipReason.RATE_LIMITED);
+      // Stays pending, for when the account has a free slot again.
       return {
         ...state,
         outcome: {
@@ -364,10 +344,9 @@ export class CampaignExecutorService implements OnModuleInit {
       state.organizationId,
     );
     if (reservation.reserved) return state;
-    await this.skipTarget(
-      state,
-      CampaignSkipReason.RATE_LIMITED,
-      CampaignTargetStatus.PROCESSING,
+    await this.campaignTargetsService.releaseClaim(
+      state.targetId,
+      state.organizationId,
     );
     return {
       ...state,
@@ -423,18 +402,18 @@ export class CampaignExecutorService implements OnModuleInit {
     const state = this.readWorkflowState(action.input);
     if (state.outcome) {
       if (state.outcome.error && !state.outcome.skipReason) {
-        await this.failTarget(state, state.outcome.error);
+        await failCampaignTarget(this.services, state, state.outcome.error);
       }
       return state.outcome;
     }
     const postResult = state.sendResult;
     if (!postResult?.success) {
       const error = postResult?.error ?? 'Failed to post reply';
-      await this.failTarget(state, error);
+      await failCampaignTarget(this.services, state, error);
       return { error, success: false };
     }
     const replyText = this.requiredString(state.replyText, 'replyText');
-    await this.campaignTargetsService.markAsReplied(
+    const marked = await this.campaignTargetsService.markAsReplied(
       state.targetId,
       state.organizationId,
       {
@@ -443,10 +422,12 @@ export class CampaignExecutorService implements OnModuleInit {
         replyUrl: postResult.tweetUrl || '',
       },
     );
-    await this.campaignsService.incrementReplyCounters(
-      state.campaignId,
-      state.organizationId,
-    );
+    if (marked) {
+      await this.campaignsService.incrementReplyCounters(
+        state.campaignId,
+        state.organizationId,
+      );
+    }
     const replyExternalId = postResult.tweetId;
     const replyUrl = postResult.tweetUrl;
     return {
@@ -499,44 +480,6 @@ export class CampaignExecutorService implements OnModuleInit {
     const value = this.readRecord(input.state);
     const state = Object.keys(value).length > 0 ? value : input;
     return state as CampaignReplyWorkflowState;
-  }
-
-  private async skipTarget(
-    state: CampaignReplyWorkflowState,
-    reason: CampaignSkipReason,
-    expectedStatus?: CampaignTargetStatus,
-  ): Promise<void> {
-    await this.campaignTargetsService.markAsSkipped(
-      state.targetId,
-      state.organizationId,
-      reason,
-      expectedStatus,
-    );
-    await this.campaignsService.incrementSkippedCounter(
-      state.campaignId,
-      state.organizationId,
-    );
-  }
-
-  private async failTarget(
-    state: CampaignReplyWorkflowState,
-    error: string,
-  ): Promise<void> {
-    const target = await this.campaignTargetsService.findById(
-      state.targetId,
-      state.organizationId,
-      state.campaignId,
-    );
-    await this.campaignTargetsService.markAsFailed(
-      state.targetId,
-      state.organizationId,
-      error,
-      (target?.retryCount || 0) + 1,
-    );
-    await this.campaignsService.incrementFailedCounter(
-      state.campaignId,
-      state.organizationId,
-    );
   }
 
   private requiredString(value: unknown, field: string): string {

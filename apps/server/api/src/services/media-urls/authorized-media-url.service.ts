@@ -21,7 +21,9 @@ import {
 } from '@api/services/media-urls/media-delivery-policy.util';
 import { createTenantTtlCache } from '@api/services/media-urls/media-signing-cache.util';
 import {
+  readAssetRows,
   readDeletedCoverSources,
+  readDeletedSources,
   readLiveSources,
   readPostMediaSources,
 } from '@api/services/media-urls/media-source-read.util';
@@ -120,6 +122,19 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
       ...projections,
       ...shared.map((source) => this.projectSource(source)),
     ];
+  }
+
+  /** Which of these the member could see before they were deleted. */
+  async readDeletedIngredientIds(
+    scope: MediaDeliveryScope,
+    ingredientIds: readonly string[],
+  ): Promise<string[]> {
+    const { organizationId } = scope;
+    return (
+      await readDeletedSources(this.prisma, organizationId, ingredientIds)
+    )
+      .filter((source) => hasMediaRecordAccess(source, scope))
+      .map((source) => source.id);
   }
 
   private projectSource(source: MediaDeliverySource): MediaResourceProjection {
@@ -494,7 +509,7 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
       now,
     );
     if (missing.length > 0) {
-      const fetched = await this.fetchAssets(orgId, missing);
+      const fetched = await readAssetRows(this.prisma, orgId, missing);
       for (const asset of fetched) {
         if (resolveAssetStorageKey(asset))
           this.signingCache.assets.set(orgId, asset.id, asset, now);
@@ -955,20 +970,6 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
     return [...hits, ...fetched];
   }
 
-  private fetchAssets(parentOrgId: string, ids: string[]) {
-    return this.prisma.asset.findMany({
-      select: {
-        category: true,
-        cloudObjectKey: true,
-        id: true,
-        parentBrandId: true,
-        parentType: true,
-        userId: true,
-      },
-      where: { id: { in: ids }, isDeleted: false, parentOrgId },
-    });
-  }
-
   private withThumbnailGrant(
     source: MediaDeliverySource,
     grant: MediaDeliveryGrant,
@@ -990,9 +991,7 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
   }
 }
 
-type CachedAsset = Awaited<
-  ReturnType<AuthorizedMediaUrlService['fetchAssets']>
->[number];
+type CachedAsset = Awaited<ReturnType<typeof readAssetRows>>[number];
 
 const createSigningCache = () => ({
   assets: createTenantTtlCache<CachedAsset>(),

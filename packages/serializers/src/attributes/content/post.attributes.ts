@@ -108,6 +108,7 @@ export const postAttributes = createEntityAttributes([
   'reviewedAt',
   'reviewEvents',
   'policyViolations',
+  'qualityCheck',
   'contentRunId',
   'variantId',
   'workflowExecutionId',

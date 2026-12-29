@@ -27,6 +27,7 @@ import { PublishersModule } from '@api/services/integrations/publishers/publishe
 import { MediaAssessmentModule } from '@api/services/media-assessment/media-assessment.module';
 import { MediaAssessmentService } from '@api/services/media-assessment/media-assessment.service';
 import { MediaReadinessModule } from '@api/services/media-readiness/media-readiness.module';
+import { PostCheckModule } from '@api/services/post-check/post-check.module';
 import { QuotaModule } from '@api/services/quota/quota.module';
 import { ReplyBotModule } from '@api/services/reply-bot/reply-bot.module';
 import { WebhookClientModule } from '@api/services/webhook-client/webhook-client.module';
@@ -36,6 +37,7 @@ import { PrismaService } from '@libs/prisma/prisma.service';
 import { forwardRef, Module } from '@nestjs/common';
 import { CronCredentialsModule } from '@workers/crons/credentials/cron.credentials.module';
 import { CronManualPostRemindersService } from '@workers/crons/posts/cron.manual-post-reminders.service';
+import { CronPostQualityCheckService } from '@workers/crons/posts/cron.post-quality-check.service';
 import { CronPostsService } from '@workers/crons/posts/cron.posts.service';
 import { WorkersQueuesModule } from '@workers/queues/queues.module';
 import { PostFollowUpDeliveryService } from '@workers/services/post-follow-up-delivery.service';
@@ -69,6 +71,7 @@ import { ThreadCommentDeliveryService } from '@workers/services/thread-comment-d
     MediaAssessmentModule,
     MediaReadinessModule,
     OrganizationPaidAccessModule,
+    PostCheckModule,
     PublishersModule,
     QuotaModule,
     forwardRef(() => ReplyBotModule),
@@ -78,6 +81,7 @@ import { ThreadCommentDeliveryService } from '@workers/services/thread-comment-d
   ],
   exports: [
     CronManualPostRemindersService,
+    CronPostQualityCheckService,
     CronPostsService,
     PostFollowUpDeliveryService,
     ScheduledPostWorkflowService,
@@ -86,6 +90,7 @@ import { ThreadCommentDeliveryService } from '@workers/services/thread-comment-d
   providers: [
     AgentArtifactReferenceService,
     CronManualPostRemindersService,
+    CronPostQualityCheckService,
     CronPostsService,
     PostFollowUpDeliveryService,
     PostRepeatSchedulerService,

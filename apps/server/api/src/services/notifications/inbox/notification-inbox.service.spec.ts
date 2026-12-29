@@ -1045,6 +1045,36 @@ describe('NotificationInboxService', () => {
     ).toBeNull();
   });
 
+  it('opens the post the free check found something in', async () => {
+    const { service, prisma } = await setup();
+    prisma.notificationInboxItem.findMany.mockResolvedValue([
+      fixture(1, {
+        event: {
+          eventKey: 'post-check-found',
+          payload: {
+            brandId: 'brand-1',
+            kind: 'post_check',
+            postId: 'post-7',
+            version: 1,
+          },
+          sourceId: 'post-7',
+          sourceType: 'post',
+        },
+        topic: 'publishing.status',
+      }),
+    ]);
+    prisma.brand.findMany
+      .mockResolvedValueOnce([{ id: 'brand-1', slug: 'main' }])
+      .mockResolvedValueOnce([]);
+    expect((await service.list('org', 'recipient')).docs[0].sourceHref).toBe(
+      '/acme/main/publishing/posts/post-7',
+    );
+    // A member who lost the brand gets no link into it.
+    expect(
+      (await service.list('org', 'recipient')).docs[0].sourceHref,
+    ).toBeNull();
+  });
+
   describe('drafts ready alerts', () => {
     const draftsReadyItem = (
       id: string,

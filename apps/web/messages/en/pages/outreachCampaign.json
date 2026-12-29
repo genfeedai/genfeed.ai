@@ -68,7 +68,14 @@
     "viewReply": "View Reply",
     "recipient": "Recipient",
     "dmMessage": "DM Message",
-    "sentAt": "Sent At"
+    "sentAt": "Sent At",
+    "skipReasons": {
+      "campaign_paused": "Sequence was paused",
+      "content_too_old": "Post is older than {days} days",
+      "dm_not_allowed": "Does not accept messages",
+      "manual_skip": "Skipped by hand",
+      "user_not_found": "Account not found"
+    }
   },
   "wizard": {
     "back": "Back",

@@ -20,9 +20,11 @@ import { PostGroupReadinessService } from '@api/collections/post-groups/services
 import {
   bindPostToRelease,
   buildReleaseMedia,
+  ensureInstagramPlacement,
   findBoundGroupId,
   ReleaseBindingLostError,
 } from '@api/collections/post-groups/services/post-group-release-binding.util';
+import { withMediaKinds } from '@api/collections/post-groups/services/post-group-release-media.util';
 import {
   assertTargetsAvailable,
   deriveReleaseTitle,
@@ -33,6 +35,7 @@ import {
 } from '@api/collections/post-groups/services/post-group-release-transition.util';
 import {
   assertFailedRescheduleSafe,
+  assertNoOpenApproval,
   assertNotAwaitingReview,
   isFailedReschedule,
 } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
@@ -328,6 +331,7 @@ export class PostGroupsService {
         'Schedule the thread root. Replies cannot be scheduled as their own release.',
       );
     }
+    await ensureInstagramPlacement(this.prisma, organizationId, post);
     if (post.groupId) {
       const existing = await this.prisma.postGroup.findFirst({
         where: scopedWhere(organizationId, { id: post.groupId }),
@@ -391,7 +395,7 @@ export class PostGroupsService {
     body: unknown,
     apiKeyContext?: ApiKeyPublishingContext,
   ): Promise<IReleaseGroup> {
-    const input = this.contractService.parseUpdateInput(body);
+    let input = this.contractService.parseUpdateInput(body);
     // A text-only edit of a release that is already out sends nothing: it fixes
     // the stored record, so it needs no publish scope and no re-approval.
     let isPublishedCaptionEdit = false;
@@ -402,6 +406,7 @@ export class PostGroupsService {
         organizationId,
         groupId,
       );
+      input = await withMediaKinds(tx, organizationId, input, { groupId });
       const nextBrandId = input.brandId ?? existing.brandId;
       const nextCampaignId =
         input.campaignId === undefined ? existing.campaignId : input.campaignId;
@@ -625,7 +630,8 @@ export class PostGroupsService {
   /**
    * Puts paused targets back on their schedule and approves them. With a
    * `targetId` only that target is resumed and approved: a member who reviewed
-   * one post must not approve a held sibling they never saw.
+   * one post must not approve a held sibling they never saw. Without one, a
+   * post with an open approval refuses the resume.
    */
   async resume(
     organizationId: string,
@@ -879,6 +885,9 @@ export class PostGroupsService {
         if (!targets.some((target) => target.id === targetId)) {
           throw new NotFoundException('Post', targetId);
         }
+      }
+      if (nextState === TargetExecutionState.SCHEDULED && !targetIds) {
+        await assertNoOpenApproval(tx, organizationId, targets);
       }
       for (const target of targets) {
         if (targetIds && !targetIds.includes(target.id)) {

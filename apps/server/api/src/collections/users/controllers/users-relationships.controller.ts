@@ -50,8 +50,10 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  HttpCode,
   Param,
   Patch,
+  Post,
   Query,
   Req,
   UseGuards,
@@ -329,6 +331,21 @@ export class UsersRelationshipsController {
       options,
     );
     return serializeCollection(request, OrganizationSerializer, data);
+  }
+
+  /** Only the signed-in person can ask for this: no API key or agent may. */
+  @AnyMemberWrite()
+  @Post('me/deletion-request')
+  @HttpCode(202)
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  @ApiOperation({
+    operationId: 'UsersController.requestAccountDeletion',
+    summary: 'requestAccountDeletion',
+  })
+  async requestAccountDeletion(@CurrentUser() user: User) {
+    if (user.isApiKey || user.apiKeyId || user.mcpAccessMode || !user.userId)
+      throw new ForbiddenException();
+    return this.usersService.requestAccountDeletion(user.userId);
   }
 
   @AnyMemberWrite()

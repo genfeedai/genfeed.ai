@@ -18,6 +18,7 @@ function build() {
     publishArticle: vi.fn(),
     executeAgentTool: vi.fn(),
     resolveApproval: vi.fn(),
+    scheduler: { validateScheduledRelease: async () => null },
   };
   const logger = createMockLogger();
   const registry = withMergedToolCalls(

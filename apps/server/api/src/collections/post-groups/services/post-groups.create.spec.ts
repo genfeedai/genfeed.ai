@@ -11,6 +11,7 @@ import {
   target,
   type PostGroupsWorld as World,
 } from '@api/collections/post-groups/services/post-groups.world.testing';
+import { reapprovalHold } from '@api/collections/posts/services/post-reapproval-hold.util';
 import { BrandedPublishHoldException } from '@api/services/branded-text-generation/branded-publish-hold.service';
 import type { Row } from '@api/shared/testing/in-memory-tables';
 import {
@@ -192,6 +193,20 @@ describe('PostGroupsService creating a release', () => {
       ]);
     },
   );
+
+  it('saves whether media sent without a kind is a picture or a video (#11425)', async () => {
+    world.seed('ingredient', {
+      category: IngredientCategory.VIDEO,
+      id: 'video-1',
+      organizationId: ORG,
+    });
+
+    const { id } = await create(draft({ media: [{ assetId: 'video-1' }] }));
+
+    expect(world.row('postGroup', id).media).toMatchObject([
+      { assetId: 'video-1', kind: 'video' },
+    ]);
+  });
 
   it('links the release media to the post, which takes its category', async () => {
     world.seed('ingredient', {
@@ -513,6 +528,67 @@ describe('PostGroupsService resuming a release', () => {
     expect(states(ids)).toEqual([SCHEDULED, SCHEDULED]);
     // Another member's approval must not land on a post they did not review.
     expect(checked).toEqual([ids[0]]);
+  });
+
+  // An edit after the approval clears the decision; a post from a review batch
+  // keeps its review link, any other post is held with this error.
+  const openApprovals: [string, Row][] = [
+    [
+      'whose review has no decision',
+      { reviewDecision: null, reviewItemId: 'review-1' },
+    ],
+    [
+      'edited since its approval',
+      {
+        publishApprovalId: null,
+        reviewDecision: null,
+        targetError: { ...reapprovalHold.targetError },
+      },
+    ],
+  ];
+
+  it.each(openApprovals)(
+    'does not send out a post %s when its release is resumed',
+    async (_case, open) => {
+      const { ids, releaseId } = await pausedRelease(world, ['one', 'two']);
+      Object.assign(world.row('post', ids[1]), open);
+      recordChecks();
+
+      await expect(
+        world.service.resume(ORG, MEMBER, releaseId),
+      ).rejects.toThrow('waiting for approval');
+
+      expect(states(ids)).toEqual([PAUSED, PAUSED]);
+      expect(checked).toEqual([]);
+      expect(world.row('post', ids[1])).toMatchObject(open);
+    },
+  );
+
+  it.each(openApprovals)(
+    'sends out a post %s once a member approves that post by name',
+    async (_case, open) => {
+      const { ids, releaseId } = await pausedRelease(world, ['one', 'two']);
+      Object.assign(world.row('post', ids[1]), open);
+      recordChecks();
+
+      await world.service.resume(ORG, MEMBER, releaseId, ids[1]);
+
+      expect(states(ids)).toEqual([PAUSED, SCHEDULED]);
+      expect(checked).toEqual([ids[1]]);
+    },
+  );
+
+  it('resumes a release beside a cancelled post that was never approved', async () => {
+    const { ids, releaseId } = await pausedRelease(world, ['one', 'two']);
+    Object.assign(world.row('post', ids[1]), {
+      reviewDecision: null,
+      reviewItemId: 'review-1',
+      targetExecutionState: TargetExecutionState.CANCELLED,
+    });
+
+    await world.service.resume(ORG, MEMBER, releaseId);
+
+    expect(states(ids)).toEqual([SCHEDULED, TargetExecutionState.CANCELLED]);
   });
 
   it('refuses a post that is not in the release and leaves the rest paused', async () => {

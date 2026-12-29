@@ -261,7 +261,6 @@
       "continue": "Nous n’avons pas pu terminer la configuration. Vérifiez votre connexion et réessayez.",
       "retry": "Réessayer",
       "connect": "Nous n’avons pas pu lancer la connexion. Réessayez.",
-      "schedule": "Nous n’avons pas pu programmer certaines publications. Réessayez, ou terminez dans votre espace de travail.",
       "recovery": "Nous n’avons pas pu récupérer l’exécution complète. Votre contenu enregistré ne sera pas généré à nouveau.",
       "feedback": "Nous n’avons pas pu enregistrer votre choix. Réessayez.",
       "mediaRetry": "Nous n’avons pas pu créer le média. Vos brouillons sont enregistrés. Réessayez.",
@@ -279,27 +278,12 @@
       "kept": "Conservé",
       "undo": "Annuler"
     },
-    "schedule": {
-      "title": "Connecter et programmer",
-      "description": "Connectez les comptes des publications que vous utiliserez. Nous les programmons pour les prochains jours. Vous pourrez tout modifier plus tard.",
-      "connect": "Connecter {platform}",
-      "when": "Publication {date}",
-      "submit": "Programmer {count, plural, one {# publication} other {# publications}}",
-      "skip": "Passer",
-      "finish": "Aller à mon espace de travail",
-      "state": {
-        "ready": "Compte connecté",
-        "scheduled": "Programmée",
-        "failed": "Impossible de programmer",
-        "unsupported": "À créer dans votre espace de travail"
-      }
-    },
     "steps": {
       "brand": "Votre marque",
       "trial": "Démarrez votre essai",
       "posts": "Vos premiers posts",
       "channels": "Connecter vos canaux",
-      "desktop": "Obtenir l'app desktop"
+      "publish": "Publier vos posts"
     },
     "actions": {
       "label": "Actions d’onboarding",
@@ -318,7 +302,8 @@
     "connections": {
       "connected": "Connecté",
       "connect": "Connecter",
-      "connectedLabel": "{platform} connecté"
+      "connectedLabel": "{platform} connecté",
+      "connectPlatform": "Connecter {platform}"
     },
     "progress": "Progression de l’onboarding",
     "gettingStarted": "Premiers pas",
@@ -345,36 +330,29 @@
       "kitRead": "Lu depuis {link}",
       "kitManual": "Créé à partir de vos réponses"
     },
-    "desktop": {
-      "title": "Obtenir l'app desktop",
-      "description": "Genfeed Desktop est l'endroit où votre agent crée le contenu. Votre marque et les publications que vous venez de relire vous y attendent.",
-      "download": "Télécharger pour Mac",
-      "learnMore": "En savoir plus",
-      "preview": {
-        "label": "Genfeed Desktop sur l'écran Agent, en train de travailler sur une campagne pour {brand}",
-        "app": "Genfeed",
-        "agent": "Agent",
-        "threads": "Fils",
-        "working": "En cours · 1",
-        "runningThread": "Reel à partir de votre première publication",
-        "earlier": "Plus tôt · 1",
-        "doneThread": "Votre première campagne",
-        "tools": "Outils",
-        "request": "Fais un Reel à partir de la publication Instagram.",
-        "version": "Version {number}",
-        "completed": "TERMINÉ",
-        "chosen": "CHOISI",
-        "use": "Utiliser {version}",
-        "generateMore": "En générer 3 de plus",
-        "storyboard": "Ouvrir dans le storyboard",
-        "onComputer": "Sur cet ordinateur · finalisation de la version 2",
-        "captionsStep": "Incruster les sous-titres dans la police de la marque",
-        "captionsTool": "ffmpeg",
-        "exportStep": "Export 1080 × 1920",
-        "processing": "EN COURS",
-        "waiting": "EN ATTENTE",
-        "composer": "Demandez à l'agent de créer quelque chose"
-      }
+    "publish": {
+      "title": "Vos premières publications sont prêtes",
+      "description": "Publiez-en une maintenant, choisissez une heure ou gardez-les en brouillon. Rien ne part sans votre clic.",
+      "empty": "Vous n’avez gardé aucune de ces publications. Revenez en choisir une, ou terminez et écrivez-en d’autres dans votre espace de travail.",
+      "channel": {
+        "missing": "Non connecté",
+        "ready": "Connecté",
+        "reconnect": "Reconnectez pour publier",
+        "several": "Plusieurs comptes. Choisissez-en un sur la publication, dans votre espace de travail."
+      },
+      "now": "Publier maintenant",
+      "nowOn": "Publier maintenant sur {platform}",
+      "schedule": "Programmer",
+      "scheduleOn": "Programmer pour {platform}",
+      "confirmSchedule": "Programmer la publication",
+      "cancel": "Annuler",
+      "publishing": "Publication en cours…",
+      "published": "Publiée",
+      "scheduledFor": "Part le {date}",
+      "failed": "Cette publication n’est pas partie. Réessayez.",
+      "requestFailed": "Nous n’avons pas pu joindre le serveur. Vérifiez votre connexion et réessayez.",
+      "loadFailed": "Nous n’avons pas pu charger vos publications. Elles sont enregistrées.",
+      "view": "Voir sur {platform}"
     },
     "agents": {
       "title": "Où travaillez-vous ?",

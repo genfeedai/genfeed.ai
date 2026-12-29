@@ -95,4 +95,18 @@ describe('Clips source preview', () => {
     expect(screen.getByTestId('video-expired-library-source')).toBeVisible();
     expect(container.querySelector('video')).toBeNull();
   });
+
+  it('says the source was deleted, and plays it again once restored', () => {
+    const { container, rerender } = render(
+      <ClipperSourcePreview
+        source={{ ...storedSource, isDeletedFromLibrary: true }}
+      />,
+    );
+    expect(screen.getByText('Deleted from the Library')).toBeVisible();
+    expect(container.querySelector('video')).toBeNull();
+
+    rerender(<ClipperSourcePreview source={storedSource} />);
+    expect(screen.queryByText('Deleted from the Library')).toBeNull();
+    expect(container.querySelector('video')).not.toBeNull();
+  });
 });

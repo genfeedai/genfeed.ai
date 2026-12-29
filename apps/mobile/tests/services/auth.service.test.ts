@@ -1,3 +1,4 @@
+import * as Apple from 'expo-apple-authentication';
 import * as SecureStore from 'expo-secure-store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mobileAuthService } from '@/services/auth.service';
@@ -24,6 +25,27 @@ describe('mobileAuthService', () => {
     vi.clearAllMocks();
   });
 
+  it('sends the Apple identity token with the same nonce and saves the server session', async () => {
+    vi.mocked(Apple.signInAsync).mockResolvedValueOnce({
+      identityToken: 'signed-token',
+    } as Apple.AppleAuthenticationCredential);
+    mockJsonResponse({ user: { id: 'u1' } });
+    expect((await mobileAuthService.signInWithApple())?.user.id).toBe('u1');
+    const nonce = vi.mocked(Apple.signInAsync).mock.calls[0][0]?.nonce;
+    expect(nonce).toBeTruthy();
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
+      provider: 'apple',
+      idToken: { token: 'signed-token', nonce },
+    });
+    expect(mockFetch.mock.calls[0][0]).toMatch(/sign-in\/social$/);
+  });
+  it('leaves the session alone when Apple is canceled', async () => {
+    vi.mocked(Apple.signInAsync).mockRejectedValueOnce({
+      code: 'ERR_REQUEST_CANCELED',
+    });
+    expect(await mobileAuthService.signInWithApple()).toBeNull();
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
   it('exchanges the matching browser code and persists a verified session', async () => {
     prompt.mockImplementationOnce(async (_discovery, { url }) => {
       const callback = new URL(url).searchParams.get('callbackUrl');

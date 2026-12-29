@@ -58,7 +58,19 @@ function setup() {
         work(tx),
     ),
   };
-  const service = new PersonaGrantsService(prisma as never, personas as never);
+  const organizationLogos = {
+    resolveBrandLogoUrls: vi
+      .fn()
+      .mockResolvedValue(new Map([['b1', 'https://cdn.test/b1.png']])),
+    resolveLogoUrls: vi
+      .fn()
+      .mockResolvedValue(new Map([['org-2', 'https://cdn.test/org-2.png']])),
+  };
+  const service = new PersonaGrantsService(
+    prisma as never,
+    personas as never,
+    organizationLogos as never,
+  );
   return { personas, prisma, queryRaw, roles, service, tx };
 }
 
@@ -362,7 +374,7 @@ describe('PersonaGrantsService (#6037)', () => {
   });
 
   describe('listGrantableOrganizations', () => {
-    it('lists only other organizations the actor owns or administers, with their brands', async () => {
+    it('lists only other organizations the actor owns or administers, with their brands and logos', async () => {
       const { prisma, service } = setup();
       prisma.member.findMany.mockResolvedValue([
         {
@@ -378,6 +390,7 @@ describe('PersonaGrantsService (#6037)', () => {
       ]);
       prisma.brand.findMany.mockResolvedValue([
         { id: 'b1', label: 'Podcast', organizationId: 'org-2' },
+        { id: 'b2', label: 'Clips', organizationId: 'org-2' },
       ]);
 
       await expect(
@@ -387,9 +400,17 @@ describe('PersonaGrantsService (#6037)', () => {
         }),
       ).resolves.toEqual([
         {
-          brands: [{ id: 'b1', label: 'Podcast' }],
+          brands: [
+            {
+              id: 'b1',
+              label: 'Podcast',
+              logoUrl: 'https://cdn.test/b1.png',
+            },
+            { id: 'b2', label: 'Clips', logoUrl: null },
+          ],
           id: 'org-2',
           label: 'Show',
+          logoUrl: 'https://cdn.test/org-2.png',
         },
       ]);
       expect(prisma.member.findMany).toHaveBeenCalledWith(

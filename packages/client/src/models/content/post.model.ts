@@ -53,6 +53,7 @@ export class Post extends BaseEntity implements IPost {
   declare public brandedReceiptId?: string | null;
   declare public brandedReceiptState?: BrandedGenerationReceiptStateV1 | null;
   declare public policyViolations?: IPost['policyViolations'];
+  declare public qualityCheck?: IPost['qualityCheck'];
   declare public url?: string;
   declare public scheduledDate?: string | null;
   declare public lastAttemptAt?: string | null;

@@ -19,6 +19,7 @@ import {
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useGuest } from '@/contexts/guest-context';
 import { useMobileTheme } from '@/contexts/theme-context';
+import { useAIConsent } from '@/hooks/use-ai-consent';
 import { useAsyncItem } from '@/hooks/use-async-data';
 import { apiRequest } from '@/services/api/base-http.service';
 import { loadRequestScope } from '@/services/api/request-scope';
@@ -33,7 +34,13 @@ interface Turn {
   runOutcome?: { error: string };
 }
 
-function Conversation({ threadId }: { threadId: string | null }) {
+function Conversation({
+  threadId,
+  withConsent,
+}: {
+  threadId: string | null;
+  withConsent: ReturnType<typeof useAIConsent>;
+}) {
   const { colors: c } = useMobileTheme();
 
   const { agentDraft, setAgentDraft } = useGuest();
@@ -172,7 +179,7 @@ function Conversation({ threadId }: { threadId: string | null }) {
         isSendDisabled={isBlocked}
         maxLength={32000}
         onChangeText={setDraft}
-        onSend={() => void send()}
+        onSend={() => withConsent(send)}
         placeholder={
           threadId || sent.length
             ? 'Reply, or ask for something else'
@@ -186,6 +193,8 @@ function Conversation({ threadId }: { threadId: string | null }) {
 }
 
 export default function Agent() {
+  // Held here so starting or switching threads does not ask again.
+  const withConsent = useAIConsent();
   const { colors } = useMobileTheme();
   const router = useRouter();
   const { fresh, thread, title } = useLocalSearchParams<{
@@ -254,6 +263,7 @@ export default function Agent() {
       <Conversation
         key={`${thread ?? ''}:${fresh ?? ''}`}
         threadId={thread || null}
+        withConsent={withConsent}
       />
     </SafeAreaView>
   );

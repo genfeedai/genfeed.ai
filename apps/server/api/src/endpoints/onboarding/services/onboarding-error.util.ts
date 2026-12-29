@@ -16,8 +16,8 @@ export interface OnboardingErrorOptions {
   hasHttpExceptionPassthrough?: boolean;
   /**
    * Let known Prisma errors (e.g. P2002 slug collision) bubble to the global
-   * DatabaseExceptionFilter, which maps them to the correct 4xx status
-   * instead of a generic 500.
+   * DatabaseExceptionFilter, which maps a conflict, a bad relation or a
+   * missing record to its own 4xx status instead of a generic 500.
    */
   hasPrismaPassthrough?: boolean;
   /**
