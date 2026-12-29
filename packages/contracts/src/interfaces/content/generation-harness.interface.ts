@@ -191,9 +191,8 @@ export interface GenerationJudgeVerdict {
 }
 
 /**
- * Nothing compares the speech with the script on its own any more. Stored
- * receipts can still say `pending` from when it did; the serializers return
- * those as `not_checked`.
+ * Nothing compares the speech with the script on its own any more. Receipts
+ * from when it did can still say `pending`; that check never comes (#15082).
  */
 export type GenerationAdDialogueReceipt =
   | {
