@@ -1,533 +1,372 @@
-import { TurboProjectIdeaGenerationService } from '@api/collections/turbo-projects/services/turbo-project-idea-generation.service';
+import {
+  createTurboProjectsWorld,
+  SCOPE,
+  type TurboProjectsWorld,
+} from '@api/collections/turbo-projects/services/turbo-projects.world.testing';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
   TurboProjectItemStatus,
   TurboProjectKind,
   TurboProjectStatus,
+  TurboProjectStep,
 } from '@genfeedai/contracts';
+import type { ITurboProjectScope } from '@genfeedai/contracts/interfaces';
 import {
   BadRequestException,
   ConflictException,
   HttpException,
 } from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-type Row = Record<string, unknown>;
+vi.unmock('@genfeedai/prisma');
 
-const scope = { organizationId: 'org-1', userId: 'user-1' };
+let world: TurboProjectsWorld;
+beforeEach(() => {
+  world = createTurboProjectsWorld();
+  world.project({
+    kind: TurboProjectKind.IDEAS,
+    revision: 3,
+    step: TurboProjectStep.IDEAS,
+    workflowId: null,
+  });
+});
 
-function line(itemId: string, overrides: Row = {}): Row {
-  return {
+const stored = () => world.row('turboProject', 'project-1');
+const storedItem = (id: string) => world.row('turboProjectItem', id);
+const storedQuote = () => stored().quote as Record<string, unknown>;
+const addIdea = (id: string, overrides: Record<string, unknown> = {}) =>
+  world.projectItem(id, {
+    idea: {
+      format: 'image',
+      hook: 'Hook',
+      id: `idea-${id}`,
+      visualPrompt: 'A product on a table',
+    },
+    inputIngredientId: null,
+    ...overrides,
+  });
+/** The project and its items as the Turbo service hands them over. */
+const load = async () => {
+  const project = await world.prisma.turboProject.findFirst({
+    include: { items: { orderBy: { position: 'asc' } } },
+    where: { id: 'project-1', organizationId: 'org-1' },
+  });
+  if (!project) throw new Error('No project');
+  return project;
+};
+const quote = async (itemIds?: string[], scope: ITurboProjectScope = SCOPE) =>
+  world.ideaGeneration.quote(await load(), itemIds, scope);
+const start = async (quoteId: string | undefined, scope = SCOPE) => {
+  const project = await load();
+  return world.ideaGeneration.start(project, project.items, quoteId, scope);
+};
+const retry = async (quoteId: string, scope = SCOPE) => {
+  const project = await load();
+  return world.ideaGeneration.retry(project, project.items[0], quoteId, scope);
+};
+const statusOf = async (operation: Promise<unknown>) => {
+  const error = await operation.catch((caught: unknown) => caught);
+  return error instanceof HttpException ? error.getStatus() : error;
+};
+const jobKeys = () => world.jobs.map(({ key }) => key);
+
+describe('quoting ideas', () => {
+  it('prices every pending idea of a draft at its revision and stores it', async () => {
+    addIdea('item-1');
+    addIdea('item-2');
+
+    const result = await quote();
+
+    expect(result).toMatchObject({
+      items: [
+        { attempt: 1, credits: 4, itemId: 'item-1', model: 'model-image' },
+        { attempt: 1, credits: 4, itemId: 'item-2' },
+      ],
+      revision: 3,
+      total: 8,
+    });
+    expect(storedQuote()).toEqual(result);
+  });
+
+  it('prices a failed idea at the attempt after its last dispatch', async () => {
+    stored().status = TurboProjectStatus.PARTIAL_FAILURE;
+    addIdea('item-1', {
+      dispatch: {
+        attempt: 1,
+        billingMode: 'platform',
+        credits: 4,
+        key: 'turbo-project-item:item-1:dispatch:1',
+        model: 'model-image',
+        state: 'released',
+      },
+      status: TurboProjectItemStatus.FAILED,
+    });
+
+    const result = await quote(['item-1']);
+
+    expect(result.items).toEqual([
+      expect.objectContaining({ attempt: 2, itemId: 'item-1' }),
+    ]);
+  });
+
+  it.each([
+    [
+      'two failed ideas at once',
+      ['item-1', 'item-2'],
+      TurboProjectItemStatus.FAILED,
+      'one failed idea',
+    ],
+    [
+      'an idea that did not fail',
+      ['item-1'],
+      TurboProjectItemStatus.PENDING,
+      'Only failed ideas',
+    ],
+  ])('refuses a retry quote for %s', async (_label, ids, status, message) => {
+    addIdea('item-1', { status });
+    addIdea('item-2', { status });
+
+    await expect(quote(ids)).rejects.toThrow(message);
+    expect(stored().quote).toBeNull();
+  });
+
+  it('refuses to quote a project that is no longer a draft', async () => {
+    stored().status = TurboProjectStatus.REVIEWING;
+    addIdea('item-1');
+
+    await expect(quote()).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('starting a quoted project', () => {
+  let quoteId: string;
+  beforeEach(async () => {
+    addIdea('item-1');
+    addIdea('item-2');
+    quoteId = (await quote()).id;
+  });
+
+  it('claims the draft, accepts the quote and queues one job per idea', async () => {
+    await start(quoteId);
+
+    expect(stored()).toMatchObject({
+      status: TurboProjectStatus.GENERATING,
+      step: TurboProjectStep.REVIEW,
+    });
+    expect(storedQuote().acceptedAt).toEqual(expect.any(String));
+    expect(storedItem('item-2')).toMatchObject({
+      dispatch: {
+        key: 'turbo-project-item:item-2:dispatch:1',
+        state: 'queued',
+      },
+      status: TurboProjectItemStatus.GENERATING,
+    });
+    expect(jobKeys()).toEqual([
+      'turbo-project-item:item-1:dispatch:1',
+      'turbo-project-item:item-2:dispatch:1',
+    ]);
+    expect(world.jobs[0]).toMatchObject({
+      organizationId: 'org-1',
+      projectId: 'project-1',
+      userId: 'user-1',
+    });
+  });
+
+  it('refuses with 402 when the balance cannot cover the quote', async () => {
+    world.credits.wallet.balance = 7;
+
+    expect(await statusOf(start(quoteId))).toBe(402);
+    expect(stored().status).toBe(TurboProjectStatus.DRAFT);
+    expect(world.jobs).toEqual([]);
+  });
+
+  it('accepts a quote once', async () => {
+    await start(quoteId);
+
+    await expect(start(quoteId)).rejects.toThrow('already used');
+    expect(world.jobs).toHaveLength(2);
+  });
+
+  it('queues nothing when another start claimed the draft first', async () => {
+    world.world.onQuery = (statement) => {
+      if (statement === 'turboProject.updateMany')
+        stored().status = TurboProjectStatus.GENERATING;
+    };
+
+    await expect(start(quoteId)).rejects.toThrow(ConflictException);
+    expect(world.jobs).toEqual([]);
+    expect(storedItem('item-1').status).toBe(TurboProjectItemStatus.PENDING);
+  });
+
+  it.each([
+    ['no quote', () => undefined, BadRequestException],
+    ['another quote', () => 'quote-other', BadRequestException],
+    [
+      'a stale revision',
+      (id: string) => {
+        stored().revision = 4;
+        return id;
+      },
+      ConflictException,
+    ],
+    [
+      'an expired quote',
+      (id: string) => {
+        storedQuote().expiresAt = new Date(Date.now() - 1).toISOString();
+        return id;
+      },
+      ConflictException,
+    ],
+    [
+      'a quote for other ideas',
+      (id: string) => {
+        addIdea('item-3');
+        return id;
+      },
+      ConflictException,
+    ],
+  ])('refuses %s', async (_label, arrange, errorType) => {
+    await expect(start(arrange(quoteId))).rejects.toThrow(errorType);
+    expect(stored().status).toBe(TurboProjectStatus.DRAFT);
+    expect(world.jobs).toEqual([]);
+  });
+
+  it('fails an idea whose job could not be queued and queues the rest', async () => {
+    let attempts = 0;
+    Object.defineProperty(world.queue, 'error', {
+      get: () => (++attempts === 1 ? new Error('Redis down') : null),
+    });
+
+    await start(quoteId);
+
+    expect(storedItem('item-1')).toMatchObject({
+      error: 'Generation could not be queued',
+      status: TurboProjectItemStatus.FAILED,
+    });
+    expect(jobKeys()).toEqual(['turbo-project-item:item-2:dispatch:1']);
+  });
+});
+
+describe('ideas billed to the organization key', () => {
+  it('start with no platform credits', async () => {
+    world.byok.isActive = true;
+    world.credits.wallet.balance = 0;
+    addIdea('item-1');
+    const { id, total } = await quote();
+
+    await start(id);
+
+    expect(total).toBe(0);
+    expect(world.jobs).toHaveLength(1);
+  });
+});
+
+describe('retrying a failed idea', () => {
+  const dispatch = {
     attempt: 1,
     billingMode: 'platform',
     credits: 4,
-    format: 'image',
-    itemId,
-    key: `turbo-project-item:${itemId}:dispatch:1`,
+    key: 'turbo-project-item:item-1:dispatch:1',
     model: 'model-image',
-    ...overrides,
+    state: 'released',
   };
-}
+  let quoteId: string;
+  beforeEach(async () => {
+    stored().status = TurboProjectStatus.PARTIAL_FAILURE;
+    addIdea('item-1', {
+      dispatch,
+      error: 'timed out',
+      status: TurboProjectItemStatus.FAILED,
+    });
+    quoteId = (await quote(['item-1'])).id;
+  });
 
-function quote(items: Row[], overrides: Row = {}): Row {
-  return {
-    createdAt: new Date().toISOString(),
-    expiresAt: new Date(Date.now() + 60_000).toISOString(),
-    id: 'quote-1',
-    items,
-    revision: 3,
-    total: 0,
-    ...overrides,
-  };
-}
+  it('claims the next attempt and queues it', async () => {
+    let claimedBeforeQueue: unknown;
+    Object.defineProperty(world.queue, 'error', {
+      get: () => {
+        claimedBeforeQueue = structuredClone(storedItem('item-1'));
+        return null;
+      },
+    });
 
-function project(overrides: Row = {}): Row {
-  return {
-    brandId: 'brand-1',
-    id: 'project-1',
-    kind: TurboProjectKind.IDEAS,
-    organizationId: 'org-1',
-    quote: quote([line('item-1'), line('item-2')]),
-    revision: 3,
-    status: TurboProjectStatus.DRAFT,
-    ...overrides,
-  };
-}
+    await retry(quoteId);
 
-function item(id: string, overrides: Row = {}): Row {
-  return {
-    id,
-    idea: { format: 'image', id: `idea-${id}` },
-    retryCount: 0,
-    status: TurboProjectItemStatus.PENDING,
-    ...overrides,
-  };
-}
+    expect(claimedBeforeQueue).toMatchObject({
+      dispatch: {
+        attempt: 2,
+        key: 'turbo-project-item:item-1:dispatch:2',
+        state: 'queued',
+      },
+      error: null,
+      retryCount: 1,
+      status: TurboProjectItemStatus.GENERATING,
+    });
+    expect(storedQuote().acceptedAt).toEqual(expect.any(String));
+    expect(jobKeys()).toEqual(['turbo-project-item:item-1:dispatch:2']);
+  });
 
-describe('TurboProjectIdeaGenerationService', () => {
-  const prisma = {
-    $transaction: vi.fn(
-      async (operation: (client: typeof prisma) => Promise<unknown>) =>
-        operation(prisma),
-    ),
-    turboProject: { updateMany: vi.fn() },
-    turboProjectItem: { updateMany: vi.fn() },
-  };
-  const quotes = { build: vi.fn() };
-  const credits = {
-    checkOrganizationCreditsAvailable: vi.fn(),
-    getOrganizationCreditsBalance: vi.fn(),
-  };
-  const dispatcher = { enqueue: vi.fn(), failItem: vi.fn() };
-  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
-  const platformSettingsService = { getFeatureSettings: vi.fn() };
-  const service = new TurboProjectIdeaGenerationService(
-    prisma as never,
-    logger as never,
-    quotes as never,
-    credits as never,
-    dispatcher as never,
-    platformSettingsService as never,
-  );
-  const pending = [item('item-1'), item('item-2')];
+  it('refuses a quote priced before the project changed', async () => {
+    stored().revision = 9;
 
+    await expect(retry(quoteId)).rejects.toThrow(
+      'The project changed after this quote',
+    );
+    expect(world.jobs).toEqual([]);
+  });
+
+  it('needs a quote line priced for the next attempt', async () => {
+    const item = storedItem('item-1');
+    item.dispatch = { ...(item.dispatch as object), attempt: 4 };
+
+    await expect(retry(quoteId)).rejects.toThrow('The quote does not match');
+    expect(world.jobs).toEqual([]);
+  });
+
+  it('refuses with 402 when the balance cannot cover it', async () => {
+    world.credits.wallet.balance = 3;
+
+    expect(await statusOf(retry(quoteId))).toBe(402);
+    expect(storedItem('item-1').status).toBe(TurboProjectItemStatus.FAILED);
+    expect(world.jobs).toEqual([]);
+  });
+
+  it('does not queue a retry another request already claimed', async () => {
+    world.world.onQuery = (statement) => {
+      if (statement === 'turboProjectItem.updateMany')
+        storedItem('item-1').retryCount = 1;
+    };
+
+    await expect(retry(quoteId)).rejects.toThrow(ConflictException);
+    expect(world.jobs).toEqual([]);
+  });
+});
+
+describe('the idea projects switch', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    prisma.turboProject.updateMany.mockResolvedValue({ count: 1 });
-    prisma.turboProjectItem.updateMany.mockResolvedValue({ count: 1 });
-    credits.checkOrganizationCreditsAvailable.mockResolvedValue(true);
-    credits.getOrganizationCreditsBalance.mockResolvedValue(2);
-    platformSettingsService.getFeatureSettings.mockResolvedValue({
-      flags: { turbo_ideas: true },
-    });
+    addIdea('item-1');
   });
 
-  describe('turbo_ideas flag', () => {
-    const failed = item('item-1', {
-      retryCount: 1,
-      status: TurboProjectItemStatus.FAILED,
-    });
-    const retryLine = line('item-1', {
-      attempt: 2,
-      key: 'turbo-project-item:item-1:dispatch:2',
-    });
+  it('stops quoting, starting and retrying', async () => {
+    const { id } = await quote();
+    world.settings.areIdeasEnabled = false;
 
-    beforeEach(() => {
-      platformSettingsService.getFeatureSettings.mockResolvedValue({
-        flags: { turbo_ideas: false },
-      });
-    });
-
-    it('rejects a quote before pricing', async () => {
-      await expect(
-        service.quote(
-          { ...project(), items: pending } as never,
-          undefined,
-          scope,
-        ),
-      ).rejects.toThrow('Idea projects are not enabled');
-      expect(quotes.build).not.toHaveBeenCalled();
-      expect(prisma.turboProject.updateMany).not.toHaveBeenCalled();
-    });
-
-    it('rejects start before a credit check or enqueue', async () => {
-      await expect(
-        service.start(project() as never, pending as never, 'quote-1', scope),
-      ).rejects.toThrow('Idea projects are not enabled');
-      expect(credits.checkOrganizationCreditsAvailable).not.toHaveBeenCalled();
-      expect(prisma.turboProject.updateMany).not.toHaveBeenCalled();
-      expect(dispatcher.enqueue).not.toHaveBeenCalled();
-    });
-
-    it('rejects a retry before a credit check or enqueue', async () => {
-      await expect(
-        service.retry(
-          project({ quote: quote([retryLine], { total: 4 }) }) as never,
-          failed as never,
-          'quote-1',
-          scope,
-        ),
-      ).rejects.toThrow('Idea projects are not enabled');
-      expect(credits.checkOrganizationCreditsAvailable).not.toHaveBeenCalled();
-      expect(prisma.turboProjectItem.updateMany).not.toHaveBeenCalled();
-      expect(dispatcher.enqueue).not.toHaveBeenCalled();
-    });
-
-    it('lets a superadmin quote, start, and retry while the flag is off', async () => {
-      const admin = { ...scope, isSuperAdmin: true };
-      quotes.build.mockResolvedValue({ id: 'quote-new' });
-
-      await service.quote(
-        { ...project(), items: pending } as never,
-        undefined,
-        admin,
-      );
-      await service.start(
-        project({
-          quote: quote([line('item-1'), line('item-2')], { total: 8 }),
-        }) as never,
-        pending as never,
-        'quote-1',
-        admin,
-      );
-      await service.retry(
-        project({ quote: quote([retryLine], { total: 4 }) }) as never,
-        failed as never,
-        'quote-1',
-        admin,
-      );
-
-      expect(quotes.build).toHaveBeenCalled();
-      expect(dispatcher.enqueue).toHaveBeenCalled();
-      expect(platformSettingsService.getFeatureSettings).not.toHaveBeenCalled();
-    });
+    for (const operation of [quote, () => start(id), () => retry(id)])
+      await expect(operation()).rejects.toThrow(NotFoundException);
+    expect(stored().status).toBe(TurboProjectStatus.DRAFT);
+    expect(world.jobs).toEqual([]);
   });
 
-  describe('start', () => {
-    it('claims the draft at the quoted revision and queues one job per idea', async () => {
-      await service.start(
-        project({
-          quote: quote([line('item-1'), line('item-2')], { total: 8 }),
-        }) as never,
-        pending as never,
-        'quote-1',
-        scope,
-      );
+  it('does not stop a superadmin', async () => {
+    world.settings.areIdeasEnabled = false;
+    const admin = { ...SCOPE, isSuperAdmin: true };
 
-      expect(credits.checkOrganizationCreditsAvailable).toHaveBeenCalledWith(
-        'org-1',
-        8,
-      );
-      expect(prisma.turboProject.updateMany).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          quote: expect.objectContaining({ acceptedAt: expect.any(String) }),
-          status: TurboProjectStatus.GENERATING,
-        }),
-        where: expect.objectContaining({
-          id: 'project-1',
-          isDeleted: false,
-          organizationId: 'org-1',
-          revision: 3,
-          status: TurboProjectStatus.DRAFT,
-        }),
-      });
-      expect(prisma.turboProjectItem.updateMany).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          dispatch: expect.objectContaining({
-            key: 'turbo-project-item:item-2:dispatch:1',
-            state: 'queued',
-          }),
-          status: TurboProjectItemStatus.GENERATING,
-        }),
-        where: expect.objectContaining({
-          id: 'item-2',
-          status: TurboProjectItemStatus.PENDING,
-        }),
-      });
-      expect(dispatcher.enqueue.mock.calls.map(([job]) => job.key)).toEqual([
-        'turbo-project-item:item-1:dispatch:1',
-        'turbo-project-item:item-2:dispatch:1',
-      ]);
-    });
+    const { id } = await quote(undefined, admin);
+    await start(id, admin);
+    storedItem('item-1').status = TurboProjectItemStatus.FAILED;
+    const next = await quote(['item-1'], admin);
+    await retry(next.id, admin);
 
-    it('refuses with 402 when the balance cannot cover the quote', async () => {
-      credits.checkOrganizationCreditsAvailable.mockResolvedValue(false);
-
-      const error = await service
-        .start(
-          project({
-            quote: quote([line('item-1'), line('item-2')], { total: 8 }),
-          }) as never,
-          pending as never,
-          'quote-1',
-          scope,
-        )
-        .catch((caught: unknown) => caught);
-
-      expect(error).toBeInstanceOf(HttpException);
-      expect((error as HttpException).getStatus()).toBe(402);
-      expect(prisma.turboProject.updateMany).not.toHaveBeenCalled();
-      expect(dispatcher.enqueue).not.toHaveBeenCalled();
-    });
-
-    it('does not reserve or queue anything twice when start repeats', async () => {
-      prisma.turboProject.updateMany.mockResolvedValueOnce({ count: 0 });
-
-      await expect(
-        service.start(project() as never, pending as never, 'quote-1', scope),
-      ).rejects.toThrow(ConflictException);
-      expect(dispatcher.enqueue).not.toHaveBeenCalled();
-
-      await expect(
-        service.start(
-          project({
-            quote: quote([line('item-1'), line('item-2')], {
-              acceptedAt: new Date().toISOString(),
-            }),
-          }) as never,
-          pending as never,
-          'quote-1',
-          scope,
-        ),
-      ).rejects.toThrow('This quote was already used');
-      expect(dispatcher.enqueue).not.toHaveBeenCalled();
-    });
-
-    it.each([
-      ['no quote id', undefined, project(), BadRequestException],
-      ['another quote', 'quote-2', project(), BadRequestException],
-      [
-        'a stale revision',
-        'quote-1',
-        project({ revision: 4 }),
-        ConflictException,
-      ],
-      [
-        'an expired quote',
-        'quote-1',
-        project({
-          quote: quote([line('item-1'), line('item-2')], {
-            expiresAt: new Date(Date.now() - 1).toISOString(),
-          }),
-        }),
-        ConflictException,
-      ],
-      [
-        'a quote for other ideas',
-        'quote-1',
-        project({ quote: quote([line('item-1')]) }),
-        ConflictException,
-      ],
-    ])('refuses %s', async (_label, quoteId, target, errorType) => {
-      await expect(
-        service.start(target as never, pending as never, quoteId, scope),
-      ).rejects.toThrow(errorType);
-      expect(prisma.turboProject.updateMany).not.toHaveBeenCalled();
-      expect(dispatcher.enqueue).not.toHaveBeenCalled();
-    });
-
-    it('needs no platform credits when every line is billed to the org key', async () => {
-      await service.start(
-        project({
-          quote: quote([
-            line('item-1', { billingMode: 'byok', credits: 0 }),
-            line('item-2', { billingMode: 'byok', credits: 0 }),
-          ]),
-        }) as never,
-        pending as never,
-        'quote-1',
-        scope,
-      );
-
-      expect(credits.checkOrganizationCreditsAvailable).not.toHaveBeenCalled();
-      expect(dispatcher.enqueue).toHaveBeenCalledTimes(2);
-    });
-
-    it('fails an idea whose job could not be queued', async () => {
-      dispatcher.enqueue.mockRejectedValueOnce(new Error('Redis down'));
-
-      await service.start(
-        project() as never,
-        pending as never,
-        'quote-1',
-        scope,
-      );
-
-      expect(dispatcher.failItem).toHaveBeenCalledWith(
-        expect.objectContaining({ itemId: 'item-1' }),
-        'Generation could not be queued',
-      );
-      expect(dispatcher.enqueue).toHaveBeenCalledTimes(2);
-    });
-  });
-
-  describe('retry', () => {
-    const failed = item('item-1', {
-      retryCount: 1,
-      status: TurboProjectItemStatus.FAILED,
-    });
-    const retryLine = line('item-1', {
-      attempt: 2,
-      key: 'turbo-project-item:item-1:dispatch:2',
-    });
-
-    it('claims the failed idea with its next attempt, then queues it', async () => {
-      await service.retry(
-        project({
-          quote: quote([retryLine], { total: 4 }),
-          status: TurboProjectStatus.PARTIAL_FAILURE,
-        }) as never,
-        failed as never,
-        'quote-1',
-        scope,
-      );
-
-      expect(prisma.turboProjectItem.updateMany).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          dispatch: expect.objectContaining({
-            key: 'turbo-project-item:item-1:dispatch:2',
-            state: 'queued',
-          }),
-          retryCount: 2,
-          status: TurboProjectItemStatus.GENERATING,
-        }),
-        where: expect.objectContaining({
-          id: 'item-1',
-          retryCount: 1,
-          status: TurboProjectItemStatus.FAILED,
-        }),
-      });
-      expect(
-        prisma.turboProjectItem.updateMany.mock.invocationCallOrder[0],
-      ).toBeLessThan(dispatcher.enqueue.mock.invocationCallOrder[0]);
-      expect(dispatcher.enqueue).toHaveBeenCalledWith(
-        expect.objectContaining({
-          key: 'turbo-project-item:item-1:dispatch:2',
-        }),
-      );
-    });
-
-    it('runs the first retry as a new attempt past the initial dispatch', async () => {
-      const firstFailure = item('item-1', {
-        dispatch: {
-          attempt: 1,
-          billingMode: 'platform',
-          credits: 4,
-          key: 'turbo-project-item:item-1:dispatch:1',
-          model: 'model-avatar',
-          state: 'released',
-        },
-        retryCount: 0,
-        status: TurboProjectItemStatus.FAILED,
-      });
-
-      await service.retry(
-        project({
-          quote: quote([retryLine], { total: 4 }),
-          status: TurboProjectStatus.PARTIAL_FAILURE,
-        }) as never,
-        firstFailure as never,
-        'quote-1',
-        scope,
-      );
-
-      expect(prisma.turboProjectItem.updateMany).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          dispatch: expect.objectContaining({
-            attempt: 2,
-            key: 'turbo-project-item:item-1:dispatch:2',
-          }),
-          retryCount: 1,
-        }),
-        where: expect.objectContaining({ id: 'item-1', retryCount: 0 }),
-      });
-    });
-
-    it('needs a quote line priced for the next attempt', async () => {
-      await expect(
-        service.retry(
-          project({ quote: quote([line('item-1')]) }) as never,
-          failed as never,
-          'quote-1',
-          scope,
-        ),
-      ).rejects.toThrow('The quote does not match');
-      expect(dispatcher.enqueue).not.toHaveBeenCalled();
-    });
-
-    it('does not queue a retry another request already claimed', async () => {
-      prisma.turboProjectItem.updateMany.mockResolvedValueOnce({ count: 0 });
-
-      await expect(
-        service.retry(
-          project({ quote: quote([retryLine]) }) as never,
-          failed as never,
-          'quote-1',
-          scope,
-        ),
-      ).rejects.toThrow(ConflictException);
-      expect(dispatcher.enqueue).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('quote', () => {
-    it('prices every pending idea of a draft at the project revision', async () => {
-      quotes.build.mockResolvedValue({ id: 'quote-new' });
-
-      await service.quote(
-        { ...project(), items: pending } as never,
-        undefined,
-        scope,
-      );
-
-      expect(quotes.build).toHaveBeenCalledWith({
-        brandId: 'brand-1',
-        userId: 'user-1',
-        items: [
-          { attempt: 1, item: pending[0] },
-          { attempt: 1, item: pending[1] },
-        ],
-        organizationId: 'org-1',
-        revision: 3,
-      });
-      expect(prisma.turboProject.updateMany).toHaveBeenCalledWith({
-        data: { quote: { id: 'quote-new' } },
-        where: expect.objectContaining({ id: 'project-1' }),
-      });
-    });
-
-    it('prices a failed idea at the attempt after its last dispatch', async () => {
-      const firstFailure = item('item-1', {
-        dispatch: {
-          attempt: 1,
-          billingMode: 'platform',
-          credits: 4,
-          key: 'turbo-project-item:item-1:dispatch:1',
-          model: 'model-image',
-          state: 'released',
-        },
-        status: TurboProjectItemStatus.FAILED,
-      });
-      quotes.build.mockResolvedValue({ id: 'quote-retry' });
-
-      await service.quote(
-        {
-          ...project({ status: TurboProjectStatus.PARTIAL_FAILURE }),
-          items: [firstFailure],
-        } as never,
-        ['item-1'],
-        scope,
-      );
-
-      expect(quotes.build).toHaveBeenCalledWith(
-        expect.objectContaining({
-          items: [{ attempt: 2, item: firstFailure }],
-        }),
-      );
-    });
-
-    it('prices one failed idea per retry quote', async () => {
-      const failedItems = [
-        item('item-1', { status: TurboProjectItemStatus.FAILED }),
-        item('item-2', { status: TurboProjectItemStatus.FAILED }),
-      ];
-
-      await expect(
-        service.quote(
-          { ...project(), items: failedItems } as never,
-          ['item-1', 'item-2'],
-          scope,
-        ),
-      ).rejects.toThrow(BadRequestException);
-      expect(quotes.build).not.toHaveBeenCalled();
-    });
-
-    it('prices only failed ideas for a retry', async () => {
-      await expect(
-        service.quote(
-          { ...project(), items: pending } as never,
-          ['item-1'],
-          scope,
-        ),
-      ).rejects.toThrow('Only failed ideas can be quoted for a retry');
-    });
+    expect(world.jobs).toHaveLength(2);
   });
 });

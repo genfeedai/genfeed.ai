@@ -4,7 +4,19 @@
  * the publisher reads them through the same keys.
  */
 
-import type { ChannelSettingDefinition } from './channel-setting-validation.contract';
+import type {
+  ChannelSettingDefinition,
+  ChannelValidationIssue,
+} from './channel-setting-validation.contract';
+
+/** Refuses a YouTube post that carries images instead of a video. */
+export const YOUTUBE_IMAGE_POSTS_OFF: ChannelValidationIssue = {
+  code: 'channel_target.unsupported_media_kind',
+  field: 'media.0.kind',
+  message:
+    'YouTube image posts are off until Google opens them to Genfeed. Post a video instead.',
+  severity: 'error',
+};
 
 /** YouTube target setting that discloses altered or synthetic content. */
 export const YOUTUBE_AI_GENERATED_SETTING_KEY = 'aiGenerated';

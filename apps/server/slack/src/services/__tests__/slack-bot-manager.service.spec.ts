@@ -1,572 +1,282 @@
+import { REDIS_EVENTS } from '@genfeedai/integrations';
 import {
-  type BotManagerLogger,
-  OrgIntegration,
-  REDIS_EVENTS,
-} from '@genfeedai/integrations';
-import { LoggerService } from '@libs/logger/logger.service';
-import { RedisService } from '@libs/redis/redis.service';
-import { HttpService } from '@nestjs/axios';
-import { Test, TestingModule } from '@nestjs/testing';
-import { ConfigService } from '@slack/config/config.service';
-import { SlackBotManager } from '@slack/services/slack-bot-manager.service';
-import { AxiosHeaders, type AxiosResponse } from 'axios';
-import { of, throwError } from 'rxjs';
-import type { Mocked } from 'vitest';
+  BOT_TOKEN,
+  createSlackBots,
+  createSlackUser,
+  storedIntegration,
+} from '@slack/services/slack-bots.testing';
+import { slack } from '@slack/services/slack-workspace.testing';
 
-// Mock @slack/bolt
-const { mockApp, MockAppConstructor } = vi.hoisted(() => {
-  const app = {
-    action: vi.fn(),
-    command: vi.fn(),
-    event: vi.fn(),
-    message: vi.fn(),
-    start: vi.fn(),
-    stop: vi.fn(),
-    use: vi.fn(),
-  };
-  const ctor = vi.fn(function mockAppCtor() {
-    return app;
-  });
-  return { MockAppConstructor: ctor, mockApp: app };
-});
-
-vi.mock('@slack/bolt', () => ({
-  App: MockAppConstructor,
+vi.mock('@slack/bolt', async () => ({
+  App: (await import('@slack/services/slack-workspace.testing')).FakeSlackApp,
 }));
 
-type SlackBotInstance = Parameters<SlackBotManager['destroyBotInstance']>[0];
+const OTHER_TOKEN = 'xoxb-other';
+const NEW_TOKEN = 'xoxb-new';
 
-function httpResponse<T>(data: T): AxiosResponse<T> {
-  return {
-    config: { headers: new AxiosHeaders() },
-    data,
-    headers: {},
-    status: 200,
-    statusText: 'OK',
+describe('SlackBotManager bots', () => {
+  let bots: ReturnType<typeof createSlackBots>;
+
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const changed = async (
+    channel: string,
+    integrationId = 'slack-1',
+    platform = 'SLACK',
+  ) => {
+    bots.api.emit(channel, { integrationId, orgId: 'org-1', platform });
+    await settle();
   };
-}
+  const start = () => bots.manager.onModuleInit();
 
-function toApiIntegration(integration: OrgIntegration) {
-  const { orgId, ...fields } = integration;
-  return { ...fields, organizationId: orgId };
-}
+  beforeEach(() => {
+    slack.reset();
+    bots = createSlackBots();
+  });
 
-describe('SlackBotManager', () => {
-  let service: SlackBotManager;
-  let _configService: Mocked<ConfigService>;
-  let httpService: Mocked<HttpService>;
-  let redisService: Mocked<RedisService>;
-  let loggerRef: BotManagerLogger;
+  describe('starting', () => {
+    it('connects every active Slack integration over Socket Mode', async () => {
+      bots.api.integrations.push(
+        storedIntegration(),
+        storedIntegration({ botToken: OTHER_TOKEN, id: 'slack-2' }),
+        storedIntegration({ botToken: 'paused', id: 'p', status: 'PAUSED' }),
+        storedIntegration({ botToken: 'x', id: 'd', platform: 'DISCORD' }),
+      );
 
-  const mockIntegration: OrgIntegration = {
-    botToken: 'mock-bot-token-test',
-    config: {
-      allowedUserIds: ['U123456', 'U789012'],
-      appToken: 'mock-app-token-test',
-      defaultWorkflow: 'wf-slack-gen',
-    },
-    createdAt: new Date('2024-01-01'),
-    id: 'slack-integration-1',
-    orgId: 'org-456',
-    platform: 'SLACK',
-    status: 'ACTIVE',
-    updatedAt: new Date('2024-01-01'),
-  };
+      await start();
 
-  beforeEach(async () => {
-    const mockConfigService = {
-      API_KEY: 'test-key',
-      API_URL: 'http://localhost:3010',
-      get: vi.fn(),
-      SERVICE_NAME: 'slack',
-    };
+      expect(slack.connected).toEqual([BOT_TOKEN, OTHER_TOKEN]);
+      expect(slack.app(BOT_TOKEN).options).toEqual({
+        appToken: 'xapp-secret',
+        socketMode: true,
+        token: BOT_TOKEN,
+      });
+      expect(bots.manager.getActiveCount()).toBe(2);
+    });
 
-    const mockHttpService = {
-      delete: vi.fn(),
-      get: vi.fn(),
-      patch: vi.fn(),
-      post: vi.fn(),
-      put: vi.fn(),
-    };
+    it('connects the other bots when Slack rejects one', async () => {
+      slack.rejectedTokens.add(OTHER_TOKEN);
+      bots.api.integrations.push(
+        storedIntegration({ botToken: OTHER_TOKEN, id: 'slack-2' }),
+        storedIntegration(),
+      );
 
-    const mockRedisService = {
-      publish: vi.fn(),
-      subscribe: vi.fn(),
-      unsubscribe: vi.fn(),
-    };
+      await start();
 
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        SlackBotManager,
-        {
-          provide: LoggerService,
-          useValue: {
-            debug: vi.fn(),
-            error: vi.fn(),
-            log: vi.fn(),
-            warn: vi.fn(),
-          },
-        },
-        {
-          provide: ConfigService,
-          useValue: mockConfigService,
-        },
-        {
-          provide: HttpService,
-          useValue: mockHttpService,
-        },
-        {
-          provide: RedisService,
-          useValue: mockRedisService,
-        },
+      expect(slack.connected).toEqual([BOT_TOKEN]);
+      expect(bots.manager.getActiveCount()).toBe(1);
+    });
+
+    it.each([
+      [
+        'is unreachable',
+        { message: 'connect ECONNREFUSED 127.0.0.1' },
+        'API unavailable',
       ],
-    }).compile();
+      [
+        'refuses the key',
+        { message: 'Unauthorized', status: 401 },
+        'GENFEEDAI_API_KEY',
+      ],
+    ])(
+      'starts without bots and says why when the API %s',
+      async (_case, { message, ...options }, hint) => {
+        bots.api.integrations.push(storedIntegration());
+        bots.api.refuse('/integrations/SLACK', message, options);
 
-    service = module.get<SlackBotManager>(SlackBotManager);
-    _configService = module.get(ConfigService);
-    httpService = module.get(HttpService);
-    redisService = module.get(RedisService);
+        await start();
 
-    // Mock logger to avoid console noise
-    loggerRef = service['logger'];
-    vi.spyOn(loggerRef, 'log').mockImplementation(() => undefined);
-    vi.spyOn(loggerRef, 'warn').mockImplementation(() => undefined);
-    vi.spyOn(loggerRef, 'error').mockImplementation(() => undefined);
-    vi.spyOn(loggerRef, 'debug').mockImplementation(() => undefined);
-  });
+        expect(slack.connected).toEqual([]);
+        expect(bots.logger.warn).toHaveBeenCalledWith(
+          expect.stringContaining(hint),
+        );
+      },
+    );
 
-  afterEach(() => {
-    vi.clearAllMocks();
-    mockApp.start.mockClear();
-    mockApp.stop.mockClear();
-    mockApp.command.mockClear();
-    mockApp.event.mockClear();
-    mockApp.message.mockClear();
-    mockApp.action.mockClear();
-    mockApp.use.mockClear();
-  });
-
-  describe('initialize', () => {
-    it('should initialize successfully', async () => {
-      httpService.get.mockReturnValue(of(httpResponse([])));
-
-      await service.initialize();
-
-      expect(redisService.subscribe).toHaveBeenCalledTimes(3);
-      expect(redisService.subscribe).toHaveBeenCalledWith(
-        REDIS_EVENTS.INTEGRATION_CREATED,
-        expect.any(Function),
-      );
-      expect(loggerRef.log).toHaveBeenCalledWith(
-        'Initializing Slack Bot Manager',
-      );
-      expect(loggerRef.log).toHaveBeenCalledWith(
-        'Slack Bot Manager initialized with 0 bots',
-      );
-    });
-
-    it('starts the remaining integrations when one cannot connect', async () => {
-      httpService.get.mockReturnValue(
-        of(
-          httpResponse([
-            toApiIntegration({ ...mockIntegration, id: 'slack-broken' }),
-            toApiIntegration(mockIntegration),
-          ]),
-        ),
-      );
-      mockApp.start.mockRejectedValueOnce(new Error('invalid_auth'));
-
-      await service.initialize();
-
-      expect(service.getActiveCount()).toBe(1);
-    });
-  });
-
-  describe('module lifecycle', () => {
-    it('starts the bots with the module and stops them with it', async () => {
-      mockApp.start.mockResolvedValue(undefined);
-      mockApp.stop.mockResolvedValue(undefined);
-      httpService.get.mockReturnValue(
-        of(httpResponse([toApiIntegration(mockIntegration)])),
-      );
-
-      await service.onModuleInit();
-      expect(service.getActiveCount()).toBe(1);
-
-      await service.onModuleDestroy();
-      expect(service.getActiveCount()).toBe(0);
-      expect(mockApp.stop).toHaveBeenCalledOnce();
-    });
-
-    it('leaves the Redis channels it shares with the other bots subscribed', async () => {
-      httpService.get.mockReturnValue(of(httpResponse([])));
-      await service.initialize();
-
-      await service.shutdown();
-
-      expect(redisService.unsubscribe).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('createBotInstance', () => {
-    it('should create a Slack app instance with correct config', async () => {
-      mockApp.start.mockResolvedValue(undefined);
-
-      const instance = await service.createBotInstance(mockIntegration);
-
-      expect(instance).toEqual({
-        app: mockApp,
-        id: mockIntegration.id,
-        integration: mockIntegration,
-        orgId: mockIntegration.orgId,
+    it('keeps the API key out of the logs when the lookup fails', async () => {
+      bots.api.refuse('/integrations/SLACK', 'sent Bearer internal-key', {
+        status: 500,
       });
 
-      // Verify App was created with correct configuration
-      expect(MockAppConstructor).toHaveBeenCalledWith({
-        appToken: 'mock-app-token-test',
-        socketMode: true,
-        token: 'mock-bot-token-test',
-      });
+      await start();
 
-      expect(mockApp.command).toHaveBeenCalledWith(
-        '/workflows',
-        expect.any(Function),
-      );
-      expect(mockApp.start).toHaveBeenCalled();
+      const logged = JSON.stringify(vi.mocked(bots.logger.error).mock.calls);
+      expect(logged).toContain('Failed to fetch integrations');
+      expect(logged).toContain('500');
+      expect(logged).not.toContain('internal-key');
     });
 
-    it('should handle configuration without appToken', async () => {
-      const integrationWithoutAppToken = {
-        ...mockIntegration,
-        config: {
-          ...mockIntegration.config,
-          appToken: undefined,
-        },
+    it('stays up when it cannot follow integration changes', async () => {
+      bots.api.redis.subscribe = async () => {
+        throw new Error('redis down');
       };
 
-      mockApp.start.mockResolvedValue(undefined);
+      await start();
 
-      const instance = await service.createBotInstance(
-        integrationWithoutAppToken,
-      );
-
-      expect(instance).toEqual({
-        app: mockApp,
-        id: integrationWithoutAppToken.id,
-        integration: integrationWithoutAppToken,
-        orgId: integrationWithoutAppToken.orgId,
-      });
-
-      expect(MockAppConstructor).toHaveBeenCalledWith({
-        appToken: undefined,
-        socketMode: true,
-        token: 'mock-bot-token-test',
-      });
-    });
-
-    it('should handle app start failure', async () => {
-      const error = new Error('Failed to start Slack app');
-      mockApp.start.mockRejectedValue(error);
-
-      await expect(service.createBotInstance(mockIntegration)).rejects.toThrow(
-        'Failed to start Slack app',
+      expect(slack.connected).toEqual([]);
+      expect(bots.logger.error).toHaveBeenCalledWith(
+        'Failed to initialize Slack Bot Manager',
+        expect.objectContaining({ message: 'redis down' }),
       );
     });
   });
 
-  describe('destroyBotInstance', () => {
-    it('should stop the Slack app', async () => {
-      const mockInstance: SlackBotInstance = {
-        app: mockApp as unknown as SlackBotInstance['app'],
-        id: mockIntegration.id,
-        integration: mockIntegration,
-        orgId: mockIntegration.orgId,
-      };
+  describe('stopping', () => {
+    it('disconnects every bot with the module', async () => {
+      bots.api.integrations.push(
+        storedIntegration(),
+        storedIntegration({ botToken: OTHER_TOKEN, id: 'slack-2' }),
+      );
+      await start();
 
-      mockApp.stop.mockResolvedValue(undefined);
+      await bots.manager.onModuleDestroy();
 
-      await service.destroyBotInstance(mockInstance);
-
-      expect(mockApp.stop).toHaveBeenCalled();
+      expect(slack.connected).toEqual([]);
+      expect(bots.manager.getActiveCount()).toBe(0);
     });
 
-    it('should handle app stop failure gracefully', async () => {
-      const mockInstance: SlackBotInstance = {
-        app: mockApp as unknown as SlackBotInstance['app'],
-        id: mockIntegration.id,
-        integration: mockIntegration,
-        orgId: mockIntegration.orgId,
-      };
-
-      const error = new Error('Stop failed');
-      mockApp.stop.mockRejectedValue(error);
-
-      // Service catches errors in destroyBotInstance and logs an error
-      await service.destroyBotInstance(mockInstance);
-
-      expect(loggerRef.error).toHaveBeenCalledWith(
-        `Error stopping bot ${mockIntegration.id}`,
-        expect.objectContaining({ message: error.message }),
+    it('disconnects the remaining bots when one hangs', async () => {
+      bots.api.integrations.push(
+        storedIntegration(),
+        storedIntegration({ botToken: OTHER_TOKEN, id: 'slack-2' }),
       );
-    });
-  });
+      await start();
+      slack.stuckTokens.add(BOT_TOKEN);
 
-  describe('addIntegration', () => {
-    it('should add a new Slack integration successfully', async () => {
-      mockApp.start.mockResolvedValue(undefined);
+      await bots.manager.onModuleDestroy();
 
-      await service.addIntegration(mockIntegration);
-
-      expect(service.getActiveCount()).toBe(1);
-      expect(loggerRef.log).toHaveBeenCalledWith(
-        'Adding integration slack-integration-1 for org org-456',
-      );
+      expect(slack.connected).toEqual([BOT_TOKEN]);
+      expect(bots.manager.getActiveCount()).toBe(0);
     });
 
-    it('should update existing integration when adding duplicate', async () => {
-      mockApp.start.mockResolvedValue(undefined);
-      mockApp.stop.mockResolvedValue(undefined);
+    it('forgets conversations, so a restarted bot begins afresh', async () => {
+      bots.api.integrations.push(storedIntegration());
+      bots.api.workflows.set('org-1', [{ id: 'wf-1', name: 'Generator' }]);
+      await start();
+      const user = createSlackUser();
+      await user.command('/workflows');
+      await bots.manager.onModuleDestroy();
+      await start();
 
-      // Add first time
-      await service.addIntegration(mockIntegration);
-      expect(service.getActiveCount()).toBe(1);
-
-      // Add again (should update)
-      await service.addIntegration(mockIntegration);
-      expect(service.getActiveCount()).toBe(1);
-
-      expect(loggerRef.warn).toHaveBeenCalledWith(
-        'Integration slack-integration-1 already exists, updating instead',
-      );
-    });
-
-    it('should handle creation errors', async () => {
-      const error = new Error('Slack app creation failed');
-      mockApp.start.mockRejectedValue(error);
-
-      await expect(service.addIntegration(mockIntegration)).rejects.toThrow(
-        'Slack app creation failed',
-      );
-
-      expect(service.getActiveCount()).toBe(0);
-      expect(loggerRef.error).toHaveBeenCalledWith(
-        'Failed to add integration slack-integration-1:',
-        expect.objectContaining({ message: error.message }),
-      );
+      expect((await user.command('/status'))[0]?.text).toContain('Idle');
     });
   });
 
-  describe('updateIntegration', () => {
-    it('should update an existing integration', async () => {
-      mockApp.start.mockResolvedValue(undefined);
-      mockApp.stop.mockResolvedValue(undefined);
+  describe('following integration changes', () => {
+    it('connects a new integration and answers its users', async () => {
+      await start();
+      bots.api.integrations.push(storedIntegration());
 
-      // Add integration first
-      await service.addIntegration(mockIntegration);
+      await changed(REDIS_EVENTS.INTEGRATION_CREATED);
 
-      // Update it
-      const updatedIntegration = {
-        ...mockIntegration,
-        config: {
-          ...mockIntegration.config,
-          defaultWorkflow: 'new-slack-workflow',
-        },
-      };
-
-      await service.updateIntegration(updatedIntegration);
-
-      expect(service.getActiveCount()).toBe(1);
-      expect(loggerRef.log).toHaveBeenCalledWith(
-        'Successfully updated integration slack-integration-1',
-      );
-    });
-  });
-
-  describe('removeIntegration', () => {
-    it('should remove an existing integration', async () => {
-      mockApp.start.mockResolvedValue(undefined);
-      mockApp.stop.mockResolvedValue(undefined);
-
-      // Add integration first
-      await service.addIntegration(mockIntegration);
-      expect(service.getActiveCount()).toBe(1);
-
-      // Remove it
-      await service.removeIntegration(mockIntegration.id);
-
-      expect(mockApp.stop).toHaveBeenCalled();
-      expect(service.getActiveCount()).toBe(0);
-      expect(loggerRef.log).toHaveBeenCalledWith(
-        'Successfully removed integration slack-integration-1',
-      );
+      expect(slack.connected).toEqual([BOT_TOKEN]);
+      const [status] = await createSlackUser().command('/status');
+      expect(status?.text).toContain('Genfeed Bot Status');
     });
 
-    it('should handle removal of non-existent integration', async () => {
-      await service.removeIntegration('non-existent-slack-id');
+    it.each([
+      REDIS_EVENTS.INTEGRATION_UPDATED,
+      REDIS_EVENTS.INTEGRATION_CREATED,
+    ])('replaces a running bot on %s', async (channel) => {
+      bots.api.integrations.push(storedIntegration());
+      await start();
+      bots.api.integrations[0] = storedIntegration({ botToken: NEW_TOKEN });
 
-      expect(loggerRef.warn).toHaveBeenCalledWith(
-        'Integration non-existent-slack-id not found',
-      );
-      expect(mockApp.stop).not.toHaveBeenCalled();
+      await changed(channel);
+
+      expect(slack.connected).toEqual([NEW_TOKEN]);
+      expect(bots.manager.getActiveCount()).toBe(1);
     });
 
-    it('should handle removal errors gracefully', async () => {
-      mockApp.start.mockResolvedValue(undefined);
-      mockApp.stop.mockRejectedValue(new Error('Stop error'));
+    it('disconnects a paused integration', async () => {
+      bots.api.integrations.push(storedIntegration());
+      await start();
+      bots.api.integrations[0] = storedIntegration({ status: 'PAUSED' });
 
-      // Add integration first
-      await service.addIntegration(mockIntegration);
+      await changed(REDIS_EVENTS.INTEGRATION_UPDATED);
 
-      // destroyBotInstance catches stop errors internally and logs an error,
-      // so removeIntegration should complete without throwing
-      await service.removeIntegration(mockIntegration.id);
-
-      expect(loggerRef.error).toHaveBeenCalledWith(
-        `Error stopping bot ${mockIntegration.id}`,
-        expect.objectContaining({ message: 'Stop error' }),
-      );
-      expect(service.getActiveCount()).toBe(0);
-    });
-  });
-
-  describe('getActiveCount', () => {
-    it('should return 0 for empty manager', () => {
-      expect(service.getActiveCount()).toBe(0);
+      expect(slack.connected).toEqual([]);
     });
 
-    it('should return correct count after adding integrations', async () => {
-      mockApp.start.mockResolvedValue(undefined);
-
-      await service.addIntegration(mockIntegration);
-      expect(service.getActiveCount()).toBe(1);
-
-      const secondIntegration = {
-        ...mockIntegration,
-        id: 'slack-integration-2',
-        orgId: 'org-789',
-      };
-      await service.addIntegration(secondIntegration);
-      expect(service.getActiveCount()).toBe(2);
-    });
-  });
-
-  describe('fetchAndAddIntegration', () => {
-    it('should fetch integration and add it', async () => {
-      mockApp.start.mockResolvedValue(undefined);
-      httpService.get.mockReturnValue(
-        of(httpResponse(toApiIntegration(mockIntegration))),
+    it('disconnects a deleted integration and no other', async () => {
+      bots.api.integrations.push(
+        storedIntegration(),
+        storedIntegration({ botToken: OTHER_TOKEN, id: 'slack-2' }),
       );
+      await start();
 
-      await service['fetchAndAddIntegration']('slack-integration-1');
+      await changed(REDIS_EVENTS.INTEGRATION_DELETED);
+      await changed(REDIS_EVENTS.INTEGRATION_DELETED, 'unknown');
 
-      expect(httpService.get).toHaveBeenCalledWith(
-        expect.stringContaining(
-          '/internal/integrations/SLACK/slack-integration-1',
-        ),
-        expect.any(Object),
-      );
-      expect(service.getActiveCount()).toBe(1);
+      expect(slack.connected).toEqual([OTHER_TOKEN]);
+      expect(bots.manager.getActiveCount()).toBe(1);
     });
 
-    it('should handle fetch errors gracefully', async () => {
-      httpService.get.mockReturnValue(
-        throwError(() => new Error('Fetch failed')),
-      );
+    it('ignores other platforms and malformed events', async () => {
+      await start();
+      bots.api.integrations.push(storedIntegration());
 
-      await service['fetchAndAddIntegration']('slack-integration-1');
+      await changed(REDIS_EVENTS.INTEGRATION_CREATED, 'slack-1', 'TELEGRAM');
+      bots.api.emit(REDIS_EVENTS.INTEGRATION_CREATED, 'garbage');
+      bots.api.emit(REDIS_EVENTS.INTEGRATION_CREATED, null);
+      await settle();
 
-      expect(loggerRef.error).toHaveBeenCalledWith(
-        'Failed to fetch and add integration slack-integration-1:',
-        expect.objectContaining({ message: 'Fetch failed' }),
-      );
-      expect(service.getActiveCount()).toBe(0);
-    });
-  });
-
-  describe('fetchAndUpdateIntegration', () => {
-    it('should fetch integration and update it', async () => {
-      mockApp.start.mockResolvedValue(undefined);
-      mockApp.stop.mockResolvedValue(undefined);
-
-      // Add initial integration
-      await service.addIntegration(mockIntegration);
-
-      const updatedIntegration = {
-        ...mockIntegration,
-        status: 'PAUSED' as const,
-      };
-      httpService.get.mockReturnValue(
-        of(httpResponse(toApiIntegration(updatedIntegration))),
-      );
-
-      await service['fetchAndUpdateIntegration']('slack-integration-1');
-
-      expect(httpService.get).toHaveBeenCalledWith(
-        expect.stringContaining(
-          '/internal/integrations/SLACK/slack-integration-1',
-        ),
-        expect.any(Object),
-      );
+      expect(slack.connected).toEqual([]);
     });
 
-    it('should handle fetch errors gracefully', async () => {
-      httpService.get.mockReturnValue(
-        throwError(() => new Error('Fetch failed')),
-      );
+    it.each([
+      REDIS_EVENTS.INTEGRATION_CREATED,
+      REDIS_EVENTS.INTEGRATION_UPDATED,
+    ])('keeps the running bot when %s cannot be read back', async (channel) => {
+      bots.api.integrations.push(storedIntegration());
+      await start();
 
-      await service['fetchAndUpdateIntegration']('slack-integration-1');
+      bots.api.refuse('/integrations/SLACK/', 'api down');
+      await changed(channel);
+      bots.api.restore();
+      bots.api.reply('/integrations/SLACK/', { id: 'slack-1' });
+      await changed(channel);
 
-      expect(loggerRef.error).toHaveBeenCalledWith(
-        'Failed to fetch and update integration slack-integration-1:',
-        expect.objectContaining({ message: 'Fetch failed' }),
-      );
+      expect(slack.connected).toEqual([BOT_TOKEN]);
     });
-  });
 
-  describe('Redis hot reload', () => {
-    it('should hot-add integration for Slack events only', async () => {
-      const handlers = new Map<string, (message: unknown) => void>();
-
-      redisService.subscribe.mockImplementation(
-        async (channel: string, handler?: (message: unknown) => void) => {
-          if (handler) {
-            handlers.set(channel, handler);
-          }
-        },
+    it('keeps the other bots when a new one is rejected by Slack', async () => {
+      bots.api.integrations.push(storedIntegration());
+      await start();
+      slack.rejectedTokens.add(OTHER_TOKEN);
+      bots.api.integrations.push(
+        storedIntegration({ botToken: OTHER_TOKEN, id: 'slack-2' }),
       );
 
-      mockApp.start.mockResolvedValue(undefined);
-      httpService.get.mockImplementation((url: string) => {
-        if (url.endsWith('/v1/internal/integrations/SLACK')) {
-          return of(httpResponse([]));
-        }
+      await changed(REDIS_EVENTS.INTEGRATION_CREATED, 'slack-2');
 
-        if (
-          url.endsWith('/v1/internal/integrations/SLACK/slack-integration-1')
-        ) {
-          return of(httpResponse(toApiIntegration(mockIntegration)));
-        }
+      expect(slack.connected).toEqual([BOT_TOKEN]);
+      expect(bots.manager.getActiveCount()).toBe(1);
+    });
 
-        return of(httpResponse([]));
-      });
+    it('handles each change once after a second start', async () => {
+      await start();
+      await start();
+      bots.api.integrations.push(storedIntegration());
+      bots.api.requests.length = 0;
 
-      await service.initialize();
+      await changed(REDIS_EVENTS.INTEGRATION_CREATED);
 
-      handlers.get(REDIS_EVENTS.INTEGRATION_CREATED)?.({
-        integrationId: 'slack-integration-1',
-        orgId: 'org-456',
-        platform: 'SLACK',
-      });
+      expect(bots.api.requests.map(({ route }) => route)).toEqual([
+        'GET /v1/internal/integrations/SLACK/slack-1',
+      ]);
+    });
 
-      await new Promise((resolve) => setImmediate(resolve));
-
-      expect(service.getActiveCount()).toBe(1);
-      expect(httpService.get).toHaveBeenCalledWith(
-        expect.stringContaining(
-          '/v1/internal/integrations/SLACK/slack-integration-1',
-        ),
-        expect.any(Object),
+    it('keeps the shared channel open for the other bots', async () => {
+      const heard: unknown[] = [];
+      await start();
+      await bots.api.redis.subscribe(REDIS_EVENTS.INTEGRATION_CREATED, (data) =>
+        heard.push(data),
       );
+
+      await bots.manager.onModuleDestroy();
+      bots.api.emit(REDIS_EVENTS.INTEGRATION_CREATED, 'for the others');
+
+      expect(heard).toEqual(['for the others']);
     });
   });
 });

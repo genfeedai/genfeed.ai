@@ -4,171 +4,116 @@ import { BrandsService } from '@api/collections/brands/services/brands.service';
 import type { UpdateMemberDto } from '@api/collections/members/dto/update-member.dto';
 import { InvitationService } from '@api/collections/members/services/invitation.service';
 import { MembersService } from '@api/collections/members/services/members.service';
+import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { OrganizationsMembersController } from '@api/collections/organizations/controllers/organizations-members.controller';
+import {
+  ACTOR_MEMBER_ID,
+  ACTOR_USER_ID,
+  BRAND_ID,
+  createMembersAccessWorld,
+  FOREIGN_BRAND_ID,
+  FOREIGN_MEMBER_ID,
+  FOREIGN_ORG_ID,
+  MEMBERS_ORG_ID,
+  type MembersAccessWorld,
+  roleIdOf,
+  TARGET_MEMBER_ID,
+} from '@api/collections/organizations/controllers/organizations-members-access.world.testing';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
-import { MemberCreditsGuard } from '@api/helpers/guards/member-credits/member-credits.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
-import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
-import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
-import { MemberSerializer } from '@genfeedai/serializers';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
-import { BadRequestException, type INestApplication } from '@nestjs/common';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
+import type { INestApplication } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import type { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
 
-const organizationId = testId('org');
-const userId = testId('user');
-const ownMemberId = testId('member');
-const otherMemberId = testId('member', 2);
-const brandId = testId('brand');
-const roleId = testId('role');
+vi.unmock('@genfeedai/prisma');
+
 const mutations: [string, UpdateMemberDto][] = [
-  ['brandIds', { brandIds: [brandId] }],
-  ['roleId', { roleId }],
+  ['brandIds', { brandIds: [BRAND_ID] }],
+  ['roleId', { roleId: roleIdOf(MemberRole.CREATOR) }],
   ['isActive', { isActive: false }],
   ['isDeleted', { isDeleted: true }],
 ];
 
-// Authentication supplies a principal; the actual controller metadata and
-// RolesGuard decide authorization before any management-handler lookup.
+// Authentication supplies a principal; the real controller metadata, RolesGuard
+// and services decide the rest.
 describe('Organization member mutations (real HTTP role guard)', () => {
   let app: INestApplication;
+  let world: MembersAccessWorld;
   let principal: AuthenticatedUser;
-  let actorRole: MemberRole;
-  let membership: { isActive: boolean; isDeleted: boolean } | null;
-  let targetRoleKey: string;
-  let targetIsDeleted: boolean;
-  let nextRoleKey: string;
-  const members = {
-    findMembershipRoleKey: vi.fn(),
-    findOne: vi.fn(),
-    findOneSelect: delegateFindOneSelect(),
-    patch: vi.fn(),
-    resolveRoleAssignment: vi.fn(),
-  };
-  const invitations = { createInvitation: vi.fn() };
-  const organizations = {
-    findOne: vi.fn(),
-    findOneSelect: delegateFindOneSelect(),
-  };
-  const brands = { findAll: vi.fn() };
 
-  beforeAll(async () => {
-    vi.spyOn(MemberSerializer, 'serialize').mockReturnValue({
-      data: {
-        attributes: { organizationId },
-        id: otherMemberId,
-        type: 'member',
-      },
-    });
+  beforeEach(async () => {
+    world = createMembersAccessWorld();
+    principal = {
+      brandId: BRAND_ID,
+      id: ACTOR_USER_ID,
+      organizationId: MEMBERS_ORG_ID,
+      userId: ACTOR_USER_ID,
+    };
+    const { services } = world;
     const moduleRef = await Test.createTestingModule({
       controllers: [OrganizationsMembersController],
       providers: [
-        { provide: BrandAccessService, useValue: brandAccessFixture() },
         RolesGuard,
         Reflector,
-        { provide: MembersService, useValue: members },
-        { provide: OrganizationsService, useValue: organizations },
-        { provide: BrandsService, useValue: brands },
-        { provide: InvitationService, useValue: invitations },
-        { provide: ConfigService, useValue: { get: vi.fn() } },
+        { provide: BrandAccessService, useValue: services.brandAccess },
+        { provide: MembersService, useValue: services.members },
+        { provide: OrganizationsService, useValue: services.organizations },
         {
-          provide: LoggerService,
-          useValue: { log: vi.fn(), error: vi.fn() },
+          provide: OrganizationSettingsService,
+          useValue: services.organizationSettings,
         },
+        { provide: BrandsService, useValue: services.brands },
+        { provide: InvitationService, useValue: services.invitations },
+        { provide: ConfigService, useValue: services.config },
+        { provide: LoggerService, useValue: services.logger },
       ],
-    })
-      // Only the invitation route carries the billing guard.
-      .overrideGuard(MemberCreditsGuard)
-      .useValue({ canActivate: () => true })
-      .compile();
+    }).compile();
     app = moduleRef.createNestApplication();
     app.use((req: Request, _res: Response, next: NextFunction) => {
       (req as Request & { user: AuthenticatedUser }).user = principal;
-      next();
+      runWithTenantContext(
+        { organizationId: principal.organizationId as string },
+        next,
+      );
     });
     await app.init();
   });
 
-  afterAll(async () => {
+  afterEach(async () => {
     await app?.close();
-    vi.restoreAllMocks();
-  });
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    principal = { id: userId, userId, organizationId, brandId };
-    actorRole = MemberRole.ADMIN;
-    membership = { isActive: true, isDeleted: false };
-    members.findOne.mockImplementation(
-      async (query: Record<string, unknown>) => {
-        if ('userId' in query) {
-          if (
-            !membership ||
-            query.userId !== userId ||
-            query.organizationId !== organizationId ||
-            query.isActive !== membership.isActive ||
-            query.isDeleted !== membership.isDeleted
-          ) {
-            return null;
-          }
-          return { id: ownMemberId, ...membership, role: { key: actorRole } };
-        }
-        if (
-          targetIsDeleted &&
-          (!Object.hasOwn(query, 'isDeleted') || query.isDeleted === false)
-        )
-          return null;
-        return { id: query.id, organizationId, isDeleted: targetIsDeleted };
-      },
-    );
-    targetIsDeleted = false;
-    targetRoleKey = MemberRole.USER;
-    nextRoleKey = MemberRole.USER;
-    members.findMembershipRoleKey.mockImplementation(
-      async (_orgId: string, where: { id?: string; userId?: string }) =>
-        where.userId ? actorRole : targetRoleKey,
-    );
-    members.resolveRoleAssignment.mockImplementation(async (id: string) => ({
-      roleId: id,
-      roleKey: nextRoleKey,
-    }));
-    members.patch.mockResolvedValue({ id: otherMemberId, organizationId });
-    invitations.createInvitation.mockResolvedValue({ id: testId('invite') });
-    organizations.findOne.mockResolvedValue({ id: organizationId });
-    brands.findAll.mockResolvedValue({ docs: [{ id: brandId }] });
   });
 
   function patchMember(
     memberId: string,
     body: UpdateMemberDto,
-    orgId = organizationId,
+    organizationId = MEMBERS_ORG_ID,
   ) {
     return request(app.getHttpServer())
-      .patch(`/organizations/${orgId}/members/${memberId}`)
+      .patch(`/organizations/${organizationId}/members/${memberId}`)
       .send(body);
   }
 
-  function expectHandlerUntouched() {
-    expect(organizations.findOne).not.toHaveBeenCalled();
-    expect(brands.findAll).not.toHaveBeenCalled();
-    expect(members.patch).not.toHaveBeenCalled();
-    expect(
-      members.findOne.mock.calls.every(([query]) => 'userId' in query),
-    ).toBe(true);
+  function invite(body: object, organizationId = MEMBERS_ORG_ID) {
+    return request(app.getHttpServer())
+      .post(`/organizations/${organizationId}/members`)
+      .send({ email: 'new@example.com', ...body });
   }
 
-  function expectActorLookup() {
-    expect(members.findOne).toHaveBeenCalledTimes(1);
-    expect(members.findOne).toHaveBeenCalledWith(
-      { isActive: true, isDeleted: false, organizationId, userId },
-      expect.any(Array),
-    );
+  function actorBecomes(role: MemberRole) {
+    world.actor.roleId = roleIdOf(role);
+  }
+
+  function expectNothingWritten(before: unknown) {
+    expect(world.snapshot()).toEqual(before);
+    expect(world.outbox).toEqual([]);
+    expect(world.droppedAccess).toEqual([]);
   }
 
   describe.each([
@@ -178,64 +123,70 @@ describe('Organization member mutations (real HTTP role guard)', () => {
     MemberRole.SUPPORT,
   ])('ordinary %s member', (role) => {
     describe.each([
-      ['self', ownMemberId],
-      ['other', otherMemberId],
+      ['self', ACTOR_MEMBER_ID],
+      ['other', TARGET_MEMBER_ID],
     ])('%s target', (_target, memberId) => {
-      it.each(mutations)(
-        'denies %s before target lookup or mutation',
-        async (_field, body) => {
-          actorRole = role;
-          const response = await patchMember(memberId, body).expect(403);
-          expectActorLookup();
-          expectHandlerUntouched();
-          expect(JSON.stringify(response.body)).not.toContain(memberId);
-          expect(JSON.stringify(response.body)).not.toContain(brandId);
-        },
-      );
+      it.each(mutations)('is refused a change of %s', async (_field, body) => {
+        actorBecomes(role);
+        const before = world.snapshot();
+        const response = await patchMember(memberId, body).expect(403);
+        expectNothingWritten(before);
+        expect(JSON.stringify(response.body)).not.toContain(memberId);
+        expect(JSON.stringify(response.body)).not.toContain(BRAND_ID);
+      });
+    });
+
+    it('cannot learn whether a member exists', async () => {
+      actorBecomes(role);
+      await patchMember(testId('member', 99), { isActive: false }).expect(403);
+    });
+
+    it('cannot invite anybody', async () => {
+      actorBecomes(role);
+      const before = world.snapshot();
+      await invite({ brandIds: [BRAND_ID] }).expect(403);
+      expectNothingWritten(before);
     });
   });
 
   describe.each([MemberRole.OWNER, MemberRole.ADMIN])('%s manager', (role) => {
-    it('allows an active session to update same-org brand assignments', async () => {
-      actorRole = role;
-      await patchMember(otherMemberId, { brandIds: [brandId] }).expect(200);
-      expect(members.findOne).toHaveBeenCalledWith({
-        id: otherMemberId,
-        organizationId,
-        isDeleted: false,
-      });
-      expect(brands.findAll).toHaveBeenCalledWith(
-        { where: { id: { in: [brandId] }, isDeleted: false, organizationId } },
-        expect.objectContaining({ pagination: false }),
-      );
-      expect(members.patch).toHaveBeenCalledWith(
-        otherMemberId,
-        { brandIds: [brandId] },
-        expect.any(Array),
-      );
+    beforeEach(() => actorBecomes(role));
+
+    it('assigns a brand of the organization to a member', async () => {
+      const response = await patchMember(TARGET_MEMBER_ID, {
+        brandIds: [BRAND_ID, BRAND_ID],
+      }).expect(200);
+      expect(response.body.data.id).toBe(TARGET_MEMBER_ID);
+      expect(world.brand.assignedMemberId).toBe(TARGET_MEMBER_ID);
+      expect(world.droppedAccess).toEqual([world.target.userId]);
     });
 
     it.each([
       { scopes: [] },
       { scopes: [ApiKeyScope.VIDEOS_READ] },
       { scopes: ['*'] },
-    ])('denies an API key capped by scopes $scopes', async ({ scopes }) => {
-      actorRole = role;
-      principal = { ...principal, isApiKey: true, scopes };
-      await patchMember(ownMemberId, { roleId }).expect(403);
-      expectActorLookup();
-      expectHandlerUntouched();
-    });
+    ])(
+      'is refused through an API key with scopes $scopes',
+      async ({ scopes }) => {
+        principal = { ...principal, isApiKey: true, scopes };
+        const before = world.snapshot();
+        await patchMember(TARGET_MEMBER_ID, {
+          roleId: roleIdOf(MemberRole.CREATOR),
+        }).expect(403);
+        await invite({ brandIds: [BRAND_ID] }).expect(403);
+        expectNothingWritten(before);
+      },
+    );
 
-    it('allows an explicitly admin-scoped API key', async () => {
-      actorRole = role;
+    it('may change roles through an admin-scoped API key', async () => {
       principal = { ...principal, isApiKey: true, scopes: [ApiKeyScope.ADMIN] };
-      await patchMember(otherMemberId, { roleId }).expect(200);
-      expect(members.patch).toHaveBeenCalledWith(
-        otherMemberId,
-        { roleId },
-        expect.any(Array),
-      );
+      await patchMember(TARGET_MEMBER_ID, {
+        roleId: roleIdOf(MemberRole.CREATOR),
+      }).expect(200);
+      expect(world.target).toMatchObject({
+        roleId: roleIdOf(MemberRole.CREATOR),
+        roleKey: MemberRole.CREATOR,
+      });
     });
   });
 
@@ -243,217 +194,241 @@ describe('Organization member mutations (real HTTP role guard)', () => {
     beforeEach(() => {
       principal = {
         ...principal,
-        allowedBrandIds: [brandId],
+        allowedBrandIds: [BRAND_ID],
         isApiKey: true,
         scopes: [ApiKeyScope.ADMIN],
       };
     });
 
     it('may change a member who works in assigned brands', async () => {
-      await patchMember(otherMemberId, { roleId }).expect(200);
+      await patchMember(TARGET_MEMBER_ID, {
+        roleId: roleIdOf(MemberRole.CREATOR),
+      }).expect(200);
+      expect(world.target.roleKey).toBe(MemberRole.CREATOR);
     });
 
     it('may not make somebody an admin of every brand', async () => {
-      nextRoleKey = MemberRole.ADMIN;
-      await patchMember(otherMemberId, { roleId }).expect(403);
-      expect(members.patch).not.toHaveBeenCalled();
+      const before = world.snapshot();
+      await patchMember(TARGET_MEMBER_ID, {
+        roleId: roleIdOf(MemberRole.ADMIN),
+      }).expect(403);
+      expectNothingWritten(before);
     });
 
     it('may not invite an admin of every brand', async () => {
-      nextRoleKey = MemberRole.ADMIN;
-      await request(app.getHttpServer())
-        .post(`/organizations/${organizationId}/members`)
-        .send({ email: 'new@example.com', roleId })
-        .expect(403);
-      expect(invitations.createInvitation).not.toHaveBeenCalled();
+      const before = world.snapshot();
+      await invite({ roleId: roleIdOf(MemberRole.ADMIN) }).expect(403);
+      expectNothingWritten(before);
     });
 
     it('may not remove an admin of every brand', async () => {
-      targetRoleKey = MemberRole.ADMIN;
-      await patchMember(otherMemberId, { isDeleted: true }).expect(403);
-      expect(members.patch).not.toHaveBeenCalled();
+      world.target.roleId = roleIdOf(MemberRole.ADMIN);
+      const before = world.snapshot();
+      await patchMember(TARGET_MEMBER_ID, { isDeleted: true }).expect(403);
+      expectNothingWritten(before);
     });
   });
 
   it.each([
-    ['missing', null],
-    ['inactive', { isActive: false, isDeleted: false }],
-    ['deleted', { isActive: true, isDeleted: true }],
-  ] as const)('denies %s actor membership', async (_state, actorMembership) => {
-    membership = actorMembership;
-    await patchMember(otherMemberId, { isDeleted: true }).expect(403);
-    expectActorLookup();
-    expectHandlerUntouched();
+    ['missing', { userId: testId('user', 50) }],
+    ['inactive', { isActive: false }],
+    ['deleted', { isDeleted: true }],
+    ['of another organization only', { organizationId: FOREIGN_ORG_ID }],
+  ])('refuses an actor whose membership is %s', async (_state, change) => {
+    Object.assign(world.actor, change);
+    const before = world.snapshot();
+    await patchMember(TARGET_MEMBER_ID, { isDeleted: true }).expect(403);
+    await invite({ brandIds: [BRAND_ID] }).expect(403);
+    expectNothingWritten(before);
   });
 
-  it('rejects an authorized manager targeting a different organization', async () => {
-    await patchMember(otherMemberId, { roleId }, testId('org', 2)).expect(403);
-    expect(members.findOne).not.toHaveBeenCalled();
-    expectHandlerUntouched();
+  it('refuses a manager who addresses another organization', async () => {
+    const before = world.snapshot();
+    await patchMember(
+      FOREIGN_MEMBER_ID,
+      { roleId: roleIdOf(MemberRole.CREATOR) },
+      FOREIGN_ORG_ID,
+    ).expect(403);
+    await invite({ brandIds: [FOREIGN_BRAND_ID] }, FOREIGN_ORG_ID).expect(403);
+    expectNothingWritten(before);
   });
 
-  it('preserves missing target membership rejection for an authorized manager', async () => {
-    members.findOne
-      .mockResolvedValueOnce({
-        id: ownMemberId,
-        role: { key: MemberRole.ADMIN },
-      })
-      .mockResolvedValueOnce(null);
-    await patchMember(otherMemberId, { roleId }).expect(404);
-    expect(members.findOne).toHaveBeenCalledWith({
-      id: otherMemberId,
-      organizationId,
-      isDeleted: false,
-    });
-    expect(members.patch).not.toHaveBeenCalled();
+  it.each(mutations)(
+    'does not find a member of another organization to change %s',
+    async (_field, body) => {
+      const before = world.snapshot();
+      await patchMember(FOREIGN_MEMBER_ID, body).expect(404);
+      expectNothingWritten(before);
+    },
+  );
+
+  // The guard judges the active organization only; a superadmin passes it.
+  it('keeps even a superadmin to the active organization', async () => {
+    principal = { ...principal, isSuperAdmin: true };
+    const before = world.snapshot();
+    await patchMember(
+      FOREIGN_MEMBER_ID,
+      { roleId: roleIdOf(MemberRole.CREATOR) },
+      FOREIGN_ORG_ID,
+    ).expect(404);
+    await invite({ brandIds: [FOREIGN_BRAND_ID] }, FOREIGN_ORG_ID).expect(404);
+    await request(app.getHttpServer())
+      .get(`/organizations/${FOREIGN_ORG_ID}/members`)
+      .expect(404);
+    expectNothingWritten(before);
+  });
+
+  it('lists the members of the organization only', async () => {
+    const response = await request(app.getHttpServer())
+      .get(`/organizations/${MEMBERS_ORG_ID}/members`)
+      .expect(200);
+
+    const ids = response.body.data.map((member: { id: string }) => member.id);
+    expect(ids.sort()).toEqual([ACTOR_MEMBER_ID, TARGET_MEMBER_ID].sort());
+  });
+
+  it('rejects a brand of another organization', async () => {
+    const before = world.snapshot();
+    await patchMember(TARGET_MEMBER_ID, {
+      brandIds: [BRAND_ID, FOREIGN_BRAND_ID],
+    }).expect(400);
+    await invite({ brandIds: [FOREIGN_BRAND_ID] }).expect(400);
+    expectNothingWritten(before);
+  });
+
+  it('rejects an unknown role before any write', async () => {
+    const before = world.snapshot();
+    await patchMember(TARGET_MEMBER_ID, { roleId: testId('role', 99) }).expect(
+      400,
+    );
+    await invite({ roleId: testId('role', 99) }).expect(400);
+    expectNothingWritten(before);
+  });
+
+  it('invites somebody into the organization with the chosen brands', async () => {
+    await invite({ brandIds: [BRAND_ID] }).expect(201);
+    expect(world.rows('invitation')).toEqual([
+      expect.objectContaining({
+        brandIds: [BRAND_ID],
+        email: 'new@example.com',
+        invitedByUserId: ACTOR_USER_ID,
+        organizationId: MEMBERS_ORG_ID,
+        redirectUrl: `https://app.test/login?org=${MEMBERS_ORG_ID}`,
+        roleKey: MemberRole.USER,
+      }),
+    ]);
+    expect(world.outbox).toHaveLength(1);
   });
 
   describe('owner membership', () => {
-    it('lets an owner restore a soft-deleted owner while retaining organization scope', async () => {
-      actorRole = MemberRole.OWNER;
-      targetRoleKey = MemberRole.OWNER;
-      targetIsDeleted = true;
-      await patchMember(otherMemberId, { isDeleted: false }).expect(200);
-      expect(members.findOne).toHaveBeenCalledWith({
-        id: otherMemberId,
-        organizationId,
-        isDeleted: undefined,
-      });
-      expect(members.patch).toHaveBeenCalledWith(
-        otherMemberId,
-        { isDeleted: false },
-        expect.any(Array),
-      );
+    function targetIsOwner() {
+      world.target.roleId = roleIdOf(MemberRole.OWNER);
+    }
+
+    it('lets an owner restore a soft-deleted owner', async () => {
+      actorBecomes(MemberRole.OWNER);
+      targetIsOwner();
+      world.target.isDeleted = true;
+      await patchMember(TARGET_MEMBER_ID, { isDeleted: false }).expect(200);
+      expect(world.target.isDeleted).toBe(false);
     });
 
-    it('keeps restoration idempotent for an active member', async () => {
-      actorRole = MemberRole.OWNER;
-      await patchMember(otherMemberId, { isDeleted: false }).expect(200);
-      expect(members.patch).toHaveBeenCalledWith(
-        otherMemberId,
-        { isDeleted: false },
-        expect.any(Array),
-      );
+    it('keeps restoring an active member harmless', async () => {
+      actorBecomes(MemberRole.OWNER);
+      await patchMember(TARGET_MEMBER_ID, { isDeleted: false }).expect(200);
+      await patchMember(TARGET_MEMBER_ID, { isDeleted: false }).expect(200);
+      expect(world.target.isDeleted).toBe(false);
     });
 
     it('keeps deleted members hidden from ordinary edits', async () => {
-      actorRole = MemberRole.OWNER;
-      targetIsDeleted = true;
-      await patchMember(otherMemberId, { isActive: true }).expect(404);
-      expect(members.patch).not.toHaveBeenCalled();
+      actorBecomes(MemberRole.OWNER);
+      world.target.isDeleted = true;
+      const before = world.snapshot();
+      await patchMember(TARGET_MEMBER_ID, { isActive: true }).expect(404);
+      expectNothingWritten(before);
     });
 
-    it('does not allow restoration outside the authenticated organization', async () => {
-      actorRole = MemberRole.OWNER;
-      targetIsDeleted = true;
+    it('does not restore a member of another organization', async () => {
+      actorBecomes(MemberRole.OWNER);
+      world.foreign.isDeleted = true;
+      const before = world.snapshot();
+      await patchMember(FOREIGN_MEMBER_ID, { isDeleted: false }).expect(404);
       await patchMember(
-        otherMemberId,
+        FOREIGN_MEMBER_ID,
         { isDeleted: false },
-        testId('org', 9),
+        FOREIGN_ORG_ID,
       ).expect(403);
-      expect(members.patch).not.toHaveBeenCalled();
+      expectNothingWritten(before);
     });
 
     it.each(mutations.filter(([field]) => field !== 'brandIds'))(
-      'denies an admin changing an owner %s',
+      'refuses an admin changing the %s of an owner',
       async (_field, body) => {
-        targetRoleKey = MemberRole.OWNER;
-        await patchMember(otherMemberId, body).expect(403);
-        expect(members.patch).not.toHaveBeenCalled();
+        targetIsOwner();
+        const before = world.snapshot();
+        await patchMember(TARGET_MEMBER_ID, body).expect(403);
+        expectNothingWritten(before);
       },
     );
 
-    it('denies an admin granting the owner role, to themselves or others', async () => {
-      nextRoleKey = MemberRole.OWNER;
-      await patchMember(ownMemberId, { roleId }).expect(403);
-      await patchMember(otherMemberId, { roleId }).expect(403);
-      expect(members.patch).not.toHaveBeenCalled();
+    it('refuses an admin granting the owner role, to themselves or others', async () => {
+      const roleId = roleIdOf(MemberRole.OWNER);
+      const before = world.snapshot();
+      await patchMember(ACTOR_MEMBER_ID, { roleId }).expect(403);
+      await patchMember(TARGET_MEMBER_ID, { roleId }).expect(403);
+      expectNothingWritten(before);
     });
 
-    it('denies an admin-scoped API key of an admin granting the owner role', async () => {
+    it('refuses the admin-scoped API key of an admin granting the owner role', async () => {
       principal = { ...principal, isApiKey: true, scopes: [ApiKeyScope.ADMIN] };
-      nextRoleKey = MemberRole.OWNER;
-      await patchMember(otherMemberId, { roleId }).expect(403);
-      expect(members.patch).not.toHaveBeenCalled();
+      const before = world.snapshot();
+      await patchMember(TARGET_MEMBER_ID, {
+        roleId: roleIdOf(MemberRole.OWNER),
+      }).expect(403);
+      expectNothingWritten(before);
     });
 
-    it('denies an admin restoring a soft-deleted owner', async () => {
-      targetIsDeleted = true;
-      targetRoleKey = MemberRole.OWNER;
-      await patchMember(otherMemberId, { isDeleted: false }).expect(403);
-      expect(members.findMembershipRoleKey).toHaveBeenCalledWith(
-        organizationId,
-        { id: otherMemberId },
-      );
-      expect(members.findMembershipRoleKey).toHaveBeenCalledWith(
-        organizationId,
-        { isActive: true, isDeleted: false, userId },
-      );
-      expect(members.patch).not.toHaveBeenCalled();
+    it('refuses an admin restoring a soft-deleted owner', async () => {
+      targetIsOwner();
+      world.target.isDeleted = true;
+      const before = world.snapshot();
+      await patchMember(TARGET_MEMBER_ID, { isDeleted: false }).expect(403);
+      expectNothingWritten(before);
     });
 
     it('still lets an admin assign brands to an owner', async () => {
-      targetRoleKey = MemberRole.OWNER;
-      await patchMember(otherMemberId, { brandIds: [brandId] }).expect(200);
-      expect(members.findMembershipRoleKey).not.toHaveBeenCalled();
-      expect(members.patch).toHaveBeenCalled();
+      targetIsOwner();
+      await patchMember(TARGET_MEMBER_ID, { brandIds: [BRAND_ID] }).expect(200);
+      expect(world.brand.assignedMemberId).toBe(TARGET_MEMBER_ID);
     });
 
     it('lets an owner grant the owner role and change another owner', async () => {
-      actorRole = MemberRole.OWNER;
-      targetRoleKey = MemberRole.OWNER;
-      nextRoleKey = MemberRole.OWNER;
-      await patchMember(otherMemberId, { roleId }).expect(200);
-      await patchMember(otherMemberId, { isActive: false }).expect(200);
-      expect(members.patch).toHaveBeenCalledTimes(2);
+      actorBecomes(MemberRole.OWNER);
+      await patchMember(TARGET_MEMBER_ID, {
+        roleId: roleIdOf(MemberRole.OWNER),
+      }).expect(200);
+      await patchMember(TARGET_MEMBER_ID, { isActive: false }).expect(200);
+      expect(world.target).toMatchObject({
+        isActive: false,
+        roleKey: MemberRole.OWNER,
+      });
     });
 
-    it('rejects an unknown role before any write', async () => {
-      members.resolveRoleAssignment.mockRejectedValueOnce(
-        new BadRequestException('Role not found'),
-      );
-      await patchMember(otherMemberId, { roleId }).expect(400);
-      expect(members.patch).not.toHaveBeenCalled();
+    it('refuses an admin inviting somebody as owner', async () => {
+      const before = world.snapshot();
+      await invite({ roleId: roleIdOf(MemberRole.OWNER) }).expect(403);
+      expectNothingWritten(before);
     });
 
-    it('denies an admin inviting someone as owner', async () => {
-      nextRoleKey = MemberRole.OWNER;
-      await request(app.getHttpServer())
-        .post(`/organizations/${organizationId}/members`)
-        .send({ email: 'new@example.com', roleId })
-        .expect(403);
-      expect(invitations.createInvitation).not.toHaveBeenCalled();
+    it('lets an owner invite somebody as owner', async () => {
+      actorBecomes(MemberRole.OWNER);
+      await invite({ roleId: roleIdOf(MemberRole.OWNER) }).expect(201);
+      expect(world.rows('invitation')).toEqual([
+        expect.objectContaining({
+          organizationId: MEMBERS_ORG_ID,
+          roleKey: MemberRole.OWNER,
+        }),
+      ]);
     });
-
-    it('lets an owner invite someone as owner', async () => {
-      actorRole = MemberRole.OWNER;
-      nextRoleKey = MemberRole.OWNER;
-      await request(app.getHttpServer())
-        .post(`/organizations/${organizationId}/members`)
-        .send({ email: 'new@example.com', roleId })
-        .expect(201);
-      expect(invitations.createInvitation).toHaveBeenCalledWith(
-        expect.objectContaining({ organizationId, roleId }),
-      );
-    });
-  });
-
-  it('rejects a foreign brand assignment without mutation', async () => {
-    const foreignBrandId = testId('brand', 2);
-    brands.findAll.mockResolvedValue({ docs: [] });
-    await patchMember(otherMemberId, { brandIds: [foreignBrandId] }).expect(
-      400,
-    );
-    expect(brands.findAll).toHaveBeenCalledWith(
-      {
-        where: {
-          id: { in: [foreignBrandId] },
-          isDeleted: false,
-          organizationId,
-        },
-      },
-      expect.objectContaining({ pagination: false }),
-    );
-    expect(members.patch).not.toHaveBeenCalled();
   });
 });

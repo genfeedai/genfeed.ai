@@ -1,1428 +1,612 @@
-import type { ApifyBaseService } from '@api/services/integrations/apify/services/modules/apify-base.service';
-import { createMockLogger } from '@libs/logger/logger.mock';
-import type { HttpService } from '@nestjs/axios';
-import { ServiceUnavailableException } from '@nestjs/common';
-import { from, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ResearchAccessService } from './research-access.service';
 import {
-  buildResearchCollectionRequestKey,
-  RESEARCH_COLLECTION_JOB_STATUS,
-  type ResearchCollectionJobRecord,
-  ResearchCollectionJobService,
-} from './research-collection-job.service';
-import { ResearchCollectionRunner } from './research-collection-runner.service';
-
+  ACTOR,
+  apifyRun,
+  createResearchRunnerWorld,
+  INPUT,
+  listedRun,
+  ORG,
+} from '@api/services/research-access/research-collection-runner.world.testing';
 import {
   type ResearchScanGrant,
   runWithResearchScanGrant,
-} from './research-scan.context';
+} from '@api/services/research-access/research-scan.context';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const job: ResearchCollectionJobRecord = {
-  actualCostMicroUsd: null,
-  actorId: 'apify/facebook-ads-scraper',
-  datasetId: 'dataset-1',
-  id: 'job-1',
-  leaseExpiresAt: new Date('2026-09-24T12:15:00.000Z'),
-  leaseToken: 'lease-1',
-  organizationId: 'org-1',
-  reconciledAt: null,
-  requestKey: 'request-1',
-  reservationKey: 'reservation-1',
-  reservedMicroUsd: 100_000,
-  scope: 'hosted',
-  startAttemptedAt: new Date('2026-09-24T12:00:00.000Z'),
-  status: RESEARCH_COLLECTION_JOB_STATUS.RUNNING,
-  terminalReason: null,
-  upstreamRunId: 'run-1',
-  usageKey: 'usage-1',
-};
+vi.unmock('@genfeedai/prisma');
+
+/** Plans and denial only exist on hosted installs, so both modes pin this. */
+const deployment = vi.hoisted(() => ({ isHosted: true }));
+vi.mock('@genfeedai/config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@genfeedai/config')>()),
+  isSaaS: () => deployment.isHosted,
+}));
+
+const STARTED = '2026-09-24T12:00:00.000Z';
+const AFTER_LEASE = new Date('2026-09-24T12:16:00.000Z');
+const PENDING = 'research_collection_recovery_pending';
+const DENIED = 'research_paid_access_required';
 
 describe('ResearchCollectionRunner', () => {
-  const access = { decide: vi.fn() };
-  const jobs = {
-    attachRun: vi.fn().mockResolvedValue(true),
-    claim: vi.fn(),
-    findInflight: vi.fn().mockResolvedValue(null),
-    confirmSubmission: vi.fn().mockResolvedValue(true),
-    markNoStart: vi.fn().mockResolvedValue(true),
-    finish: vi.fn().mockResolvedValue(true),
-    finishExpiredUnrecorded: vi.fn(),
-    finishUnreconciledStart: vi.fn(),
-    markAmbiguous: vi.fn(),
-    markStarting: vi.fn().mockResolvedValue(true),
-  };
-  const baseService = {
-    assertRegisteredHostedActor: vi.fn(),
-    logRunFinished: vi.fn(),
-    logRunStarted: vi.fn(),
-    assertCollectionAdmission: vi.fn(),
-    recordCollectionFailure: vi.fn(),
-    buildActorRunUrl: vi
-      .fn()
-      .mockReturnValue('https://api.apify.com/v2/acts/run'),
-    normalizeActorId: vi.fn().mockReturnValue('apify~facebook-ads-scraper'),
-    resolveCollectionToken: vi.fn(),
-    runActor: vi.fn(),
-  };
-  const http = { get: vi.fn(), post: vi.fn() };
-  const logger = createMockLogger();
-  const runner = new ResearchCollectionRunner(
-    access as unknown as ResearchAccessService,
-    jobs as unknown as ResearchCollectionJobService,
-    baseService as unknown as ApifyBaseService,
-    http as unknown as HttpService,
-    logger,
-  );
+  let world: ReturnType<typeof createResearchRunnerWorld>;
 
   beforeEach(() => {
-    for (const group of [access, jobs, baseService, http, logger]) {
-      for (const mock of Object.values(group)) {
-        mock.mockReset();
-      }
-    }
-    access.decide.mockResolvedValue({
-      isAllowed: true,
-      reason: 'active_paid',
-    });
-    jobs.attachRun.mockResolvedValue(true);
-    jobs.findInflight.mockResolvedValue(null);
-    jobs.confirmSubmission.mockResolvedValue(true);
-    jobs.markNoStart.mockResolvedValue(true);
-    jobs.finish.mockResolvedValue(true);
-    jobs.markStarting.mockResolvedValue(true);
-    baseService.buildActorRunUrl.mockReturnValue(
-      'https://api.apify.com/v2/acts/run',
-    );
-    baseService.normalizeActorId.mockReturnValue('apify~facebook-ads-scraper');
+    deployment.isHosted = true;
+    vi.useFakeTimers({ now: new Date(STARTED), toFake: ['Date'] });
+    world = createResearchRunnerWorld();
+    world.subscribe();
   });
 
-  it('does not start a run when paid access is missing', async () => {
-    access.decide.mockResolvedValue({
-      isAllowed: false,
-      reason: 'research_paid_access_required',
-    });
+  afterEach(() => vi.useRealTimers());
 
-    await expect(
-      runner.run('org-1', job.actorId, { query: 'acme' }),
-    ).rejects.toBeInstanceOf(ServiceUnavailableException);
-    expect(jobs.claim).not.toHaveBeenCalled();
-    expect(http.post).not.toHaveBeenCalled();
+  const job = () => world.jobs()[0];
+  /** A job whose start was made and never answered. */
+  const addUnrecorded = (status = 'starting') =>
+    world.addJob({ datasetId: null, status, upstreamRunId: null });
+  const scan = (hasStartedRun = false): ResearchScanGrant => ({
+    hasStartedRun,
+    library: 'ads',
+    organizationId: ORG,
+    scanId: 'scan-1',
   });
 
-  it('resumes a recorded run instead of posting another start', async () => {
-    jobs.claim.mockResolvedValue({ ...job, isRecovered: true });
-    baseService.resolveCollectionToken.mockResolvedValue({
-      source: 'hosted',
-      token: 'token',
-    });
-    http.get
-      .mockReturnValueOnce(
-        of({
-          data: {
-            data: {
-              defaultDatasetId: 'dataset-1',
-              id: 'run-1',
-              status: 'SUCCEEDED',
-              usageTotalUsd: 0.02,
-            },
-          },
-        }),
-      )
-      .mockReturnValueOnce(of({ data: [{ id: 'ad-1' }] }));
+  describe('a new collection', () => {
+    it('starts one run, returns its rows and records its verified cost', async () => {
+      world.apify.datasets['dataset-1'] = [{ id: 'row-1' }, { id: 'row-2' }];
 
-    await expect(
-      runner.run('org-1', job.actorId, { query: 'acme' }),
-    ).resolves.toEqual([{ id: 'ad-1' }]);
-    expect(http.post).not.toHaveBeenCalled();
-  });
+      await expect(world.run()).resolves.toEqual([
+        { id: 'row-1' },
+        { id: 'row-2' },
+      ]);
 
-  it('distinguishes a refused actor start from admission and polling errors', async () => {
-    jobs.claim.mockResolvedValue({
-      ...job,
-      isRecovered: false,
-      startAttemptedAt: null,
-      status: RESEARCH_COLLECTION_JOB_STATUS.REQUESTED,
-      upstreamRunId: null,
-    });
-    baseService.resolveCollectionToken.mockResolvedValue({
-      source: 'hosted',
-      token: 'token',
-    });
-    const error = { response: { status: 403 } };
-    http.post.mockReturnValue(throwError(() => error));
-    await expect(
-      runner.run('org-1', job.actorId, { query: 'acme' }),
-    ).rejects.toBeDefined();
-    expect(baseService.recordCollectionFailure).toHaveBeenCalledWith(
-      'hosted',
-      expect.any(String),
-      error,
-      'submission',
-    );
-  });
-
-  it('keeps the recorded attempt when a delayed list shows the run after the lease', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-09-24T12:16:00.000Z'));
-    jobs.claim.mockResolvedValue({
-      ...job,
-      isRecovered: true,
-      leaseExpiresAt: new Date('2026-09-24T12:15:00.000Z'),
-      startAttemptedAt: new Date('2026-09-24T12:00:00.000Z'),
-      status: RESEARCH_COLLECTION_JOB_STATUS.AMBIGUOUS,
-      upstreamRunId: null,
-    });
-    baseService.resolveCollectionToken.mockResolvedValue({
-      source: 'hosted',
-      token: 'token',
-    });
-    http.get.mockReturnValue(
-      of({
-        data: {
-          data: {
-            items: [
-              {
-                id: 'run-9',
-                startedAt: '2026-09-24T12:00:01.000Z',
-                status: 'RUNNING',
-              },
-            ],
+      expect(world.starts).toEqual([
+        {
+          body: INPUT,
+          headers: {
+            Authorization: 'Bearer token',
+            'Content-Type': 'application/json',
           },
         },
-      }),
-    );
-
-    await expect(
-      runner.run('org-1', job.actorId, { query: 'acme' }),
-    ).rejects.toThrow('research_collection_recovery_pending');
-    expect(http.post).not.toHaveBeenCalled();
-    expect(http.get).toHaveBeenCalledTimes(1);
-    expect(jobs.finish).not.toHaveBeenCalled();
-    expect(jobs.finishExpiredUnrecorded).not.toHaveBeenCalled();
-
-    vi.useRealTimers();
-  });
-
-  it('keeps an active start when a duplicate lists no run yet', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-09-24T12:00:00.000Z'));
-    jobs.claim.mockResolvedValue({
-      ...job,
-      isRecovered: true,
-      leaseExpiresAt: new Date('2026-09-24T12:15:00.000Z'),
-      reservationKey: 'reservation-1',
-      reservedMicroUsd: 100_000,
-      startAttemptedAt: null,
-      status: RESEARCH_COLLECTION_JOB_STATUS.REQUESTED,
-      upstreamRunId: null,
-    });
-    http.get.mockReturnValue(of({ data: { data: { items: [] } } }));
-
-    await expect(
-      runner.run('org-1', job.actorId, { query: 'acme' }),
-    ).rejects.toThrow('research_collection_recovery_pending');
-    expect(http.post).not.toHaveBeenCalled();
-    expect(http.get).not.toHaveBeenCalled();
-    expect(jobs.finish).not.toHaveBeenCalled();
-    expect(jobs.finishExpiredUnrecorded).not.toHaveBeenCalled();
-
-    vi.useRealTimers();
-  });
-
-  it('keeps the recorded attempt when an ambiguous timeout still owns the start', async () => {
-    jobs.claim.mockResolvedValue({
-      ...job,
-      isRecovered: false,
-      startAttemptedAt: null,
-      status: RESEARCH_COLLECTION_JOB_STATUS.REQUESTED,
-      upstreamRunId: null,
-    });
-    baseService.resolveCollectionToken.mockResolvedValue({
-      source: 'hosted',
-      token: 'token',
-    });
-    jobs.markAmbiguous.mockResolvedValue(new Date(Date.now() + 15 * 60 * 1000));
-    http.post.mockReturnValue(throwError(() => new Error('timeout')));
-
-    await expect(
-      runner.run('org-1', job.actorId, { query: 'acme' }),
-    ).rejects.toThrow('research_collection_recovery_pending');
-    expect(http.post).toHaveBeenCalledTimes(1);
-    expect(jobs.markAmbiguous).toHaveBeenCalledTimes(1);
-    expect(http.get).not.toHaveBeenCalled();
-    expect(jobs.finish).not.toHaveBeenCalled();
-    expect(jobs.finishExpiredUnrecorded).not.toHaveBeenCalled();
-  });
-
-  it('does not post when the start fence has already moved', async () => {
-    jobs.claim.mockResolvedValue({
-      ...job,
-      isRecovered: false,
-      upstreamRunId: null,
-    });
-    baseService.resolveCollectionToken.mockResolvedValue({
-      source: 'hosted',
-      token: 'token',
-    });
-    jobs.markStarting.mockResolvedValue(false);
-
-    await expect(
-      runner.run('org-1', job.actorId, { query: 'acme' }),
-    ).rejects.toThrow('research_collection_recovery_pending');
-    expect(http.post).not.toHaveBeenCalled();
-  });
-
-  it('reconciles as unreconciled, not failed, once an empty list still matches the lease', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-09-24T12:16:00.000Z'));
-    jobs.claim.mockResolvedValue({
-      ...job,
-      isRecovered: true,
-      leaseExpiresAt: new Date('2026-09-24T12:15:00.000Z'),
-      startAttemptedAt: new Date('2026-09-24T12:00:00.000Z'),
-      status: RESEARCH_COLLECTION_JOB_STATUS.STARTING,
-      upstreamRunId: null,
-    });
-    baseService.resolveCollectionToken.mockResolvedValue({
-      source: 'hosted',
-      token: 'token',
-    });
-    http.get.mockReturnValue(of({ data: { data: { items: [] } } }));
-    jobs.finishUnreconciledStart.mockResolvedValue(true);
-
-    await expect(
-      runner.run('org-1', job.actorId, { query: 'acme' }),
-    ).rejects.toThrow('research_collection_start_unreconciled');
-    expect(http.post).not.toHaveBeenCalled();
-    expect(jobs.finishUnreconciledStart).toHaveBeenCalledTimes(1);
-    expect(jobs.finishExpiredUnrecorded).not.toHaveBeenCalled();
-
-    vi.useRealTimers();
-  });
-
-  it('does not keep recovery pending on an unrelated run far outside the start-timeout window', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-09-24T12:16:00.000Z'));
-    jobs.claim.mockResolvedValue({
-      ...job,
-      isRecovered: true,
-      leaseExpiresAt: new Date('2026-09-24T12:15:00.000Z'),
-      startAttemptedAt: new Date('2026-09-24T12:00:00.000Z'),
-      status: RESEARCH_COLLECTION_JOB_STATUS.STARTING,
-      upstreamRunId: null,
-    });
-    baseService.resolveCollectionToken.mockResolvedValue({
-      source: 'hosted',
-      token: 'token',
-    });
-    http.get.mockReturnValue(
-      of({
-        data: {
-          data: {
-            // A different request against the same actor, well before "now"
-            // (12:16) but also well past our own start's ~35s match window
-            // (12:00:00 + RUN_START_TIMEOUT_MS + buffer). Still inside the
-            // old, much wider lease window this bug used to key off.
-            items: [
-              {
-                id: 'run-unrelated',
-                startedAt: '2026-09-24T12:10:00.000Z',
-                status: 'RUNNING',
-              },
-            ],
-          },
+      ]);
+      expect(world.jobs()).toMatchObject([
+        {
+          actualCostMicroUsd: 20_000,
+          inflightRequestKey: null,
+          organizationId: ORG,
+          scope: 'hosted',
+          status: 'succeeded',
+          upstreamRunId: 'run-1',
         },
-      }),
-    );
-    jobs.finishUnreconciledStart.mockResolvedValue(true);
-
-    await expect(
-      runner.run('org-1', job.actorId, { query: 'acme' }),
-    ).rejects.toThrow('research_collection_start_unreconciled');
-    expect(http.post).not.toHaveBeenCalled();
-    expect(jobs.finishUnreconciledStart).toHaveBeenCalledTimes(1);
-    expect(jobs.finishExpiredUnrecorded).not.toHaveBeenCalled();
-
-    vi.useRealTimers();
-  });
-
-  it('keeps recovery pending on an unrelated run that lands inside the start-timeout window', async () => {
-    // The dangerous case the issue calls out: on the shared hosted token,
-    // another org's request can genuinely start a run within a few seconds
-    // of ours. We cannot tie a candidate run to our request (Apify's run
-    // list carries no caller-supplied identity — see the RUN_START_TIMEOUT_MS
-    // comment in the runner), so a same-actor run this close in time is
-    // treated as possible evidence and recovery stays pending rather than
-    // risk reconciling a job whose actor start may in fact still be running.
-    // The lease has still expired (now is past leaseExpiresAt) so this
-    // exercises the actual run-list match, not the outer active-lease guard.
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-09-24T12:16:00.000Z'));
-    jobs.claim.mockResolvedValue({
-      ...job,
-      isRecovered: true,
-      leaseExpiresAt: new Date('2026-09-24T12:15:00.000Z'),
-      startAttemptedAt: new Date('2026-09-24T12:00:00.000Z'),
-      status: RESEARCH_COLLECTION_JOB_STATUS.STARTING,
-      upstreamRunId: null,
-    });
-    baseService.resolveCollectionToken.mockResolvedValue({
-      source: 'hosted',
-      token: 'token',
-    });
-    http.get.mockReturnValue(
-      of({
-        data: {
-          data: {
-            items: [
-              {
-                // Another org's or request's run, started 10s after ours —
-                // inside the ~35s match window, indistinguishable from ours.
-                id: 'run-another-org',
-                startedAt: '2026-09-24T12:00:10.000Z',
-                status: 'RUNNING',
-              },
-            ],
+      ]);
+      expect(world.logged).toEqual({
+        finished: [
+          {
+            actorId: ACTOR,
+            costUsd: 0.02,
+            items: 2,
+            runId: 'run-1',
+            scope: 'hosted',
+            status: 'SUCCEEDED',
           },
-        },
-      }),
-    );
-
-    await expect(
-      runner.run('org-1', job.actorId, { query: 'acme' }),
-    ).rejects.toThrow('research_collection_recovery_pending');
-    expect(http.post).not.toHaveBeenCalled();
-    expect(jobs.finishUnreconciledStart).not.toHaveBeenCalled();
-    expect(jobs.finishExpiredUnrecorded).not.toHaveBeenCalled();
-
-    vi.useRealTimers();
-  });
-
-  it('pages back past a busy shared actor to find a real match further back', async () => {
-    // A busy shared actor can produce a full page of runs newer than our own
-    // attempt within minutes. Reading only the first (newest) page would
-    // wrongly conclude "no run seen" once those push our real run off it.
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-09-24T12:16:00.000Z'));
-    jobs.claim.mockResolvedValue({
-      ...job,
-      isRecovered: true,
-      leaseExpiresAt: new Date('2026-09-24T12:15:00.000Z'),
-      startAttemptedAt: new Date('2026-09-24T12:00:00.000Z'),
-      status: RESEARCH_COLLECTION_JOB_STATUS.STARTING,
-      upstreamRunId: null,
+        ],
+        started: [{ actorId: ACTOR, runId: 'run-1', scope: 'hosted' }],
+      });
     });
-    baseService.resolveCollectionToken.mockResolvedValue({
-      source: 'hosted',
-      token: 'token',
+
+    it('passes admission, then records the submission time, then posts', async () => {
+      const submitted: unknown[] = [];
+      world.hooks.onAdmission = () => {
+        submitted.push(job().startAttemptedAt);
+        vi.setSystemTime(new Date('2026-09-24T12:00:20.000Z'));
+      };
+      world.hooks.onStart = () => submitted.push(job().startAttemptedAt);
+
+      await world.run();
+
+      expect(submitted).toEqual([null, new Date('2026-09-24T12:00:20.000Z')]);
     });
-    const newestPage = Array.from({ length: 20 }, (_, i) => ({
-      id: `run-busy-${i}`,
-      // All well after our ~35s match window, but also well after our
-      // lowerBoundMs, so the oldest one on this page does not clear us to
-      // stop paging.
-      startedAt: '2026-09-24T12:05:00.000Z',
-      status: 'RUNNING',
-    }));
-    http.get
-      .mockReturnValueOnce(of({ data: { data: { items: newestPage } } }))
-      .mockReturnValueOnce(
-        of({
-          data: {
-            data: {
-              items: [
-                {
-                  // Our real run, on the second page (offset=20).
-                  id: 'run-1',
-                  startedAt: '2026-09-24T12:00:01.000Z',
-                  status: 'RUNNING',
-                },
-              ],
-            },
-          },
-        }),
+
+    it('counts the scan once a run starts', async () => {
+      const grant = scan();
+
+      await runWithResearchScanGrant(grant, world.run);
+
+      expect(grant.hasStartedRun).toBe(true);
+    });
+
+    it('buys nothing and stores no job without paid access', async () => {
+      world.unsubscribe();
+
+      await expect(world.run()).rejects.toThrow(DENIED);
+
+      expect(world.jobs()).toEqual([]);
+      expect(world.starts).toEqual([]);
+      expect(world.requests).toEqual([]);
+    });
+
+    it('does not post when access is revoked before the start, and settles at zero cost', async () => {
+      world.hooks.onAdmission = world.unsubscribe;
+
+      await expect(world.run()).rejects.toThrow(DENIED);
+
+      expect(world.starts).toEqual([]);
+      expect(job()).toMatchObject({
+        actualCostMicroUsd: 0,
+        inflightRequestKey: null,
+        status: 'failed',
+        terminalReason: 'no_start:access_denied',
+      });
+    });
+
+    it('does not post for a suspended account', async () => {
+      world.admission.error = new Error('account suspended');
+
+      await expect(world.run()).rejects.toThrow('account suspended');
+
+      expect(world.starts).toEqual([]);
+      expect(world.failures).toEqual([
+        ['hosted', ACTOR, world.admission.error],
+      ]);
+      expect(job()).toMatchObject({
+        actualCostMicroUsd: 0,
+        terminalReason: 'no_start:admission_rejected',
+      });
+    });
+
+    it('does not post without a collection token', async () => {
+      world.tokens.value = null;
+
+      await expect(world.run()).rejects.toThrow(
+        'paid_creative_apify_token_missing',
       );
 
-    await expect(
-      runner.run('org-1', job.actorId, { query: 'acme' }),
-    ).rejects.toThrow('research_collection_recovery_pending');
-    expect(http.get).toHaveBeenCalledTimes(2);
-    expect(http.get.mock.calls[0][0]).toContain('offset=0');
-    expect(http.get.mock.calls[1][0]).toContain('offset=20');
-    expect(jobs.finishUnreconciledStart).not.toHaveBeenCalled();
-    expect(jobs.finishExpiredUnrecorded).not.toHaveBeenCalled();
-    vi.useRealTimers();
-  });
+      expect(world.starts).toEqual([]);
+      expect(job()).toMatchObject({
+        actualCostMicroUsd: 0,
+        status: 'failed',
+        terminalReason: 'no_start:collection_token_missing',
+      });
+    });
 
-  it('treats an exhausted page cap as inconclusive rather than as no match', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-09-24T12:16:00.000Z'));
-    jobs.claim.mockResolvedValue({
-      ...job,
-      isRecovered: true,
-      leaseExpiresAt: new Date('2026-09-24T12:15:00.000Z'),
-      startAttemptedAt: new Date('2026-09-24T12:00:00.000Z'),
-      status: RESEARCH_COLLECTION_JOB_STATUS.STARTING,
-      upstreamRunId: null,
+    it('does not post when another owner took the job before the start', async () => {
+      world.hooks.onAdmission = () => {
+        job().leaseToken = 'another-owner';
+      };
+
+      await expect(world.run()).rejects.toThrow(PENDING);
+
+      expect(world.starts).toEqual([]);
+      expect(job()).toMatchObject({
+        leaseToken: 'another-owner',
+        status: 'starting',
+      });
     });
-    baseService.resolveCollectionToken.mockResolvedValue({
-      source: 'hosted',
-      token: 'token',
+
+    it('does not post when the start lease has already run out', async () => {
+      world.hooks.onToken = () => {
+        vi.setSystemTime(new Date('2026-09-24T13:00:00.000Z'));
+      };
+
+      await expect(world.run()).rejects.toThrow(PENDING);
+
+      expect(world.starts).toEqual([]);
+      expect(job()).toMatchObject({ status: 'requested' });
     });
-    // Every page is full and still at/after lowerBoundMs, so recovery gives
-    // up after RUN_LIST_MAX_PAGES pages without ever seeing the boundary.
-    http.get.mockReturnValue(
-      of({
-        data: {
-          data: {
-            items: Array.from({ length: 20 }, (_, i) => ({
-              id: `run-endless-${i}`,
-              startedAt: '2026-09-24T12:05:00.000Z',
-              status: 'RUNNING',
-            })),
-          },
-        },
-      }),
+
+    it('settles a refused start at zero cost and reports it as a submission failure', async () => {
+      const refused = Object.assign(new Error('Forbidden'), {
+        response: { status: 403 },
+      });
+      world.apify.start = refused;
+
+      await expect(world.run()).rejects.toBe(refused);
+
+      expect(world.failures).toEqual([
+        ['hosted', ACTOR, refused, 'submission'],
+      ]);
+      expect(job()).toMatchObject({
+        actualCostMicroUsd: 0,
+        inflightRequestKey: null,
+        terminalReason: 'no_start:start_rejected',
+      });
+    });
+
+    it('keeps the job and refuses another start after an ambiguous timeout', async () => {
+      world.apify.start = new Error('timeout');
+
+      await expect(world.run()).rejects.toThrow(PENDING);
+      await expect(world.run()).rejects.toThrow(PENDING);
+
+      expect(world.starts).toHaveLength(1);
+      expect(world.requests).toEqual([]);
+      expect(world.jobs()).toMatchObject([
+        { status: 'ambiguous', upstreamRunId: null },
+      ]);
+      expect(job().inflightRequestKey).not.toBeNull();
+    });
+
+    it.each([
+      { counted: false, earlier: false, status: 402 },
+      { counted: true, earlier: true, status: 402 },
+      { counted: true, earlier: false, status: 503 },
+    ])(
+      'counts the scan as $counted after HTTP $status with an earlier start of $earlier',
+      async ({ counted, earlier, status }) => {
+        world.apify.start = Object.assign(new Error('Start failed'), {
+          response: { status },
+        });
+        const grant = scan(earlier);
+
+        await expect(
+          runWithResearchScanGrant(grant, world.run),
+        ).rejects.toThrow();
+
+        expect(grant.hasStartedRun).toBe(counted);
+        expect(world.starts).toHaveLength(1);
+      },
     );
 
-    await expect(
-      runner.run('org-1', job.actorId, { query: 'acme' }),
-    ).rejects.toThrow('research_collection_recovery_pending');
-    expect(http.get).toHaveBeenCalledTimes(5);
-    expect(jobs.finishUnreconciledStart).not.toHaveBeenCalled();
-    expect(jobs.finishExpiredUnrecorded).not.toHaveBeenCalled();
+    it('gives the scan back when the run fails at a confirmed zero cost', async () => {
+      vi.useFakeTimers({ now: new Date(STARTED) });
+      world.apify.runs['run-1'] = [
+        apifyRun({ status: 'FAILED', usageTotalUsd: 0 }),
+      ];
+      const grant = scan();
 
-    vi.useRealTimers();
+      const settled = expect(
+        runWithResearchScanGrant(grant, world.run),
+      ).rejects.toThrow('ended with status: FAILED');
+      await vi.advanceTimersByTimeAsync(10_000);
+      await settled;
+
+      expect(grant.hasStartedRun).toBe(false);
+      expect(world.requests).toEqual(['actor-runs/run-1', 'actor-runs/run-1']);
+    });
+
+    it('lets the owner finish one run while a duplicate sees none yet', async () => {
+      let answer: (run: unknown) => void = () => undefined;
+      world.apify.start = new Promise((resolve) => {
+        answer = resolve;
+      });
+
+      const first = world.run();
+      await vi.waitFor(() => expect(world.starts).toHaveLength(1));
+      await expect(world.run()).rejects.toThrow(PENDING);
+      answer(apifyRun({ status: 'RUNNING' }));
+
+      await expect(first).resolves.toEqual([{ id: 'ad-1' }]);
+      expect(world.starts).toHaveLength(1);
+      expect(world.jobs()).toHaveLength(1);
+    });
   });
 
-  it('keeps recovery pending when the unreconciled transition loses the race', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-09-24T12:16:00.000Z'));
-    jobs.claim.mockResolvedValue({
-      ...job,
-      isRecovered: true,
-      leaseExpiresAt: new Date('2026-09-24T12:15:00.000Z'),
-      startAttemptedAt: new Date('2026-09-24T12:00:00.000Z'),
-      status: RESEARCH_COLLECTION_JOB_STATUS.STARTING,
-      upstreamRunId: null,
-    });
-    baseService.resolveCollectionToken.mockResolvedValue({
-      source: 'hosted',
-      token: 'token',
-    });
-    http.get.mockReturnValue(
-      of({
-        data: {
-          data: {
-            items: [
-              {
-                id: 'run-unrelated',
-                startedAt: '2026-09-24T12:10:00.000Z',
-                status: 'RUNNING',
-              },
-            ],
-          },
-        },
-      }),
-    );
-    jobs.finishUnreconciledStart.mockResolvedValue(false);
+  describe('a recorded run', () => {
+    it('is resumed instead of starting another', async () => {
+      world.addJob();
 
-    await expect(
-      runner.run('org-1', job.actorId, { query: 'acme' }),
-    ).rejects.toThrow('research_collection_recovery_pending');
-    expect(jobs.finishUnreconciledStart).toHaveBeenCalledTimes(1);
+      await expect(world.run()).resolves.toEqual([{ id: 'ad-1' }]);
 
-    vi.useRealTimers();
-  });
-
-  it('cannot clear an empty delayed list after the fence moved', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-09-24T12:16:00.000Z'));
-    jobs.claim.mockResolvedValue({
-      ...job,
-      isRecovered: true,
-      leaseExpiresAt: new Date('2026-09-24T12:15:00.000Z'),
-      startAttemptedAt: new Date('2026-09-24T12:00:00.000Z'),
-      status: RESEARCH_COLLECTION_JOB_STATUS.STARTING,
-      upstreamRunId: null,
-    });
-    baseService.resolveCollectionToken.mockResolvedValue({
-      source: 'hosted',
-      token: 'token',
-    });
-    http.get.mockReturnValue(of({ data: { data: { items: [] } } }));
-    jobs.finishUnreconciledStart.mockResolvedValue(false);
-
-    await expect(
-      runner.run('org-1', job.actorId, { query: 'acme' }),
-    ).rejects.toThrow('research_collection_recovery_pending');
-    expect(http.post).not.toHaveBeenCalled();
-    expect(jobs.finishUnreconciledStart).toHaveBeenCalledTimes(1);
-    expect(jobs.finishExpiredUnrecorded).not.toHaveBeenCalled();
-
-    vi.useRealTimers();
-  });
-  function recordedRun() {
-    jobs.claim.mockResolvedValue({ ...job, isRecovered: true });
-    baseService.resolveCollectionToken.mockResolvedValue({
-      source: 'hosted',
-      token: 'token',
-    });
-    http.get.mockReturnValue(
-      of({
-        data: {
-          data: {
-            id: 'run-1',
-            defaultDatasetId: 'dataset-1',
-            status: 'SUCCEEDED',
-            usageTotalUsd: 0.02,
-          },
-        },
-      }),
-    );
-  }
-  function newRun() {
-    jobs.claim.mockResolvedValue({
-      ...job,
-      isRecovered: false,
-      upstreamRunId: null,
-      datasetId: null,
-      startAttemptedAt: null,
-      scope: 'pending',
-      reservationKey: null,
-      reservedMicroUsd: null,
-      usageKey: null,
-      status: 'requested',
-      leaseExpiresAt: new Date(Date.now() + 60_000),
-    });
-    baseService.resolveCollectionToken.mockResolvedValue({
-      source: 'hosted',
-      token: 'token',
-    });
-  }
-  it('denied entry recovers accounting only for the exact scoped existing run', async () => {
-    recordedRun();
-    access.decide.mockResolvedValue({
-      isAllowed: false,
-      reason: 'research_paid_access_required',
-    });
-    jobs.findInflight.mockResolvedValueOnce(job);
-    await expect(
-      runner.run(
-        'org-1',
-        job.actorId,
-        { query: 'acme' },
-        { tokenMode: 'hosted-only', requestScope: 'social-source-hosted' },
-      ),
-    ).rejects.toThrow('research_paid_access_required');
-    expect(jobs.findInflight).toHaveBeenCalledWith(
-      'org-1',
-      buildResearchCollectionRequestKey({
-        actorId: job.actorId,
-        input: { query: 'acme' },
-        organizationId: 'org-1',
-        requestScope: 'social-source-hosted',
-      }),
-    );
-    expect(jobs.claim).not.toHaveBeenCalled();
-    expect(http.post).not.toHaveBeenCalled();
-    expect(http.get).toHaveBeenCalledTimes(1);
-  });
-
-  it('records verified actual cost for a hosted run without a local reservation', async () => {
-    recordedRun();
-    jobs.claim.mockResolvedValue({
-      ...job,
-      isRecovered: true,
-      reservationKey: null,
-      reservedMicroUsd: null,
-      usageKey: null,
-    });
-    http.get
-      .mockReturnValueOnce(
-        of({
-          data: {
-            data: {
-              id: 'run-1',
-              defaultDatasetId: 'dataset-1',
-              status: 'SUCCEEDED',
-              usageTotalUsd: 0.02,
-            },
-          },
-        }),
-      )
-      .mockReturnValueOnce(of({ data: [] }));
-    await expect(runner.run('org-1', job.actorId, {})).resolves.toEqual([]);
-    expect(jobs.finish).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
+      expect(world.starts).toEqual([]);
+      expect(world.requests).toEqual([
+        'actor-runs/run-1',
+        'datasets/dataset-1/items',
+      ]);
+      expect(job()).toMatchObject({
         actualCostMicroUsd: 20_000,
         status: 'succeeded',
-      }),
-    );
-  });
-  it('revocation before POST records a zero-cost failed attempt', async () => {
-    newRun();
-    access.decide
-      .mockResolvedValueOnce({ isAllowed: true, reason: 'active_paid' })
-      .mockResolvedValueOnce({
-        isAllowed: false,
-        reason: 'research_paid_access_required',
       });
-    await expect(
-      runner.run('org-1', job.actorId, {}, { tokenMode: 'hosted-only' }),
-    ).rejects.toThrow('research_paid_access_required');
-    expect(baseService.resolveCollectionToken).toHaveBeenCalledWith(
-      'org-1',
-      'hosted-only',
-    );
-    expect(http.post).not.toHaveBeenCalled();
-    expect(jobs.markNoStart).toHaveBeenCalledWith(
-      expect.any(Object),
-      'access_denied',
-    );
-  });
-
-  it('stale submission owner never posts or finishes a replacement lease', async () => {
-    newRun();
-    jobs.confirmSubmission.mockResolvedValueOnce(false);
-    jobs.markNoStart.mockResolvedValueOnce(false);
-    await expect(runner.run('org-1', job.actorId, {})).rejects.toThrow(
-      'research_collection_recovery_pending',
-    );
-    expect(jobs.finish).not.toHaveBeenCalled();
-    expect(http.post).not.toHaveBeenCalled();
-  });
-  it('revoked recorded-run access settles without a dataset read', async () => {
-    recordedRun();
-    access.decide
-      .mockResolvedValueOnce({ isAllowed: true })
-      .mockResolvedValueOnce({
-        isAllowed: false,
-        reason: 'research_paid_access_required',
-      });
-    await expect(runner.run('org-1', job.actorId, {})).rejects.toThrow(
-      'research_paid_access_required',
-    );
-    expect(jobs.finish).toHaveBeenCalled();
-    expect(http.get).toHaveBeenCalledTimes(1);
-  });
-  it('dataset failure retains the same recorded identity for retry', async () => {
-    recordedRun();
-    http.get
-      .mockReturnValueOnce(
-        of({
-          data: {
-            data: {
-              id: 'run-1',
-              defaultDatasetId: 'dataset-1',
-              status: 'SUCCEEDED',
-              usageTotalUsd: 0.02,
-            },
-          },
-        }),
-      )
-      .mockReturnValueOnce(throwError(() => new Error('dataset unavailable')));
-    await expect(runner.run('org-1', job.actorId, {})).rejects.toThrow(
-      'dataset unavailable',
-    );
-    expect(jobs.finish).not.toHaveBeenCalled();
-    expect(http.post).not.toHaveBeenCalled();
-  });
-  it('recorded scope never switches accounts when the original token is missing', async () => {
-    recordedRun();
-    jobs.claim.mockResolvedValue({
-      ...job,
-      isRecovered: true,
-      scope: 'byok:org-1',
     });
-    baseService.resolveCollectionToken.mockResolvedValueOnce(null);
-    await expect(runner.run('org-1', job.actorId, {})).rejects.toThrow(
-      'research_collection_recovery_pending',
-    );
-    expect(baseService.resolveCollectionToken).toHaveBeenCalledWith(
-      'org-1',
-      'byok-only',
-    );
-    expect(http.get).not.toHaveBeenCalled();
-    expect(http.post).not.toHaveBeenCalled();
-  });
 
-  it('account suspension only blocks new admission and never recorded accounting', async () => {
-    newRun();
-    baseService.assertCollectionAdmission.mockImplementationOnce(() => {
-      throw new ServiceUnavailableException('account suspended');
+    it('is never resumed by another organization asking for the same thing', async () => {
+      world.addJob();
+      world.subscribe('org-2');
+      world.apify.start = apifyRun({ id: 'run-2', status: 'RUNNING' });
+      world.apify.runs['run-2'] = [apifyRun({ id: 'run-2' })];
+
+      await world.runner.run('org-2', ACTOR, INPUT);
+
+      expect(world.starts).toHaveLength(1);
+      expect(world.jobs()).toMatchObject([
+        { organizationId: ORG, status: 'running' },
+        { organizationId: 'org-2', status: 'succeeded' },
+      ]);
     });
-    await expect(runner.run('org-1', job.actorId, {})).rejects.toThrow(
-      'account suspended',
+
+    it('does not ask account admission again', async () => {
+      world.addJob();
+      world.admission.error = new Error('account suspended');
+
+      await expect(world.run()).resolves.toEqual([{ id: 'ad-1' }]);
+
+      expect(world.admission.asked).toEqual([]);
+    });
+
+    it.each([
+      { when: 'before the call', revoke: 'unsubscribe' },
+      { when: 'while the run is being resumed', revoke: 'onToken' },
+    ])(
+      'settles its cost but reads no data when access is revoked $when',
+      async ({ revoke }) => {
+        world.addJob();
+        if (revoke === 'onToken') world.hooks.onToken = world.unsubscribe;
+        else world.unsubscribe();
+
+        await expect(world.run()).rejects.toThrow(DENIED);
+
+        expect(world.requests).toEqual(['actor-runs/run-1']);
+        expect(job()).toMatchObject({
+          actualCostMicroUsd: 20_000,
+          inflightRequestKey: null,
+          status: 'succeeded',
+        });
+      },
     );
-    expect(http.post).not.toHaveBeenCalled();
-    vi.clearAllMocks();
-    recordedRun();
-    http.get
-      .mockReturnValueOnce(
-        of({
-          data: {
-            data: {
-              id: 'run-1',
-              defaultDatasetId: 'dataset-1',
-              status: 'SUCCEEDED',
-              usageTotalUsd: 0.02,
-            },
-          },
-        }),
-      )
-      .mockReturnValueOnce(of({ data: [] }));
-    await expect(runner.run('org-1', job.actorId, {})).resolves.toEqual([]);
-    expect(baseService.assertCollectionAdmission).not.toHaveBeenCalled();
-  });
-  it.each([
-    { status: 402, previouslyStarted: false, counted: false },
-    { status: 402, previouslyStarted: true, counted: true },
-    { status: 503, previouslyStarted: false, counted: true },
-  ])(
-    'counts the scan as $counted after HTTP $status with an earlier start of $previouslyStarted',
-    async ({ status, previouslyStarted, counted }) => {
-      newRun();
-      const grant: ResearchScanGrant = {
-        organizationId: job.organizationId,
-        library: 'ads',
-        scanId: 'scan-1',
-        hasStartedRun: previouslyStarted,
-      };
-      http.post.mockReturnValueOnce(
-        throwError(() =>
-          Object.assign(new Error('Start failed'), { response: { status } }),
-        ),
-      );
+
+    it('is left alone for a denied caller asking under another request scope', async () => {
+      world.addJob();
+      world.unsubscribe();
+
       await expect(
-        runWithResearchScanGrant(grant, () =>
-          runner.run(job.organizationId, job.actorId, {}),
-        ),
-      ).rejects.toThrow();
-      expect(grant.hasStartedRun).toBe(counted);
-      expect(http.post).toHaveBeenCalledTimes(1);
-      if (status === 402) {
-        expect(jobs.finish).toHaveBeenCalledWith(
-          expect.anything(),
-          expect.objectContaining({
-            actualCostMicroUsd: 0,
-            terminalReason: 'no_start:start_rejected',
-          }),
+        world.runner.run(ORG, ACTOR, INPUT, {
+          requestScope: 'social-source-hosted',
+        }),
+      ).rejects.toThrow(DENIED);
+
+      expect(world.requests).toEqual([]);
+      expect(job().status).toBe('running');
+    });
+
+    it('stays recoverable when the dataset cannot be read', async () => {
+      world.addJob();
+      world.apify.datasets['dataset-1'] = new Error('dataset unavailable');
+
+      await expect(world.run()).rejects.toThrow('dataset unavailable');
+
+      expect(world.starts).toEqual([]);
+      expect(job()).toMatchObject({
+        status: 'running',
+        upstreamRunId: 'run-1',
+      });
+      expect(job().inflightRequestKey).not.toBeNull();
+    });
+
+    it('never switches accounts when its own token is gone', async () => {
+      world.addJob({ scope: `byok:${ORG}` });
+      world.tokens.value = null;
+
+      await expect(world.run()).rejects.toThrow(PENDING);
+
+      expect(world.tokens.requested).toEqual([`${ORG} byok-only`]);
+      expect(world.requests).toEqual([]);
+    });
+
+    it.each([undefined, Number.NaN, -1])(
+      'stays open while its usage is unverified (%s)',
+      async (usageTotalUsd) => {
+        world.addJob();
+        world.apify.runs['run-1'] = [apifyRun({ usageTotalUsd })];
+
+        await expect(world.run()).rejects.toThrow(
+          'research_collection_cost_unverified',
         );
-      } else {
-        expect(jobs.markAmbiguous).toHaveBeenCalledOnce();
-      }
-    },
-  );
 
-  it('takes the confirmed submission timestamp after admission latency', async () => {
-    newRun();
-    http.post.mockReturnValueOnce(
-      of({
-        data: {
-          data: {
-            id: 'run-1',
-            defaultDatasetId: 'dataset-1',
-            status: 'RUNNING',
-          },
-        },
-      }),
+        expect(world.requests).toEqual(['actor-runs/run-1']);
+        expect(job().status).toBe('running');
+      },
     );
-    http.get
-      .mockReturnValueOnce(
-        of({
-          data: {
-            data: {
-              id: 'run-1',
-              defaultDatasetId: 'dataset-1',
-              status: 'SUCCEEDED',
-              usageTotalUsd: 0.02,
-            },
-          },
-        }),
-      )
-      .mockReturnValueOnce(of({ data: [] }));
-    const grant: ResearchScanGrant = {
-      organizationId: job.organizationId,
-      library: 'ads',
-      scanId: 'scan-1',
-      hasStartedRun: false,
-    };
-    await expect(
-      runWithResearchScanGrant(grant, () =>
-        runner.run(job.organizationId, job.actorId, {}),
-      ),
-    ).resolves.toEqual([]);
-    expect(grant.hasStartedRun).toBe(true);
-    expect(
-      baseService.assertCollectionAdmission.mock.invocationCallOrder[0],
-    ).toBeLessThan(jobs.confirmSubmission.mock.invocationCallOrder[0]);
-    expect(jobs.confirmSubmission.mock.invocationCallOrder[0]).toBeLessThan(
-      http.post.mock.invocationCallOrder[0],
-    );
-  });
 
-  it('logs the run it started, and its items and cost when it ends', async () => {
-    newRun();
-    http.post.mockReturnValueOnce(
-      of({
-        data: {
-          data: {
-            id: 'run-1',
-            defaultDatasetId: 'dataset-1',
-            status: 'RUNNING',
-          },
-        },
-      }),
-    );
-    http.get
-      .mockReturnValueOnce(
-        of({
-          data: {
-            data: {
-              id: 'run-1',
-              defaultDatasetId: 'dataset-1',
-              status: 'SUCCEEDED',
-              usageTotalUsd: 0.02,
-            },
-          },
-        }),
-      )
-      .mockReturnValueOnce(of({ data: [{ id: 'row-1' }, { id: 'row-2' }] }));
+    it.each(['FAILED', 'TIMED-OUT'] as const)(
+      'records the cost of a %s run without reading data',
+      async (status) => {
+        world.addJob();
+        world.apify.runs['run-1'] = [apifyRun({ status })];
 
-    await runner.run('org-1', job.actorId, {});
+        await expect(world.run()).rejects.toThrow(
+          `ended with status: ${status}`,
+        );
 
-    expect(baseService.logRunStarted).toHaveBeenCalledExactlyOnceWith({
-      actorId: job.actorId,
-      runId: 'run-1',
-      scope: 'hosted',
-    });
-    expect(baseService.logRunFinished).toHaveBeenCalledExactlyOnceWith({
-      actorId: job.actorId,
-      costUsd: 0.02,
-      items: 2,
-      runId: 'run-1',
-      scope: 'hosted',
-      status: 'SUCCEEDED',
-    });
-  });
-
-  it.each([undefined, NaN, -1])(
-    'retains the known run when actual usage is unverified (%s)',
-    async (usageTotalUsd) => {
-      recordedRun();
-      http.get.mockReturnValueOnce(
-        of({
-          data: {
-            data: {
-              id: 'run-1',
-              defaultDatasetId: 'dataset-1',
-              status: 'SUCCEEDED',
-              usageTotalUsd,
-            },
-          },
-        }),
-      );
-      await expect(runner.run('org-1', job.actorId, {})).rejects.toThrow(
-        'research_collection_cost_unverified',
-      );
-
-      expect(jobs.finish).not.toHaveBeenCalled();
-      expect(http.get).toHaveBeenCalledTimes(1);
-    },
-  );
-  it.each(['FAILED', 'TIMED-OUT'])(
-    'settles terminal %s usage before recording failure without dataset reads',
-    async (status) => {
-      recordedRun();
-      http.get.mockReturnValueOnce(
-        of({
-          data: {
-            data: {
-              id: 'run-1',
-              defaultDatasetId: 'dataset-1',
-              status,
-              usageTotalUsd: 0.02,
-            },
-          },
-        }),
-      );
-      await expect(runner.run('org-1', job.actorId, {})).rejects.toThrow(
-        `ended with status: ${status}`,
-      );
-
-      expect(jobs.finish).toHaveBeenCalledWith(
-        expect.any(Object),
-        expect.objectContaining({
+        expect(world.requests).toEqual(['actor-runs/run-1']);
+        expect(job()).toMatchObject({
+          actualCostMicroUsd: 20_000,
           status: 'failed',
           terminalReason: `run_${status.toLowerCase()}`,
-        }),
-      );
+        });
+      },
+    );
 
-      expect(http.get).toHaveBeenCalledTimes(1);
-    },
-  );
-
-  it('reads the run again after a status check fails with a 502', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout'] });
-    jobs.claim.mockResolvedValue({ ...job, isRecovered: true });
-    baseService.resolveCollectionToken.mockResolvedValue({
-      source: 'hosted',
-      token: 'token',
-    });
-    http.get
-      .mockReturnValueOnce(
-        throwError(() => ({
+    it('is read again after a status check fails with a 502', async () => {
+      vi.useFakeTimers({ now: new Date(STARTED) });
+      world.addJob();
+      world.apify.runs['run-1'] = [
+        Object.assign(new Error('Request failed with status code 502'), {
           isAxiosError: true,
-          message: 'Request failed with status code 502',
           response: { data: '<html></html>', status: 502 },
-        })),
-      )
-      .mockReturnValueOnce(
-        of({
-          data: {
-            data: {
-              defaultDatasetId: 'dataset-1',
-              id: 'run-1',
-              status: 'SUCCEEDED',
-              usageTotalUsd: 0.02,
-            },
-          },
         }),
-      )
-      .mockReturnValueOnce(of({ data: [{ id: 'ad-1' }] }));
+        apifyRun(),
+      ];
 
-    const settled = runner
-      .run('org-1', job.actorId, { query: 'acme' })
-      .catch((error: unknown) => error);
-    await vi.advanceTimersByTimeAsync(5000);
-    vi.useRealTimers();
+      const settled = world.run();
+      await vi.advanceTimersByTimeAsync(5_000);
 
-    expect(await settled).toEqual([{ id: 'ad-1' }]);
-  });
+      await expect(settled).resolves.toEqual([{ id: 'ad-1' }]);
+    });
 
-  it('a recorded polling timeout keeps the identity recoverable', async () => {
-    vi.useFakeTimers();
-    try {
-      recordedRun();
-      http.get.mockReturnValue(
-        of({
-          data: {
-            data: {
-              id: 'run-1',
-              defaultDatasetId: 'dataset-1',
-              status: 'RUNNING',
-            },
-          },
-        }),
-      );
-      const pending = expect(
-        runner.run('org-1', job.actorId, {}),
-      ).rejects.toThrow('research_collection_recovery_pending');
+    it('keeps its identity when it is still running after the wait', async () => {
+      vi.useFakeTimers({ now: new Date(STARTED) });
+      world.addJob();
+      world.apify.runs['run-1'] = [apifyRun({ status: 'RUNNING' })];
+
+      const settled = expect(world.run()).rejects.toThrow(PENDING);
       await vi.advanceTimersByTimeAsync(125_000);
-      await pending;
+      await settled;
 
-      expect(jobs.finish).not.toHaveBeenCalled();
-      expect(http.post).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
+      expect(world.starts).toEqual([]);
+      expect(job()).toMatchObject({
+        status: 'running',
+        upstreamRunId: 'run-1',
+      });
+    });
   });
-});
 
-describe('deferred collection start', () => {
-  it('lets the owner finish one actor while a duplicate sees no run yet', async () => {
-    let row: Record<string, unknown> | null = null;
-    const matches = (
-      candidate: Record<string, unknown> | null,
-      where: Record<string, unknown>,
-    ): boolean => {
-      if (!candidate) return false;
-      for (const [key, expected] of Object.entries(where)) {
-        if (key === 'OR') {
-          const branches = expected as Record<string, unknown>[];
-          if (!branches.some((branch) => matches(candidate, branch))) {
-            return false;
-          }
-          continue;
-        }
-        if (
-          expected &&
-          typeof expected === 'object' &&
-          !(expected instanceof Date)
-        ) {
-          const filter = expected as { gt?: Date; in?: unknown[]; lte?: Date };
-          const value = candidate[key];
-          if (
-            filter.gt &&
-            (!(value instanceof Date) || value.getTime() <= filter.gt.getTime())
-          ) {
-            return false;
-          }
-          if (
-            filter.lte &&
-            (!(value instanceof Date) || value.getTime() > filter.lte.getTime())
-          ) {
-            return false;
-          }
-          if (filter.in && !filter.in.includes(value)) return false;
-          continue;
-        }
-        if (candidate[key] !== expected) return false;
-      }
-      return true;
-    };
-    const prisma = {
-      researchCollectionJob: {
-        create: async ({ data }: { data: Record<string, unknown> }) => {
-          row = {
-            datasetId: null,
-            reservationKey: null,
-            reservedMicroUsd: null,
-            startAttemptedAt: null,
-            terminalReason: null,
-            upstreamRunId: null,
-            ...data,
-            id: 'job-1',
-          };
-          return { ...row };
-        },
-        findFirst: async ({ where }: { where: Record<string, unknown> }) =>
-          matches(row, where) ? { ...row } : null,
-        updateMany: async ({
-          data,
-          where,
-        }: {
-          data: Record<string, unknown>;
-          where: Record<string, unknown>;
-        }) => {
-          if (!matches(row, where) || !row) return { count: 0 };
-          row = { ...row, ...data };
-          return { count: 1 };
-        },
+  describe('recovering a start that recorded no run', () => {
+    beforeEach(() => vi.setSystemTime(AFTER_LEASE));
+
+    const expectOpen = () => expect(job().inflightRequestKey).not.toBeNull();
+
+    it.each([STARTED, '2026-09-24T12:00:10.000Z'])(
+      'stays pending when a run started at %s could be ours',
+      async (startedAt) => {
+        addUnrecorded('ambiguous');
+        world.apify.pages = [[listedRun(startedAt)]];
+
+        await expect(world.run()).rejects.toThrow(PENDING);
+
+        expectOpen();
+        expect(world.starts).toEqual([]);
       },
-    };
-    let releasePost: (value: {
-      data: {
-        data: {
-          defaultDatasetId: string;
-          id: string;
-          status: string;
-          usageTotalUsd: number;
-        };
+    );
+
+    it('does not even list runs while the start lease is active', async () => {
+      vi.setSystemTime(new Date(STARTED));
+      addUnrecorded('requested');
+
+      await expect(world.run()).rejects.toThrow(PENDING);
+
+      expect(world.requests).toEqual([]);
+      expectOpen();
+    });
+
+    it.each([
+      { listed: 'no run', runs: [] },
+      {
+        listed: 'only a run far outside the start window',
+        runs: [listedRun('2026-09-24T12:10:00.000Z')],
+      },
+    ])(
+      'closes it as unreconciled, not failed, when the list holds $listed',
+      async ({ runs }) => {
+        addUnrecorded();
+        world.apify.pages = [runs];
+
+        await expect(world.run()).rejects.toThrow(
+          'research_collection_start_unreconciled',
+        );
+
+        expect(world.starts).toEqual([]);
+        expect(job()).toMatchObject({
+          actualCostMicroUsd: 0,
+          inflightRequestKey: null,
+          status: 'unreconciled_start',
+          terminalReason: 'start_unreconciled',
+        });
+      },
+    );
+
+    const busyPage = Array.from({ length: 20 }, (_, index) =>
+      listedRun('2026-09-24T12:05:00.000Z', `run-busy-${index}`),
+    );
+
+    it('pages back past a busy shared actor to find the run', async () => {
+      addUnrecorded();
+      world.apify.pages = [busyPage, [listedRun('2026-09-24T12:00:01.000Z')]];
+
+      await expect(world.run()).rejects.toThrow(PENDING);
+
+      expect(world.requests).toEqual([
+        'acts/apify~facebook-ads-scraper/runs?desc=1&limit=20&offset=0',
+        'acts/apify~facebook-ads-scraper/runs?desc=1&limit=20&offset=20',
+      ]);
+      expectOpen();
+    });
+
+    it('treats the page limit as inconclusive, not as no match', async () => {
+      addUnrecorded();
+      world.apify.pages = [busyPage];
+
+      await expect(world.run()).rejects.toThrow(PENDING);
+
+      expect(world.requests).toHaveLength(5);
+      expectOpen();
+    });
+
+    it('stays pending when the job changes owner while runs are listed', async () => {
+      addUnrecorded();
+      world.hooks.onList = () => {
+        job().leaseToken = 'another-owner';
       };
-    }) => void = () => undefined;
-    const posted = new Promise<Parameters<typeof releasePost>[0]>((resolve) => {
-      releasePost = resolve;
-    });
-    const http = {
-      get: vi
-        .fn()
-        .mockReturnValueOnce(
-          of({
-            data: {
-              data: {
-                defaultDatasetId: 'dataset-1',
-                id: 'run-1',
-                status: 'SUCCEEDED',
-                usageTotalUsd: 0.01,
-              },
-            },
-          }),
-        )
-        .mockReturnValueOnce(of({ data: [{ id: 'ad-1' }] })),
-      post: vi.fn(() => from(posted)),
-    };
-    const runner = new ResearchCollectionRunner(
-      {
-        decide: vi.fn().mockResolvedValue({
-          isAllowed: true,
-          reason: 'active_paid',
-        }),
-      } as unknown as ResearchAccessService,
-      new ResearchCollectionJobService(prisma as never),
-      {
-        assertRegisteredHostedActor: vi.fn(),
-        assertCollectionAdmission: vi.fn(),
-        logRunFinished: vi.fn(),
-        logRunStarted: vi.fn(),
-        recordCollectionFailure: vi.fn(),
-        buildActorRunUrl: vi
-          .fn()
-          .mockReturnValue('https://api.apify.com/v2/runs'),
-        normalizeActorId: vi.fn().mockReturnValue('apify~facebook-ads-scraper'),
-        resolveCollectionToken: vi
-          .fn()
-          .mockResolvedValue({ source: 'hosted', token: 'token' }),
-      } as unknown as ApifyBaseService,
-      http as unknown as HttpService,
-      createMockLogger(),
-    );
 
-    const first = runner.run('org-1', 'apify/facebook-ads-scraper', {
-      query: 'acme',
-    });
-    await vi.waitFor(() => expect(http.post).toHaveBeenCalledTimes(1));
-    await expect(
-      runner.run('org-1', 'apify/facebook-ads-scraper', { query: 'acme' }),
-    ).rejects.toThrow('research_collection_recovery_pending');
-    expect(http.post).toHaveBeenCalledTimes(1);
+      await expect(world.run()).rejects.toThrow(PENDING);
 
-    // Closures assign `row`. Read its declared type; control flow otherwise
-    // keeps the null initializer and treats this property as `never`.
-    const readRow = (): Record<string, unknown> | null => row;
-    expect(readRow()?.inflightRequestKey).toEqual(expect.any(String));
-    releasePost({
-      data: {
-        data: {
-          defaultDatasetId: 'dataset-1',
-          id: 'run-1',
-          status: 'SUCCEEDED',
-          usageTotalUsd: 0.01,
-        },
-      },
+      expectOpen();
+      expect(job().status).toBe('starting');
     });
-    await expect(first).resolves.toEqual([{ id: 'ad-1' }]);
-    expect(http.post).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('pre-migration collection rows', () => {
-  const actorId = 'apify/facebook-ads-scraper';
-  const input = { query: 'acme' };
-  const requestKey = buildResearchCollectionRequestKey({
-    actorId,
-    input,
-    organizationId: 'org-1',
   });
 
-  function legacyRunner(seed: Record<string, unknown>) {
-    let row: Record<string, unknown> | null = { ...seed };
-    let nextId = 2;
-    const matches = (
-      candidate: Record<string, unknown> | null,
-      where: Record<string, unknown>,
-    ): boolean => {
-      if (!candidate) return false;
-      for (const [key, expected] of Object.entries(where)) {
-        if (key === 'OR') {
-          const branches = expected as Record<string, unknown>[];
-          if (!branches.some((branch) => matches(candidate, branch))) {
-            return false;
-          }
-          continue;
-        }
-        if (
-          expected &&
-          typeof expected === 'object' &&
-          !(expected instanceof Date)
-        ) {
-          const filter = expected as { gt?: Date; in?: unknown[]; lte?: Date };
-          const value = candidate[key];
-          if (
-            filter.gt &&
-            (!(value instanceof Date) || value.getTime() <= filter.gt.getTime())
-          ) {
-            return false;
-          }
-          if (
-            filter.lte &&
-            (!(value instanceof Date) || value.getTime() > filter.lte.getTime())
-          ) {
-            return false;
-          }
-          if (filter.in && !filter.in.includes(value)) return false;
-          continue;
-        }
-        if (candidate[key] !== expected) return false;
-      }
-      return true;
-    };
-    const prisma = {
-      researchCollectionJob: {
-        create: async ({ data }: { data: Record<string, unknown> }) => {
-          row = {
-            datasetId: null,
-            leaseExpiresAt: null,
-            reservationKey: null,
-            reservedMicroUsd: null,
-            startAttemptedAt: null,
-            terminalReason: null,
-            upstreamRunId: null,
-            ...data,
-            id: `job-${nextId}`,
-          };
-          nextId += 1;
-          return { ...row };
-        },
-        findFirst: async ({ where }: { where: Record<string, unknown> }) =>
-          matches(row, where) ? { ...(row ?? {}) } : null,
-        updateMany: async ({
-          data,
-          where,
-        }: {
-          data: Record<string, unknown>;
-          where: Record<string, unknown>;
-        }) => {
-          if (!matches(row, where) || !row) return { count: 0 };
-          row = { ...row, ...data };
-          return { count: 1 };
-        },
-      },
-    };
-    const http = { get: vi.fn(), post: vi.fn() };
-    const runner = new ResearchCollectionRunner(
-      {
-        decide: vi.fn().mockResolvedValue({
-          isAllowed: true,
-          reason: 'active_paid',
-        }),
-      } as unknown as ResearchAccessService,
-      new ResearchCollectionJobService(prisma as never),
-      {
-        assertRegisteredHostedActor: vi.fn(),
-        assertCollectionAdmission: vi.fn(),
-        logRunFinished: vi.fn(),
-        logRunStarted: vi.fn(),
-        recordCollectionFailure: vi.fn(),
-        buildActorRunUrl: vi
-          .fn()
-          .mockReturnValue('https://api.apify.com/v2/runs'),
-        normalizeActorId: vi.fn().mockReturnValue('apify~facebook-ads-scraper'),
-        resolveCollectionToken: vi
-          .fn()
-          .mockResolvedValue({ source: 'hosted', token: 'token' }),
-      } as unknown as ApifyBaseService,
-      http as unknown as HttpService,
-      createMockLogger(),
-    );
-    return {
-      http,
-      read: () => row,
-      runner,
-    };
-  }
-
-  function legacyRow(
-    overrides: Record<string, unknown>,
-  ): Record<string, unknown> {
-    return {
-      actorId,
-      actualCostMicroUsd: null,
-      datasetId: 'dataset-legacy',
-      id: 'legacy-1',
-      inflightRequestKey: requestKey,
-      isDeleted: false,
+  describe('rows stored before start times and lease tokens', () => {
+    const legacy = {
       leaseExpiresAt: null,
       leaseToken: null,
-      organizationId: 'org-1',
-      reconciledAt: null,
-      requestKey,
-      reservationKey: 'reservation-legacy',
-      reservedMicroUsd: 100_000,
-      scope: 'hosted',
       startAttemptedAt: null,
-      status: RESEARCH_COLLECTION_JOB_STATUS.RUNNING,
-      terminalReason: null,
-      upstreamRunId: 'run-legacy',
-      usageKey: 'usage-legacy',
-      ...overrides,
     };
-  }
 
-  it('clears a recorded pre-migration run and starts a new collection', async () => {
-    const { http, read, runner } = legacyRunner(legacyRow({}));
-    http.get
-      .mockReturnValueOnce(
-        of({
-          data: {
-            data: {
-              defaultDatasetId: 'dataset-legacy',
-              id: 'run-legacy',
-              status: 'SUCCEEDED',
-              usageTotalUsd: 0.02,
-            },
-          },
-        }),
-      )
-      .mockReturnValueOnce(of({ data: [{ id: 'ad-legacy' }] }))
-      .mockReturnValueOnce(
-        of({
-          data: {
-            data: {
-              defaultDatasetId: 'dataset-2',
-              id: 'run-2',
-              status: 'SUCCEEDED',
-              usageTotalUsd: 0.01,
-            },
-          },
-        }),
-      )
-      .mockReturnValueOnce(of({ data: [{ id: 'ad-2' }] }));
-    http.post.mockReturnValue(
-      of({
-        data: {
-          data: {
-            defaultDatasetId: 'dataset-2',
-            id: 'run-2',
-            status: 'RUNNING',
-            usageTotalUsd: 0,
-          },
-        },
-      }),
-    );
+    it('settles a recorded run, then starts a new collection', async () => {
+      world.addJob(legacy);
+      world.apify.start = apifyRun({ id: 'run-2', status: 'RUNNING' });
+      world.apify.runs['run-2'] = [apifyRun({ id: 'run-2' })];
 
-    await expect(runner.run('org-1', actorId, input)).resolves.toEqual([
-      { id: 'ad-legacy' },
-    ]);
-    expect(read()?.inflightRequestKey).toBeNull();
-    expect(read()?.leaseToken).toEqual(expect.any(String));
+      await world.run();
+      await world.run();
 
-    await expect(runner.run('org-1', actorId, input)).resolves.toEqual([
-      { id: 'ad-2' },
-    ]);
-    expect(http.post).toHaveBeenCalledTimes(1);
-    expect(read()?.id).toBe('job-2');
-    expect(read()?.inflightRequestKey).toBeNull();
+      expect(world.starts).toHaveLength(1);
+      expect(world.jobs()).toMatchObject([
+        { inflightRequestKey: null, leaseToken: expect.any(String) },
+        { inflightRequestKey: null, upstreamRunId: 'run-2' },
+      ]);
+    });
+
+    it('finishes an ambiguous row only when no run is listed at all', async () => {
+      world.addJob({
+        ...legacy,
+        datasetId: null,
+        status: 'ambiguous',
+        upstreamRunId: null,
+      });
+      world.apify.pages = [[listedRun(STARTED)], []];
+
+      await expect(world.run()).rejects.toThrow(PENDING);
+      expect(job().inflightRequestKey).not.toBeNull();
+      await expect(world.run()).rejects.toThrow(
+        'research_collection_start_unconfirmed',
+      );
+
+      expect(job()).toMatchObject({
+        inflightRequestKey: null,
+        leaseToken: expect.any(String),
+        status: 'failed',
+        terminalReason: 'start_not_recorded',
+      });
+    });
   });
 
-  it('finishes a pre-migration ambiguous row only when no run is listed', async () => {
-    const { http, read, runner } = legacyRunner(
-      legacyRow({
-        datasetId: null,
-        startAttemptedAt: null,
-        status: RESEARCH_COLLECTION_JOB_STATUS.AMBIGUOUS,
-        upstreamRunId: null,
-      }),
-    );
-    http.get.mockReturnValueOnce(
-      of({
-        data: {
-          data: {
-            items: [
-              {
-                id: 'run-unknown',
-                startedAt: '2026-09-24T12:00:00.000Z',
-                status: 'RUNNING',
-              },
-            ],
-          },
-        },
-      }),
-    );
+  describe('a self-hosted install', () => {
+    beforeEach(() => {
+      deployment.isHosted = false;
+    });
 
-    await expect(runner.run('org-1', actorId, input)).rejects.toThrow(
-      'research_collection_recovery_pending',
-    );
-    expect(read()?.inflightRequestKey).toBe(requestKey);
+    it('runs the actor directly for a caller without an organization', async () => {
+      await expect(world.runner.run(undefined, ACTOR, INPUT)).resolves.toEqual([
+        { id: 'legacy-row' },
+      ]);
 
-    http.get.mockReturnValueOnce(of({ data: { data: { items: [] } } }));
-    await expect(runner.run('org-1', actorId, input)).rejects.toThrow(
-      'research_collection_start_unconfirmed',
-    );
-    expect(read()?.inflightRequestKey).toBeNull();
-    expect(read()?.leaseToken).toEqual(expect.any(String));
+      expect(world.unscoped).toEqual([[ACTOR, INPUT]]);
+      expect(world.jobs()).toEqual([]);
+    });
+
+    it('refuses a scoped request without an organization', async () => {
+      await expect(
+        world.runner.run(undefined, ACTOR, INPUT, { requestScope: 'social' }),
+      ).rejects.toThrow(DENIED);
+
+      expect(world.unscoped).toEqual([]);
+    });
   });
 });

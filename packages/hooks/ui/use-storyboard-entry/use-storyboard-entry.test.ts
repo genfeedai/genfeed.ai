@@ -177,7 +177,7 @@ describe('typed asset Storyboard entry', () => {
     expect(app.path).toBe(storyboard('run-1'));
   });
 
-  it('says when the finished upload is not an owned video', async () => {
+  it('says when the finished upload is not an owned video, and can look again', async () => {
     api.library = [asset('uploaded-image')];
     const { result } = renderHook(useStoryboardEntry);
 
@@ -190,6 +190,10 @@ describe('typed asset Storyboard entry', () => {
     ]);
     expect(api.requests).toEqual([]);
     expect(app.path).toBe('/library');
+
+    api.library = [asset('uploaded-image', IngredientCategory.VIDEO)];
+    await act(async () => app.toasts[0].options.onAction?.());
+    expect(app.path).toBe(storyboard('run-1'));
   });
 
   it('makes one storyboard from a double click and marks the asset as busy meanwhile', async () => {

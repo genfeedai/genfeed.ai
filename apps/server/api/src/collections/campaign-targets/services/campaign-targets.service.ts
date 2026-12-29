@@ -1,6 +1,7 @@
 import { CreateCampaignTargetDto } from '@api/collections/campaign-targets/dto/create-campaign-target.dto';
 import { UpdateCampaignTargetDto } from '@api/collections/campaign-targets/dto/update-campaign-target.dto';
 import type { CampaignTargetDocument } from '@api/collections/campaign-targets/schemas/campaign-target.schema';
+import { MAX_POST_AGE_MS } from '@api/collections/campaign-targets/services/campaign-post-age.util';
 import {
   type CampaignTargetPatch,
   hydrateCampaignTargetJson,
@@ -9,7 +10,6 @@ import {
   splitCampaignTargetPatch,
   toCampaignTargetDataPayload,
 } from '@api/collections/campaign-targets/services/campaign-target-json.util';
-import { readXPostDate } from '@api/collections/outreach-campaigns/services/campaign-target-url.util';
 import { runSerializableWithRetry } from '@api/collections/workflows/utils/serializable-retry.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
@@ -25,13 +25,11 @@ import {
 import type { PrismaFilter } from '@api/shared/services/base/base-query-normalization.adapter';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import {
-  CampaignPlatform,
   CampaignSkipReason,
   CampaignStatus,
   CampaignTargetStatus,
   CampaignType,
 } from '@genfeedai/contracts';
-import { OUTREACH_MAX_POST_AGE_DAYS } from '@genfeedai/contracts/constants';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -41,34 +39,6 @@ const SCOPED_METHOD_ERROR =
   'Campaign targets require organization-scoped methods';
 
 const DEFAULT_SCHEDULE_VERSION = 1;
-
-const MAX_POST_AGE_MS = OUTREACH_MAX_POST_AGE_DAYS * 24 * 60 * 60 * 1000;
-
-/**
- * Whether the post of a reply target is past the maximum age. A post is at
- * least as old as its target, and the id of an X post tells its date, so an old
- * target without a stored date is found too. Not for a person to message.
- */
-export function isPostTooOld(
-  target: Pick<
-    CampaignTargetDocument,
-    'contentCreatedAt' | 'createdAt' | 'externalId' | 'platform'
-  >,
-  now: Date = new Date(),
-): boolean {
-  const { contentCreatedAt, createdAt, externalId, platform } = target;
-  const postedAt =
-    contentCreatedAt ??
-    ((platform ?? CampaignPlatform.TWITTER) === CampaignPlatform.TWITTER &&
-    externalId
-      ? readXPostDate(externalId)
-      : undefined);
-  const oldest = now.getTime() - MAX_POST_AGE_MS;
-  return [postedAt, createdAt].some(
-    (date) =>
-      date != null && new Date(date as Date | string).getTime() < oldest,
-  );
-}
 
 /** A target claimed this long ago has no run left that will finish it. */
 export const STALE_CLAIM_MS = 60 * 60 * 1000;

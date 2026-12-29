@@ -1,14 +1,4 @@
-import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
-
-vi.mock('@api/helpers/utils/response/response.util', () => ({
-  returnNotFound: vi.fn((source, id) => ({
-    message: `${source} ${id} not found`,
-    statusCode: 404,
-  })),
-  serializeCollection: vi.fn((_req, _serializer, data) => data.docs || data),
-  serializeSingle: vi.fn((_req, _serializer, data) => data),
-}));
-
+import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CaptionsService } from '@api/collections/captions/services/captions.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
@@ -16,616 +6,393 @@ import { MetadataService } from '@api/collections/metadata/services/metadata.ser
 import { VideosCaptionsController } from '@api/collections/videos/controllers/captions/videos-captions.controller';
 import { VideosService } from '@api/collections/videos/services/videos.service';
 import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
-import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
-import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
+import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import type { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
+import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
-import { metadataTableWorld } from '@api-test/fixtures/metadata-row.world';
-import type { PopulateOption } from '@genfeedai/contracts/interfaces';
-import { testId } from '@helpers/testing/test-id.helper';
-import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
-import { Test, TestingModule } from '@nestjs/testing';
+import {
+  createInMemoryPrisma,
+  createInMemoryTables,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import type { ModuleRef } from '@nestjs/core';
 import type { Request } from 'express';
 
-const videoId = testId('video');
-const captionId = testId('caption');
-const brandId = testId('brand');
-const organizationId = testId('org');
-const userId = testId('user');
-const ingredientId = testId('ingredient');
-const metadataId = testId('metadata');
+vi.unmock('@genfeedai/prisma');
+
+const ORG = '11111111-1111-4111-8111-111111111111';
+const OTHER_ORG = '22222222-2222-4222-8222-222222222222';
+const USER = '33333333-3333-4333-8333-333333333333';
+const BRAND = '44444444-4444-4444-8444-444444444444';
+const OTHER_BRAND = '55555555-5555-4555-8555-555555555555';
+const VIDEO = '66666666-6666-4666-8666-666666666666';
+const DELETED_VIDEO = '77777777-7777-4777-8777-777777777777';
+const FOREIGN_VIDEO = '88888888-8888-4888-8888-888888888888';
+const CAPTION = '99999999-9999-4999-8999-999999999999';
+const DELETED_CAPTION = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const FOREIGN_CAPTION = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+const request = {
+  originalUrl: '/v1/videos',
+  params: {},
+  query: {},
+} as unknown as Request;
+
+const user = {
+  brandId: BRAND,
+  id: USER,
+  organizationId: ORG,
+  userId: USER,
+} as unknown as User;
 
 describe('VideosCaptionsController', () => {
   let controller: VideosCaptionsController;
-  let videosService: VideosService;
-  let captionsService: CaptionsService;
+  let tables: ReturnType<typeof createInMemoryTables>;
+  /** Jobs handed to the files service. */
+  let jobs: Row[];
+  /** What was uploaded, and what clients of the app were told. */
+  let uploads: unknown[];
+  let published: Row[];
+  let outputPath: string | undefined;
+  let isDeliveryAuthorized: boolean;
+  let issued: { ids: string[]; organizationId: string }[];
+  let issueError: Error | undefined;
 
-  const mockReq = {} as Request;
+  const rows = (table: string) => tables.table(table);
+  const seedCaption = (row: Row) =>
+    tables.insert('caption', {
+      format: 'srt',
+      ingredientId: VIDEO,
+      language: 'en',
+      organizationId: ORG,
+      ...row,
+    });
+  const seedVideo = (row: Row) =>
+    tables.insert('ingredient', {
+      brandId: BRAND,
+      category: 'VIDEO',
+      organizationId: ORG,
+      userId: USER,
+      ...row,
+    });
 
-  const mockVideo = {
-    brandId,
-    captions: [
+  beforeEach(() => {
+    jobs = [];
+    uploads = [];
+    published = [];
+    outputPath = undefined;
+    isDeliveryAuthorized = false;
+    issued = [];
+    issueError = undefined;
+    tables = createInMemoryTables({
+      relations: {
+        ingredient: {
+          captions: {
+            from: 'id',
+            isMany: true,
+            table: 'caption',
+            to: 'ingredientId',
+          },
+          metadata: { from: 'metadataId', table: 'metadata', to: 'id' },
+        },
+      },
+    });
+    const prisma = createInMemoryPrisma(tables, {
+      // The upload quota is summed in SQL.
+      methods: () => ({ $queryRaw: async () => [{ bytes: 0 }] }),
+      onQuery: (statement, args) => {
+        if (statement.endsWith('.create'))
+          args.data = { id: randomUUID(), ...(args.data as Row) };
+      },
+    }) as never;
+
+    seedVideo({ id: VIDEO });
+    seedVideo({ id: DELETED_VIDEO, isDeleted: true });
+    seedVideo({ id: FOREIGN_VIDEO, organizationId: OTHER_ORG });
+
+    const logger = createMockLogger();
+    const moduleRef = {
+      get: (token: unknown) => {
+        if (token === IngredientsService) return ingredients;
+        if (token === MetadataService) return metadata;
+        return {};
+      },
+    } as unknown as ModuleRef;
+    const ingredients = new IngredientsService(prisma, logger, moduleRef);
+    const metadata = new MetadataService(prisma, logger);
+
+    controller = new VideosCaptionsController(
+      asConfigService({
+        get isAuthorizedMediaDeliveryEnabled() {
+          return isDeliveryAuthorized;
+        },
+        ingredientsEndpoint: 'https://api.example.com',
+      }),
       {
-        content: 'Test caption content',
-        format: 'srt',
-        id: captionId,
-        language: 'en',
-      },
-    ],
-    id: videoId,
-    organizationId,
-    userId,
+        uploadToS3: async (id: string, folder: string, source: unknown) => {
+          uploads.push({ folder, id, source });
+          return {
+            duration: 8,
+            publicUrl: 'https://cdn.example/videos/captioned.mp4',
+            s3Key: 'videos/captioned.mp4',
+          };
+        },
+      } as unknown as FilesClientService,
+      new CaptionsService(prisma, logger),
+      {
+        processVideo: async (job: Row) => {
+          jobs.push(job);
+          return { jobId: 'job-1' };
+        },
+        // Without an output the job stays pending for the rest of the test.
+        waitForJob: () =>
+          outputPath
+            ? Promise.resolve({ outputPath })
+            : new Promise(() => undefined),
+      } as unknown as FileQueueService,
+      ingredients,
+      logger,
+      metadata,
+      new SharedService(moduleRef),
+      new VideosService(prisma, logger, moduleRef),
+      new NotificationsPublisherService(
+        {
+          publish: async (channel: string, data: Row) => {
+            published.push({ channel, data });
+          },
+        } as never,
+        {} as never,
+      ),
+      {
+        issueServerPublish: async (organizationId: string, ids: string[]) => {
+          issued.push({ ids, organizationId });
+          if (issueError) throw issueError;
+          return new Map(
+            ids.map((id) => [id, `https://authorized.test/${id}?grant`]),
+          );
+        },
+      } as unknown as AuthorizedMediaUrlService,
+    );
+  });
+
+  const outputs = () =>
+    rows('ingredient').filter((row) => row.parentId === VIDEO);
+  const list = (videoId: string, caller: User = user) =>
+    controller.getCaptions(request, caller, videoId, new BaseQueryDto());
+  const burn = (
+    body: { caption?: string },
+    videoId = VIDEO,
+    caller: User = user,
+  ) => controller.createVideoWithCaptions(request, caller, videoId, body);
+  const notFound = { status: 404 };
+  const expectNothingMade = () => {
+    expect(outputs()).toEqual([]);
+    expect(jobs).toEqual([]);
   };
 
-  const mockUser = {
-    id: 'user_123',
-    brandId,
-    organizationId,
-    userId,
-  } as unknown as User;
+  describe('listing captions', () => {
+    beforeEach(() => {
+      seedCaption({ content: 'Mine', id: CAPTION });
+      seedCaption({
+        content: 'Removed',
+        id: DELETED_CAPTION,
+        isDeleted: true,
+      });
+      seedCaption({
+        content: 'Theirs',
+        id: FOREIGN_CAPTION,
+        organizationId: OTHER_ORG,
+      });
+      seedCaption({
+        content: 'Another video',
+        id: randomUUID(),
+        ingredientId: randomUUID(),
+      });
+    });
 
-  const mockServices = {
-    captionsService: { findAll: vi.fn(), findOne: vi.fn() },
-    authorizedMediaUrls: { issueServerPublish: vi.fn() },
-    configService: {
-      isAuthorizedMediaDeliveryEnabled: false,
-      get: vi.fn(),
-      ingredientsEndpoint: 'https://api.example.com',
-      isDevelopment: false,
-      isProduction: true,
-    },
-    fileQueueService: { processVideo: vi.fn(), waitForJob: vi.fn() },
-    filesClientService: { uploadToS3: vi.fn() },
-    ingredientsService: { patch: vi.fn(), patchAll: vi.fn() },
-    loggerService: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
-    metadataService: { patch: vi.fn() },
-    sharedService: { createMediaDocuments: vi.fn() },
-    videosService: { findOne: vi.fn() },
-    websocketService: { publishVideoComplete: vi.fn() },
-  };
+    it("lists only the video's live captions from the caller's organization", async () => {
+      await expect(list(VIDEO)).resolves.toMatchObject({
+        data: [{ id: CAPTION }],
+      });
+    });
 
-  beforeEach(async () => {
-    mockServices.configService.isAuthorizedMediaDeliveryEnabled = false;
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [VideosCaptionsController],
-      providers: [
-        {
-          provide: AuthorizedMediaUrlService,
-          useValue: mockServices.authorizedMediaUrls,
-        },
-        {
-          provide: FilesClientService,
-          useValue: mockServices.filesClientService,
-        },
-        { provide: CaptionsService, useValue: mockServices.captionsService },
-        { provide: ConfigService, useValue: mockServices.configService },
-        {
-          provide: FileQueueService,
-          useValue: mockServices.fileQueueService,
-        },
-        {
-          provide: IngredientsService,
-          useValue: mockServices.ingredientsService,
-        },
-        { provide: LoggerService, useValue: mockServices.loggerService },
-        { provide: MetadataService, useValue: mockServices.metadataService },
-        { provide: SharedService, useValue: mockServices.sharedService },
-        { provide: VideosService, useValue: mockServices.videosService },
-        {
-          provide: NotificationsPublisherService,
-          useValue: mockServices.websocketService,
-        },
-      ],
-    })
-      .overrideGuard(RolesGuard)
-      .useValue({ canActivate: () => true })
-      .compile();
+    it.each([
+      ['a deleted video', DELETED_VIDEO],
+      ["another organization's video", FOREIGN_VIDEO],
+      ['a video that does not exist', randomUUID()],
+    ])('answers not found for %s', async (_case, videoId) => {
+      await expect(list(videoId)).rejects.toMatchObject(notFound);
+    });
 
-    controller = module.get<VideosCaptionsController>(VideosCaptionsController);
-    videosService = module.get<VideosService>(VideosService);
-    captionsService = module.get<CaptionsService>(CaptionsService);
+    it('hides the video from a key limited to another brand', async () => {
+      const limitedTo = (brandId: string) => ({
+        ...user,
+        allowedBrandIds: [brandId],
+      });
+
+      await expect(list(VIDEO, limitedTo(OTHER_BRAND))).rejects.toMatchObject(
+        notFound,
+      );
+      await expect(list(VIDEO, limitedTo(BRAND))).resolves.toMatchObject({
+        data: [{ id: CAPTION }],
+      });
+    });
   });
 
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
+  describe('burning captions into a video', () => {
+    const captionContent = () =>
+      (jobs[0]?.params as Row | undefined)?.captionContent;
 
-  const deletedVideoId = testId('video', 2);
-  const foreignVideoId = testId('video', 3);
-  const videoRows = [
-    { ...mockVideo, isDeleted: false },
-    { ...mockVideo, id: deletedVideoId, isDeleted: true },
-    {
-      ...mockVideo,
-      id: foreignVideoId,
-      isDeleted: false,
-      organizationId: testId('org', 2),
-    },
-  ];
+    it('creates a processing child video and queues the caption on the source', async () => {
+      seedCaption({ content: 'Test caption', id: CAPTION });
 
-  const deletedCaptionId = testId('caption', 2);
-  const foreignCaptionId = testId('caption', 3);
-  const captionRows = [
-    { ...mockVideo.captions[0], isDeleted: false, organizationId },
-    {
-      ...mockVideo.captions[0],
-      id: deletedCaptionId,
-      isDeleted: true,
-      organizationId,
-    },
-    {
-      ...mockVideo.captions[0],
-      content: 'Other organization caption',
-      id: foreignCaptionId,
-      isDeleted: false,
-      organizationId: testId('org', 2),
-    },
-  ];
+      const result = await burn({ caption: CAPTION });
 
-  type RowWhere = Record<string, unknown> & { OR?: RowWhere[] };
-
-  const matchesWhere = (
-    row: Record<string, unknown>,
-    where: RowWhere,
-  ): boolean =>
-    Object.entries(where).every(([key, value]) =>
-      key === 'OR'
-        ? (value as RowWhere[]).some((branch) => matchesWhere(row, branch))
-        : Array.isArray((value as { in?: unknown[] } | undefined)?.in)
-          ? (value as { in: unknown[] }).in.includes(row[key])
-          : row[key] === value,
-    );
-
-  const useVideoRows = () =>
-    mockServices.videosService.findOne.mockImplementation(
-      async (where: RowWhere) =>
-        videoRows.find((row) => matchesWhere(row, where)) ?? null,
-    );
-
-  // Emulates Prisma applying the populated relation's `where` to `captions`.
-  const useVideoRowsWithCaptions = (captions: Record<string, unknown>[]) =>
-    mockServices.videosService.findOne.mockImplementation(
-      async (where: RowWhere, populate: PopulateOption[] = []) => {
-        const video = videoRows.find((row) => matchesWhere(row, where));
-        if (!video) {
-          return null;
-        }
-
-        const captionsWhere =
-          populate.find((option) => option.path === 'captions')?.where ?? {};
-        return {
-          ...video,
-          captions: captions.filter((row) => matchesWhere(row, captionsWhere)),
-        };
-      },
-    );
-
-  const useCaptionRows = () =>
-    mockServices.captionsService.findOne.mockImplementation(
-      async (where: RowWhere) =>
-        captionRows.find((row) => matchesWhere(row, where)) ?? null,
-    );
-
-  it.each(['granted', 'denied'] as const)(
-    'uses the scoped issuer for activated caption source (%s)',
-    async (state) => {
-      mockServices.configService.isAuthorizedMediaDeliveryEnabled = true;
-      mockServices.videosService.findOne.mockResolvedValue(mockVideo);
-      mockServices.captionsService.findOne.mockResolvedValue(
-        mockVideo.captions[0],
-      );
-      mockServices.sharedService.createMediaDocuments.mockResolvedValue({
-        ingredientData: { id: ingredientId },
-        metadataData: { id: metadataId },
+      const [output] = outputs();
+      expect(output).toMatchObject({
+        brandId: BRAND,
+        organizationId: ORG,
+        parentId: VIDEO,
+        status: 'PROCESSING',
+        userId: USER,
       });
-      mockServices.fileQueueService.processVideo.mockResolvedValue({
-        jobId: 'job123',
-      });
-      if (state === 'denied')
-        mockServices.authorizedMediaUrls.issueServerPublish.mockRejectedValueOnce(
-          new Error('Scoped media unavailable'),
-        );
-      else
-        mockServices.authorizedMediaUrls.issueServerPublish.mockResolvedValueOnce(
-          new Map([
-            [videoId, 'https://authorized.test/random-source?signature=grant'],
-          ]),
-        );
-      const pending = controller.createVideoWithCaptions(
-        mockReq,
-        mockUser,
-        videoId,
-        { caption: captionId },
-      );
-      if (state === 'denied') {
-        await expect(pending).rejects.toThrow('Scoped media unavailable');
-        expect(
-          mockServices.fileQueueService.processVideo,
-        ).not.toHaveBeenCalled();
-      } else {
-        await pending;
-        expect(mockServices.fileQueueService.processVideo).toHaveBeenCalledWith(
-          expect.objectContaining({
-            params: expect.objectContaining({
-              inputPath:
-                'https://authorized.test/random-source?signature=grant',
-            }),
-          }),
-        );
-      }
-      expect(
-        mockServices.authorizedMediaUrls.issueServerPublish,
-      ).toHaveBeenCalledWith(mockUser.organizationId.toString(), [videoId]);
-    },
-  );
-
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
-
-  describe('getCaptions', () => {
-    it('should call videosService.findOne and return captions', async () => {
-      const mockCaptionsData = { docs: [{ content: 'Test caption' }] };
-
-      mockServices.videosService.findOne.mockResolvedValue(mockVideo);
-      mockServices.captionsService.findAll.mockResolvedValue(mockCaptionsData);
-
-      const result = await controller.getCaptions(
-        mockReq,
-        mockUser,
-        videoId,
-        new BaseQueryDto(),
-      );
-
-      expect(videosService.findOne).toHaveBeenCalledWith({
-        id: videoId,
-        isDeleted: false,
-        organizationId: mockUser.organizationId,
-      });
-      expect(captionsService.findAll).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: {
-            ingredientId: videoId,
-            isDeleted: false,
-            organizationId: mockUser.organizationId,
+      expect(result).toMatchObject({ data: { id: output.id } });
+      expect(jobs).toMatchObject([
+        {
+          ingredientId: output.id,
+          organizationId: ORG,
+          params: {
+            captionContent: 'Test caption',
+            inputPath: `https://api.example.com/videos/${VIDEO}`,
           },
-        }),
-        expect.anything(),
-      );
-      expect(result).toBeDefined();
-    });
-
-    it('should return not found when video does not exist', async () => {
-      mockServices.videosService.findOne.mockResolvedValue(null);
-
-      const result = await controller.getCaptions(
-        mockReq,
-        mockUser,
-        videoId,
-        new BaseQueryDto(),
-      );
-
-      expect(result).toHaveProperty('statusCode', 404);
-    });
-
-    it('returns not found for a soft-deleted video', async () => {
-      useVideoRows();
-
-      const result = await controller.getCaptions(
-        mockReq,
-        mockUser,
-        deletedVideoId,
-        new BaseQueryDto(),
-      );
-
-      expect(result).toHaveProperty('statusCode', 404);
-      expect(captionsService.findAll).not.toHaveBeenCalled();
-    });
-
-    it('returns not found for a video owned by the user in another organization', async () => {
-      useVideoRows();
-
-      const result = await controller.getCaptions(
-        mockReq,
-        mockUser,
-        foreignVideoId,
-        new BaseQueryDto(),
-      );
-
-      expect(result).toHaveProperty('statusCode', 404);
-      expect(captionsService.findAll).not.toHaveBeenCalled();
-    });
-
-    it('returns not found to a key limited to another brand', async () => {
-      useVideoRows();
-      const limitedTo = (allowedBrandIds: string[]): User => ({
-        ...mockUser,
-        allowedBrandIds,
-      });
-
-      const hidden = await controller.getCaptions(
-        mockReq,
-        limitedTo([testId('brand', 2)]),
-        videoId,
-        new BaseQueryDto(),
-      );
-      expect(hidden).toHaveProperty('statusCode', 404);
-      expect(captionsService.findAll).not.toHaveBeenCalled();
-
-      mockServices.captionsService.findAll.mockResolvedValue({ docs: [] });
-      const own = await controller.getCaptions(
-        mockReq,
-        limitedTo([brandId]),
-        videoId,
-        new BaseQueryDto(),
-      );
-      expect(own).not.toHaveProperty('statusCode');
-    });
-  });
-
-  describe('createVideoWithCaptions', () => {
-    it('should add captions to video', async () => {
-      const createDto = { caption: captionId };
-
-      mockServices.videosService.findOne.mockResolvedValue(mockVideo);
-      mockServices.captionsService.findOne.mockResolvedValue(
-        mockVideo.captions[0],
-      );
-      mockServices.sharedService.createMediaDocuments.mockResolvedValue({
-        ingredientData: {
-          id: ingredientId,
+          type: 'add-captions',
+          userId: USER,
         },
-        metadataData: {
-          id: metadataId,
-        },
-      });
-      mockServices.configService.get.mockReturnValue('https://api.example.com');
-      mockServices.fileQueueService.processVideo.mockResolvedValue({
-        jobId: 'job123',
-      });
+      ]);
+    });
 
-      const result = await controller.createVideoWithCaptions(
-        mockReq,
-        mockUser,
-        videoId,
-        createDto,
-      );
+    it('stores the captioned file and announces it when the job ends', async () => {
+      seedCaption({ content: 'Test caption', id: CAPTION });
+      outputPath = '/nonexistent-genfeed-test/captioned.mp4';
 
-      expect(videosService.findOne).toHaveBeenCalledWith(
+      await burn({ caption: CAPTION });
+      await vi.waitFor(() => expect(published).toHaveLength(1));
+
+      const [output] = outputs();
+      expect(uploads).toEqual([
         {
-          id: videoId,
-          isDeleted: false,
-          organizationId: mockUser.organizationId,
-        },
-        [
-          {
-            path: 'captions',
-            where: {
-              isDeleted: false,
-              organizationId: mockUser.organizationId,
-            },
-          },
-        ],
-      );
-      expect(result).toBeDefined();
-    });
-
-    it('returns not found for a soft-deleted video', async () => {
-      useVideoRows();
-
-      const result = await controller.createVideoWithCaptions(
-        mockReq,
-        mockUser,
-        deletedVideoId,
-        { caption: captionId },
-      );
-
-      expect(result).toHaveProperty('statusCode', 404);
-      expect(
-        mockServices.sharedService.createMediaDocuments,
-      ).not.toHaveBeenCalled();
-      expect(mockServices.fileQueueService.processVideo).not.toHaveBeenCalled();
-    });
-
-    it('returns not found for a video owned by the user in another organization', async () => {
-      useVideoRows();
-
-      const result = await controller.createVideoWithCaptions(
-        mockReq,
-        mockUser,
-        foreignVideoId,
-        { caption: captionId },
-      );
-
-      expect(result).toHaveProperty('statusCode', 404);
-      expect(
-        mockServices.sharedService.createMediaDocuments,
-      ).not.toHaveBeenCalled();
-      expect(mockServices.fileQueueService.processVideo).not.toHaveBeenCalled();
-    });
-
-    it('returns not found to a key limited to another brand', async () => {
-      useVideoRows();
-
-      const hidden = await controller.createVideoWithCaptions(
-        mockReq,
-        { ...mockUser, allowedBrandIds: [testId('brand', 2)] },
-        videoId,
-        { caption: captionId },
-      );
-      expect(hidden).toHaveProperty('statusCode', 404);
-      expect(
-        mockServices.sharedService.createMediaDocuments,
-      ).not.toHaveBeenCalled();
-    });
-
-    describe('caption lookup', () => {
-      beforeEach(() => {
-        useVideoRows();
-        useCaptionRows();
-        mockServices.sharedService.createMediaDocuments.mockResolvedValue({
-          ingredientData: { id: ingredientId },
-          metadataData: { id: metadataId },
-        });
-        mockServices.fileQueueService.processVideo.mockResolvedValue({
-          jobId: 'job123',
-        });
-      });
-
-      it('scopes the caption to the caller organization and burns its content', async () => {
-        await controller.createVideoWithCaptions(mockReq, mockUser, videoId, {
-          caption: captionId,
-        });
-
-        expect(captionsService.findOne).toHaveBeenCalledWith({
-          id: captionId,
-          isDeleted: false,
-          organizationId: mockUser.organizationId,
-        });
-        expect(mockServices.fileQueueService.processVideo).toHaveBeenCalledWith(
-          expect.objectContaining({
-            params: expect.objectContaining({
-              captionContent: 'Test caption content',
-            }),
-          }),
-        );
-      });
-
-      it('announces the captioned video and stores only its media fields on metadata', async () => {
-        const metadata = metadataTableWorld();
-        mockServices.metadataService.patch.mockImplementationOnce(
-          metadata.patch,
-        );
-        mockServices.ingredientsService.patchAll.mockResolvedValueOnce({
-          modifiedCount: 1,
-        });
-        mockServices.fileQueueService.waitForJob.mockResolvedValueOnce({
-          outputPath: '/nonexistent-genfeed-test/captioned.mp4',
-        });
-        const sources: unknown[] = [];
-        mockServices.filesClientService.uploadToS3.mockImplementationOnce(
-          async (_id: string, _type: string, source: unknown) => {
-            sources.push(source);
-            return {
-              duration: 8,
-              publicUrl: 'https://cdn.example/videos/captioned.mp4',
-              s3Key: 'videos/captioned.mp4',
-            };
-          },
-        );
-
-        await controller.createVideoWithCaptions(mockReq, mockUser, videoId, {
-          caption: captionId,
-        });
-
-        await vi.waitFor(() =>
-          expect(
-            mockServices.websocketService.publishVideoComplete,
-          ).toHaveBeenCalledOnce(),
-        );
-        expect(metadata.rows).toEqual(new Map([[metadataId, { duration: 8 }]]));
-        expect(sources).toEqual([
-          {
+          folder: 'videos',
+          id: output.id,
+          source: {
             discardAfterUpload: true,
-            path: '/nonexistent-genfeed-test/captioned.mp4',
+            path: outputPath,
             type: 'file',
           },
-        ]);
+        },
+      ]);
+      expect(output).toMatchObject({
+        s3Key: 'videos/captioned.mp4',
+        status: 'GENERATED',
+        transformations: ['CAPTIONED'],
       });
-
-      it('returns not found for a soft-deleted caption', async () => {
-        const result = await controller.createVideoWithCaptions(
-          mockReq,
-          mockUser,
-          videoId,
-          { caption: deletedCaptionId },
-        );
-
-        expect(result).toHaveProperty('statusCode', 404);
-        expect(
-          mockServices.sharedService.createMediaDocuments,
-        ).not.toHaveBeenCalled();
-        expect(
-          mockServices.fileQueueService.processVideo,
-        ).not.toHaveBeenCalled();
-      });
-
-      it('returns not found for a caption from another organization', async () => {
-        const result = await controller.createVideoWithCaptions(
-          mockReq,
-          mockUser,
-          videoId,
-          { caption: foreignCaptionId },
-        );
-
-        expect(result).toHaveProperty('statusCode', 404);
-        expect(
-          mockServices.sharedService.createMediaDocuments,
-        ).not.toHaveBeenCalled();
-        expect(
-          mockServices.fileQueueService.processVideo,
-        ).not.toHaveBeenCalled();
-      });
-
-      it('skips a soft-deleted first caption when falling back to the populated captions', async () => {
-        useVideoRowsWithCaptions([
-          { ...captionRows[1], content: 'Deleted caption' },
-          captionRows[2],
-          captionRows[0],
-        ]);
-
-        await controller.createVideoWithCaptions(
-          mockReq,
-          mockUser,
-          videoId,
-          {},
-        );
-
-        expect(captionsService.findOne).not.toHaveBeenCalled();
-        expect(mockServices.fileQueueService.processVideo).toHaveBeenCalledWith(
-          expect.objectContaining({
-            params: expect.objectContaining({
-              captionContent: 'Test caption content',
-            }),
-          }),
-        );
-      });
-
-      it('returns not found when every populated caption is soft-deleted', async () => {
-        useVideoRowsWithCaptions([captionRows[1]]);
-
-        const result = await controller.createVideoWithCaptions(
-          mockReq,
-          mockUser,
-          videoId,
-          {},
-        );
-
-        expect(result).toHaveProperty('statusCode', 404);
-        expect(
-          mockServices.sharedService.createMediaDocuments,
-        ).not.toHaveBeenCalled();
-        expect(
-          mockServices.fileQueueService.processVideo,
-        ).not.toHaveBeenCalled();
-      });
+      const metadata = rows('metadata').find(
+        (row) => row.id === output.metadataId,
+      );
+      expect(metadata).toMatchObject({ duration: 8 });
+      expect(metadata).not.toHaveProperty('publicUrl');
+      expect(published[0].data).toMatchObject({ userId: USER });
     });
 
-    it('should return not found when video does not exist', async () => {
-      const createDto = { caption: captionId };
+    it('hands the job an authorized URL for the source when delivery is authorized', async () => {
+      seedCaption({ content: 'Test caption', id: CAPTION });
+      isDeliveryAuthorized = true;
 
-      mockServices.videosService.findOne.mockResolvedValue(null);
+      await burn({ caption: CAPTION });
 
-      const result = await controller.createVideoWithCaptions(
-        mockReq,
-        mockUser,
-        videoId,
-        createDto,
+      expect(issued).toEqual([{ ids: [VIDEO], organizationId: ORG }]);
+      expect(jobs).toMatchObject([
+        { params: { inputPath: `https://authorized.test/${VIDEO}?grant` } },
+      ]);
+    });
+
+    it('queues nothing when the source URL cannot be authorized', async () => {
+      seedCaption({ content: 'Test caption', id: CAPTION });
+      isDeliveryAuthorized = true;
+      issueError = new Error('Scoped media unavailable');
+
+      await expect(burn({ caption: CAPTION })).rejects.toThrow(
+        'Scoped media unavailable',
       );
 
-      expect(result).toHaveProperty('statusCode', 404);
+      expect(jobs).toEqual([]);
+    });
+
+    it.each([
+      ['a deleted video', DELETED_VIDEO, user],
+      ["another organization's video", FOREIGN_VIDEO, user],
+      ['a video that does not exist', randomUUID(), user],
+      [
+        'a video outside the brands of the key',
+        VIDEO,
+        { ...user, allowedBrandIds: [OTHER_BRAND] },
+      ],
+    ])('makes nothing for %s', async (_case, videoId, caller) => {
+      seedCaption({ content: 'Test caption', id: CAPTION });
+
+      await expect(
+        burn({ caption: CAPTION }, videoId, caller),
+      ).rejects.toMatchObject(notFound);
+
+      expectNothingMade();
+    });
+
+    it.each([
+      ['a deleted caption', { id: DELETED_CAPTION, isDeleted: true }],
+      [
+        "another organization's caption",
+        { id: FOREIGN_CAPTION, organizationId: OTHER_ORG },
+      ],
+    ])('makes nothing for %s named by id', async (_case, caption) => {
+      seedCaption({ content: 'Hidden', ...caption });
+
+      await expect(burn({ caption: caption.id })).rejects.toMatchObject(
+        notFound,
+      );
+
+      expectNothingMade();
+    });
+
+    it("falls back to the video's first live caption from the same organization", async () => {
+      seedCaption({
+        content: 'Deleted',
+        id: DELETED_CAPTION,
+        isDeleted: true,
+      });
+      seedCaption({
+        content: 'Theirs',
+        id: FOREIGN_CAPTION,
+        organizationId: OTHER_ORG,
+      });
+      seedCaption({ content: 'Mine', id: CAPTION });
+
+      await burn({});
+
+      expect(captionContent()).toBe('Mine');
+    });
+
+    it('makes nothing when every caption of the video is deleted', async () => {
+      seedCaption({
+        content: 'Deleted',
+        id: DELETED_CAPTION,
+        isDeleted: true,
+      });
+
+      await expect(burn({})).rejects.toMatchObject(notFound);
+
+      expectNothingMade();
     });
   });
 });

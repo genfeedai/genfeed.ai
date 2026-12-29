@@ -3,18 +3,28 @@ import type {
   ResolvedSourceMedia,
 } from '@api/collections/content-runs/services/brand-remix-runs.types';
 import { BrandRemixSourceMediaService } from '@api/collections/content-runs/services/brand-remix-source-media.service';
+import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import type { SharedService } from '@api/shared/services/shared/shared.service';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
-  FileInputType,
-  IngredientCategory,
-  IngredientOrigin,
-  IngredientStatus,
-} from '@genfeedai/contracts';
+  createInMemoryPrisma,
+  createInMemoryTables,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
+import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import { BrandRemixAdPlatform } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import { asPrismaService } from '@libs/prisma/prisma.mock';
+import type { ModuleRef } from '@nestjs/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.unmock('@genfeedai/prisma');
+
+// The Library refuses ownership IDs that are not shaped like database IDs.
+const ORG = 'corganization000000000001';
+const BRAND = 'cbrand0000000000000000001';
+const USER = 'cuser00000000000000000001';
 
 const source: ResolvedSource & { sourceMedia: ResolvedSourceMedia } = {
   recommendedOutputKind: 'video',
@@ -36,150 +46,186 @@ const source: ResolvedSource & { sourceMedia: ResolvedSourceMedia } = {
     videoUrls: ['https://cdn.example/ad.mp4?token=keep-me'],
   },
 };
+type Selector = ResolvedSource['snapshot']['selector'];
+const OWNED: Selector = { kind: 'owned_post', postId: 'post-1' };
+const IMPORTED: Selector = {
+  importedSourceId: 'csource00000001',
+  kind: 'imported_source',
+};
+
+/** The source as given, with other media or picked another way. */
+const sourceWith = (
+  media: Partial<ResolvedSourceMedia> = {},
+  selector: Selector = source.snapshot.selector,
+): ResolvedSource => ({
+  ...source,
+  snapshot: { ...source.snapshot, selector },
+  sourceMedia: { ...source.sourceMedia, ...media },
+});
+
+/** The Library tables and services are real; only file storage is a fake. */
+function createWorld() {
+  const tables = createInMemoryTables({
+    relations: {
+      ingredient: {
+        metadata: { from: 'metadataId', table: 'metadata', to: 'id' },
+      },
+    },
+  });
+  const world = {
+    /** Runs before each query, as `ingredient.create`; throw to fail it. */
+    onQuery: (_statement: string): void => {},
+    /** What storage answers; throw to fail the copy. */
+    store: (): { s3Key?: string } => ({ s3Key: 'ingredients/videos/token' }),
+  };
+  const prisma = createInMemoryPrisma(tables, {
+    onQuery: (statement) => world.onQuery(statement),
+  }) as PrismaService;
+  const logger = createMockLogger({
+    error: (message: string) => errors.push(message),
+  });
+  const errors: string[] = [];
+  const uploads: unknown[][] = [];
+  const services = new Map<unknown, unknown>();
+  const moduleRef = {
+    get: (token: unknown) => services.get(token),
+  } as unknown as ModuleRef;
+  services.set(
+    IngredientsService,
+    new IngredientsService(prisma, logger, moduleRef),
+  );
+  services.set(MetadataService, new MetadataService(prisma, logger));
+  const service = new BrandRemixSourceMediaService(
+    prisma,
+    {
+      uploadToS3: async (...args: unknown[]) => {
+        uploads.push(args);
+        return world.store();
+      },
+    } as unknown as FilesClientService,
+    new SharedService(moduleRef),
+    logger,
+  );
+  return {
+    errors,
+    ingest: (from: ResolvedSource = source) =>
+      service.ingest({
+        brandId: BRAND,
+        organizationId: ORG,
+        source: from,
+        userId: USER,
+      }),
+    rows: () => tables.table('ingredient'),
+    seed: (columns: Row) =>
+      tables.insert('ingredient', {
+        brandId: BRAND,
+        category: 'VIDEO',
+        organizationId: ORG,
+        status: IngredientStatus.UPLOADED,
+        ...columns,
+      }),
+    tables,
+    uploads,
+    world,
+  };
+}
+
+const CACHED = `remix-source:${BRAND}:saved_ad:saved-ad-1`;
 
 describe('BrandRemixSourceMediaService', () => {
-  const ingredient = { findFirst: vi.fn(), updateMany: vi.fn() };
-  const prisma = asPrismaService({ ingredient });
-  const files = { uploadToS3: vi.fn() } as unknown as FilesClientService;
-  const shared = {
-    createMediaDocumentsInternal: vi.fn(),
-  } as unknown as SharedService;
-  const logger = createMockLogger();
-  let service: BrandRemixSourceMediaService;
+  let h: ReturnType<typeof createWorld>;
 
   beforeEach(() => {
-    vi.resetAllMocks();
-    ingredient.updateMany.mockResolvedValue({ count: 1 });
-    service = new BrandRemixSourceMediaService(prisma, files, shared, logger);
+    h = createWorld();
   });
 
-  it('skips ingest when the source has no downloadable media', async () => {
-    const result = await service.ingest({
-      brandId: 'brand-1',
-      organizationId: 'org-1',
-      source: {
-        ...source,
-        sourceMedia: { existingAssetIds: [], imageUrls: [], videoUrls: [] },
-      },
-      userId: 'user-1',
-    });
+  it('does nothing for a source with no downloadable media', async () => {
+    const result = await h.ingest(sourceWith({ imageUrls: [], videoUrls: [] }));
 
     expect(result).toEqual({ status: 'skipped' });
-    expect(shared.createMediaDocumentsInternal).not.toHaveBeenCalled();
-    expect(files.uploadToS3).not.toHaveBeenCalled();
+    expect(h.rows()).toEqual([]);
+    expect(h.uploads).toEqual([]);
   });
 
-  it('reuses a ready ingredient for the same remix source', async () => {
-    ingredient.findFirst.mockResolvedValue({
-      category: IngredientCategory.VIDEO,
-      id: 'existing-1',
-    });
+  it('copies the source video into the Library of the brand', async () => {
+    const result = await h.ingest();
 
-    const result = await service.ingest({
-      brandId: 'brand-1',
-      organizationId: 'org-1',
-      source,
-      userId: 'user-1',
-    });
-
+    const [row] = h.rows();
     expect(result).toEqual({
-      assetId: 'existing-1',
+      assetId: row.id,
       category: IngredientCategory.VIDEO,
       status: 'saved',
     });
-    expect(shared.createMediaDocumentsInternal).not.toHaveBeenCalled();
+    expect(row).toMatchObject({
+      brandId: BRAND,
+      category: 'VIDEO',
+      organizationId: ORG,
+      origin: 'IMPORTED',
+      s3Key: 'ingredients/videos/token',
+      scope: 'BRAND',
+      sourceActionId: CACHED,
+      status: 'UPLOADED',
+      userId: USER,
+    });
+    expect(row.generationSource ?? null).toBeNull();
+    expect(h.tables.table('metadata')).toMatchObject([
+      { id: row.metadataId, label: 'Winning ad' },
+    ]);
+    expect(h.uploads).toEqual([
+      [
+        row.id,
+        'videos',
+        { type: 'url', url: 'https://cdn.example/ad.mp4?token=keep-me' },
+      ],
+    ]);
   });
 
-  it('uploads source video bytes through Files and returns the Library ingredient', async () => {
-    ingredient.findFirst.mockResolvedValue(null);
-    (
-      shared.createMediaDocumentsInternal as ReturnType<typeof vi.fn>
-    ).mockResolvedValue({
-      ingredientData: { id: 'ing-1' },
-    });
-    (files.uploadToS3 as ReturnType<typeof vi.fn>).mockResolvedValue({
-      size: 12,
-      s3Key: 'ingredients/videos/random-source-token',
-    });
+  it('copies the still image of a source without a video', async () => {
+    h.world.store = () => ({});
 
-    const result = await service.ingest({
-      brandId: 'brand-1',
-      organizationId: 'org-1',
-      source,
-      userId: 'user-1',
-    });
+    const result = await h.ingest(sourceWith({ videoUrls: [] }));
 
-    const created = (
-      shared.createMediaDocumentsInternal as ReturnType<typeof vi.fn>
-    ).mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(created).toMatchObject({
-      brandId: 'brand-1',
-      category: IngredientCategory.VIDEO,
-      organizationId: 'org-1',
-      origin: IngredientOrigin.IMPORTED,
-      sourceActionId: 'remix-source:brand-1:saved_ad:saved-ad-1',
-      status: IngredientStatus.PROCESSING,
-      userId: 'user-1',
-    });
-    expect(created).not.toHaveProperty('generationSource');
-    expect(created).not.toHaveProperty('scope');
-    expect(files.uploadToS3).toHaveBeenCalledWith('ing-1', 'videos', {
-      type: FileInputType.URL,
-      url: 'https://cdn.example/ad.mp4?token=keep-me',
-    });
-    expect(ingredient.updateMany).toHaveBeenCalledWith({
-      where: {
-        organizationId: 'org-1',
-        brandId: 'brand-1',
-        id: 'ing-1',
-        isDeleted: false,
-        status: IngredientStatus.PROCESSING,
-      },
-      data: {
-        s3Key: 'ingredients/videos/random-source-token',
-        status: IngredientStatus.UPLOADED,
-      },
-    });
-    expect(result).toEqual({
-      assetId: 'ing-1',
-      category: IngredientCategory.VIDEO,
+    expect(result).toMatchObject({
+      category: IngredientCategory.IMAGE,
       status: 'saved',
     });
+    expect(h.rows()).toMatchObject([{ category: 'IMAGE', status: 'UPLOADED' }]);
+    expect(h.uploads).toMatchObject([
+      [
+        h.rows()[0].id,
+        'images',
+        { url: 'https://cdn.example/still.jpg?exp=1' },
+      ],
+    ]);
   });
 
-  it('returns unavailable when the Files copy fails', async () => {
-    ingredient.findFirst.mockResolvedValue(null);
-    (
-      shared.createMediaDocumentsInternal as ReturnType<typeof vi.fn>
-    ).mockResolvedValue({
-      ingredientData: { id: 'ing-1' },
-    });
-    (files.uploadToS3 as ReturnType<typeof vi.fn>).mockRejectedValue(
-      new Error('cdn gone'),
-    );
+  it('copies a source once and returns the same asset the next time', async () => {
+    const first = await h.ingest();
+    const second = await h.ingest();
 
-    const result = await service.ingest({
-      brandId: 'brand-1',
-      organizationId: 'org-1',
-      source,
-      userId: 'user-1',
-    });
-
-    expect(result).toEqual({ status: 'unavailable', reason: 'copy_failed' });
-    expect(ingredient.updateMany).toHaveBeenCalledWith({
-      where: {
-        organizationId: 'org-1',
-        brandId: 'brand-1',
-        id: 'ing-1',
-        isDeleted: false,
-        status: IngredientStatus.PROCESSING,
-      },
-      data: { status: IngredientStatus.FAILED },
-    });
-    expect(logger.error).toHaveBeenCalled();
+    expect(second).toEqual(first);
+    expect(h.rows()).toHaveLength(1);
+    expect(h.uploads).toHaveLength(1);
   });
 
-  it.each([
+  it.each<[string, Row]>([
+    ['of another organization', { organizationId: 'org-2' }],
+    ['of another brand', { brandId: 'brand-2' }],
+    ['that was deleted', { isDeleted: true }],
+    ['that never finished', { status: IngredientStatus.PROCESSING }],
+    ['that failed', { status: IngredientStatus.FAILED }],
+    ['that is not an image or a video', { category: 'MUSIC' }],
+  ])('does not reuse a copy %s', async (_name, columns) => {
+    h.seed({ id: 'earlier', sourceActionId: CACHED, ...columns });
+
+    const result = await h.ingest();
+
+    expect(result).toMatchObject({ status: 'saved' });
+    expect(result).not.toMatchObject({ assetId: 'earlier' });
+    expect(h.uploads).toHaveLength(1);
+  });
+
+  it.each<[Partial<ResolvedSourceMedia>, string]>([
     [{ importPolicy: undefined }, 'import_not_permitted'],
     [{ importPolicy: 'unknown' }, 'import_not_permitted'],
     [{ importPolicy: 'embed_only' }, 'embed_only'],
@@ -191,270 +237,169 @@ describe('BrandRemixSourceMediaService', () => {
     [{ importExpiresAt: '2000-01-01T00:00:00.000Z' }, 'expired'],
     [{ importExpiresAt: 'invalid' }, 'expired'],
     [{ importExpiresAt: '2999-01-01' }, 'expired'],
-  ] as const)(
-    'checks current eligibility before even a ready cache lookup: %j',
-    async (overrides, reason) => {
-      ingredient.findFirst.mockResolvedValue({
-        id: 'cached',
-        category: IngredientCategory.VIDEO,
-      });
-      const result = await service.ingest({
-        organizationId: 'org-1',
-        brandId: 'brand-1',
-        userId: 'user-1',
-        source: {
-          ...source,
-          sourceMedia: { ...source.sourceMedia, ...overrides },
-        },
-      });
-      expect(result).toEqual({ status: 'unavailable', reason });
-      expect(ingredient.findFirst).not.toHaveBeenCalled();
-      expect(shared.createMediaDocumentsInternal).not.toHaveBeenCalled();
-      expect(files.uploadToS3).not.toHaveBeenCalled();
+    [
+      { imageUrls: [], videoUrls: ['file:///private/video.mp4'] },
+      'invalid_asset',
+    ],
+  ])(
+    'hands out no copy, not even an earlier one, for %j',
+    async (media, reason) => {
+      h.seed({ id: 'earlier', sourceActionId: CACHED });
+
+      const result = await h.ingest(sourceWith(media));
+
+      expect(result).toEqual({ reason, status: 'unavailable' });
+      expect(h.rows()).toHaveLength(1);
+      expect(h.uploads).toEqual([]);
     },
   );
 
-  it.each([
-    IngredientCategory.IMAGE,
-    IngredientCategory.VIDEO,
-    IngredientCategory.AVATAR,
-  ])('accepts authorized owned %s assets', async (category) => {
-    ingredient.findFirst.mockResolvedValue({ id: 'owned-1', category });
-    const result = await service.ingest({
-      organizationId: 'org-1',
-      brandId: 'brand-1',
-      userId: 'user-1',
-      source: {
-        ...source,
-        snapshot: {
-          ...source.snapshot,
-          selector: { kind: 'owned_post', postId: 'post-1' },
-        },
-        sourceMedia: {
-          ...source.sourceMedia,
-          importPolicy: 'unknown',
-          existingAssetIds: ['owned-1'],
-        },
-      },
-    });
-    expect(result).toEqual({
-      status: 'saved',
-      assetId: 'owned-1',
-      category:
-        category === IngredientCategory.IMAGE
-          ? IngredientCategory.IMAGE
-          : IngredientCategory.VIDEO,
-    });
-    expect(ingredient.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          organizationId: 'org-1',
-          brandId: 'brand-1',
-          id: 'owned-1',
-          isDeleted: false,
-          status: {
-            in: [
-              IngredientStatus.GENERATED,
-              IngredientStatus.UPLOADED,
-              IngredientStatus.VALIDATED,
-            ],
-          },
-        },
-      }),
+  it('copies a source whose permission has not expired yet', async () => {
+    const result = await h.ingest(
+      sourceWith({ importExpiresAt: '2999-01-01T00:00:00.000Z' }),
     );
-    expect(files.uploadToS3).not.toHaveBeenCalled();
+
+    expect(result).toMatchObject({ status: 'saved' });
+    expect(h.uploads).toHaveLength(1);
   });
 
-  it.each([null, { id: 'owned-1', category: IngredientCategory.AUDIO }])(
-    'rejects unavailable or unsupported owned assets without URL fallback',
-    async (asset) => {
-      ingredient.findFirst.mockResolvedValue(asset);
-      const result = await service.ingest({
-        organizationId: 'org-1',
-        brandId: 'brand-1',
-        userId: 'user-1',
-        source: {
-          ...source,
-          snapshot: {
-            ...source.snapshot,
-            selector: { kind: 'owned_post', postId: 'post-1' },
-          },
-          sourceMedia: {
-            ...source.sourceMedia,
-            existingAssetIds: ['owned-1'],
-          },
-        },
-      });
-      expect(result).toEqual({
-        status: 'unavailable',
-        reason: 'invalid_asset',
-      });
-      expect(ingredient.findFirst).toHaveBeenCalledTimes(1);
-      expect(shared.createMediaDocumentsInternal).not.toHaveBeenCalled();
-      expect(files.uploadToS3).not.toHaveBeenCalled();
-    },
-  );
+  it('never copies the media of an own post that names no asset', async () => {
+    const result = await h.ingest(sourceWith({}, OWNED));
 
-  it('uses the prepared Library copy of an imported source without copying anything again', async () => {
-    ingredient.findFirst.mockResolvedValue({
-      category: IngredientCategory.IMAGE,
-      id: 'cmedia000000001',
-    });
-    const result = await service.ingest({
-      organizationId: 'org-1',
-      brandId: 'brand-1',
-      userId: 'user-1',
-      source: {
-        ...source,
-        snapshot: {
-          ...source.snapshot,
-          selector: {
-            importedSourceId: 'csource00000001',
-            kind: 'imported_source',
-          },
-        },
-        sourceMedia: {
-          ...source.sourceMedia,
-          existingAssetIds: ['cmedia000000001'],
-        },
-      },
-    });
-    expect(result).toEqual({
-      assetId: 'cmedia000000001',
-      category: IngredientCategory.IMAGE,
-      status: 'saved',
-    });
-    expect(ingredient.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          brandId: 'brand-1',
-          id: 'cmedia000000001',
-          isDeleted: false,
-          organizationId: 'org-1',
-        }),
-      }),
-    );
-    expect(shared.createMediaDocumentsInternal).not.toHaveBeenCalled();
-    expect(files.uploadToS3).not.toHaveBeenCalled();
+    expect(result).toEqual({ reason: 'invalid_asset', status: 'unavailable' });
+    expect(h.uploads).toEqual([]);
   });
 
   it('never copies an embed-only imported source', async () => {
-    const result = await service.ingest({
-      organizationId: 'org-1',
-      brandId: 'brand-1',
-      userId: 'user-1',
-      source: {
-        ...source,
-        snapshot: {
-          ...source.snapshot,
-          selector: {
-            importedSourceId: 'csource00000001',
-            kind: 'imported_source',
-          },
-        },
-        sourceMedia: {
-          existingAssetIds: [],
+    const result = await h.ingest(
+      sourceWith(
+        {
           imageUrls: [],
           importPolicy: 'embed_only',
           videoUrls: ['https://www.youtube.com/watch?v=abc123'],
         },
-      },
-    });
-    expect(result).toEqual({ status: 'unavailable', reason: 'embed_only' });
-    expect(files.uploadToS3).not.toHaveBeenCalled();
-  });
-
-  it('rejects existing IDs supplied by a non-owned source before database access', async () => {
-    const result = await service.ingest({
-      organizationId: 'org-1',
-      brandId: 'brand-1',
-      userId: 'user-1',
-      source: {
-        ...source,
-        sourceMedia: { ...source.sourceMedia, existingAssetIds: ['owned-1'] },
-      },
-    });
-    expect(result).toEqual({ status: 'unavailable', reason: 'invalid_asset' });
-    expect(ingredient.findFirst).not.toHaveBeenCalled();
-    expect(files.uploadToS3).not.toHaveBeenCalled();
-  });
-
-  it('accepts a future permission expiry and only searches ready cache records', async () => {
-    ingredient.findFirst.mockResolvedValue({
-      id: 'cached',
-      category: IngredientCategory.IMAGE,
-    });
-    const result = await service.ingest({
-      organizationId: 'org-1',
-      brandId: 'brand-1',
-      userId: 'user-1',
-      source: {
-        ...source,
-        sourceMedia: {
-          ...source.sourceMedia,
-          importExpiresAt: '2999-01-01T00:00:00.000Z',
-        },
-      },
-    });
-    expect(result.status).toBe('saved');
-    expect(ingredient.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          organizationId: 'org-1',
-          brandId: 'brand-1',
-          isDeleted: false,
-          category: {
-            in: [IngredientCategory.IMAGE, IngredientCategory.VIDEO],
-          },
-          status: {
-            in: [
-              IngredientStatus.GENERATED,
-              IngredientStatus.UPLOADED,
-              IngredientStatus.VALIDATED,
-            ],
-          },
-        }),
-      }),
+        IMPORTED,
+      ),
     );
+
+    expect(result).toEqual({ reason: 'embed_only', status: 'unavailable' });
+    expect(h.uploads).toEqual([]);
   });
 
-  it('rejects invalid remote media before looking up cached ingredients', async () => {
-    const result = await service.ingest({
-      organizationId: 'org-1',
-      brandId: 'brand-1',
-      userId: 'user-1',
-      source: {
-        ...source,
-        sourceMedia: {
-          ...source.sourceMedia,
-          videoUrls: ['file:///private/video.mp4'],
-          imageUrls: [],
-        },
-      },
-    });
-    expect(result).toEqual({ status: 'unavailable', reason: 'invalid_asset' });
-    expect(ingredient.findFirst).not.toHaveBeenCalled();
-    expect(files.uploadToS3).not.toHaveBeenCalled();
-  });
+  it.each([
+    [OWNED, 'IMAGE', IngredientCategory.IMAGE],
+    [OWNED, 'VIDEO', IngredientCategory.VIDEO],
+    [OWNED, 'AVATAR', IngredientCategory.VIDEO],
+    [IMPORTED, 'IMAGE', IngredientCategory.IMAGE],
+  ])(
+    'uses the Library asset a source already has (%j, %s) without copying',
+    async (selector, stored, category) => {
+      h.seed({ category: stored, id: 'owned-1' });
 
-  it('does not report saved when the scoped upload completion transition fails', async () => {
-    ingredient.findFirst.mockResolvedValue(null);
-    (
-      shared.createMediaDocumentsInternal as ReturnType<typeof vi.fn>
-    ).mockResolvedValue({ ingredientData: { id: 'ing-1' } });
-    (files.uploadToS3 as ReturnType<typeof vi.fn>).mockResolvedValue({
-      size: 12,
-    });
-    ingredient.updateMany.mockResolvedValueOnce({ count: 0 });
-    const result = await service.ingest({
-      organizationId: 'org-1',
-      brandId: 'brand-1',
-      userId: 'user-1',
-      source,
-    });
-    expect(result).toEqual({ status: 'unavailable', reason: 'copy_failed' });
-    expect(ingredient.updateMany).toHaveBeenLastCalledWith(
-      expect.objectContaining({ data: { status: IngredientStatus.FAILED } }),
+      const result = await h.ingest(
+        sourceWith(
+          { existingAssetIds: ['owned-1'], importPolicy: 'unknown' },
+          selector,
+        ),
+      );
+
+      expect(result).toEqual({
+        assetId: 'owned-1',
+        category,
+        status: 'saved',
+      });
+      expect(h.uploads).toEqual([]);
+    },
+  );
+
+  it.each<[string, Row]>([
+    ['of another organization', { organizationId: 'org-2' }],
+    ['of another brand', { brandId: 'brand-2' }],
+    ['that was deleted', { isDeleted: true }],
+    ['that is still processing', { status: IngredientStatus.PROCESSING }],
+    ['that is music', { category: 'MUSIC' }],
+  ])(
+    'refuses an asset %s and copies nothing instead',
+    async (_name, columns) => {
+      h.seed({ id: 'owned-1', ...columns });
+
+      const result = await h.ingest(
+        sourceWith({ existingAssetIds: ['owned-1'] }, OWNED),
+      );
+
+      expect(result).toEqual({
+        reason: 'invalid_asset',
+        status: 'unavailable',
+      });
+      expect(h.rows()).toHaveLength(1);
+      expect(h.uploads).toEqual([]);
+    },
+  );
+
+  it('refuses an asset ID that comes with a source the brand does not own', async () => {
+    h.seed({ id: 'owned-1' });
+
+    const result = await h.ingest(
+      sourceWith({ existingAssetIds: ['owned-1'] }),
     );
+
+    expect(result).toEqual({ reason: 'invalid_asset', status: 'unavailable' });
+    expect(h.uploads).toEqual([]);
+  });
+
+  it('marks the asset failed when storage cannot copy the file, and copies again later', async () => {
+    const { store } = h.world;
+    h.world.store = () => {
+      throw new Error('cdn gone');
+    };
+
+    const failed = await h.ingest();
+
+    expect(failed).toEqual({ reason: 'copy_failed', status: 'unavailable' });
+    expect(h.rows()).toMatchObject([{ status: 'FAILED' }]);
+    expect(h.errors).toEqual(['Remix source media could not be persisted']);
+
+    h.world.store = store;
+
+    expect(await h.ingest()).toMatchObject({ status: 'saved' });
+    expect(h.rows().map((row) => row.status)).toEqual(['FAILED', 'UPLOADED']);
+  });
+
+  it('copies nothing when the Library entry cannot be created', async () => {
+    h.world.onQuery = (statement) => {
+      if (statement === 'ingredient.create') throw new Error('write failed');
+    };
+
+    const result = await h.ingest();
+
+    expect(result).toEqual({ reason: 'copy_failed', status: 'unavailable' });
+    expect(h.uploads).toEqual([]);
+  });
+
+  it('does not report an asset saved when it was deleted during the copy', async () => {
+    h.world.store = () => {
+      h.rows()[0].isDeleted = true;
+      return { s3Key: 'late' };
+    };
+
+    const result = await h.ingest();
+
+    expect(result).toEqual({ reason: 'copy_failed', status: 'unavailable' });
+    expect(h.rows()).toMatchObject([{ isDeleted: true, status: 'PROCESSING' }]);
+    expect(h.rows()[0].s3Key ?? null).toBeNull();
+  });
+
+  it('still answers when the failure cannot be stored either', async () => {
+    h.world.onQuery = (statement) => {
+      if (statement === 'ingredient.updateMany') throw new Error('db down');
+    };
+
+    const result = await h.ingest();
+
+    expect(result).toEqual({ reason: 'copy_failed', status: 'unavailable' });
+    expect(h.errors).toEqual([
+      'Remix source failure status could not be persisted',
+      'Remix source media could not be persisted',
+    ]);
   });
 });

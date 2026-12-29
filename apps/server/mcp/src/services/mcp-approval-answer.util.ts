@@ -10,6 +10,7 @@ import { describeCreditPricing } from '@genfeedai/mcp-kit';
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { ClientService } from '@mcp/services/client.service';
 import type { CardApprovalProofs } from '@mcp/services/mcp-card-approval-proof.util';
+import { logMcpFailure } from '@mcp/services/mcp-failure-log.util';
 import {
   isScheduleReviewCall,
   readExcludedIndexes,
@@ -84,8 +85,10 @@ async function isReviewStale(
   try {
     return (await readDigest(approval)) !== answer.reviewDigest;
   } catch (error: unknown) {
-    logger.warn(
-      `Could not re-read the posts of approval ${approval.id}`,
+    logMcpFailure(
+      logger,
+      'warn',
+      'Could not re-read the posts of an approval',
       error,
     );
     return true;
@@ -147,7 +150,7 @@ export async function settleApprovalAnswer(
   try {
     approval = await clientService.getApproval(answer.approvalId);
   } catch (error: unknown) {
-    logger.warn(`Could not read approval ${answer.approvalId}`, error);
+    logMcpFailure(logger, 'warn', 'Could not read an approval', error);
     return {
       failure: 'approval_not_run',
       kind: 'message',
@@ -201,8 +204,10 @@ export async function settleApprovalAnswer(
         excludedIndexes,
       );
     } catch (error: unknown) {
-      logger.warn(
-        `In-conversation answer to approval ${approval.id} was not accepted`,
+      logMcpFailure(
+        logger,
+        'warn',
+        'In-conversation answer to an approval was not accepted',
         error,
       );
       // A second click can lose the race to the first: settle on what the
@@ -412,13 +417,18 @@ export async function claimRedeemableApproval(
  */
 export async function attachApprovalResultSafely(
   clientService: Pick<ClientService, 'attachApprovalResult'>,
-  logger: Pick<LoggerService, 'error'>,
+  logger: Pick<LoggerService, 'error' | 'warn'>,
   approvalId: string,
   result: Record<string, unknown>,
 ): Promise<void> {
   try {
     await clientService.attachApprovalResult(approvalId, result);
   } catch (error: unknown) {
-    logger.error(`Failed to attach result to approval ${approvalId}:`, error);
+    logMcpFailure(
+      logger,
+      'error',
+      'Failed to attach result to approval',
+      error,
+    );
   }
 }

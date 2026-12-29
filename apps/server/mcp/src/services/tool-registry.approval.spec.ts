@@ -186,6 +186,7 @@ function build(
       previewReleasePolicyHolds: vi
         .fn<(input: unknown) => Promise<unknown[]>>()
         .mockResolvedValue([]),
+      validateScheduledRelease: async () => null,
     },
     // resolve_approval only redeems an approval a reviewer already approved in
     // the review inbox, so by default the approval reads back APPROVED.

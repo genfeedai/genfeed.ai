@@ -22,6 +22,10 @@ import {
   buildReleaseListCountSql,
   buildReleaseListPageSql,
 } from '@api/collections/post-groups/services/post-group-release-list.query';
+import {
+  readReleaseMedia,
+  withMediaKinds,
+} from '@api/collections/post-groups/services/post-group-release-media.util';
 import { toSyntheticReleaseGroup } from '@api/collections/post-groups/services/post-group-release-projection.util';
 import { assertReleaseScheduleUnlocked } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
 import {
@@ -35,7 +39,6 @@ import {
 import { admitAgentPost } from '@api/collections/posts/services/agent-post-limit.util';
 import { postCategoryForIngredientCategories } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import {
-  attachableMediaWhere,
   flattenPostIngredients,
   orderedPostIngredientLinks,
 } from '@api/collections/posts/services/post-ingredient-links.util';
@@ -113,7 +116,10 @@ export class PostGroupPersistenceService {
     tx: SchedulerTx,
     request: CreatePostGroupParams,
   ): Promise<IReleaseGroup> {
-    let params = request;
+    let params = {
+      ...request,
+      input: await withMediaKinds(tx, request.organizationId, request.input),
+    };
     const credentials = await this.resolveCredentials(
       tx,
       params.organizationId,
@@ -380,28 +386,15 @@ export class PostGroupPersistenceService {
     media: CreatePostGroupParams['input']['media'],
     edited?: { groupId: string },
   ): Promise<PostCategory> {
-    const ingredientIds = (media ?? []).map((item) => item.assetId);
-    if (ingredientIds.length === 0) {
+    if (!media?.length) {
       return PostCategory.TEXT;
     }
-    // tenant-scope-ignore: filtered by organizationId below; only the edited release may keep media deleted from the Library since
-    const ingredients = await tx.ingredient.findMany({
-      select: { category: true, id: true },
-      where: {
-        ...attachableMediaWhere(organizationId, edited),
-        id: { in: ingredientIds },
-        organizationId,
-      },
-    });
-    // A release names its media by id; one that is not this organization's is
-    // refused here, before any target links it.
-    const owned = new Set(ingredients.map((ingredient) => ingredient.id));
-    const foreign = ingredientIds.find((id) => !owned.has(id));
-    if (foreign !== undefined) {
-      throw new BadRequestException(
-        `Media ${foreign} not found or does not belong to your organization`,
-      );
-    }
+    const ingredients = await readReleaseMedia(
+      tx,
+      organizationId,
+      media,
+      edited,
+    );
     return postCategoryForIngredientCategories(
       ingredients.map((ingredient) => ingredient.category),
     );

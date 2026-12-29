@@ -80,6 +80,9 @@ describe('MCP brand-required generation tools', () => {
   it('keeps the multiple-brand rule apart from the always-required generation set', () => {
     expect([...MCP_BRAND_REQUIRED_WHEN_MULTIPLE_TOOL_NAMES]).toEqual([
       'add_character_pictures',
+      'archive_knowledge_source',
+      'assign_knowledge_purpose',
+      'capture_knowledge',
       'check_character',
       'create_article_draft',
       'create_library_folder',
@@ -87,19 +90,24 @@ describe('MCP brand-required generation tools', () => {
       'create_post',
       'delete_character',
       'delete_library_folder',
+      'get_context_coverage',
+      'get_knowledge_sources',
       'get_library_folders',
       'get_newsletter_results',
       'get_newsletter_subscribers',
       'get_newsletters',
       'merge_characters',
       'move_assets_to_folder',
+      'read_knowledge_source',
       'remove_character_picture',
       'rename_assets',
       'rename_library_folder',
       'reorder_character_pictures',
       'request_media_upload',
       'restore_assets',
+      'retry_knowledge_ingestion',
       'save_character',
+      'search_knowledge',
       'send_newsletter',
       'tag_assets',
       'trash_assets',
@@ -108,6 +116,27 @@ describe('MCP brand-required generation tools', () => {
     expect(isMcpBrandRequiredWhenMultipleTool('create_post')).toBe(true);
     expect(isMcpBrandRequiredTool('create_post')).toBe(false);
     expect(MCP_BRAND_REQUIRED_TOOL_NAMES.has('create_post')).toBe(false);
+  });
+
+  it('offers brandId on every Knowledge tool that can refuse a call without it', () => {
+    const names = [...MCP_BRAND_REQUIRED_WHEN_MULTIPLE_TOOL_NAMES].filter(
+      (name) => getToolByName(name)?.toolset === 'knowledge',
+    );
+    expect(names).toHaveLength(8);
+    expect(
+      names.filter(
+        (name) => !getToolByName(name)?.parameters.properties.brandId,
+      ),
+    ).toEqual([]);
+  });
+
+  it('tells a Knowledge write to name its brand', () => {
+    const tool = toMcpTools(getToolsForSurface('mcp')).find(
+      ({ name }) => name === 'manage_knowledge',
+    );
+    expect(tool?.description).toContain(
+      'Name the brand with input.brandId when the organization has several',
+    );
   });
 
   it('lists the caller brands in the rejection message', () => {

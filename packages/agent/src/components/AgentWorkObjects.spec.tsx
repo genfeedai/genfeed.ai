@@ -148,6 +148,9 @@ describe('session work context', () => {
 
     await screen.findByRole('link', { name: /Interview source/ });
     expect(retry).not.toBeInTheDocument();
+    expect(
+      useAgentWorkObjectGateStore.getState().threads['thread-1'].blocked,
+    ).toBe(false);
     expect(new Set(requests.map(({ sessionId }) => sessionId)).size).toBe(1);
   });
 });

@@ -216,6 +216,11 @@ describe('runReplyWithMedia', () => {
     expect(openedTabs).toEqual(['https://cdn.example/v.mp4']);
     expect(currentToastText()).toContain('Compose box not found');
     expect(currentToastText()).toContain('Generated reply: Great launch!');
+    expect(
+      document
+        .getElementById('genfeed-toast')
+        ?.shadowRoot?.querySelector('[role="alert"]'),
+    ).not.toBeNull();
     expect(status).toEqual(['error', 'Reply not inserted']);
   });
 

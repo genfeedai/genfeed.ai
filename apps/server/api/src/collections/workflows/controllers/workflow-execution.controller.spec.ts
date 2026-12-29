@@ -1,487 +1,507 @@
+import { AgentScopeContextService } from '@api/agent-context/agent-scope-context.service';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
-import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { WorkflowExecutionController } from '@api/collections/workflows/controllers/workflow-execution.controller';
 import { WorkflowExecutionAuthorizationService } from '@api/collections/workflows/services/workflow-execution-authorization.service';
-import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
+import type { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
+import {
+  actionNode,
+  createWorkflowRunWorld,
+  link,
+  stepNode,
+  type WorkflowRunWorldOptions,
+} from '@api/collections/workflows/services/workflow-run.world.testing';
 import { WorkflowRunControlService } from '@api/collections/workflows/services/workflow-run-control.service';
 import { WorkflowRunVariationsService } from '@api/collections/workflows/services/workflow-run-variations.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
-import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
-import { testId } from '@helpers/testing/test-id.helper';
-import { LoggerService } from '@libs/logger/logger.service';
-import { BadRequestException } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
+import { buildSystemWorkflowMetadata } from '@api/collections/workflows/system-workflow.contract';
+import { IngredientCategory } from '@genfeedai/contracts';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import type { ModuleRef } from '@nestjs/core';
 import type { Request } from 'express';
+import { describe, expect, it, vi } from 'vitest';
 
-describe('WorkflowExecutionController', () => {
-  let controller: WorkflowExecutionController;
+vi.unmock('@genfeedai/prisma');
 
-  const mockRequest = {} as Request;
+const request = {} as Request;
+const user = { organizationId: 'org-1', userId: 'user-1' } as unknown as User;
+const stranger = {
+  organizationId: 'org-1',
+  userId: 'user-2',
+} as unknown as User;
+const outsider = {
+  organizationId: 'org-2',
+  userId: 'user-1',
+} as unknown as User;
+const thread = { expectedContextVersion: 4, threadId: 'thread-1' };
 
-  const workflowId = testId('workflow');
+/** The controller on the real workflow services. */
+function createController(options: WorkflowRunWorldOptions = {}) {
+  const world = createWorkflowRunWorld(options);
+  const logger = createMockLogger();
+  const agentScope = new AgentScopeContextService(
+    world.prisma,
+    logger,
+    new BrandAccessService(world.prisma),
+  );
+  const executor = world.createExecutor(undefined, agentScope);
+  const workflows = new WorkflowsService(world.prisma, logger, {
+    get: () => executor,
+  } as unknown as ModuleRef);
+  /** The runs the funding service was asked to price. */
+  const quoted: unknown[] = [];
+  const admissionPlan = {
+    quoteRun: async (input: unknown) => {
+      quoted.push(input);
+      return { breakdown: [{ credits: 40, nodeId: 'image' }] };
+    },
+  } as unknown as WorkflowGenerationAdmissionPlanService;
+  const controller = new WorkflowExecutionController(
+    workflows,
+    new WorkflowRunControlService(
+      workflows,
+      executor,
+      world.executions,
+      {
+        getOrganizationCreditsBalance: async () => 30,
+      } as unknown as CreditsUtilsService,
+      admissionPlan,
+    ),
+    new WorkflowExecutionAuthorizationService(world.prisma, agentScope),
+    executor,
+    world.executions,
+    logger,
+    admissionPlan,
+    new WorkflowRunVariationsService(world.prisma),
+  );
+  const locked = async () =>
+    (await workflows.findOne({ id: 'workflow-1', organizationId: 'org-1' }))
+      ?.lockedNodeIds ?? [];
+  return { controller, locked, quoted, world };
+}
 
-  const mockUser: User = {
-    organizationId: testId('org'),
-    userId: testId('user'),
-  } as unknown as User;
+/** A workflow of one brand, and the caller's conversation about that brand. */
+function createBrandController(options: WorkflowRunWorldOptions = {}) {
+  const set = createController({ brandId: 'brand-1', ...options });
+  for (const id of ['brand-1', 'brand-2'])
+    set.world.insert('brand', { id, organizationId: 'org-1' });
+  const conversation = set.world.insert('agentThread', {
+    brandId: 'brand-1',
+    contextVersion: 4,
+    id: 'thread-1',
+    organizationId: 'org-1',
+    userId: 'user-1',
+  });
+  return { ...set, conversation };
+}
 
-  const mockWorkflowsService = {
-    findMutableOwnedOrThrow: vi.fn(),
-    findOwnedOrThrow: vi.fn(),
-    lockNodes: vi.fn(),
-    unlockNodes: vi.fn(),
-  };
+const twoSteps = {
+  edges: [link('draft', 'publish')],
+  nodes: [actionNode('draft'), actionNode('publish', 'publish')],
+};
 
-  const mockWorkflowRunControlService = {
-    executePartial: vi.fn(),
-    getExecutionLogs: vi.fn(),
-    resumeFromFailed: vi.fn(),
-    validateCredits: vi.fn(),
-  };
+describe('locking workflow steps', () => {
+  it('locks and unlocks the steps the owner names', async () => {
+    const { controller, locked } = createController(twoSteps);
+    const patch = (dto: { lock?: string[]; unlock?: string[] }) =>
+      controller.patchNodes(request, 'workflow-1', dto, user);
 
-  const mockWorkflowExecutorService = {
-    executeManualWorkflow: vi.fn(),
-    submitReviewGateApproval: vi.fn(),
-  };
+    await patch({ lock: ['draft', 'publish'] });
+    expect(await locked()).toEqual(['draft', 'publish']);
 
-  const mockWorkflowExecutionsService = {
-    findOne: vi.fn(),
-  };
+    await patch({ unlock: ['draft'] });
+    expect(await locked()).toEqual(['publish']);
 
-  const mockRunVariations = { read: vi.fn() };
+    const unchanged = await patch({});
+    expect(await locked()).toEqual(['publish']);
+    expect(unchanged.data).toMatchObject({ id: 'workflow-1' });
+  });
 
-  const mockWorkflowExecutionAuthorizationService = {
-    authorize: vi.fn().mockResolvedValue(undefined),
-  };
+  it.each([
+    ['another member', stranger],
+    ['another organization', outsider],
+  ])('answers not found to %s and locks nothing', async (_who, caller) => {
+    const { controller, locked } = createController(twoSteps);
 
-  const mockLoggerService = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+    await expect(
+      controller.patchNodes(request, 'workflow-1', { lock: ['draft'] }, caller),
+    ).rejects.toMatchObject({ status: 404 });
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [WorkflowExecutionController],
-      providers: [
-        { provide: WorkflowsService, useValue: mockWorkflowsService },
-        {
-          provide: WorkflowRunControlService,
-          useValue: mockWorkflowRunControlService,
+    expect(await locked()).toEqual([]);
+  });
+
+  it('refuses to change a system workflow', async () => {
+    const { controller, locked } = createController({
+      ...twoSteps,
+      workflow: {
+        metadata: {
+          systemWorkflow: buildSystemWorkflowMetadata({
+            canonicalId: 'system.publish',
+            sourceIssue: 1,
+            version: 1,
+          }),
         },
-        {
-          provide: WorkflowExecutionAuthorizationService,
-          useValue: mockWorkflowExecutionAuthorizationService,
-        },
-        {
-          provide: WorkflowExecutorService,
-          useValue: mockWorkflowExecutorService,
-        },
-        {
-          provide: WorkflowExecutionsService,
-          useValue: mockWorkflowExecutionsService,
-        },
-        { provide: WorkflowRunVariationsService, useValue: mockRunVariations },
-        { provide: LoggerService, useValue: mockLoggerService },
-      ],
-    })
-      .overrideGuard(RolesGuard)
-      .useValue({ canActivate: () => true })
-      .compile();
+      },
+    });
 
-    controller = module.get<WorkflowExecutionController>(
-      WorkflowExecutionController,
+    await expect(
+      controller.patchNodes(request, 'workflow-1', { lock: ['draft'] }, user),
+    ).rejects.toMatchObject({ status: 403 });
+
+    expect(await locked()).toEqual([]);
+  });
+});
+
+describe('running a workflow from the canvas', () => {
+  it('runs every step with the supplied values and answers with the stored run', async () => {
+    const { controller, world } = createController({
+      inputVariables: [{ key: 'visualAngle', type: 'text' }],
+    });
+
+    const response = await controller.execute(
+      request,
+      'workflow-1',
+      { debugMode: true, inputValues: { visualAngle: 'high angle' } },
+      user,
     );
+
+    expect(world.ranIds()).toEqual(['draft']);
+    expect(response.data).toMatchObject({ id: world.run().id });
+    expect(world.run()).toMatchObject({
+      organizationId: 'org-1',
+      result: {
+        inputValues: { visualAngle: 'high angle' },
+        metadata: { debugMode: true },
+      },
+      status: 'COMPLETED',
+      userId: 'user-1',
+    });
   });
 
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  describe('patchNodes', () => {
-    beforeEach(() => {
-      mockWorkflowsService.findMutableOwnedOrThrow.mockResolvedValue({
-        id: workflowId,
-      });
-      mockWorkflowsService.findOwnedOrThrow.mockResolvedValue({
-        id: workflowId,
-      });
+  it('runs only the selected steps, with the values supplied for them', async () => {
+    const { controller, world } = createController({
+      inputVariables: [{ key: 'visualAngle', type: 'text' }],
+      nodes: [actionNode('draft'), actionNode('publish', 'publish')],
     });
 
-    it('should lock nodes and not unlock when only lock is provided', async () => {
-      const result = await controller.patchNodes(
-        mockRequest,
-        workflowId,
-        { lock: ['node-1'] },
-        mockUser,
-      );
+    const response = await controller.execute(
+      request,
+      'workflow-1',
+      {
+        inputValues: { visualAngle: 'low angle' },
+        selectedNodeIds: ['publish'],
+      },
+      user,
+    );
 
-      expect(mockWorkflowsService.findMutableOwnedOrThrow).toHaveBeenCalledWith(
-        workflowId,
-        {
-          organizationId: mockUser.organizationId,
-          userId: mockUser.userId,
+    expect(world.ranIds()).toEqual(['publish']);
+    expect(JSON.stringify(world.run())).toContain('low angle');
+    expect(response.data).toMatchObject({ id: world.run().id });
+  });
+
+  it('runs for a conversation that is up to date with the workflow brand', async () => {
+    const { controller, world } = createBrandController();
+
+    await controller.execute(request, 'workflow-1', thread, user);
+
+    expect(world.ranIds()).toEqual(['draft']);
+    expect(world.run()).toMatchObject({
+      result: {
+        metadata: {
+          agentScope: { brandId: 'brand-1', threadId: 'thread-1' },
         },
-      );
-      expect(mockWorkflowsService.lockNodes).toHaveBeenCalledWith(
-        workflowId,
-        ['node-1'],
-        mockUser.organizationId,
-      );
-      expect(mockWorkflowsService.unlockNodes).not.toHaveBeenCalled();
-      expect(result).toBeDefined();
-    });
-
-    it('should unlock nodes and not lock when only unlock is provided', async () => {
-      const result = await controller.patchNodes(
-        mockRequest,
-        workflowId,
-        { unlock: ['node-1'] },
-        mockUser,
-      );
-
-      expect(mockWorkflowsService.unlockNodes).toHaveBeenCalledWith(
-        workflowId,
-        ['node-1'],
-        mockUser.organizationId,
-      );
-      expect(mockWorkflowsService.lockNodes).not.toHaveBeenCalled();
-      expect(result).toBeDefined();
-    });
-
-    it('should fall back to findOwnedOrThrow when neither lock nor unlock is provided', async () => {
-      const result = await controller.patchNodes(
-        mockRequest,
-        workflowId,
-        {},
-        mockUser,
-      );
-
-      expect(mockWorkflowsService.findOwnedOrThrow).toHaveBeenCalledWith(
-        workflowId,
-        {
-          organizationId: mockUser.organizationId,
-          userId: mockUser.userId,
-        },
-      );
-      expect(mockWorkflowsService.lockNodes).not.toHaveBeenCalled();
-      expect(mockWorkflowsService.unlockNodes).not.toHaveBeenCalled();
-      expect(result).toBeDefined();
+      },
     });
   });
 
-  describe('execute', () => {
-    it('runs a full 1-node prompt through executeManualWorkflow', async () => {
-      mockWorkflowExecutorService.executeManualWorkflow.mockResolvedValue({
-        executionId: 'exec-prompt',
-        nodeResults: [{ nodeId: 'PyHRz6uB' }],
-        status: 'completed',
-      });
-      mockWorkflowExecutionsService.findOne.mockResolvedValue({
-        id: 'exec-prompt',
-        nodeResults: [{ nodeId: 'PyHRz6uB' }],
-      });
+  it.each([
+    [
+      'the conversation moved on',
+      { expectedContextVersion: 3, threadId: 'thread-1' },
+      409,
+    ],
+    ['no version is given', { threadId: 'thread-1' }, 400],
+    [
+      'the conversation is unknown',
+      { expectedContextVersion: 4, threadId: 'thread-2' },
+      404,
+    ],
+  ])('runs nothing when %s', async (_why, context, status) => {
+    const { controller, world } = createBrandController();
 
-      const result = await controller.execute(
-        mockRequest,
-        workflowId,
-        { debugMode: false },
-        mockUser,
-      );
+    await expect(
+      controller.execute(request, 'workflow-1', context, user),
+    ).rejects.toMatchObject({ status });
 
-      expect(
-        mockWorkflowExecutorService.executeManualWorkflow,
-      ).toHaveBeenCalledWith(
-        workflowId,
-        mockUser.userId,
-        mockUser.organizationId,
-        {},
-        { debugMode: false },
-        undefined,
-        undefined,
-      );
-      expect(
-        mockWorkflowRunControlService.executePartial,
-      ).not.toHaveBeenCalled();
-      expect(mockWorkflowExecutionsService.findOne).toHaveBeenCalledWith({
-        id: 'exec-prompt',
-        organizationId: mockUser.organizationId,
-      });
-      expect(result).toBeDefined();
-    });
-
-    it('maps selectedNodeIds onto the existing partial-execute path', async () => {
-      mockWorkflowRunControlService.executePartial.mockResolvedValue({
-        id: 'exec-partial',
-      });
-
-      await controller.execute(
-        mockRequest,
-        workflowId,
-        { debugMode: true, selectedNodeIds: ['PyHRz6uB'] },
-        mockUser,
-      );
-
-      expect(mockWorkflowRunControlService.executePartial).toHaveBeenCalledWith(
-        workflowId,
-        ['PyHRz6uB'],
-        mockUser.userId,
-        mockUser.organizationId,
-        { inputValues: undefined },
-      );
-      expect(
-        mockWorkflowExecutorService.executeManualWorkflow,
-      ).not.toHaveBeenCalled();
-    });
-
-    it('hands the supplied input values to a selected-node run', async () => {
-      mockWorkflowRunControlService.executePartial.mockResolvedValue({
-        id: 'exec-partial',
-      });
-
-      await controller.execute(
-        mockRequest,
-        workflowId,
-        {
-          inputValues: { visualAngle: 'low angle' },
-          selectedNodeIds: ['PyHRz6uB'],
-        },
-        mockUser,
-      );
-
-      expect(mockWorkflowRunControlService.executePartial).toHaveBeenCalledWith(
-        workflowId,
-        ['PyHRz6uB'],
-        mockUser.userId,
-        mockUser.organizationId,
-        { inputValues: { visualAngle: 'low angle' } },
-      );
-    });
+    expect(world.ranIds()).toEqual([]);
+    expect(world.rows('workflowExecution')).toEqual([]);
   });
 
-  describe('getRunVariations', () => {
-    const runId = testId('run');
-    const variations = {
+  it('runs nothing for a conversation about another brand', async () => {
+    const { controller, conversation, world } = createBrandController();
+    conversation.brandId = 'brand-2';
+
+    await expect(
+      controller.execute(request, 'workflow-1', thread, user),
+    ).rejects.toMatchObject({ status: 403 });
+
+    expect(world.ranIds()).toEqual([]);
+  });
+});
+
+describe('resuming a failed run', () => {
+  async function failedRun() {
+    // A transient failure of a step that is safe to repeat.
+    const set = createBrandController({
+      ...twoSteps,
+      nodes: [actionNode('draft'), actionNode('publish', 'article.review')],
+    });
+    set.world.answers.set('publish', () => {
+      throw new Error('503 provider down');
+    });
+    await set.controller.execute(request, 'workflow-1', {}, user);
+    set.world.answers.delete('publish');
+    return { ...set, runId: String(set.world.run().id) };
+  }
+
+  it('continues the same run for a conversation that is up to date', async () => {
+    const { controller, runId, world } = await failedRun();
+
+    const response = await controller.resumeExecution(
+      'workflow-1',
+      runId,
+      thread,
+      user,
+    );
+
+    expect(response.data).toMatchObject({ runId, status: 'COMPLETED' });
+    expect(world.ranIds()).toEqual(['draft', 'publish', 'publish']);
+    expect(world.rows('workflowExecution')).toHaveLength(1);
+  });
+
+  it('leaves the run failed when the conversation may not act on it', async () => {
+    const { controller, conversation, runId, world } = await failedRun();
+    conversation.userId = 'user-2';
+
+    await expect(
+      controller.resumeExecution('workflow-1', runId, thread, user),
+    ).rejects.toMatchObject({ status: 404 });
+
+    expect(world.run().status).toBe('FAILED');
+    expect(world.ranIds()).toEqual(['draft', 'publish']);
+  });
+});
+
+describe('answering a review gate', () => {
+  async function waitingRun() {
+    const set = createBrandController({
+      edges: [link('draft', 'gate', 'caption'), link('gate', 'publish')],
+      nodes: [
+        actionNode('draft'),
+        stepNode('gate', 'reviewGate'),
+        actionNode('publish', 'publish'),
+      ],
+    });
+    await set.controller.execute(request, 'workflow-1', {}, user);
+    const runId = String(set.world.run().id);
+    const approve = (dto = {}, caller = user) =>
+      set.controller.submitApproval(
+        'workflow-1',
+        runId,
+        { approved: true, nodeId: 'gate', ...dto },
+        caller,
+      );
+    return { ...set, approve, runId };
+  }
+
+  it('records the reviewer and lets the run go on', async () => {
+    const { approve, runId, world } = await waitingRun();
+    expect(world.ranIds()).toEqual(['draft']);
+
+    const response = await approve();
+
+    expect(response.data).toMatchObject({
+      approvedBy: 'user-1',
+      executionId: runId,
+      nodeId: 'gate',
+      status: 'approved',
+    });
+    expect(world.ranIds()).toEqual(['draft', 'publish']);
+  });
+
+  it('ends the run without publishing when the reviewer rejects it', async () => {
+    const { approve, world } = await waitingRun();
+
+    const response = await approve({
+      approved: false,
+      rejectionReason: 'off brand',
+    });
+
+    expect(response.data).toMatchObject({
+      rejectionReason: 'off brand',
+      status: 'rejected',
+    });
+    expect(world.run()).toMatchObject({ error: 'off brand', status: 'FAILED' });
+    expect(world.ranIds()).toEqual(['draft']);
+  });
+
+  it('refuses a second answer as the request it is, not as a server fault', async () => {
+    const { approve, world } = await waitingRun();
+    await approve();
+
+    await expect(approve()).rejects.toMatchObject({ status: 400 });
+
+    expect(world.ranIds()).toEqual(['draft', 'publish']);
+  });
+
+  it('keeps another organization from answering', async () => {
+    const { approve, world } = await waitingRun();
+
+    await expect(approve({}, outsider)).rejects.toMatchObject({ status: 404 });
+
+    expect(world.ranIds()).toEqual(['draft']);
+  });
+
+  it('takes no answer from a conversation that moved on', async () => {
+    const { approve, world } = await waitingRun();
+
+    await expect(
+      approve({ expectedContextVersion: 3, threadId: 'thread-1' }),
+    ).rejects.toMatchObject({ status: 409 });
+
+    expect(world.ranIds()).toEqual(['draft']);
+  });
+});
+
+describe('reading the variations of a run', () => {
+  async function variationRun() {
+    const set = createController({
+      nodes: ['own', 'foreign', 'broken'].map((id, index) =>
+        actionNode(id, 'llm', { variationIndex: index + 1 }),
+      ),
+    });
+    for (const [id, organizationId] of [
+      ['img-1', 'org-1'],
+      ['img-2', 'org-2'],
+    ])
+      set.world.insert('ingredient', {
+        category: IngredientCategory.IMAGE,
+        id,
+        organizationId,
+      });
+    set.world.answers.set('own', () => ({ output: { ingredientId: 'img-1' } }));
+    set.world.answers.set('foreign', () => ({
+      output: { ingredientId: 'img-2' },
+    }));
+    set.world.answers.set('broken', () => {
+      throw new Error('provider down');
+    });
+    await set.controller.execute(request, 'workflow-1', {}, user);
+    return { ...set, runId: String(set.world.run().id) };
+  }
+
+  it('returns each variation with its status and only assets of the organization', async () => {
+    const { controller, runId } = await variationRun();
+
+    const { data } = await controller.getRunVariations(
+      'workflow-1',
+      runId,
+      user,
+    );
+
+    expect(data).toMatchObject({
       available: 3,
       runId,
-      status: 'COMPLETED',
       variations: [
         { assetId: 'img-1', status: 'completed', variationIndex: 1 },
-        { status: 'skipped', variationIndex: 2 },
-        { status: 'skipped', variationIndex: 3 },
+        { status: 'completed', variationIndex: 2 },
+        { error: 'provider down', status: 'failed', variationIndex: 3 },
       ],
-    };
-
-    it('returns each variation of the run for the caller organization', async () => {
-      mockWorkflowExecutionsService.findOne.mockResolvedValue({ id: runId });
-      mockRunVariations.read.mockResolvedValue(variations);
-
-      const result = await controller.getRunVariations(
-        workflowId,
-        runId,
-        mockUser,
-      );
-
-      expect(mockWorkflowExecutionsService.findOne).toHaveBeenCalledWith({
-        id: runId,
-        organizationId: mockUser.organizationId,
-        workflowId,
-      });
-      expect(mockRunVariations.read).toHaveBeenCalledWith(
-        mockUser.organizationId,
-        runId,
-      );
-      expect(result).toEqual({ data: variations });
     });
-
-    it("answers not found when the run is not the caller organization's", async () => {
-      mockWorkflowExecutionsService.findOne.mockResolvedValue(null);
-
-      await expect(
-        controller.getRunVariations(workflowId, runId, mockUser),
-      ).rejects.toThrow('not found');
-      expect(mockRunVariations.read).not.toHaveBeenCalled();
-    });
-
-    it('answers not found when the workflow declares no variations', async () => {
-      mockWorkflowExecutionsService.findOne.mockResolvedValue({ id: runId });
-      mockRunVariations.read.mockResolvedValue(null);
-
-      await expect(
-        controller.getRunVariations(workflowId, runId, mockUser),
-      ).rejects.toThrow('not found');
-    });
+    expect(JSON.stringify(data)).not.toContain('img-2');
   });
 
-  describe('resumeExecution', () => {
-    it('denies an unauthorized resumer before calling resumeFromFailed', async () => {
-      mockWorkflowExecutionAuthorizationService.authorize.mockRejectedValueOnce(
-        new Error('resumer denied'),
-      );
-      await expect(
-        controller.resumeExecution(
-          workflowId,
-          'exec-1',
-          { expectedContextVersion: 4, threadId: 'thread-1' },
-          mockUser,
-        ),
-      ).rejects.toThrow('resumer denied');
-      expect(
-        mockWorkflowRunControlService.resumeFromFailed,
-      ).not.toHaveBeenCalled();
-    });
+  it.each([
+    ['for another organization', 'workflow-1', outsider],
+    ['under another workflow', 'workflow-2', user],
+  ])('answers not found %s', async (_why, workflowId, caller) => {
+    const { controller, runId } = await variationRun();
 
-    it('authorizes the connected thread before resuming a failed run', async () => {
-      mockWorkflowRunControlService.resumeFromFailed.mockResolvedValue({
-        message: 'Partial execution started',
-        runId: 'exec-2',
-        status: 'PENDING',
-      });
-
-      const result = await controller.resumeExecution(
-        workflowId,
-        'exec-1',
-        { expectedContextVersion: 4, threadId: 'thread-1' },
-        mockUser,
-      );
-
-      expect(
-        mockWorkflowExecutionAuthorizationService.authorize,
-      ).toHaveBeenCalledWith({
-        expectedContextVersion: 4,
-        organizationId: mockUser.organizationId,
-        requestedBrandId: undefined,
-        threadId: 'thread-1',
-        userId: mockUser.userId,
-        workflowId: workflowId,
-      });
-      expect(
-        mockWorkflowRunControlService.resumeFromFailed,
-      ).toHaveBeenCalledWith(
-        workflowId,
-        'exec-1',
-        mockUser.userId,
-        mockUser.organizationId,
-      );
-      expect(result.data.runId).toBe('exec-2');
-    });
+    await expect(
+      controller.getRunVariations(workflowId, runId, caller),
+    ).rejects.toMatchObject({ status: 404 });
   });
 
-  describe('submitApproval', () => {
-    it('should submit a review gate approval for the current org', async () => {
-      mockWorkflowExecutorService.submitReviewGateApproval.mockResolvedValue({
-        approvedAt: '2026-01-01T00:00:00.000Z',
-        approvedBy: mockUser.userId,
-        executionId: 'exec-1',
-        nodeId: 'review-gate-1',
-        status: 'approved',
-      });
+  it('answers not found when the workflow declares no variations', async () => {
+    const { controller, world } = createController();
+    await controller.execute(request, 'workflow-1', {}, user);
 
-      const result = await controller.submitApproval(
-        workflowId,
-        'exec-1',
-        { approved: true, nodeId: 'review-gate-1' },
-        mockUser,
-      );
+    await expect(
+      controller.getRunVariations('workflow-1', String(world.run().id), user),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+});
 
-      expect(
-        mockWorkflowExecutorService.submitReviewGateApproval,
-      ).toHaveBeenCalledWith(
-        workflowId,
-        'exec-1',
-        mockUser.userId,
-        mockUser.organizationId,
-        'review-gate-1',
-        true,
-        undefined,
-      );
-      expect(
-        mockWorkflowExecutionAuthorizationService.authorize,
-      ).toHaveBeenCalledWith({
-        expectedContextVersion: undefined,
-        organizationId: mockUser.organizationId,
-        requestedBrandId: undefined,
-        threadId: undefined,
-        userId: mockUser.userId,
-        workflowId: workflowId,
-      });
-      expect(result).toEqual({
-        data: {
-          approvedAt: '2026-01-01T00:00:00.000Z',
-          approvedBy: mockUser.userId,
-          executionId: 'exec-1',
-          nodeId: 'review-gate-1',
-          status: 'approved',
-        },
-      });
+describe('estimating the credits of a run', () => {
+  const images = {
+    brandId: 'brand-1',
+    nodes: [actionNode('image', 'imageGen'), actionNode('draft')],
+  };
+
+  it('prices the chosen steps for the caller and the scopes of their API key', async () => {
+    const { controller, quoted } = createController(images);
+
+    const { data } = await controller.getCreditsEstimate(
+      'workflow-1',
+      { nodeIds: ['image'] },
+      {
+        ...user,
+        apiKeyId: 'key-1',
+        scopes: ['workflows:read'],
+      } as unknown as User,
+    );
+
+    expect(data).toMatchObject({
+      availableCredits: 30,
+      hasInsufficientCredits: true,
+      totalCredits: 40,
     });
-
-    it('should preserve a service-thrown HttpException status instead of downgrading to 500', async () => {
-      mockWorkflowExecutorService.submitReviewGateApproval.mockRejectedValue(
-        new BadRequestException('Review gate already resolved'),
-      );
-
-      await expect(
-        controller.submitApproval(
-          workflowId,
-          'exec-1',
-          { approved: true, nodeId: 'review-gate-1' },
-          mockUser,
-        ),
-      ).rejects.toMatchObject({ status: 400 });
-    });
+    expect(quoted).toMatchObject([
+      {
+        actorScopes: ['workflows:read'],
+        actorUserId: 'user-1',
+        apiKeyId: 'key-1',
+        organizationId: 'org-1',
+        selection: { requestedNodeIds: ['image'] },
+      },
+    ]);
   });
 
-  describe('getCreditsEstimate', () => {
-    it('prices the run for the calling user and the scopes of their API key', async () => {
-      mockWorkflowRunControlService.validateCredits.mockImplementation(
-        async (input) => ({ pricedFor: input }),
-      );
+  it('prices the inputs a run is about to start with', async () => {
+    const { controller, quoted } = createController(images);
 
-      const result = await controller.getCreditsEstimate(
-        workflowId,
-        { nodeIds: ['image-1'], runId: 'run-1' },
-        {
-          ...mockUser,
-          apiKeyId: 'key-1',
-          scopes: ['workflows:read'],
-        } as unknown as User,
-      );
+    await controller.getCreditsEstimateForInputs(
+      'workflow-1',
+      { inputValues: { count: 2 }, selectedNodeIds: ['image'] },
+      user,
+    );
 
-      expect(result.data).toEqual({
-        pricedFor: {
-          actorScopes: ['workflows:read'],
-          actorUserId: mockUser.userId,
-          apiKeyId: 'key-1',
-          nodeIds: ['image-1'],
-          organizationId: mockUser.organizationId,
-          runId: 'run-1',
-          workflowId,
-        },
-      });
-    });
+    expect(quoted).toMatchObject([
+      {
+        selection: { requestedNodeIds: ['image'] },
+        trigger: { data: { count: 2 } },
+      },
+    ]);
+  });
 
-    it('prices the inputs a run is about to start with', async () => {
-      mockWorkflowRunControlService.validateCredits.mockImplementation(
-        async (input) => ({ pricedFor: input }),
-      );
+  it("does not price another organization's workflow", async () => {
+    const { controller, quoted } = createController(images);
 
-      const result = await controller.getCreditsEstimateForInputs(
-        workflowId,
-        { inputValues: { count: 2 }, selectedNodeIds: ['image-1'] },
-        mockUser,
-      );
+    await expect(
+      controller.getCreditsEstimate('workflow-1', {}, outsider),
+    ).rejects.toMatchObject({ status: 404 });
 
-      expect(result.data).toMatchObject({
-        pricedFor: {
-          actorUserId: mockUser.userId,
-          inputValues: { count: 2 },
-          nodeIds: ['image-1'],
-          organizationId: mockUser.organizationId,
-          workflowId,
-        },
-      });
-    });
+    expect(quoted).toEqual([]);
   });
 });

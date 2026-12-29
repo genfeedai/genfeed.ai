@@ -4,6 +4,7 @@ import {
   WORKFLOW_TEMPLATES,
   type WorkflowTemplate,
 } from '@api/collections/workflows/templates/workflow-templates';
+import { resolveWorkflowStepPricing } from '@api/collections/workflows/utils/workflow-credit-estimate.util';
 import {
   assessWorkflowPublishing,
   type PublishingGraph,
@@ -21,6 +22,7 @@ import {
   summarizeWorkflowTemplate,
   type WorkflowTemplateEstimate,
   type WorkflowTemplateMediaNodeSummary,
+  type WorkflowTemplateOtherPaidStep,
   type WorkflowTemplateSummary,
 } from '@genfeedai/contracts/constants/workflow-template-summary.constant';
 import { Traced } from '@libs/tracing/traced';
@@ -108,8 +110,43 @@ export class WorkflowTemplateSummaryService {
       estimate: estimateWorkflowTemplateCredits(
         summary,
         (node) => prices.get(node.nodeId) ?? null,
+        this.otherPaidSteps(template, summary),
       ),
     };
+  }
+
+  /**
+   * The steps outside the media list that can spend credits, by the same rules
+   * as the price shown before a run. A step priced by the length of its media,
+   * such as lip sync, has no price until the run names that media.
+   */
+  private otherPaidSteps(
+    template: WorkflowTemplate,
+    summary: WorkflowTemplateSummary,
+  ): WorkflowTemplateOtherPaidStep[] {
+    const mediaNodeIds = new Set(
+      summary.mediaNodes.map(({ nodeId }) => nodeId),
+    );
+    return (template.nodes ?? []).flatMap((node) => {
+      if (mediaNodeIds.has(node.id)) return [];
+      const config = node.data?.config ?? {};
+      const { pricing } = resolveWorkflowStepPricing({
+        config,
+        id: node.id,
+        inputs: [],
+        label: node.data?.label ?? node.type,
+        type: node.type,
+      });
+      if (pricing === 0) return [];
+      const { variationIndex } = config;
+      return [
+        {
+          credits: pricing === 'quoted' ? null : pricing,
+          nodeId: node.id,
+          ...(typeof variationIndex === 'number' ? { variationIndex } : {}),
+        },
+      ];
+    });
   }
 
   private async readReach(key: string): Promise<McpDeclaredRun> {
