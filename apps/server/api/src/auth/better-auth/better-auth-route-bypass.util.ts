@@ -9,6 +9,12 @@ const LEGACY_NEST_AUTH_ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
     '/desktop/exchange',
     '/desktop/sign-out',
     '/desktop/status',
+    '/phone/codes',
+    '/phone/codes/cancel',
+    '/phone/codes/confirm',
+    '/phone/codes/status',
+    '/phone/scan',
+    '/phone/session',
   ]),
 };
 

@@ -66,6 +66,7 @@ vi.mock('./settings-chat-apps-card', () => ({ default: () => null }));
 vi.mock('./settings-computers-card', () => ({ default: () => null }));
 vi.mock('./settings-home-app-card', () => ({ default: () => null }));
 vi.mock('./settings-mcp-approval-card', () => ({ default: () => null }));
+vi.mock('./settings-phone-sign-in-card', () => ({ default: () => null }));
 vi.mock('./settings-default-models-card', () => ({
   default: ({ onChange }: SettingsDefaultModelsCardProps) => (
     <button

@@ -97,6 +97,26 @@
       "manual": "Manuel : l’agent demande avant de dépenser des crédits, d’écrire le contexte de marque ou de lancer une action protégée.",
       "plan": "Plan : l’agent rédige un plan avec une estimation en crédits et ne l’exécute qu’après votre approbation."
     },
+    "phoneSignIn": {
+      "title": "Application mobile",
+      "label": "Se connecter sur votre téléphone",
+      "description": "Scannez un code avec l’application Genfeed au lieu de saisir votre mot de passe.",
+      "show": "Afficher le code",
+      "newCode": "Nouveau code",
+      "scanDescription": "Ouvrez l’application Genfeed, touchez Sign In, puis Scan code from computer. Scannez-le uniquement avec votre propre téléphone.",
+      "qr": "Code QR qui connecte l’application Genfeed",
+      "waiting": "En attente de votre téléphone. Le code fonctionne jusqu’à {time}.",
+      "confirmDescription": "{device} a scanné le code. Touchez le numéro affiché sur votre téléphone. S’il n’en affiche aucun, quelqu’un d’autre a scanné le code : annulez.",
+      "choices": "Numéro sur votre téléphone",
+      "approved": "Connexion sur {device}…",
+      "signedIn": "{device} est connecté.",
+      "done": "Terminé",
+      "cancel": "Annuler",
+      "startError": "Le code n’a pas pu être créé. Réessayez.",
+      "expired": "Ce code a expiré ou a été annulé.",
+      "wrongNumber": "Ce n’était pas le numéro du téléphone, donc personne n’a été connecté.",
+      "confirmError": "Le téléphone n’a pas été connecté. Réessayez."
+    },
     "chatApps": {
       "title": "Applications de chat",
       "description": "Écrivez à Genfeed depuis les applications de chat que vous utilisez déjà. Seuls les comptes connectés ici peuvent agir pour vous.",

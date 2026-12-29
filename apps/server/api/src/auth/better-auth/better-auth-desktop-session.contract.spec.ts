@@ -71,9 +71,12 @@ function createDesktopSessionContractHarness() {
   });
 
   return {
-    createSession(userId = TEST_USER_ID) {
+    createSession(
+      userId = TEST_USER_ID,
+      device?: { ipAddress: string; userAgent: string },
+    ) {
       return auth.api.createDesktopSession({
-        body: { userId },
+        body: { device, userId },
         returnHeaders: true,
       });
     },
@@ -200,6 +203,26 @@ describe('Better Auth desktop session lifecycle contract', () => {
     expect((await mint()).status).toBe(401);
     expect(result.ok).toBe(true);
     expect(harness.database.session).toHaveLength(0);
+  });
+
+  it('names the device a session was issued to and starts it signed in like any other', async () => {
+    const harness = createDesktopSessionContractHarness();
+    const plain = (await harness.createSession()).response;
+    const { response } = await harness.createSession(TEST_USER_ID, {
+      ipAddress: '203.0.113.7',
+      userAgent: 'Genfeed app on iPhone',
+    });
+    const find = (token: string) =>
+      (harness.database.session ?? []).find((row) => row.token === token);
+
+    expect(response.token).not.toBe(plain.token);
+    expect(find(response.token)).toMatchObject({
+      ipAddress: '203.0.113.7',
+      userAgent: 'Genfeed app on iPhone',
+      userId: TEST_USER_ID,
+    });
+    // What keeps the admin CLI from handing out phone sign-ins.
+    expect(find(plain.token)?.userAgent || '').toBe('');
   });
 
   it('returns 404 without creating a session for a missing user', async () => {

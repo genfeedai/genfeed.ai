@@ -1,6 +1,6 @@
 import * as Apple from 'expo-apple-authentication';
 import * as SecureStore from 'expo-secure-store';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mobileAuthService } from '@/services/auth.service';
 
 const mockFetch = vi.fn();
@@ -138,6 +138,99 @@ describe('mobileAuthService', () => {
     prompt.mockResolvedValueOnce({ type: 'cancel' });
     expect(await mobileAuthService.signInWithGoogle()).toBeNull();
     expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('sign in from a computer', () => {
+  const CODE = 'a'.repeat(43);
+  const CLAIM = { number: 47, phoneSecret: 'secret', requestId: 'r1' };
+  const refuse = (status: number) =>
+    mockFetch.mockResolvedValueOnce({
+      headers: { get: () => null },
+      ok: false,
+      status,
+      text: async () => '{}',
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockFetch.mockReset();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('reads only the codes a Genfeed computer shows', () => {
+    const read = mobileAuthService.readComputerCode;
+    expect(read(`genfeed://login#${CODE}`)).toBe(CODE);
+    for (const other of [
+      CODE,
+      `https://genfeed.ai/login#${CODE}`,
+      `genfeed://login#${CODE}x`,
+      `genfeed://login?code=${CODE}`,
+    ])
+      expect(read(other)).toBeNull();
+  });
+
+  it('sends the code in the body, never in the address', async () => {
+    mockJsonResponse(CLAIM, '');
+    await expect(mobileAuthService.claimComputerCode(CODE)).resolves.toEqual(
+      CLAIM,
+    );
+    const [url, init] = mockFetch.mock.calls[0];
+    expect(url).toMatch(/\/v1\/auth\/phone\/scan$/);
+    expect(JSON.parse(init.body)).toEqual({
+      code: CODE,
+      deviceName: 'iPhone 17',
+    });
+  });
+
+  it('waits through a lost connection and keeps the session once confirmed', async () => {
+    mockJsonResponse({ status: 'waiting' }, '');
+    mockFetch.mockRejectedValueOnce(new TypeError('offline'));
+    refuse(503);
+    mockJsonResponse(
+      {
+        session: {
+          cookieName: '__Secure-better-auth.session_token',
+          cookieValue: 'phone',
+        },
+      },
+      '',
+    );
+    mockJsonResponse({ user: { id: 'u1' } }, '');
+
+    const signIn = mobileAuthService.signInWithComputer(
+      CLAIM,
+      new AbortController().signal,
+    );
+    await vi.advanceTimersByTimeAsync(6_000);
+
+    expect((await signIn)?.user.id).toBe('u1');
+    expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
+      'genfeed.better-auth.session-cookie',
+      '__Secure-better-auth.session_token=phone',
+    );
+  });
+
+  it('stops when the computer cancelled', async () => {
+    refuse(404);
+    await expect(
+      mobileAuthService.signInWithComputer(CLAIM, new AbortController().signal),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+  });
+
+  it('stops asking once the person leaves the screen', async () => {
+    mockJsonResponse({ status: 'waiting' }, '');
+    const wait = new AbortController();
+    const signIn = mobileAuthService.signInWithComputer(CLAIM, wait.signal);
+    await vi.advanceTimersByTimeAsync(0);
+    wait.abort();
+    await vi.advanceTimersByTimeAsync(4_000);
+    await expect(signIn).resolves.toBeNull();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 });
 const { prompt } = vi.hoisted(() => ({ prompt: vi.fn() }));

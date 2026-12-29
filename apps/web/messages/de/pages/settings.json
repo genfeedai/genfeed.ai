@@ -97,6 +97,26 @@
       "manual": "Manuell: Der Agent fragt nach, bevor er Credits ausgibt, Markenkontext schreibt oder eine geschützte Aktion ausführt.",
       "plan": "Plan: Der Agent entwirft einen Plan mit Credit-Schätzung und führt ihn erst nach Ihrer Freigabe aus."
     },
+    "phoneSignIn": {
+      "title": "Handy-App",
+      "label": "Auf dem Handy anmelden",
+      "description": "Scanne einen Code mit der Genfeed-App, statt dein Passwort einzugeben.",
+      "show": "Code anzeigen",
+      "newCode": "Neuer Code",
+      "scanDescription": "Öffne die Genfeed-App, tippe auf Sign In und dann auf Scan code from computer. Scanne ihn nur mit deinem eigenen Handy.",
+      "qr": "QR-Code, der die Genfeed-App anmeldet",
+      "waiting": "Warten auf dein Handy. Der Code funktioniert bis {time}.",
+      "confirmDescription": "{device} hat den Code gescannt. Tippe auf die Zahl, die dein Handy zeigt. Zeigt es keine Zahl, hat jemand anderes den Code gescannt: Brich ab.",
+      "choices": "Zahl auf deinem Handy",
+      "approved": "Anmeldung auf {device}…",
+      "signedIn": "{device} ist angemeldet.",
+      "done": "Fertig",
+      "cancel": "Abbrechen",
+      "startError": "Der Code konnte nicht erstellt werden. Versuche es erneut.",
+      "expired": "Dieser Code ist abgelaufen oder wurde abgebrochen.",
+      "wrongNumber": "Das war nicht die Zahl auf dem Handy, daher wurde niemand angemeldet.",
+      "confirmError": "Das Handy wurde nicht angemeldet. Versuche es erneut."
+    },
     "chatApps": {
       "title": "Chat-Apps",
       "description": "Schreibe Genfeed aus den Chat-Apps, die du schon nutzt. Nur Konten, die du hier verbindest, können für dich handeln.",

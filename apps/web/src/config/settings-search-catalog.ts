@@ -111,6 +111,15 @@ const PERSONAL_SECTION_ITEMS: SettingsSearchItem[] = [
     scope: SettingsSurface.PERSONAL,
   },
   {
+    description: 'Scan a code with the Genfeed app to sign in',
+    group: 'Account',
+    href: `${APP_ROUTES.SETTINGS.PERSONAL}#${PERSONAL_SETTINGS_ANCHOR.PHONE_SIGN_IN}`,
+    id: `personal-section:${PERSONAL_SETTINGS_ANCHOR.PHONE_SIGN_IN}`,
+    keywords: ['phone', 'mobile', 'app', 'qr', 'code', 'sign in', 'login'],
+    label: 'Sign in on your phone',
+    scope: SettingsSurface.PERSONAL,
+  },
+  {
     description: 'Workflow and video generation emails',
     group: 'Account',
     href: APP_ROUTES.SETTINGS.NOTIFICATIONS,

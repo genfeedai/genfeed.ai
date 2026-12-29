@@ -48,7 +48,7 @@ export default {
         // HTTPS only, which Apple exempts from export-compliance paperwork.
         ITSAppUsesNonExemptEncryption: false,
         NSCameraUsageDescription:
-          'We need camera access to capture photos and videos for content creation.',
+          'Genfeed uses the camera to scan the sign-in code on your computer.',
         NSMicrophoneUsageDescription:
           'We need microphone access to record video with audio.',
         NSPhotoLibraryUsageDescription:
@@ -64,6 +64,7 @@ export default {
     plugins: [
       'expo-router',
       'expo-apple-authentication',
+      'expo-camera',
       [
         'expo-widgets',
         {

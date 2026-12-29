@@ -1,9 +1,11 @@
 import { BetterAuthModule } from '@api/auth/better-auth/better-auth.module';
 import { AuthBootstrapController } from '@api/auth/controllers/auth-bootstrap.controller';
 import { AuthDesktopController } from '@api/auth/controllers/auth-desktop.controller';
+import { AuthPhoneController } from '@api/auth/controllers/auth-phone.controller';
 import { AuthWhoamiController } from '@api/auth/controllers/auth-whoami.controller';
 import { AuthBootstrapService } from '@api/auth/services/auth-bootstrap.service';
 import { AuthDesktopService } from '@api/auth/services/auth-desktop.service';
+import { AuthPhoneService } from '@api/auth/services/auth-phone.service';
 import { ApiKeysModule } from '@api/collections/api-keys/api-keys.module';
 import { BrandsModule } from '@api/collections/brands/brands.module';
 import { CredentialsCoreModule } from '@api/collections/credentials/credentials-core.module';
@@ -30,6 +32,7 @@ import { PassportModule } from '@nestjs/passport';
     AuthBootstrapController,
     AuthWhoamiController,
     AuthDesktopController,
+    AuthPhoneController,
   ],
   exports: [PassportModule],
   imports: [
@@ -54,6 +57,6 @@ import { PassportModule } from '@nestjs/passport';
     UserSetupModule,
     UsersModule,
   ],
-  providers: [AuthBootstrapService, AuthDesktopService],
+  providers: [AuthBootstrapService, AuthDesktopService, AuthPhoneService],
 })
 export class AuthModule {}

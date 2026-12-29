@@ -1,3 +1,4 @@
+import type { IPhoneSignInClaim } from '@genfeedai/contracts/interfaces';
 import {
   createContext,
   type ReactNode,
@@ -24,6 +25,10 @@ interface MobileAuthContextValue {
     password: string;
   }) => Promise<void>;
   signInWithApple: () => Promise<boolean>;
+  signInWithComputer: (
+    claim: IPhoneSignInClaim,
+    signal: AbortSignal,
+  ) => Promise<boolean>;
   signInWithGoogle: () => Promise<boolean>;
   signOut: () => Promise<void>;
   user: MobileAuthUser | null;
@@ -154,6 +159,18 @@ export function MobileAuthProvider({ children }: { children: ReactNode }) {
     return true;
   }, []);
 
+  const signInWithComputer = useCallback(
+    async (claim: IPhoneSignInClaim, signal: AbortSignal) => {
+      const epoch = ++sessionEpochRef.current;
+      const result = await mobileAuthService.signInWithComputer(claim, signal);
+      if (!result || sessionEpochRef.current !== epoch) return false;
+      setCookieHeader(result.cookieHeader);
+      setUser(result.user);
+      return true;
+    },
+    [],
+  );
+
   const signOut = useCallback(async () => {
     sessionEpochRef.current += 1;
     if (cookieHeader && notificationsService.getDeviceToken()) {
@@ -179,6 +196,7 @@ export function MobileAuthProvider({ children }: { children: ReactNode }) {
       refreshSession,
       signInWithEmail,
       signInWithApple,
+      signInWithComputer,
       signInWithGoogle,
       signOut,
       user,
@@ -190,6 +208,7 @@ export function MobileAuthProvider({ children }: { children: ReactNode }) {
       refreshSession,
       signInWithEmail,
       signInWithApple,
+      signInWithComputer,
       signInWithGoogle,
       signOut,
       user,

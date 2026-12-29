@@ -23,6 +23,7 @@ const EXEMPT: Record<BrandLimitExemption, ExemptRoutes> = {
     ],
     'auth/controllers/auth-bootstrap': 'every route',
     'auth/controllers/auth-desktop': ['signOut', 'authorize', 'status'],
+    'auth/controllers/auth-phone': ['create', 'status', 'confirm', 'cancel'],
     'auth/controllers/auth-whoami': 'every route',
     'collections/agent-memories/controllers/agent-memories': [
       'listPersonal',
