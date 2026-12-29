@@ -76,6 +76,19 @@ export class SchedulerClient {
     );
   }
 
+  /** Why the API would refuse this release, or null when it would create it. */
+  validateScheduledRelease(release: unknown): Promise<string | null> {
+    return this.base.request(
+      'validating a scheduled release',
+      async (http) => {
+        const response = await http.post('/post-groups/validate', { release });
+        const body = response.data?.data ?? response.data;
+        return typeof body?.error === 'string' ? body.error : null;
+      },
+      this.base.failWithDetail('Failed to validate the scheduled release'),
+    );
+  }
+
   /** The releases of a batch the API would refuse, by position (#10134). */
   validateScheduledReleaseBatch(
     releases: readonly unknown[],

@@ -64,12 +64,14 @@ function toActor(
   params?: Record<string, unknown>,
 ): KnowledgeActor {
   const brandId = readOptionalString(params?.brandId) ?? ctx.brandId;
+  // The key context is the signed-in user, whose own `brandId` is a default
+  // pick. It goes first, so it never replaces the brand this call acts in.
   return {
-    ...(brandId ? { brandId } : {}),
+    ...ctx.apiKeyContext,
+    brandId,
     ...(ctx.isWorkflowScoped ? { isWorkflowScoped: true } : {}),
     organizationId: ctx.organizationId,
     userId: ctx.userId,
-    ...ctx.apiKeyContext,
   };
 }
 
@@ -322,9 +324,7 @@ export class AgentKnowledgeToolHandler {
       }));
     // Zero hits never prove the library is empty, so an empty result carries coverage.
     const coverage =
-      passages.length === 0
-        ? await this.readCoverage(ctx, 'search', readPurposes(params.purposes))
-        : undefined;
+      passages.length === 0 ? await this.readCoverage(params, ctx) : undefined;
     return {
       creditsUsed: 0,
       data: {
@@ -351,7 +351,7 @@ export class AgentKnowledgeToolHandler {
   ): Promise<AgentToolResult> {
     const usage: ContextCoverageUsage =
       params.usage === 'context' ? 'context' : 'search';
-    const coverage = await this.contextCoverage.forActor(toActor(ctx), {
+    const coverage = await this.contextCoverage.forActor(toActor(ctx, params), {
       purposes: readPurposes(params.purposes),
       usage,
     });
@@ -367,14 +367,13 @@ export class AgentKnowledgeToolHandler {
 
   /** Coverage is advisory on a search result: a failed read must not fail the search. */
   private async readCoverage(
+    params: Record<string, unknown>,
     ctx: ToolExecutionContext,
-    usage: ContextCoverageUsage,
-    purposes: KnowledgeSourcePurpose[] | undefined,
   ): Promise<ContextCoverage | undefined> {
     try {
-      return await this.contextCoverage.forActor(toActor(ctx), {
-        purposes,
-        usage,
+      return await this.contextCoverage.forActor(toActor(ctx, params), {
+        purposes: readPurposes(params.purposes),
+        usage: 'search',
       });
     } catch {
       return undefined;

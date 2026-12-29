@@ -269,6 +269,12 @@ describe('ReleaseGroupsService', () => {
       { scheduledDate: at },
     ],
     [
+      'pause the whole release',
+      (service) => service.pause('release-1'),
+      'release-1',
+      { action: 'pause' },
+    ],
+    [
       'resume the whole release',
       (service) => service.resume('release-1'),
       'release-1',

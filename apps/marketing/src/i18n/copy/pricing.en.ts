@@ -74,7 +74,11 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
     },
     doneWithYou: {
       cta: serviceOffering.cta,
-      includes: serviceOffering.includes,
+      facts: [
+        'Content every day',
+        '3-month minimum',
+        'Usage and ads billed on top',
+      ],
       name: serviceOffering.name,
     },
     faq: {
@@ -162,7 +166,6 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
     plans: {
       creditsIncluded: (credits) => `${t.fmt(credits)} credits included`,
       customCreditTerms: 'Custom credit terms',
-      enterpriseLink: 'Custom terms? Talk to us about Enterprise',
       from: 'From',
       getStarted: 'Get Started',
       launchBadge: 'Launch price',
@@ -172,7 +175,8 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
       paygName: getPlanLabel('payg'),
       perMonth: '/mo',
       topUpFrom: `Top up from ${t.usd(t.paygMinPurchase)}`,
-      retainer: 'Retainer',
+      seats: (count) =>
+        count === null ? 'Unlimited seats' : `${t.fmt(count)} seats`,
     },
     title: 'Pricing',
   };

@@ -17,8 +17,6 @@ export interface PricingTokens {
   usd: (value: number) => string;
   apiRateCreator: number;
   apiRateFree: number;
-  apiRateScale: number;
-  apiRateTeam: number;
   creatorCredits: number;
   creatorName: string;
   creatorPrice: number;
@@ -125,7 +123,8 @@ export interface PricingPageCopy {
   };
   doneWithYou: {
     cta: string;
-    includes: readonly string[];
+    /** What the retainer gives, its minimum term and what is billed on top. */
+    facts: readonly [string, string, string];
     name: string;
   };
   faq: { items: readonly PricingFaqEntry[]; title: string };
@@ -148,12 +147,14 @@ export interface PricingPageCopy {
     title: string;
   };
   /** `null` keeps the features the pricing package words. */
-  planFeatures: Record<PricingPlanTier, readonly string[]> | null;
+  planFeatures: Record<
+    Exclude<PricingPlanTier, 'team' | 'scale'>,
+    readonly string[]
+  > | null;
   planCtas: Record<PricingPlanTier, string> | null;
   plans: {
     creditsIncluded: (credits: number) => string;
     customCreditTerms: string;
-    enterpriseLink: string;
     from: string;
     getStarted: string;
     launchBadge: string;
@@ -163,7 +164,8 @@ export interface PricingPageCopy {
     paygName: string;
     perMonth: string;
     topUpFrom: string;
-    retainer: string;
+    /** Seat count of a plan; `null` is unlimited. */
+    seats: (count: number | null) => string;
   };
   title: string;
 }

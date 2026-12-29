@@ -125,7 +125,11 @@ describe('previewPolicyHolds', () => {
       ),
     ).resolves.toEqual({ kind: 'unavailable' });
     expect(warnings).toEqual([
-      ['Could not preview the brand Policy holds', failure],
+      [
+        'Could not preview the brand Policy holds',
+        expect.objectContaining({ errorName: 'Error' }),
+      ],
     ]);
+    expect(JSON.stringify(warnings)).not.toContain('API unreachable');
   });
 });

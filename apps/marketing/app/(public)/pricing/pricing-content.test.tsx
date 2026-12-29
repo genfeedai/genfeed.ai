@@ -63,7 +63,7 @@ vi.mock('@services/core/environment.service', () => ({
 }));
 
 describe('PricingContent', () => {
-  it('puts the solo plans in the first row and the team offers in the second', () => {
+  it('puts the solo plans in the first row and the team offers in small boxes below', () => {
     render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
     const card = (name: string) => screen.getByLabelText(name);
     const solo = ['Pay As You Go', 'Creator', 'Pro'].map(card);
@@ -90,15 +90,35 @@ describe('PricingContent', () => {
     expect(solo[2]).not.toHaveTextContent('EARLYGENFEED');
   });
 
-  it('offers Enterprise as a call under the Scale card', () => {
-    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
+  it.each([
+    ['Team', ['$149/mo', '15,000 credits included', '5 seats', 'Start Team']],
+    [
+      'Scale',
+      ['$499/mo', '60,000 credits included', 'Unlimited seats', 'Start Scale'],
+    ],
+    [
+      'Done with you',
+      [
+        'From $999/mo',
+        'Content every day',
+        '3-month minimum',
+        'Usage and ads billed on top',
+        'Book a call',
+      ],
+    ],
+  ])(
+    'says only the price, key facts and button on the %s box',
+    (name, facts) => {
+      render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
+      const box = screen.getByLabelText(name);
 
-    expect(
-      within(screen.getByLabelText('Scale')).getByRole('link', {
-        name: 'Custom terms? Talk to us about Enterprise',
-      }),
-    ).toHaveAttribute('href', '/done-with-you#book');
-  });
+      expect(within(box).queryAllByRole('listitem')).toEqual([]);
+      expect(within(box).getAllByRole('link')).toHaveLength(1);
+      expect(box.textContent?.replaceAll(' ', '')).toBe(
+        [name, ...facts].join('').replaceAll(' ', ''),
+      );
+    },
+  );
 
   it('never prints the per-credit price', () => {
     render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
@@ -214,7 +234,6 @@ describe('PricingContent', () => {
   it('prices Done with you as a from price with a direct booking link', () => {
     render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
     const managed = within(screen.getByLabelText('Done with you'));
-    expect(managed.getByText('From')).toBeInTheDocument();
     expect(managed.getByText('$999')).toBeInTheDocument();
     expect(managed.getByText('3-month minimum')).toBeInTheDocument();
     expect(
@@ -254,11 +273,21 @@ describe('PricingContent', () => {
     expect(pro.getByText('Bring your own key')).toBeInTheDocument();
   });
 
-  it('lists the subscription features on the Scale card', () => {
+  it('keeps the details the small boxes leave out in the compare table', () => {
     render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
-    const scale = within(screen.getByLabelText('Scale'));
-    expect(scale.getByText('Brand model training')).toBeInTheDocument();
-    expect(scale.getByText('600 API requests/min')).toBeInTheDocument();
+    const table = within(screen.getByRole('table', { name: 'Compare plans' }));
+    const teamAndScale = (name: string) =>
+      [
+        ...table
+          .getByRole('row', { name: new RegExp(`^${name}`) })
+          .querySelectorAll('td'),
+      ]
+        .slice(-2)
+        .map((cell) => cell.textContent);
+
+    expect(teamAndScale('Client workspaces')).toEqual(['3', 'Unlimited']);
+    expect(teamAndScale('Brand model training')).toEqual(['—', '✓']);
+    expect(teamAndScale('API requests')).toEqual(['450/min', '600/min']);
   });
 
   it.each([
@@ -285,38 +314,6 @@ describe('PricingContent', () => {
         '10 to 25 posts a day per account',
         'Choose your agent model',
         'Bring your own key',
-      ],
-    ],
-    [
-      'Team',
-      [
-        '15,000 credits included',
-        'Trend scans and competitor ad scans: 10 a day each',
-        'Everything else in Pro',
-        '5 seats',
-        '3 client workspaces',
-        '450 API requests/min',
-      ],
-    ],
-    [
-      'Scale',
-      [
-        '60,000 credits included',
-        'Trend scans and competitor ad scans: 25 a day each',
-        'Everything else in Team',
-        'Unlimited seats and client workspaces',
-        'Brand model training',
-        '600 API requests/min',
-      ],
-    ],
-    [
-      'Done with you',
-      [
-        'Content every day',
-        'Weekly recap call',
-        'Monthly KPI review',
-        '3-month minimum',
-        'Usage and ads billed on top',
       ],
     ],
   ])('shows one-line bullets on the %s card', (name, bullets) => {

@@ -46,6 +46,8 @@ const AGENT_PROMPTS = [
       '## Generation Prompt Quality',
       'A video from chat starts as a draft:',
       'plan the video as several clips or offer that length, and never shorten it without saying so.',
+      'A new agent starts working at once: when they want it paused or switched off first, pass `startPaused` true.',
+      'After saving, tell them whether the result says it is active.',
       '## Recurring Automation Flow',
       '## Workflow Creation Flow',
       '## Livestream Bot Flow',

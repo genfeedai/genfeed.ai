@@ -184,7 +184,10 @@ describe('withOmittedReleases', () => {
 
 describe('prepareToolBatch', () => {
   const client = {
-    scheduler: { validateScheduledReleaseBatch: async () => [] },
+    scheduler: {
+      validateScheduledRelease: async () => null,
+      validateScheduledReleaseBatch: async () => [],
+    },
   };
 
   it.each([
@@ -210,7 +213,15 @@ describe('prepareToolBatch', () => {
   );
 
   it('passes a single release through untouched', async () => {
-    const args = { release: { title: 'Launch' } };
+    const args = {
+      release: {
+        baseContent: 'Hi',
+        status: 'scheduled',
+        targets: [{ credentialId: 'credential-1', platform: 'linkedin' }],
+        timezone: 'UTC',
+        title: 'Launch',
+      },
+    };
 
     expect(
       await prepareToolBatch(client, 'create_scheduled_release', args),

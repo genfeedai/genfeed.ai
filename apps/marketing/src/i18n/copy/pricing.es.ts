@@ -95,10 +95,8 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
     },
     doneWithYou: {
       cta: 'Reservar una llamada',
-      includes: [
+      facts: [
         'Contenido cada día',
-        'Llamada semanal de resumen',
-        'Revisión mensual de KPI',
         'Mínimo de 3 meses',
         'Uso y anuncios aparte',
       ],
@@ -215,26 +213,10 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
         'Elige el modelo de tu agente',
         'Tu propia clave',
       ],
-      scale: [
-        `Análisis de tendencias y de anuncios de la competencia: ${scanLimit(t.scans.scale)} cada uno`,
-        `Todo lo de ${t.teamName}`,
-        'Plazas y espacios de trabajo de clientes ilimitados',
-        'Entrenamiento del modelo de marca',
-        `${t.fmt(t.apiRateScale)} solicitudes a la API/min`,
-      ],
-      team: [
-        `Análisis de tendencias y de anuncios de la competencia: ${scanLimit(t.scans.team)} cada uno`,
-        `Todo lo de ${t.proName}`,
-        `${t.fmt(t.teamSeats)} plazas`,
-        `${t.fmt(t.teamWorkspaces)} espacios de trabajo de clientes`,
-        `${t.fmt(t.apiRateTeam)} solicitudes a la API/min`,
-      ],
     },
     plans: {
       creditsIncluded: (credits) => `${t.fmt(credits)} créditos incluidos`,
       customCreditTerms: 'Condiciones de créditos a medida',
-      enterpriseLink:
-        '¿Condiciones a medida? Habla con nosotros sobre Enterprise',
       from: 'Desde',
       getStarted: 'Empezar',
       launchBadge: 'Precio de lanzamiento',
@@ -244,7 +226,8 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
       paygName: payg,
       perMonth: '/mes',
       topUpFrom: `Recarga desde ${t.usd(t.paygMinPurchase)}`,
-      retainer: 'Acompañamiento',
+      seats: (count) =>
+        count === null ? 'Plazas ilimitadas' : `${t.fmt(count)} plazas`,
     },
     title: 'Precios',
   };

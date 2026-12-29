@@ -13,6 +13,7 @@ import {
   isMcpApprovalRedeemable,
   requiresMcpAgentConfirmation,
 } from '@mcp/services/mcp-approval-gate.util';
+import { logMcpFailure } from '@mcp/services/mcp-failure-log.util';
 import { previewPolicyHolds } from '@mcp/services/mcp-policy-preview.util';
 import {
   approvedExclusions,
@@ -445,7 +446,9 @@ export class McpApprovalRunner {
       approval = await this.deps.client.createApproval(name, args);
     } catch (error: unknown) {
       if (!isCardReview) throw error;
-      this.deps.logger.warn(
+      logMcpFailure(
+        this.deps.logger,
+        'warn',
         `Could not queue the review card for ${name}; asking in the conversation`,
         error,
       );
@@ -475,7 +478,9 @@ export class McpApprovalRunner {
         isRecentRunIncluded: true,
       });
     } catch (error: unknown) {
-      this.deps.logger.warn(
+      logMcpFailure(
+        this.deps.logger,
+        'warn',
         `Could not look up the review card for ${name}`,
         error,
       );
@@ -490,8 +495,10 @@ export class McpApprovalRunner {
         await this.deps.client.confirmApproval(approval.id, 'decline');
         return undefined;
       } catch (error: unknown) {
-        this.deps.logger.warn(
-          `Could not retire review card ${approval.id}; re-reading it`,
+        logMcpFailure(
+          this.deps.logger,
+          'warn',
+          'Could not retire a review card; re-reading it',
           error,
         );
         approval = await this.deps.client
