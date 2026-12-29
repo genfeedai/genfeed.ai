@@ -381,13 +381,9 @@
     "elements": {
       "actions": {
         "edit": "Edit",
-        "editFor": "Edit {name}",
-        "remove": "Remove",
-        "removeFor": "Remove {name}"
+        "remove": "Remove"
       },
       "columns": {
-        "files": "Reference files",
-        "name": "Name",
         "type": "Type"
       },
       "create": {
@@ -399,13 +395,9 @@
         "save": "Save changes",
         "title": "Edit element"
       },
-      "empty": "Keep the locations, styles and props this brand reuses here, each with its description and reference files.",
-      "emptyTitle": "No elements yet",
-      "noMatches": "No elements match",
       "errors": {
         "createFailed": "Could not create the element. Check that the handle is unique in this brand and try again.",
         "invalidHandle": "Handle must be 2–32 characters of lowercase letters, numbers, hyphens, or underscores.",
-        "loadFailed": "Could not load elements",
         "missingName": "Name is required.",
         "removeFailed": "Could not remove the element. Try again.",
         "updateFailed": "Could not save the element. Check that the handle is unique in this brand and try again."
@@ -424,13 +416,11 @@
         "add": "Add from Library",
         "cover": "Cover",
         "count": "{count} of {max} images. Linked, never copied. The first is the cover.",
-        "empty": "No files yet.",
         "galleryTitle": "Add reference files",
         "imageAlt": "Reference file {position} of {name}",
         "limit": "An element can have up to {max} files. Remove one to add another.",
         "moveDown": "Move file {position} down",
         "moveUp": "Move file {position} up",
-        "more": "+{count}",
         "remove": "Remove file {position}",
         "title": "Reference files"
       },
@@ -447,8 +437,13 @@
         "PROP": "Prop",
         "STYLE": "Style"
       },
-      "removed": "Removed {name}.",
-      "title": "Elements"
+      "removed": "Removed {name}."
+    },
+    "list": {
+      "empty": "Create a character, or save the locations, styles and props this brand reuses. Use each one with its @handle.",
+      "emptyTitle": "No references yet",
+      "loadFailed": "Could not load references",
+      "noMatches": "No references match"
     }
   },
   "overview": {

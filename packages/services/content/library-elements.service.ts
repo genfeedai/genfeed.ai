@@ -9,14 +9,19 @@ import { BaseService } from '@services/core/base.service';
 /** One row of the References list: a character or a Library element. */
 export class LibraryElement implements LibraryElementListItem {
   availabilityMode!: LibraryElementListItem['availabilityMode'];
+  availableBrandCount?: number;
   availableBrandIds: string[] = [];
   coverIngredientId: string | null = null;
   description: string | null = null;
+  grantedByOrganizationName: string | null = null;
   handle: string | null = null;
   id!: string;
+  isGranted = false;
+  isShared = false;
   kind!: LibraryElementKind;
   label!: string;
   owningBrandId: string | null = null;
+  owningBrandName: string | null = null;
   referenceIngredientIds: string[] = [];
   updatedAt!: string;
 

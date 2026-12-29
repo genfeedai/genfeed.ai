@@ -110,6 +110,7 @@ describe.skipIf(!connectionString)(
           createMockLogger(),
           new PersonaGrantReadService(prismaService),
         ),
+        new PersonaGrantReadService(prismaService),
       );
     });
 
@@ -119,6 +120,9 @@ describe.skipIf(!connectionString)(
       }
       await prisma.libraryElement.deleteMany({
         where: { organizationId: { in: [orgA, orgB] } },
+      });
+      await prisma.personaGrant.deleteMany({
+        where: { recipientOrganizationId: orgA },
       });
       await prisma.persona.deleteMany({
         where: { organizationId: { in: [orgA, orgB] } },
@@ -410,6 +414,77 @@ describe.skipIf(!connectionString)(
       expect(props.docs.map((row) => [row.kind, row.handle])).toEqual([
         ['PROP', 'listed-by-kind'],
       ]);
+    });
+
+    it('lists a granted character once, in order, without naming its brand', async () => {
+      const db = database();
+      const term = 'paged-with-grant';
+      const day = (number: number) => new Date(Date.UTC(2026, 0, number));
+      const grantedId = id('granted');
+      await db.persona.createMany({
+        data: [
+          { brandId: brandA1, id: id('paged-old'), organizationId: orgA },
+          { brandId: brandB1, id: grantedId, organizationId: orgB },
+        ].map((persona, index) => ({
+          ...persona,
+          handle: `${term}-${index}`,
+          label: persona.id,
+          updatedAt: day(index + 1),
+          userId,
+        })),
+      });
+      await db.personaGrant.create({
+        data: {
+          grantedByUserId: userId,
+          ownerOrganizationId: orgB,
+          personaId: grantedId,
+          recipientOrganizationId: orgA,
+        },
+      });
+      await db.libraryElement.create({
+        data: {
+          availabilityMode: PersonaAvailabilityMode.ALL_BRANDS,
+          brandId: brandA1,
+          handle: `${term}-2`,
+          id: id('paged-new'),
+          label: 'Paged place',
+          organizationId: orgA,
+          type: LibraryElementType.LOCATION,
+          updatedAt: day(3),
+          userId,
+        },
+      });
+
+      const read = (page: number) =>
+        service.list(actor(orgA, brandA1), { limit: 1, page, q: term });
+      const pages = [await read(1), await read(2), await read(3)];
+
+      expect(pages.map((page) => page.totalDocs)).toEqual([3, 3, 3]);
+      expect(pages.flatMap((page) => page.docs.map((row) => row.id))).toEqual([
+        id('paged-new'),
+        grantedId,
+        id('paged-old'),
+      ]);
+      expect(pages[0]?.docs[0]).toMatchObject({
+        availableBrandCount: 2,
+        isGranted: false,
+        isShared: true,
+      });
+      expect(pages[1]?.docs[0]).toMatchObject({
+        brandId: null,
+        grantedByOrganizationName: orgB,
+        isGranted: true,
+        organizationId: orgA,
+        owningBrandId: null,
+        owningBrandName: null,
+      });
+      const props = await service.list(actor(orgA, brandA1), {
+        kind: ['LOCATION'],
+        limit: 10,
+        page: 1,
+        q: term,
+      });
+      expect(props.docs.map((row) => row.id)).toEqual([id('paged-new')]);
     });
   },
 );

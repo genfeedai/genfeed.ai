@@ -189,15 +189,11 @@
         "description": "Décrivez votre personnage, générez et approuvez sa planche de référence, puis choisissez un nom et un @identifiant pour l'enregistrer.",
         "title": "Nouveau personnage"
       },
-      "empty": "Créez un personnage ici, puis réutilisez-le avec @identifiant dans Studio ou avec l'agent.",
-      "emptyTitle": "Aucun personnage pour le moment",
-      "noMatches": "Aucun personnage correspondant",
       "errors": {
         "approveFailed": "Impossible de créer le personnage à partir de cette planche.",
         "brandUnavailable": "La marque sélectionnée n'est pas disponible pour cette page de paramètres.",
         "generateFailed": "Impossible de générer une planche de personnage.",
         "invalidHandle": "L'identifiant doit comporter 2 à 32 caractères : lettres minuscules, chiffres, tirets ou tirets bas.",
-        "loadFailed": "Impossible de charger les personnages.",
         "missingName": "Le nom et l'identifiant sont requis pour enregistrer un personnage."
       },
       "fields": {
@@ -212,7 +208,6 @@
       },
       "list": {
         "libraryColumn": "Bibliothèque",
-        "title": "Personnages",
         "viewInLibrary": "Voir dans la Bibliothèque",
         "viewInLibraryFor": "Voir dans la Bibliothèque les ressources créées avec {name}",
         "actionsFor": "Plus d'actions pour {name}"

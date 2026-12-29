@@ -189,15 +189,11 @@
         "description": "Describe tu personaje, genera y aprueba su hoja de referencia y luego elige un nombre y un @identificador para guardarlo.",
         "title": "Nuevo personaje"
       },
-      "empty": "Crea un personaje aquí y reutilízalo con @identificador en Studio o con el agente.",
-      "emptyTitle": "Aún no hay personajes",
-      "noMatches": "Ningún personaje coincide",
       "errors": {
         "approveFailed": "No se pudo crear el personaje a partir de esta hoja.",
         "brandUnavailable": "La marca seleccionada no está disponible para esta ruta de ajustes.",
         "generateFailed": "No se pudo generar una hoja de personaje.",
         "invalidHandle": "El identificador debe tener entre 2 y 32 caracteres: letras minúsculas, números, guiones o guiones bajos.",
-        "loadFailed": "No se pudieron cargar los personajes.",
         "missingName": "Se necesitan el nombre y el identificador para guardar un personaje."
       },
       "fields": {
@@ -212,7 +208,6 @@
       },
       "list": {
         "libraryColumn": "Biblioteca",
-        "title": "Personajes",
         "viewInLibrary": "Ver en la Biblioteca",
         "viewInLibraryFor": "Ver en la Biblioteca los recursos hechos con {name}",
         "actionsFor": "Más acciones para {name}"

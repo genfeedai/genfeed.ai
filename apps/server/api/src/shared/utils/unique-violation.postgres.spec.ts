@@ -297,7 +297,11 @@ describe.skipIf(!connectionString)('unique violations in PostgreSQL', () => {
       );
 
       const failure = await failureOf(
-        new LibraryElementsService(db, personas).create(scope, {
+        new LibraryElementsService(
+          db,
+          personas,
+          new PersonaGrantReadService(db),
+        ).create(scope, {
           handle,
           label: 'Mine',
           type: 'LOCATION',

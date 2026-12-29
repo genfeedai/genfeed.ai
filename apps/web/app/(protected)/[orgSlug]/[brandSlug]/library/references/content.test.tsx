@@ -3,7 +3,10 @@ import {
   createTestQueryClient,
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
-import type { IPaginatedResponse } from '@genfeedai/contracts/interfaces';
+import type {
+  BrandCharacterListItem,
+  IPaginatedResponse,
+} from '@genfeedai/contracts/interfaces';
 import type { AutoPaginationProps } from '@props/ui/navigation/pagination.props';
 
 // @vitest-environment jsdom
@@ -178,6 +181,9 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
     ) {
       return mocks.getPersonasService;
     }
+    if (created && typeof created === 'object' && 'elements' in created) {
+      return async () => created;
+    }
     return mocks.getImagesService;
   },
 }));
@@ -248,6 +254,28 @@ vi.mock('@services/content/personas.service', () => ({
       reorderReferences: mocks.reorderReferences,
       revokeGrant: mocks.revokeGrant,
       updateAvailability: mocks.updateAvailability,
+    }),
+  },
+}));
+
+// The brand page reads the merged list; it carries the same characters here.
+vi.mock('@services/content/library-elements.service', () => ({
+  LibraryElementsService: {
+    getInstance: () => ({
+      listPage: async (query: object, signal: AbortSignal) => {
+        const page = (await mocks.listCharactersPage(
+          query,
+          signal,
+        )) as IPaginatedResponse<BrandCharacterListItem>;
+        return {
+          ...page,
+          items: page.items.map(({ avatarIngredientId, ...character }) => ({
+            ...character,
+            coverIngredientId: avatarIngredientId ?? null,
+            kind: 'CHARACTER',
+          })),
+        };
+      },
     }),
   },
 }));
@@ -507,9 +535,9 @@ describe('LibraryCharactersPage', () => {
       expect(await screen.findByText('Ben')).toBeVisible();
       expect(
         screen.getByRole('navigation', { name: 'pagination' }),
-      ).toHaveTextContent('1 character / 1 pages');
+      ).toHaveTextContent('1 reference / 1 pages');
       expect(mocks.listCharactersPage).toHaveBeenCalledWith(
-        { limit: ITEMS_PER_PAGE, page: 1, search: '' },
+        { kind: [], limit: ITEMS_PER_PAGE, page: 1, q: '' },
         expect.any(AbortSignal),
       );
     });
@@ -1306,7 +1334,7 @@ describe('LibraryCharactersPage', () => {
     await waitFor(() =>
       expect(
         screen.getByRole('navigation', { name: 'pagination' }),
-      ).toHaveTextContent('61 characters / 5 pages'),
+      ).toHaveTextContent('61 references / 5 pages'),
     );
   });
 });
