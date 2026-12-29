@@ -7,7 +7,6 @@ import { PostAccountFanoutService } from '@api/collections/posts/services/post-a
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { PublishApprovalsService } from '@api/publish-approvals/publish-approvals.service';
 import { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   createInMemoryPrisma,
   createInMemoryTables,
@@ -23,6 +22,7 @@ import {
 } from '@genfeedai/contracts';
 import { createDefaultBrandPublishPolicy } from '@genfeedai/contracts/api-types/contracts/brand-publish-policy.contract';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 vi.unmock('@genfeedai/prisma');
 
@@ -93,18 +93,20 @@ function createWorld({
   }) as {
     $transaction: (work: (tx: unknown) => unknown) => Promise<unknown>;
   };
-  const prisma = new Proxy(client as Row, {
-    get: (known, name: string) =>
-      name === '$transaction'
-        ? async (work: (tx: unknown) => unknown) => {
-            const open = insideTransaction.getStore();
-            if (open) return work(open);
-            return client.$transaction((tx) =>
-              insideTransaction.run(tx, () => work(tx)),
-            );
-          }
-        : known[name],
-  }) as unknown as PrismaService;
+  const prisma = asPrismaService(
+    new Proxy(client as Row, {
+      get: (known, name: string) =>
+        name === '$transaction'
+          ? async (work: (tx: unknown) => unknown) => {
+              const open = insideTransaction.getStore();
+              if (open) return work(open);
+              return client.$transaction((tx) =>
+                insideTransaction.run(tx, () => work(tx)),
+              );
+            }
+          : known[name],
+    }),
+  );
   const logger = createMockLogger();
   const unused = {} as never;
 
