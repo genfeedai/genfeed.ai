@@ -59,6 +59,7 @@ export const storyboardSlideshowToolSchema = z.discriminatedUnion('action', [
     .strict(),
   z.object({ ...run, action: z.literal('get') }).strict(),
   draftStoryboardPlanSchema
+    .omit({ shotCount: true })
     .extend({ ...run, action: z.literal('draft_plan') })
     .strict(),
   z

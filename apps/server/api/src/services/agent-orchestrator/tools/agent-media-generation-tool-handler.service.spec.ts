@@ -7,6 +7,7 @@ import { AgentMediaTextGenerationService } from '@api/services/agent-orchestrato
 import { AgentMediaTransformService } from '@api/services/agent-orchestrator/tools/agent-media-transform.service';
 import { AgentMediaTurboRunService } from '@api/services/agent-orchestrator/tools/agent-media-turbo-run.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { AgentVideoPieceGateService } from '@api/services/agent-orchestrator/tools/agent-video-piece-gate.service';
 import { AgentWritingModelService } from '@api/services/agent-orchestrator/tools/agent-writing-model.service';
 import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
@@ -455,6 +456,50 @@ describe('AgentMediaGenerationToolHandler generateAsIdentity script', () => {
     );
     return { assetGeneration, handler, textGeneration };
   }
+
+  it('makes a separate video after another clip, and still refuses a further clip', async () => {
+    const context = {
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      threadId: 'thread-1',
+      userId: 'user-1',
+    } as ToolExecutionContext;
+    const generateVideo = vi
+      .fn()
+      .mockResolvedValue({ creditsUsed: 0, success: true });
+    const counts = new Map<string, number>();
+    const handler = new AgentMediaGenerationToolHandler(
+      {} as never,
+      { generateVideo } as never,
+      {} as never,
+      {} as never,
+      new AgentVideoPieceGateService(
+        {
+          generateKey: (...parts: string[]) => parts.join(':'),
+          get: async (key: string) => counts.get(key) ?? null,
+          incrWithExpire: async (key: string) =>
+            counts.set(key, (counts.get(key) ?? 0) + 1),
+        } as never,
+        { list: async () => [] } as never,
+        { canStartWork: async () => true } as never,
+        { warn: vi.fn() } as never,
+      ),
+      { refusal: async () => null } as never,
+      { isAvailable: async () => true } as never,
+    );
+    const clip = { prompt: 'A dog runs on a beach', type: 'video' };
+
+    expect(await handler.generate(clip, context)).toMatchObject({
+      success: true,
+    });
+    expect(await handler.generate(clip, context)).toMatchObject({
+      success: false,
+    });
+    expect(
+      await handler.generate({ ...clip, isSeparateVideo: true }, context),
+    ).toMatchObject({ success: true });
+    expect(generateVideo).toHaveBeenCalledTimes(2);
+  });
 
   it('rejects portrait motion without a compatible model before writing a script', async () => {
     const { handler, textGeneration, assetGeneration } =
