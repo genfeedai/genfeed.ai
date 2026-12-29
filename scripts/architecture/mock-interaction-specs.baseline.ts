@@ -54,11 +54,8 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/content-runs/services/brand-remix-source-media.service.spec.ts',
   'apps/server/api/src/collections/editor-projects/services/editor-render.service.spec.ts',
   'apps/server/api/src/collections/evaluations/services/evaluations-cache-invalidation.spec.ts',
-  'apps/server/api/src/collections/images/controllers/upload/images-uploads.controller.spec.ts',
   // keep: Funding and dispatch: what is charged, retained or sent to the provider for a generation is the behaviour.
   'apps/server/api/src/collections/images/services/image-reframe.service.spec.ts',
-  'apps/server/api/src/collections/images/services/image-upscale.service.spec.ts',
-  'apps/server/api/src/collections/images/services/providers/crun-image-generation-provider.adapter.spec.ts',
   'apps/server/api/src/collections/ingredients/controllers/ingredients-operations.controller.spec.ts',
   'apps/server/api/src/collections/long-form-deliveries/services/long-form-deliveries.service.spec.ts',
   'apps/server/api/src/collections/organizations/controllers/organizations-members.controller.authorization.spec.ts',
@@ -70,12 +67,8 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/trends/services/modules/trend-fetch.service.spec.ts',
   'apps/server/api/src/collections/trends/services/modules/trend-video.service.spec.ts',
   'apps/server/api/src/collections/users/controllers/users.controller.spec.ts',
-  'apps/server/api/src/collections/videos/controllers/batch-interpolation.controller.spec.ts',
-  'apps/server/api/src/collections/videos/controllers/captions/videos-captions.controller.spec.ts',
-  'apps/server/api/src/collections/videos/services/crun-video-generation.service.spec.ts',
   // keep: Funding and dispatch: what is charged, retained or sent to the provider for a generation is the behaviour.
   'apps/server/api/src/collections/videos/services/video-generation-provider-dispatch.service.spec.ts',
-  'apps/server/api/src/collections/videos/services/video-reference-mentions.integration.spec.ts',
   // keep: Billing and dispatch: what is held, charged and sent to the provider (platform key, BYOK key, own account) is the behaviour.
   'apps/server/api/src/collections/voices/services/voice-generation.service.spec.ts',
   // keep: The call is the behaviour: it registers and removes BullMQ job schedulers and binds the schedule to its principal; no returned value shows either.
@@ -87,13 +80,11 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   // keep: Security guard (#6689): the principal bound to a saved schedule is the argument of the call; forged or foreign principals must reach persistence unbound.
   'apps/server/api/src/services/agent-orchestrator/tools/agent-workflow-tool-schedule-principal.spec.ts',
   'apps/server/api/src/services/branded-text-generation/branded-text-generation.service.spec.ts',
-  'apps/server/api/src/services/integrations/crun/crun-generation-lifecycle.spec.ts',
   'apps/server/api/src/services/integrations/llm/llm-dispatcher.service.spec.ts',
   'apps/server/api/src/services/media-localization/media-localization.service.spec.ts',
   'apps/server/api/src/services/notifications/workflow-notifications/workflow-notification-delivery.service.spec.ts',
   'apps/server/api/src/services/research-access/research-collection-runner.service.spec.ts',
   'apps/server/api/src/services/uploads/presigned-upload.service.spec.ts',
-  'apps/server/api/src/services/video-completion/video-completion.service.spec.ts',
   'apps/server/api/src/shared/services/base/base.service.spec.ts',
   // keep: A facade whose only behaviour is routing each method to the right sub-service.
   'apps/server/files/src/services/ffmpeg/services/ffmpeg.service.spec.ts',

@@ -1,314 +1,348 @@
-import { CrunImageGenerationProviderAdapter } from '@api/collections/images/services/providers/crun-image-generation-provider.adapter';
-import { mediaGenerationReceiptsStub } from '@api/shared/testing/media-generation-receipts.stub';
+import { NOW } from '@api/collections/credits/services/credits.world.testing';
+import type { CreateImageDto } from '@api/collections/images/dto/create-image.dto';
+import {
+  BRAND_ID,
+  type CrunWorld,
+  createCrunWorld,
+  IMAGE_MODEL,
+  ORG_ID,
+  USER_ID,
+} from '@api/services/integrations/crun/crun.world.testing';
+import type { Row } from '@api/shared/testing/in-memory-tables';
 
-const user = { userId: 'user', organizationId: 'org', brandId: 'brand' };
-const dto = {
-  model: 'crun/google/nano-banana-pro',
-  text: 'Bird',
-  outputs: 4,
-  crunControls: { contractVersion: 'reviewed' },
-  crunQuoteId: 'quote',
-};
-function fixture() {
-  const frozen = {
-    quoteId: 'quote',
-    brandId: 'brand',
-    intentHash: 'a'.repeat(64),
-    request: {
-      model: 'google/nano-banana-pro',
-      input: { prompt: 'Frozen effective prompt', output_format: 'png' },
-    },
-    snapshot: {
-      credits: 0,
-      allocatedCredits: [0, 0, 0, 0],
-      providerQuote: {
-        credentialSource: 'hosted',
-        credentialId: null,
-        credentialFingerprint: 'b'.repeat(64),
-        contractVersion: 'reviewed',
-        inputHash: 'c'.repeat(64),
-      },
-    },
-  };
-  const preview = {
-    preview: vi.fn(),
-    consume: vi.fn().mockResolvedValue({ kind: 'fresh', quote: frozen }),
-    assertCurrent: vi.fn(),
-  };
-  const input = {
-    normalize: vi.fn().mockReturnValue(dto),
-    resolveOutputPersonaId: vi.fn().mockResolvedValue('persona-1'),
-  };
-  const tasks = {
-    prepareTasks: vi.fn().mockImplementation(async (rows) => rows),
-    submit: vi.fn().mockResolvedValue({ isSubmitted: true, taskId: 'opaque' }),
-    findForIngredient: vi.fn().mockResolvedValue(null),
-    failPrepared: vi.fn().mockResolvedValue(undefined),
-  };
-  const billing = {
-    recordSubmissionRejection: vi.fn(),
-    abortUnsubmittedOutput: vi.fn(),
-    bindOutput: vi.fn(),
-    releasePool: vi.fn(),
-  };
-  const credits = { reserveCredits: vi.fn() };
-  let index = 0;
-  const shared = {
-    createMediaDocuments: vi.fn().mockImplementation(async () => ({
-      ingredientData: { id: `ingredient-${index++}` },
-    })),
-  };
-  const prompts = { create: vi.fn().mockResolvedValue({ id: 'prompt' }) };
-  const images = { findOne: vi.fn().mockResolvedValue({ id: 'ingredient-0' }) };
-  const prisma = {
-    ingredient: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
-  };
-  const adapter = new CrunImageGenerationProviderAdapter(
-    preview as never,
-    input as never,
-    tasks as never,
-    billing as never,
-    credits as never,
-    shared as never,
-    prompts as never,
-    images as never,
-    prisma as never,
-    mediaGenerationReceiptsStub(),
-  );
-  const request = { user, originalUrl: '/images' };
-  return {
-    adapter,
-    preview,
-    tasks,
-    billing,
-    shared,
-    prompts,
-    credits,
-    prisma,
-    request,
-    frozen,
-  };
-}
-describe('Crun image admission batch', () => {
-  it('prepares every bound durable row before the first create and returns all four IDs', async () => {
-    const f = fixture();
-    const response = await f.adapter.generateQuoted(
-      user as never,
-      dto as never,
-      f.request as never,
-    );
-    expect(response.data).toMatchObject({
-      id: 'ingredient-0',
-      attributes: {
-        pendingIngredientIds: [
-          'ingredient-0',
-          'ingredient-1',
-          'ingredient-2',
-          'ingredient-3',
-        ],
-      },
-    });
-    expect(f.preview.consume).toHaveBeenCalledTimes(1);
-    expect(f.preview.preview).not.toHaveBeenCalled();
-    expect(f.tasks.prepareTasks).toHaveBeenCalledTimes(1);
-    const rows = f.tasks.prepareTasks.mock.calls[0][0];
-    expect(rows).toHaveLength(4);
-    expect(rows.map((row: { outputIndex: number }) => row.outputIndex)).toEqual(
-      [0, 1, 2, 3],
-    );
-    for (const row of rows)
-      expect(row).toMatchObject({
-        reservationId: null,
-        fundingBinding: { kind: 'free' },
-        inputMetadata: { intentHash: f.frozen.intentHash },
-      });
-    expect(f.tasks.submit).toHaveBeenCalledTimes(4);
-    expect(f.tasks.prepareTasks.mock.invocationCallOrder[0]).toBeLessThan(
-      f.tasks.submit.mock.invocationCallOrder[0],
-    );
-    expect(f.billing.bindOutput.mock.invocationCallOrder[3]).toBeLessThan(
-      f.tasks.submit.mock.invocationCallOrder[0],
-    );
-    for (const call of f.tasks.submit.mock.calls)
-      expect(call[1]).toBe(f.frozen.request);
-    for (const call of f.shared.createMediaDocuments.mock.calls)
-      expect(call[1]).toMatchObject({
-        generationPrompt: 'Frozen effective prompt',
-        groupId: 'quote',
-        personaId: 'persona-1',
-      });
-    expect(f.credits.reserveCredits).not.toHaveBeenCalled();
+vi.unmock('@genfeedai/prisma');
+vi.mock('@genfeedai/config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@genfeedai/config')>()),
+  usesMeteredCredits: () => true,
+}));
+
+const OTHER = '55555555-5555-4555-8555-555555555555';
+
+describe('CrunImageGenerationProviderAdapter.generateQuoted', () => {
+  let world: CrunWorld;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    world = createCrunWorld();
   });
-  it('replay returns all IDs without reserving, creating placeholders, prompts or provider tasks', async () => {
-    const f = fixture();
-    const ingredientIds = [
-      'ingredient-0',
-      'ingredient-1',
-      'ingredient-2',
-      'ingredient-3',
-    ];
-    f.preview.consume.mockResolvedValue({ kind: 'replay', ingredientIds });
-    const response = await f.adapter.generateQuoted(
-      user as never,
-      dto as never,
-      f.request as never,
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const quote = async (extra: Row = {}) => {
+    const intent = world.imageIntent({ outputs: 4, ...extra });
+    const quoted = await world.imagePreview.preview(intent, world.user);
+    return { ...intent, crunQuoteId: quoted.quoteId };
+  };
+  const generate = (dto: Row, extra: Row = {}, user = world.user) =>
+    world.images.generateQuoted(
+      user,
+      dto as unknown as CreateImageDto,
+      world.request(extra),
     );
-    expect(response.data).toMatchObject({
-      attributes: { pendingIngredientIds: ingredientIds },
-    });
-    expect(f.tasks.prepareTasks).not.toHaveBeenCalled();
-    expect(f.tasks.submit).not.toHaveBeenCalled();
-    expect(f.shared.createMediaDocuments).not.toHaveBeenCalled();
-    expect(f.prompts.create).not.toHaveBeenCalled();
-    expect(f.credits.reserveCredits).not.toHaveBeenCalled();
-  });
-  it('a failed all-row preparation sends no provider create', async () => {
-    const f = fixture();
-    f.tasks.prepareTasks.mockRejectedValue(new Error('binding rejected'));
-    await expect(
-      f.adapter.generateQuoted(user as never, dto as never, f.request as never),
-    ).rejects.toThrow('binding rejected');
-    expect(f.tasks.submit).not.toHaveBeenCalled();
-  });
-  describe('compensation after a mid-dispatch failure', () => {
-    it('a throw creating the second ingredient fails the first and releases the pool', async () => {
-      const f = fixture();
-      f.shared.createMediaDocuments
-        .mockResolvedValueOnce({ ingredientData: { id: 'ingredient-0' } })
-        .mockRejectedValueOnce(new Error('create failed'));
-      await expect(
-        f.adapter.generateQuoted(
-          user as never,
-          dto as never,
-          f.request as never,
-        ),
-      ).rejects.toThrow('create failed');
-      expect(f.billing.abortUnsubmittedOutput.mock.calls).toEqual([
-        ['ingredient-0', 'org'],
-      ]);
-      expect(f.billing.releasePool).toHaveBeenCalledTimes(1);
-      expect(f.tasks.prepareTasks).not.toHaveBeenCalled();
-      expect(f.tasks.submit).not.toHaveBeenCalled();
-    });
-    it('a throw during preparation fails every created ingredient and releases the pool', async () => {
-      const f = fixture();
-      f.tasks.prepareTasks.mockRejectedValue(new Error('binding rejected'));
-      await expect(
-        f.adapter.generateQuoted(
-          user as never,
-          dto as never,
-          f.request as never,
-        ),
-      ).rejects.toThrow('binding rejected');
-      expect(
-        f.billing.abortUnsubmittedOutput.mock.calls.map((call) => call[0]),
-      ).toEqual([
-        'ingredient-0',
-        'ingredient-1',
-        'ingredient-2',
-        'ingredient-3',
-      ]);
-      expect(f.billing.releasePool).toHaveBeenCalledTimes(1);
-    });
-    it('a throw during the second submission fails the remaining prepared tasks and releases the pool', async () => {
-      const f = fixture();
-      const states = new Map<string, string>();
-      f.tasks.prepareTasks.mockImplementation(
-        async (rows: { ingredientId: string }[]) =>
-          rows.map((row) => {
-            states.set(row.ingredientId, 'prepared');
-            return {
-              ...row,
-              id: `task-${row.ingredientId}`,
-              state: 'prepared',
-            };
-          }),
-      );
-      f.tasks.findForIngredient.mockImplementation(
-        async (_org: string, id: string) => ({
-          id: `task-${id}`,
-          state: states.get(id),
+  const column = (table: string, name: string) =>
+    world.rows(table).map((row) => row[name]);
+  const holdMetadata = () => world.hold().metadata as Row;
+  const attributes = (response: { data?: unknown }) =>
+    (response.data as { attributes: Row }).attributes;
+  /** Nothing was made, sent or held. */
+  const expectNothingDispatched = () => {
+    expect(world.rows('ingredient')).toEqual([]);
+    expect(world.rows('crunGenerationTask')).toEqual([]);
+    expect(world.rows('creditReservation')).toEqual([]);
+    expect(world.creations()).toEqual([]);
+    expect(world.wallet).toMatchObject({ balance: 1000, heldAmount: 0 });
+  };
+
+  it('returns all four outputs, each stored and bound before the first paid request', async () => {
+    world.settings.personaId = 'persona-1';
+    const dto = await quote();
+
+    const response = await generate(dto);
+
+    const ids = column('ingredient', 'id');
+    expect(ids).toHaveLength(4);
+    expect(response.data).toMatchObject({ id: ids[0] });
+    expect(attributes(response).pendingIngredientIds).toEqual(ids);
+    expect(world.rows('ingredient')).toEqual(
+      ids.map(() =>
+        expect.objectContaining({
+          category: 'IMAGE',
+          generationPrompt: 'A bird',
+          groupId: dto.crunQuoteId,
+          personaId: 'persona-1',
+          status: 'PROCESSING',
         }),
-      );
-      f.tasks.submit
-        .mockImplementationOnce(async (task: { ingredientId: string }) => {
-          states.set(task.ingredientId, 'pending');
-          return { isSubmitted: true, taskId: 'opaque' };
-        })
-        .mockRejectedValueOnce(new Error('provider outage'));
-      await expect(
-        f.adapter.generateQuoted(
-          user as never,
-          dto as never,
-          f.request as never,
-        ),
-      ).rejects.toThrow('provider outage');
-      expect(f.tasks.failPrepared).toHaveBeenCalledTimes(3);
-      expect(
-        f.billing.recordSubmissionRejection.mock.calls.map((call) => call[0]),
-      ).toEqual(['ingredient-1', 'ingredient-2', 'ingredient-3']);
-      expect(f.billing.abortUnsubmittedOutput).not.toHaveBeenCalled();
-      expect(f.billing.releasePool).toHaveBeenCalledTimes(1);
-    });
-    it('does not compensate the success path', async () => {
-      const f = fixture();
-      await f.adapter.generateQuoted(
-        user as never,
-        dto as never,
-        f.request as never,
-      );
-      expect(f.tasks.failPrepared).not.toHaveBeenCalled();
-      expect(f.billing.abortUnsubmittedOutput).not.toHaveBeenCalled();
-      expect(f.billing.recordSubmissionRejection).not.toHaveBeenCalled();
-      expect(f.billing.releasePool).toHaveBeenCalledTimes(1);
-    });
-  });
-  it.each(['approvedRemixQuoteId', 'approvedImageQuote'])(
-    'rejects approved caller budgets without consuming or funding: %s',
-    async (field) => {
-      const f = fixture();
-      const request = {
-        ...f.request,
-        ...(field === 'approvedRemixQuoteId'
-          ? { approvedRemixQuoteId: 'approved' }
-          : { creditsConfig: { approvedImageQuote: { model: dto.model } } }),
-      };
-      await expect(
-        f.adapter.generateQuoted(user as never, dto as never, request as never),
-      ).rejects.toMatchObject({
-        response: { code: 'CRUN_BILLING_UNSUPPORTED' },
+      ),
+    );
+    expect(column('metadata', 'extension')).toEqual(Array(4).fill('PNG'));
+    expect(column('crunGenerationTask', 'outputIndex')).toEqual([0, 1, 2, 3]);
+    for (const task of world.rows('crunGenerationTask'))
+      expect(task).toMatchObject({
+        fundingBinding: { kind: 'reservation' },
+        inputMetadata: {
+          intentHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+          referenceCount: 0,
+        },
+        reservationId: world.hold().id,
+        state: 'pending',
       });
-      expect(f.preview.consume).not.toHaveBeenCalled();
-      expect(f.tasks.submit).not.toHaveBeenCalled();
-      expect(f.shared.createMediaDocuments).not.toHaveBeenCalled();
+    expect(holdMetadata()).toMatchObject({
+      boundOutputIds: ids,
+      dispatchClosed: true,
+    });
+    expect(world.hold()).toMatchObject({ amount: 24, status: 'RESERVED' });
+    expect(world.wallet).toMatchObject({ balance: 1000, heldAmount: 24 });
+    expect(world.creations().map((call) => call.storedTasks)).toEqual([
+      4, 4, 4, 4,
+    ]);
+    // Crun gets the input exactly as it was quoted.
+    const [estimate] = world.calls;
+    for (const creation of world.creations())
+      expect(creation.input).toEqual(estimate.input);
+  });
+
+  it('answers a repeat of the same quote with the same outputs and no second charge', async () => {
+    const dto = await quote();
+    const first = attributes(await generate(dto)).pendingIngredientIds;
+    const callCount = world.calls.length;
+
+    const replay = await generate(dto);
+
+    expect(attributes(replay).pendingIngredientIds).toEqual(first);
+    expect(world.calls).toHaveLength(callCount);
+    expect(world.rows('ingredient')).toHaveLength(4);
+    expect(world.rows('prompt')).toHaveLength(1);
+    expect(world.rows('crunGenerationTask')).toHaveLength(4);
+    expect(world.rows('creditReservation')).toHaveLength(1);
+    expect(world.wallet.heldAmount).toBe(24);
+  });
+
+  it('gives another member neither the outputs nor the quote of a generation', async () => {
+    const dto = await quote();
+    await generate(dto);
+
+    await expect(
+      generate(dto, {}, { ...world.user, id: OTHER, userId: OTHER }),
+    ).rejects.toMatchObject({ response: { code: 'CRUN_QUOTE_STALE' } });
+    expect(world.rows('crunGenerationTask')).toHaveLength(4);
+  });
+
+  it('holds no platform credits on the organization own Crun key', async () => {
+    world.settings.isByok = true;
+
+    await generate(await quote());
+
+    expect(world.rows('creditReservation')).toEqual([]);
+    expect(world.wallet).toMatchObject({ balance: 1000, heldAmount: 0 });
+    for (const output of world.rows('ingredient'))
+      expect(output.generationBilling).toMatchObject({
+        kind: 'byok',
+        state: 'pending',
+        submissionIntentProvider: 'crun',
+        userId: USER_ID,
+      });
+    for (const task of world.rows('crunGenerationTask'))
+      expect(task).toMatchObject({
+        credentialSource: 'byok',
+        fundingBinding: { kind: 'byok' },
+        reservationId: null,
+      });
+    expect(world.creations().map((call) => call.apiKey)).toEqual(
+      Array(4).fill('customer-key'),
+    );
+  });
+
+  it('holds nothing for a free model', async () => {
+    world.makeFree();
+
+    await generate(await quote());
+
+    expect(world.rows('creditReservation')).toEqual([]);
+    for (const task of world.rows('crunGenerationTask'))
+      expect(task).toMatchObject({
+        fundingBinding: { kind: 'free' },
+        reservationId: null,
+        state: 'pending',
+      });
+  });
+
+  it('quotes for itself, on the reviewed contract, when the caller sends no quote', async () => {
+    await generate({ model: IMAGE_MODEL, outputs: 1, text: 'A bird' });
+
+    expect(world.calls.map((call) => call.route)).toEqual([
+      'estimate-credits',
+      'CreateTask',
+    ]);
+    expect(column('crunGenerationTask', 'contractVersion')).toEqual([
+      world.version(IMAGE_MODEL),
+    ]);
+    expect(world.hold()).toMatchObject({ amount: 6, status: 'RESERVED' });
+  });
+
+  it('reports why no quote is available and dispatches nothing', async () => {
+    for (const model of world.rows('model')) (model as Row).isActive = false;
+
+    await expect(
+      generate({
+        crunControls: { contractVersion: world.version(IMAGE_MODEL) },
+        model: IMAGE_MODEL,
+        text: 'A bird',
+      }),
+    ).rejects.toMatchObject({ response: { code: 'CRUN_MODEL_UNAVAILABLE' } });
+    expectNothingDispatched();
+  });
+
+  it.each<[string, Row, Row]>([
+    ['a remix budget on the request', {}, { approvedRemixQuoteId: 'approved' }],
+    ['a remix budget in the body', { approvedRemixQuoteId: 'approved' }, {}],
+    [
+      'an approved image quote',
+      {},
+      { creditsConfig: { approvedImageQuote: { model: IMAGE_MODEL } } },
+    ],
+  ])('refuses %s without using up the quote', async (_name, body, extra) => {
+    const dto = await quote();
+
+    await expect(generate({ ...dto, ...body }, extra)).rejects.toMatchObject({
+      response: { code: 'CRUN_BILLING_UNSUPPORTED' },
+    });
+    expectNothingDispatched();
+    await generate(dto);
+    expect(world.rows('ingredient')).toHaveLength(4);
+  });
+
+  it.each([{ logo: true }, { headline: 'Sale' }])(
+    'refuses the brand layer %j without using up the quote',
+    async (brandLayer) => {
+      const dto = await quote();
+
+      await expect(generate({ ...dto, brandLayer })).rejects.toMatchObject({
+        response: { code: 'CRUN_BRAND_LAYER_UNSUPPORTED' },
+      });
+      expectNothingDispatched();
+      await generate(dto);
+      expect(world.rows('ingredient')).toHaveLength(4);
     },
   );
-  it('rejects a brand layer before consuming the quote', async () => {
-    const f = fixture();
-    await expect(
-      f.adapter.generateQuoted(
-        user as never,
-        { ...dto, brandLayer: { logo: true } } as never,
-        f.request as never,
-      ),
-    ).rejects.toMatchObject({
-      response: { code: 'CRUN_BRAND_LAYER_UNSUPPORTED' },
+
+  describe('an enhanced prompt', () => {
+    const typed = { generationOriginalPrompt: 'Original idea' };
+    const seedPrompt = (columns: Row = {}) =>
+      world.seed('prompt', {
+        brandId: BRAND_ID,
+        enhanced: 'A bird',
+        id: OTHER,
+        organizationId: ORG_ID,
+        original: 'Original idea',
+        userId: USER_ID,
+        ...columns,
+      });
+
+    it('is refused when no stored prompt says where it came from', async () => {
+      const dto = await quote();
+
+      await expect(generate(dto, typed)).rejects.toMatchObject({
+        response: { code: 'CRUN_ENHANCEMENT_REQUIRED' },
+      });
+      expectNothingDispatched();
+      expect(world.rows('prompt')).toEqual([]);
     });
-    expect(f.preview.consume).not.toHaveBeenCalled();
-    expect(f.tasks.submit).not.toHaveBeenCalled();
+
+    it.each<[string, Row]>([
+      ['of another organization', { organizationId: 'org-2' }],
+      ['of another member', { userId: OTHER }],
+      ['that was enhanced from other words', { original: 'Something else' }],
+    ])('is refused on a stored prompt %s', async (_name, columns) => {
+      seedPrompt(columns);
+
+      await expect(
+        generate({ ...(await quote()), promptId: OTHER }, typed),
+      ).rejects.toMatchObject({
+        response: { code: 'CRUN_ENHANCEMENT_REQUIRED' },
+      });
+      expectNothingDispatched();
+    });
+
+    it('is generated from the stored prompt that records both texts', async () => {
+      seedPrompt();
+
+      await generate(await quote({ promptId: OTHER }), typed);
+
+      expect(column('ingredient', 'promptId')).toEqual(Array(4).fill(OTHER));
+      expect(world.rows('prompt')).toHaveLength(1);
+    });
   });
-  it('requires persisted provenance when original differs, before consuming quote', async () => {
-    const f = fixture();
-    await expect(
-      f.adapter.generateQuoted(
-        user as never,
-        dto as never,
-        { ...f.request, generationOriginalPrompt: 'Original idea' } as never,
-      ),
-    ).rejects.toMatchObject({
-      response: { code: 'CRUN_ENHANCEMENT_REQUIRED' },
+
+  describe('a failure part way through', () => {
+    const expectAllFailedAndFreed = (outputCount: number) => {
+      expect(column('ingredient', 'status')).toEqual(
+        Array(outputCount).fill('FAILED'),
+      );
+      expect(world.hold().status).toBe('RELEASED');
+      expect(world.wallet).toMatchObject({ balance: 1000, heldAmount: 0 });
+      expect(world.creations()).toEqual([]);
+      expect(world.rows('crunGenerationTask')).toEqual([]);
+    };
+
+    it('fails the first output and frees the hold when the second cannot be created', async () => {
+      const dto = await quote();
+      world.failures.push({
+        error: 'create failed',
+        skip: 1,
+        statement: 'metadata.create',
+      });
+
+      await expect(generate(dto)).rejects.toThrow('create failed');
+
+      expectAllFailedAndFreed(1);
     });
-    expect(f.preview.consume).not.toHaveBeenCalled();
-    expect(f.prompts.create).not.toHaveBeenCalled();
+
+    it('fails every output and sends nothing when the task rows cannot all be stored', async () => {
+      const dto = await quote();
+      world.failures.push({
+        error: 'binding rejected',
+        skip: 2,
+        statement: 'crunGenerationTask.create',
+      });
+
+      await expect(generate(dto)).rejects.toThrow('binding rejected');
+
+      expectAllFailedAndFreed(4);
+    });
+
+    it('fails the outputs not yet sent and keeps the sent one funded', async () => {
+      const dto = await quote();
+      // The model check that precedes the second paid request.
+      world.failures.push({
+        error: 'provider outage',
+        matches: (args) => Boolean((args.select as Row | undefined)?.id),
+        skip: 1,
+        statement: 'model.findFirst',
+      });
+
+      await expect(generate(dto)).rejects.toThrow('provider outage');
+      expect(column('crunGenerationTask', 'state')).toEqual([
+        'pending',
+        'provider-failed',
+        'provider-failed',
+        'provider-failed',
+      ]);
+      await world.finalizeRefused();
+
+      const [, ...unsent] = column('ingredient', 'id');
+      expect(column('ingredient', 'status')).toEqual([
+        'PROCESSING',
+        'FAILED',
+        'FAILED',
+        'FAILED',
+      ]);
+      expect(holdMetadata().failedOutputIds).toEqual(unsent);
+      expect(world.hold().status).toBe('RESERVED');
+      expect(world.wallet.heldAmount).toBe(24);
+      expect(world.creations()).toHaveLength(1);
+    });
   });
 });
