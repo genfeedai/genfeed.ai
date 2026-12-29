@@ -12,6 +12,7 @@ import {
 import { toAudioDataUri } from '@api/services/integrations/replicate/helpers/audio-data-uri.util';
 import { resolvePredictionTarget } from '@api/services/integrations/replicate/helpers/replicate-prediction-target.util';
 import { ReplicateQuotaCircuitBreaker } from '@api/services/integrations/replicate/helpers/replicate-quota-circuit-breaker';
+import { createSendOnceFetch } from '@api/services/integrations/replicate/helpers/replicate-send-once.util';
 import { createPredictionRetryingThrottle } from '@api/services/integrations/replicate/helpers/replicate-throttle-retry.util';
 import {
   type SpeechSegmentation,
@@ -109,6 +110,7 @@ export class ReplicateService {
     // Eager initialization - create client in constructor to avoid race conditions
     this.client = new Replicate({
       auth: this.configService.get('REPLICATE_KEY'),
+      fetch: createSendOnceFetch(),
     });
   }
 
@@ -135,7 +137,10 @@ export class ReplicateService {
 
   private getClientForRequest(apiKeyOverride?: string): Replicate {
     if (apiKeyOverride) {
-      return new Replicate({ auth: apiKeyOverride });
+      return new Replicate({
+        auth: apiKeyOverride,
+        fetch: createSendOnceFetch(),
+      });
     }
     if (!this.configService.get('REPLICATE_KEY')?.trim()) {
       throw new MissingProviderKeyException('Replicate', 'REPLICATE_KEY');
