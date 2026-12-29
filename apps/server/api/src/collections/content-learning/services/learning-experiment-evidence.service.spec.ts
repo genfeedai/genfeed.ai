@@ -1,502 +1,522 @@
-import type { LearningDependencyService } from '@api/collections/content-learning/services/learning-dependency.service';
 import { LearningExperimentEvidenceService } from '@api/collections/content-learning/services/learning-experiment-evidence.service';
-import { learningHash } from '@api/collections/content-learning/services/learning-operation.service';
-import type { LearningDependencyKindV1 } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
-import type {
-  ContentLearningExperimentEvent,
-  ContentLearningOpportunity,
-  LlmVendorCost,
-  Prisma,
-} from '@genfeedai/prisma';
-import { asPrismaService } from '@libs/prisma/prisma.mock';
-import { describe, expect, it, vi } from 'vitest';
+import {
+  createLineageWorld,
+  ORG,
+  OTHER_ORG,
+} from '@api/collections/content-learning/services/learning-lineage.world.testing';
+import type { Row } from '@api/shared/testing/in-memory-tables';
 
-vi.mock('@api/shared/modules/prisma/prisma.service', () => ({
-  PrismaService: class {},
-}));
-function fixture() {
-  const input: Parameters<LearningExperimentEvidenceService['append']>[0] = {
-    organizationId: 'org',
-    opportunityId: 'opportunity',
-    eventKey: 'artifact-event',
-    sourceKind: 'post',
-    sourceId: 'post',
-    sourceRevision: '2',
-    occurredAt: new Date('2026-10-01'),
-    payload: {
-      kind: 'artifact',
-      artifactHash: 'artifact',
-      ingredientVersions: [],
-      textNonempty: true,
-      generationClosed: true,
-    },
-  };
-  const opportunity: Pick<
-    ContentLearningOpportunity,
-    | 'id'
-    | 'experimentId'
-    | 'enrollmentId'
-    | 'organizationId'
-    | 'brandId'
-    | 'credentialId'
-  > = {
-    id: 'opportunity',
-    experimentId: 'experiment',
-    enrollmentId: 'enrollment',
-    organizationId: 'org',
-    brandId: 'brand',
-    credentialId: 'credential',
-  };
-  const original: Pick<ContentLearningExperimentEvent, 'id' | 'fingerprint'> = {
-    id: 'original',
-    fingerprint: 'old-fingerprint',
-  };
-  const ledger: Pick<
-    LlmVendorCost,
-    'id' | 'vendorCostMicros' | 'costEvidence' | 'updatedAt'
-  > = {
-    id: 'ledger',
-    vendorCostMicros: 100,
-    costEvidence: 'observed',
-    updatedAt: new Date('2026-10-01'),
-  };
-  const attempts: Array<
-    Pick<ContentLearningExperimentEvent, 'id' | 'opportunityId'>
-  > = [{ id: 'attempt-event', opportunityId: 'opportunity' }];
-  let latest: Pick<
-    ContentLearningExperimentEvent,
-    'id' | 'fingerprint'
-  > | null = null;
-  const tx = {
-    $queryRaw: vi.fn().mockResolvedValue([]),
-    contentLearningOpportunity: {
-      findFirst: vi
-        .fn()
-        .mockImplementation((): typeof opportunity | null => opportunity),
-    },
-    contentLearningExperimentEvent: {
-      findFirst: vi
-        .fn()
-        .mockImplementation(
-          ({
-            where,
-          }: {
-            where: Prisma.ContentLearningExperimentEventWhereInput;
-          }) => (where.id === original.id ? original : latest),
-        ),
-      create: vi
-        .fn()
-        .mockImplementation(
-          ({
-            data,
-          }: {
-            data: Prisma.ContentLearningExperimentEventUncheckedCreateInput;
-          }) => {
-            latest = { id: 'event', fingerprint: data.fingerprint };
-            return { ...data, ...latest };
-          },
-        ),
-    },
-  };
-  const root = {
-    $transaction: vi
-      .fn()
-      .mockImplementation((apply: (client: typeof tx) => Promise<unknown>) =>
-        apply(tx),
-      ),
-    contentLearningOpportunity: { findFirst: vi.fn() },
-    contentLearningExperimentEvent: {
-      findFirst: vi.fn(),
-      findMany: vi.fn().mockResolvedValue(attempts),
-    },
-    llmVendorCost: { findFirst: vi.fn().mockImplementation(() => ledger) },
-    mediaVendorCost: { findFirst: vi.fn().mockImplementation(() => ledger) },
-  };
-  const dependencies = {
-    invalidate: vi.fn(),
-    link: vi.fn(),
-    resolve: vi
-      .fn()
-      .mockImplementation(
-        (
-          kind: LearningDependencyKindV1,
-          id: string,
-          organizationId: string | null,
-          _client: Prisma.TransactionClient,
-        ) => ({ kind, id, organizationId, version: '1' }),
-      ),
-  };
-  const service = new LearningExperimentEvidenceService(
-    asPrismaService(root),
-    dependencies as unknown as LearningDependencyService,
-  );
-  function assertEntry(
-    mode: 'shared' | 'exclusive' = 'shared',
-    hasOrganizationFence = mode === 'shared',
-  ) {
-    expect(root.$transaction).toHaveBeenCalledTimes(1);
-    const fenceCalls = hasOrganizationFence ? 2 : 1;
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(fenceCalls);
-    expect(tx.$queryRaw.mock.calls[0][0].join('')).toContain(
-      mode === 'shared'
-        ? 'pg_advisory_xact_lock_shared(5728, 1)'
-        : 'pg_advisory_xact_lock(5728, 1)',
-    );
-    if (hasOrganizationFence) {
-      expect(tx.$queryRaw.mock.calls[1][0].join('?')).toBe(
-        'SELECT pg_advisory_xact_lock_shared(?::int, hashtext(?))::text',
-      );
-      expect(tx.$queryRaw.mock.calls[1].slice(1)).toEqual([5729, 'org']);
-    }
-    for (const mock of [
-      tx.contentLearningOpportunity.findFirst,
-      tx.contentLearningExperimentEvent.findFirst,
-      tx.contentLearningExperimentEvent.create,
-    ])
-      if (mock.mock.invocationCallOrder.length)
-        expect(
-          tx.$queryRaw.mock.invocationCallOrder[fenceCalls - 1],
-        ).toBeLessThan(mock.mock.invocationCallOrder[0]);
-    expect(root.contentLearningOpportunity.findFirst).not.toHaveBeenCalled();
-    expect(
-      root.contentLearningExperimentEvent.findFirst,
-    ).not.toHaveBeenCalled();
-  }
+vi.unmock('@genfeedai/prisma');
+
+type AppendInput = Parameters<LearningExperimentEvidenceService['append']>[0];
+
+const ATTEMPT = {
+  allocationWeights: [0.5, 0.5],
+  attemptId: 'attempt-1',
+  model: 'model-1',
+  opportunityIds: ['opportunity-1', 'opportunity-2'],
+  organizationId: ORG,
+  provider: 'provider-1',
+  startedAt: new Date('2026-10-01T08:00:00Z'),
+};
+
+const artifact: AppendInput = {
+  eventKey: 'artifact-1',
+  occurredAt: new Date('2026-10-01T07:00:00Z'),
+  opportunityId: 'opportunity-1',
+  organizationId: ORG,
+  payload: {
+    artifactHash: 'hash-1',
+    generationClosed: true,
+    ingredientVersions: [],
+    kind: 'artifact',
+    textNonempty: true,
+  },
+  sourceId: 'decision-1',
+  sourceKind: 'decision',
+  sourceRevision: '1',
+};
+
+/** Two opportunities of one experiment, and the decision behind the first. */
+function createWorld() {
+  const world = createLineageWorld();
+  const { tables } = world;
+  for (const number of [1, 2])
+    tables.insert('contentLearningOpportunity', {
+      brandId: 'brand-1',
+      credentialId: 'credential-1',
+      enrollmentId: `enrollment-${number}`,
+      experimentId: 'experiment-1',
+      id: `opportunity-${number}`,
+      organizationId: ORG,
+      specHash: 'spec-1',
+    });
+  tables.insert('contentLearningDecision', {
+    id: 'decision-1',
+    organizationId: ORG,
+    payloadHash: 'decision-hash',
+  });
   return {
-    service,
-    input,
-    opportunity,
-    original,
-    ledger,
-    attempts,
-    root,
-    tx,
-    dependencies,
-    assertEntry,
-    setPrior(row: typeof original) {
-      latest = row;
-    },
+    ...world,
+    evidence: new LearningExperimentEvidenceService(
+      world.prisma,
+      world.dependencies,
+    ),
+    events: () => tables.table('contentLearningExperimentEvent'),
+    /** The provider's bill for the attempt. */
+    bill: (columns: Row = {}, table = 'llmVendorCost') =>
+      tables.insert(table, {
+        costEvidence: 'observed',
+        id: 'ledger-1',
+        learningAttemptId: ATTEMPT.attemptId,
+        organizationId: ORG,
+        updatedAt: new Date('2026-10-01T09:00:00Z'),
+        vendorCostMicros: 100,
+        ...columns,
+      }),
   };
 }
-describe('same-client fenced experiment evidence append', () => {
-  it('appends typed ordinary artifact evidence after shared opportunity scope read with exact fields/hash/source links', async () => {
-    const f = fixture();
-    const event = await f.service.append(f.input);
-    expect(event).toMatchObject({
-      experimentId: 'experiment',
-      opportunityId: 'opportunity',
-      enrollmentId: 'enrollment',
-      organizationId: 'org',
-      brandId: 'brand',
-      credentialId: 'credential',
-      eventKey: f.input.eventKey,
-      kind: 'artifact',
-      payload: f.input.payload,
-      occurredAt: f.input.occurredAt,
-      observedAt: expect.any(Date),
-      fingerprint: learningHash([
-        f.input.eventKey,
-        f.input.sourceKind,
-        f.input.sourceId,
-        f.input.sourceRevision,
-        f.input.occurredAt.toISOString(),
-        f.input.payload,
-      ]),
-    });
-    expect(f.tx.contentLearningOpportunity.findFirst).toHaveBeenCalledWith({
-      where: { id: 'opportunity', organizationId: 'org', isDeleted: false },
-      select: {
-        brandId: true,
-        credentialId: true,
-        enrollmentId: true,
-        experimentId: true,
-        id: true,
-        organizationId: true,
-      },
-    });
-    expect(f.tx.contentLearningExperimentEvent.findFirst).toHaveBeenCalledWith({
-      where: {
-        experimentId: 'experiment',
-        organizationId: 'org',
-        eventKey: f.input.eventKey,
-        isDeleted: false,
-      },
-    });
-    expect(f.dependencies.resolve).toHaveBeenNthCalledWith(
-      1,
-      'post',
-      'post',
-      'org',
-      f.tx,
-    );
-    expect(f.dependencies.resolve).toHaveBeenNthCalledWith(
-      2,
-      'experiment-event',
-      'event',
-      'org',
-      f.tx,
-    );
-    expect(f.dependencies.link).toHaveBeenCalledWith(
-      f.tx,
-      { kind: 'post', id: 'post', organizationId: 'org', version: '1' },
+
+type World = ReturnType<typeof createWorld>;
+
+const settle = (world: World, ledgerKind: 'llm' | 'media' = 'llm') =>
+  world.evidence.recordCostSettlement({
+    attemptId: ATTEMPT.attemptId,
+    ledgerId: 'ledger-1',
+    ledgerKind,
+    organizationId: ORG,
+  });
+
+const settlements = (world: World) =>
+  world.events().filter((event) => event.kind === 'cost_settlement');
+
+describe('storing evidence of an experiment', () => {
+  it('stores the event under its opportunity and links it to its source', async () => {
+    const world = createWorld();
+
+    const event = await world.evidence.append(artifact);
+
+    expect(world.events()).toMatchObject([
       {
-        kind: 'experiment-event',
-        id: 'event',
-        organizationId: 'org',
-        version: '1',
+        brandId: 'brand-1',
+        credentialId: 'credential-1',
+        enrollmentId: 'enrollment-1',
+        eventKey: 'artifact-1',
+        experimentId: 'experiment-1',
+        id: event.id,
+        kind: 'artifact',
+        occurredAt: artifact.occurredAt,
+        opportunityId: 'opportunity-1',
+        organizationId: ORG,
+        payload: artifact.payload,
       },
-    );
-    expect(f.dependencies.invalidate).not.toHaveBeenCalled();
-    f.assertEntry();
-  });
-  it('corrects under exclusive fence with exact scoped original invalidation before creation', async () => {
-    const f = fixture();
-    f.input.supersedesId = 'original';
-    expect(await f.service.append(f.input)).toMatchObject({
-      supersedesId: 'original',
-    });
-    expect(
-      f.tx.contentLearningExperimentEvent.findFirst,
-    ).toHaveBeenNthCalledWith(2, {
-      where: {
-        id: 'original',
-        organizationId: 'org',
-        opportunityId: 'opportunity',
-        isDeleted: false,
+    ]);
+    expect(world.sourcesOf('experiment-event', event.id)).toEqual([
+      {
+        id: 'decision-1',
+        kind: 'decision',
+        organizationId: ORG,
+        version: 'decision-hash',
       },
-      select: { id: true },
-    });
-    expect(f.dependencies.invalidate).toHaveBeenCalledWith(
-      'experiment-event',
-      'original',
-      f.tx,
-      'org',
-    );
-    expect(f.dependencies.invalidate).toHaveBeenCalledTimes(1);
-    expect(f.dependencies.invalidate.mock.invocationCallOrder[0]).toBeLessThan(
-      f.tx.contentLearningExperimentEvent.create.mock.invocationCallOrder[0],
-    );
-    f.assertEntry('exclusive');
+    ]);
   });
-  it('rejects missing correction original without invalidation or create after exclusive entry', async () => {
-    const f = fixture();
-    f.input.supersedesId = 'missing';
-    await expect(f.service.append(f.input)).rejects.toThrow(
-      'Correction scope mismatch',
-    );
-    expect(f.dependencies.invalidate).not.toHaveBeenCalled();
-    expect(f.tx.contentLearningExperimentEvent.create).not.toHaveBeenCalled();
-    f.assertEntry('exclusive');
+
+  it('answers a repeated event with the stored one', async () => {
+    const world = createWorld();
+    const event = await world.evidence.append(artifact);
+
+    await expect(world.evidence.append(artifact)).resolves.toEqual(event);
+
+    expect(world.events()).toHaveLength(1);
   });
-  it.each(['same', 'changed'])(
-    'keeps correction %s fingerprint replay before original lookup/invalidation',
-    async (kind) => {
-      const f = fixture();
-      f.input.supersedesId = 'original';
-      const prior = {
-        id: 'previous',
-        fingerprint:
-          kind === 'same'
-            ? learningHash([
-                f.input.eventKey,
-                f.input.sourceKind,
-                f.input.sourceId,
-                f.input.sourceRevision,
-                f.input.occurredAt.toISOString(),
-                f.input.payload,
-              ])
-            : 'changed-fingerprint',
-      };
-      f.setPrior(prior);
-      const result = f.service.append(f.input);
-      if (kind === 'same') expect(await result).toBe(prior);
-      else
-        await expect(result).rejects.toThrow(
-          'Immutable event key payload conflict',
-        );
-      expect(
-        f.tx.contentLearningExperimentEvent.findFirst,
-      ).toHaveBeenCalledTimes(1);
-      for (const mock of [
-        f.dependencies.invalidate,
-        f.dependencies.resolve,
-        f.dependencies.link,
-        f.tx.contentLearningExperimentEvent.create,
-      ])
-        expect(mock).not.toHaveBeenCalled();
-      f.assertEntry('exclusive');
-    },
-  );
-  it.each(['opportunity', 'fence'])(
-    'propagates missing/failed %s before event/dependency work',
-    async (kind) => {
-      const f = fixture(),
-        failure = new Error('fence failed');
-      if (kind === 'opportunity')
-        f.tx.contentLearningOpportunity.findFirst.mockResolvedValue(null);
-      else f.tx.$queryRaw.mockRejectedValue(failure);
-      const result = f.service.append(f.input);
-      if (kind === 'opportunity')
-        await expect(result).rejects.toThrow('Opportunity scope mismatch');
-      else {
-        await expect(result).rejects.toBe(failure);
-        expect(
-          f.tx.contentLearningOpportunity.findFirst,
-        ).not.toHaveBeenCalled();
-      }
-      for (const mock of [
-        f.tx.contentLearningExperimentEvent.findFirst,
-        f.tx.contentLearningExperimentEvent.create,
-        f.dependencies.invalidate,
-        f.dependencies.resolve,
-        f.dependencies.link,
-      ])
-        expect(mock).not.toHaveBeenCalled();
-      f.assertEntry('shared', kind === 'opportunity');
-    },
-  );
-  it.each(['llm-ledger', 'media-ledger', 'config', 'invalid-kind'])(
-    'preserves dependency source mapping/global scope and invalid-kind timing for %s',
-    async (kind) => {
-      const f = fixture();
-      f.input.sourceKind = kind;
-      const result = f.service.append(f.input);
-      if (kind === 'invalid-kind') {
-        await expect(result).rejects.toThrow('Invalid dependency identity');
-        expect(
-          f.tx.contentLearningExperimentEvent.create,
-        ).toHaveBeenCalledTimes(1);
-        expect(f.dependencies.resolve).not.toHaveBeenCalled();
-        expect(f.dependencies.link).not.toHaveBeenCalled();
-      } else {
-        await result;
-        expect(f.dependencies.resolve).toHaveBeenNthCalledWith(
-          1,
-          kind === 'llm-ledger'
-            ? 'llm_vendor_cost'
-            : kind === 'media-ledger'
-              ? 'media_vendor_cost'
-              : 'config',
-          'post',
-          kind === 'config' ? null : 'org',
-          f.tx,
-        );
-      }
-      f.assertEntry();
-    },
-  );
-  it.each([undefined, ''])(
-    'retains ordinary shared truthiness for supersedesId=%s',
-    async (supersedesId) => {
-      const f = fixture();
-      await f.service.append({ ...f.input, supersedesId });
-      expect(f.dependencies.invalidate).not.toHaveBeenCalled();
-      expect(
-        f.tx.contentLearningExperimentEvent.findFirst,
-      ).toHaveBeenCalledTimes(1);
-      f.assertEntry();
-    },
-  );
-  it('records fixed provider attempt through real shared append without a provider call', async () => {
-    const f = fixture(),
-      startedAt = new Date('2026-10-01');
-    expect(
-      await f.service.recordCostAttempt({
-        organizationId: 'org',
-        opportunityIds: ['opportunity'],
-        allocationWeights: [1],
-        attemptId: 'fixed-attempt',
-        startedAt,
-        provider: 'provider',
-        model: 'model',
-      }),
-    ).toBe('fixed-attempt');
-    expect(f.tx.contentLearningExperimentEvent.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          eventKey: 'cost_attempt:fixed-attempt:opportunity',
-          sourceKind: 'provider_attempt',
-          sourceId: 'fixed-attempt',
-          occurredAt: startedAt,
-          payload: expect.objectContaining({
-            kind: 'cost_attempt',
-            attemptId: 'fixed-attempt',
-            opportunityIds: ['opportunity'],
-            allocationWeights: [1],
-            startedAt: startedAt.toISOString(),
-          }),
-        }),
-      }),
-    );
-    expect(f.dependencies.resolve).toHaveBeenNthCalledWith(
-      1,
-      'provider_attempt',
-      'fixed-attempt',
-      'org',
-      f.tx,
-    );
-    expect(f.root.llmVendorCost.findFirst).not.toHaveBeenCalled();
-    f.assertEntry();
-  });
-  it.each(['observed', 'pending', 'unknown'])(
-    'retains root persisted cost %s reads outside individually shared append with null/terminal semantics',
-    async (kind) => {
-      const f = fixture();
-      f.ledger.costEvidence = kind;
-      f.ledger.vendorCostMicros =
-        kind === 'unknown' ? -1 : kind === 'pending' ? 0 : 100;
-      const fingerprint = learningHash([
-        f.ledger.id,
-        f.ledger.vendorCostMicros,
-        kind,
-        f.ledger.updatedAt.toISOString(),
-      ]);
-      expect(
-        await f.service.recordCostSettlement({
-          organizationId: 'org',
-          attemptId: 'fixed-attempt',
-          ledgerId: 'ledger',
-          ledgerKind: 'llm',
-        }),
-      ).toBe(fingerprint);
-      expect(f.root.llmVendorCost.findFirst).toHaveBeenCalledWith({
-        where: { id: 'ledger', organizationId: 'org', isDeleted: false },
-      });
-      expect(
-        f.root.contentLearningExperimentEvent.findMany,
-      ).toHaveBeenCalledWith({
-        where: {
-          organizationId: 'org',
-          kind: 'cost_attempt',
-          sourceKind: 'provider_attempt',
-          sourceId: 'fixed-attempt',
-          isDeleted: false,
+
+  it.each<[string, Partial<AppendInput>]>([
+    ['time', { occurredAt: new Date('2026-10-02') }],
+    ['source', { sourceId: 'decision-2' }],
+    ['source revision', { sourceRevision: '2' }],
+    [
+      'content',
+      {
+        payload: {
+          artifactHash: 'hash-2',
+          generationClosed: true,
+          ingredientVersions: [],
+          kind: 'artifact',
+          textNonempty: true,
         },
-        select: { opportunityId: true },
-      });
-      expect(
-        f.root.llmVendorCost.findFirst.mock.invocationCallOrder[0],
-      ).toBeLessThan(f.tx.$queryRaw.mock.invocationCallOrder[0]);
-      expect(f.tx.contentLearningExperimentEvent.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            sourceId: 'ledger',
-            sourceRevision: fingerprint,
-            payload: {
-              kind: 'cost_settlement',
-              attemptId: 'fixed-attempt',
-              ledgerId: 'ledger',
-              ledgerKind: 'llm',
-              ledgerFingerprint: fingerprint,
-              vendorCostMicros:
-                kind === 'unknown' ? null : f.ledger.vendorCostMicros,
-              costEvidence: kind,
-              terminal: kind !== 'pending',
-            },
-          }),
-        }),
-      );
-      f.assertEntry();
+      },
+    ],
+  ])('refuses a known event with another %s', async (_what, change) => {
+    const world = createWorld();
+    await world.evidence.append(artifact);
+
+    await expect(
+      world.evidence.append({ ...artifact, ...change }),
+    ).rejects.toThrow('Immutable event key payload conflict');
+
+    expect(world.events()).toHaveLength(1);
+  });
+
+  it.each<[string, Partial<AppendInput>]>([
+    ['another organization', { organizationId: OTHER_ORG }],
+    ['no known opportunity', { opportunityId: 'missing' }],
+  ])('refuses evidence for %s', async (_whose, change) => {
+    const world = createWorld();
+
+    await expect(
+      world.evidence.append({ ...artifact, ...change }),
+    ).rejects.toThrow('Opportunity scope mismatch');
+
+    expect(world.events()).toEqual([]);
+  });
+
+  it.each<[string, Partial<AppendInput>, string]>([
+    [
+      'of an unknown kind',
+      { sourceKind: 'rumour' },
+      'Invalid dependency identity',
+    ],
+    [
+      'that does not exist',
+      { sourceId: 'missing' },
+      'Pinned dependency identity unavailable',
+    ],
+  ])(
+    'stores nothing when the source is one %s',
+    async (_which, change, reason) => {
+      const world = createWorld();
+
+      await expect(
+        world.evidence.append({ ...artifact, ...change }),
+      ).rejects.toThrow(reason);
+
+      expect(world.events()).toEqual([]);
     },
   );
+
+  it('links a source that belongs to no organization without one', async () => {
+    const world = createWorld();
+
+    const event = await world.evidence.append({
+      ...artifact,
+      sourceId: 'rl-experiment-v1',
+      sourceKind: 'config',
+    });
+
+    expect(world.sourcesOf('experiment-event', event.id)).toMatchObject([
+      { kind: 'config', organizationId: null },
+    ]);
+  });
+
+  it.each([
+    ['llm-ledger', 'llmVendorCost', 'llm_vendor_cost'],
+    ['media-ledger', 'mediaVendorCost', 'media_vendor_cost'],
+  ])('reads the older source name %s', async (sourceKind, table, kind) => {
+    const world = createWorld();
+    world.bill({}, table);
+
+    const event = await world.evidence.append({
+      ...artifact,
+      sourceId: 'ledger-1',
+      sourceKind,
+    });
+
+    expect(world.sourcesOf('experiment-event', event.id)).toMatchObject([
+      { id: 'ledger-1', kind },
+    ]);
+  });
+
+  it('takes the locks of the organization before it reads', async () => {
+    const world = createWorld();
+
+    await world.evidence.append(artifact);
+
+    expect(world.statements.slice(0, 3)).toEqual([
+      'SELECT pg_advisory_xact_lock_shared(5728, 1)::text',
+      `SELECT pg_advisory_xact_lock_shared(5729::int, hashtext(${ORG}))::text`,
+      'contentLearningOpportunity.findFirst',
+    ]);
+  });
+
+  it('reads and stores nothing without its lock', async () => {
+    const world = createWorld();
+    world.database.failure = new Error('lock timeout');
+
+    await expect(world.evidence.append(artifact)).rejects.toThrow(
+      'lock timeout',
+    );
+
+    expect(world.statements).toEqual([]);
+    expect(world.events()).toEqual([]);
+  });
+});
+
+describe('correcting evidence', () => {
+  /** An event with a reward that was worked out from it. */
+  async function withReward() {
+    const world = createWorld();
+    const original = await world.evidence.append(artifact);
+    const reward = world.tables.insert('contentLearningReward', {
+      id: 'reward-1',
+      organizationId: ORG,
+      status: 'complete',
+      version: 1,
+    });
+    await world.link(
+      { id: original.id, kind: 'experiment-event', organizationId: ORG },
+      { id: 'reward-1', kind: 'reward', organizationId: ORG },
+    );
+    world.statements.length = 0;
+    return { ...world, original, reward };
+  }
+
+  const correction = (supersedesId: string): AppendInput => ({
+    ...artifact,
+    eventKey: 'artifact-1-corrected',
+    supersedesId,
+  });
+
+  it('stores the correction and rejects what was built on the original', async () => {
+    const world = await withReward();
+
+    await world.evidence.append(correction(world.original.id));
+
+    expect(world.events()).toMatchObject([
+      { id: world.original.id },
+      { supersedesId: world.original.id },
+    ]);
+    expect(world.reward.status).toBe('invalid_source');
+  });
+
+  it('locks out every other learning change before it reads', async () => {
+    const world = await withReward();
+
+    await world.evidence.append(correction(world.original.id));
+
+    expect(world.statements.slice(0, 2)).toEqual([
+      'SELECT pg_advisory_xact_lock(5728, 1)::text',
+      'contentLearningOpportunity.findFirst',
+    ]);
+  });
+
+  it('rejects nothing again when the same correction is repeated', async () => {
+    const world = await withReward();
+    const corrected = await world.evidence.append(
+      correction(world.original.id),
+    );
+    world.reward.status = 'complete';
+
+    await expect(
+      world.evidence.append(correction(world.original.id)),
+    ).resolves.toEqual(corrected);
+
+    expect(world.reward.status).toBe('complete');
+  });
+
+  it('refuses to correct the event of another opportunity', async () => {
+    const world = await withReward();
+
+    await expect(
+      world.evidence.append({
+        ...correction(world.original.id),
+        opportunityId: 'opportunity-2',
+      }),
+    ).rejects.toThrow('Correction scope mismatch');
+
+    expect(world.events()).toHaveLength(1);
+    expect(world.reward.status).toBe('complete');
+  });
+
+  it('keeps what was built on the original when the correction fails', async () => {
+    const world = await withReward();
+
+    await expect(
+      world.evidence.append({
+        ...correction(world.original.id),
+        sourceId: 'missing',
+      }),
+    ).rejects.toThrow('Pinned dependency identity unavailable');
+
+    expect(world.events()).toHaveLength(1);
+    expect(world.reward.status).toBe('complete');
+  });
+});
+
+describe('the cost of an attempt', () => {
+  it('is announced for each opportunity it serves', async () => {
+    const world = createWorld();
+
+    await expect(world.evidence.recordCostAttempt(ATTEMPT)).resolves.toBe(
+      'attempt-1',
+    );
+
+    expect(world.events()).toMatchObject(
+      ATTEMPT.opportunityIds.map((opportunityId) => ({
+        occurredAt: ATTEMPT.startedAt,
+        opportunityId,
+        payload: {
+          allocationWeights: [0.5, 0.5],
+          attemptId: 'attempt-1',
+          kind: 'cost_attempt',
+          model: 'model-1',
+          opportunityIds: ATTEMPT.opportunityIds,
+          provider: 'provider-1',
+          startedAt: '2026-10-01T08:00:00.000Z',
+        },
+        sourceId: 'attempt-1',
+        sourceKind: 'provider_attempt',
+      })),
+    );
+  });
+
+  it('gets its own id when the caller has none', async () => {
+    const world = createWorld();
+    const { attemptId: _, ...attempt } = ATTEMPT;
+
+    const first = await world.evidence.recordCostAttempt(attempt);
+    const second = await world.evidence.recordCostAttempt(attempt);
+
+    expect(second).not.toBe(first);
+    expect(new Set(world.events().map((event) => event.sourceId))).toEqual(
+      new Set([first, second]),
+    );
+  });
+
+  it('is completed by a retry after it stopped halfway', async () => {
+    const world = createWorld();
+    const second = world.tables.table('contentLearningOpportunity')[1];
+    second.isDeleted = true;
+    await expect(world.evidence.recordCostAttempt(ATTEMPT)).rejects.toThrow(
+      'Opportunity scope mismatch',
+    );
+    second.isDeleted = false;
+
+    await world.evidence.recordCostAttempt(ATTEMPT);
+
+    expect(world.events().map((event) => event.opportunityId)).toEqual(
+      ATTEMPT.opportunityIds,
+    );
+  });
+
+  it.each([
+    ['no opportunity', { allocationWeights: [], opportunityIds: [] }],
+    ['a missing share', { allocationWeights: [0.5] }],
+    ['unequal shares', { allocationWeights: [0.7, 0.3] }],
+    ['a share that is no number', { allocationWeights: [0.5, Number.NaN] }],
+  ])('is refused with %s', async (_reason, change) => {
+    const world = createWorld();
+
+    await expect(
+      world.evidence.recordCostAttempt({ ...ATTEMPT, ...change }),
+    ).rejects.toThrow('Equal immutable allocation required');
+
+    expect(world.events()).toEqual([]);
+  });
+});
+
+describe('settling the cost of an attempt', () => {
+  async function attempted() {
+    const world = createWorld();
+    await world.evidence.recordCostAttempt(ATTEMPT);
+    return world;
+  }
+
+  it.each([
+    ['llm', 'llmVendorCost', 'llm_vendor_cost'],
+    ['media', 'mediaVendorCost', 'media_vendor_cost'],
+  ] as const)(
+    'stores the %s bill for each opportunity and links it',
+    async (ledgerKind, table, sourceKind) => {
+      const world = await attempted();
+      const bill = world.bill({}, table);
+
+      const fingerprint = await settle(world, ledgerKind);
+
+      expect(settlements(world)).toMatchObject(
+        ATTEMPT.opportunityIds.map((opportunityId) => ({
+          occurredAt: bill.updatedAt,
+          opportunityId,
+          payload: {
+            attemptId: 'attempt-1',
+            costEvidence: 'observed',
+            ledgerFingerprint: fingerprint,
+            ledgerId: 'ledger-1',
+            ledgerKind,
+            terminal: true,
+            vendorCostMicros: 100,
+          },
+          sourceRevision: fingerprint,
+        })),
+      );
+      const [first] = settlements(world);
+      expect(
+        world.sourcesOf('experiment-event', String(first.id)),
+      ).toMatchObject([{ id: 'ledger-1', kind: sourceKind }]);
+    },
+  );
+
+  it.each([
+    ['pending', { costEvidence: 'pending', vendorCostMicros: 0 }, 0, false],
+    ['calculated', { costEvidence: 'calculated' }, 100, true],
+    ['byok', { costEvidence: 'byok' }, 100, true],
+    ['unknown', { costEvidence: null }, 100, true],
+    ['unknown', { costEvidence: 'guessed' }, 100, true],
+    ['observed', { vendorCostMicros: -1 }, null, true],
+    ['observed', { vendorCostMicros: 0.5 }, null, true],
+  ])(
+    'reads a bill as %s from %o',
+    async (costEvidence, columns, vendorCostMicros, terminal) => {
+      const world = await attempted();
+      world.bill(columns);
+
+      await settle(world);
+
+      expect(settlements(world)[0].payload).toMatchObject({
+        costEvidence,
+        terminal,
+        vendorCostMicros,
+      });
+    },
+  );
+
+  it('stores an unchanged bill once and a changed one again', async () => {
+    const world = await attempted();
+    const bill = world.bill({ costEvidence: 'pending', vendorCostMicros: 0 });
+    const pending = await settle(world);
+    await settle(world);
+    expect(settlements(world)).toHaveLength(2);
+
+    Object.assign(bill, {
+      costEvidence: 'observed',
+      updatedAt: new Date('2026-10-01T10:00:00Z'),
+      vendorCostMicros: 250,
+    });
+    await expect(settle(world)).resolves.not.toBe(pending);
+
+    expect(
+      settlements(world).map(
+        (event) => (event.payload as Row).vendorCostMicros,
+      ),
+    ).toEqual([0, 0, 250, 250]);
+  });
+
+  it("refuses another organization's bill", async () => {
+    const world = await attempted();
+    world.bill({ organizationId: OTHER_ORG });
+
+    await expect(settle(world)).rejects.toThrow(
+      'Scoped persisted ledger row required',
+    );
+
+    expect(settlements(world)).toEqual([]);
+  });
+
+  it('refuses a bill for an attempt that was never announced', async () => {
+    const world = createWorld();
+    world.bill();
+
+    await expect(settle(world)).rejects.toThrow(
+      'Cost attempt must precede settlement',
+    );
+  });
 });
