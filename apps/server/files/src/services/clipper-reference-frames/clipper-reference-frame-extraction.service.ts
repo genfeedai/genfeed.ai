@@ -10,10 +10,7 @@ import {
   type ClipperReferenceFrameExtractionInput,
   type ClipperReferenceFrameSet,
 } from '@genfeedai/contracts/interfaces';
-import {
-  clipperReferenceFrameUploadKey,
-  normalizeClipperReferenceTimestamps,
-} from '@genfeedai/helpers';
+import { normalizeClipperReferenceTimestamps } from '@genfeedai/helpers';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Injectable } from '@nestjs/common';
 
@@ -58,13 +55,12 @@ function validatePublicYoutubeUrl(sourceUrl: string): string {
   return parsed.toString();
 }
 
-function storageScope(value: string): string {
-  const scope = value.trim();
-  if (scope.length === 0) {
+function storageSegment(value: string): string {
+  if (value.trim().length === 0) {
     throw new Error('Storage scope is missing');
   }
 
-  return scope;
+  return encodeURIComponent(value.trim());
 }
 
 @Injectable()
@@ -98,8 +94,8 @@ export class ClipperReferenceFrameExtractionService {
       sourceUrl = sourceStorageKey
         ? undefined
         : validatePublicYoutubeUrl(input.sourceUrl);
-      organizationId = storageScope(input.organizationId);
-      projectId = storageScope(input.projectId);
+      organizationId = storageSegment(input.organizationId);
+      projectId = storageSegment(input.projectId);
     } catch (error: unknown) {
       this.logger.warn('Clip reference source validation failed', error);
       return unavailableReferenceFrames(
@@ -110,7 +106,7 @@ export class ClipperReferenceFrameExtractionService {
 
     const tempDir = this.ffmpegService.getTempPath(
       'clipper-reference-frames',
-      encodeURIComponent(projectId),
+      projectId,
     );
     const sourcePath = path.join(tempDir, 'source.mp4');
     const framePaths = timestamps.map((_, index) =>
@@ -129,11 +125,9 @@ export class ClipperReferenceFrameExtractionService {
         const timestampMs = Math.round(timestampSeconds * 1000);
         const candidateId = `frame-${index + 1}-${timestampMs}`;
         const framePath = path.join(tempDir, `frame-${index + 1}.jpg`);
-        const uploadKey = clipperReferenceFrameUploadKey({
-          frameId: candidateId,
-          organizationId,
-          projectId,
-        });
+        const uploadKey =
+          `organizations/${organizationId}/clips/${projectId}/` +
+          `reference-frames/${candidateId}.jpg`;
         const storageKey = `ingredients/images/${uploadKey}`;
 
         try {

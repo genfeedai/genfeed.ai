@@ -6,14 +6,14 @@ import type {
   ClipperFrameReference,
   MediaDeliveryScope,
 } from '@genfeedai/contracts/interfaces';
-import { clipperReferenceFrameUploadKey } from '@genfeedai/helpers';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 /**
  * Signs the still pictures of Clipper projects. A picture has no Library
  * record, so its project is the authorization, and the key is rebuilt from the
- * project and never read from the response.
+ * project and never read from the response. The path is the one
+ * `ClipperReferenceFrameExtractionService` in the files service stores under.
  */
 @Traced()
 @Injectable()
@@ -54,11 +54,7 @@ export class ClipperFrameUrlService {
         frameId,
         projectId,
         url: this.urls.buildUrl(
-          `ingredients/images/${clipperReferenceFrameUploadKey({
-            frameId,
-            organizationId,
-            projectId,
-          })}`,
+          `ingredients/images/organizations/${organizationId}/clips/${projectId}/reference-frames/${frameId}.jpg`,
         ),
       }));
   }

@@ -38,17 +38,6 @@ export function normalizeClipperReferenceTimestamps(
     .slice(0, CLIPPER_REFERENCE_FRAME_MAX_CANDIDATES);
 }
 
-/** Where a still picture of a Clipper source is stored in the image folder. */
-export function clipperReferenceFrameUploadKey(input: {
-  frameId: string;
-  organizationId: string;
-  projectId: string;
-}): string {
-  const organization = encodeURIComponent(input.organizationId);
-  const project = encodeURIComponent(input.projectId);
-  return `organizations/${organization}/clips/${project}/reference-frames/${input.frameId}.jpg`;
-}
-
 function hasControlCharacter(value: string): boolean {
   return [...value].some((character) => character.charCodeAt(0) <= 31);
 }
