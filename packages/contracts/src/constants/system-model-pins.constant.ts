@@ -16,7 +16,7 @@ import { LLM_DEFAULTS } from './agent-chat-models.constant';
 import { MODEL_KEYS } from './model-keys.constant';
 
 // The transcription ledger identifier is not a selectable catalog entry.
-export const TRANSCRIPTION_MODEL_KEY = 'openai/whisper';
+export const TRANSCRIPTION_MODEL_KEY = 'victor-upmeet/whisperx';
 
 // Watches outlier videos for the platform. Google may retire it from 7 May 2027;
 // its named replacement is Gemini 3.5 Flash-Lite. Not a selectable catalog entry.
@@ -471,34 +471,19 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
   },
   {
     area: 'Audio and vision',
-    checkedAgainst: 'Replicate speech-to-text collection',
-    id: 'whisper',
-    modelKey: TRANSCRIPTION_MODEL_KEY,
-    modelLabel: 'Whisper',
-    note: 'Pinned by a version hash (8099696689d2…). Replicate lists openai/whisper as two years old, and newer options exist (WhisperX, GPT-4o Transcribe). The version hash is not tied to a model name in code, and three ledger rows call it openai/whisper without checking.',
-    operation: 'Transcription and captions',
-    pinnedIn:
-      'apps/server/api/src/services/integrations/replicate/services/replicate.service.ts',
-    provider: ModelProvider.REPLICATE,
-    route: 'Replicate',
-    status: SystemModelPinStatus.REVIEW,
-    usedBy:
-      'Caption generation, media perception, ad dialogue check, localization',
-  },
-  {
-    area: 'Audio and vision',
     checkedAgainst: 'Replicate model page and version schema',
     id: 'whisperx',
-    modelKey: 'victor-upmeet/whisperx',
+    modelKey: TRANSCRIPTION_MODEL_KEY,
     modelLabel: 'WhisperX',
-    note: 'Pinned by a version hash (655845d6190e…). Used because the pinned Whisper version returns no word times. It returns segments without words for a language it cannot align, and the call then fails.',
-    operation: 'Word timings for avatar videos',
+    note: 'Pinned by a version hash (655845d6190e…). Replaced openai/whisper, which took 440 seconds for a 19-minute recording that WhisperX read in 21. It returns no word times for a language it cannot align; transcripts then estimate line times, and avatar word timings fail.',
+    operation: 'Transcription, captions and word timings',
     pinnedIn:
-      'apps/server/api/src/services/integrations/replicate/services/replicate.service.ts',
+      'apps/server/api/src/services/integrations/replicate/helpers/replicate-word-transcription.util.ts',
     provider: ModelProvider.REPLICATE,
     route: 'Replicate',
     status: SystemModelPinStatus.CURRENT,
-    usedBy: 'Avatar videos without stored speech timings',
+    usedBy:
+      'Clipper, caption generation, media perception, ad dialogue check, localization, avatar word timings',
   },
   {
     area: 'Audio and vision',

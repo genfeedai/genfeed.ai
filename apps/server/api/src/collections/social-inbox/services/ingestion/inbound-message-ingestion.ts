@@ -4,6 +4,7 @@ import type {
   SocialMessage,
   SocialMessageDocument,
 } from '@api/collections/social-inbox/schemas/social-inbox.schema';
+import { isAccountOwnComment } from '@api/collections/social-inbox/services/ingestion/comment-trigger-ingestion';
 import {
   clamp,
   getAvailability,
@@ -156,10 +157,34 @@ export async function ingestInboundSocialMessage(
         platform,
       }),
     });
+  const observed = {
+    brandId: input.brandId ?? null,
+    direction: SocialMessageDirection.OBSERVED,
+    externalMessageId: input.externalMessageId,
+    platform,
+  };
+  // The brand's own reply, stored before anything proved who wrote it. The
+  // platform names the author here, so it becomes a sent reply, not a new one.
+  const claimOwnReply = async () => {
+    if (!isAccountOwnComment(input)) return null;
+    const claimed = await ports.prisma.socialMessage.updateMany({
+      data: {
+        credentialId: input.credentialId,
+        direction: SocialMessageDirection.OUTBOUND,
+        isInboxVisible: true,
+        messageType: SocialMessageType.REPLY,
+        status: 'sent',
+      },
+      where: scopedWhere(input.organizationId, observed),
+    });
+    return claimed.count > 0 ? findStored() : null;
+  };
   const existing = await findStored();
   // The brand's own reply, read back by a sync: it is already stored, so it
   // neither opens a thread nor starts a workflow.
   if (existing?.direction === SocialMessageDirection.OUTBOUND) return existing;
+  const ownReply = existing ? null : await claimOwnReply();
+  if (ownReply) return ownReply;
 
   // Asked before anything is stored: if it fails, the comment stays unknown and
   // the next sync brings it back. Once stored, X would not list it again.
@@ -230,18 +255,18 @@ export async function ingestInboundSocialMessage(
     }
     const winner = await findStored();
     if (winner) return returnStored(winner);
+    const reported = await claimOwnReply();
+    if (reported) return reported;
 
     // This is the first time the observed comment reached the brand, so it
     // counts like a new one. One of two concurrent syncs gets to claim it.
-    const claimed = await ports.prisma.socialMessage.updateMany({
-      data,
-      where: scopedWhere(input.organizationId, {
-        brandId: input.brandId ?? null,
-        direction: SocialMessageDirection.OBSERVED,
-        externalMessageId: input.externalMessageId,
-        platform,
+    // Another brand's sync can claim its own copy first: then that one counts.
+    const claimed = await unlessTaken(
+      ports.prisma.socialMessage.updateMany({
+        data,
+        where: scopedWhere(input.organizationId, observed),
       }),
-    });
+    );
     const received = await findStored();
     if (!received) {
       throw error;
@@ -314,6 +339,18 @@ export async function ingestInboundSocialMessage(
   return message;
 }
 
+/** No rows changed when another brand already holds the organization's one key. */
+async function unlessTaken(
+  update: Promise<{ count: number }>,
+): Promise<{ count: number }> {
+  try {
+    return await update;
+  } catch (error) {
+    if ((error as { code?: string })?.code !== 'P2002') throw error;
+    return { count: 0 };
+  }
+}
+
 async function findOrCreateConversation(
   input: InboundSocialMessageInput & {
     availability: SocialConversationAvailability;
@@ -381,15 +418,17 @@ async function findOrCreateConversation(
 
     // A thread that only held observed comments or the brand's own replies had
     // no one to answer: the first message to the brand fills that in.
-    await prisma.socialConversation.updateMany({
-      data,
-      where: scopedWhere(input.organizationId, {
-        brandId: input.brandId ?? null,
-        externalConversationId: input.externalConversationId,
-        isInboxVisible: false,
-        platform: input.platform,
+    await unlessTaken(
+      prisma.socialConversation.updateMany({
+        data,
+        where: scopedWhere(input.organizationId, {
+          brandId: input.brandId ?? null,
+          externalConversationId: input.externalConversationId,
+          isInboxVisible: false,
+          platform: input.platform,
+        }),
       }),
-    });
+    );
     const opened = await findVisible();
     if (!opened) {
       throw error;

@@ -14,7 +14,12 @@ export const libraryElementAttributes = createEntityAttributes([
   'coverIngredientId',
   'referenceIngredientIds',
   'availabilityMode',
+  'availableBrandCount',
   'availableBrandIds',
+  'isShared',
+  // Characters granted by another organization (#6037).
+  'isGranted',
+  'grantedByOrganizationName',
   'owningBrandId',
   'owningBrandName',
 ]);

@@ -440,12 +440,17 @@ describe('AuthorReplyLoopService', () => {
             commentId: 'c1',
             commentText: 'Great point',
             organizationId: 'org-1',
+            parentPostId: 'p1',
             userId: 'user-1',
           },
         },
       },
     });
 
+    expect(botActionExecutor.postReply.mock.calls[0]?.[1]).toMatchObject({
+      id: 'c1',
+      rootContentId: 'p1',
+    });
     expect(botActionExecutor.postReply.mock.calls[0]?.[3]).toEqual({
       actorUserId: 'user-1',
       brandId: 'brand-1',

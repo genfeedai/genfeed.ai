@@ -431,6 +431,8 @@ export class MediaLocalizationService {
         : await this.replicate.transcribeAudio(
             {
               audio: { type: FileInputType.URL, url: videoUrl },
+              // Whole passages translate better and stay under the segment limit.
+              segmentation: 'passages',
               ...(request.sourceLanguage
                 ? { language: request.sourceLanguage }
                 : {}),

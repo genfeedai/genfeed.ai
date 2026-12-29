@@ -101,7 +101,7 @@ export function isReplyPublication(kind: SourcePostPublicationKind): boolean {
 }
 
 /** A Genfeed post row that holds a reply the browser extension captured. */
-function isCapturedReply(targetSettings: unknown): boolean {
+export function isCapturedReply(targetSettings: unknown): boolean {
   const capture = readRecordOrNull(
     readRecordOrNull(targetSettings)?.extensionCapture,
   );

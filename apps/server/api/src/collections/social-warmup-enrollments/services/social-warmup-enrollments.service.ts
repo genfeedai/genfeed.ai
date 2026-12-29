@@ -209,6 +209,8 @@ export class SocialWarmupEnrollmentsService {
       where: scopedWhere(context.organizationId, {
         brandId: context.brandId,
         id: { in: docs.map((doc) => doc.credentialId) },
+        // A disconnected channel is a deleted row; its warm-up still reads it.
+        isDeleted: undefined,
       }),
     });
     const credentialById = new Map(
@@ -360,6 +362,7 @@ export class SocialWarmupEnrollmentsService {
       where: scopedWhere(params.organizationId, {
         brandId: enrollment.brandId,
         id: enrollment.credentialId,
+        isDeleted: undefined,
       }),
     });
     const hydrated = await this.hydrateEnrollment(
@@ -607,6 +610,7 @@ export class SocialWarmupEnrollmentsService {
       where: scopedWhere(context.organizationId, {
         brandId: context.brandId,
         id: enrollment.credentialId,
+        isDeleted: undefined,
       }),
     });
     assertPlatformAvailable(credential?.platform);
@@ -652,6 +656,7 @@ export class SocialWarmupEnrollmentsService {
       | {
           id: string;
           isConnected: boolean;
+          isDeleted: boolean;
           platform: string;
           warmupSignals: unknown;
         }
@@ -661,13 +666,15 @@ export class SocialWarmupEnrollmentsService {
       enrollment.events?.map(socialWarmupEventRecordFromStorage) ?? [];
     const signals =
       enrollment.signals?.map(socialWarmupSignalRecordFromStorage) ?? [];
-    const isConnected = credential?.isConnected !== false;
+    // Not every row deleted in the past also says that it is disconnected.
+    const isConnected =
+      !credential || (credential.isConnected && !credential.isDeleted);
     const hasPartialScopes = hasPartialSocialWarmupScopes(
       credential?.warmupSignals,
     );
     let state = socialWarmupEnrollmentStateFromStorage(enrollment.state);
 
-    if (credential && !credential.isConnected) {
+    if (!isConnected) {
       state = SocialWarmupEnrollmentState.DISCONNECTED;
       await this.prisma.$transaction([
         this.prisma.socialWarmupEnrollment.update({

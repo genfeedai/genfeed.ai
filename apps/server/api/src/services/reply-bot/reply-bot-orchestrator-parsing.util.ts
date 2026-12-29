@@ -70,6 +70,8 @@ export type ReplyBotContentState = ReplyBotContentRequest & {
   replyContentUrl?: string;
   replySent: boolean;
   replyText?: string;
+  /** The reply as stored in `SocialMessage`. */
+  socialMessageId?: string;
   /** Why the reply was queued for a person instead of sent. */
   reviewNote?: string;
   skipReason?: BotActivitySkipReason;

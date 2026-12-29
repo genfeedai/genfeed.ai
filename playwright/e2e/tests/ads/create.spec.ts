@@ -22,6 +22,13 @@ const DEFAULTS: MetaDraftDefaults = {
   country: 'MT',
   currency: 'EUR',
   minDailyBudget: 5,
+  pixels: [
+    {
+      id: '1002003004',
+      lastEventAt: '2026-01-14T09:30:00.000Z',
+      name: 'Demo shop pixel',
+    },
+  ],
 };
 
 const RESULT: MetaLibraryDraftResult = {
@@ -37,6 +44,7 @@ const RESULT: MetaLibraryDraftResult = {
 async function openForm(
   page: Page,
   answer: (input: MetaLibraryDraftInput) => MetaLibraryDraftResult,
+  defaults: MetaDraftDefaults = DEFAULTS,
 ): Promise<void> {
   await mockAdsLogins(page, [
     {
@@ -95,7 +103,7 @@ async function openForm(
             timezone: 'Europe/Paris',
           },
         ],
-        defaults: DEFAULTS,
+        defaults,
       };
       await route.fulfill({
         json: answers[pathname.split('/').at(-1) ?? ''] ?? [],
@@ -137,6 +145,7 @@ test.describe('ads create @core', () => {
     ).toHaveAttribute('aria-current', 'page');
     await attachPageScreenshot(page, testInfo, 'ads-create-errors');
 
+    await page.getByRole('radio', { name: /^Traffic/ }).click();
     await pickImage(page);
 
     await page.getByLabel(/^Name/).fill('Winter launch');
@@ -184,6 +193,7 @@ test.describe('ads create @core', () => {
           countries: expect.arrayContaining(['FR', 'MT']),
           dailyBudget: 12.5,
         },
+        goal: 'TRAFFIC',
         headline: 'Winter coats are here',
         linkUrl: 'https://example.com/coats',
         name: 'Winter launch',
@@ -205,6 +215,7 @@ test.describe('ads create @core', () => {
         ? { ...RESULT, adIds, outcome: 'partial', step: 'time_limit' }
         : { ...RESULT, adIds };
     });
+    await page.getByRole('radio', { name: /^Traffic/ }).click();
     await pickImage(page);
     await page.getByLabel(/^Name/).fill('Winter launch');
     await page.getByLabel(/^Headline\b/).fill('Winter coats are here');
@@ -228,6 +239,71 @@ test.describe('ads create @core', () => {
     await dialog.getByRole('button', { name: 'Create 4 paused ads' }).click();
     await expect(page.getByText('4 ads are created and paused')).toBeVisible();
     expect(requests).toBe(2);
+    await expectNoErrorOverlay(page);
+  });
+
+  test('aims a sales ad at the purchases of the chosen pixel', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    const sent: MetaLibraryDraftInput[] = [];
+    await openForm(
+      page,
+      (input) => {
+        sent.push(input);
+        return RESULT;
+      },
+      {
+        ...DEFAULTS,
+        pixels: [
+          ...(DEFAULTS.pixels ?? []),
+          { id: '5006007008', name: 'Old blog pixel' },
+        ],
+      },
+    );
+    await page.getByRole('radio', { name: /^Sales/ }).click();
+    await pickImage(page);
+    await page.getByLabel(/^Name/).fill('Winter launch');
+    await page.getByLabel(/^Headline\b/).fill('Winter coats are here');
+    await page.getByLabel(/^Text/).fill('Warm all winter. Free delivery.');
+    await page.getByLabel(/^Link/).fill('https://example.com/coats');
+    await page.getByRole('combobox', { name: /Special ad category/ }).click();
+    await page.getByRole('option', { exact: true, name: 'None' }).click();
+
+    const review = page.getByRole('button', { name: 'Review ad' });
+    await review.click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    const pixel = page.getByRole('combobox', { name: /Tracking pixel/ });
+    await pixel.click();
+    await attachPageScreenshot(page, testInfo, 'ads-sales-several-pixels');
+    await page.getByRole('option', { name: /Demo shop pixel/ }).click();
+    await expect(page.getByText(/Last event of any kind/)).toBeVisible();
+    await pixel.scrollIntoViewIfNeeded();
+    await attachPageScreenshot(page, testInfo, 'ads-sales');
+    await page.setViewportSize({ height: 844, width: 390 });
+    await pixel.scrollIntoViewIfNeeded();
+    await attachPageScreenshot(page, testInfo, 'ads-sales-phone');
+    await page.setViewportSize({ height: 720, width: 1280 });
+
+    await review.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Demo shop pixel (1002003004)');
+    await attachPageScreenshot(page, testInfo, 'ads-sales-review');
+    await dialog.getByRole('button', { name: 'Create paused ad' }).click();
+    await expect(page.getByText('The ad is created and paused')).toBeVisible();
+    expect(sent).toMatchObject([{ goal: 'SALES', pixelId: '1002003004' }]);
+    await expectNoErrorOverlay(page);
+  });
+
+  test('explains why an ad account without a pixel cannot aim for sales', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    await openForm(page, () => RESULT, { ...DEFAULTS, pixels: [] });
+    await page.getByRole('radio', { name: /^Sales/ }).click();
+    await expect(page.getByText('This ad account has no pixel')).toBeVisible();
+    await attachPageScreenshot(page, testInfo, 'ads-sales-no-pixel');
+    await page.getByRole('button', { name: 'Review ad' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expectNoErrorOverlay(page);
   });
 });

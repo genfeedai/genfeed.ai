@@ -241,6 +241,27 @@ describe('in-memory tables', () => {
     ).resolves.toEqual([3, 1]);
   });
 
+  it('finds the rows without a related row that matches', async () => {
+    const tables = createInMemoryTables({
+      relations: {
+        channel: {
+          posts: { from: 'id', isMany: true, table: 'post', to: 'channelId' },
+        },
+      },
+    });
+    const { channel } = createInMemoryPrisma(tables) as Client;
+    for (const id of ['live', 'deleted', 'empty'])
+      tables.insert('channel', { id });
+    tables.insert('post', { channelId: 'live' });
+    tables.insert('post', { channelId: 'deleted', isDeleted: true });
+    const without = async (none: Row) =>
+      ((await channel.findMany({ where: { posts: { none } } })) as Row[]).map(
+        ({ id }) => id,
+      );
+    expect(await without({ isDeleted: false })).toEqual(['deleted', 'empty']);
+    expect(await without({})).toEqual(['empty']);
+  });
+
   it('returns one page of the rows', async () => {
     const page = { orderBy: { id: 'asc' }, skip: 1, take: 1 };
     expect(await createWorld().ids(page)).toEqual(['b']);

@@ -23,7 +23,7 @@ import {
 } from '@api/services/integrations/linkedin/services/linkedin-inbox.constants';
 import type {
   LinkedInDirectMessageListing,
-  LinkedInInboxComment,
+  LinkedInInboxCommentPage,
 } from '@api/services/integrations/linkedin/services/linkedin-inbox.types';
 import {
   downloadLinkedInMedia,
@@ -785,7 +785,7 @@ export class LinkedInService {
   }
 
   /**
-   * List comments on one published LinkedIn share/UGC post.
+   * List one page of comments on a published LinkedIn share/UGC post.
    * @param credentialId - which connected LinkedIn account this runs as. A brand
    *   may hold several; without an id this falls back to its oldest one.
    */
@@ -795,7 +795,7 @@ export class LinkedInService {
     postUrn: string,
     options: { limit?: number; start?: number } = {},
     credentialId?: string,
-  ): Promise<LinkedInInboxComment[]> {
+  ): Promise<LinkedInInboxCommentPage> {
     return this.commentsService.listPostComments(
       organizationId,
       brandId,

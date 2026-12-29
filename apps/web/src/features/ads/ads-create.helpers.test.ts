@@ -3,6 +3,7 @@ import { AdsPlatform } from '@genfeedai/contracts/interfaces';
 import { describe, expect, it } from 'vitest';
 import {
   checkAdDraft,
+  getDraftPixel,
   patchAdDraft,
   toAdDraft,
   toReviewedAdDraft,
@@ -10,15 +11,18 @@ import {
 import type { AdDraft } from '@/features/ads/props/ads-create.props';
 
 const defaults = { country: 'MT', currency: 'EUR', minDailyBudget: 5 };
-const complete: AdDraft = {
+const shop = { id: '111', name: 'Shop pixel' };
+const blog = { id: '222', name: 'Blog pixel' };
+const complete = {
   ...toAdDraft(defaults),
   bodies: [' Warm all winter. '],
   category: 'NONE',
+  goal: 'TRAFFIC',
   headlines: ['Winter coats'],
   linkUrl: ' https://example.com/coats ',
   media: [{ id: 'image-1' }, { id: 'video-1' }] as IIngredient[],
   name: 'Winter launch',
-};
+} satisfies AdDraft;
 
 describe('a new ad', () => {
   it('starts from the ad account, without assuming a special ad category', () => {
@@ -26,6 +30,7 @@ describe('a new ad', () => {
       ageMax: 65,
       ageMin: 18,
       category: '',
+      goal: '',
       countries: ['MT'],
       dailyBudget: '5',
     });
@@ -57,6 +62,7 @@ describe('a new ad', () => {
         countries: ['MT'],
         dailyBudget: 12.5,
       },
+      goal: 'TRAFFIC',
       headline: 'Winter coats',
       linkUrl: 'https://example.com/coats',
       name: 'Winter launch',
@@ -79,6 +85,7 @@ describe('a new ad', () => {
     [{ linkUrl: 'example.com' }, { linkUrl: 'linkUrl' }],
     [{ linkUrl: 'http://example.com' }, { linkUrl: 'linkUrl' }],
     [{ category: '' }, { category: 'category' }],
+    [{ goal: '' }, { goal: 'goal' }],
     [{ dailyBudget: '' }, { dailyBudget: 'budget' }],
     [{ dailyBudget: '0' }, { dailyBudget: 'budget' }],
     [{ dailyBudget: '4.99' }, { dailyBudget: 'budgetMinimum' }],
@@ -86,6 +93,46 @@ describe('a new ad', () => {
     [{ ageMax: 20, ageMin: 30 }, { ageMax: 'ages' }],
   ] as [Partial<AdDraft>, object][])('refuses %o', (patch, errors) => {
     expect(checkAdDraft({ ...complete, ...patch }, defaults)).toEqual(errors);
+  });
+
+  it.each([
+    ['no pixel', [], '', undefined],
+    ['pixels that could not be loaded', undefined, '111', undefined],
+    ['several pixels and none chosen', [shop, blog], '', undefined],
+    ['several pixels and one chosen', [shop, blog], '222', blog],
+    ['a single pixel', [shop], '', shop],
+    ['a chosen pixel that is gone', [shop, blog], '999', undefined],
+  ])('needs one pixel for sales: %s', (_name, pixels, pixelId, pixel) => {
+    const sales = { ...complete, goal: 'SALES' as const, pixelId };
+    expect(getDraftPixel(sales, pixels)).toEqual(pixel);
+    expect(checkAdDraft(sales, { ...defaults, pixels })).toEqual(
+      pixel ? {} : { pixelId: 'pixel' },
+    );
+    expect(
+      toReviewedAdDraft(
+        sales,
+        {
+          adAccountId: 'act_1',
+          credentialId: 'login-1',
+          platform: AdsPlatform.META,
+        },
+        pixels,
+      ).pixelId,
+    ).toBe(pixel?.id);
+  });
+
+  it('forgets the pixel when the goal goes back to traffic', () => {
+    expect(
+      toReviewedAdDraft(
+        { ...complete, pixelId: '222' },
+        {
+          adAccountId: 'act_1',
+          credentialId: 'login-1',
+          platform: AdsPlatform.META,
+        },
+        [shop, blog],
+      ),
+    ).not.toHaveProperty('pixelId');
   });
 
   it('puts the ages back to what Meta fixes for housing', () => {
