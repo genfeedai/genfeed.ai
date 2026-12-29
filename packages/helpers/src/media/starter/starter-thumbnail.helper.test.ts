@@ -4,6 +4,11 @@ import { starterThumbnail } from './starter-thumbnail.helper';
 describe('starterThumbnail', () => {
   it.each([
     [
+      'agent',
+      'next-step',
+      'https://cdn.genfeed.ai/assets/starters/agent/next-step.webp',
+    ],
+    [
       'turbo',
       'weeklyMix',
       'https://cdn.genfeed.ai/assets/starters/turbo/weeklyMix.webp',

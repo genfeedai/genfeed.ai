@@ -3,6 +3,7 @@
 import type { SuggestedAction } from '@genfeedai/agent/models/agent-suggested-action.model';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import type { AgentPageContextState } from '@genfeedai/agent/utils/agent-page-context.util';
+import { starterThumbnail } from '@genfeedai/helpers/media/starter/starter-thumbnail.helper';
 import { ClipboardCheck, Sparkles, SquarePen } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { createElement, useEffect, useMemo, useRef, useState } from 'react';
@@ -58,11 +59,13 @@ function createDraftActions(draftType: string): SuggestedAction[] {
       }),
       label: 'Improve',
       prompt: `Review the current ${draftType} draft and suggest concrete improvements.`,
+      thumbnailUrl: starterThumbnail('agent', 'edit'),
     },
     {
       icon: createElement(Sparkles, { className: 'size-5 text-foreground/50' }),
       label: 'Rewrite',
       prompt: `Rewrite the current ${draftType} draft in a sharper brand voice.`,
+      thumbnailUrl: starterThumbnail('agent', 'write'),
     },
     {
       icon: createElement(ClipboardCheck, {
@@ -70,6 +73,7 @@ function createDraftActions(draftType: string): SuggestedAction[] {
       }),
       label: 'Checklist',
       prompt: `Check the current ${draftType} draft for clarity, structure, and publish readiness.`,
+      thumbnailUrl: starterThumbnail('agent', 'ready-check'),
     },
   ];
 }
