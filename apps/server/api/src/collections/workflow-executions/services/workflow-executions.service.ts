@@ -67,9 +67,11 @@ import {
   readWorkflowExecutionSummary,
 } from '@api/collections/workflow-executions/services/workflow-execution-summary.util';
 import { emitWorkflowExecutionTerminal } from '@api/collections/workflow-executions/services/workflow-execution-terminal-event.util';
+import { WORKFLOW_RUN_OUTPUT_CATEGORIES } from '@api/collections/workflows/services/batch-workflow-results.service';
 import { isWorkflowExecutionResumable } from '@api/collections/workflows/services/workflow-claim-reconciliation.util';
 import { retryTransactionStart } from '@api/collections/workflows/utils/serializable-retry.util';
 import type { WorkflowGenerationAdmissionCaptureInput } from '@api/collections/workflows/utils/workflow-generation-admission-capture.util';
+import { findWorkflowRunPreviews } from '@api/collections/workflows/utils/workflow-run-output-ingredient.util';
 import {
   parseWorkflowExecutionRetention,
   readRunRetention,
@@ -88,6 +90,7 @@ import {
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import { formatAgentError } from '@genfeedai/agent/server';
 import {
+  type AgentFailureReason,
   WorkflowExecutionStatus as SharedWorkflowExecutionStatus,
   WORKFLOW_EXECUTION_STATE_MACHINE,
 } from '@genfeedai/contracts';
@@ -733,10 +736,12 @@ export class WorkflowExecutionsService extends BaseService<
     return syncRunStrategySpend(this.prisma, this.logger, organizationId, run);
   }
 
+  /** `reason` is kept on the run, so its page can say why it stopped. */
   @HandleErrors('cancel execution', 'workflow-executions')
   async cancelExecution(
     executionId: string,
     organizationId: string,
+    reason?: AgentFailureReason,
   ): Promise<WorkflowExecutionDocument | null> {
     const existing = await this.prisma.workflowExecution.findFirst({
       where: scopedWhere(organizationId, { id: executionId }),
@@ -745,6 +750,7 @@ export class WorkflowExecutionsService extends BaseService<
     const transition = await cancelLiveExecution(this.prisma, this.credits, {
       organizationId,
       executionId,
+      reason,
       retentionPolicy: existing.retentionPolicy,
     });
     if (!transition) {
@@ -979,16 +985,28 @@ export class WorkflowExecutionsService extends BaseService<
     return withLedgerCredits(this.prisma, organizationId, runs);
   }
 
-  /** A page of customer activity, with charges. */
+  /** A page of customer activity, with charges and what each run made. */
   async findCustomerPage(
     organizationId: string,
     input: unknown,
     options: AggregationOptions,
   ): Promise<AggregatePaginateResult<WorkflowExecutionDocument>> {
     const page = await this.findAll(input, options);
+    const [charged, previews] = await Promise.all([
+      this.withCharges(organizationId, page.docs),
+      findWorkflowRunPreviews(
+        this.prisma,
+        organizationId,
+        page.docs,
+        WORKFLOW_RUN_OUTPUT_CATEGORIES,
+      ),
+    ]);
     return {
       ...page,
-      docs: await this.withCharges(organizationId, page.docs),
+      docs: charged.map((run) => ({
+        ...run,
+        outputPreview: previews.get(run.id) ?? null,
+      })),
     };
   }
 

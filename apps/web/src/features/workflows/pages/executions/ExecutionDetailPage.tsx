@@ -11,8 +11,9 @@ import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Skeleton } from '@ui/primitives/skeleton';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import RunInputs from '@/features/workflows/components/run-detail/RunInputs';
+import RunResults from '@/features/workflows/components/run-detail/RunResults';
 import RunApproval from '@/features/workflows/components/run-inspector/RunApproval';
 import RunFactLine from '@/features/workflows/components/run-inspector/RunFactLine';
 import RunFailure from '@/features/workflows/components/run-inspector/RunFailure';
@@ -37,7 +38,7 @@ function ExecutionDetailFrame({
   );
 }
 
-/** One workflow run: what happened, what it cost, and what to do next. */
+/** One workflow run: what it made, what went in, and what each step did. */
 export default function ExecutionDetailPage({
   executionId: runId,
 }: ExecutionDetailPageProps) {
@@ -86,38 +87,21 @@ export default function ExecutionDetailPage({
   }
 
   const { cancel, download, openWorkflow, resume, runAgain } = actions;
-  const overflow = [
-    resume ? openWorkflow : undefined,
-    cancel,
-    runAgain,
-    download,
-  ].filter((action) => action !== undefined);
-
-  let primary = null;
-  if (resume) {
-    primary = (
-      <Button
-        icon={resume.icon}
-        isLoading={busyAction === 'resume'}
-        label={resume.label}
-        onClick={resume.onSelect}
-        size={ButtonSize.SM}
-        variant={ButtonVariant.DEFAULT}
-        withWrapper={false}
-      />
-    );
-  } else if (openWorkflow?.href) {
-    primary = (
-      <Button
-        asChild
-        size={ButtonSize.SM}
-        variant={ButtonVariant.SECONDARY}
-        withWrapper={false}
-      >
-        <Link href={openWorkflow.href}>{openWorkflow.label}</Link>
-      </Button>
-    );
-  }
+  const primaryAction = resume ?? cancel ?? runAgain;
+  const overflow = [openWorkflow, runAgain, cancel, download].filter(
+    (action) => action !== undefined && action !== primaryAction,
+  );
+  const primary = primaryAction ? (
+    <Button
+      icon={primaryAction.icon}
+      isLoading={busyAction !== null}
+      label={primaryAction.label}
+      onClick={primaryAction.onSelect}
+      size={ButtonSize.SM}
+      variant={resume ? ButtonVariant.DEFAULT : ButtonVariant.SECONDARY}
+      withWrapper={false}
+    />
+  ) : null;
 
   return (
     <ExecutionDetailFrame
@@ -141,7 +125,20 @@ export default function ExecutionDetailPage({
 
         <RunFailure execution={execution} isResumable={Boolean(resume)} />
 
-        <RunFactLine execution={execution} />
+        <RunFactLine
+          execution={execution}
+          workflowLink={
+            openWorkflow?.href
+              ? { href: openWorkflow.href, label: label ?? openWorkflow.label }
+              : undefined
+          }
+        />
+
+        <CollectionSection title={translate('outputs')}>
+          <RunResults execution={execution} />
+        </CollectionSection>
+
+        <RunInputs execution={execution} />
 
         <CollectionSection title={translate('steps')}>
           <RunStepList execution={execution} />

@@ -11,7 +11,11 @@ import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { RunCreditsInterceptor } from '@api/helpers/interceptors/run-credits/run-credits.interceptor';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
-import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
+import {
+  AgentFailureReason,
+  ApiKeyScope,
+  MemberRole,
+} from '@genfeedai/contracts';
 import { WorkflowExecutionSerializer } from '@genfeedai/serializers';
 import {
   Body,
@@ -77,6 +81,7 @@ export class AgentRunCancelController {
     const cancelled = await this.workflowExecutionsService.cancelExecution(
       id,
       user.organizationId,
+      AgentFailureReason.CANCELLED,
     );
     return serializeSingle(req, WorkflowExecutionSerializer, cancelled);
   }

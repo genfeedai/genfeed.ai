@@ -10,7 +10,6 @@ import {
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useQueryClient } from '@tanstack/react-query';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
-import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
 import { Button } from '@ui/primitives/button';
 import {
   DropdownMenu,
@@ -18,11 +17,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { Bot, MessageSquarePlus, Plus, Workflow } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { ScheduledConversationDialog } from '@/features/automation/components/ScheduledConversationDialog';
+import type { RunCalendarView } from '@/features/automation/props/run-calendar.props';
 import type { RunsPageView } from '@/features/automation/props/runs-page.props';
 import AddAgentDialog from '../agents/AddAgentDialog';
 import ScheduledPage from '../scheduled/ScheduledPage';
@@ -30,14 +31,10 @@ import { SCHEDULED_QUERY_KEY } from '../scheduled/use-scheduled-items';
 import MissionControl from './mission-control';
 import RunsCalendar from './RunsCalendar';
 
-const VIEWS: readonly RunsPageView[] = [
-  'day',
-  'week',
-  'month',
-  'runs',
-  'schedules',
-];
-const DEFAULT_VIEW: RunsPageView = 'week';
+const CALENDAR_VIEWS: readonly RunCalendarView[] = ['day', 'week', 'month'];
+const VIEWS: readonly RunsPageView[] = ['runs', 'schedules', ...CALENDAR_VIEWS];
+const DEFAULT_VIEW: RunsPageView = 'runs';
+const DEFAULT_CALENDAR_VIEW: RunCalendarView = 'week';
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A `?date=` the calendar can open on; anything else falls back to today. */
@@ -47,7 +44,7 @@ function readDate(value: string | null): string | undefined {
     : undefined;
 }
 
-/** Runs and the schedules that start them: one calendar, and a list of each. */
+/** Runs and the schedules that start them: a list first, a calendar second. */
 export default function RunsPage() {
   const translate = useTranslations('pages.automation.runsPage');
   const collectionScope = useCollectionScope();
@@ -62,6 +59,7 @@ export default function RunsPage() {
 
   const viewParam = searchParams.get('view');
   const view = VIEWS.find((option) => option === viewParam) ?? DEFAULT_VIEW;
+  const calendarView = CALENDAR_VIEWS.find((option) => option === view);
   const date = readDate(searchParams.get('date'));
 
   // Each view has its own filters, sort and page, so none of them carry over.
@@ -118,16 +116,38 @@ export default function RunsPage() {
         </DropdownMenu>
       }
       views={
-        <ViewMenu
-          activeView={view}
-          onChange={handleViewChange}
-          options={VIEWS.map((type) => ({
-            icon: null,
-            label: translate(`views.${type}`),
-            type,
-          }))}
-          trigger="label"
-        />
+        <div className="flex items-center gap-2">
+          {calendarView ? (
+            <SegmentedControl
+              ariaLabel={translate('calendarRange')}
+              onValueChange={handleViewChange}
+              options={CALENDAR_VIEWS.map((value) => ({
+                label: translate(`views.${value}`),
+                value,
+              }))}
+              value={calendarView}
+            />
+          ) : null}
+          <SegmentedControl
+            ariaLabel={translate('viewLabel')}
+            onValueChange={handleViewChange}
+            options={(
+              [
+                'runs',
+                'schedules',
+                calendarView ?? DEFAULT_CALENDAR_VIEW,
+              ] as const
+            ).map((value) => ({
+              label: translate(
+                value === 'runs' || value === 'schedules'
+                  ? `views.${value}`
+                  : 'views.calendar',
+              ),
+              value,
+            }))}
+            value={view}
+          />
+        </div>
       }
     />
   );
@@ -136,7 +156,7 @@ export default function RunsPage() {
     <>
       {view === 'runs' ? (
         <MissionControl controls={controls} />
-      ) : view === 'schedules' ? (
+      ) : !calendarView ? (
         <ScheduledPage
           controls={controls}
           onNewConversation={() => setDialog('conversation')}
@@ -147,7 +167,7 @@ export default function RunsPage() {
           date={date}
           key={openedDays}
           onOpenDay={handleOpenDay}
-          view={view}
+          view={calendarView}
         />
       )}
 

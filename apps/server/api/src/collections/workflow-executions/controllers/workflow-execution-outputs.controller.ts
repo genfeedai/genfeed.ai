@@ -7,7 +7,7 @@ import {
 } from '@api/collections/workflows/services/batch-workflow-results.service';
 import {
   listWorkflowRunOutputIngredients,
-  type WorkflowRunOutputIngredient,
+  type WorkflowRunOutput,
 } from '@api/collections/workflows/utils/workflow-run-output-ingredient.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -51,7 +51,7 @@ export class WorkflowExecutionOutputsController {
     @Req() req: Request,
     @CurrentUser() user: User,
     @Param('id') id: string,
-  ): Promise<{ data: WorkflowRunOutputIngredient[] }> {
+  ): Promise<{ data: WorkflowRunOutput[] }> {
     const organizationId = resolveTenantReadScope(user).organizationId;
     // Same visibility rule as reading the execution itself.
     const execution = await this.workflowExecutionsService.findOneSelect(

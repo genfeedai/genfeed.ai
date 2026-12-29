@@ -98,6 +98,7 @@ describe('withChargedStepCredits', () => {
             charge('lip-sync', 25),
             charge('voice', 5),
           ],
+          ingredient: { findMany: async () => [] },
         },
       },
     ) as WorkflowExecutionsService;

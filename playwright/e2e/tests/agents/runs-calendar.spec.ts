@@ -88,7 +88,7 @@ test.describe('Runs calendar', () => {
   test('shows past runs, then every upcoming one, and opens each', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(runsPath);
+    await authenticatedPage.goto(`${runsPath}?view=week`);
 
     const failed = authenticatedPage
       .locator('.gen-calendar-event')
@@ -123,33 +123,36 @@ test.describe('Runs calendar', () => {
     ).toBeVisible();
   });
 
-  test('switches between the calendar views and the two lists', async ({
+  test('opens on the list and switches to the calendar and back', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.goto(runsPath);
     await expect(
-      authenticatedPage.getByText('Podcast clips').first(),
+      authenticatedPage
+        .getByRole('table', { exact: true, name: 'Planned' })
+        .getByText('Clip to Reel'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole('table', {
+        exact: true,
+        name: 'Recent runs',
+      }),
     ).toBeVisible();
 
-    for (const [from, to, view] of [
-      ['Week', 'Month', 'month'],
-      ['Month', 'Day', 'day'],
+    for (const [name, view] of [
+      ['Calendar', 'week'],
+      ['Month', 'month'],
+      ['Day', 'day'],
     ]) {
-      await authenticatedPage
-        .getByRole('button', { name: new RegExp(`: ${from}$`) })
-        .click();
-      await authenticatedPage
-        .getByRole('menuitemradio', { exact: true, name: to })
-        .click();
+      await authenticatedPage.getByRole('radio', { exact: true, name }).click();
       await expect(authenticatedPage).toHaveURL(new RegExp(`view=${view}$`));
       await expect(
         authenticatedPage.getByText('Podcast clips').first(),
       ).toBeVisible();
     }
 
-    await authenticatedPage.getByRole('button', { name: /: Day$/ }).click();
     await authenticatedPage
-      .getByRole('menuitemradio', { name: 'Run history' })
+      .getByRole('radio', { exact: true, name: 'List' })
       .click();
     await expect(
       authenticatedPage.getByRole('table', {

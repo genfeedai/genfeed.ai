@@ -116,8 +116,9 @@ describe('RunsPage', () => {
   });
 
   it.each([
-    ['', 'Calendar by week from today'],
-    ['view=nonsense', 'Calendar by week from today'],
+    ['', 'Run history'],
+    ['view=nonsense', 'Run history'],
+    ['view=week', 'Calendar by week from today'],
     ['view=day&date=2026-12-16', 'Calendar by day from 2026-12-16'],
     ['view=day&date=someday', 'Calendar by day from today'],
     ['view=month', 'Calendar by month from today'],
@@ -132,14 +133,36 @@ describe('RunsPage', () => {
   it('drops the filters of the list it leaves when the view changes', async () => {
     renderPage('view=schedules&status=paused&page=2');
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: /Schedules/ }));
-    await user.click(
-      await screen.findByRole('menuitemradio', { name: 'Run history' }),
-    );
+    await user.click(screen.getByRole('radio', { name: 'List' }));
 
     expect(mocks.replace.mock.calls).toEqual([
       ['/acme/moonrise/automation/runs?view=runs', { scroll: false }],
     ]);
+  });
+
+  it('offers the list and the calendar in the open, and the ranges with the calendar', async () => {
+    const { unmount } = renderPage();
+    const names = () =>
+      screen.getAllByRole('radio').map((option) => option.textContent);
+    expect(names()).toEqual(['List', 'Schedules', 'Calendar']);
+    expect(screen.getByRole('radio', { name: 'List' })).toBeChecked();
+    await userEvent.click(screen.getByRole('radio', { name: 'Calendar' }));
+    expect(mocks.replace.mock.calls).toEqual([
+      ['/acme/moonrise/automation/runs?view=week', { scroll: false }],
+    ]);
+    unmount();
+
+    renderPage('view=month');
+    expect(names()).toEqual([
+      'Day',
+      'Week',
+      'Month',
+      'List',
+      'Schedules',
+      'Calendar',
+    ]);
+    expect(screen.getByRole('radio', { name: 'Month' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Calendar' })).toBeChecked();
   });
 
   it('opens a crowded day in the day view', async () => {

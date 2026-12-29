@@ -148,7 +148,7 @@ describe('RunInspector', () => {
 
   it('links each media the run made to its asset in the Library', async () => {
     mocks.service.listExecutionOutputs.mockResolvedValue([
-      { category: 'VIDEO', id: 'video-1' },
+      { category: 'VIDEO', id: 'video-1', isDeleted: false, nodeIds: [] },
     ]);
     renderInspector();
 
