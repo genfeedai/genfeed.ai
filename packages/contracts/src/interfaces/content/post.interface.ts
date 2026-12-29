@@ -25,6 +25,7 @@ import type { IBrandPolicyViolation } from '../organization/brand-publish-policy
 import type { IPublishApproval } from '../publisher/publish-approval.interface';
 import type { IChannelTargetError } from '../scheduler/channel-target.interface';
 import type { BrandedGenerationReceiptStateV1 } from './branded-generation.interface';
+import type { PostCheckResult } from './post-check.interface';
 import type { SeoScorecardSnapshot } from './seo-scorecard.interface';
 
 /** A network where a Genfeed profile post also went live. */
