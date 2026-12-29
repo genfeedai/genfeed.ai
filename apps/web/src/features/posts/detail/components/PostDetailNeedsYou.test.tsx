@@ -447,6 +447,32 @@ describe('PostDetailNeedsYou', () => {
       ).toBeInTheDocument();
     });
 
+    it('approves a paused post whose review has no decision from the page', () => {
+      const onApproveHeld = vi.fn();
+      render(
+        <PostDetailNeedsYou
+          isPublished={false}
+          onApproveHeld={onApproveHeld}
+          onReviewHref="/review"
+          post={buildPost({
+            reviewDecision: ReviewDecision.UNSET,
+            reviewItemId: 'review-1',
+            targetExecutionState: TargetExecutionState.PAUSED,
+          })}
+        />,
+      );
+
+      expect(
+        screen.getByText('Awaiting review before it can publish.'),
+      ).toBeInTheDocument();
+      // Approvals takes drafts only, so a link there would lead nowhere.
+      expect(screen.queryByRole('link', { name: 'Review' })).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Approve and schedule' }),
+      );
+      expect(onApproveHeld).toHaveBeenCalledTimes(1);
+    });
+
     it('does not offer approval for a pause nothing held', () => {
       const { container } = render(
         <PostDetailNeedsYou

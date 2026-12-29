@@ -181,17 +181,25 @@ export default function PostDetailNeedsYou({
         ? post.targetError.message
         : undefined;
     // A publish hold pauses the release and records the rules it broke on the
-    // post; the member's approval here is what clears it.
-    if (
+    // post; the member's approval here is what clears it. So does a pending
+    // review of a paused post: Approvals takes drafts only.
+    const isAwaitingReview = isPostAwaitingReview(post);
+    const isApprovedHere =
       post.targetExecutionState === TargetExecutionState.PAUSED &&
-      (reapprovalReason || heldRules.length > 0) &&
-      onApproveHeld
-    ) {
+      (Boolean(reapprovalReason) || heldRules.length > 0 || isAwaitingReview) &&
+      onApproveHeld !== undefined;
+    if (isApprovedHere) {
       results.push({
         action: { label: translate('heldAction'), onClick: onApproveHeld },
         detail: heldRules.join(' '),
         id: 'held',
-        message: reapprovalReason ?? translate('heldDescription'),
+        message:
+          reapprovalReason ??
+          translate(
+            heldRules.length > 0
+              ? 'heldDescription'
+              : 'pendingReviewDescription',
+          ),
       });
     }
 
@@ -221,7 +229,7 @@ export default function PostDetailNeedsYou({
       }
     }
 
-    if (isPostAwaitingReview(post)) {
+    if (isAwaitingReview && !isApprovedHere) {
       results.push({
         action: { href: onReviewHref, label: translate('pendingReviewAction') },
         id: 'pending-review',
