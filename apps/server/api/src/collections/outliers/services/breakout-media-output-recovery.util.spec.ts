@@ -453,13 +453,13 @@ describe('visual output recovery facts', () => {
 
   it('shows a platform that does not publish the format as a precise hold', async () => {
     const h = fixture('carousel');
-    const facebook = {
+    const youtube = {
       ...input,
-      platform: Platform.FACEBOOK,
+      platform: Platform.YOUTUBE,
     };
     h.ready();
-    h.response.platform = Platform.FACEBOOK;
-    expect(await readBreakoutOutputRecovery(h.tx, facebook)).toMatchObject({
+    h.response.platform = Platform.YOUTUBE;
+    expect(await readBreakoutOutputRecovery(h.tx, youtube)).toMatchObject({
       state: 'awaiting_review',
       reason: 'format_unsupported_for_platform',
     });

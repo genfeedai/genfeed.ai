@@ -210,6 +210,7 @@
     "videoNeeded": "{platforms} needs a video before it can be published or scheduled.",
     "mediaRequired": "Attach media before publishing or scheduling this post.",
     "videoRequired": "Attach a video before publishing or scheduling this post.",
+    "youtubeImagesOff": "YouTube image posts are off until Google opens them to Genfeed. Attach a video instead.",
     "editorsHeading": "Or write in its own editor",
     "article": "Article",
     "articleHint": "Long-form · blog or copy",

@@ -87,6 +87,20 @@ export function getUnmetPostMediaRequirements(
   });
 }
 
+/**
+ * Whether the post would send images to YouTube. Image posts there are off, so
+ * the composer says that instead of only asking for a video.
+ */
+export function isYoutubeImagePost(
+  platforms: readonly string[],
+  media: readonly IIngredient[],
+): boolean {
+  return (
+    platforms.includes(Platform.YOUTUBE) &&
+    getPostCategoryForMedia(media) === PostCategory.IMAGE
+  );
+}
+
 /** Add picked items after the current ones, keeping order and dropping repeats. */
 export function mergePostMedia(
   current: readonly IIngredient[],
