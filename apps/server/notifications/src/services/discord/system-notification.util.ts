@@ -81,6 +81,7 @@ export function validateSystemEvent(event: unknown): SystemEvent {
 
 const titles: Record<SystemEvent['type'], string> = {
   'user.created': 'New signup',
+  'user.deletion_requested': 'Account deletion requested',
   'subscription.created': 'Subscription created',
   'subscription.updated': 'Subscription updated',
   'subscription.canceled': 'Subscription canceled',
@@ -126,12 +127,13 @@ export function discordMessage(event: SystemEvent) {
           : free
             ? 'Free redemption — no payment collected'
             : titles[event.type],
-        color:
-          event.type === 'payment.failed'
-            ? 0xef4444
-            : free
-              ? 0x94a3b8
-              : 0x22c55e,
+        color: ['payment.failed', 'user.deletion_requested'].includes(
+          event.type,
+        )
+          ? 0xef4444
+          : free
+            ? 0x94a3b8
+            : 0x22c55e,
         fields,
         timestamp: event.occurredAt,
         footer: { text: event.id },

@@ -187,6 +187,27 @@ describe('OutreachCampaignsController', () => {
       expect(mockOutreachCampaignsService.patch).not.toHaveBeenCalled();
     });
 
+    it('starts it for the person who asks, whose access the sending needs', async () => {
+      const startedFor: unknown[] = [];
+      mockOutreachCampaignsService.start.mockImplementation(
+        async (id: string, _organization, _brand, principal: unknown) => {
+          startedFor.push(principal);
+          return { id, status: CampaignStatus.ACTIVE };
+        },
+      );
+
+      await controller.patchCampaign(
+        {} as never,
+        'campaign_1',
+        mockUser as never,
+        { status: CampaignStatus.ACTIVE },
+      );
+
+      expect(startedFor).toEqual([
+        { isApiKey: false, organizationId, scopes: [], userId },
+      ]);
+    });
+
     it('rejects status transitions mixed with other updates', async () => {
       await expect(
         controller.patchCampaign({} as never, 'campaign_1', mockUser as never, {

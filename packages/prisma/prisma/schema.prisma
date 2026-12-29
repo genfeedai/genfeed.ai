@@ -675,6 +675,7 @@ enum SocialWarmupSignalSource {
 // ═══════════════════════════════════════════════════════════════
 
 model User {
+  deletionRequestedAt      DateTime?
   marketplaceRequests MarketplacePurchaseRequest[] @relation("marketplace_requester")
   marketplaceDecisions MarketplacePurchaseRequest[] @relation("marketplace_decider")
   dailyCoach AnalyticsDailyCoach?
