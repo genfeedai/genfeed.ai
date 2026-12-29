@@ -12,6 +12,7 @@ import {
 } from '@api/authorization/brand-access/hidden-execution-chain.fixture';
 import { extensionPublicationAnalyticsDiscoveryFilter } from '@api/collections/posts/services/post-publication-capture.filters';
 import { AnalyticsSyncWorkflowService } from '@api/collections/workflows/services/analytics-sync-workflow.service';
+import { WorkflowEngineConverterService } from '@api/collections/workflows/services/workflow-engine-converter.service';
 import { executeAwaitedForEach } from '@api/collections/workflows/system-workflow-for-each.util';
 import {
   ANALYTICS_COLLECTION_CHILD_WORKFLOWS,
@@ -75,7 +76,6 @@ describe('AnalyticsSyncWorkflowService', () => {
     detectItemAlerts: vi.fn(),
     discoverItems: vi.fn(),
     getLastSyncDate: vi.fn(),
-    getYoutubeCatchUpDate: vi.fn(),
     persistItem: vi.fn(),
     syncItemMemory: vi.fn(),
   };
@@ -701,6 +701,68 @@ describe('AnalyticsSyncWorkflowService', () => {
     );
   });
 
+  describe('the window of a sync run', () => {
+    /** The window step of the registered graph, given a run's inputs. */
+    const windowOf = (inputValues: Record<string, unknown>) => {
+      const template = ANALYTICS_SYNC_WORKFLOW_TEMPLATES.find(
+        ({ id }) => id === 'analytics-sync',
+      );
+      const converter = new WorkflowEngineConverterService();
+      const document = {
+        edges: template?.edges,
+        id: 'analytics-sync',
+        inputVariables: template?.inputVariables,
+        nodes: template?.nodes,
+      } as never;
+      const workflow = converter.applyRuntimeInputValues(
+        document,
+        converter.convertToExecutableWorkflow(document),
+        inputValues,
+      );
+      const node = workflow.nodes.find(({ id }) => id === 'resolve-window');
+      return service.resolveGenericWindow('org-1', node?.config ?? {});
+    };
+
+    it('holds the brand and the date a manual sync asked for', () => {
+      expect(windowOf({ brandId: 'brand-a', since: '2026-12-01' })).toEqual({
+        brandId: 'brand-a',
+        organizationId: 'org-1',
+        since: '2026-12-01T00:00:00.000Z',
+      });
+    });
+
+    it('is handed to the next page with the place this page ended', async () => {
+      const next = { date: '2026-12-02T00:00:00.000Z', id: 'analytics-500' };
+      analyticsSync.discoverItems.mockResolvedValueOnce({ items: [], next });
+      const window = windowOf({ brandId: 'brand-a', isYoutubeExcluded: true });
+
+      const { continuations } = await service.discoverGeneric('org-1', {
+        window,
+      });
+
+      expect(continuations).toEqual([{ ...window, after: next }]);
+      expect(windowOf({ continuation: continuations[0] })).toEqual(
+        continuations[0],
+      );
+    });
+
+    it('never takes the organization from the page before', () => {
+      expect(
+        windowOf({ continuation: { organizationId: 'org-2' } }),
+      ).toMatchObject({ organizationId: 'org-1' });
+    });
+  });
+
+  it('keeps syncs that ask for different dates apart', async () => {
+    const jobIdFor = async (since?: string) => {
+      workflowQueue.queueSystemWorkflow.mockClear();
+      await service.queueGenericSync({ organizationId: 'org-1', since });
+      return workflowQueue.queueSystemWorkflow.mock.calls[0]?.[1];
+    };
+    expect(await jobIdFor('2026-12-01')).not.toBe(await jobIdFor('2026-11-01'));
+    expect(await jobIdFor('2026-12-01')).not.toBe(await jobIdFor());
+  });
+
   it('registers every queued analytics workflow identity at bootstrap', () => {
     service.onModuleInit();
 
@@ -1071,7 +1133,7 @@ describe('AnalyticsSyncWorkflowService', () => {
 
     it('carries the exclusion from the window into generic discovery', async () => {
       analyticsSync.discoverItems.mockResolvedValue({ items: [] });
-      const window = await service.resolveGenericWindow('org-1', {
+      const window = service.resolveGenericWindow('org-1', {
         isYoutubeExcluded: true,
       });
       await service.discoverGeneric('org-1', { window });
@@ -1095,7 +1157,7 @@ describe('AnalyticsSyncWorkflowService', () => {
         it('leaves YouTube out of generic discovery', async () => {
           analyticsSync.discoverItems.mockResolvedValue({ items: [] });
           await runWithActionOrigin(origin, async () => {
-            const window = await service.resolveGenericWindow('org-1', {});
+            const window = service.resolveGenericWindow('org-1', {});
             expect(window).toMatchObject({ isYoutubeExcluded: true });
             await service.discoverGeneric('org-1', { window: {} });
           });
@@ -1122,18 +1184,5 @@ describe('AnalyticsSyncWorkflowService', () => {
         });
       },
     );
-
-    it('resumes YouTube where it stopped after a run without it', async () => {
-      const last = new Date('2026-08-05T00:00:00.000Z');
-      const youtubeLast = new Date('2026-08-01T00:00:00.000Z');
-      analyticsSync.getLastSyncDate.mockResolvedValue(last);
-      analyticsSync.getYoutubeCatchUpDate.mockResolvedValue(youtubeLast);
-      analyticsSync.discoverItems.mockResolvedValue({ items: [] });
-      const window = await service.resolveGenericWindow('org-1', {});
-      await service.discoverGeneric('org-1', { window });
-      expect(analyticsSync.discoverItems).toHaveBeenCalledWith(
-        expect.objectContaining({ since: last, youtubeSince: youtubeLast }),
-      );
-    });
   });
 });

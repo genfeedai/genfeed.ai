@@ -28,7 +28,11 @@ import { PostAnalyticsCollectionStateService } from '@api/analytics/services/pos
 import type { BrandAccessActor } from '@api/authorization/brand-access/brand-access.service';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import type { WorkflowInitiatingActor } from '@api/authorization/brand-access/workflow-actor.util';
-import { AnalyticsSyncService } from '@api/collections/content-performance/services/analytics-sync.service';
+import {
+  type AnalyticsSyncCursor,
+  type AnalyticsSyncItem,
+  AnalyticsSyncService,
+} from '@api/collections/content-performance/services/analytics-sync.service';
 import { OutliersService } from '@api/collections/outliers/services/outliers.service';
 import type { PostEntity } from '@api/collections/posts/entities/post.entity';
 import { extensionPublicationAnalyticsDiscoveryFilter } from '@api/collections/posts/services/post-publication-capture.filters';
@@ -107,7 +111,8 @@ type GenericAnalyticsWindow = {
   isYoutubeExcluded?: boolean;
   organizationId: string;
   since?: string;
-  youtubeSince?: string;
+  /** Set on every page of a sync but the first. */
+  after?: AnalyticsSyncCursor;
 };
 
 export type QueuedAnalyticsWorkflowResult = {
@@ -195,7 +200,7 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
         source: 'analytics-api',
         userId: input.userId,
       },
-      `analytics-sync-${input.organizationId}-${input.brandId ?? allBrandsKey()}-${this.windowKey(5 * 60 * 1000)}${youtubeExclusionKeySuffix()}`,
+      `analytics-sync-${input.organizationId}-${input.brandId ?? allBrandsKey()}-${input.since ? `since-${Date.parse(input.since)}-` : ''}${this.windowKey(5 * 60 * 1000)}${youtubeExclusionKeySuffix()}`,
       {
         attempts: 1,
         dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE,
@@ -544,50 +549,49 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
     };
   }
 
-  async resolveGenericWindow(
+  resolveGenericWindow(
     organizationId: string,
     input: Record<string, unknown>,
-  ): Promise<GenericAnalyticsWindow> {
-    const brandId = this.readOptionalString(input.brandId);
-    const isYoutubeExcluded = this.isYoutubeExcluded(input);
-    const explicitSince = this.readOptionalString(input.since);
-    const lastSync = explicitSince
-      ? new Date(explicitSince)
-      : await this.analyticsSync.getLastSyncDate(organizationId, brandId);
-    // A run without YouTube moves the shared window forward. The next full run
-    // then reads YouTube from where YouTube itself stopped.
-    const youtubeSince =
-      lastSync && !explicitSince && !isYoutubeExcluded
-        ? await this.analyticsSync.getYoutubeCatchUpDate(
-            organizationId,
-            lastSync,
-            brandId,
-          )
-        : null;
+  ): GenericAnalyticsWindow {
+    const request = input.continuation
+      ? this.readRecord(input.continuation)
+      : input;
+    const brandId = this.readOptionalString(request.brandId);
+    const since = this.readOptionalString(request.since);
+    const after = this.readCursor(request.after);
     return {
+      ...(after ? { after } : {}),
       ...(brandId ? { brandId } : {}),
       organizationId,
-      ...(isYoutubeExcluded ? { isYoutubeExcluded } : {}),
-      ...(lastSync ? { since: lastSync.toISOString() } : {}),
-      ...(youtubeSince ? { youtubeSince: youtubeSince.toISOString() } : {}),
+      ...(this.isYoutubeExcluded(request) ? { isYoutubeExcluded: true } : {}),
+      ...(since ? { since: new Date(since).toISOString() } : {}),
     };
   }
 
+  /**
+   * One page of records, and the window of the page after it when there is one.
+   * That page is a sync run of its own, queued once this one is.
+   */
   async discoverGeneric(
     organizationId: string,
     input: Record<string, unknown>,
-  ) {
-    const window = this.readRecord(input.window);
-    const brandId = this.readOptionalString(window.brandId);
-    const since = this.readOptionalString(window.since);
-    const youtubeSince = this.readOptionalString(window.youtubeSince);
-    return this.analyticsSync.discoverItems({
-      ...(brandId ? { brandId } : {}),
-      ...(this.isYoutubeExcluded(window) ? { isYoutubeExcluded: true } : {}),
+  ): Promise<{
+    continuations: GenericAnalyticsWindow[];
+    items: AnalyticsSyncItem[];
+  }> {
+    const window = this.resolveGenericWindow(
       organizationId,
+      this.readRecord(input.window),
+    );
+    const { since, ...scope } = window;
+    const { items, next } = await this.analyticsSync.discoverItems({
+      ...scope,
       ...(since ? { since: new Date(since) } : {}),
-      ...(youtubeSince ? { youtubeSince: new Date(youtubeSince) } : {}),
     });
+    return {
+      continuations: next ? [{ ...window, after: next }] : [],
+      items,
+    };
   }
 
   persistGeneric(organizationId: string, input: Record<string, unknown>) {
@@ -929,6 +933,13 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
     return value !== null && typeof value === 'object' && !Array.isArray(value)
       ? (value as Record<string, unknown>)
       : {};
+  }
+
+  private readCursor(value: unknown): AnalyticsSyncCursor | undefined {
+    const { date, id } = this.readRecord(value);
+    return typeof date === 'string' && typeof id === 'string'
+      ? { date, id }
+      : undefined;
   }
 
   private readOptionalString(value: unknown): string | undefined {
