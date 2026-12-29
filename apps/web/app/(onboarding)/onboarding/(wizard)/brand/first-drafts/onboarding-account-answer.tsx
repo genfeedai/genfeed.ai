@@ -90,7 +90,7 @@ export default function OnboardingAccountAnswer({
           isDisabled={isBusy}
           label={t('start.account.questions')}
           onClick={() => onAnswer('questions')}
-          size={ButtonSize.XL}
+          size={ButtonSize.LG}
           withWrapper={false}
         />
       </div>
