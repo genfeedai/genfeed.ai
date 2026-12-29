@@ -21,7 +21,7 @@ describe('getPricingCopy', () => {
   it.each(['en', ...TRANSLATED] as const)(
     '%s identifies the two video price tiers',
     (locale) => {
-      expect(getPricingCopy(locale).outputs.note(50)).toMatch(
+      expect(getPricingCopy(locale).outputs.note).toMatch(
         /MiniMax H3.*768P.*2K/,
       );
     },
