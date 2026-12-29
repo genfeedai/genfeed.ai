@@ -26,6 +26,20 @@ export enum IngredientCategory {
 }
 
 /**
+ * Library media a brand shares with everyone who has access to it. Voices,
+ * avatars and text records keep their own rules.
+ */
+export const BRAND_SHARED_MEDIA_CATEGORIES: readonly IngredientCategory[] = [
+  IngredientCategory.IMAGE,
+  IngredientCategory.IMAGE_EDIT,
+  IngredientCategory.VIDEO,
+  IngredientCategory.VIDEO_EDIT,
+  IngredientCategory.GIF,
+  IngredientCategory.MUSIC,
+  IngredientCategory.AUDIO,
+];
+
+/**
  * Ingredient lifecycle. Values match Prisma `IngredientStatus` (SCREAMING_SNAKE).
  * @see packages/prisma/prisma/schema.prisma `enum IngredientStatus`
  */

@@ -67,6 +67,7 @@ export function withoutHiddenYoutubeRunData(
     nodeResults: (nodeResults ?? []).map(
       ({ error: _error, input: _input, output: _output, ...step }) => step,
     ),
+    outputPreview: null,
     result: { notice: YOUTUBE_APP_ONLY_MESSAGE },
   };
 }

@@ -1,6 +1,6 @@
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import type { WorkflowExecutionTranslate } from '@/features/automation/props/workflow-execution-card.props';
+import type { WorkflowExecutionTranslate } from '@/features/automation/props/workflow-execution.props';
 import { getExecutionStatusLabel } from '@/features/automation/utils/workflow-execution.helpers';
 import type { RunStatusSource } from '@/features/workflows/props/run-inspector.props';
 import type { ExecutionResult } from '@/features/workflows/services/workflow-api';

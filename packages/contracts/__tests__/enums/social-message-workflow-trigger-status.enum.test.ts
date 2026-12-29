@@ -8,6 +8,7 @@ describe('social-message-workflow-trigger-status.enum', () => {
       'enqueueing',
       'queued',
       'failed',
+      'skipped',
     ]);
   });
 });

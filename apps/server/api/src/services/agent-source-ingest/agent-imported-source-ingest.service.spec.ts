@@ -324,7 +324,7 @@ it('claims one USER media asset, awaited durable result and immutable source bin
         organization: { connect: { id: scope.organizationId } },
         brand: { connect: { id: scope.brandId } },
         origin: IngredientOrigin.IMPORTED,
-        scope: 'USER',
+        scope: 'BRAND',
         category: 'VIDEO',
         status: 'PROCESSING',
         version: 1,

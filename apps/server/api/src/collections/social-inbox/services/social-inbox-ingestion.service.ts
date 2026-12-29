@@ -25,11 +25,15 @@ import {
   ingestLinkedInInboxComments,
   ingestLinkedInInboxDms,
 } from '@api/collections/social-inbox/services/ingestion/linkedin-inbox-ingestion';
+import { pollInboxProvider } from '@api/collections/social-inbox/services/ingestion/provider-poll';
 import {
   extractProviderErrorMessage,
   isProviderForbidden,
-  isProviderRateLimit,
 } from '@api/collections/social-inbox/services/ingestion/provider-poll-errors.util';
+import {
+  ingestXReplies,
+  type XReplyPorts,
+} from '@api/collections/social-inbox/services/ingestion/x-reply-ingestion';
 import {
   boundLimit,
   X_DM_RECONNECT_REASON,
@@ -56,10 +60,6 @@ import { scopedWhere } from '@api/index';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { LinkedInService } from '@api/services/integrations/linkedin/services/linkedin.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
-import {
-  isTwitterCreditsDepletedError,
-  X_CREDITS_DEPLETED_ERROR,
-} from '@api/services/integrations/twitter/utils/twitter-api-error.util';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
@@ -101,6 +101,13 @@ export class SocialInboxIngestionService {
       this.moduleRef,
       WorkflowExecutionQueueService,
     );
+  }
+
+  get replyPorts(): XReplyPorts {
+    return {
+      ingestBatch: (...args) => this.ingestBatch(...args),
+      prisma: this.prisma,
+    };
   }
 
   async ingestInboundMessage(
@@ -530,13 +537,12 @@ export class SocialInboxIngestionService {
             ),
         );
 
-        await this.ingestBatch(
-          replies.map((reply) =>
-            toXPostReplyItem(credential, scope, post, reply),
-          ),
-          scope.organizationId,
-          Platform.TWITTER,
+        await ingestXReplies(
+          credential,
+          scope,
+          replies.map((reply) => ({ post, reply })),
           counts,
+          this.replyPorts,
         );
       }
     }
@@ -833,6 +839,7 @@ export class SocialInboxIngestionService {
     if (knownMessage?.direction === SocialMessageDirection.OUTBOUND) {
       return knownMessage;
     }
+    if (knownMessage && input.isBackfill) return knownMessage;
     if (knownMessage && knownConversation) {
       // A queued trigger is settled; anything else is tried again.
       if (
@@ -903,31 +910,12 @@ export class SocialInboxIngestionService {
     }
   }
 
-  private async pollProvider<T>(
+  pollProvider<T>(
     platform: string,
     cursor: string | undefined,
     list: () => Promise<T>,
   ): Promise<T> {
-    try {
-      return await list();
-    } catch (error: unknown) {
-      const isRateLimited = isProviderRateLimit(error);
-      this.logger?.warn('Social inbox provider poll failed', {
-        cursor,
-        isRateLimited,
-        platform,
-      });
-      const message =
-        platform === Platform.TWITTER && isTwitterCreditsDepletedError(error)
-          ? X_CREDITS_DEPLETED_ERROR
-          : extractProviderErrorMessage(error);
-      throw new SocialInboxProviderError(message, {
-        cause: error,
-        cursor,
-        isRateLimited,
-        platform,
-      });
-    }
+    return pollInboxProvider(list, { cursor, logger: this.logger, platform });
   }
 
   private async findLatestExternalMessageId(query: {
@@ -947,6 +935,9 @@ export class SocialInboxIngestionService {
         messageType: query.messageType,
         platform: query.platform,
         ...(query.postId === undefined ? {} : { postId: query.postId }),
+        // Mentions only: a comment read under a native post says nothing about
+        // how far the mentions were read.
+        ...(query.postId === null ? { sourcePostId: null } : {}),
         externalMessageId: { not: null },
       }),
     });

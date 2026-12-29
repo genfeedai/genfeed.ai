@@ -3,6 +3,7 @@ import {
   type IngredientCharacterFilterService,
   resolveCharacterFilter,
 } from '@api/collections/ingredients/services/ingredient-character-filter.service';
+import { buildVisibleMediaFilter } from '@api/collections/ingredients/utils/media-sharing.util';
 import type { VideosQueryDto } from '@api/collections/videos/dto/videos-query.dto';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { IngredientFilterUtil } from '@api/helpers/utils/ingredient-filter/ingredient-filter.util';
@@ -73,6 +74,7 @@ export async function buildVideoListAggregate(
         trainingFilter,
         IngredientFilterUtil.buildOriginFilter(query.origins),
         characterFilter,
+        tenant.isOrganizationOverride ? {} : buildVisibleMediaFilter(user),
         IngredientFilterUtil.buildTagFilter(query.tags, query.tagMatch),
         searchFilter.where,
       ],

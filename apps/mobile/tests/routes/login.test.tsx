@@ -45,3 +45,14 @@ it('makes the privacy policy and terms available before login', () => {
   expect(screen.getByRole('link', { name: 'Privacy Policy' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Terms of Service' })).toBeTruthy();
 });
+
+it('lets the form scroll while the keyboard covers the password field', () => {
+  render(<Login />);
+  fireEvent.click(screen.getByText('Sign in with email'));
+  for (const field of ['Email', 'Password'])
+    expect(
+      screen
+        .getByLabelText(field)
+        .closest('[data-scrolls-for-keyboard="true"]'),
+    ).toBeTruthy();
+});

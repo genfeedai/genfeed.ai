@@ -1,4 +1,5 @@
 import {
+  type AssetScope,
   IngredientCategory,
   type IngredientLineageDirection,
   type TagBulkAction,
@@ -343,6 +344,7 @@ export class IngredientsService<
     contentType: string,
     category: string,
     sizeBytes: number,
+    scope?: AssetScope,
   ): Promise<{
     id: string;
     uploadUrl: string;
@@ -355,6 +357,7 @@ export class IngredientsService<
         category,
         contentType,
         filename,
+        scope,
         sizeBytes,
       })
       .then((res) =>

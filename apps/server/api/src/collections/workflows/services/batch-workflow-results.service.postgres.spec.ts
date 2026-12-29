@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { batchChildExecutionKey } from '@api/collections/turbo-projects/services/turbo-project-workflow-output.util';
+import { BatchWorkflowResultsService } from '@api/collections/workflows/services/batch-workflow-results.service';
 import {
-  BatchWorkflowResultsService,
+  findWorkflowRunPreviews,
+  listWorkflowRunOutputIngredients,
   WORKFLOW_RUN_OUTPUT_CATEGORIES,
-} from '@api/collections/workflows/services/batch-workflow-results.service';
-import { listWorkflowRunOutputIngredients } from '@api/collections/workflows/utils/workflow-run-output-ingredient.util';
+} from '@api/collections/workflows/utils/workflow-run-output-ingredient.util';
 import { PrismaClient } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -235,6 +236,56 @@ describe.skipIf(!connectionString)(
 
       it('returns nothing to another organization', async () => {
         expect(await outputsOf(otherOrgId, runId, [finalId])).toEqual([]);
+      });
+
+      it('names the steps that returned an asset and says when it was deleted', async () => {
+        const deletedId = `deleted-${suffix}`;
+        await prisma.$executeRaw`
+          INSERT INTO ingredients (id, "organizationId", category, "workflowExecutionId", "isDeleted", "updatedAt")
+          VALUES (${deletedId}, ${orgId}, 'IMAGE'::"IngredientCategory", ${runId}, true, now())`;
+        await prisma.$executeRaw`
+          INSERT INTO workflow_execution_node_results
+            (id, "organizationId", "executionId", "nodeId", "nodeType", status, output, "updatedAt")
+          VALUES (${`deleted-result-${suffix}`}, ${orgId}, ${runId}, 'cover', 'imageGen',
+                  'completed', ${JSON.stringify({ id: deletedId })}::jsonb, now())`;
+        const run = await prisma.workflowExecution.findUniqueOrThrow({
+          select: { createdAt: true, id: true },
+          where: { id: runId },
+        });
+
+        const outputs = await listWorkflowRunOutputIngredients(
+          asPrismaService(prisma),
+          orgId,
+          run,
+          WORKFLOW_RUN_OUTPUT_CATEGORIES,
+        );
+
+        expect(outputs.find(({ id }) => id === deletedId)).toEqual({
+          category: 'IMAGE',
+          id: deletedId,
+          isDeleted: true,
+          nodeIds: ['cover'],
+        });
+        expect(outputs.find(({ id }) => id === finalId)?.isDeleted).toBe(false);
+      });
+
+      it('picks one kept asset per run for a list, within the organization', async () => {
+        const runs = await prisma.workflowExecution.findMany({
+          include: { nodeResults: true },
+          where: { id: { in: [runId, childId(2)] }, organizationId: orgId },
+        });
+        const previewsFor = (organizationId: string) =>
+          findWorkflowRunPreviews(
+            asPrismaService(prisma),
+            organizationId,
+            runs,
+            WORKFLOW_RUN_OUTPUT_CATEGORIES,
+          );
+
+        const previews = await previewsFor(orgId);
+        expect([...previews.keys()]).toEqual([runId]);
+        expect(previews.get(runId)).toEqual({ category: 'VIDEO', id: finalId });
+        expect(await previewsFor(otherOrgId)).toEqual(new Map());
       });
     });
   },

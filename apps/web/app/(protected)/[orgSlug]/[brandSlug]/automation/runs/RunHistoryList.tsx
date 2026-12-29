@@ -1,37 +1,80 @@
 'use client';
 
-import { WorkflowExecutionStatus } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  ButtonSize,
+  ButtonVariant,
+  isTerminalWorkflowExecutionStatus,
+  WorkflowExecutionStatus,
+} from '@genfeedai/contracts';
+import { APP_ROUTES, EMPTY_PAGE_TOTALS } from '@genfeedai/contracts/constants';
 import type { IWorkflowExecution } from '@genfeedai/contracts/interfaces';
 import { getWorkflowExecutionLabel } from '@genfeedai/helpers/automation/workflow-execution.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { TableColumn } from '@props/ui/display/table.props';
 import AppTable from '@ui/display/table/Table';
+import TableGroupHeading from '@ui/display/table/TableGroupHeading';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
+import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo } from 'react';
 import type { RunHistoryListProps } from '@/features/automation/props/run-history-list.props';
+import type { WorkflowExecutionTranslate } from '@/features/automation/props/workflow-execution.props';
 import {
   formatExecutionDuration,
   formatExecutionRelativeTime,
   getExecutionDurationMs,
 } from '@/features/automation/utils/workflow-execution.helpers';
 import { failureMessageKey } from '@/features/home/workflow-run-presentation';
+import RunThumbnail from '@/features/workflows/components/run-detail/RunThumbnail';
 import RunInspector from '@/features/workflows/components/run-inspector/RunInspector';
 import RunStatusBadge from '@/features/workflows/components/run-inspector/RunStatusBadge';
 import { getPendingApproval } from '@/features/workflows/utils/workflow-run';
+import { useIngredientsById } from '@/hooks/media/use-ingredients-by-id';
 
 function isFailedRun(execution: IWorkflowExecution): boolean {
   return execution.status === WorkflowExecutionStatus.FAILED;
 }
 
+function detailColumns(
+  translate: WorkflowExecutionTranslate,
+): TableColumn<IWorkflowExecution>[] {
+  return [
+    {
+      className: 'hidden w-24 text-right md:table-cell',
+      header: translate('columnDuration'),
+      key: 'durationMs',
+      sortable: true,
+      render: (execution) =>
+        formatExecutionDuration(getExecutionDurationMs(execution)),
+    },
+    {
+      className: 'whitespace-nowrap text-right md:w-28',
+      header: translate('columnStarted'),
+      key: 'createdAt',
+      sortable: true,
+      render: (execution) =>
+        formatExecutionRelativeTime(execution.createdAt, translate),
+    },
+  ];
+}
+
+function isActiveRun(execution: IWorkflowExecution): boolean {
+  return !isTerminalWorkflowExecutionStatus(execution.status);
+}
+
+/**
+ * Runs in the shared table, each with a small picture of what it made. The
+ * compact form is for narrow places: a whole row opens the run.
+ */
 export default function RunHistoryList({
   executions,
-  pageTotals,
+  pageTotals = EMPTY_PAGE_TOTALS,
+  isCompact = false,
+  isGrouped = false,
   isLoading,
   isPaginated = false,
-  label,
+  onCancel,
   onClearFilter,
   onSortChange,
   sortDirection,
@@ -46,32 +89,59 @@ export default function RunHistoryList({
     [translate],
   );
 
+  const previewIds = useMemo(
+    () => executions.flatMap((execution) => execution.outputPreview?.id ?? []),
+    [executions],
+  );
+  const previews = useIngredientsById(previewIds);
+  // What runs now comes first; the server's order holds within each group.
+  const items = useMemo(
+    () =>
+      isGrouped
+        ? [
+            ...executions.filter(isActiveRun),
+            ...executions.filter((execution) => !isActiveRun(execution)),
+          ]
+        : executions,
+    [executions, isGrouped],
+  );
+
   const columns = useMemo<TableColumn<IWorkflowExecution>[]>(
     () => [
       {
-        className: 'w-full min-w-48 max-w-0',
+        className: isCompact ? 'w-full max-w-0' : 'w-full min-w-32 max-w-0',
         header: translate('columnRun'),
         key: 'label',
         render: (execution) => (
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-foreground">
-              {getRunLabel(execution)}
-            </p>
-            {isFailedRun(execution) ? (
-              <InlineMessage
-                className="truncate"
-                role="none"
-                size="xs"
-                tone="error"
-              >
-                {translateCommon(failureMessageKey(execution))}
-              </InlineMessage>
-            ) : null}
+          <div className="flex min-w-0 items-center gap-3">
+            <RunThumbnail
+              execution={execution}
+              ingredient={previews.get(execution.outputPreview?.id ?? '')}
+            />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-foreground">
+                {getRunLabel(execution)}
+              </p>
+              {isCompact ? (
+                <p className="truncate text-xs text-muted-foreground">
+                  {formatExecutionRelativeTime(execution.createdAt, translate)}
+                </p>
+              ) : isFailedRun(execution) ? (
+                <InlineMessage
+                  className="truncate"
+                  role="none"
+                  size="xs"
+                  tone="error"
+                >
+                  {translateCommon(failureMessageKey(execution))}
+                </InlineMessage>
+              ) : null}
+            </div>
           </div>
         ),
       },
       {
-        className: 'w-44',
+        className: isCompact ? 'whitespace-nowrap text-right' : 'md:w-44',
         header: translate('columnStatus'),
         key: 'status',
         sortable: true,
@@ -82,24 +152,9 @@ export default function RunHistoryList({
           />
         ),
       },
-      {
-        className: 'w-24 text-right',
-        header: translate('columnDuration'),
-        key: 'durationMs',
-        sortable: true,
-        render: (execution) =>
-          formatExecutionDuration(getExecutionDurationMs(execution)),
-      },
-      {
-        className: 'w-28 text-right',
-        header: translate('columnStarted'),
-        key: 'createdAt',
-        sortable: true,
-        render: (execution) =>
-          formatExecutionRelativeTime(execution.createdAt, translate),
-      },
+      ...(isCompact ? [] : detailColumns(translate)),
     ],
-    [getRunLabel, translate, translateCommon],
+    [getRunLabel, isCompact, previews, translate, translateCommon],
   );
 
   return (
@@ -117,20 +172,55 @@ export default function RunHistoryList({
           label: getRunLabel(execution),
         })}
         isLoading={isLoading && executions.length === 0}
-        items={executions}
-        label={label}
+        items={items}
+        density={isCompact ? 'compact' : 'comfortable'}
+        hideHeader={isCompact}
         onSortChange={onSortChange}
         sortDirection={sortDirection}
         sortKey={sortKey}
-        rowSidebar={{
-          getId: (execution) => execution.id,
-          getTitle: getRunLabel,
-          hasOwnTitle: true,
-          kind: 'run',
-          render: (execution) => (
-            <RunInspector label={getRunLabel(execution)} runId={execution.id} />
-          ),
-        }}
+        getGroupHeading={
+          isGrouped && items.some(isActiveRun)
+            ? (execution) => {
+                const key = isActiveRun(execution) ? 'runningNow' : 'pastRuns';
+                return {
+                  content: (
+                    <TableGroupHeading>{translate(key)}</TableGroupHeading>
+                  ),
+                  key,
+                };
+              }
+            : undefined
+        }
+        renderRowActions={
+          onCancel
+            ? (execution) =>
+                isActiveRun(execution) ? (
+                  <Button
+                    label={translate('cancel')}
+                    onClick={() => onCancel(execution.id)}
+                    size={ButtonSize.SM}
+                    variant={ButtonVariant.SECONDARY}
+                    withWrapper={false}
+                  />
+                ) : null
+            : undefined
+        }
+        rowSidebar={
+          isCompact
+            ? undefined
+            : {
+                getId: (execution) => execution.id,
+                getTitle: getRunLabel,
+                hasOwnTitle: true,
+                kind: 'run',
+                render: (execution) => (
+                  <RunInspector
+                    label={getRunLabel(execution)}
+                    runId={execution.id}
+                  />
+                ),
+              }
+        }
       />
       {isPaginated && !isLoading && executions.length > 0 ? (
         <AutoPagination

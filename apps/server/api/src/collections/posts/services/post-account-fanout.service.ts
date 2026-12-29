@@ -140,17 +140,20 @@ export class PostAccountFanoutService {
     accountCount: number,
     adaptPlatform: boolean,
   ): Promise<{ captions: string[]; notice?: string }> {
+    const generatorPlatform = VARIATION_CAPABLE_PLATFORMS.get(platform);
+    // The content engine cannot adapt a text for every platform. One account on
+    // such a platform takes the source, so it does not stop the others.
+    const needsAdaptation = adaptPlatform && Boolean(generatorPlatform);
     const original = filterSourcePostVariations([input.caption], '', platform)
       .accepted[0];
-    if (!adaptPlatform && !original) {
+    if (!needsAdaptation && !original) {
       throw new BadRequestException(
         `Source caption is empty or exceeds the ${platform} platform limit.`,
       );
     }
-    const captions = !adaptPlatform && original ? [original] : [];
+    const captions = !needsAdaptation && original ? [original] : [];
     if (captions.length === accountCount) return { captions };
 
-    const generatorPlatform = VARIATION_CAPABLE_PLATFORMS.get(platform);
     if (!generatorPlatform) {
       throw new BadRequestException(
         `Distinct account variations are unavailable for ${platform}.`,

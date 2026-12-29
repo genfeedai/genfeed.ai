@@ -172,7 +172,7 @@ const PUBLIC_WORKFLOW_API_CONTRACT_KEYS: Record<
     'startedAt',
     'status',
   ],
-  ExecutionOutput: ['category', 'id'],
+  ExecutionOutput: ['category', 'id', 'isDeleted', 'nodeIds'],
   ExecutionResult: [
     'accounting',
     'completedAt',

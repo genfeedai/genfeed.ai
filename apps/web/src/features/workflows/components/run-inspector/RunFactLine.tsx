@@ -4,6 +4,7 @@ import {
 } from '@genfeedai/contracts';
 import { formatCreditCost } from '@genfeedai/contracts/constants';
 import DateText from '@ui/time/DateText';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import RecordFactLine from '@/components/record-detail/RecordFactLine';
 import {
@@ -12,12 +13,15 @@ import {
   getExecutionDurationMs,
   getExecutionStartedAt,
 } from '@/features/automation/utils/workflow-execution.helpers';
-import type { RunSectionProps } from '@/features/workflows/props/run-inspector.props';
+import type { RunFactLineProps } from '@/features/workflows/props/run-inspector.props';
 import { getExecutionEtaDisplayState } from '@/features/workflows/utils/eta-display';
 import { getPendingApproval } from '@/features/workflows/utils/workflow-run';
 
 /** When a run started, how long it took and what it cost. */
-export default function RunFactLine({ execution }: RunSectionProps) {
+export default function RunFactLine({
+  execution,
+  workflowLink,
+}: RunFactLineProps) {
   const translate = useTranslations('pages.automation.workflows.runDetail');
   const isActive = !isTerminalWorkflowExecutionStatus(execution.status);
   // Nothing is being made while the run waits for a person, so there is no
@@ -35,6 +39,18 @@ export default function RunFactLine({ execution }: RunSectionProps) {
   return (
     <RecordFactLine
       facts={[
+        {
+          id: 'workflow',
+          label: translate('workflow'),
+          value: workflowLink ? (
+            <Link
+              className="underline underline-offset-4 hover:text-foreground"
+              href={workflowLink.href}
+            >
+              {workflowLink.label}
+            </Link>
+          ) : undefined,
+        },
         {
           id: 'started',
           label: translate('started'),

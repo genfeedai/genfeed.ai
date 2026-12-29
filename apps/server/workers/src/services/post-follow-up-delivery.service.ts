@@ -395,7 +395,7 @@ export class PostFollowUpDeliveryService {
         organizationId: row.organizationId,
         platform: destinationPlatform,
         postId: row.id,
-        text: row.commentary,
+        texts: [row.commentary],
         url,
       });
       if (refusal) {

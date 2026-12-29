@@ -181,7 +181,7 @@ describe.each([true, false])(
       const revisions = new BrandOsRevisionsService(
         db,
         {} as never,
-        new BrandWatermarkLogoService(db),
+        new BrandWatermarkLogoService(),
       );
       const resolver = new BrandedModeResolverService(
         revisions,

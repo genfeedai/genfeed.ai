@@ -12,12 +12,18 @@ import { IngredientGenerationCancellationService } from '@api/collections/ingred
 import { IngredientReviewStateService } from '@api/collections/ingredients/services/ingredient-review-state.service';
 import { IngredientStackService } from '@api/collections/ingredients/services/ingredient-stack.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { assertManagedUpdateAllowed } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import { patchIngredientWithStatusEdge } from '@api/collections/ingredients/utils/ingredient-status-transition.util';
+import {
+  buildLibraryOrderBy,
+  parseBatchIds,
+} from '@api/collections/ingredients/utils/library-asset-listing.util';
 import {
   libraryBrandWhere,
   libraryCacheIdentity,
   resolveLibraryBrand,
 } from '@api/collections/ingredients/utils/library-brand-scope.util';
+import { buildVisibleMediaFilter } from '@api/collections/ingredients/utils/media-sharing.util';
 import { AssetAccessGuard } from '@api/guards/asset-access.guard';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
@@ -57,7 +63,6 @@ import { ConfigService } from '@libs/config/config.service';
 import { resolveIngredientMediaUrl } from '@libs/media/media-url.util';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 import {
-  BadRequestException,
   Body,
   Controller,
   ForbiddenException,
@@ -194,12 +199,7 @@ export class IngredientsController {
 
     const aggregate = {
       include: IngredientFilterUtil.buildLibraryListInclude(),
-      orderBy: Object.entries(handleQuerySort(query.sort)).map(
-        ([field, direction]) =>
-          field === 'label'
-            ? { metadata: { label: direction } }
-            : { [field]: direction },
-      ),
+      orderBy: buildLibraryOrderBy(query.sort),
       where: {
         // `isDeleted` stays top level: BaseService.withSoftDeleteFilter only honours
         // an explicit value it sees there, else it prepends `isDeleted: false`.
@@ -210,6 +210,10 @@ export class IngredientsController {
             ? []
             : [{ organizationId: tenant.organizationId }]),
           libraryBrandWhere(brandId),
+          buildVisibleMediaFilter(
+            user,
+            isAllOrganizations || tenant.isOrganizationOverride,
+          ),
           categoryFilter,
           // A selected shelf owns the status axis outright.
           LibraryShelfUtil.buildShelfFilter(query.shelf),
@@ -317,7 +321,10 @@ export class IngredientsController {
 
     return this.ingredientsService.getLibrarySummary(tenant.organizationId, {
       ...brandFilter,
-      AND: [IngredientFilterUtil.buildStoryboardStillExclusion()],
+      AND: [
+        IngredientFilterUtil.buildStoryboardStillExclusion(),
+        buildVisibleMediaFilter(user, tenant.isOrganizationOverride),
+      ],
     });
   }
 
@@ -332,19 +339,7 @@ export class IngredientsController {
     @CurrentUser() user: User,
   ) {
     const readScope = resolveTenantReadScope(user);
-    if (!idsParam || idsParam.trim().length === 0) {
-      throw new BadRequestException('ids query parameter is required');
-    }
-
-    const ids = idsParam
-      .split(',')
-      .map((id) => id.trim())
-      .filter((id) => id.length > 0)
-      .slice(0, 50);
-
-    if (ids.length === 0) {
-      throw new BadRequestException('At least one valid ID is required');
-    }
+    const ids = parseBatchIds(idsParam);
 
     const inOrganization = await this.ingredientsService.findByIds(
       ids,
@@ -421,6 +416,13 @@ export class IngredientsController {
     ) {
       return returnNotFound(this.constructorName, ingredientId);
     }
+
+    await assertManagedUpdateAllowed(
+      this.ingredientsService,
+      ingredient,
+      processedDto,
+      user,
+    );
 
     if (
       Object.hasOwn(processedDto, 'folderId') &&

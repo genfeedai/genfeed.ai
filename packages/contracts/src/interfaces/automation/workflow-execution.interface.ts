@@ -43,6 +43,8 @@ export interface IWorkflowExecution {
     label: string;
   };
   organizationId: string;
+  /** The asset the run made last. Only lists report this. */
+  outputPreview?: { category: string; id: string } | null;
   progress: number;
   result?: Record<string, unknown>;
   startedAt?: string;
