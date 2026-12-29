@@ -11,7 +11,9 @@ import { downloadUrl } from '@helpers/media/download/download.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
-import UnavailableVideoNotice from '@ui/masonry/shared/UnavailableVideoNotice';
+import ExpiredVideoNotice, {
+  DeletedVideoNotice,
+} from '@ui/masonry/shared/ExpiredVideoNotice';
 import { Badge } from '@ui/primitives/badge';
 import type { BadgeVariant } from '@ui/primitives/badge.variants';
 import { Button } from '@ui/primitives/button';
@@ -107,6 +109,7 @@ export default function ClipperResultCard({
   // The record keeps its link after its file expired or a member deleted it.
   const isExpired = Boolean(clip.storageExpiredAt);
   const isUnavailable = isExpired || Boolean(clip.isDeletedFromLibrary);
+  const UnavailableNotice = isExpired ? ExpiredVideoNotice : DeletedVideoNotice;
   const videoUrl = isUnavailable
     ? undefined
     : clip.captionedVideoUrl || clip.videoUrl;
@@ -223,10 +226,9 @@ export default function ClipperResultCard({
       </div>
 
       {isUnavailable && (
-        <UnavailableVideoNotice
+        <UnavailableNotice
           className="static mb-3"
           ingredientId={clip.ingredientId ?? clip.id}
-          reason={isExpired ? 'expired' : 'deleted'}
         />
       )}
 
