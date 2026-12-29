@@ -503,6 +503,19 @@ describe('useStudioPlaygroundDraft', () => {
     expect(composer().prompt).toBe('draft of brand 2');
   });
 
+  it('never shows the draft of a brand that was left before it arrived', async () => {
+    server.store('brand-1', 'draft of brand 1');
+    const release = server.hold();
+    const { composer, rerender } = await openComposer();
+
+    rerender({ brandId: 'brand-2' });
+    release();
+    await wait(QUIET_PERIOD);
+
+    expect(composer()).toMatchObject({ isLoaded: true, prompt: '' });
+    expect(server.saved).toEqual([]);
+  });
+
   it('does not save while autosave is paused', async () => {
     const { type, unmount } = await openComposer({ isAutosaveEnabled: false });
 

@@ -55,8 +55,8 @@ function answer({ body, method, path, query }: ApiRequest) {
     return single(created);
   }
 
-  const [, , id, action] = path.split('/');
-  const stored = keys.find((key) => key.id === id);
+  const [, collection, id, action] = path.split('/');
+  const stored = collection === 'api-keys' ? keys.find((key) => key.id === id) : undefined;
   if (!stored) return undefined;
   if (method === 'DELETE' && !action) {
     stored.isRevoked = true;
