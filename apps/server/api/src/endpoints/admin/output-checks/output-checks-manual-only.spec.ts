@@ -1,8 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { GENERATION_OUTPUT_TERMINAL_EVENT } from '@api/collections/credits/constants/generation-output-events.constants';
-import { AdDialogueVerificationListener } from '@api/services/ad-dialogue-verification/ad-dialogue-verification.listener';
-import { AdDialogueVerificationService } from '@api/services/ad-dialogue-verification/ad-dialogue-verification.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { GenerationJudgeListener } from '@api/services/generation-judge/generation-judge.listener';
 import { GenerationJudgeService } from '@api/services/generation-judge/generation-judge.service';
@@ -16,6 +14,7 @@ import { Test } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
 
 const SOURCE = join(__dirname, '../../..');
+const WORKERS = join(SOURCE, '../../workers/src');
 const CHECKS = 'services/output-check/';
 const ENTRY = 'endpoints/admin/output-checks/';
 
@@ -38,14 +37,15 @@ async function deliver(category: string) {
   const row = {
     category,
     cdnUrl: 'https://cdn.test/file',
-    generationHarness: { enhancedPrompt: 'What was asked for.' },
+    generationHarness: {
+      adDialogue: { script: 'What is said.', status: 'pending' },
+      enhancedPrompt: 'What was asked for.',
+    },
     id: 'file-1',
   };
   const module = await Test.createTestingModule({
     imports: [EventEmitterModule.forRoot()],
     providers: [
-      AdDialogueVerificationListener,
-      AdDialogueVerificationService,
       GenerationJudgeListener,
       GenerationJudgeService,
       { provide: FilesClientService, useValue: { inspectVideoQa } },
@@ -118,7 +118,7 @@ describe('output checks start only when an operator starts them', () => {
   });
 
   it('has no way in from anywhere but the operator endpoint', () => {
-    const files = sources(SOURCE).map((path) => ({
+    const files = [SOURCE, WORKERS].flatMap(sources).map((path) => ({
       name: relative(SOURCE, path),
       text: readFileSync(path, 'utf8'),
     }));
@@ -132,6 +132,22 @@ describe('output checks start only when an operator starts them', () => {
       `${ENTRY}output-checks.controller.ts`,
       `${ENTRY}output-checks.module.ts`,
     ]);
+    // The operator check is also the only one that compares speech with a script.
+    const comparisons = files
+      .filter(({ text }) => text.includes('constants/ad-dialogue-diff'))
+      .map(({ name }) => name);
+    expect(comparisons.sort()).toEqual([
+      `${CHECKS}file-check.service.ts`,
+      `${CHECKS}file-check.util.ts`,
+    ]);
+    // No one that hears of a finished file can transcribe it.
+    const listeners = files.filter(({ text }) =>
+      text.includes('@OnEvent(GENERATION_OUTPUT_TERMINAL_EVENT'),
+    );
+    expect(listeners.length).toBeGreaterThan(0);
+    expect(
+      listeners.filter(({ text }) => /whisper|transcri/i.test(text)),
+    ).toEqual([]);
     // Nothing in them listens, runs on a schedule or takes jobs from a queue.
     const triggers = files.filter(
       ({ name, text }) =>

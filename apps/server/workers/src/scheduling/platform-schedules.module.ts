@@ -12,7 +12,6 @@ import { WorkflowsModule } from '@api/collections/workflows/workflows.module';
 import { OrganizationModuleAccessModule } from '@api/common/organization-modules/organization-module-access.module';
 import { AccountAnalyticsSnapshotService } from '@api/endpoints/analytics/account-analytics-snapshot.service';
 import { WebhooksCoreModule } from '@api/endpoints/webhooks/webhooks-core.module';
-import { AdDialogueVerificationModule } from '@api/services/ad-dialogue-verification/ad-dialogue-verification.module';
 import { AdminRecapModule } from '@api/services/admin-recap/admin-recap.module';
 import { AgentThreadingCoreModule } from '@api/services/agent-threading/agent-threading-core.module';
 import { ByokModule } from '@api/services/byok/byok.module';
@@ -113,7 +112,6 @@ import { DailyBriefScheduleService } from './daily-brief-schedule.service';
     AdminRecapModule,
     WorkspaceTaskRollupModule,
     AgentTransferRollupModule,
-    AdDialogueVerificationModule,
     GenerationJudgeModule,
     StillBrandLayerModule,
     BullModule.registerQueue(
