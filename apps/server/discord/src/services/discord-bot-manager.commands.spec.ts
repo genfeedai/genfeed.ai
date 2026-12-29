@@ -91,7 +91,9 @@ interface MessagePayload {
 }
 
 interface CommandInteraction {
-  channel?: { send?: (message: unknown) => Promise<unknown> } | null;
+  channel?: {
+    send?: ReturnType<typeof vi.fn> | ((message: unknown) => Promise<unknown>);
+  } | null;
   channelId: string | null;
   customId?: string;
   deferReply?: ReturnType<typeof vi.fn>;
