@@ -31,7 +31,7 @@ interface ConfirmDialog {
  * An admin list API in memory: it filters, orders and pages its rows the way
  * the real one does, so a spec reads the rows a request brings back.
  */
-export function createFakeRecordsApi() {
+function createFakeRecordsApi() {
   const server = {
     /** Resolve to an error to have the API refuse an operation. */
     refuse: async (_operation: string): Promise<unknown> => null,
