@@ -1,0 +1,287 @@
+{
+  "key": "ugc-talking-video",
+  "label": "UGC Talking Video",
+  "category": "generation",
+  "icon": "video",
+  "description": "One photo of a person and a pitch become a 15-second vertical video of them talking to the camera. The run first draws an opening frame of the person in the setup you describe, then stops for your approval before the paid video. Voice and setup have defaults, so a run needs only a photo and a pitch. For a product ad with cut shots and captions, use UGC Video Demo.",
+  "inputVariables": [
+    {
+      "key": "avatar",
+      "label": "Avatar",
+      "type": "image",
+      "required": true,
+      "description": "The person who talks. Use a persona you own or have consent for."
+    },
+    {
+      "key": "script",
+      "label": "Pitch",
+      "type": "text",
+      "required": true,
+      "description": "Spoken word for word. 35 to 45 words fit in 15 seconds."
+    },
+    {
+      "key": "voice",
+      "label": "Voice",
+      "type": "text",
+      "required": false,
+      "defaultValue": "A warm, friendly, natural voice with a relaxed pace.",
+      "description": "Describe the voice: gender, age, tone, accent, energy."
+    },
+    {
+      "key": "setup",
+      "label": "Setup",
+      "type": "text",
+      "required": false,
+      "defaultValue": "Sitting at a home desk with a laptop, daylight from a window on one side, an ordinary lived-in room behind.",
+      "description": "Where they are and what is around them."
+    }
+  ],
+  "nodes": [
+    {
+      "id": "workflow-input-avatar",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Avatar",
+        "config": {
+          "inputName": "avatar",
+          "inputType": "image",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "workflow-input-script",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 160
+      },
+      "data": {
+        "label": "Pitch",
+        "config": {
+          "inputName": "script",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "workflow-input-voice",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 320
+      },
+      "data": {
+        "label": "Voice",
+        "config": {
+          "inputName": "voice",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "A warm, friendly, natural voice with a relaxed pace."
+        }
+      }
+    },
+    {
+      "id": "workflow-input-setup",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 480
+      },
+      "data": {
+        "label": "Setup",
+        "config": {
+          "inputName": "setup",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "Sitting at a home desk with a laptop, daylight from a window on one side, an ordinary lived-in room behind."
+        }
+      }
+    },
+    {
+      "id": "frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 280,
+        "y": 480
+      },
+      "data": {
+        "label": "Opening Frame Prompt",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Make one new vertical phone photo of the person in image 1. Image 1 is the only identity source: keep the face, age, hair, eye color, skin tone, marks, build and outfit exactly. Copy the real color of the irises, including a mix of two colors, and do not darken them.\n\nPlace: {{setup}}\n\nFraming: the phone stands propped on a surface in front of them, at eye level, about one metre away. 9:16, waist up, eyes to the lens, the mouth closed, just before they start talking. The whole head and both shoulders are inside the frame. The eyes sit about one third down from the top, with only a little space above the head.\n\nHands: nobody holds the phone. Both hands are empty and relaxed, low in the frame. No arm reaches toward the lens. This is not a selfie.\n\nObjects: whatever they use, such as a laptop, is in front of them or to one side, clearly visible, never behind them. The clothes sit naturally, with a clean collar and straight seams.\n\nLook: ordinary phone camera, the light of the place, natural skin texture with pores, slight noise. Not a studio photo. One person only. No text, captions, logos or watermark.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "opening-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 560,
+        "y": 480
+      },
+      "data": {
+        "label": "Opening Frame",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1152,
+            "height": 2048,
+            "resolution": "2K"
+          }
+        }
+      }
+    },
+    {
+      "id": "review-frame",
+      "type": "reviewGate",
+      "position": {
+        "x": 840,
+        "y": 480
+      },
+      "data": {
+        "label": "Check the face against the photo, and the place",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        }
+      }
+    },
+    {
+      "id": "ai-prompt-constructor-ugc",
+      "type": "genfeedAction",
+      "position": {
+        "x": 840,
+        "y": 160
+      },
+      "data": {
+        "label": "Video Prompt",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "One continuous 15-second vertical phone video that starts from the supplied first frame. The person in it talks straight to the camera, like an authentic UGC clip.\n\nKeep the face, hair, eye color, skin tone, build, outfit, place and light identical from the first frame to the last.\n\nPERFORMANCE:\nThey speak as if telling a friend about something they really use. Natural and warm, never like an advertisement. Natural blinking, eyebrow movements, small head tilts and nods, and hand gestures that match the words. No static posture, no repeated gesture, no exaggerated acting.\n\nCAMERA:\nThe phone stands propped in front of them and stays still, waist up. Nobody holds it, and no arm reaches toward the lens. Both hands stay free for the gestures. No zoom, no cuts, no transitions, no B-roll. Real skin texture, no beauty filter.\n\nThey say exactly this, once, word for word, nothing added: \"{{script}}\"\n\nVOICE:\n{{voice}}\nConversational pacing, changing intonation, subtle breaths. They start speaking at once and finish before the clip ends. The lips match every word.\n\nNo background music, only the voice and the quiet sound of the place. No on-screen text, captions or logos. Hands keep five fingers.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "generate-ugc-video",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1120,
+        "y": 320
+      },
+      "data": {
+        "label": "Talking Video",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "alibaba/happywan",
+            "duration": 15,
+            "width": 1080,
+            "height": 1920,
+            "resolution": "720p",
+            "aspectRatio": "9:16",
+            "generate_audio": true
+          }
+        }
+      }
+    },
+    {
+      "id": "workflow-output-video",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1400,
+        "y": 320
+      },
+      "data": {
+        "label": "Video",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "video"
+          }
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-script-prompt",
+      "source": "workflow-input-script",
+      "target": "ai-prompt-constructor-ugc",
+      "targetHandle": "script"
+    },
+    {
+      "id": "edge-voice-prompt",
+      "source": "workflow-input-voice",
+      "target": "ai-prompt-constructor-ugc",
+      "targetHandle": "voice"
+    },
+    {
+      "id": "edge-prompt-video",
+      "source": "ai-prompt-constructor-ugc",
+      "target": "generate-ugc-video",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-video-output",
+      "source": "generate-ugc-video",
+      "sourceHandle": "videoUrl",
+      "target": "workflow-output-video",
+      "targetHandle": "value"
+    },
+    {
+      "id": "edge-setup-frame-prompt",
+      "source": "workflow-input-setup",
+      "target": "frame-prompt",
+      "targetHandle": "setup"
+    },
+    {
+      "id": "edge-frame-prompt",
+      "source": "frame-prompt",
+      "target": "opening-frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-avatar-frame",
+      "source": "workflow-input-avatar",
+      "target": "opening-frame",
+      "targetHandle": "image"
+    },
+    {
+      "id": "edge-frame-review",
+      "source": "opening-frame",
+      "sourceHandle": "imageUrl",
+      "target": "review-frame",
+      "targetHandle": "media"
+    },
+    {
+      "id": "edge-review-video",
+      "source": "review-frame",
+      "sourceHandle": "media",
+      "target": "generate-ugc-video",
+      "targetHandle": "image"
+    }
+  ]
+}

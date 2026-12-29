@@ -33,6 +33,10 @@
       "sha256": "669a4dae2a14918a14b021b8844a95be710696cef3f6ac2258ed76b6d8c6b8a5"
     },
     {
+      "path": "character-sheet-activity-video/workflow.json",
+      "sha256": "5edfe5d0170df2cc679f871f292ebfc9ce23a7762a3e30aa7f4f4fcf946a34eb"
+    },
+    {
       "path": "compose-video-scenes/workflow.json",
       "sha256": "2ad1733867184ae84d208ca5fba400b042fbeb7fb712e60a26dcd0f9db6ef7d8"
     },
@@ -217,6 +221,10 @@
       "sha256": "d506376989a97569f5c62e51390521dfb7f1421287d0ed950cdfdf166c7c1add"
     },
     {
+      "path": "ugc-talking-video/workflow.json",
+      "sha256": "ef1978bee68437e609c70c5c0c51cffb68eae4541e0e2631bb0f664c25665100"
+    },
+    {
       "path": "virtual-staging-rescue/workflow.json",
       "sha256": "f442c89974cd66ea0e21f561629caa8b139454c3f132b8db949e9eb5f3101aca"
     },
@@ -250,7 +258,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "ea7c80f272106756da452df4d80850d29a2d9cda",
-  "sourceCommittedAt": "2026-12-28T19:11:51.000Z",
+  "sourceCommit": "f8ce09d3709596e56b574d6a2abf1d92282f10f1",
+  "sourceCommittedAt": "2026-12-29T15:35:53.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

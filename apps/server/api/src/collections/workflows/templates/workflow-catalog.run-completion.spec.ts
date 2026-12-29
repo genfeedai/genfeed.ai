@@ -90,6 +90,8 @@ async function runTemplate(
   }));
   const imagePrompts: unknown[] = [];
   const imageReferences: unknown[] = [];
+  const startImages: Record<string, unknown> = {};
+  const videoPrompts: unknown[] = [];
   const trims: unknown[] = [];
   engine.registerExecutor('process-trim', async (node, inputs) => {
     trims.push(buildActionExecutionInput(node.config, inputs));
@@ -104,12 +106,15 @@ async function runTemplate(
     const input = buildActionExecutionInput(node.config, inputs);
     imagePrompts.push(input.prompt);
     imageReferences.push(input.references);
+    startImages[node.id] = input.image;
     return { ...generated(node), imageUrl: `${MEDIA_URL}/${node.id}` };
   });
-  engine.registerExecutor('videoGen', async (node) => ({
-    ...generated(node),
-    videoUrl: `${MEDIA_URL}/${node.id}`,
-  }));
+  engine.registerExecutor('videoGen', async (node, inputs) => {
+    const input = buildActionExecutionInput(node.config, inputs);
+    videoPrompts.push(input.prompt);
+    startImages[node.id] = input.image;
+    return { ...generated(node), videoUrl: `${MEDIA_URL}/${node.id}` };
+  });
   for (const actionId of [
     'effect-captions',
     'effect-label-composite',
@@ -138,7 +143,16 @@ async function runTemplate(
   const errors = [...result.nodeResults.entries()].flatMap(([id, node]) =>
     node.error ? [`${id}: ${node.error}`] : [],
   );
-  return { errors, imagePrompts, imageReferences, result, stitches, trims };
+  return {
+    errors,
+    imagePrompts,
+    imageReferences,
+    result,
+    startImages,
+    stitches,
+    trims,
+    videoPrompts,
+  };
 }
 
 const urls = (prefix: string, count: number) =>
@@ -238,6 +252,42 @@ describe('catalog workflows that failed after paid steps', () => {
           ]),
         ),
       );
+    },
+  );
+
+  it.each([
+    {
+      key: 'ugc-talking-video',
+      output: ['workflow-output-video', 'generate-ugc-video'],
+      direction: 'Sample Pitch',
+      startImages: {
+        'generate-ugc-video': `${MEDIA_URL}/opening-frame`,
+        'opening-frame': `${MEDIA_URL}/avatar`,
+      },
+    },
+    {
+      key: 'character-sheet-activity-video',
+      output: ['output-video', 'video'],
+      direction: 'Bodyweight squats',
+      startImages: {
+        frame: `${MEDIA_URL}/sheet`,
+        sheet: `${MEDIA_URL}/photo`,
+        video: `${MEDIA_URL}/frame`,
+      },
+    },
+  ])(
+    '$key films from the approved frame and returns the video',
+    async ({ key, output: [outputId, videoId], direction, startImages }) => {
+      const run = await runTemplate(key);
+
+      expect(run.errors).toEqual([]);
+      expect(run.result.status).toBe('completed');
+      expect(run.startImages).toEqual(startImages);
+      expect(run.videoPrompts).toEqual([expect.stringContaining(direction)]);
+      expect(run.videoPrompts[0]).not.toContain('{{');
+      expect(run.result.nodeResults.get(outputId)?.output).toMatchObject({
+        value: `${MEDIA_URL}/${videoId}`,
+      });
     },
   );
 

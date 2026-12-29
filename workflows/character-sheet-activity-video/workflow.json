@@ -1,0 +1,391 @@
+{
+  "key": "character-sheet-activity-video",
+  "label": "Character Sheet to Activity Video",
+  "category": "generation",
+  "icon": "video",
+  "description": "Turn one photo of a person into a 15-second vertical phone-style video of them doing an activity. The run makes a six-view character sheet, then an opening frame in your scene, then the video. You approve the sheet and the opening frame before the video is made.",
+  "inputVariables": [
+    {
+      "key": "photo",
+      "label": "Photo of the person",
+      "type": "image",
+      "required": true,
+      "description": "A clear, front-facing photo in even light. Use your own photo, a persona you own or a person who agreed to this."
+    },
+    {
+      "key": "outfit",
+      "label": "Outfit",
+      "type": "text",
+      "required": false,
+      "description": "What the person wears in every view and in the video. It replaces the clothes in the photo, so describe clothes that suit the activity.",
+      "defaultValue": "Training clothes for a home workout: a plain black fitted training t-shirt, plain dark grey training shorts that end just above the knee, short white socks and plain black training shoes. No logos."
+    },
+    {
+      "key": "scene",
+      "label": "Scene",
+      "type": "text",
+      "required": false,
+      "description": "Where the video happens. Name the objects the activity needs.",
+      "defaultValue": "A tidy home garage gym in the morning: rubber floor tiles, a pair of dumbbells, a folded mat, a half-open garage door letting in soft daylight."
+    },
+    {
+      "key": "activity",
+      "label": "Activity steps",
+      "type": "text",
+      "required": false,
+      "description": "Three to five numbered steps fit in 15 seconds. Simple movements hold up better than fast ones or ones with equipment.",
+      "defaultValue": "1. Walks into the middle of the frame, rolls the shoulders and takes a breath.\n2. Bodyweight squats, slow and controlled.\n3. Alternating reverse lunges, hands on hips.\n4. Mountain climbers on the mat.\n5. Stands up, wipes the forehead, smiles and reaches toward the phone to stop recording."
+    }
+  ],
+  "nodes": [
+    {
+      "id": "photo",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Photo of the person",
+        "config": {
+          "inputName": "photo",
+          "inputType": "image",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "outfit",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "data": {
+        "label": "Outfit",
+        "config": {
+          "inputName": "outfit",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "Training clothes for a home workout: a plain black fitted training t-shirt, plain dark grey training shorts that end just above the knee, short white socks and plain black training shoes. No logos."
+        }
+      }
+    },
+    {
+      "id": "sheet-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 350,
+        "y": 180
+      },
+      "data": {
+        "label": "Character sheet prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Make one photorealistic character reference sheet of the person in the supplied photo. The photo is the only identity source: keep the face, age, hair, eye color, skin tone, marks and body proportions exactly. Copy the real color of the irises, including a mix of two colors, and do not darken them.\n\nLayout: plain white background, two rows of three equal views, evenly spaced, nothing overlapping.\nTop row, full body from head to shoes, standing relaxed with arms at the sides: front, left profile, back.\nBottom row, head and shoulders: front, left profile, back of the head.\n\nOutfit, identical in all six views: {{outfit}}\n\nNeutral expression, even soft studio light, the same scale within each row. Real skin with pores, fine hairs and small asymmetries; no retouching. No text, labels, arrows, borders, props or extra people.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "sheet",
+      "type": "genfeedAction",
+      "position": {
+        "x": 700,
+        "y": 75
+      },
+      "data": {
+        "label": "Six-view character sheet",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 2048,
+            "height": 1536,
+            "resolution": "2K"
+          }
+        }
+      }
+    },
+    {
+      "id": "review-sheet",
+      "type": "reviewGate",
+      "position": {
+        "x": 1050,
+        "y": 75
+      },
+      "data": {
+        "label": "Check the face against the photo, the six views and the outfit",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        }
+      }
+    },
+    {
+      "id": "scene",
+      "type": "workflowInput",
+      "position": {
+        "x": 700,
+        "y": 400
+      },
+      "data": {
+        "label": "Scene",
+        "config": {
+          "inputName": "scene",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "A tidy home garage gym in the morning: rubber floor tiles, a pair of dumbbells, a folded mat, a half-open garage door letting in soft daylight."
+        }
+      }
+    },
+    {
+      "id": "frame-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1050,
+        "y": 400
+      },
+      "data": {
+        "label": "Opening frame prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "The supplied image is a character sheet showing one person from six angles. Make a single new photograph of that person. Do not reproduce the sheet, its grid or its white background.\n\nKeep the face, hair, eye color, skin tone, body proportions, outfit and shoes exactly as on the sheet. Copy the real color of the irises, including a mix of two colors, and do not darken them.\n\nPlace: {{scene}}\n\nFraming: one vertical 9:16 phone photo, taken by a phone propped low on the floor and tilted slightly up. The whole body is visible from head to shoes, with space around the person to move. The person stands relaxed in the middle of the space, about to begin.\n\nLook: ordinary phone camera, available light, deep focus, natural skin texture, slight noise. Not a studio shot. One person only. No text, logos, watermark, mirror or visible phone.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1400,
+        "y": 150
+      },
+      "data": {
+        "label": "Opening frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1152,
+            "height": 2048,
+            "resolution": "2K"
+          }
+        }
+      }
+    },
+    {
+      "id": "review-frame",
+      "type": "reviewGate",
+      "position": {
+        "x": 1750,
+        "y": 150
+      },
+      "data": {
+        "label": "Check the face, hands and full-body framing. Approving starts the 15-second video",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        }
+      }
+    },
+    {
+      "id": "activity",
+      "type": "workflowInput",
+      "position": {
+        "x": 1400,
+        "y": 500
+      },
+      "data": {
+        "label": "Activity steps",
+        "config": {
+          "inputName": "activity",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "1. Walks into the middle of the frame, rolls the shoulders and takes a breath.\n2. Bodyweight squats, slow and controlled.\n3. Alternating reverse lunges, hands on hips.\n4. Mountain climbers on the mat.\n5. Stands up, wipes the forehead, smiles and reaches toward the phone to stop recording."
+        }
+      }
+    },
+    {
+      "id": "video-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1750,
+        "y": 500
+      },
+      "data": {
+        "label": "Video prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Continue from the supplied first frame. The same person records themself with a phone propped on the floor.\n\nKeep the face, hair, eye color, body, outfit, shoes, room and light identical from the first frame to the last.\n\nWhat happens, in this order, with a plain jump cut between the steps and roughly equal time for each:\n{{activity}}\n\nCamera: the phone never moves. Locked angle, no zoom, no pan, no handheld shake. The whole body stays in frame.\n\nMovement: real weight, balance and effort, at real speed. Feet stay planted when they carry weight. Hands keep five fingers and never pass through the body or any object. Objects keep their number, shape and place.\n\nSound: only the room, footsteps, breathing and contact with the floor. No speech and no music.\n\nNo on-screen text, captions, logos, filters, slow motion or extra people.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "video",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2100,
+        "y": 250
+      },
+      "data": {
+        "label": "Activity video",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "alibaba/happywan",
+            "duration": 15,
+            "width": 1080,
+            "height": 1920,
+            "resolution": "720p",
+            "aspectRatio": "9:16",
+            "generate_audio": true
+          }
+        }
+      }
+    },
+    {
+      "id": "output-sheet",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1400,
+        "y": -100
+      },
+      "data": {
+        "label": "Character sheet",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "characterSheet"
+          }
+        }
+      }
+    },
+    {
+      "id": "output-video",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2450,
+        "y": 250
+      },
+      "data": {
+        "label": "Video",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "video"
+          }
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-photo-sheet-image",
+      "source": "photo",
+      "target": "sheet",
+      "targetHandle": "image",
+      "sourceHandle": "value"
+    },
+    {
+      "id": "e-outfit-sheet-prompt-outfit",
+      "source": "outfit",
+      "target": "sheet-prompt",
+      "targetHandle": "outfit",
+      "sourceHandle": "value"
+    },
+    {
+      "id": "e-sheet-prompt-sheet-prompt",
+      "source": "sheet-prompt",
+      "target": "sheet",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-sheet-review-sheet-media",
+      "source": "sheet",
+      "target": "review-sheet",
+      "targetHandle": "media",
+      "sourceHandle": "imageUrl"
+    },
+    {
+      "id": "e-review-sheet-frame-image",
+      "source": "review-sheet",
+      "target": "frame",
+      "targetHandle": "image",
+      "sourceHandle": "media"
+    },
+    {
+      "id": "e-review-sheet-output-sheet-value",
+      "source": "review-sheet",
+      "target": "output-sheet",
+      "targetHandle": "value",
+      "sourceHandle": "media"
+    },
+    {
+      "id": "e-scene-frame-prompt-scene",
+      "source": "scene",
+      "target": "frame-prompt",
+      "targetHandle": "scene",
+      "sourceHandle": "value"
+    },
+    {
+      "id": "e-frame-prompt-frame-prompt",
+      "source": "frame-prompt",
+      "target": "frame",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-frame-review-frame-media",
+      "source": "frame",
+      "target": "review-frame",
+      "targetHandle": "media",
+      "sourceHandle": "imageUrl"
+    },
+    {
+      "id": "e-review-frame-video-image",
+      "source": "review-frame",
+      "target": "video",
+      "targetHandle": "image",
+      "sourceHandle": "media"
+    },
+    {
+      "id": "e-activity-video-prompt-activity",
+      "source": "activity",
+      "target": "video-prompt",
+      "targetHandle": "activity",
+      "sourceHandle": "value"
+    },
+    {
+      "id": "e-video-prompt-video-prompt",
+      "source": "video-prompt",
+      "target": "video",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-video-output-video-value",
+      "source": "video",
+      "target": "output-video",
+      "targetHandle": "value",
+      "sourceHandle": "videoUrl"
+    }
+  ],
+  "isScheduleEnabled": false
+}
