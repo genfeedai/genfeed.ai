@@ -28,10 +28,19 @@ test.describe('Workflow Execution Runs', () => {
 
     await expect(authenticatedPage).toHaveURL(/automation\/runs/);
     await expect(
-      authenticatedPage.getByRole('heading', { exact: true, name: 'Runs' }),
+      authenticatedPage.getByRole('heading', {
+        exact: true,
+        level: 1,
+        name: 'Runs',
+      }),
     ).toBeAttached();
+    // The run history sits in its own section, below what is planned.
     await expect(
-      authenticatedPage.getByRole('heading', { name: 'Recent Runs' }),
+      authenticatedPage.getByRole('heading', {
+        exact: true,
+        level: 2,
+        name: 'Runs',
+      }),
     ).toBeVisible();
     const history = authenticatedPage.getByRole('table', {
       exact: true,

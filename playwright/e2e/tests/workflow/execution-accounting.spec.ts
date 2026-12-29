@@ -115,7 +115,8 @@ test.describe('Workflow accounting display', () => {
 
       const step = authenticatedPage
         .getByRole('main')
-        .getByText('example-model · replicate');
+        .locator('[data-slot="meta-line"]')
+        .filter({ hasText: 'example-model replicate' });
       await expect(step).toBeVisible();
       // Missing figures are left out, never shown as a placeholder.
       await expect(
