@@ -1,390 +1,304 @@
 import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
-import {
-  type BotDocument,
-  type BotTarget,
+import type {
+  BotDocument,
+  BotTarget,
 } from '@api/collections/bots/schemas/bot.schema';
 import { BotsLivestreamDeliveryService } from '@api/collections/bots/services/bots-livestream-delivery.service';
-import type { CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
 import { YoutubeMemberApprovalRequiredException } from '@api/publish-approvals/youtube-member-approval';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import {
+  createInMemoryPrisma,
+  createInMemoryTables,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
 import { ActionOrigin } from '@genfeedai/contracts';
 import { asConfigService } from '@libs/config/config.mock';
-import axios from 'axios';
+import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const {
-  liveBroadcastsListMock,
-  oauth2ConstructorMock,
-  setCredentialsMock,
-  youtubeFactoryMock,
-} = vi.hoisted(() => {
-  const setCredentialsMock = vi.fn();
-  const liveBroadcastsListMock = vi.fn();
-  const youtubeFactoryMock = vi.fn(() => ({
-    liveBroadcasts: {
-      list: liveBroadcastsListMock,
-    },
-  }));
-  const oauth2ConstructorMock = vi.fn(function OAuth2Mock() {
-    return {
-      setCredentials: setCredentialsMock,
-    };
-  });
+/** What reached Google and Twitch, and what Google answers. */
+const outside = vi.hoisted(() => ({
+  broadcasts: [] as Array<{ snippet?: { liveChatId?: string } }>,
+  lookups: [] as Array<{ account: unknown; query: unknown }>,
+  posts: [] as Array<{ body: unknown; headers: unknown; url: string }>,
+}));
 
-  return {
-    liveBroadcastsListMock,
-    oauth2ConstructorMock,
-    setCredentialsMock,
-    youtubeFactoryMock,
-  };
-});
-
+vi.unmock('@genfeedai/prisma');
 vi.mock('axios', () => ({
   default: {
-    post: vi.fn(),
+    post: async (url: string, body: unknown, options: { headers: unknown }) => {
+      outside.posts.push({ body, headers: options.headers, url });
+      return { data: {} };
+    },
   },
-  post: vi.fn(),
 }));
-
-vi.mock('google-auth-library', () => ({
-  OAuth2Client: oauth2ConstructorMock,
-}));
-
 vi.mock('@googleapis/youtube', () => ({
-  youtube: youtubeFactoryMock,
+  youtube: ({ auth }: { auth: { _clientId?: string; credentials: Row } }) => ({
+    liveBroadcasts: {
+      list: async (query: unknown) => {
+        outside.lookups.push({
+          account: { client: auth._clientId, ...auth.credentials },
+          query,
+        });
+        return { data: { items: outside.broadcasts } };
+      },
+    },
+  }),
 }));
+
+const YOUTUBE_URL =
+  'https://www.googleapis.com/youtube/v3/liveChat/messages?part=snippet';
+
+const config = (values: Record<string, string>) =>
+  asConfigService({ get: (key: string) => values[key] });
+const CONFIG = {
+  GOOGLE_OAUTH_CLIENT_ID: 'google-oauth-client-id',
+  GOOGLE_OAUTH_CLIENT_SECRET: 'google-oauth-client-secret',
+  TWITCH_CLIENT_ID: 'twitch-client-id',
+  YOUTUBE_REDIRECT_URI: 'https://genfeed.ai/oauth/youtube/callback',
+};
+
+/** A bot row as the delivery receives it: scalar keys, no loaded relations. */
+const bot = { brandId: 'brand-1', organizationId: 'org-1' } as BotDocument;
+const youtubeTarget = {
+  channelId: 'youtube-channel-id',
+  credentialId: 'youtube-account',
+  liveChatId: 'configured-chat',
+  platform: 'youtube',
+} as BotTarget;
+const twitchTarget = {
+  channelId: 'broadcaster-id',
+  credentialId: 'twitch-account',
+  platform: 'twitch',
+  senderId: 'sender-id',
+} as BotTarget;
+
+const tables = () => {
+  const stored = createInMemoryTables();
+  for (const [id, platform] of [
+    ['youtube-account', 'YOUTUBE'],
+    ['twitch-account', 'TWITCH'],
+  ])
+    stored.insert('credential', {
+      accessToken: EncryptionUtil.encrypt(`${id}-access`),
+      brandId: 'brand-1',
+      externalId: `${id}-external`,
+      id,
+      isConnected: true,
+      organizationId: 'org-1',
+      platform,
+      refreshToken: EncryptionUtil.encrypt(`${id}-refresh`),
+    });
+  return stored;
+};
+
+let stored: ReturnType<typeof tables>;
+
+const serviceWith = (values: Record<string, string> = CONFIG) =>
+  new BotsLivestreamDeliveryService(
+    config(values),
+    createInMemoryPrisma(stored) as PrismaService,
+  );
+const account = (id: string): Row =>
+  stored.table('credential').find((row) => row.id === id) as Row;
+/** A message a member sent from the livestream page. */
+const deliver = (
+  target: BotTarget,
+  message: string,
+  from: BotDocument = bot,
+  values?: Record<string, string>,
+) =>
+  runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
+    serviceWith(values).deliverMessage(from, target, message),
+  );
 
 describe('BotsLivestreamDeliveryService', () => {
-  const axiosPostMock = vi.mocked(axios.post);
-  const configGet = vi.fn();
-  const configService = asConfigService({ get: configGet });
-
-  // Scalar FK only — the `organization` alias is undefined on an unpopulated
-  // row, which is exactly the shape the delivery path receives.
-  const bot = {
-    organizationId: 'org-123',
-  } as BotDocument;
-
-  const youtubeTarget = {
-    channelId: 'youtube-channel-id',
-    credentialId: 'credential-id',
-    liveChatId: 'configured-live-chat-id',
-    platform: 'youtube',
-  } as BotTarget;
-
-  const credential = {
-    accessToken: 'access-token',
-    externalId: 'credential-external-id',
-    refreshToken: 'refresh-token',
-  } as CredentialDocument;
-
-  let prismaService: { credential: { findFirst: ReturnType<typeof vi.fn> } };
-  let service: BotsLivestreamDeliveryService;
-
-  /** A message a member sent from the livestream page. */
-  function deliverAsMember(
-    ...args: Parameters<BotsLivestreamDeliveryService['deliverMessage']>
-  ) {
-    return runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
-      service.deliverMessage(...args),
-    );
-  }
-
   beforeEach(() => {
-    vi.clearAllMocks();
-
-    prismaService = {
-      credential: { findFirst: vi.fn().mockResolvedValue(credential) },
-    };
-
-    configGet.mockImplementation((key: string) => {
-      const values: Record<string, string> = {
-        TWITCH_CLIENT_ID: 'twitch-client-id',
-        GOOGLE_OAUTH_CLIENT_ID: 'google-oauth-client-id',
-        GOOGLE_OAUTH_CLIENT_SECRET: 'google-oauth-client-secret',
-        YOUTUBE_REDIRECT_URI: 'https://genfeed.ai/oauth/youtube/callback',
-      };
-
-      return values[key];
-    });
-
-    liveBroadcastsListMock.mockResolvedValue({
-      data: {
-        items: [
-          {
-            snippet: {
-              liveChatId: 'resolved-live-chat-id',
-            },
-          },
-        ],
-      },
-    });
-
-    service = new BotsLivestreamDeliveryService(
-      configService,
-      prismaService as never,
-    );
+    stored = tables();
+    outside.broadcasts = [{ snippet: { liveChatId: 'active-chat' } }];
+    outside.lookups = [];
+    outside.posts = [];
   });
 
-  it('posts to a configured YouTube live chat target', async () => {
-    const target = {
-      channelId: 'youtube-channel-id',
-      credentialId: 'credential-id',
-      liveChatId: 'configured-live-chat-id',
-      platform: 'youtube',
-    } as BotTarget;
+  it('posts to the configured YouTube live chat with the decrypted token', async () => {
+    const result = await deliver(youtubeTarget, 'Ship it live');
 
-    const result = await deliverAsMember(bot, target, 'Ship it live');
-
-    expect(prismaService.credential.findFirst).toHaveBeenCalledWith({
-      where: {
-        id: 'credential-id',
-        isConnected: true,
-        isDeleted: false,
-        organizationId: 'org-123',
-        platform: 'YOUTUBE',
-      },
-    });
-    expect(axiosPostMock).toHaveBeenCalledWith(
-      'https://www.googleapis.com/youtube/v3/liveChat/messages?part=snippet',
+    expect(result).toEqual({ resolvedTargetId: 'configured-chat' });
+    expect(outside.lookups).toEqual([]);
+    expect(outside.posts).toEqual([
       {
-        snippet: {
-          liveChatId: 'configured-live-chat-id',
-          textMessageDetails: {
-            messageText: 'Ship it live',
+        body: {
+          snippet: {
+            liveChatId: 'configured-chat',
+            textMessageDetails: { messageText: 'Ship it live' },
+            type: 'textMessageEvent',
           },
-          type: 'textMessageEvent',
+        },
+        headers: { Authorization: 'Bearer youtube-account-access' },
+        url: YOUTUBE_URL,
+      },
+    ]);
+  });
+
+  it("finds the account's active YouTube live chat when the target names none", async () => {
+    outside.broadcasts = [
+      { snippet: {} },
+      { snippet: { liveChatId: 'active-chat' } },
+    ];
+
+    const result = await deliver(
+      { ...youtubeTarget, liveChatId: undefined },
+      'Ask the audience',
+    );
+
+    expect(result).toEqual({ resolvedTargetId: 'active-chat' });
+    expect(outside.lookups).toEqual([
+      {
+        account: {
+          access_token: 'youtube-account-access',
+          client: 'google-oauth-client-id',
+          refresh_token: 'youtube-account-refresh',
+        },
+        query: {
+          broadcastStatus: 'active',
+          mine: true,
+          part: ['snippet', 'status'],
         },
       },
-      {
-        headers: {
-          Authorization: 'Bearer access-token',
-        },
-      },
-    );
-    expect(youtubeFactoryMock).not.toHaveBeenCalled();
-    expect(result).toEqual({ resolvedTargetId: 'configured-live-chat-id' });
+    ]);
+    expect(outside.posts).toMatchObject([
+      { body: { snippet: { liveChatId: 'active-chat' } } },
+    ]);
   });
 
-  it('resolves the active YouTube live chat when the target does not provide one', async () => {
-    const target = {
-      channelId: 'youtube-channel-id',
-      credentialId: 'credential-id',
-      platform: 'youtube',
-    } as BotTarget;
-
-    const result = await deliverAsMember(bot, target, 'Ask the audience');
-
-    expect(oauth2ConstructorMock).toHaveBeenCalledWith(
-      'google-oauth-client-id',
-      'google-oauth-client-secret',
-      'https://genfeed.ai/oauth/youtube/callback',
-    );
-    expect(setCredentialsMock).toHaveBeenCalledWith({
-      access_token: 'access-token',
-      refresh_token: 'refresh-token',
-    });
-    expect(youtubeFactoryMock).toHaveBeenCalledWith({
-      auth: expect.any(Object),
-      version: 'v3',
-    });
-    expect(liveBroadcastsListMock).toHaveBeenCalledWith({
-      broadcastStatus: 'active',
-      mine: true,
-      part: ['snippet', 'status'],
-    });
-    expect(axiosPostMock).toHaveBeenLastCalledWith(
-      'https://www.googleapis.com/youtube/v3/liveChat/messages?part=snippet',
-      expect.objectContaining({
-        snippet: expect.objectContaining({
-          liveChatId: 'resolved-live-chat-id',
-        }),
-      }),
-      expect.any(Object),
-    );
-    expect(result).toEqual({ resolvedTargetId: 'resolved-live-chat-id' });
-  });
-
-  it('throws when no active YouTube live chat can be resolved', async () => {
-    liveBroadcastsListMock.mockResolvedValue({
-      data: {
-        items: [],
-      },
-    });
-
-    const target = {
-      channelId: 'youtube-channel-id',
-      credentialId: 'credential-id',
-      platform: 'youtube',
-    } as BotTarget;
+  it('sends nothing when the YouTube account is not live', async () => {
+    outside.broadcasts = [];
 
     await expect(
-      deliverAsMember(bot, target, 'No chat target'),
+      deliver({ ...youtubeTarget, liveChatId: undefined }, 'No chat'),
     ).rejects.toThrow('No active YouTube live chat could be resolved');
-
-    expect(axiosPostMock).not.toHaveBeenCalled();
+    expect(outside.posts).toEqual([]);
   });
 
-  it('posts to Twitch chat with the expected Helix query params and headers', async () => {
-    const target = {
-      channelId: 'broadcaster-id',
-      credentialId: 'credential-id',
-      platform: 'twitch',
-      senderId: 'sender-id',
-    } as BotTarget;
+  it("posts to the broadcaster's Twitch chat as the configured sender", async () => {
+    const result = await deliver(twitchTarget, 'Drop the link');
 
-    const result = await deliverAsMember(bot, target, 'Drop the link');
-
-    expect(axiosPostMock).toHaveBeenCalledWith(
-      'https://api.twitch.tv/helix/chat/messages?broadcaster_id=broadcaster-id&sender_id=sender-id',
+    expect(result).toEqual({ resolvedTargetId: 'broadcaster-id' });
+    expect(outside.posts).toEqual([
       {
-        message: 'Drop the link',
-      },
-      {
+        body: { message: 'Drop the link' },
         headers: {
-          Authorization: 'Bearer access-token',
+          Authorization: 'Bearer twitch-account-access',
           'Client-Id': 'twitch-client-id',
           'Content-Type': 'application/json',
         },
+        url: 'https://api.twitch.tv/helix/chat/messages?broadcaster_id=broadcaster-id&sender_id=sender-id',
       },
-    );
-    expect(result).toEqual({ resolvedTargetId: 'broadcaster-id' });
+    ]);
   });
 
-  it('falls back to the credential external ID for Twitch sender and broadcaster IDs', async () => {
-    const target = {
-      channelId: '',
-      credentialId: 'credential-id',
-      platform: 'twitch',
-    } as BotTarget;
+  it("posts to the account's own Twitch channel when the target names no channel or sender", async () => {
+    const result = await deliver(
+      { ...twitchTarget, channelId: '', senderId: undefined },
+      'Fallback',
+    );
 
-    const result = await deliverAsMember(bot, target, 'Fallback IDs');
-
-    expect(axiosPostMock).toHaveBeenCalledWith(
-      'https://api.twitch.tv/helix/chat/messages?broadcaster_id=credential-external-id&sender_id=credential-external-id',
+    expect(result).toEqual({ resolvedTargetId: 'twitch-account-external' });
+    expect(outside.posts).toMatchObject([
       {
-        message: 'Fallback IDs',
+        url: 'https://api.twitch.tv/helix/chat/messages?broadcaster_id=twitch-account-external&sender_id=twitch-account-external',
       },
-      expect.any(Object),
-    );
-    expect(result).toEqual({ resolvedTargetId: 'credential-external-id' });
+    ]);
   });
 
-  it("delivers a brand's bot only from that brand's account", async () => {
-    const accounts = [{ ...credential, brandId: 'brand-2', id: 'sibling' }];
-    prismaService.credential.findFirst.mockImplementation(
-      async ({ where }: { where: { brandId?: string; id: string } }) =>
-        accounts.find(
-          (account) =>
-            account.id === where.id &&
-            (where.brandId === undefined || account.brandId === where.brandId),
-        ) ?? null,
-    );
-    const target = { credentialId: 'sibling', platform: 'twitch' } as BotTarget;
+  it('sends nothing to Twitch when there is no broadcaster to post to', async () => {
+    account('twitch-account').externalId = null;
 
     await expect(
-      deliverAsMember(
-        { ...bot, brandId: 'brand-1' } as BotDocument,
-        target,
-        'Hello',
-      ),
-    ).rejects.toThrow('Credential sibling not found for livestream target');
-    expect(axiosPostMock).not.toHaveBeenCalled();
+      deliver({ ...twitchTarget, channelId: '' }, 'Hello'),
+    ).rejects.toThrow('Twitch target is missing broadcaster ID');
+    expect(outside.posts).toEqual([]);
+  });
+
+  it.each<[string, Row]>([
+    ['another organization', { organizationId: 'org-2' }],
+    ['another brand of the organization', { brandId: 'brand-2' }],
+    ['a disconnected account', { isConnected: false }],
+    ['a deleted account', { isDeleted: true }],
+  ])('posts from no account of %s', async (_name, columns) => {
+    Object.assign(account('twitch-account'), columns);
+
+    await expect(deliver(twitchTarget, 'Hello')).rejects.toThrow(
+      'Credential twitch-account not found for livestream target',
+    );
+    expect(outside.posts).toEqual([]);
+  });
+
+  it('lets a bot without a brand post from any account of its organization', async () => {
+    await deliver(twitchTarget, 'Hello', { ...bot, brandId: undefined });
+
+    expect(outside.posts).toHaveLength(1);
   });
 
   it.each([
     ['youtube', 'TWITCH'],
     ['twitch', 'YOUTUBE'],
     ['twitch', 'INSTAGRAM'],
-  ])(
-    'does not post to a %s target from a %s account',
-    async (platform, held) => {
-      const account = { ...credential, platform: held };
-      prismaService.credential.findFirst.mockImplementation(
-        async ({ where }: { where: { platform?: string } }) =>
-          where.platform === undefined || where.platform === account.platform
-            ? account
-            : null,
-      );
-      const target = {
-        channelId: 'channel-id',
-        credentialId: 'credential-id',
-        liveChatId: 'live-chat-id',
-        platform,
-      } as BotTarget;
+  ])('does not post to a %s chat from a %s account', async (chat, held) => {
+    const target = chat === 'youtube' ? youtubeTarget : twitchTarget;
+    account(String(target.credentialId)).platform = held;
 
-      await expect(deliverAsMember(bot, target, 'Hello')).rejects.toThrow(
-        'Credential credential-id not found',
+    await expect(deliver(target, 'Hello')).rejects.toThrow('not found');
+    expect(outside.posts).toEqual([]);
+  });
+
+  it('refuses a target without an account', async () => {
+    await expect(
+      deliver({ ...twitchTarget, credentialId: undefined }, 'Hello'),
+    ).rejects.toThrow('No credential configured for twitch target');
+  });
+
+  it.each([youtubeTarget, twitchTarget])(
+    'sends nothing to $platform when the account has no access token',
+    async (target) => {
+      account(String(target.credentialId)).accessToken = null;
+
+      await expect(deliver(target, 'Hello')).rejects.toThrow(
+        'Livestream credential is missing accessToken',
       );
-      expect(axiosPostMock).not.toHaveBeenCalled();
+      expect(outside.posts).toEqual([]);
     },
   );
 
-  it('throws when the target credential is missing', async () => {
-    prismaService.credential.findFirst.mockResolvedValue(null);
+  it('sends nothing to Twitch without a configured client ID', async () => {
+    const { TWITCH_CLIENT_ID: _, ...values } = CONFIG;
 
-    const target = {
-      channelId: 'youtube-channel-id',
-      credentialId: 'missing-credential-id',
-      platform: 'youtube',
-    } as BotTarget;
-
-    await expect(
-      deliverAsMember(bot, target, 'Missing credential'),
-    ).rejects.toThrow(
-      'Credential missing-credential-id not found for livestream target',
-    );
-  });
-
-  it('throws when Twitch client ID is not configured', async () => {
-    configGet.mockImplementation((key: string) => {
-      if (key === 'TWITCH_CLIENT_ID') {
-        return undefined;
-      }
-
-      return 'configured';
-    });
-
-    const target = {
-      channelId: 'broadcaster-id',
-      credentialId: 'credential-id',
-      platform: 'twitch',
-    } as BotTarget;
-
-    await expect(deliverAsMember(bot, target, 'No client ID')).rejects.toThrow(
+    await expect(deliver(twitchTarget, 'Hello', bot, values)).rejects.toThrow(
       'TWITCH_CLIENT_ID is not configured',
     );
+    expect(outside.posts).toEqual([]);
   });
 
   it.each(OUTSIDE_CALLERS)(
     'sends nothing to a YouTube live chat for %s',
     async (_name, caller) => {
-      const target = {
-        channelId: 'youtube-channel-id',
-        credentialId: 'credential-id',
-        liveChatId: 'configured-live-chat-id',
-        platform: 'youtube',
-      } as BotTarget;
       await expect(
         runWithActionOrigin(caller, () =>
-          service.deliverMessage(bot, target, 'Ship it live'),
+          serviceWith().deliverMessage(bot, youtubeTarget, 'Ship it live'),
         ),
       ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
-      expect(axiosPostMock).not.toHaveBeenCalled();
+      expect(outside.posts).toEqual([]);
     },
   );
 
-  it.each([
-    ['a member in the app', { origin: ActionOrigin.UI }],
-    [
-      'an agent after the member pressed the card in the thread',
+  it('posts to a YouTube live chat for an agent after the member pressed the card', async () => {
+    await runWithActionOrigin(
       { isMemberConfirmedInThread: true, origin: ActionOrigin.AGENT },
-    ],
-  ])('posts to a YouTube live chat for %s', async (_name, caller) => {
-    await runWithActionOrigin(caller, () =>
-      service.deliverMessage(bot, youtubeTarget, 'Ship it live'),
+      () => serviceWith().deliverMessage(bot, youtubeTarget, 'Ship it live'),
     );
-    expect(axiosPostMock).toHaveBeenCalledOnce();
+
+    expect(outside.posts).toHaveLength(1);
   });
 
   it.each([
@@ -394,9 +308,9 @@ describe('BotsLivestreamDeliveryService', () => {
   ])('sends nothing to a YouTube live chat for %s', async (_name, origin) => {
     await expect(
       runWithActionOrigin({ origin }, () =>
-        service.deliverMessage(bot, youtubeTarget, 'Ship it live'),
+        serviceWith().deliverMessage(bot, youtubeTarget, 'Ship it live'),
       ),
     ).rejects.toBeInstanceOf(YoutubeMemberApprovalRequiredException);
-    expect(axiosPostMock).not.toHaveBeenCalled();
+    expect(outside.posts).toEqual([]);
   });
 });
