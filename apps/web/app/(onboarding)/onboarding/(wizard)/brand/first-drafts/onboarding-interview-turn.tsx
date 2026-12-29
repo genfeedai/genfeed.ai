@@ -28,6 +28,7 @@ import OnboardingComposer from './onboarding-composer';
 export default function OnboardingInterviewTurn({
   brandId,
   initialAnswers,
+  onAnswered,
   onComplete,
 }: FirstDraftsInterviewProps) {
   const t = useTranslations('pages.onboarding.firstDrafts');
@@ -99,6 +100,7 @@ export default function OnboardingInterviewTurn({
     if (!result) {
       return false;
     }
+    onAnswered(activeField);
     if (result.isComplete) {
       onComplete(result.answeredFields ?? {});
     }

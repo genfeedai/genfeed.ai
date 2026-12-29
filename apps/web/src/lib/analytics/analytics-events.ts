@@ -1,4 +1,5 @@
 import type { GenerationType } from '@genfeedai/contracts';
+import type { OnboardingBrandInterviewField } from '@genfeedai/contracts/constants';
 import type {
   AppRailNavigationEvent,
   AppRailReorderEvent,
@@ -51,7 +52,10 @@ export const ANALYTICS_EVENTS = {
   GENERATION_STARTED: 'generation_started',
   HANDLE_CLAIMED: 'handle_claimed',
   NAVIGATION_BLOCKED: 'navigation_blocked',
+  ONBOARDING_ANSWER: 'onboarding_answer',
+  ONBOARDING_CHECKOUT: 'onboarding_checkout',
   ONBOARDING_COMPLETED: 'onboarding_completed',
+  ONBOARDING_QUESTION_ANSWERED: 'onboarding_question_answered',
   ONBOARDING_STEP: 'onboarding_step',
   POST_PUBLISHED: 'post_published',
   PUBLIC_YOUTUBE_CLIPPER_PROJECT_CLAIMED:
@@ -107,6 +111,37 @@ export type OnboardingAnalyticsAction =
   | 'entered'
   | 'failed'
   | 'skipped';
+
+/**
+ * How a member answers the first question. `account` opens the choice between
+ * `x` and `instagram`; `questions` is the way on without either of them.
+ */
+export type OnboardingAnalyticsAnswer =
+  | 'account'
+  | 'instagram'
+  | 'no_website'
+  | 'questions'
+  | 'website'
+  | 'x';
+
+/** `rejected` is an address or handle the page could not take. */
+export type OnboardingAnalyticsAnswerOutcome = 'chosen' | 'rejected';
+
+/** `returned_unpaid` is a member back from Stripe without a payment. */
+export type OnboardingAnalyticsCheckoutAction =
+  | 'opened'
+  | 'pay_pressed'
+  | 'refused'
+  | 'returned_unpaid';
+
+/** Why Pay opened no checkout: a fixed group, never the error's own text. */
+export type OnboardingAnalyticsRefusal =
+  | 'link_unread'
+  | 'not_allowed'
+  | 'rate_limited'
+  | 'rejected'
+  | 'server_error'
+  | 'unknown';
 
 type ClipperAnalyticsFlow = 'quick' | 'review';
 type ClipperAnalyticsMode = 'avatar' | 'raw-cut';
@@ -264,6 +299,20 @@ export interface AnalyticsEventProperties {
   [ANALYTICS_EVENTS.EXPERT_ONBOARDING_STEP]: {
     readonly action: ExpertOnboardingAnalyticsAction;
     readonly step: ExpertOnboardingAnalyticsStep;
+  };
+  /** The kind of answer to the first question, never what was typed. */
+  [ANALYTICS_EVENTS.ONBOARDING_ANSWER]: {
+    readonly answer: OnboardingAnalyticsAnswer;
+    readonly outcome: OnboardingAnalyticsAnswerOutcome;
+  };
+  [ANALYTICS_EVENTS.ONBOARDING_CHECKOUT]: {
+    readonly action: OnboardingAnalyticsCheckoutAction;
+    /** Set on `refused` only. */
+    readonly reason?: OnboardingAnalyticsRefusal;
+  };
+  /** Which brand question was answered, never the answer. */
+  [ANALYTICS_EVENTS.ONBOARDING_QUESTION_ANSWERED]: {
+    readonly question: OnboardingBrandInterviewField;
   };
   [ANALYTICS_EVENTS.ONBOARDING_STEP]: {
     readonly action: OnboardingAnalyticsAction;

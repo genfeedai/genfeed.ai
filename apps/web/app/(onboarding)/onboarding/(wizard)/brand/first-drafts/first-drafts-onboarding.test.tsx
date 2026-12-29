@@ -405,17 +405,32 @@ function drafts(
   };
 }
 
+/** The website field, opened from the first question unless it already is. */
+async function findWebsiteField() {
+  const found = await waitFor(
+    () =>
+      screen.queryByRole('textbox', { name: 'Website or social profile' }) ??
+      screen.getByRole('button', { name: /^I have a website/ }),
+  );
+  if (found.tagName === 'BUTTON') fireEvent.click(found);
+  return screen.findByRole('textbox', { name: 'Website or social profile' });
+}
+
+async function openAccount() {
+  fireEvent.click(
+    await screen.findByRole('button', { name: /^Use my Instagram or X/ }),
+  );
+}
+
 async function startFromLink(link = 'acme.co', submit = 'Build my campaign') {
-  const input = await screen.findByRole('textbox', {
-    name: 'Website or social profile',
-  });
+  const input = await findWebsiteField();
   fireEvent.change(input, { target: { value: link } });
   fireEvent.click(screen.getByRole('button', { name: submit }));
 }
 
 async function chooseNoWebsite() {
   fireEvent.click(
-    await screen.findByRole('button', { name: /I don't have a website yet/i }),
+    await screen.findByRole('button', { name: /^I have no website/ }),
   );
 }
 
@@ -505,37 +520,57 @@ describe('FirstDraftsOnboarding', () => {
   it('prefills a company URL but waits for confirmation before generating', async () => {
     mocks.email = 'owner@acme.co';
     render(<FirstDraftsOnboarding />);
-    expect(await screen.findByRole('textbox')).toHaveValue('https://acme.co');
+    expect(
+      await screen.findByText('We found https://acme.co. You can change it.'),
+    ).toBeVisible();
+    expect(await findWebsiteField()).toHaveValue('https://acme.co');
     expect(mocks.generateDrafts).not.toHaveBeenCalled();
     expect(mocks.scanBrand).not.toHaveBeenCalled();
   });
 
-  it('opens on the first question with example pictures, then gives way to the conversation', async () => {
+  it('opens on one question under a finished post, then gives way to the conversation', async () => {
     render(<FirstDraftsOnboarding />);
     expect(
       await screen.findByRole('heading', {
-        name: "Let's build your Brand Kit",
+        name: 'How should we get to know your brand?',
       }),
     ).toBeVisible();
-    const examples = screen.getByRole('region', {
-      name: 'What you can make once your Brand Kit is ready',
+    const example = screen.getByRole('figure', {
+      name: 'A post made with Genfeed',
     });
+    expect(example).toHaveTextContent('Your skin drinks first.');
     expect(
-      within(examples)
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
-    ).toEqual(['Portraits', 'Animations', 'Banners', 'Thumbnails']);
-    for (const item of within(examples).getAllByRole('listitem'))
-      expect(item.querySelector('img')).toHaveAttribute(
-        'src',
-        expect.stringMatching(/^https:\/\//),
-      );
+      within(example).getByRole('img', {
+        name: 'A clear glass serum bottle on a peach background',
+      }),
+    ).toHaveAttribute('src', expect.stringMatching(/^https:\/\//));
+    for (const name of [
+      /^I have a website/,
+      /^Use my Instagram or X.*Instagram asks you to sign in/,
+      /^I have no website/,
+    ])
+      expect(screen.getByRole('button', { name })).toBeEnabled();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 
     await startFromLink();
     expect(
       await screen.findByRole('main', { name: 'Onboarding conversation' }),
     ).toHaveTextContent('acme.co');
-    expect(examples).not.toBeInTheDocument();
+    expect(example).not.toBeInTheDocument();
+  });
+
+  it('goes back from an answer to the question', async () => {
+    render(<FirstDraftsOnboarding />);
+    await startFromLink('na');
+    expect(await screen.findByRole('alert')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(
+      screen.getByRole('button', { name: /^I have no website/ }),
+    ).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Back' }),
+    ).not.toBeInTheDocument();
   });
 
   it('submits a single-line brand link and shows the existing social preview cards in the conversation', async () => {
@@ -555,53 +590,89 @@ describe('FirstDraftsOnboarding', () => {
     );
   });
 
-  it('opens the Connect account dialog from the brand step without blocking the scan', async () => {
-    render(<FirstDraftsOnboarding />);
-    await screen.findByRole('textbox');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Connect your accounts' }),
+  describe('Instagram or X', () => {
+    it.each(['acme', '@acme', 'https://x.com/acme'])(
+      'reads the X profile of %s without a sign-in',
+      async (typed) => {
+        render(<FirstDraftsOnboarding />);
+        await openAccount();
+        fireEvent.change(
+          screen.getByRole('textbox', { name: 'Your X handle' }),
+          { target: { value: typed } },
+        );
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Build my campaign' }),
+        );
+        await screen.findByText('twitter draft text');
+        expect(mocks.scanBrand).toHaveBeenCalledWith(
+          'brand-1',
+          'https://x.com/acme',
+          expect.any(AbortSignal),
+        );
+        expect(mocks.connectPlatform).not.toHaveBeenCalled();
+      },
     );
-    const dialog = await screen.findByRole('dialog');
-    expect(
-      within(dialog).getByRole('button', { name: 'Instagram' }),
-    ).toBeInTheDocument();
-    expect(
-      within(dialog).queryByRole('button', { name: 'Ghost' }),
-    ).not.toBeInTheDocument();
-    expect(mocks.connectOptions).toHaveBeenCalledWith({
-      brandId: 'brand-1',
-      returnTo: '/onboarding/brand',
+
+    it('says what an X handle looks like instead of reading a wrong one', async () => {
+      render(<FirstDraftsOnboarding />);
+      await openAccount();
+      const field = screen.getByRole('textbox', { name: 'Your X handle' });
+      fireEvent.change(field, { target: { value: 'my brand' } });
+      fireEvent.keyDown(field, { key: 'Enter' });
+      expect(screen.getByRole('alert')).toHaveTextContent('@yourbrand');
+      expect(mocks.scanBrand).not.toHaveBeenCalled();
+      fireEvent.change(field, { target: { value: 'mybrand' } });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Instagram' }));
-    await waitFor(() =>
-      expect(mocks.connectPlatform).toHaveBeenCalledWith('instagram'),
-    );
-    expect(mocks.scanBrand).not.toHaveBeenCalled();
-    expect(mocks.generateDrafts).not.toHaveBeenCalled();
-  });
 
-  it('counts the accounts connected before the scan', async () => {
-    mocks.listReadiness.mockResolvedValue([
-      { providerKey: 'twitter', credentialId: 'cred-1', canSchedule: true },
-    ]);
-    render(<FirstDraftsOnboarding />);
-    expect(await screen.findByText(/1 account connected\./)).toBeVisible();
-    expect(
-      screen.getByRole('button', { name: 'Connect another account' }),
-    ).toBeInTheDocument();
-  });
+    it('says Instagram needs a sign-in before the tap that starts it', async () => {
+      render(<FirstDraftsOnboarding />);
+      await openAccount();
+      const option = screen.getByRole('button', {
+        name: /^Sign in with Instagram.*only after you sign in/,
+      });
+      expect(mocks.connectPlatform).not.toHaveBeenCalled();
+      fireEvent.click(option);
+      await waitFor(() =>
+        expect(mocks.connectPlatform).toHaveBeenCalledWith('instagram'),
+      );
+      expect(mocks.connectOptions).toHaveBeenCalledWith({
+        brandId: 'brand-1',
+        returnTo: '/onboarding/brand?entry=account',
+      });
+    });
 
-  it('does not count the built-in Genfeed profile as a connected account', async () => {
-    mocks.listReadiness.mockResolvedValue([
-      { providerKey: 'genfeed', credentialId: 'cred-0', canSchedule: true },
-    ]);
-    render(<FirstDraftsOnboarding />);
-    await waitFor(() => expect(mocks.listReadiness).toHaveBeenCalled());
-    await act(async () => {});
-    expect(
-      screen.getByRole('button', { name: 'Connect your accounts' }),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/account connected/)).not.toBeInTheDocument();
+    it('goes on with the questions once Instagram is connected', async () => {
+      mocks.isNeverPaid = true;
+      mocks.search = new URLSearchParams('entry=account');
+      mocks.listReadiness.mockResolvedValue([INSTAGRAM_READY]);
+      render(<FirstDraftsOnboarding />);
+      expect(
+        await screen.findByText(/^Instagram is connected\./),
+      ).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Answer Questions' }));
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Complete interview' }),
+      );
+      expect(await screen.findByText('Start your trial')).toBeVisible();
+      expect(screen.getByText('Use my Instagram or X')).toBeVisible();
+    });
+
+    it('leaves the questions open when the sign-in was refused', async () => {
+      mocks.search = new URLSearchParams('entry=account');
+      mocks.connectPlatform.mockRejectedValue(new Error('refused'));
+      render(<FirstDraftsOnboarding />);
+      fireEvent.click(
+        await screen.findByRole('button', { name: /^Sign in with Instagram/ }),
+      );
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        "We couldn't start the connection.",
+      );
+      fireEvent.click(screen.getByRole('button', { name: /^I can't sign in/ }));
+      expect(
+        await screen.findByRole('button', { name: 'Complete interview' }),
+      ).toBeVisible();
+    });
   });
 
   it('moves cleanly between drafts, channels, and entry without re-generating', async () => {
@@ -648,7 +719,7 @@ describe('FirstDraftsOnboarding', () => {
   it('renders the real app shell topbar without a wizard stepper before any run exists', async () => {
     mocks.isNeverPaid = true;
     render(<FirstDraftsOnboarding />);
-    await screen.findByRole('textbox');
+    await screen.findByRole('button', { name: /^I have a website/ });
     expect(screen.getByTestId('onboarding-topbar')).toBeInTheDocument();
     expect(screen.getByText('Agent')).toBeInTheDocument();
     expect(screen.getByTestId('onboarding-credits-pill')).toHaveTextContent(
@@ -662,7 +733,7 @@ describe('FirstDraftsOnboarding', () => {
 
   it('shows no app rail and no Apps button', async () => {
     render(<FirstDraftsOnboarding />);
-    await screen.findByRole('textbox');
+    await screen.findByRole('button', { name: /^I have a website/ });
     const topbar = screen.getByTestId('onboarding-topbar');
     expect(screen.queryByTestId('onboarding-rail')).not.toBeInTheDocument();
     expect(
@@ -676,7 +747,7 @@ describe('FirstDraftsOnboarding', () => {
   it('opens the account menu with Sign out from the top bar at every width', async () => {
     const user = userEvent.setup();
     render(<FirstDraftsOnboarding />);
-    await screen.findByRole('textbox');
+    await screen.findByRole('button', { name: /^I have a website/ });
     const trigger = within(screen.getByTestId('onboarding-topbar')).getByRole(
       'button',
       { name: 'Open account menu' },
@@ -702,21 +773,6 @@ describe('FirstDraftsOnboarding', () => {
     // The same field, so typing is not cut off when the message goes away.
     expect(screen.getByRole('textbox')).toBe(field);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
-  it('never offers to scan a description', async () => {
-    render(<FirstDraftsOnboarding />);
-    const field = await screen.findByRole('textbox');
-    fireEvent.change(field, { target: { value: 'acme.co' } });
-    expect(
-      screen.getByRole('button', { name: /^Scan acme\.co/ }),
-    ).toBeVisible();
-    fireEvent.change(field, {
-      target: { value: 'I sell handmade soy candles to busy parents' },
-    });
-    expect(
-      screen.queryByRole('button', { name: /^Scan / }),
-    ).not.toBeInTheDocument();
   });
 
   it('takes a description on the first question as the brand and goes on to the trial', async () => {
@@ -759,7 +815,7 @@ describe('FirstDraftsOnboarding', () => {
   it('stops a description the API would refuse before anyone pays for it', async () => {
     mocks.isNeverPaid = true;
     render(<FirstDraftsOnboarding />);
-    const field = await screen.findByRole('textbox');
+    const field = await findWebsiteField();
     fireEvent.change(field, { target: { value: 'soy candles '.repeat(20) } });
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(screen.getByText('240/200')).toBeVisible();
@@ -956,21 +1012,13 @@ describe('FirstDraftsOnboarding', () => {
   });
 
   describe('one-thread conversation', () => {
-    it('opens unpaid signups directly into the one-thread agent conversation with quick-start options', async () => {
+    it('reads the address found for an unpaid signup once it is confirmed', async () => {
       mocks.isNeverPaid = true;
       mocks.email = 'owner@acme.co';
       render(<FirstDraftsOnboarding />);
-      expect(
-        await screen.findByRole('textbox', {
-          name: 'Website or social profile',
-        }),
-      ).toHaveValue('https://acme.co');
-      expect(
-        screen.queryByRole('button', { name: 'Back' }),
-      ).not.toBeInTheDocument();
-      fireEvent.click(
-        screen.getByRole('button', { name: /Scan https:\/\/acme\.co/i }),
-      );
+      expect(await findWebsiteField()).toHaveValue('https://acme.co');
+      expect(mocks.scanBrand).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
       expect(await screen.findByText('Start your trial')).toBeInTheDocument();
       expect(mocks.scanBrand).toHaveBeenCalledWith(
         'brand-1',
@@ -1843,7 +1891,7 @@ describe('FirstDraftsOnboarding', () => {
 
   it('requires a skip confirmation and lets the user keep reviewing', async () => {
     render(<FirstDraftsOnboarding />);
-    await screen.findByRole('textbox');
+    await screen.findByRole('button', { name: /^I have no website/ });
     fireEvent.click(screen.getByRole('button', { name: 'Skip onboarding' }));
     expect(await screen.findByRole('dialog')).toHaveTextContent(
       'better content',
@@ -1978,6 +2026,8 @@ describe('FirstDraftsOnboarding', () => {
     await startFromLink('acme.co', 'Continue');
     await waitFor(() => expect(mocks.scanBrand).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await findWebsiteField();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await chooseNoWebsite();
     await act(async () => finishScan({ status: 'failed', reason: 'blocked' }));
     expect(
@@ -2014,7 +2064,7 @@ describe('FirstDraftsOnboarding', () => {
     if (!finishInterview) throw new Error('Interview did not render');
     mocks.brandId = 'brand-2';
     view.rerender(<FirstDraftsOnboarding />);
-    await screen.findByRole('textbox', { name: 'Website or social profile' });
+    await screen.findByRole('button', { name: /^I have no website/ });
     act(() =>
       finishInterview({
         description: 'Previous brand',
@@ -2026,7 +2076,7 @@ describe('FirstDraftsOnboarding', () => {
     );
     expect(screen.queryByText('Start your trial')).not.toBeInTheDocument();
     expect(
-      screen.getByRole('textbox', { name: 'Website or social profile' }),
+      screen.getByRole('button', { name: /^I have no website/ }),
     ).toBeInTheDocument();
   });
 
@@ -2041,7 +2091,7 @@ describe('FirstDraftsOnboarding', () => {
     await waitFor(() => expect(mocks.readDrafts).toHaveBeenCalled());
     mocks.brandId = 'brand-2';
     view.rerender(<FirstDraftsOnboarding />);
-    await screen.findByRole('textbox');
+    await screen.findByRole('button', { name: /^I have no website/ });
     await act(async () => finish(savedRun()));
     expect(screen.queryByText('twitter draft text')).not.toBeInTheDocument();
   });
@@ -2578,6 +2628,89 @@ describe('FirstDraftsOnboarding', () => {
       expect(steps()).not.toContain('trial completed');
     });
 
+    const sent = (name: string) =>
+      mocks.captureEvent.mock.calls
+        .filter(([event]) => event === name)
+        .map(([, properties]) => properties);
+
+    it('reports the kind of answer and a refused one, never what was typed', async () => {
+      render(<FirstDraftsOnboarding />);
+      await startFromLink('na');
+      await screen.findByRole('alert');
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      await openAccount();
+      const field = screen.getByRole('textbox', { name: 'Your X handle' });
+      fireEvent.change(field, { target: { value: 'my brand' } });
+      fireEvent.keyDown(field, { key: 'Enter' });
+      fireEvent.change(field, { target: { value: 'acmecandles' } });
+      fireEvent.keyDown(field, { key: 'Enter' });
+      await screen.findByText('twitter draft text');
+      expect(sent('onboarding_answer')).toEqual([
+        { answer: 'website', outcome: 'chosen' },
+        { answer: 'website', outcome: 'rejected' },
+        { answer: 'account', outcome: 'chosen' },
+        { answer: 'x', outcome: 'rejected' },
+        { answer: 'x', outcome: 'chosen' },
+      ]);
+      expect(JSON.stringify(mocks.captureEvent.mock.calls)).not.toMatch(
+        /acmecandles|my brand/,
+      );
+    });
+
+    it('reports Pay, Stripe opening and one return without a payment', async () => {
+      mocks.isNeverPaid = true;
+      const page = render(<FirstDraftsOnboarding />);
+      await startFromLink('acme.co', 'Continue');
+      fireEvent.click(await screen.findByTestId('onboarding-trial-pay'));
+      await waitFor(() =>
+        expect(sent('onboarding_checkout')).toEqual([
+          { action: 'pay_pressed' },
+          { action: 'opened' },
+        ]),
+      );
+
+      page.unmount();
+      mocks.captureEvent.mockClear();
+      mocks.search = new URLSearchParams('checkout=cancelled');
+      const back = render(<FirstDraftsOnboarding />);
+      await screen.findByText('Checkout was cancelled. Nothing was charged.');
+      back.unmount();
+      render(<FirstDraftsOnboarding />);
+      await screen.findByText('Checkout was cancelled. Nothing was charged.');
+      expect(sent('onboarding_checkout')).toEqual([
+        { action: 'returned_unpaid' },
+      ]);
+    });
+
+    it('does not take a slow payment for a return without one', async () => {
+      mocks.isNeverPaid = true;
+      const page = render(<FirstDraftsOnboarding />);
+      await startFromLink('acme.co', 'Continue');
+      fireEvent.click(await screen.findByTestId('onboarding-trial-pay'));
+      await waitFor(() => expect(sent('onboarding_checkout')).toHaveLength(2));
+      page.unmount();
+      mocks.captureEvent.mockClear();
+      mocks.search = new URLSearchParams('checkout=success');
+      render(<FirstDraftsOnboarding />);
+      await waitFor(() => expect(steps()).toContain('review entered'));
+      expect(sent('onboarding_checkout')).toEqual([]);
+    });
+
+    it('reports a refused payment with its reason, not as opened', async () => {
+      mocks.isNeverPaid = true;
+      mocks.openCheckout.mockRejectedValue(
+        Object.assign(new Error('refused'), { status: 400 }),
+      );
+      render(<FirstDraftsOnboarding />);
+      await startFromLink('acme.co', 'Continue');
+      fireEvent.click(await screen.findByTestId('onboarding-trial-pay'));
+      await waitFor(() => expect(steps().at(-1)).toBe('trial failed'));
+      expect(sent('onboarding_checkout')).toEqual([
+        { action: 'pay_pressed' },
+        { action: 'refused', reason: 'rejected' },
+      ]);
+    });
+
     it('reports nothing for a finished user replaying the onboarding', async () => {
       mocks.isCompleted = true;
       mocks.readDrafts.mockResolvedValue(savedRun());
@@ -2585,7 +2718,7 @@ describe('FirstDraftsOnboarding', () => {
       await goToPublish();
       fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
       await waitFor(() => expect(mocks.completeOnboarding).toHaveBeenCalled());
-      expect(steps()).toEqual([]);
+      expect(mocks.captureEvent).not.toHaveBeenCalled();
     });
   });
 });

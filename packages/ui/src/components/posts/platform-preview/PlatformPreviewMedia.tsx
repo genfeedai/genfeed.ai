@@ -68,6 +68,8 @@ export function MediaTile({
                     marginInline: 'auto',
                     maxHeight: mediaMaxHeight,
                     maxWidth: `calc(${mediaMaxHeight} * ${tileAspect})`,
+                    // Auto margins stop a flex parent from stretching it.
+                    width: '100%',
                   }
                 : undefined),
             }

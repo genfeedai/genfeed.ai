@@ -9,13 +9,11 @@ import {
 } from '@app/(onboarding)/onboarding/(wizard)/plans/plan-choice';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { AgentChatMessage } from '@genfeedai/agent/components/AgentChatMessage';
-import { AgentChatStartLayout } from '@genfeedai/agent/components/AgentChatStartLayout';
 import {
   AGENT_CONVERSATION_INLINE_ROW_CLASS,
   AGENT_CONVERSATION_SCROLL_CLASS,
   AGENT_CONVERSATION_TRACK_CLASS,
 } from '@genfeedai/agent/constants/conversation-layout.constant';
-import type { AgentInputRequest } from '@genfeedai/agent/models/agent-chat.model';
 import {
   ButtonSize,
   ButtonVariant,
@@ -51,12 +49,24 @@ import {
 import { InlineMessage } from '@ui/primitives/inline-message';
 import Spinner from '@ui/primitives/spinner';
 import { ArrowRight, Check } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
-import type { OnboardingBrandEdits } from '@/features/onboarding/props/first-drafts.props';
+import { Fragment, useCallback, useRef, useState } from 'react';
+import type {
+  OnboardingBrandEdits,
+  OnboardingFirstQuestionProps,
+  OnboardingStartEntry,
+} from '@/features/onboarding/props/first-drafts.props';
 import type { PlanChoice } from '@/features/onboarding/props/plan-choice.props';
-import { captureOnboardingStep } from '@/lib/onboarding/onboarding-step-analytics';
-import ConnectLink from './connect-link';
+import {
+  captureCheckoutOpened,
+  captureCheckoutRefused,
+  captureOnboardingAnswer,
+  captureOnboardingQuestion,
+  captureOnboardingStep,
+  capturePayPressed,
+  capturePayWithoutLink,
+} from '@/lib/onboarding/onboarding-step-analytics';
 import ContextForm from './context-form';
 import {
   isBrandDescription,
@@ -68,9 +78,9 @@ import OnboardingBrandKitTurn from './onboarding-brand-kit-turn';
 import OnboardingChannelsTurn from './onboarding-channels-turn';
 import OnboardingComposer from './onboarding-composer';
 import OnboardingDraftsTurn from './onboarding-drafts-turn';
+import OnboardingFirstQuestion from './onboarding-first-question';
 import OnboardingInterviewTurn from './onboarding-interview-turn';
 import OnboardingPublishTurn from './onboarding-publish-turn';
-import OnboardingStartExamples from './onboarding-start-examples';
 import OnboardingTopbar from './onboarding-topbar';
 import OnboardingTrialTurn from './onboarding-trial-turn';
 import { useFirstDrafts } from './use-first-drafts';
@@ -90,6 +100,11 @@ export default function FirstDraftsOnboarding() {
   const { brandId, refreshBrands, selectedBrand } = useBrand();
   const { getToken } = useAuthIdentity();
   const plans = usePlanChoice();
+  const searchParams = useSearchParams();
+  // Instagram sends the member back to the step they connected it from.
+  const [entry, setEntry] = useState<OnboardingStartEntry | null>(() =>
+    searchParams.get('entry') === 'account' ? 'account' : null,
+  );
 
   const [skipOpen, setSkipOpen] = useState(false);
   const [planChoice, setPlanChoice] =
@@ -194,17 +209,25 @@ export default function FirstDraftsOnboarding() {
     [transcriptScrollKey],
   );
 
+  // Nothing has been answered yet, so there is no conversation to show.
+  const isStart = phase === 'url' && !result;
+
   const onBack: (() => void) | null =
-    loading || state.isContinuing
+    loading || state.isContinuing || (isStart && !entry)
       ? null
-      : (phase === 'context' || phase === 'interview') && !result
-        ? state.onCancelRedo
-        : phase === 'trial' ||
-            phase === 'channels' ||
-            phase === 'publish' ||
-            (phase === 'review' && !hasTrial)
-          ? () => state.onBack()
-          : null;
+      : isStart
+        ? () => {
+            state.onUrlChange(state.url);
+            setEntry(null);
+          }
+        : (phase === 'context' || phase === 'interview') && !result
+          ? state.onCancelRedo
+          : phase === 'trial' ||
+              phase === 'channels' ||
+              phase === 'publish' ||
+              (phase === 'review' && !hasTrial)
+            ? () => state.onBack()
+            : null;
 
   const canSkipChannels = phase === 'channels' && connectedCount === 0;
   const canContinueChannels =
@@ -213,8 +236,10 @@ export default function FirstDraftsOnboarding() {
   const startCheckout = async () => {
     setIsStartingCheckout(true);
     setCheckoutFailed(false);
+    if (!state.isReplay) capturePayPressed();
     try {
       if (!(await state.waitForScan())) {
+        if (!state.isReplay) capturePayWithoutLink();
         setIsStartingCheckout(false);
         return;
       }
@@ -222,56 +247,24 @@ export default function FirstDraftsOnboarding() {
         cancelUrl: `${window.location.origin}${APP_ROUTES.ONBOARDING.BRAND}?checkout=cancelled`,
         successUrl: `${window.location.origin}${APP_ROUTES.ONBOARDING.BRAND}?checkout=success`,
       });
+      if (!state.isReplay) captureCheckoutOpened(state.scope);
     } catch (caught) {
       logger.error('Failed to start checkout in onboarding', caught);
       captureOnboardingStep('trial', 'failed');
+      if (!state.isReplay) captureCheckoutRefused(caught);
       setIsStartingCheckout(false);
       setCheckoutFailed(true);
     }
   };
 
-  // Composer-docked AgentInputRequestOverlay (1-3 shortcuts + free-text box below).
-  const composerInputRequest = useMemo<AgentInputRequest | null>(() => {
-    if (loading || phase !== 'url') return null;
-
-    const options = [
-      ...(link
-        ? [
-            {
-              description: t('conversation.scanUrlDescription'),
-              id: 'scan_prefilled',
-              label: t('conversation.scanUrlOption', { url: link }),
-            },
-          ]
-        : []),
-      {
-        description: t('conversation.noWebsiteDescription'),
-        id: 'no_website',
-        label: t('conversation.noWebsiteOption'),
-      },
-    ];
-    return {
-      allowFreeText: true,
-      inputRequestId: `onboarding-entry-${link || 'blank'}`,
-      options,
-      prompt: t('conversation.quickStartPrompt'),
-      recommendedOptionId: link ? 'scan_prefilled' : undefined,
-      threadId: 'onboarding',
-      title: t('conversation.quickStartHeader'),
-    };
-  }, [link, loading, phase, t]);
-
-  const handleOptionSubmit = (_answer: string, optionIds?: string[]) => {
-    const selectedId = optionIds?.[0];
-    if (phase === 'url') {
-      if (selectedId === 'scan_prefilled') {
-        state.onStart(state.url);
-        return;
-      }
-      if (selectedId === 'no_website') {
-        state.onSkipLink();
-      }
-    }
+  const reportAnswer: OnboardingFirstQuestionProps['onAnswer'] = (
+    answer,
+    outcome,
+  ) => {
+    if (!state.isReplay) captureOnboardingAnswer(answer, outcome);
+    if (outcome === 'rejected') return;
+    if (answer === 'website' || answer === 'account') setEntry(answer);
+    if (answer === 'no_website' || answer === 'questions') state.onSkipLink();
   };
 
   const handleComposerSubmit = async (rawValue: string) => {
@@ -460,13 +453,6 @@ export default function FirstDraftsOnboarding() {
   const showChannelsTurn = phase === 'channels' || phase === 'publish';
   const showPublishTurn = phase === 'publish';
 
-  // Nothing has been answered yet, so there is no conversation to show.
-  const isStart =
-    phase === 'url' &&
-    !showUrlDiscoveryTurn &&
-    !showInterviewTurn &&
-    threadNotices.length === 0;
-
   const errorMessage = state.error ? (
     <InlineMessage tone="error">{t(`errors.${state.error}`)}</InlineMessage>
   ) : null;
@@ -475,27 +461,18 @@ export default function FirstDraftsOnboarding() {
     <OnboardingComposer
       allowEmptySubmit={phase === 'url' && Boolean(result)}
       ariaLabel={composerAriaLabel}
-      inputRequest={composerInputRequest}
       isBusy={
         state.isContinuing || state.isGenerating || state.isPaymentPending
       }
+      isInline={isStart}
       isSubmitDisabled={
         phase === 'channels' ||
         phase === 'publish' ||
         phase === 'working' ||
         (phase === 'review' && (state.isPaymentPending || !result))
       }
-      leadingAction={
-        phase === 'url' && brandId ? (
-          <ConnectLink
-            brandId={brandId}
-            returnTo={APP_ROUTES.ONBOARDING.BRAND}
-          />
-        ) : undefined
-      }
       maxLength={composerMaxLength}
       onChange={onComposerChange}
-      onOptionSubmit={handleOptionSubmit}
       onSubmit={(value) => void handleComposerSubmit(value)}
       placeholder={composerPlaceholder}
       submitLabel={composerSubmitLabel}
@@ -536,20 +513,17 @@ export default function FirstDraftsOnboarding() {
             </div>
           ) : isStart ? (
             <main className="flex min-h-0 flex-1 flex-col">
-              <AgentChatStartLayout
-                composer={
-                  <div className="mx-auto flex max-w-3xl flex-col gap-4">
-                    <p className="text-center text-sm text-muted-foreground">
-                      {t('conversation.welcome')}
-                    </p>
-                    {errorMessage}
-                    {composer}
-                  </div>
-                }
-                title={t('conversation.startTitle')}
-              >
-                <OnboardingStartExamples />
-              </AgentChatStartLayout>
+              <OnboardingFirstQuestion
+                brandId={brandId}
+                entry={entry}
+                error={errorMessage}
+                isBusy={state.isContinuing || state.isGenerating}
+                link={link}
+                onAnswer={reportAnswer}
+                onXHandle={state.onStart}
+                submitLabel={composerSubmitLabel}
+                websiteField={composer}
+              />
             </main>
           ) : (
             <>
@@ -570,7 +544,7 @@ export default function FirstDraftsOnboarding() {
                   <AgentChatMessage
                     isReadOnly
                     message={{
-                      content: t('conversation.welcome'),
+                      content: t('start.question.title'),
                       createdAt: '',
                       id: 'onboarding-welcome',
                       role: 'assistant',
@@ -683,7 +657,11 @@ export default function FirstDraftsOnboarding() {
                       <AgentChatMessage
                         isReadOnly
                         message={{
-                          content: t('conversation.noWebsiteOption'),
+                          content: t(
+                            entry === 'account'
+                              ? 'start.account.title'
+                              : 'start.none.title',
+                          ),
                           createdAt: '',
                           id: 'onboarding-user-no-website',
                           role: 'user',
@@ -696,6 +674,10 @@ export default function FirstDraftsOnboarding() {
                         <OnboardingInterviewTurn
                           brandId={brandId}
                           initialAnswers={state.interviewAnswers}
+                          onAnswered={(question) => {
+                            if (!state.isReplay)
+                              captureOnboardingQuestion(question);
+                          }}
                           onComplete={(answers) => {
                             if (typeof answers.description === 'string')
                               mergeSavedBrandEdits({

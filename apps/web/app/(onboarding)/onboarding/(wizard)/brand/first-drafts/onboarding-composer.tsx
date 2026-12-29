@@ -2,6 +2,7 @@
 
 import { AgentInputRequestOverlay } from '@genfeedai/agent/components/AgentInputRequestOverlay';
 import { AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS } from '@genfeedai/agent/constants/conversation-layout.constant';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import PromptBarComposer from '@ui/prompt-bars/components/shell/PromptBarComposer';
 import PromptBarSendButton from '@ui/prompt-bars/components/toolbar/PromptBarSendButton';
 import PromptBarToolbar from '@ui/prompt-bars/components/toolbar/PromptBarToolbar';
@@ -18,8 +19,8 @@ export default function OnboardingComposer({
   ariaLabel,
   inputRequest,
   isBusy,
+  isInline = false,
   isSubmitDisabled = false,
-  leadingAction,
   maxLength,
   onChange,
   onOptionSubmit,
@@ -43,9 +44,12 @@ export default function OnboardingComposer({
 
   return (
     <div
-      className={`${AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS} w-full shrink-0`}
+      className={cn(
+        'w-full shrink-0',
+        !isInline && AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS,
+      )}
     >
-      {inputRequest ? (
+      {inputRequest && onOptionSubmit ? (
         <AgentInputRequestOverlay
           isSubmitting={isBusy}
           onSubmit={onOptionSubmit}
@@ -77,7 +81,6 @@ export default function OnboardingComposer({
         />
 
         <PromptBarToolbar
-          leading={leadingAction}
           trailing={
             <div className="flex items-center gap-2">
               {maxLength !== undefined ? (

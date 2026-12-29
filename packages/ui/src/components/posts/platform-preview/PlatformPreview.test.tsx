@@ -735,6 +735,7 @@ describe('PlatformPreview', () => {
       aspectRatio: '0.5625',
       maxHeight: '22rem',
       maxWidth: 'calc(22rem * 0.5625)',
+      width: '100%',
     });
   });
 
