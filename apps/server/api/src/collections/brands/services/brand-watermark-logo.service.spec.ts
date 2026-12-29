@@ -16,6 +16,7 @@ import { BadRequestException } from '@nestjs/common';
 
 describe('BrandWatermarkLogoService', () => {
   let service: BrandWatermarkLogoService;
+  let prisma: ReturnType<typeof asPrismaService>;
   let delegate: Record<string, ReturnType<typeof vi.fn>>;
   let assetDelegate: Record<string, ReturnType<typeof vi.fn>>;
 
@@ -27,12 +28,12 @@ describe('BrandWatermarkLogoService', () => {
       findFirst: vi.fn(),
     };
 
-    const prisma = asPrismaService({
+    prisma = asPrismaService({
       asset: assetDelegate,
       brand: delegate,
     });
 
-    service = new BrandWatermarkLogoService(prisma);
+    service = new BrandWatermarkLogoService();
   });
 
   afterEach(() => {
@@ -44,7 +45,7 @@ describe('BrandWatermarkLogoService', () => {
       delegate.findFirst.mockResolvedValue({ id: 'brand-1' });
       assetDelegate.findFirst.mockResolvedValue({ mimeType: 'image/png' });
 
-      await service.validateKitSettings('brand-1', 'org-1', {
+      await service.validateKitSettings(prisma, 'brand-1', 'org-1', {
         watermarkLightLogoId: 'logo-light',
         watermarkLiveLogoId: 'logo-live',
       });
@@ -59,7 +60,7 @@ describe('BrandWatermarkLogoService', () => {
       assetDelegate.findFirst.mockResolvedValue(null);
 
       await expect(
-        service.validateKitSettings('brand-1', 'org-1', {
+        service.validateKitSettings(prisma, 'brand-1', 'org-1', {
           watermarkLiveLogoId: 'foreign',
         }),
       ).rejects.toThrow(BadRequestException);
@@ -75,7 +76,7 @@ describe('BrandWatermarkLogoService', () => {
       assetDelegate.findFirst.mockResolvedValue(null);
 
       await expect(
-        service.validateWatermarkLogo('brand-1', 'org-1', 'other-logo'),
+        service.validateWatermarkLogo(prisma, 'brand-1', 'org-1', 'other-logo'),
       ).rejects.toThrow(BadRequestException);
       expect(delegate.findFirst).toHaveBeenCalledWith({
         where: { id: 'brand-1', organizationId: 'org-1', isDeleted: false },
@@ -97,7 +98,7 @@ describe('BrandWatermarkLogoService', () => {
       delegate.findFirst.mockResolvedValue(null);
 
       await expect(
-        service.validateWatermarkLogo('brand-1', 'org-1', 'logo-1'),
+        service.validateWatermarkLogo(prisma, 'brand-1', 'org-1', 'logo-1'),
       ).rejects.toThrow(NotFoundException);
       expect(assetDelegate.findFirst).not.toHaveBeenCalled();
     });
@@ -113,7 +114,7 @@ describe('BrandWatermarkLogoService', () => {
       });
 
       await expect(
-        service.validateWatermarkLogo('brand-1', 'org-1', 'logo-1'),
+        service.validateWatermarkLogo(prisma, 'brand-1', 'org-1', 'logo-1'),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -128,7 +129,7 @@ describe('BrandWatermarkLogoService', () => {
       });
 
       await expect(
-        service.validateWatermarkLogo('brand-1', 'org-1', 'logo-1'),
+        service.validateWatermarkLogo(prisma, 'brand-1', 'org-1', 'logo-1'),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -143,7 +144,7 @@ describe('BrandWatermarkLogoService', () => {
       });
 
       await expect(
-        service.validateWatermarkLogo('brand-1', 'org-1', 'logo-1'),
+        service.validateWatermarkLogo(prisma, 'brand-1', 'org-1', 'logo-1'),
       ).resolves.toBeUndefined();
     });
   });
@@ -158,7 +159,7 @@ describe('BrandWatermarkLogoService', () => {
 
     it('does nothing when the update leaves the end card alone', async () => {
       await expect(
-        service.validateEndCardSettings('brand-1', 'org-1', {}),
+        service.validateEndCardSettings(prisma, 'brand-1', 'org-1', {}),
       ).resolves.toBeUndefined();
       expect(delegate.findFirst).not.toHaveBeenCalled();
     });
@@ -166,7 +167,7 @@ describe('BrandWatermarkLogoService', () => {
     it('rejects a missing brand', async () => {
       delegate.findFirst.mockResolvedValue(null);
       await expect(
-        service.validateEndCardSettings('brand-1', 'org-1', {
+        service.validateEndCardSettings(prisma, 'brand-1', 'org-1', {
           isEndCardEnabled: true,
         }),
       ).rejects.toThrow(NotFoundException);
@@ -175,7 +176,7 @@ describe('BrandWatermarkLogoService', () => {
     it('rejects turning the end card on when the brand has no image', async () => {
       delegate.findFirst.mockResolvedValue(brand);
       await expect(
-        service.validateEndCardSettings('brand-1', 'org-1', {
+        service.validateEndCardSettings(prisma, 'brand-1', 'org-1', {
           isEndCardEnabled: true,
         }),
       ).rejects.toThrow('Choose an end card image');
@@ -191,7 +192,7 @@ describe('BrandWatermarkLogoService', () => {
         mimeType: 'image/webp',
       });
       await expect(
-        service.validateEndCardSettings('brand-1', 'org-1', {
+        service.validateEndCardSettings(prisma, 'brand-1', 'org-1', {
           isEndCardEnabled: true,
         }),
       ).resolves.toBeUndefined();
@@ -213,7 +214,7 @@ describe('BrandWatermarkLogoService', () => {
         endCardAssetId: 'asset-1',
       });
       await expect(
-        service.validateEndCardSettings('brand-1', 'org-1', {
+        service.validateEndCardSettings(prisma, 'brand-1', 'org-1', {
           endCardAssetId: null,
           isEndCardEnabled: false,
         }),
@@ -229,7 +230,7 @@ describe('BrandWatermarkLogoService', () => {
       });
       assetDelegate.findFirst.mockResolvedValue(null);
       await expect(
-        service.validateEndCardSettings('brand-1', 'org-1', {
+        service.validateEndCardSettings(prisma, 'brand-1', 'org-1', {
           endCardAssetId: 'asset-1',
           isEndCardEnabled: false,
         }),
@@ -243,7 +244,7 @@ describe('BrandWatermarkLogoService', () => {
       });
       assetDelegate.findFirst.mockResolvedValue(null);
       await expect(
-        service.validateEndCardSettings('brand-1', 'org-1', {
+        service.validateEndCardSettings(prisma, 'brand-1', 'org-1', {
           endCardAssetId: 'asset-2',
           isEndCardEnabled: false,
         }),
@@ -259,7 +260,7 @@ describe('BrandWatermarkLogoService', () => {
       delegate.findFirst.mockResolvedValue(brand);
       assetDelegate.findFirst.mockResolvedValue(asset);
       await expect(
-        service.validateEndCardSettings('brand-1', 'org-1', {
+        service.validateEndCardSettings(prisma, 'brand-1', 'org-1', {
           endCardAssetId: 'asset-1',
         }),
       ).rejects.toThrow(BadRequestException);

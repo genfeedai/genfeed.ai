@@ -239,7 +239,7 @@ describe.skipIf(!connectionString)(
       return new BrandOsRevisionsService(
         asPrismaService(database()),
         {} as BrandKitAssetsService,
-        new BrandWatermarkLogoService(asPrismaService(database())),
+        new BrandWatermarkLogoService(),
       );
     }
     function makeService(revisionService = revisions()): BrandOsScanService {
@@ -564,7 +564,7 @@ describe.skipIf(!connectionString)(
           const extendedRevisions = new BrandOsRevisionsService(
             asPrismaService(extended),
             {} as BrandKitAssetsService,
-            new BrandWatermarkLogoService(asPrismaService(extended)),
+            new BrandWatermarkLogoService(),
           );
           const service = new BrandOsScanService(
             asPrismaService(extended),
@@ -614,7 +614,7 @@ describe.skipIf(!connectionString)(
       const writer = new BrandOsRevisionsService(
         asPrismaService(extended),
         {} as BrandKitAssetsService,
-        new BrandWatermarkLogoService(asPrismaService(extended)),
+        new BrandWatermarkLogoService(),
       );
       const service = new BrandOsScanService(
         asPrismaService(extended),
@@ -675,7 +675,7 @@ describe.skipIf(!connectionString)(
         const writer = new BrandOsRevisionsService(
           asPrismaService(extended),
           {} as BrandKitAssetsService,
-          new BrandWatermarkLogoService(asPrismaService(extended)),
+          new BrandWatermarkLogoService(),
         );
         const service = new BrandOsScanService(
           asPrismaService(extended),
