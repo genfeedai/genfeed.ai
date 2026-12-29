@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useCameraPermissions } from 'expo-camera';
 import { useFocusEffect } from 'expo-router';
 import React from 'react';
+import { AppState } from 'react-native';
 import { beforeEach, expect, it, vi } from 'vitest';
 import Scan from '@/app/(public)/scan';
 import { useMobileAuth } from '@/contexts/auth-context';
@@ -29,16 +30,20 @@ const CLAIM = { number: 47, phoneSecret: 'secret', requestId: 'r1' };
 const signInWithComputer = vi.fn();
 const claimCode = vi.spyOn(mobileAuthService, 'claimComputerCode');
 
+const readPermission = vi.fn();
+
 function allowCamera(granted: boolean) {
   vi.mocked(useCameraPermissions).mockReturnValue([
     { canAskAgain: true, granted },
     vi.fn(),
+    readPermission,
   ] as unknown as ReturnType<typeof useCameraPermissions>);
 }
 
 beforeEach(() => {
   camera.sees = `genfeed://login#${'a'.repeat(43)}`;
   allowCamera(true);
+  readPermission.mockReset().mockResolvedValue(undefined);
   // The screen is in front for as long as it is mounted.
   vi.mocked(useFocusEffect).mockImplementation((effect) =>
     React.useEffect(effect, [effect]),
@@ -104,4 +109,26 @@ it('asks for the camera before showing it', () => {
   render(<Scan />);
   expect(screen.queryByLabelText('Camera')).toBeNull();
   expect(screen.getByText('Continue')).toBeTruthy();
+});
+
+it.each([429, 503])(
+  'does not call the code used up after a %i',
+  async (status) => {
+    claimCode.mockRejectedValueOnce(new AuthRequestError('later', status));
+    render(<Scan />);
+    fireEvent.click(screen.getByLabelText('Camera'));
+    expect(await screen.findByText(/could not be reached/)).toBeTruthy();
+    expect(screen.queryByText(/already used/)).toBeNull();
+  },
+);
+
+it('reads the camera permission again when the person comes back', () => {
+  allowCamera(false);
+  vi.mocked(AppState.addEventListener).mockClear();
+  render(<Scan />);
+  const change = vi.mocked(AppState.addEventListener).mock.calls[0][1];
+  change('background');
+  expect(readPermission).not.toHaveBeenCalled();
+  change('active');
+  expect(readPermission).toHaveBeenCalledTimes(1);
 });

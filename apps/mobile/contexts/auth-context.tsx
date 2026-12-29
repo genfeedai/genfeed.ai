@@ -162,7 +162,11 @@ export function MobileAuthProvider({ children }: { children: ReactNode }) {
   const signInWithComputer = useCallback(
     async (claim: IPhoneSignInClaim, signal: AbortSignal) => {
       const epoch = ++sessionEpochRef.current;
-      const result = await mobileAuthService.signInWithComputer(claim, signal);
+      const result = await mobileAuthService.signInWithComputer(
+        claim,
+        signal,
+        () => sessionEpochRef.current === epoch,
+      );
       if (!result || sessionEpochRef.current !== epoch) return false;
       setCookieHeader(result.cookieHeader);
       setUser(result.user);

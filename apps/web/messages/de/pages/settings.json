@@ -115,7 +115,8 @@
       "startError": "Der Code konnte nicht erstellt werden. Versuche es erneut.",
       "expired": "Dieser Code ist abgelaufen oder wurde abgebrochen.",
       "wrongNumber": "Das war nicht die Zahl auf dem Handy, daher wurde niemand angemeldet.",
-      "confirmError": "Das Handy wurde nicht angemeldet. Versuche es erneut."
+      "confirmError": "Das Handy wurde nicht angemeldet. Versuche es erneut.",
+      "cancelError": "Der Code konnte nicht abgebrochen werden. Versuche es erneut."
     },
     "chatApps": {
       "title": "Chat-Apps",

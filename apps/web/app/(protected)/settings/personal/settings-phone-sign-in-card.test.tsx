@@ -118,6 +118,25 @@ describe('SettingsPhoneSignInCard', () => {
     expect(service.cancel).toHaveBeenCalledWith('request-1');
   });
 
+  it('keeps the code and says so when it could not be cancelled', async () => {
+    service.cancel.mockRejectedValueOnce(failure(503));
+    await showCode();
+    fireEvent.click(await button('Cancel'));
+    expect(await screen.findByText(/could not be cancelled/)).toBeVisible();
+    fireEvent.click(await button('Cancel'));
+    expect(await button('Show code')).toBeVisible();
+    expect(service.cancel).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the phone as signed in when it was faster than the cancel', async () => {
+    await showCode();
+    const cancel = await button('Cancel');
+    service.cancel.mockRejectedValue(failure(409));
+    report({ status: 'signedIn' });
+    fireEvent.click(cancel);
+    expect(await screen.findByText('iPhone 17 is signed in.')).toBeVisible();
+  });
+
   it('offers a new code once the old one expired', async () => {
     service.readStatus.mockRejectedValue(failure(404));
     await showCode();

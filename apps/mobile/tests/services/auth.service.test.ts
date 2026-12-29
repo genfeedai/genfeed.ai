@@ -204,6 +204,7 @@ describe('sign in from a computer', () => {
     const signIn = mobileAuthService.signInWithComputer(
       CLAIM,
       new AbortController().signal,
+      () => true,
     );
     await vi.advanceTimersByTimeAsync(6_000);
 
@@ -217,7 +218,11 @@ describe('sign in from a computer', () => {
   it('stops when the computer cancelled', async () => {
     refuse(404);
     await expect(
-      mobileAuthService.signInWithComputer(CLAIM, new AbortController().signal),
+      mobileAuthService.signInWithComputer(
+        CLAIM,
+        new AbortController().signal,
+        () => true,
+      ),
     ).rejects.toMatchObject({ status: 404 });
     expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
   });
@@ -225,12 +230,73 @@ describe('sign in from a computer', () => {
   it('stops asking once the person leaves the screen', async () => {
     mockJsonResponse({ status: 'waiting' }, '');
     const wait = new AbortController();
-    const signIn = mobileAuthService.signInWithComputer(CLAIM, wait.signal);
+    const signIn = mobileAuthService.signInWithComputer(
+      CLAIM,
+      wait.signal,
+      () => true,
+    );
     await vi.advanceTimersByTimeAsync(0);
     wait.abort();
     await vi.advanceTimersByTimeAsync(4_000);
     await expect(signIn).resolves.toBeNull();
     expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['the person left the screen', 'another sign-in took over'])(
+    'ends an issued session instead of storing it when %s',
+    async (reason) => {
+      const wait = new AbortController();
+      let isCurrent = true;
+      mockJsonResponse(
+        {
+          session: {
+            cookieName: 'better-auth.session_token',
+            cookieValue: 'phone',
+          },
+        },
+        '',
+      );
+      mockFetch.mockImplementationOnce(async () => {
+        if (reason === 'the person left the screen') wait.abort();
+        else isCurrent = false;
+        return {
+          headers: { get: () => null },
+          ok: true,
+          text: async () => JSON.stringify({ user: { id: 'u1' } }),
+        };
+      });
+      mockJsonResponse({}, '');
+
+      await expect(
+        mobileAuthService.signInWithComputer(
+          CLAIM,
+          wait.signal,
+          () => isCurrent,
+        ),
+      ).resolves.toBeNull();
+      expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+      const [url, init] = mockFetch.mock.calls[2];
+      expect(url).toMatch(/\/sign-out$/);
+      expect(init.headers.Cookie).toBe('better-auth.session_token=phone');
+    },
+  );
+
+  it('gives up on a request that never answers', async () => {
+    mockFetch.mockImplementation(
+      (_url: string, { signal }: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        }),
+    );
+    const signIn = expect(
+      mobileAuthService.signInWithComputer(
+        CLAIM,
+        new AbortController().signal,
+        () => true,
+      ),
+    ).rejects.toThrow('in time');
+    await vi.advanceTimersByTimeAsync(135_000);
+    await signIn;
   });
 });
 const { prompt } = vi.hoisted(() => ({ prompt: vi.fn() }));

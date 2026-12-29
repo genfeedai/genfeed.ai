@@ -50,6 +50,11 @@ export class AuthRequestError extends Error {
   ) {
     super(message);
   }
+
+  /** Asking again gives the same answer; false when throttled or down. */
+  get isFinal(): boolean {
+    return this.status < 429;
+  }
 }
 
 interface BetterAuthSignInResponse {
@@ -201,12 +206,14 @@ export const mobileAuthService = {
   async refreshSession(
     cookieHeader: string,
     shouldPersist: () => boolean = () => true,
+    signal?: AbortSignal,
   ): Promise<MobileAuthUser | null> {
     const { data } = await authFetch<BetterAuthSessionResponse>(
       '/get-session',
       {
         cookieHeader,
         method: 'GET',
+        signal,
       },
     );
     const user = normalizeUser(
@@ -337,31 +344,45 @@ export const mobileAuthService = {
 
   /**
    * Wait until the computer confirmed, then keep the session it allowed.
-   * Resolves with null when `signal` stops the wait.
+   * Resolves with null when `signal` stops the wait or another sign-in took
+   * over (`isCurrent`); a session issued by then is ended, not stored.
    */
   async signInWithComputer(
-    { phoneSecret, requestId }: IPhoneSignInClaim,
+    claim: IPhoneSignInClaim,
     signal: AbortSignal,
+    isCurrent: () => boolean,
   ) {
-    const body = JSON.stringify({ phoneSecret, requestId });
-    // The server ends the request; this only stops a phone that stays offline.
-    const deadline = Date.now() + COMPUTER_WAIT_MS;
-    while (!signal.aborted && Date.now() < deadline) {
-      try {
-        const { data } = await authFetch<{ session?: IssuedSession }>(
-          '/phone/session',
-          { body, method: 'POST', signal },
-        );
-        if (data?.session) return storeIssuedSession(data.session);
-      } catch (error) {
-        if (signal.aborted) return null;
-        // The computer cancelled, or the code ran out.
-        if (error instanceof AuthRequestError && error.status < 429)
-          throw error;
-      }
-      await new Promise((resolve) => setTimeout(resolve, COMPUTER_POLL_MS));
+    // The server ends the request; the timer only stops a phone that stays
+    // offline or a request that never answers.
+    const stop = new AbortController();
+    const abort = () => stop.abort();
+    const timer = setTimeout(abort, COMPUTER_WAIT_MS);
+    signal.addEventListener('abort', abort);
+    if (signal.aborted) abort();
+    let session: IssuedSession | null = null;
+    try {
+      session = await collectComputerSession(claim, stop.signal);
+      const stored =
+        session &&
+        (await storeIssuedSession(
+          session,
+          () => !stop.signal.aborted && isCurrent(),
+          stop.signal,
+        ));
+      if (stored) return stored;
+    } catch (error) {
+      if (!stop.signal.aborted) throw error;
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', abort);
     }
-    if (signal.aborted) return null;
+    if (session) {
+      void authFetch('/sign-out', {
+        cookieHeader: `${session.cookieName}=${session.cookieValue}`,
+        method: 'POST',
+      }).catch(() => null);
+    }
+    if (signal.aborted || !isCurrent()) return null;
     throw new Error('Nobody confirmed this phone in time.');
   },
 
@@ -377,7 +398,32 @@ export const mobileAuthService = {
   },
 };
 
-async function storeIssuedSession(session: IssuedSession | undefined) {
+async function collectComputerSession(
+  { phoneSecret, requestId }: IPhoneSignInClaim,
+  signal: AbortSignal,
+): Promise<IssuedSession | null> {
+  const body = JSON.stringify({ phoneSecret, requestId });
+  while (!signal.aborted) {
+    try {
+      const { data } = await authFetch<{ session?: IssuedSession }>(
+        '/phone/session',
+        { body, method: 'POST', signal },
+      );
+      if (data?.session) return data.session;
+    } catch (error) {
+      // The computer cancelled, or the code ran out.
+      if (error instanceof AuthRequestError && error.isFinal) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, COMPUTER_POLL_MS));
+  }
+  return null;
+}
+
+async function storeIssuedSession(
+  session: IssuedSession | undefined,
+  isCurrent: () => boolean = () => true,
+  signal?: AbortSignal,
+) {
   if (
     !session?.cookieValue ||
     ![
@@ -390,8 +436,10 @@ async function storeIssuedSession(session: IssuedSession | undefined) {
   const user = await mobileAuthService.refreshSession(
     cookieHeader,
     () => false,
+    signal,
   );
   if (!user) throw new Error('Your session expired. Try again.');
+  if (!isCurrent()) return null;
   await Promise.all([
     SecureStore.setItemAsync(SESSION_COOKIE_KEY, cookieHeader),
     SecureStore.setItemAsync(USER_KEY, JSON.stringify(user)),

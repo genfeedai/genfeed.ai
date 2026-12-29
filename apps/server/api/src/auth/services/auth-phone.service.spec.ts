@@ -3,7 +3,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
-import { ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthPhoneService } from './auth-phone.service';
 
@@ -32,8 +32,11 @@ function createTable() {
         return { ...row };
       }),
       deleteMany: vi.fn(
-        async ({ where }: { where: { expiresAt?: object; id?: string } }) => {
-          if (where.id) rows.delete(where.id);
+        async ({ where }: { where: { id?: string; value?: string } }) => {
+          const row = rows.get(where.id ?? '');
+          if (!row || (where.value ?? row.value) !== row.value)
+            return { count: 0 };
+          rows.delete(row.id);
           return { count: 1 };
         },
       ),
@@ -84,10 +87,14 @@ function setup() {
   const session = {
     findFirst: vi.fn().mockResolvedValue({ id: 'computer-1' }),
   };
-  const createSession = vi.fn().mockResolvedValue({ cookie: COOKIE });
+  const createSession = vi
+    .fn()
+    .mockResolvedValue({ cookie: COOKIE, token: 'phone-token' });
+  const revokeSession = vi.fn().mockResolvedValue(undefined);
   const service = new AuthPhoneService(
     {
       createDesktopSessionCookie: createSession,
+      revokeDesktopSession: revokeSession,
     } as unknown as BetterAuthService,
     createMockLogger(),
     asPrismaService({ session, verification: table.verification }),
@@ -105,7 +112,24 @@ function setup() {
     phoneSecret: string;
     requestId: string;
   }) => service.collectSession({ phoneSecret, requestId }, '203.0.113.7');
-  return { collect, createSession, scan, service, session, show, table };
+  /** A phone that scanned and whose number was picked. */
+  const approve = async () => {
+    const { code, requestId } = await show();
+    const claim = await scan(code);
+    await service.confirm(USER, { number: claim.number, requestId });
+    return claim;
+  };
+  return {
+    approve,
+    collect,
+    createSession,
+    revokeSession,
+    scan,
+    service,
+    session,
+    show,
+    table,
+  };
 }
 
 describe('AuthPhoneService', () => {
@@ -231,6 +255,49 @@ describe('AuthPhoneService', () => {
       expect(createSession).not.toHaveBeenCalled();
     },
   );
+
+  it('revokes the session when the computer cancels while it is created', async () => {
+    const { approve, collect, createSession, revokeSession, service } = setup();
+    const claim = await approve();
+    const { requestId } = claim;
+    createSession.mockImplementationOnce(async () => {
+      expect(await service.getStatus(USER, { requestId })).toMatchObject({
+        status: 'approved',
+      });
+      await service.cancel(USER, { requestId });
+      return { cookie: COOKIE, token: 'phone-token' };
+    });
+    await expect(collect(claim)).rejects.toThrow(NotFoundException);
+    expect(revokeSession).toHaveBeenCalledWith('phone-token');
+  });
+
+  it('does not claim to cancel a phone that is already signed in', async () => {
+    const { approve, collect, revokeSession, service } = setup();
+    const claim = await approve();
+    const { requestId } = claim;
+    await collect(claim);
+    await expect(service.cancel(USER, { requestId })).rejects.toThrow(
+      ConflictException,
+    );
+    expect(await service.getStatus(USER, { requestId })).toMatchObject({
+      status: 'signedIn',
+    });
+    expect(revokeSession).not.toHaveBeenCalled();
+  });
+
+  it('cancels even when a phone scans at that moment', async () => {
+    const { collect, scan, service, show, table } = setup();
+    const { code, requestId } = await show();
+    let claim: Awaited<ReturnType<typeof scan>> | undefined;
+    const remove = table.verification.deleteMany.getMockImplementation();
+    table.verification.deleteMany.mockImplementationOnce(async (args) => {
+      claim = await scan(code);
+      return remove?.(args) ?? { count: 0 };
+    });
+    await service.cancel(USER, { requestId });
+    expect(claim).toBeDefined();
+    if (claim) await expect(collect(claim)).rejects.toThrow(NotFoundException);
+  });
 
   it('gives the session to no phone but the one that scanned', async () => {
     const { collect, createSession, scan, service, show } = setup();

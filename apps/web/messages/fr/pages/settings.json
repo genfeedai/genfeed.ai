@@ -115,7 +115,8 @@
       "startError": "Le code n’a pas pu être créé. Réessayez.",
       "expired": "Ce code a expiré ou a été annulé.",
       "wrongNumber": "Ce n’était pas le numéro du téléphone, donc personne n’a été connecté.",
-      "confirmError": "Le téléphone n’a pas été connecté. Réessayez."
+      "confirmError": "Le téléphone n’a pas été connecté. Réessayez.",
+      "cancelError": "Le code n’a pas pu être annulé. Réessayez."
     },
     "chatApps": {
       "title": "Applications de chat",

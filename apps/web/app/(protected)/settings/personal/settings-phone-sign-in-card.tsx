@@ -56,7 +56,13 @@ export default function SettingsPhoneSignInCard() {
     onSettled: () => status.refetch(),
   });
   const withdraw = useMutation({
-    mutationFn: async (id: string) => (await getService()).cancel(id),
+    mutationFn: async () => (await getService()).cancel(requestId),
+    onError: (error) => {
+      if (getErrorStatus(error) === 404) close();
+      // The phone was faster: show that it is signed in.
+      else void status.refetch();
+    },
+    onSuccess: () => close(),
   });
 
   const begin = () => {
@@ -65,12 +71,8 @@ export default function SettingsPhoneSignInCard() {
   };
   const close = () => {
     confirm.reset();
+    withdraw.reset();
     start.reset();
-  };
-  // The code also ends by itself, so closing does not wait for the server.
-  const cancel = () => {
-    withdraw.mutate(requestId);
-    close();
   };
 
   const confirmStatus = getErrorStatus(confirm.error);
@@ -83,8 +85,19 @@ export default function SettingsPhoneSignInCard() {
     if (start.error) return translate('startError');
     if (confirmStatus === 403) return translate('wrongNumber');
     if (hasEnded) return translate('expired');
+    if (withdraw.error) return translate('cancelError');
     return confirm.error ? translate('confirmError') : undefined;
   };
+
+  const renderCancel = () => (
+    <Button
+      isDisabled={confirm.isPending}
+      isLoading={withdraw.isPending}
+      label={translate('cancel')}
+      onClick={() => withdraw.mutate()}
+      variant={ButtonVariant.GHOST}
+    />
+  );
 
   const renderRow = () => {
     if (!start.data || hasEnded) {
@@ -124,13 +137,10 @@ export default function SettingsPhoneSignInCard() {
       return (
         <SettingsRow
           description={translate('approved', { device })}
+          error={resolveError()}
           label={translate('label')}
         >
-          <Button
-            label={translate('cancel')}
-            onClick={cancel}
-            variant={ButtonVariant.GHOST}
-          />
+          {renderCancel()}
         </SettingsRow>
       );
     }
@@ -149,7 +159,7 @@ export default function SettingsPhoneSignInCard() {
           >
             {status.data.choices.map((number) => (
               <Button
-                isDisabled={confirm.isPending}
+                isDisabled={confirm.isPending || withdraw.isPending}
                 isLoading={confirm.isPending && confirm.variables === number}
                 key={number}
                 label={String(number)}
@@ -157,12 +167,7 @@ export default function SettingsPhoneSignInCard() {
                 variant={ButtonVariant.SECONDARY}
               />
             ))}
-            <Button
-              isDisabled={confirm.isPending}
-              label={translate('cancel')}
-              onClick={cancel}
-              variant={ButtonVariant.GHOST}
-            />
+            {renderCancel()}
           </fieldset>
         </SettingsRow>
       );
@@ -171,6 +176,7 @@ export default function SettingsPhoneSignInCard() {
     return (
       <SettingsRow
         description={translate('scanDescription')}
+        error={resolveError()}
         isStacked
         label={translate('label')}
       >
@@ -192,11 +198,7 @@ export default function SettingsPhoneSignInCard() {
               }),
             })}
           </InlineMessage>
-          <Button
-            label={translate('cancel')}
-            onClick={cancel}
-            variant={ButtonVariant.GHOST}
-          />
+          {renderCancel()}
         </div>
       </SettingsRow>
     );

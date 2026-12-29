@@ -6,6 +6,7 @@ import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Linking,
   Pressable,
   StyleSheet,
@@ -23,7 +24,7 @@ import { AuthRequestError, mobileAuthService } from '@/services/auth.service';
 const ENDED =
   'The code expired, was cancelled or was already used. Show a new one on your computer.';
 const OFFLINE =
-  'Genfeed could not be reached. Check your connection, then show a new code on your computer.';
+  'Genfeed could not be reached. Check your connection and scan again. If that fails, show a new code on your computer.';
 const NOT_A_CODE =
   'That is not a Genfeed sign-in code. On your computer, open Settings, then Personal.';
 
@@ -33,7 +34,8 @@ export default function Scan() {
   const styles = useThemedStyles(createStyles);
   const { isSignedIn, signInWithComputer } = useMobileAuth();
   const router = useRouter();
-  const [permission, requestPermission] = useCameraPermissions();
+  const [permission, requestPermission, readPermission] =
+    useCameraPermissions();
   const [claim, setClaim] = useState<IPhoneSignInClaim | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPaused, setIsPaused] = useState(false);
@@ -43,6 +45,15 @@ export default function Scan() {
 
   // Stops waiting for the computer when the person leaves the screen.
   useFocusEffect(useCallback(() => () => waitRef.current?.abort(), []));
+  // The person can allow the camera in the phone's settings and come back.
+  useFocusEffect(
+    useCallback(() => {
+      const listener = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void readPermission().catch(() => undefined);
+      });
+      return () => listener.remove();
+    }, [readPermission]),
+  );
 
   if (isSignedIn) return <Redirect href="/welcome" />;
 
@@ -66,7 +77,11 @@ export default function Scan() {
     } catch (failure) {
       if (!wait.signal.aborted) {
         setClaim(null);
-        setError(failure instanceof AuthRequestError ? ENDED : OFFLINE);
+        setError(
+          failure instanceof AuthRequestError && failure.isFinal
+            ? ENDED
+            : OFFLINE,
+        );
       }
     }
   }

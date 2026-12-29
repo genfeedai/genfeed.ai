@@ -28,10 +28,12 @@ describe.skipIf(!connectionString)('phone sign-in against PostgreSQL', () => {
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: connectionString ?? '' }),
   });
-  const createSession = vi.fn(async () => ({ cookie: {} }));
+  const createSession = vi.fn(async () => ({ cookie: {}, token: 'token' }));
+  const revokeSession = vi.fn(async () => undefined);
   const service = new AuthPhoneService(
     {
       createDesktopSessionCookie: createSession,
+      revokeDesktopSession: revokeSession,
     } as unknown as BetterAuthService,
     createMockLogger(),
     asPrismaService(prisma),
@@ -61,6 +63,7 @@ describe.skipIf(!connectionString)('phone sign-in against PostgreSQL', () => {
 
   beforeEach(async () => {
     createSession.mockClear();
+    revokeSession.mockClear();
     await prisma.user.deleteMany({ where: { id: userId } });
   });
   afterAll(async () => {
@@ -95,6 +98,32 @@ describe.skipIf(!connectionString)('phone sign-in against PostgreSQL', () => {
     );
     expect(sessions.filter((s) => s.status === 'fulfilled')).toHaveLength(1);
     expect(createSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('never both cancels and signs in', async () => {
+    await signIn();
+    for (let round = 0; round < 10; round += 1) {
+      createSession.mockClear();
+      revokeSession.mockClear();
+      const { requestId, url } = await service.createCode(user);
+      const { number, phoneSecret } = await service.scan({
+        code: url.split('#')[1],
+        deviceName: 'iPhone',
+      });
+      await service.confirm(user, { number, requestId });
+      const [cancelled, collected] = await Promise.allSettled([
+        service.cancel(user, { requestId }),
+        service.collectSession({ phoneSecret, requestId }, undefined),
+      ]);
+      expect([cancelled.status, collected.status].sort()).toEqual([
+        'fulfilled',
+        'rejected',
+      ]);
+      if (cancelled.status === 'fulfilled')
+        expect(revokeSession.mock.calls.length).toBe(
+          createSession.mock.calls.length,
+        );
+    }
   });
 
   it.each<

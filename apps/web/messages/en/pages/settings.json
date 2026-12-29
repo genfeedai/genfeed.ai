@@ -472,7 +472,8 @@
       "startError": "The code could not be created. Try again.",
       "expired": "This code has expired or was cancelled.",
       "wrongNumber": "That was not the number on the phone, so nobody was signed in.",
-      "confirmError": "The phone was not signed in. Try again."
+      "confirmError": "The phone was not signed in. Try again.",
+      "cancelError": "The code could not be cancelled. Try again."
     },
     "chatApps": {
       "title": "Chat apps",

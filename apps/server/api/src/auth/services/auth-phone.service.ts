@@ -19,6 +19,7 @@ import type {
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
+  ConflictException,
   ForbiddenException,
   Injectable,
   ServiceUnavailableException,
@@ -50,6 +51,8 @@ const stateSchema = z.discriminatedUnion('status', [
   computerSchema.extend({ status: z.literal('waiting') }),
   phoneSchema.extend({ status: z.literal('scanned') }),
   phoneSchema.extend({ status: z.literal('approved') }),
+  // Taken by the phone; its session is being created.
+  phoneSchema.extend({ status: z.literal('collecting') }),
   phoneSchema.extend({ status: z.literal('signedIn') }),
 ]);
 
@@ -141,7 +144,7 @@ export class AuthPhoneService {
     const { expiresAt, state } = await this.findOwn(user, requestId);
     return {
       expiresAt: expiresAt.toISOString(),
-      status: state.status,
+      status: state.status === 'collecting' ? 'approved' : state.status,
       ...(state.status === 'waiting' ? {} : { deviceName: state.deviceName }),
       ...(state.status === 'scanned' ? { choices: state.choices } : {}),
     };
@@ -161,12 +164,27 @@ export class AuthPhoneService {
     await this.advance(request, { ...request.state, status: 'approved' });
   }
 
+  /**
+   * Success means the phone is not signed in: until `signedIn` is written,
+   * `collectSession` revokes the session it made when the row is gone.
+   */
   async cancel(
     user: User,
     { requestId }: PhoneSignInRequestDto,
   ): Promise<void> {
-    const { id } = await this.findOwn(user, requestId);
-    await this.discard(id);
+    let isCancelled = false;
+    // Read again whenever the phone moved the request on in between.
+    while (!isCancelled) {
+      const { id, state, value } = await this.findOwn(user, requestId);
+      if (state.status === 'signedIn') {
+        throw new ConflictException('The phone is already signed in.');
+      }
+      // sql-risk-audit: ignore bulk-write-tenant-review -- Deletes one row by id and exact value, already matched to its owner; the table has no tenant column.
+      const { count } = await this.prisma.verification.deleteMany({
+        where: { id, value },
+      });
+      isCancelled = count === 1;
+    }
   }
 
   /** Uses the code up for the first phone that presents it. */
@@ -212,6 +230,7 @@ export class AuthPhoneService {
     const { state } = request;
     if (
       state.status === 'waiting' ||
+      state.status === 'collecting' ||
       state.status === 'signedIn' ||
       !safeEqual(state.phoneSecretHash, hashToken(phoneSecret))
     ) {
@@ -220,7 +239,11 @@ export class AuthPhoneService {
     if (state.status === 'scanned') return { status: 'waiting' };
 
     // Used up before the session exists, so it can never yield two.
-    await this.advance(request, { ...state, status: 'signedIn' });
+    const collecting = await this.advance(request, {
+      ...state,
+      status: 'collecting',
+    });
+    let token: string | undefined;
     try {
       // The computer may have been signed out or blocked since it confirmed.
       if (!(await this.isLiveComputer(state))) throw gone();
@@ -231,15 +254,35 @@ export class AuthPhoneService {
       if (!created) {
         throw new ServiceUnavailableException('Phone sign-in is unavailable');
       }
+      token = created.token;
+      // Fails when the computer cancelled meanwhile. The extra time lets the
+      // computer still read the result.
+      await this.advance(
+        collecting,
+        { ...state, status: 'signedIn' },
+        new Date(Date.now() + STEP_TTL_MS),
+      );
       this.logger.log('Phone signed in from a computer', {
         service: AuthPhoneService.name,
         userId: state.userId,
       });
       return { session: created.cookie };
     } catch (error: unknown) {
-      // The computer must not report a phone that did not get in.
+      if (token) await this.revoke(token, state.userId);
       await this.discard(request.id);
       throw error;
+    }
+  }
+
+  /** The phone never received this session, so a failure here opens nothing. */
+  private async revoke(token: string, userId: string): Promise<void> {
+    try {
+      await this.betterAuthService.revokeDesktopSession(token);
+    } catch (error: unknown) {
+      this.logger.error('Failed to revoke an unused phone session', error, {
+        service: AuthPhoneService.name,
+        userId,
+      });
     }
   }
 
@@ -321,13 +364,15 @@ export class AuthPhoneService {
     { expiresAt, id, value }: SignInRequest,
     state: SignInState,
     nextExpiresAt: Date = expiresAt,
-  ): Promise<void> {
+  ): Promise<SignInRequest> {
+    const nextValue = JSON.stringify(state);
     // sql-risk-audit: ignore bulk-write-tenant-review -- Compare-and-set of one row by id and exact value; the table has no tenant column.
     const { count } = await this.prisma.verification.updateMany({
-      data: { expiresAt: nextExpiresAt, value: JSON.stringify(state) },
+      data: { expiresAt: nextExpiresAt, value: nextValue },
       where: { expiresAt: { gt: new Date() }, id, value },
     });
     if (count !== 1) throw gone();
+    return { expiresAt: nextExpiresAt, id, state, value: nextValue };
   }
 
   private async discard(id: string): Promise<void> {

@@ -115,7 +115,8 @@
       "startError": "No se pudo crear el código. Inténtalo de nuevo.",
       "expired": "Este código caducó o se canceló.",
       "wrongNumber": "Ese no era el número del teléfono, así que no se inició ninguna sesión.",
-      "confirmError": "No se inició sesión en el teléfono. Inténtalo de nuevo."
+      "confirmError": "No se inició sesión en el teléfono. Inténtalo de nuevo.",
+      "cancelError": "No se pudo cancelar el código. Inténtalo de nuevo."
     },
     "chatApps": {
       "title": "Aplicaciones de chat",
