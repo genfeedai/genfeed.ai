@@ -2,11 +2,11 @@ import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
-import type { ConfigService } from '@files/config/config.service';
 import { FILES_TMP_ROOT } from '@files/constants/path.constants';
 import type { S3Service } from '@files/services/s3/s3.service';
 import { YoutubeService } from '@files/services/youtube/youtube.service';
 import { PostStatus } from '@genfeedai/contracts';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { OAuth2Client } from 'google-auth-library';
 
@@ -88,10 +88,10 @@ describe('YoutubeService', () => {
 
   const createService = (isAuthorizedMediaDeliveryEnabled = false) =>
     new YoutubeService(
-      {
+      asConfigService({
         ingredientsEndpoint: `${origin}/ingredients`,
         isAuthorizedMediaDeliveryEnabled,
-      } as unknown as ConfigService,
+      }),
       createMockLogger(),
       {
         getPresignedDownloadUrlForStoredKey: async (
