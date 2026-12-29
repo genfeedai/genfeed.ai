@@ -22,6 +22,7 @@ import type { RunResultCardProps } from '@/features/workflows/props/run-detail.p
 export default function RunResultCard({
   ingredient,
   isDownloading,
+  isLoading,
   onDownload,
   onUseInPost,
   output,
@@ -42,7 +43,7 @@ export default function RunResultCard({
       gap={CardGap.NONE}
       padding={CardPadding.NONE}
     >
-      <RunMedia ingredient={ingredient} output={output} />
+      <RunMedia ingredient={ingredient} isLoading={isLoading} output={output} />
       <div className="flex flex-wrap items-center justify-between gap-2 p-4">
         <p className="min-w-0 truncate text-sm font-medium text-foreground">
           {ingredient?.metadataLabel || formatEnumLabel(output.category)}

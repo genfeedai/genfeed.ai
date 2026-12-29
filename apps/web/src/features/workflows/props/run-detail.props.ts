@@ -11,6 +11,8 @@ export interface RunOutputsState {
   /** Assets by id, as far as this viewer may see them. */
   ingredients: Map<string, IIngredient>;
   isError: boolean;
+  /** The outputs are known, the assets behind them not yet. */
+  isLoadingMedia: boolean;
   /** Undefined until the first answer. */
   outputs: ExecutionOutput[] | undefined;
 }
@@ -30,6 +32,7 @@ export interface RunInputText {
 
 export interface RunMediaProps {
   ingredient?: IIngredient;
+  isLoading: boolean;
   output: ExecutionOutput;
 }
 
@@ -41,6 +44,7 @@ export interface RunResultCardProps extends RunMediaProps {
 
 export interface RunResultGridProps {
   ingredients: Map<string, IIngredient>;
+  isLoadingMedia: boolean;
   outputs: ExecutionOutput[];
 }
 

@@ -9,6 +9,7 @@ import type { RunResultGridProps } from '@/features/workflows/props/run-detail.p
 /** Every asset of a run: one fills the page, several share it. */
 export default function RunResultGrid({
   ingredients,
+  isLoadingMedia,
   outputs,
 }: RunResultGridProps) {
   const { openPostBatchModal } = usePostModal();
@@ -19,6 +20,7 @@ export default function RunResultGrid({
     <RunResultCard
       ingredient={ingredients.get(output.id)}
       isDownloading={loadingStates.isDownloading}
+      isLoading={isLoadingMedia}
       key={output.id}
       onDownload={(ingredient) => void handlers.handleDownload(ingredient)}
       onUseInPost={(ingredient) => void handlers.handlePublish(ingredient)}

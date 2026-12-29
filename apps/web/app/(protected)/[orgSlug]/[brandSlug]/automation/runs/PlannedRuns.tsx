@@ -44,21 +44,21 @@ export default function PlannedRuns({ query }: PlannedRunsProps) {
   const columns = useMemo<TableColumn<ScheduledItem>[]>(
     () => [
       {
-        className: 'w-full min-w-48 max-w-0',
+        className: 'w-full min-w-32 max-w-0',
         header: translate('columns.schedule'),
         key: 'name',
         render: (item) => <ScheduledNameCell item={item} />,
         sortable: false,
       },
       {
-        className: 'w-48 whitespace-nowrap',
+        className: 'hidden w-48 whitespace-nowrap md:table-cell',
         header: translate('columns.cadence'),
         key: 'cadence',
         render: (item) => describeScheduledCadence(item, translate),
         sortable: false,
       },
       {
-        className: 'w-56 whitespace-nowrap text-right',
+        className: 'whitespace-nowrap text-right md:w-56',
         header: translate('columns.nextRun'),
         key: 'nextRunAt',
         render: (item) => formatScheduledTime(item.nextRunAt, item.timezone),

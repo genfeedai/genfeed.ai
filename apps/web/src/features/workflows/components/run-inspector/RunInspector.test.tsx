@@ -41,8 +41,13 @@ vi.mock(
 );
 
 vi.mock('@/hooks/media/use-ingredients-by-id', () => ({
-  useIngredientsById: () =>
-    new Map([['video-1', { id: 'video-1', metadataLabel: 'Podcast teaser' }]]),
+  useIngredientLookup: () => ({
+    ingredients: new Map([
+      ['video-1', { id: 'video-1', metadataLabel: 'Podcast teaser' }],
+    ]),
+    isLoading: false,
+  }),
+  useIngredientsById: () => new Map(),
 }));
 
 vi.mock(

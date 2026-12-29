@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import type { RunOutputsState } from '@/features/workflows/props/run-detail.props';
 import type { ExecutionResult } from '@/features/workflows/services/workflow-api';
 import { createWorkflowApiService } from '@/features/workflows/services/workflow-api';
-import { useIngredientsById } from '@/hooks/media/use-ingredients-by-id';
+import { useIngredientLookup } from '@/hooks/media/use-ingredients-by-id';
 
 const ACTIVE_OUTPUTS_REFRESH_MS = 5_000;
 
@@ -26,7 +26,12 @@ export function useRunOutputs(execution: ExecutionResult): RunOutputsState {
       (outputs ?? []).flatMap((output) => (output.isDeleted ? [] : output.id)),
     [outputs],
   );
-  const ingredients = useIngredientsById(ids);
+  const { ingredients, isLoading } = useIngredientLookup(ids);
 
-  return { ingredients, isError: isError && !outputs, outputs };
+  return {
+    ingredients,
+    isError: isError && !outputs,
+    isLoadingMedia: isLoading,
+    outputs,
+  };
 }

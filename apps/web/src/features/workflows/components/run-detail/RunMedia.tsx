@@ -12,6 +12,7 @@ import { isRasterPreviewUrl } from '@genfeedai/utils/media/ingredient-preview.ut
 import { isVideoIngredient } from '@genfeedai/utils/media/ingredient-type.util';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import MediaPlayer from '@ui/media-player/MediaPlayer';
+import { Skeleton } from '@ui/primitives/skeleton';
 import { useTranslations } from 'next-intl';
 import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail';
 import type { RunMediaProps } from '@/features/workflows/props/run-detail.props';
@@ -33,13 +34,20 @@ function RunMediaNote({ children }: { children: string }) {
 }
 
 /** One asset a run made, at full size: video and sound play, pictures show. */
-export default function RunMedia({ ingredient, output }: RunMediaProps) {
+export default function RunMedia({
+  ingredient,
+  isLoading,
+  output,
+}: RunMediaProps) {
   const translate = useTranslations('pages.automation.workflows.runDetail');
   const url = useIngredientMediaUrl(ingredient);
   const grant = useAuthorizedMediaPreview(ingredient ?? null);
 
   if (output.isDeleted) {
     return <RunMediaNote>{translate('outputDeleted')}</RunMediaNote>;
+  }
+  if (!ingredient && isLoading) {
+    return <Skeleton className="h-80 w-full rounded-none" />;
   }
   if (!ingredient) {
     return <RunMediaNote>{translate('outputUnavailable')}</RunMediaNote>;

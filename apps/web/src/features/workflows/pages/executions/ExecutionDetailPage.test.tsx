@@ -9,6 +9,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ExecutionDetailPage from './ExecutionDetailPage';
 
 const mocks = vi.hoisted(() => ({
+  findIngredients: (ids: string[]) =>
+    new Map(
+      ids.flatMap((id) => {
+        const ingredient = mocks.ingredients.get(id);
+        return ingredient ? [[id, ingredient]] : [];
+      }),
+    ),
+  isLoadingMedia: false,
   getExecution: vi.fn(),
   getService: vi.fn(),
   download: vi.fn(),
@@ -60,13 +68,11 @@ vi.mock(
 );
 
 vi.mock('@/hooks/media/use-ingredients-by-id', () => ({
-  useIngredientsById: (ids: string[]) =>
-    new Map(
-      ids.flatMap((id) => {
-        const ingredient = mocks.ingredients.get(id);
-        return ingredient ? [[id, ingredient]] : [];
-      }),
-    ),
+  useIngredientLookup: (ids: string[]) => ({
+    ingredients: mocks.findIngredients(ids),
+    isLoading: mocks.isLoadingMedia,
+  }),
+  useIngredientsById: (ids: string[]) => mocks.findIngredients(ids),
 }));
 
 vi.mock('@genfeedai/hooks/media/use-authorized-media-preview', () => ({
@@ -658,6 +664,20 @@ describe('ExecutionDetailPage', () => {
       expect(screen.getByText('A lighthouse in a storm')).toBeInTheDocument();
     });
 
+    it('does not call a result missing while it still loads', async () => {
+      mocks.ingredients.clear();
+      mocks.isLoadingMedia = true;
+      const { unmount } = renderRun();
+      const missing = 'This result could not be loaded.';
+      await screen.findByText('Video');
+      expect(screen.queryByText(missing)).toBeNull();
+      unmount();
+
+      mocks.isLoadingMedia = false;
+      renderRun();
+      expect(await screen.findByText(missing)).toBeInTheDocument();
+    });
+
     it('says a result was deleted and offers nothing to do with it', async () => {
       mocks.listExecutionOutputs.mockResolvedValue([
         { ...output, isDeleted: true },
@@ -665,10 +685,9 @@ describe('ExecutionDetailPage', () => {
       renderRun();
 
       expect(
-        await screen.findByText('This result was deleted from the Library.'),
-      ).toBeInTheDocument();
-      // The step that made it says the same.
-      expect(screen.getByText('Deleted')).toBeInTheDocument();
+        // The step that made it says the same.
+        await screen.findAllByText('This result was deleted from the Library.'),
+      ).toHaveLength(2);
       expect(
         screen.queryByRole('link', { name: 'Open in Library' }),
       ).toBeNull();

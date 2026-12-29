@@ -41,7 +41,7 @@ function detailColumns(
 ): TableColumn<IWorkflowExecution>[] {
   return [
     {
-      className: 'w-24 text-right',
+      className: 'hidden w-24 text-right md:table-cell',
       header: translate('columnDuration'),
       key: 'durationMs',
       sortable: true,
@@ -49,7 +49,7 @@ function detailColumns(
         formatExecutionDuration(getExecutionDurationMs(execution)),
     },
     {
-      className: 'w-28 text-right',
+      className: 'whitespace-nowrap text-right md:w-28',
       header: translate('columnStarted'),
       key: 'createdAt',
       sortable: true,
@@ -109,7 +109,7 @@ export default function RunHistoryList({
   const columns = useMemo<TableColumn<IWorkflowExecution>[]>(
     () => [
       {
-        className: isCompact ? 'w-full max-w-0' : 'w-full min-w-48 max-w-0',
+        className: isCompact ? 'w-full max-w-0' : 'w-full min-w-32 max-w-0',
         header: translate('columnRun'),
         key: 'label',
         render: (execution) => (
@@ -141,7 +141,7 @@ export default function RunHistoryList({
         ),
       },
       {
-        className: isCompact ? 'whitespace-nowrap text-right' : 'w-44',
+        className: isCompact ? 'whitespace-nowrap text-right' : 'md:w-44',
         header: translate('columnStatus'),
         key: 'status',
         sortable: true,

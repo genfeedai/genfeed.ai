@@ -224,21 +224,25 @@ export const findWorkflowRunPreviews = traced(
 );
 
 /** A page of runs, each with the asset that stands for it, or null. */
-export async function withWorkflowRunPreviews<
-  TRun extends PreviewableRun,
-  TPage extends { docs: TRun[] },
->(prisma: PrismaService, organizationId: string, page: TPage) {
-  const previews = await findWorkflowRunPreviews(
-    prisma,
-    organizationId,
-    page.docs,
-    WORKFLOW_RUN_OUTPUT_CATEGORIES,
-  );
-  return {
-    ...page,
-    docs: page.docs.map((run) => ({
-      ...run,
-      outputPreview: previews.get(run.id) ?? null,
-    })),
-  };
-}
+export const withWorkflowRunPreviews = traced(
+  'withWorkflowRunPreviews',
+  async <TRun extends PreviewableRun, TPage extends { docs: TRun[] }>(
+    prisma: PrismaService,
+    organizationId: string,
+    page: TPage & { docs: TRun[] },
+  ) => {
+    const previews = await findWorkflowRunPreviews(
+      prisma,
+      organizationId,
+      page.docs,
+      WORKFLOW_RUN_OUTPUT_CATEGORIES,
+    );
+    return {
+      ...page,
+      docs: page.docs.map((run) => ({
+        ...run,
+        outputPreview: previews.get(run.id) ?? null,
+      })),
+    };
+  },
+);

@@ -2,7 +2,10 @@ import {
   batchChildExecutionKey,
   readBatchChildWorkflowVersionId,
 } from '@api/collections/turbo-projects/services/turbo-project-workflow-output.util';
-import { findWorkflowRunOutputIngredient } from '@api/collections/workflows/utils/workflow-run-output-ingredient.util';
+import {
+  findWorkflowRunOutputIngredient,
+  WORKFLOW_RUN_OUTPUT_CATEGORIES,
+} from '@api/collections/workflows/utils/workflow-run-output-ingredient.util';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {

@@ -35,7 +35,8 @@ function getEmptyKey(execution: ExecutionResult): string {
 /** What the run made, first and large. */
 export default function RunResults({ execution }: RunSectionProps) {
   const translate = useTranslations('pages.automation.workflows.runDetail');
-  const { ingredients, isError, outputs } = useRunOutputs(execution);
+  const { ingredients, isError, isLoadingMedia, outputs } =
+    useRunOutputs(execution);
   const texts = getRunTexts(execution);
 
   return (
@@ -45,7 +46,11 @@ export default function RunResults({ execution }: RunSectionProps) {
       ) : outputs === undefined ? (
         <Skeleton className="h-80 w-full" />
       ) : outputs.length > 0 ? (
-        <RunResultGrid ingredients={ingredients} outputs={outputs} />
+        <RunResultGrid
+          ingredients={ingredients}
+          isLoadingMedia={isLoadingMedia}
+          outputs={outputs}
+        />
       ) : texts.length === 0 ? (
         <Card>
           <p className="text-sm text-muted-foreground">
