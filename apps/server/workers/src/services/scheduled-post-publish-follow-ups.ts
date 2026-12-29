@@ -256,6 +256,25 @@ export class ScheduledPostPublishFollowUps {
       return;
     }
 
+    // The thread was paid for before its post was sent, but a replayed publish
+    // settles later and the wallet may have been spent since. The post itself
+    // is charged after its replies, so its price still counts here.
+    const refusal = await this.xBilling.checkCanPublish({
+      organizationId: readPostString(post, ['organizationId']),
+      platform: prepared.credential.platform,
+      postId: post.id.toString(),
+      texts: [post, ...children].map(({ description }) => description),
+      url,
+    });
+    if (refusal) {
+      await this.postFailureService.failChildren(
+        { ...post, children } as unknown as PostEntity,
+        refusal.code,
+        refusal.message,
+      );
+      return;
+    }
+
     try {
       await prepared.publisher.publishThreadChildren(
         prepared.context,

@@ -317,6 +317,18 @@ export class ThreadCommentDeliveryService {
         return;
       }
 
+      const refusal = await this.xBilling.checkCanPublish({
+        organizationId: parent.organizationId,
+        platform,
+        postId: child.id,
+        texts: [child.description],
+        url,
+      });
+      if (refusal) {
+        await this.failChildren([child], refusal.message, url, refusal.code);
+        continue;
+      }
+
       try {
         const trackedChildren = await this.linkShortener.shortenThreadChildren(
           [child],
@@ -459,6 +471,7 @@ export class ThreadCommentDeliveryService {
     children: ThreadCommentChild[],
     reason: string,
     url: string,
+    code = 'thread_comment_failed',
   ): Promise<void> {
     this.logger.error(`${url} failing comments`, {
       childCount: children.length,
@@ -469,7 +482,7 @@ export class ThreadCommentDeliveryService {
       await this.prisma.post.updateMany({
         data: {
           targetError: toPrismaJson(
-            createChannelTargetError('thread_comment_failed', reason, false),
+            createChannelTargetError(code, reason, false),
           ),
           targetExecutionState: TargetExecutionState.FAILED,
         },

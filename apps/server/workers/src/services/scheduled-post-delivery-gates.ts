@@ -63,6 +63,7 @@ import {
   collectMediaGateAssetIds,
   MAX_UNCHECKED_MEDIA_HOLDS,
   readMediaGateOutcome,
+  readThreadChildren,
   toValidationMedia,
 } from '@workers/services/scheduled-post-media-gate.util';
 import {
@@ -164,7 +165,7 @@ export class ScheduledPostDeliveryGates {
 
   /**
    * Credential gates before a provider call: channel readiness, quota and, for
-   * X, the paid plan and the credits the post costs.
+   * X, the credits the post costs with all its replies and comments.
    */
   async checkCredential(
     post: PostEntity,
@@ -180,7 +181,9 @@ export class ScheduledPostDeliveryGates {
         organizationId: ids.organizationId,
         platform: credential.platform,
         postId: post.id.toString(),
-        text: post.description,
+        texts: [post, ...readThreadChildren(post)].map(
+          ({ description }) => description,
+        ),
         url,
       })) ??
       null

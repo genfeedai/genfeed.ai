@@ -3,9 +3,14 @@ import type {
   SchedulerPostTarget,
   SchedulerTx,
 } from '@api/collections/post-groups/services/post-group.types';
-import { XPostingBillingGate } from '@api/common/subscriptions/x-posting-billing-gate.service';
+import {
+  isXPlatform,
+  XPostingBillingGate,
+} from '@api/common/subscriptions/x-posting-billing-gate.service';
 import { XPostingBillingException } from '@api/exceptions/business-logic.exception';
-import { formatPlatformLabel } from '@genfeedai/contracts';
+import { CHILD_STATES_SENT_WITH_POST } from '@api/post-lifecycle/child-posts.util';
+import { scopedWhere } from '@api/tenancy/scoped-where';
+import { CredentialPlatform, formatPlatformLabel } from '@genfeedai/contracts';
 import type { IPublishingProviderReadiness } from '@genfeedai/contracts/interfaces';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
@@ -28,8 +33,9 @@ export class PostGroupReadinessService {
   ) {}
 
   /**
-   * Refuses X targets the organization cannot pay for together, while the caller
-   * is still on the request: posts sent now need the credits they cost. Without
+   * Refuses X targets the organization cannot pay for together, with their
+   * replies and first comments, while the caller is still on the request: a
+   * thread goes out whole or not at all. Without
    * this the request answers 200 and the worker fails the post later, where a
    * script never looks. A scheduled post is not checked here, because the
    * wallet is read again when it is sent.
@@ -37,15 +43,25 @@ export class PostGroupReadinessService {
   async assertXPostingAllowed(
     organizationId: string,
     targets: ReadonlyArray<
-      Pick<SchedulerPostTarget, 'description' | 'platform'>
+      Pick<SchedulerPostTarget, 'description' | 'id' | 'platform'>
     >,
     tx: SchedulerTx,
   ): Promise<void> {
-    const refusal = await this.xPostingGate.checkRelease({
+    const xTargets = targets.filter(({ platform }) => isXPlatform(platform));
+    if (xTargets.length === 0) return;
+    const children = await tx.post.findMany({
+      select: { description: true },
+      where: scopedWhere(organizationId, {
+        isDeleted: false,
+        parentId: { in: xTargets.map(({ id }) => id) },
+        targetExecutionState: { in: [...CHILD_STATES_SENT_WITH_POST] },
+      }),
+    });
+    const refusal = await this.xPostingGate.check({
       appUrl: this.configService.get('GENFEEDAI_APP_URL') ?? DEFAULT_APP_URL,
       organizationId,
-      posts: targets.map(({ description, platform }) => ({
-        platform,
+      posts: [...xTargets, ...children].map(({ description }) => ({
+        platform: CredentialPlatform.TWITTER,
         text: description,
       })),
       tx,

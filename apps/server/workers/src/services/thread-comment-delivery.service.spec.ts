@@ -19,8 +19,8 @@ const SHORTENED_TEXT = /^Read https:\/\/(?!example\.com)\S+\/[\w-]{8}$/;
 function createMocks() {
   return {
     credits: {
-      checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(true),
       deductCreditsFromOrganization: vi.fn().mockResolvedValue(undefined),
+      getOrganizationCreditsBalance: vi.fn().mockResolvedValue(1000),
     },
     credentialsService: {
       findOne: vi.fn().mockResolvedValue({
@@ -186,6 +186,32 @@ describe('ThreadCommentDeliveryService', () => {
     expect(sent.id).toBe('child-1');
     expect(sent.description).toMatch(SHORTENED_TEXT);
     expect(child.description).toBe('Read https://example.com/p');
+  });
+
+  it('fails an X comment the wallet can no longer pay for, without sending it', async () => {
+    mocks.credits.getOrganizationCreditsBalance.mockResolvedValue(2);
+    mocks.prisma.post.findMany.mockResolvedValue([createChild()]);
+    mocks.prisma.post.findFirst.mockResolvedValueOnce(createParent());
+
+    await createService(mocks).publishDueThreadComments();
+
+    expect(publishThreadChildren).not.toHaveBeenCalled();
+    expect(mocks.credits.deductCreditsFromOrganization).not.toHaveBeenCalled();
+    expect(mocks.prisma.post.updateMany).toHaveBeenLastCalledWith({
+      data: {
+        targetError: expect.objectContaining({
+          code: 'x_posting_insufficient_credits',
+          message: expect.stringContaining(
+            'This needs 3 credits and you have 2.',
+          ),
+        }),
+        targetExecutionState: TargetExecutionState.FAILED,
+      },
+      where: expect.objectContaining({
+        id: 'child-1',
+        organizationId: 'org-1',
+      }),
+    });
   });
 
   it('charges an X comment once the publisher sent it', async () => {
