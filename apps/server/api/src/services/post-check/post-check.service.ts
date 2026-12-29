@@ -35,7 +35,6 @@ import type {
 import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { readIngredientMediaUrl } from '@libs/media/media-url.util';
-import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -429,19 +428,11 @@ export class PostCheckService {
     const isRetried =
       result.state === 'unavailable' && result.attempts < MAX_ATTEMPTS;
     const checkedAt = isRetried ? null : post.updatedAt;
-    await runHandledRawSql(
-      'checked-records',
-      () =>
-        this.prisma
-          .$executeRaw`UPDATE "posts" SET "qualityCheck" = ${json}::jsonb, "qualityCheckedAt" = ${checkedAt}::timestamp(3) WHERE "id" = ${post.id} AND "organizationId" = ${organizationId} AND "isDeleted" = false`,
-    );
+    await this.prisma
+      .$executeRaw`UPDATE "posts" SET "qualityCheck" = ${json}::jsonb, "qualityCheckedAt" = ${checkedAt}::timestamp(3) WHERE "id" = ${post.id} AND "organizationId" = ${organizationId} AND "isDeleted" = false`;
     if (isRetried) return;
     for (const reply of replies)
-      await runHandledRawSql(
-        'checked-records',
-        () =>
-          this.prisma
-            .$executeRaw`UPDATE "posts" SET "qualityCheckedAt" = ${reply.updatedAt}::timestamp(3) WHERE "id" = ${reply.id} AND "organizationId" = ${organizationId} AND "isDeleted" = false`,
-      );
+      await this.prisma
+        .$executeRaw`UPDATE "posts" SET "qualityCheckedAt" = ${reply.updatedAt}::timestamp(3) WHERE "id" = ${reply.id} AND "organizationId" = ${organizationId} AND "isDeleted" = false`;
   }
 }
