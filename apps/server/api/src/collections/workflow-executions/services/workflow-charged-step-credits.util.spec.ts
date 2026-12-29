@@ -110,10 +110,10 @@ describe('withChargedStepCredits', () => {
       { image: 1, 'lip-sync': 25, video: 5, voice: 5 },
       { image: 0, 'lip-sync': 0, video: 0, voice: 0 },
     ]);
-    // One run on its own reads the same.
+    // One run on its own reads the same, without the preview only lists carry.
     const [opened] = await service.withCharges('org-a', [
       { ...run, id: 'paid' },
     ]);
-    expect(opened).toEqual(page.docs[0]);
+    expect({ ...opened, outputPreview: null }).toEqual(page.docs[0]);
   });
 });
