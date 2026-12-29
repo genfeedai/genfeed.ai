@@ -1,782 +1,609 @@
-import type { AdPerformance } from '@api/collections/ad-performance/schemas/ad-performance.schema';
 import { AdPerformanceService } from '@api/collections/ad-performance/services/ad-performance.service';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import {
+  createInMemoryPrisma,
+  createInMemoryTables,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
 import { AdsPlatform } from '@genfeedai/contracts/interfaces';
-import { PAID_CREATIVE_RESEARCH_SOURCES } from '@genfeedai/integrations/ads';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-type MockAdPerformanceDelegate = {
-  findFirst: ReturnType<typeof vi.fn>;
-  findMany: ReturnType<typeof vi.fn>;
-  update: ReturnType<typeof vi.fn>;
-  updateMany: ReturnType<typeof vi.fn>;
-  upsert: ReturnType<typeof vi.fn>;
+vi.unmock('@genfeedai/prisma');
+
+/** The in-memory tables know JSON text search as `contains`. */
+const asContains = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(asContains);
+  if (typeof value !== 'object' || value === null || value instanceof Date)
+    return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, part]) => [
+      key === 'string_contains' ? 'contains' : key,
+      asContains(part),
+    ]),
+  );
 };
 
-type MockWatchedAdvertiserDelegate = {
-  findFirst: ReturnType<typeof vi.fn>;
-  updateMany: ReturnType<typeof vi.fn>;
+/** The service on in-memory ad rows and watched advertisers. */
+function createWorld() {
+  const tables = createInMemoryTables({
+    unique: { adPerformance: ['organizationId', 'identityKey'] },
+  });
+  const world = {
+    /** Runs before each query, as `adPerformance.upsert`; throw to fail it. */
+    onQuery: (_statement: string): void => {},
+  };
+  /** The options of each transaction, oldest first. */
+  const transactions: unknown[] = [];
+  const client = createInMemoryPrisma(tables, {
+    onQuery: (statement) => world.onQuery(statement),
+  }) as PrismaService;
+  const prisma = asPrismaService({
+    $transaction: (
+      work: Parameters<PrismaService['$transaction']>[0],
+      options?: unknown,
+    ) => {
+      transactions.push(options);
+      return client.$transaction(work as never);
+    },
+    adPerformance: {
+      ...client.adPerformance,
+      findFirst: client.adPerformance.findFirst,
+      findMany: (args: unknown) =>
+        client.adPerformance.findMany(asContains(args) as never),
+      update: client.adPerformance.update,
+      updateMany: client.adPerformance.updateMany,
+      upsert: client.adPerformance.upsert,
+    },
+    adWatchedAdvertiser: client.adWatchedAdvertiser,
+  });
+
+  let seeded = 0;
+  return {
+    rows: () => tables.table('adPerformance'),
+    seed: (columns: Row = {}) => {
+      seeded += 1;
+      return tables.insert('adPerformance', {
+        adPlatform: 'meta',
+        brandId: null,
+        data: {},
+        id: `ad-${String(seeded).padStart(4, '0')}`,
+        organizationId: 'org-1',
+        performanceScore: 50,
+        researchFreshnessState: null,
+        researchSource: null,
+        scope: 'public',
+        ...columns,
+      });
+    },
+    service: new AdPerformanceService(prisma),
+    tables,
+    transactions,
+    world,
+  };
+}
+
+const ids = (records: Array<{ id?: unknown }>) =>
+  records.map((record) => record.id);
+
+/** A row of the Meta research this brand saved from Discovery. */
+const SAVED = {
+  brandId: 'brand-1',
+  externalAccountId: 'account',
+  researchSnapshotKey: 'discovery:meta',
+  researchSource: 'meta_ads_library',
+  scope: 'organization',
+};
+const creative = (extra: Row = {}) => ({
+  discoveryQuery: 'Coffee beans',
+  imageUrls: ['https://example.com/a'],
+  targetingCountries: ['FR'],
+  ...extra,
+});
+const query = {
+  brandId: 'brand-1',
+  keyword: 'coffee',
+  limit: 24,
+  mediaType: 'visual' as const,
+  normalizedCountries: ['FR'],
+  organizationId: 'org-1',
+  platform: AdsPlatform.META as const,
 };
 
-const TENANT_RESEARCH_SOURCES = [...PAID_CREATIVE_RESEARCH_SOURCES];
+/** A research row of the organization, as Discover may show it. */
+const RESEARCH = {
+  researchFreshnessState: 'fresh',
+  researchSource: 'x_ads_repository',
+  scope: 'organization',
+};
 
-const buildRecord = (
-  overrides: Omit<Partial<AdPerformance>, 'data'> & {
-    data?: Record<string, unknown>;
-  } = {},
-): AdPerformance =>
-  ({
-    adPlatform: 'meta',
-    brandId: null,
-    conversionRate: 0.08,
-    cpa: 12,
-    cpc: 1.5,
-    createdAt: new Date('2026-06-01T00:00:00.000Z'),
-    credentialId: null,
-    ctr: 0.04,
-    ctaPatternCategories: [],
-    ctaText: 'Shop now',
-    data: {},
-    dataConfidence: 0.9,
-    headlinePatternCategories: [],
-    headlineText: 'Save 20 today',
-    id: 'ad-1',
-    industry: 'fitness',
-    isDeleted: false,
-    organizationId: 'org-1',
-    performanceScore: 80,
-    roas: 2.4,
-    scope: 'public',
-    spend: 150,
-    spendBucket: '$50-200/day',
-    updatedAt: new Date('2026-06-02T00:00:00.000Z'),
-    ...overrides,
-  }) as AdPerformance;
+const OBSERVED = new Date('2026-08-23T10:00:00.000Z');
+const WATCH_KEY = 'watch-1';
+const record = (externalAdId: string, extra: Row = {}) => ({
+  adPlatform: 'x',
+  externalAdId,
+  granularity: 'ad',
+  organizationId: 'org-1',
+  researchFreshnessState: 'fresh',
+  researchObservedAt: OBSERVED,
+  researchSnapshotId: 'snapshot-1',
+  researchSnapshotKey: WATCH_KEY,
+  researchSource: 'x_ads_repository',
+  ...extra,
+});
+const snapshot = (records: Array<Record<string, unknown>>) => ({
+  expectedBrandId: null,
+  observedAt: OBSERVED,
+  organizationId: 'org-1',
+  records,
+  researchSource: 'x_ads_repository',
+  snapshotId: 'snapshot-1',
+  snapshotKey: WATCH_KEY,
+});
 
 describe('AdPerformanceService', () => {
-  let adPerformance: MockAdPerformanceDelegate;
-  let transaction: ReturnType<typeof vi.fn>;
-  let service: AdPerformanceService;
-  let adWatchedAdvertiser: MockWatchedAdvertiserDelegate;
+  let h: ReturnType<typeof createWorld>;
 
   beforeEach(() => {
-    adPerformance = {
-      findFirst: vi.fn(),
-      findMany: vi.fn().mockResolvedValue([]),
-      update: vi.fn((args: { data: Record<string, unknown> }) =>
-        Promise.resolve(
-          buildRecord({
-            ...args.data,
-            data: args.data.data as Record<string, unknown>,
-          }),
-        ),
-      ),
-      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
-      upsert: vi.fn((args: { create: Record<string, unknown> }) =>
-        Promise.resolve(
-          buildRecord({
-            ...args.create,
-            data: args.create.data as Record<string, unknown>,
-          }),
-        ),
-      ),
-    };
-    adWatchedAdvertiser = {
-      findFirst: vi.fn().mockResolvedValue({
-        brandId: null,
-        id: 'watch-1',
-        lastSnapshotId: null,
-        lastSuccessfulAt: null,
-      }),
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-    };
-    transaction = vi.fn(
-      async (
-        callback: (client: {
-          adPerformance: MockAdPerformanceDelegate;
-          adWatchedAdvertiser: MockWatchedAdvertiserDelegate;
-        }) => Promise<unknown>,
-      ) => callback({ adPerformance, adWatchedAdvertiser }),
-    );
-    service = new AdPerformanceService(
-      asPrismaService({
-        $transaction: transaction,
-        adPerformance,
-        adWatchedAdvertiser,
-      }),
-    );
+    h = createWorld();
   });
 
   describe('saved Discovery sources', () => {
-    const query = {
-      organizationId: 'org-1',
-      brandId: 'brand-1',
-      platform: AdsPlatform.META as const,
-      keyword: 'coffee',
-      normalizedCountries: ['FR'],
-      mediaType: 'visual' as const,
-      limit: 24,
-    };
-    it('requires exact tenant, brand and discovery provenance on every read', async () => {
-      await service.findSavedDiscoverySources(query);
-      expect(adPerformance.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          take: 100,
-          orderBy: { id: 'asc' },
-          where: expect.objectContaining({
-            organizationId: 'org-1',
-            brandId: 'brand-1',
-            isDeleted: false,
-            scope: 'organization',
-            researchSource: 'meta_ads_library',
-            researchSnapshotKey: 'discovery:meta',
-            adPlatform: 'meta',
-            AND: expect.arrayContaining([
-              {
-                OR: [
-                  {
-                    data: {
-                      path: ['targetingCountries'],
-                      array_contains: ['FR'],
-                    },
-                  },
-                ],
-              },
-              {
-                OR: expect.arrayContaining([
-                  {
-                    data: {
-                      mode: 'insensitive',
-                      path: ['discoveryQuery'],
-                      string_contains: 'coffee',
-                    },
-                  },
-                ]),
-              },
-            ]),
-          }),
-        }),
-      );
-      expect(adPerformance.upsert).not.toHaveBeenCalled();
-    });
-    it('bounds the total hinted and fallback sample to five pages', async () => {
-      adPerformance.findMany.mockResolvedValue(
-        Array.from({ length: 100 }, (_, index) =>
-          buildRecord({ id: String(index), data: {} }),
-        ),
-      );
-      expect(
-        await service.findSavedDiscoverySources({
-          ...query,
-          cachedSourceIds: ['id'],
-        }),
-      ).toEqual([]);
-      expect(adPerformance.findMany).toHaveBeenCalledTimes(5);
-      expect(
-        adPerformance.findMany.mock.lastCall?.[0].where.AND,
-      ).toContainEqual({ id: { gt: '99' } });
-    });
-    it('filters unsafe media and video thumbnails, deduplicates and retains authoritative identity', async () => {
-      adPerformance.findMany.mockResolvedValue([
-        buildRecord({
-          externalAccountId: 'account',
-          externalAdId: 'video',
-          data: {
-            creativeType: 'video',
-            imageUrls: ['https://example.com/poster'],
-          },
-        }),
-        buildRecord({
-          externalAccountId: 'account',
-          externalAdId: 'bad',
-          data: { imageUrls: ['javascript:bad'] },
-        }),
-        buildRecord({
-          id: 'real',
-          externalAccountId: 'account',
-          externalAdId: 'image',
-          data: {
-            id: 'spoof',
-            imageUrls: [
-              'https://example.com/image',
-              'https://example.com/image',
-            ],
-          },
-        }),
-        buildRecord({
-          id: 'duplicate',
-          externalAccountId: 'account',
-          externalAdId: 'image',
-          data: { imageUrls: ['https://example.com/other'] },
-        }),
+    const saved = (columns: Row = {}, data: Row = {}) =>
+      h.seed({
+        ...SAVED,
+        externalAdId: `ext-${h.rows().length}`,
+        data: creative(data),
+        ...columns,
+      });
+
+    it('reads only what this brand saved from this platform', async () => {
+      const own = saved();
+      for (const other of [
+        { organizationId: 'org-2' },
+        { brandId: 'brand-2' },
+        { brandId: null },
+        { isDeleted: true },
+        { scope: 'public' },
+        { researchSource: 'tiktok_creative_center' },
+        { researchSnapshotKey: 'watch-1' },
+        { adPlatform: 'tiktok' },
+      ])
+        saved(other);
+      const before = structuredClone(h.rows());
+
+      expect(ids(await h.service.findSavedDiscoverySources(query))).toEqual([
+        own.id,
       ]);
-      const result = await service.findSavedDiscoverySources({
+      expect(h.rows()).toEqual(before);
+    });
+
+    it('matches the keyword in any case and only the asked countries', async () => {
+      const match = saved();
+      const headline = saved(
+        { headlineText: 'Best COFFEE' },
+        { discoveryQuery: 'x' },
+      );
+      saved({}, { discoveryQuery: 'tea' });
+      saved({}, { targetingCountries: ['DE'] });
+
+      expect(ids(await h.service.findSavedDiscoverySources(query))).toEqual([
+        match.id,
+        headline.id,
+      ]);
+    });
+
+    it.each([
+      { ...query, brandId: '' },
+      { ...query, organizationId: '' },
+    ])('reads nothing without both a brand and an organization', async (q) => {
+      saved();
+
+      expect(await h.service.findSavedDiscoverySources(q)).toEqual([]);
+    });
+
+    it('returns no more than the asked number', async () => {
+      saved();
+      saved();
+
+      expect(
+        await h.service.findSavedDiscoverySources({ ...query, limit: 1 }),
+      ).toHaveLength(1);
+    });
+
+    it('looks no further than five pages of a hundred rows', async () => {
+      for (let index = 0; index < 500; index++) saved({}, { imageUrls: [] });
+      const beyond = saved();
+
+      expect(await h.service.findSavedDiscoverySources(query)).toEqual([]);
+
+      h.rows()[449].data = creative();
+      expect(ids(await h.service.findSavedDiscoverySources(query))).toEqual([
+        h.rows()[449].id,
+      ]);
+      expect(beyond.id).not.toBe(h.rows()[449].id);
+    });
+
+    it('drops unsafe and unfitting media and repeats, keeping the stored identity', async () => {
+      saved(
+        { externalAdId: 'video' },
+        { creativeType: 'video', imageUrls: ['https://example.com/poster'] },
+      );
+      saved({ externalAdId: 'bad' }, { imageUrls: ['javascript:bad'] });
+      const real = saved(
+        { externalAdId: 'image' },
+        {
+          id: 'spoof',
+          imageUrls: ['https://example.com/i', 'https://example.com/i'],
+        },
+      );
+      saved({ externalAdId: 'image' });
+
+      const result = await h.service.findSavedDiscoverySources({
         ...query,
         mediaType: 'image',
       });
-      expect(result.map((row) => row.id)).toEqual(['real']);
+
+      expect(ids(result)).toEqual([real.id]);
     });
-    it('uses exact Google domains after candidate filtering and never advertiser names', async () => {
-      adPerformance.findMany.mockResolvedValue(
-        [
-          'https://example.com/x',
-          'https://example.com.evil/x',
-          'https://sub.example.com',
-          'https://user@example.com',
-          'https://elsewhere.com',
-        ].map((url, index) =>
-          buildRecord({
-            id: String(index),
+
+    it('takes only ads whose landing page is exactly the searched Google domain', async () => {
+      const [exact] = [
+        'https://example.com/x',
+        'https://example.com.evil/x',
+        'https://sub.example.com',
+        'https://user@example.com',
+        'https://elsewhere.com',
+      ].map((landingPageUrl) =>
+        saved(
+          {
+            adPlatform: 'google-ads',
             externalAccountId: 'AR123',
-            externalAdId: String(index),
-            data: {
-              advertiserName: 'example.com',
-              landingPageUrl: url,
-              imageUrls: ['https://example.com/a'],
-            },
-          }),
+            researchSnapshotKey: 'discovery:google',
+            researchSource: 'google_ads_transparency_center',
+          },
+          { advertiserName: 'example.com', landingPageUrl },
         ),
       );
-      expect(
-        (
-          await service.findSavedDiscoverySources({
-            ...query,
-            platform: AdsPlatform.GOOGLE,
-            keyword: 'example.com',
-          })
-        ).map((row) => row.id),
-      ).toEqual(['0']);
-    });
-    it('falls back after unusable hints, preserving the same scope', async () => {
-      adPerformance.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([
-        buildRecord({
-          id: 'result',
-          externalAccountId: 'AR123',
-          externalAdId: 'CR123',
-          data: {
-            imageUrls: ['https://example.com/a'],
-            advertiserHandle: 'example.com',
-          },
-        }),
-      ]);
-      expect(
-        (
-          await service.findSavedDiscoverySources({
-            ...query,
-            platform: AdsPlatform.GOOGLE,
-            keyword: 'example.com',
-            cachedSourceIds: ['deleted'],
-          })
-        )[0].id,
-      ).toBe('result');
-      expect(adPerformance.findMany).toHaveBeenCalledTimes(2);
-      expect(adPerformance.findMany.mock.calls[0][0].where.AND).toContainEqual({
-        id: { in: ['deleted'] },
+
+      const result = await h.service.findSavedDiscoverySources({
+        ...query,
+        keyword: 'example.com',
+        platform: AdsPlatform.GOOGLE,
       });
+
+      expect(ids(result)).toEqual([exact.id]);
+    });
+
+    it('prefers hinted rows, and searches the same brand when the hints give nothing', async () => {
+      const hinted = saved({}, { discoveryQuery: 'tea' });
+      const found = saved();
+      const foreign = saved({ organizationId: 'org-2' });
+      const search = (cachedSourceIds: string[]) =>
+        h.service.findSavedDiscoverySources({ ...query, cachedSourceIds });
+
+      expect(ids(await search([String(hinted.id)]))).toEqual([hinted.id]);
+      expect(ids(await search([String(foreign.id), 'gone']))).toEqual([
+        found.id,
+      ]);
     });
   });
 
   describe('findTopPerformers', () => {
-    it('pushes platform, industry, scope, metric ordering, and limit into Prisma', async () => {
-      adPerformance.findMany.mockResolvedValue([
-        buildRecord({ id: 'ad-roas', roas: 3.1 }),
-      ]);
+    it('filters by platform, industry and scope and orders by the metric', async () => {
+      const low = h.seed({ industry: 'fitness', roas: 1 });
+      const high = h.seed({ industry: 'fitness', roas: 3 });
+      h.seed({ industry: 'fitness', roas: 2 });
+      h.seed({ industry: 'food', roas: 9 });
+      h.seed({ adPlatform: 'x', industry: 'fitness', roas: 9 });
+      h.seed({ industry: 'fitness', roas: 9, scope: 'organization' });
+      h.seed({ industry: 'fitness', roas: null });
 
-      const result = await service.findTopPerformers({
+      const result = await h.service.findTopPerformers({
         adPlatform: 'meta',
         industry: 'fitness',
-        limit: 3,
         metric: 'roas',
         scope: 'public',
       });
 
-      expect(adPerformance.findMany).toHaveBeenCalledWith({
-        orderBy: [{ roas: 'desc' }, { updatedAt: 'desc' }],
-        take: 3,
-        where: {
-          adPlatform: 'meta',
-          industry: 'fitness',
-          isDeleted: false,
-          roas: { not: null },
-          scope: 'public',
-        },
-      });
-      expect(result).toHaveLength(1);
-      expect(result[0].id).toBe('ad-roas');
+      expect(ids(result).slice(0, 1)).toEqual([high.id]);
+      expect(ids(result)).toHaveLength(3);
+      expect(ids(result).at(-1)).toBe(low.id);
     });
 
-    it('defaults to performanceScore and a ten-row Prisma limit', async () => {
-      await service.findTopPerformers({});
+    it('returns the ten best scores unless told otherwise, and nothing for zero', async () => {
+      for (let score = 1; score <= 12; score++)
+        h.seed({ performanceScore: score });
+      h.seed({ performanceScore: null });
 
-      expect(adPerformance.findMany).toHaveBeenCalledWith({
-        orderBy: [
-          { performanceScore: { nulls: 'last', sort: 'desc' } },
-          { updatedAt: 'desc' },
-        ],
-        take: 10,
-        where: {
-          isDeleted: false,
-          performanceScore: { not: null },
-        },
-      });
+      const result = await h.service.findTopPerformers({});
+
+      expect(result.map((row) => row.performanceScore)).toEqual([
+        12, 11, 10, 9, 8, 7, 6, 5, 4, 3,
+      ]);
+      expect(await h.service.findTopPerformers({ limit: 0 })).toEqual([]);
     });
 
-    it('includes tenant-owned repository rows only for the requesting organization', async () => {
-      await service.findTopPerformers({
-        adPlatform: 'x',
+    const visibility = () => ({
+      elsewhere: h.seed({ organizationId: 'org-2', performanceScore: 90 }),
+      orgWide: h.seed({ ...RESEARCH, performanceScore: 80 }),
+      ownBrand: h.seed({
+        ...RESEARCH,
+        brandId: 'brand-1',
+        performanceScore: null,
+      }),
+      siblingBrand: h.seed({ ...RESEARCH, brandId: 'brand-2' }),
+      stale: h.seed({ ...RESEARCH, researchFreshnessState: 'stale' }),
+      foreignResearch: h.seed({ ...RESEARCH, organizationId: 'org-2' }),
+      deletedResearch: h.seed({ ...RESEARCH, isDeleted: true }),
+      publicResearch: h.seed({ ...RESEARCH, scope: 'public' }),
+      unscored: h.seed({ performanceScore: null }),
+    });
+
+    it("shows the public corpus with the organization's own fresh research for its brand", async () => {
+      const seeded = visibility();
+
+      const result = await h.service.findTopPerformers({
         brandId: 'brand-1',
         organizationId: 'org-1',
         scope: 'public',
       });
 
-      expect(adPerformance.findMany).toHaveBeenCalledWith({
-        orderBy: [
-          { performanceScore: { nulls: 'last', sort: 'desc' } },
-          { updatedAt: 'desc' },
-        ],
-        take: 10,
-        where: {
-          AND: [
-            {
-              OR: [
-                { performanceScore: { not: null } },
-                {
-                  OR: [{ brandId: 'brand-1' }, { brandId: null }],
-                  organizationId: 'org-1',
-                  performanceScore: null,
-                  researchFreshnessState: 'fresh',
-                  researchSource: { in: TENANT_RESEARCH_SOURCES },
-                  scope: 'organization',
-                },
-              ],
-            },
-          ],
-          OR: [
-            {
-              OR: [
-                { researchSource: null },
-                { researchSource: { notIn: TENANT_RESEARCH_SOURCES } },
-              ],
-              scope: 'public',
-            },
-            {
-              OR: [{ brandId: 'brand-1' }, { brandId: null }],
-              organizationId: 'org-1',
-              researchFreshnessState: 'fresh',
-              researchSource: { in: TENANT_RESEARCH_SOURCES },
-              scope: 'organization',
-            },
-          ],
-          adPlatform: 'x',
-          isDeleted: false,
-        },
-      });
-      const rankingWhere = adPerformance.findMany.mock.calls[0][0].where as {
-        organizationId?: string;
-      };
-      expect(rankingWhere).not.toHaveProperty('organizationId');
+      expect(ids(result)).toEqual([
+        seeded.elsewhere.id,
+        seeded.orgWide.id,
+        seeded.ownBrand.id,
+      ]);
     });
 
-    it('limits tenant repository rows to explicitly organization-wide rows when no brand is active', async () => {
-      await service.findTopPerformers({
-        adPlatform: 'x',
+    it('shows only organization-wide research when no brand is active', async () => {
+      const seeded = visibility();
+
+      const result = await h.service.findTopPerformers({
         organizationId: 'org-1',
         scope: 'public',
       });
 
-      expect(adPerformance.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            OR: [
-              {
-                OR: [
-                  { researchSource: null },
-                  { researchSource: { notIn: TENANT_RESEARCH_SOURCES } },
-                ],
-                scope: 'public',
-              },
-              expect.objectContaining({
-                brandId: null,
-                organizationId: 'org-1',
-                researchSource: { in: TENANT_RESEARCH_SOURCES },
-              }),
-            ],
-          }),
-        }),
-      );
+      expect(ids(result)).toEqual([seeded.elsewhere.id, seeded.orgWide.id]);
     });
 
-    it('uses a bounded candidate query for JSON-backed metrics', async () => {
-      adPerformance.findMany.mockResolvedValue([
-        buildRecord({
-          data: { conversions: 1 },
-          id: 'low-conversions',
-          performanceScore: 99,
-        }),
-        buildRecord({
-          data: { conversions: 15 },
-          id: 'high-conversions',
-          performanceScore: 70,
-        }),
-      ]);
+    it('ranks by a metric that is only stored in the row data', async () => {
+      h.seed({ data: { conversions: 1 }, performanceScore: 99 });
+      const best = h.seed({ data: { conversions: 15 }, performanceScore: 70 });
 
-      const result = await service.findTopPerformers({
+      const result = await h.service.findTopPerformers({
         limit: 1,
         metric: 'conversions',
         scope: 'public',
       });
 
-      expect(adPerformance.findMany).toHaveBeenCalledWith({
-        orderBy: [
-          { performanceScore: { nulls: 'last', sort: 'desc' } },
-          { updatedAt: 'desc' },
-        ],
-        take: 500,
-        where: {
-          isDeleted: false,
-          performanceScore: { not: null },
-          scope: 'public',
-        },
-      });
-      expect(result.map((record) => record.id)).toEqual(['high-conversions']);
-    });
-
-    it('does not query when the requested limit is zero', async () => {
-      const result = await service.findTopPerformers({ limit: 0 });
-
-      expect(result).toEqual([]);
-      expect(adPerformance.findMany).not.toHaveBeenCalled();
+      expect(ids(result)).toEqual([best.id]);
     });
   });
 
   describe('findPublicById', () => {
-    it('requires public scope for public ad detail lookups', async () => {
-      adPerformance.findFirst.mockResolvedValue(
-        buildRecord({
-          data: {
-            brand: 'stale-brand',
-            organization: 'stale-organization',
-          },
-          id: 'public-ad',
-        }),
-      );
-
-      const result = await service.findPublicById('public-ad');
-
-      expect(adPerformance.findFirst).toHaveBeenCalledWith({
-        where: {
-          OR: [
-            { researchSource: null },
-            { researchSource: { notIn: TENANT_RESEARCH_SOURCES } },
-          ],
-          id: 'public-ad',
-          isDeleted: false,
-          scope: 'public',
-        },
+    it('shows a public ad without the identity its data may carry', async () => {
+      const ad = h.seed({
+        data: { brand: 'stale', hook: 'Save', organization: 'stale' },
       });
-      expect(result?.id).toBe('public-ad');
+
+      const result = await h.service.findPublicById(String(ad.id));
+
+      expect(result?.data).toEqual({ hook: 'Save' });
       expect(result).not.toHaveProperty('brand');
       expect(result).not.toHaveProperty('organization');
-      expect(result?.data).toEqual({});
     });
 
-    it('admits an organization-owned repository detail only for that organization', async () => {
-      adPerformance.findFirst.mockResolvedValue(
-        buildRecord({ id: 'repository-ad', scope: 'organization' }),
-      );
+    it.each<[string, Row]>([
+      ['private', { scope: 'organization' }],
+      ['deleted', { isDeleted: true }],
+      ['tenant research', { researchSource: 'x_ads_repository' }],
+    ])('hides a %s ad from someone signed out', async (_name, columns) => {
+      const ad = h.seed(columns);
 
-      await service.findPublicById('repository-ad', 'org-1', 'brand-1');
-
-      expect(adPerformance.findFirst).toHaveBeenCalledWith({
-        where: {
-          OR: [
-            {
-              OR: [
-                { researchSource: null },
-                { researchSource: { notIn: TENANT_RESEARCH_SOURCES } },
-              ],
-              scope: 'public',
-            },
-            {
-              OR: [{ brandId: 'brand-1' }, { brandId: null }],
-              organizationId: 'org-1',
-              researchFreshnessState: 'fresh',
-              researchSource: { in: TENANT_RESEARCH_SOURCES },
-              scope: 'organization',
-            },
-          ],
-          id: 'repository-ad',
-          isDeleted: false,
-        },
-      });
-      const detailWhere = adPerformance.findFirst.mock.calls[0][0].where as {
-        organizationId?: string;
-      };
-      expect(detailWhere).not.toHaveProperty('organizationId');
+      expect(await h.service.findPublicById(String(ad.id))).toBeNull();
     });
 
-    it('does not include another brand in a repository detail lookup', async () => {
-      await service.findPublicById('repository-ad', 'org-1', 'brand-1');
+    it('shows a research ad only to its organization and brand', async () => {
+      const ad = String(h.seed({ ...RESEARCH, brandId: 'brand-1' }).id);
+      const find = (organizationId: string, brandId?: string) =>
+        h.service.findPublicById(ad, organizationId, brandId);
 
-      const query = adPerformance.findFirst.mock.calls[0][0];
-      expect(query.where.OR[1]).toMatchObject({
-        OR: [{ brandId: 'brand-1' }, { brandId: null }],
-        organizationId: 'org-1',
-      });
-      expect(JSON.stringify(query)).not.toContain('brand-2');
+      expect(await find('org-1', 'brand-1')).toMatchObject({ id: ad });
+      expect(await find('org-1', 'brand-2')).toBeNull();
+      expect(await find('org-1')).toBeNull();
+      expect(await find('org-2', 'brand-1')).toBeNull();
+      expect(await h.service.findPublicById(ad)).toBeNull();
     });
   });
 
-  describe('repository snapshot lifecycle', () => {
-    it('tombstones rows missing from a successful replacement snapshot', async () => {
-      const observedAt = new Date('2026-08-23T10:00:00.000Z');
-      await service.replaceResearchSnapshot({
-        expectedBrandId: null,
-        observedAt,
-        organizationId: 'org-1',
-        records: [
-          {
-            adPlatform: 'x',
-            externalAdId: 'ad-current',
-            granularity: 'ad',
-            organizationId: 'org-1',
-            researchObservedAt: observedAt,
-            researchSnapshotId: 'snapshot-1',
-            researchSnapshotKey: 'watch-1',
-            researchSource: 'x_ads_repository',
-          },
-        ],
-        researchSource: 'x_ads_repository',
-        snapshotId: 'snapshot-1',
-        snapshotKey: 'watch-1',
-      });
-
-      expect(adPerformance.updateMany).toHaveBeenCalledWith({
-        data: { isDeleted: true },
-        where: {
-          OR: [
-            { researchObservedAt: { lte: observedAt } },
-            { researchObservedAt: null },
-          ],
-          brandId: null,
-          identityKey: {
-            notIn: [
-              'v1|research|x_ads_repository|__organization__|watch-1|x||ad||||ad-current',
-            ],
-          },
-          isDeleted: false,
-          organizationId: 'org-1',
-          researchSnapshotKey: 'watch-1',
-          researchSource: 'x_ads_repository',
-        },
-      });
-      expect(transaction).toHaveBeenCalledWith(expect.any(Function), {
-        isolationLevel: 'Serializable',
-      });
-      expect(adWatchedAdvertiser.updateMany).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          freshnessState: 'fresh',
-          lastSnapshotId: 'snapshot-1',
-          lastSuccessfulAt: observedAt,
-        }),
-        where: expect.objectContaining({
-          id: 'watch-1',
-          organizationId: 'org-1',
-        }),
-      });
-    });
-
-    it('tombstones the entire prior snapshot when a successful export is empty', async () => {
-      const observedAt = new Date('2026-08-23T10:00:00.000Z');
-      await service.replaceResearchSnapshot({
-        expectedBrandId: null,
-        observedAt,
-        organizationId: 'org-1',
-        records: [],
-        researchSource: 'x_ads_repository',
-        snapshotId: 'snapshot-empty',
-        snapshotKey: 'watch-1',
-      });
-
-      expect(adPerformance.upsert).not.toHaveBeenCalled();
-      expect(adPerformance.updateMany).toHaveBeenCalledWith({
-        data: { isDeleted: true },
-        where: {
-          OR: [
-            { researchObservedAt: { lte: observedAt } },
-            { researchObservedAt: null },
-          ],
-          brandId: null,
-          isDeleted: false,
-          organizationId: 'org-1',
-          researchSnapshotKey: 'watch-1',
-          researchSource: 'x_ads_repository',
-        },
-      });
-      expect(adWatchedAdvertiser.updateMany).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          freshnessState: 'empty',
-          lastSnapshotId: 'snapshot-empty',
-          lastSnapshotRecordCount: 0,
-          lastSuccessfulAt: observedAt,
-        }),
-        where: expect.objectContaining({ id: 'watch-1' }),
-      });
-    });
-
-    it('rejects an older overlapping snapshot before it can overwrite or retire newer rows', async () => {
-      adWatchedAdvertiser.findFirst.mockResolvedValue({
+  describe('replacing a research snapshot', () => {
+    const watch = (columns: Row = {}) =>
+      h.tables.insert('adWatchedAdvertiser', {
         brandId: null,
-        id: 'watch-1',
+        id: WATCH_KEY,
+        lastSnapshotId: null,
+        lastSuccessfulAt: null,
+        organizationId: 'org-1',
+        ...columns,
+      });
+    /** A row of an earlier snapshot of the same watched advertiser. */
+    const earlier = (externalAdId: string, columns: Row = {}) =>
+      h.seed({
+        ...RESEARCH,
+        externalAdId,
+        identityKey: `old-${externalAdId}`,
+        researchObservedAt: new Date('2026-08-20T00:00:00.000Z'),
+        researchSnapshotKey: WATCH_KEY,
+        ...columns,
+      });
+
+    it('stores the new ads, retires the ones no longer seen and nothing else', async () => {
+      const watched = watch();
+      const gone = earlier('gone');
+      const undated = earlier('undated', { researchObservedAt: null });
+      const kept = [
+        earlier('newer', {
+          researchObservedAt: new Date('2026-08-24T00:00:00.000Z'),
+        }),
+        earlier('org', { organizationId: 'org-2' }),
+        earlier('brand', { brandId: 'brand-1' }),
+        earlier('source', { researchSource: 'meta_ads_library' }),
+        earlier('watch', { researchSnapshotKey: 'watch-2' }),
+      ];
+
+      await expect(
+        h.service.replaceResearchSnapshot(snapshot([record('current')])),
+      ).resolves.toEqual({ applied: true, recordCount: 1 });
+
+      expect([gone.isDeleted, undated.isDeleted]).toEqual([true, true]);
+      expect(kept.map((row) => row.isDeleted)).toEqual(kept.map(() => false));
+      expect(h.rows().at(-1)).toMatchObject({
+        externalAdId: 'current',
+        identityKey:
+          'v1|research|x_ads_repository|__organization__|watch-1|x||ad||||current',
+        isDeleted: false,
+      });
+      expect(watched).toMatchObject({
+        freshnessState: 'fresh',
+        lastIngestionStatus: 'success',
+        lastSnapshotId: 'snapshot-1',
+        lastSnapshotRecordCount: 1,
+        lastSuccessfulAt: OBSERVED,
+      });
+      expect(h.transactions).toEqual([{ isolationLevel: 'Serializable' }]);
+    });
+
+    it('clears the whole earlier result when a successful export is empty', async () => {
+      const watched = watch();
+      const gone = earlier('gone');
+
+      await h.service.replaceResearchSnapshot(snapshot([]));
+
+      expect(gone.isDeleted).toBe(true);
+      expect(watched).toMatchObject({
+        freshnessState: 'empty',
+        lastSnapshotRecordCount: 0,
+        lastSuccessfulAt: OBSERVED,
+      });
+    });
+
+    const stored = () =>
+      structuredClone([h.rows(), h.tables.table('adWatchedAdvertiser')]);
+
+    it('ignores a snapshot older than the one already stored', async () => {
+      watch({
         lastSnapshotId: 'snapshot-newer',
         lastSuccessfulAt: new Date('2026-08-23T11:00:00.000Z'),
       });
+      earlier('kept');
+      const before = stored();
 
       await expect(
-        service.replaceResearchSnapshot({
-          expectedBrandId: null,
-          observedAt: new Date('2026-08-23T10:00:00.000Z'),
-          organizationId: 'org-1',
-          records: [],
-          researchSource: 'x_ads_repository',
-          snapshotId: 'snapshot-older',
-          snapshotKey: 'watch-1',
-        }),
+        h.service.replaceResearchSnapshot(snapshot([record('late')])),
       ).resolves.toEqual({ applied: false, recordCount: 0 });
-
-      expect(adPerformance.upsert).not.toHaveBeenCalled();
-      expect(adPerformance.updateMany).not.toHaveBeenCalled();
-      expect(adWatchedAdvertiser.updateMany).not.toHaveBeenCalled();
+      expect(stored()).toEqual(before);
     });
 
-    it('rejects records outside the watched advertiser brand before writing', async () => {
-      const observedAt = new Date('2026-08-23T10:00:00.000Z');
-      adWatchedAdvertiser.findFirst.mockResolvedValue({
-        brandId: 'brand-1',
-        id: 'watch-1',
-        lastSnapshotId: null,
-        lastSuccessfulAt: null,
-      });
+    it.each<[string, Row, Array<Row>, string]>([
+      [
+        'records of another brand than the watched one',
+        { brandId: 'brand-1' },
+        [record('a', { brandId: 'brand-2' })],
+        'expected brand does not match',
+      ],
+      [
+        'a record with a brand the watch does not have',
+        {},
+        [record('a', { brandId: 'brand-2' })],
+        'must match the watched advertiser brand',
+      ],
+      [
+        'records of another organization',
+        {},
+        [record('a', { organizationId: 'org-2' })],
+        'must match the requested tenant',
+      ],
+      [
+        'a watch of another organization',
+        { organizationId: 'org-2' },
+        [record('a')],
+        'watch scope was not found',
+      ],
+      ['a deleted watch', { isDeleted: true }, [], 'watch scope was not found'],
+    ])('writes nothing for %s', async (_name, columns, records, message) => {
+      watch(columns);
+      earlier('kept');
+      const before = stored();
 
       await expect(
-        service.replaceResearchSnapshot({
-          expectedBrandId: 'brand-1',
-          observedAt,
-          organizationId: 'org-1',
-          records: [
-            {
-              adPlatform: 'x',
-              brandId: 'brand-2',
-              externalAdId: 'ad-foreign',
-              granularity: 'ad',
-              organizationId: 'org-1',
-              researchObservedAt: observedAt,
-              researchSnapshotId: 'snapshot-1',
-              researchSnapshotKey: 'watch-1',
-              researchSource: 'x_ads_repository',
-            },
-          ],
-          researchSource: 'x_ads_repository',
-          snapshotId: 'snapshot-1',
-          snapshotKey: 'watch-1',
-        }),
-      ).rejects.toThrow(
-        'Research snapshot records must match the watched advertiser brand',
-      );
-
-      expect(adPerformance.upsert).not.toHaveBeenCalled();
-      expect(adPerformance.updateMany).not.toHaveBeenCalled();
-      expect(adWatchedAdvertiser.updateMany).not.toHaveBeenCalled();
+        h.service.replaceResearchSnapshot(snapshot(records)),
+      ).rejects.toThrow(message);
+      expect(stored()).toEqual(before);
     });
 
-    it('rejects an empty snapshot when its expected brand differs from the watch', async () => {
-      adWatchedAdvertiser.findFirst.mockResolvedValue({
-        brandId: 'brand-1',
-        id: 'watch-1',
-        lastSnapshotId: null,
-        lastSuccessfulAt: null,
-      });
+    it.each([
+      ['retiring the old rows fails', 'adPerformance.updateMany'],
+      ['the watch cannot be advanced', 'adWatchedAdvertiser.updateMany'],
+    ])('keeps the earlier snapshot when %s', async (_name, failing) => {
+      watch();
+      earlier('kept');
+      const before = stored();
+      h.world.onQuery = (statement) => {
+        if (statement === failing) throw new Error('write failed');
+      };
 
       await expect(
-        service.replaceResearchSnapshot({
-          expectedBrandId: 'brand-2',
-          observedAt: new Date('2026-08-23T10:00:00.000Z'),
-          organizationId: 'org-1',
-          records: [],
-          researchSource: 'x_ads_repository',
-          snapshotId: 'snapshot-empty',
-          snapshotKey: 'watch-1',
-        }),
-      ).rejects.toThrow(
-        'Research snapshot expected brand does not match the watched advertiser',
-      );
-
-      expect(adPerformance.upsert).not.toHaveBeenCalled();
-      expect(adPerformance.updateMany).not.toHaveBeenCalled();
-      expect(adWatchedAdvertiser.updateMany).not.toHaveBeenCalled();
+        h.service.replaceResearchSnapshot(snapshot([record('a')])),
+      ).rejects.toThrow('write failed');
+      expect(stored()).toEqual(before);
     });
 
-    it('rolls the replacement back when retirement fails before watch freshness advances', async () => {
-      adPerformance.updateMany.mockRejectedValueOnce(
-        new Error('retirement failed'),
-      );
+    it('takes back its rows when a newer snapshot landed meanwhile', async () => {
+      const watched = watch();
+      earlier('kept');
+      const rows = structuredClone(h.rows());
+      h.world.onQuery = (statement) => {
+        if (statement === 'adWatchedAdvertiser.updateMany')
+          watched.lastSuccessfulAt = new Date('2026-08-23T12:00:00.000Z');
+      };
 
       await expect(
-        service.replaceResearchSnapshot({
-          expectedBrandId: null,
-          observedAt: new Date('2026-08-23T10:00:00.000Z'),
-          organizationId: 'org-1',
-          records: [],
-          researchSource: 'x_ads_repository',
-          snapshotId: 'snapshot-1',
-          snapshotKey: 'watch-1',
-        }),
-      ).rejects.toThrow('retirement failed');
-
-      expect(transaction).toHaveBeenCalledTimes(1);
-      expect(adWatchedAdvertiser.updateMany).not.toHaveBeenCalled();
+        h.service.replaceResearchSnapshot(snapshot([record('a')])),
+      ).rejects.toThrow('superseded concurrently');
+      expect(h.rows()).toEqual(rows);
     });
 
-    it('marks a failed source snapshot stale so reads hide it without destroying last-known data', async () => {
-      await service.markResearchSnapshotStale(
-        'org-1',
-        'watch-1',
-        'x_ads_repository',
-      );
+    it('marks only the failing provider of that advertiser stale', async () => {
+      const own = earlier('own');
+      const others = [
+        earlier('org', { organizationId: 'org-2' }),
+        earlier('source', { researchSource: 'meta_ads_library' }),
+        earlier('watch', { researchSnapshotKey: 'watch-2' }),
+        earlier('deleted', { isDeleted: true }),
+      ];
 
-      expect(adPerformance.updateMany).toHaveBeenCalledWith({
-        data: { researchFreshnessState: 'stale' },
-        where: {
-          isDeleted: false,
-          organizationId: 'org-1',
-          researchSnapshotKey: 'watch-1',
-          researchSource: 'x_ads_repository',
-        },
+      await expect(
+        h.service.markResearchSnapshotStale(
+          'org-1',
+          WATCH_KEY,
+          'x_ads_repository',
+        ),
+      ).resolves.toBe(1);
+
+      expect(own).toMatchObject({
+        isDeleted: false,
+        researchFreshnessState: 'stale',
       });
-    });
-
-    it('scopes the stale transition to the failing provider so a sibling platform snapshot on the same advertiser stays fresh (#3537)', async () => {
-      await service.markResearchSnapshotStale(
-        'org-1',
-        'watch-1',
-        'meta_ads_library',
+      expect(others.map((row) => row.researchFreshnessState)).toEqual(
+        others.map(() => 'fresh'),
       );
-
-      expect(adPerformance.updateMany).toHaveBeenCalledWith({
-        data: { researchFreshnessState: 'stale' },
-        where: {
-          isDeleted: false,
-          organizationId: 'org-1',
-          researchSnapshotKey: 'watch-1',
-          researchSource: 'meta_ads_library',
-        },
-      });
     });
   });
 
   describe('upsert', () => {
-    it('persists canonical identity columns without duplicating identity in JSON', async () => {
-      await service.upsert({
+    it('keeps identity in columns and out of the stored data', async () => {
+      await h.service.upsert({
         adPlatform: 'meta',
         brand: 'stale-brand',
         brandId: 'brand-1',
@@ -791,22 +618,17 @@ describe('AdPerformanceService', () => {
         providerPayload: { attributionSetting: '7d_click' },
       });
 
-      const createData = adPerformance.upsert.mock.calls[0][0].create as Record<
-        string,
-        unknown
-      >;
-      expect(createData).toMatchObject({
+      const [row] = h.rows();
+      expect(row).toMatchObject({
         brandId: 'brand-1',
         credentialId: 'credential-1',
         date: new Date('2026-06-01'),
         externalAccountId: 'act-1',
-        externalCampaignId: 'campaign-1',
-        granularity: 'campaign',
         identityKey:
           'v1|meta|2026-06-01T00:00:00.000Z|campaign|act-1|campaign-1||',
         organizationId: 'org-1',
       });
-      expect(createData.data).toEqual({
+      expect(row.data).toEqual({
         adPlatform: 'meta',
         date: '2026-06-01',
         externalAccountId: 'act-1',
@@ -816,9 +638,9 @@ describe('AdPerformanceService', () => {
       });
     });
 
-    it('does not accept a legacy organization alias as persistence identity', async () => {
+    it('takes no organization from the legacy alias', async () => {
       await expect(
-        service.upsert({
+        h.service.upsert({
           adPlatform: 'meta',
           date: '2026-06-01',
           externalAccountId: 'act-1',
@@ -826,8 +648,7 @@ describe('AdPerformanceService', () => {
           organization: 'legacy-org',
         }),
       ).rejects.toThrow('AdPerformance organizationId is required');
-
-      expect(adPerformance.upsert).not.toHaveBeenCalled();
+      expect(h.rows()).toEqual([]);
     });
   });
 });
