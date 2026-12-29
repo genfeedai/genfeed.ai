@@ -6,7 +6,10 @@ import {
   createRevocableAuthorization,
 } from '@api/analytics/services/analytics-collection.world.testing';
 import { AnalyticsTwitterCollectionService } from '@api/analytics/services/analytics-twitter-collection.service';
-import type { ServerTwitterAnalytics } from '@api/server.dependencies';
+import type {
+  ServerCapturedReplyAnalytics,
+  ServerTwitterAnalytics,
+} from '@api/server.dependencies';
 import { CredentialPlatform, Platform } from '@genfeedai/contracts';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 
@@ -80,6 +83,8 @@ function createWorld() {
     access,
     collect: (values?: Partial<TwitterAnalyticsCollectionInput>) =>
       service.collect(input(values), access.authorization),
+    collectReply: (replies: ServerCapturedReplyAnalytics) =>
+      service.collectReply(input(), replies, access.authorization),
     input,
     reads,
     refreshes,
@@ -392,6 +397,76 @@ describe('AnalyticsTwitterCollectionService', () => {
     expect(world.metrics()).toEqual([]);
     expect(world.snapshots()).toEqual([]);
     expect(world.post()).toMatchObject({ analyticsCollectionState: 'failed' });
+  });
+
+  describe('a captured reply', () => {
+    const REPLY = {
+      brandId: 'brand-1',
+      credentialId: 'cred-1',
+      id: 'post-1',
+      organizationId: 'org-1',
+    };
+    /** What was handed to the comment's own numbers. */
+    function createReplies() {
+      const stored: unknown[] = [];
+      const failed: unknown[] = [];
+      return {
+        failed,
+        record: async (...args: unknown[]) => {
+          stored.push(args);
+        },
+        recordFailure: async (...args: unknown[]) => {
+          failed.push(args);
+        },
+        stored,
+      };
+    }
+
+    it('gives the numbers to the comment and leaves the posts alone', async () => {
+      const world = createWorld();
+      const replies = createReplies();
+
+      await expect(world.collectReply(replies)).resolves.toEqual({
+        brandId: 'brand-1',
+        credentialId: 'cred-1',
+        organizationId: 'org-1',
+      });
+
+      expect(replies.stored).toEqual([[REPLY, METRICS]]);
+      expect(replies.failed).toEqual([]);
+      expect(world.metrics()).toEqual([]);
+      expect(world.post()).toMatchObject({
+        analyticsCollectionState: 'pending',
+      });
+    });
+
+    it('plans another try when X has no numbers yet or refuses the read', async () => {
+      const world = createWorld();
+      const replies = createReplies();
+      world.x.answer = async () => new Map();
+      await world.collectReply(replies);
+      world.x.answer = async () => {
+        throw new Error('X is down');
+      };
+      await expect(world.collectReply(replies)).rejects.toThrow('X is down');
+
+      expect(replies.stored).toEqual([]);
+      expect(replies.failed).toEqual([
+        [REPLY, expect.objectContaining({ isRetryable: true })],
+        [REPLY, expect.objectContaining({ isRetryable: true })],
+      ]);
+    });
+
+    it('reads nothing once the caller lost its access', async () => {
+      const world = createWorld();
+      const replies = createReplies();
+      const denied = new Error('key_revoked');
+      world.access.revoke(denied);
+
+      await expect(world.collectReply(replies)).rejects.toBe(denied);
+      expect(world.reads).toEqual([]);
+      expect(replies.failed).toEqual([]);
+    });
   });
 
   describe('content learning', () => {

@@ -22,6 +22,7 @@ export type TwitterTweetDetail = {
   createdAt?: string;
   id: string;
   likeCount?: number;
+  repliedToAuthorId?: string;
   repliedToId?: string;
   replyCount?: number;
   retweetCount?: number;

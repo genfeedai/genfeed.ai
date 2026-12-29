@@ -6,8 +6,9 @@ import {
 } from '@api/action-origin/youtube-app-only.policy';
 import {
   dropCollectedSource,
+  findStoredReplyIds,
   reactivateCollectedRow,
-  recordCollectedComment,
+  recordCollectedReply,
 } from '@api/collections/source-posts/services/collected-comment.util';
 import {
   countCollectedReplies,
@@ -43,6 +44,7 @@ import {
   CredentialPlatform,
   fromPrismaCredentialPlatform,
   SocialSourceType,
+  SourcePostKind,
   SourcePostNativeActionStatus,
   toPrismaCredentialPlatform,
   WorkflowExecutionTrigger,
@@ -55,7 +57,6 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import type { Prisma, SourcePostNativeAction } from '@genfeedai/prisma';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
-import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -74,7 +75,6 @@ export class SocialTimelineService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly provider: SocialTimelineProviderService,
     private readonly workflows: SystemWorkflowRunnerService,
-    private readonly logger: LoggerService,
   ) {}
 
   onModuleInit(): void {
@@ -392,13 +392,30 @@ export class SocialTimelineService implements OnModuleInit {
     credentialId: string,
     posts: TimelineCollectedPost[],
   ): Promise<void> {
-    const replaced = new Set<string>();
+    const platform = posts[0]?.platform;
+    const storedReplies = platform
+      ? await findStoredReplyIds(
+          this.prisma,
+          scope,
+          platform,
+          posts.map((post) => post.externalId),
+        )
+      : new Set<string>();
+    const columns = posts.map((post) => ({
+      columns: toSourcePostColumns({ ...post, raw: post.raw }),
+      post,
+    }));
+    const isReply = (item: (typeof columns)[number]) =>
+      item.columns.kind === SourcePostKind.REPLY ||
+      storedReplies.has(item.post.externalId);
     await this.prisma.$transaction(
       async (tx) => {
-        for (const post of posts) {
+        for (const item of columns) {
+          if (isReply(item)) continue;
+          const { post } = item;
           const data = {
             ...post,
-            ...toSourcePostColumns({ ...post, raw: post.raw }),
+            ...item.columns,
             userId: scope.userId,
             publishedAt: post.publishedAt ? new Date(post.publishedAt) : null,
             collectedAt: new Date(),
@@ -426,7 +443,6 @@ export class SocialTimelineService implements OnModuleInit {
             update: data,
           });
           await reactivateCollectedRow(tx, saved);
-          if (saved.replacedByMessageId) replaced.add(post.externalId);
         }
         await tx.sourcePost.updateMany({
           where: scopedWhere(scope.organizationId, {
@@ -446,11 +462,10 @@ export class SocialTimelineService implements OnModuleInit {
       sourceId,
       posts.map((post) => post.externalId),
     );
-    for (const post of posts) {
-      await recordCollectedComment(this.prisma, this.logger, {
+    for (const { post } of columns.filter(isReply)) {
+      await recordCollectedReply(this.prisma, {
         brandId: scope.brandId,
         isOwnAccount: false,
-        isReplaced: replaced.has(post.externalId),
         organizationId: scope.organizationId,
         post: {
           ...post,

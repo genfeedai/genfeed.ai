@@ -99,6 +99,7 @@ describe('PostsAnalyticsController', () => {
   };
 
   const mockAnalyticsSyncWorkflowService = {
+    findCapturedReply: vi.fn().mockResolvedValue(null),
     queueOrganizationRefresh: vi.fn().mockResolvedValue({
       jobId: 'organization-workflow-job',
       workflowId: 'analytics.organization-refresh',
@@ -259,6 +260,49 @@ describe('PostsAnalyticsController', () => {
       postId: testId('post'),
       userId: mockUser.userId,
     });
+  });
+
+  it.each([
+    ['its comment id', null, 'comment'],
+    ['the post id it had before', { replacedByMessageId: 'comment' }, 'post'],
+  ])('refreshes a captured reply by %s', async (_name, stored, asked) => {
+    mockPostsService.findOne.mockResolvedValue(
+      stored && { ...mockPost, ...stored },
+    );
+    mockAnalyticsSyncWorkflowService.findCapturedReply.mockImplementationOnce(
+      async (_scope: unknown, id: string) =>
+        id === 'comment'
+          ? {
+              brandId: testId('brand'),
+              credentialId: testId('credential'),
+              externalId: '1900000000000000001',
+              id,
+              organizationId: testId('org'),
+              platform: 'twitter',
+              source: 'extension',
+              targetSettings: {
+                extensionCapture: { publicationKind: 'reply', version: 1 },
+              },
+            }
+          : null,
+    );
+    mockCredentialsService.findOne.mockResolvedValue(mockCredential);
+    mockPostAnalyticsService.getPostAnalyticsSummary.mockImplementationOnce(
+      async (id: string, _organizationId: string, isReply: boolean) => ({
+        ...mockAnalyticsSummary,
+        readFrom: { id, isReply },
+      }),
+    );
+
+    const result = await controller.refreshAnalytics(mockUser, asked);
+
+    expect(result.data?.attributes).toMatchObject({
+      summary: { readFrom: { id: 'comment', isReply: true } },
+      workflowJobId: 'post-workflow-job',
+    });
+    expect(
+      mockAnalyticsSyncWorkflowService.queuePostRefresh,
+    ).toHaveBeenCalledWith(expect.objectContaining({ postId: 'comment' }));
   });
 
   describe('getAnalytics', () => {

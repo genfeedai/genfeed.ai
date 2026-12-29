@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   assertPlatformAvailable,
   hiddenYoutubeWhere,
@@ -14,8 +13,9 @@ import {
 } from '@api/collections/posts/services/post-ingredient-links.util';
 import type { SourcePostDocument } from '@api/collections/source-posts/schemas/source-post.schema';
 import {
+  findStoredReplyIds,
   reactivateCollectedRow,
-  recordCollectedComment,
+  recordCollectedReply,
 } from '@api/collections/source-posts/services/collected-comment.util';
 import {
   countCollectedReplies,
@@ -28,6 +28,12 @@ import {
 import { toSourcePostColumns } from '@api/collections/source-posts/services/source-post-columns.util';
 import { formatCorpusPost } from '@api/collections/source-posts/services/source-post-corpus.util';
 import {
+  buildAttributionIdempotencyKey,
+  buildDraftDescription,
+  buildDraftLabel,
+  normalizeCredentialPlatform,
+} from '@api/collections/source-posts/services/source-post-draft.util';
+import {
   readPlaybackFields,
   type TrendPlaybackFields,
 } from '@api/collections/trends/services/modules/trend-playback.service';
@@ -37,14 +43,13 @@ import { scopedWhere } from '@api/index';
 import type { SourceCollectResult } from '@api/services/source-collector/source-collector.types';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
-  CredentialPlatform,
   isPlatform,
   type Platform,
   PostVisibility,
   SocialSourcePlatform,
   SocialSourceType,
   SourcePostActionType,
-  type SourcePostKind,
+  SourcePostKind,
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import type {
@@ -347,6 +352,16 @@ export class SourcePostsService {
     let rejectedCount = 0;
 
     const savedCopies = await this.readSavedPlaybackCopies(source, posts);
+    const storedReplies = await findStoredReplyIds(
+      this.prisma,
+      source,
+      source.platform,
+      posts.flatMap(({ externalId }) =>
+        typeof externalId === 'string' && externalId.trim()
+          ? [externalId.trim()]
+          : [],
+      ),
+    );
 
     for (const post of posts) {
       const externalId =
@@ -360,6 +375,22 @@ export class SourcePostsService {
       const savedCopy = savedCopies.get(externalId);
       if (savedCopy) {
         postData.raw = { ...postData.raw, ...savedCopy };
+      }
+      if (
+        postData.kind === SourcePostKind.REPLY ||
+        storedReplies.has(externalId)
+      ) {
+        const reply = await recordCollectedReply(this.prisma, {
+          brandId: source.brandId,
+          credentialId: accountSource.credentialId,
+          isOwnAccount:
+            accountSource.sourceType === SocialSourceType.OWN_ACCOUNT,
+          organizationId: source.organizationId,
+          post: { ...postData, externalId },
+          sourceId: source.id,
+        });
+        if (reply) collected.push(reply as SourcePostDocument);
+        continue;
       }
       // tenant-scope-ignore: sourceId is tenant-owned and globally unique; isDeleted is omitted so recollection finds a tombstoned post, which is reactivated below.
       const stored = await this.db.sourcePost.upsert({
@@ -426,15 +457,6 @@ export class SourcePostsService {
             );
         }
       }
-      await recordCollectedComment(this.prisma, this._logger, {
-        brandId: source.brandId,
-        credentialId: accountSource.credentialId,
-        isOwnAccount: accountSource.sourceType === SocialSourceType.OWN_ACCOUNT,
-        isReplaced: Boolean(saved.replacedByMessageId),
-        organizationId: source.organizationId,
-        post: { ...postData, externalId },
-        sourceId: source.id,
-      });
       collected.push(saved);
     }
 
@@ -926,66 +948,4 @@ export class SourcePostsService {
 
     return where;
   }
-}
-
-function buildAttributionIdempotencyKey(
-  sourcePostId: string,
-  actionType: SourcePostDraftActionInput['actionType'],
-  attribution: ListeningPostAttributionInput,
-): string {
-  const digest = createHash('sha256')
-    .update(
-      [
-        sourcePostId,
-        actionType ?? SourcePostActionType.DRAFT,
-        attribution.listeningTopicId,
-        attribution.listeningThemeId,
-        ...attribution.listeningEvidenceIds,
-      ].join(':'),
-    )
-    .digest('hex');
-  return `listening-response:${digest}`;
-}
-
-function normalizeCredentialPlatform(platform: string): CredentialPlatform {
-  switch (platform) {
-    case SocialSourcePlatform.INSTAGRAM:
-      return CredentialPlatform.INSTAGRAM;
-    case SocialSourcePlatform.TIKTOK:
-      return CredentialPlatform.TIKTOK;
-    case SocialSourcePlatform.YOUTUBE:
-      return CredentialPlatform.YOUTUBE;
-    case SocialSourcePlatform.LINKEDIN:
-      return CredentialPlatform.LINKEDIN;
-    case SocialSourcePlatform.THREADS:
-      return CredentialPlatform.THREADS;
-    default:
-      return CredentialPlatform.TWITTER;
-  }
-}
-
-function buildDraftDescription(sourcePost: SourcePostDocument): string {
-  const sourceText = sourcePost.text?.trim() || 'this source post';
-  if (sourcePost.platform === SocialSourcePlatform.TWITTER) {
-    return `Draft a brand-fit response inspired by: ${sourceText}`;
-  }
-  return `Draft a brand-fit remix inspired by: ${sourceText}`;
-}
-
-function buildDraftLabel(
-  actionType: SourcePostDraftActionInput['actionType'],
-  sourcePost: SourcePostDocument,
-): string {
-  const prefix =
-    actionType === SourcePostActionType.REPLY
-      ? 'Reply'
-      : actionType === SourcePostActionType.QUOTE
-        ? 'Quote'
-        : actionType === SourcePostActionType.REPOST
-          ? 'Repost'
-          : 'Source draft';
-  const handle = sourcePost.authorHandle
-    ? `@${sourcePost.authorHandle}`
-    : sourcePost.platform;
-  return `${prefix}: ${handle}`.slice(0, 120);
 }
