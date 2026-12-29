@@ -10,7 +10,7 @@ import type { AxiosRequestConfig } from 'axios';
 // Settings says what went wrong itself, so the development error modal must
 // not cover it.
 const SURFACE_HANDLED_ERRORS: AxiosRequestConfig & IHttpRequestOptions = {
-  handledErrorStatuses: [403, 404, 429, 500, 502, 503, 504],
+  handledErrorStatuses: [403, 404, 409, 429, 500, 502, 503, 504],
 };
 
 /** Signs the phone app in from this signed-in computer. */
