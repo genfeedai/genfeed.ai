@@ -67,7 +67,7 @@ describe('collaboration rollout', () => {
       [Tier.CREATOR, Tier.PRO, Tier.TEAM, Tier.SCALE].map(
         (tier) => collaborationPlan(tier).bonusCredits,
       ),
-    ).toEqual([100, 600, 3100, 20100]);
+    ).toEqual([100, 600, 3100, 10100]);
   });
   it('rejects invalid counts', () => {
     expect(() =>
@@ -96,7 +96,7 @@ describe('billing account transitions', () => {
       ),
     ).toMatchObject({
       tier: Tier.SCALE,
-      credits: 70000,
+      credits: 60000,
       blocked: [],
       brandRestrictionAt: null,
     });

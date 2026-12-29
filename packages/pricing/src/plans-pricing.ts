@@ -28,9 +28,10 @@ import {
  * - Plans sell access: every app, seats, API limits and BYOK. Their included
  *   credits are a monthly allowance at one cent a credit or better (Creator
  *   $19 → 1,900 credits, without BYOK; Pro $49 → 4,900 credits, matching the
- *   pay-as-you-go rate; Team $149 → 15,000 credits; Scale $499 → 70,000
- *   credits ≈ $700 of PAYG output, a bonus on the bigger plan). Generation sells at 1.5× provider cost and the
- *   margin only changes what a generation costs in credits, never the grant:
+ *   pay-as-you-go rate; Team $149 → 15,000 credits; Scale $499 → 60,000
+ *   credits ≈ $600 of PAYG output, a bonus on the bigger plan). Generation
+ *   sells at 1.5× provider cost and the margin only changes what a generation
+ *   costs in credits, never the grant:
  *   a fully spent allowance earns the 1.5× margin alone, and the plans earn
  *   the rest from access and unspent credits.
  * - Seats are never a usage meter: FREE, Creator and Pro are solo (1 seat);
@@ -234,14 +235,18 @@ export function getLaunchPriceTerm(
  * when a price carries no metadata but its tier is known.
  *
  * One credit is one cent, so Creator 1,900 is $19 of output for $19, Pro 4,900
- * is $49 for $49, Team 15,000 is $150 for $149 and Scale 70,000 is $700 for
- * $499. The generation multiplier
- * only changes what an output costs in credits, never these grants.
+ * is $49 for $49, Team 15,000 is $150 for $149 and Scale 60,000 is $600 for
+ * $499. The generation multiplier only changes what an output costs in credits,
+ * never these grants.
+ *
+ * The grant follows the Stripe price, not the subscriber: changing a price's
+ * metadata changes the next grant of everyone already on it. To let existing
+ * subscribers keep their grant, sell the new one on a new price.
  */
 export const TIER_INCLUDED_MONTHLY_CREDITS: Record<string, number> = {
   creator: 1_900,
   pro: 4_900,
-  scale: 70_000,
+  scale: 60_000,
   team: 15_000,
 };
 

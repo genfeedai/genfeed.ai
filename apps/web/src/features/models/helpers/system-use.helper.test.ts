@@ -44,10 +44,10 @@ describe('matchesSystemUseFilter', () => {
 
   it('matches a pinned model by its most urgent status', () => {
     expect(
-      matchesSystemUseFilter('google/imagen-4', [SystemModelPinStatus.UPGRADE]),
+      matchesSystemUseFilter('kling-v2', [SystemModelPinStatus.UPGRADE]),
     ).toBe(true);
     expect(
-      matchesSystemUseFilter('google/imagen-4', [SystemModelPinStatus.CURRENT]),
+      matchesSystemUseFilter('kling-v2', [SystemModelPinStatus.CURRENT]),
     ).toBe(false);
   });
 

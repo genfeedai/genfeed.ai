@@ -1,6 +1,7 @@
 import { chmod, mkdir, rename, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { UNIFIED_MODEL_CATALOG } from '@genfeedai/contracts/constants';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockFileSystem: { content: string | null } = { content: null };
@@ -200,10 +201,33 @@ describe('config/store', () => {
       expect(profile.agent.model).toBeUndefined();
     });
 
+    it('starts new profiles on models people can select', async () => {
+      const { getActiveProfile } = await import('../../src/config/store');
+      const { profile } = await getActiveProfile();
+      for (const key of [profile.defaults.imageModel, profile.defaults.videoModel]) {
+        expect(
+          UNIFIED_MODEL_CATALOG.find((model) => model.key === key),
+          key
+        ).toMatchObject({ isActive: true, isPublic: true });
+      }
+    });
+
+    it('replaces the retired defaults that older versions saved', async () => {
+      mockFileSystem.content = makeConfigJson({
+        defaults: { imageModel: 'imagen-4', videoModel: 'google-veo-3' },
+      });
+      const { getActiveProfile, setActiveBrand } = await import('../../src/config/store');
+      const current = { imageModel: 'google/nano-banana-2.1', videoModel: 'minimax/h3' };
+      expect((await getActiveProfile()).profile.defaults).toEqual(current);
+
+      await setActiveBrand('brand-1');
+      expect(JSON.parse(mockFileSystem.content ?? '').profiles.default.defaults).toEqual(current);
+    });
+
     it('returns default image model', async () => {
       const { getActiveProfile } = await import('../../src/config/store');
       const { profile } = await getActiveProfile();
-      expect(profile.defaults.imageModel).toBe('imagen-4');
+      expect(profile.defaults.imageModel).toBe('google/nano-banana-2.1');
     });
 
     it('returns custom image model when set', async () => {
@@ -218,7 +242,7 @@ describe('config/store', () => {
     it('returns default video model', async () => {
       const { getActiveProfile } = await import('../../src/config/store');
       const { profile } = await getActiveProfile();
-      expect(profile.defaults.videoModel).toBe('google-veo-3');
+      expect(profile.defaults.videoModel).toBe('minimax/h3');
     });
 
     it('returns custom video model when set', async () => {
