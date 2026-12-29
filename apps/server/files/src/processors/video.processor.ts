@@ -441,11 +441,11 @@ export class VideoProcessor extends WorkerHost {
         throw new Error('Trim duration must be between 2 and 15 seconds');
       }
 
-      await this.ffmpegService.trimVideo(
+      await this.ffmpegService.trimVideoToDuration(
         inputPath,
         outputPath,
-        startTime,
         duration,
+        startTime,
         this.createProgressCallback(metadata.websocketUrl, userId, room),
       );
 
@@ -507,11 +507,11 @@ export class VideoProcessor extends WorkerHost {
       const endTime = params.endTime || params.duration || 0;
       const duration = endTime - startTime;
 
-      await this.ffmpegService.trimVideo(
+      await this.ffmpegService.trimVideoToDuration(
         inputPath,
         outputPath,
-        startTime,
         duration,
+        startTime,
         this.createProgressCallback(metadata.websocketUrl, userId, room),
       );
 
