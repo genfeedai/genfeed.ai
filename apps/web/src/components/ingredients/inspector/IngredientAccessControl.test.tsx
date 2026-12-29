@@ -51,7 +51,7 @@ vi.mock('@ui/primitives/option-select', () => ({
   ),
 }));
 vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
+  const { translateFromCatalog } = await import('@/../tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
 });
 

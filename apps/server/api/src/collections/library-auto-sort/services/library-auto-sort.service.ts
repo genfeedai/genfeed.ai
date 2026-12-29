@@ -289,7 +289,7 @@ export class LibraryAutoSortService {
         organizationId: actor.organizationId,
         origin: { in: [IngredientOrigin.UPLOADED, IngredientOrigin.IMPORTED] },
         postLinks: { none: LATER_SLIDE },
-        ...(isAdmin ? {} : { userId: actor.userId }),
+        userId: isAdmin ? undefined : actor.userId,
       },
     });
 

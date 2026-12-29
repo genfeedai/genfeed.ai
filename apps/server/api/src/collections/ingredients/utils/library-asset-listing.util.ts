@@ -2,6 +2,7 @@ import { HIDDEN_LIBRARY_ASSET_STATUSES } from '@api/collections/ingredients/cons
 import type { AssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import { buildVisibleMediaFilter } from '@api/collections/ingredients/utils/media-sharing.util';
 import { LibraryShelfUtil } from '@api/helpers/utils/library-shelf/library-shelf.util';
+import { handleQuerySort } from '@api/helpers/utils/sort/sort.util';
 import type {
   IngredientCategory,
   IngredientOrigin,
@@ -9,6 +10,9 @@ import type {
   LibraryShelf,
 } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
+import { BadRequestException } from '@nestjs/common';
+
+const MAX_BATCH_IDS = 50;
 
 export interface LibraryAssetListParams {
   brandId?: string;
@@ -78,6 +82,33 @@ export function buildLibraryAssetWhere(
     ...(params.origin ? { origin: params.origin } : {}),
     ...(params.characterFilter ?? {}),
   };
+}
+
+/** The comma-separated ids of a batch read; anything past the limit is left out. */
+export function parseBatchIds(idsParam: string | undefined): string[] {
+  if (!idsParam || idsParam.trim().length === 0) {
+    throw new BadRequestException('ids query parameter is required');
+  }
+  const ids = idsParam
+    .split(',')
+    .map((id) => id.trim())
+    .filter((id) => id.length > 0)
+    .slice(0, MAX_BATCH_IDS);
+  if (ids.length === 0) {
+    throw new BadRequestException('At least one valid ID is required');
+  }
+  return ids;
+}
+
+/** The Library's sort fields as Prisma order; the label lives on the metadata. */
+export function buildLibraryOrderBy(
+  sort: Parameters<typeof handleQuerySort>[0],
+) {
+  return Object.entries(handleQuerySort(sort)).map(([field, direction]) =>
+    field === 'label'
+      ? { metadata: { label: direction } }
+      : { [field]: direction },
+  );
 }
 
 /**

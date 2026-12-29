@@ -12,8 +12,12 @@ import { IngredientGenerationCancellationService } from '@api/collections/ingred
 import { IngredientReviewStateService } from '@api/collections/ingredients/services/ingredient-review-state.service';
 import { IngredientStackService } from '@api/collections/ingredients/services/ingredient-stack.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
-import { toAssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
+import { assertManagedUpdateAllowed } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import { patchIngredientWithStatusEdge } from '@api/collections/ingredients/utils/ingredient-status-transition.util';
+import {
+  buildLibraryOrderBy,
+  parseBatchIds,
+} from '@api/collections/ingredients/utils/library-asset-listing.util';
 import {
   libraryBrandWhere,
   libraryCacheIdentity,
@@ -59,7 +63,6 @@ import { ConfigService } from '@libs/config/config.service';
 import { resolveIngredientMediaUrl } from '@libs/media/media-url.util';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 import {
-  BadRequestException,
   Body,
   Controller,
   ForbiddenException,
@@ -78,9 +81,6 @@ import { ApiOperation, ApiResponse } from '@nestjs/swagger';
 import type { Request } from 'express';
 
 const INGREDIENTS_PATH_SUFFIX_PATTERN = /\/ingredients\/?$/;
-
-/** Update fields that take an asset away from, or open it to, others. */
-const MANAGED_INGREDIENT_FIELDS = ['folderId', 'isDeleted', 'scope'] as const;
 
 @AutoSwagger()
 @Controller('ingredients')
@@ -199,12 +199,7 @@ export class IngredientsController {
 
     const aggregate = {
       include: IngredientFilterUtil.buildLibraryListInclude(),
-      orderBy: Object.entries(handleQuerySort(query.sort)).map(
-        ([field, direction]) =>
-          field === 'label'
-            ? { metadata: { label: direction } }
-            : { [field]: direction },
-      ),
+      orderBy: buildLibraryOrderBy(query.sort),
       where: {
         // `isDeleted` stays top level: BaseService.withSoftDeleteFilter only honours
         // an explicit value it sees there, else it prepends `isDeleted: false`.
@@ -215,10 +210,10 @@ export class IngredientsController {
             ? []
             : [{ organizationId: tenant.organizationId }]),
           libraryBrandWhere(brandId),
-          // A platform admin reading another tenant sees every tile.
-          isAllOrganizations || tenant.isOrganizationOverride
-            ? {}
-            : buildVisibleMediaFilter(user),
+          buildVisibleMediaFilter(
+            user,
+            isAllOrganizations || tenant.isOrganizationOverride,
+          ),
           categoryFilter,
           // A selected shelf owns the status axis outright.
           LibraryShelfUtil.buildShelfFilter(query.shelf),
@@ -328,7 +323,7 @@ export class IngredientsController {
       ...brandFilter,
       AND: [
         IngredientFilterUtil.buildStoryboardStillExclusion(),
-        tenant.isOrganizationOverride ? {} : buildVisibleMediaFilter(user),
+        buildVisibleMediaFilter(user, tenant.isOrganizationOverride),
       ],
     });
   }
@@ -344,19 +339,7 @@ export class IngredientsController {
     @CurrentUser() user: User,
   ) {
     const readScope = resolveTenantReadScope(user);
-    if (!idsParam || idsParam.trim().length === 0) {
-      throw new BadRequestException('ids query parameter is required');
-    }
-
-    const ids = idsParam
-      .split(',')
-      .map((id) => id.trim())
-      .filter((id) => id.length > 0)
-      .slice(0, 50);
-
-    if (ids.length === 0) {
-      throw new BadRequestException('At least one valid ID is required');
-    }
+    const ids = parseBatchIds(idsParam);
 
     const inOrganization = await this.ingredientsService.findByIds(
       ids,
@@ -434,27 +417,12 @@ export class IngredientsController {
       return returnNotFound(this.constructorName, ingredientId);
     }
 
-    // Deleting, filing or re-sharing takes a shared asset away from the brand,
-    // so these stay with its creator or an admin; the rest is open to the team.
-    const isManaging = MANAGED_INGREDIENT_FIELDS.some(
-      (field) =>
-        processedDto[field] !== undefined &&
-        processedDto[field] !== ingredient[field],
+    await assertManagedUpdateAllowed(
+      this.ingredientsService,
+      ingredient,
+      processedDto,
+      user,
     );
-    if (
-      isManaging &&
-      !(
-        await this.ingredientsService.findManageableIds(
-          user.organizationId,
-          [ingredient],
-          toAssetManager(user),
-        )
-      ).has(ingredient.id)
-    ) {
-      throw new ForbiddenException(
-        'Only the person who added this asset or an admin can delete it, move it or change who can see it',
-      );
-    }
 
     if (
       Object.hasOwn(processedDto, 'folderId') &&

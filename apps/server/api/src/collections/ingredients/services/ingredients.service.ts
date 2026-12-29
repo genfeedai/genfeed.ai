@@ -31,7 +31,7 @@ import {
   partitionAssetIds,
   type ScopedLibraryAssetIds,
 } from '@api/collections/ingredients/utils/library-asset-listing.util';
-import { resolveDefaultMediaScope } from '@api/collections/ingredients/utils/media-sharing.util';
+import { resolveNewMediaScope } from '@api/collections/ingredients/utils/media-sharing.util';
 import { updateIngredientTarget } from '@api/collections/ingredients/utils/update-ingredient-target.util';
 import { AssetGateService } from '@api/collections/organization-settings/services/asset-gate.service';
 import { PersonaReferencesService } from '@api/collections/personas/services/persona-references.service';
@@ -51,7 +51,6 @@ import {
 } from '@api/shared/services/base/base.service';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import {
-  type AssetScope,
   FleetReviewStatus,
   type IngredientCategory,
   IngredientStatus,
@@ -191,7 +190,9 @@ export class IngredientsService extends BaseService<
     const result = await super.create(
       toIngredientCreateData({
         ...createDto,
-        scope: createDto.scope ?? (await this.resolveNewMediaScope(createDto)),
+        scope:
+          createDto.scope ??
+          (await resolveNewMediaScope(this.prisma, createDto)),
         providerData: stampIngredientGenerationEntry(
           createDto.origin,
           createDto.providerData,
@@ -213,26 +214,6 @@ export class IngredientsService extends BaseService<
     }
 
     return result;
-  }
-
-  /** The access of new media nobody chose one for; a version follows its parent. */
-  private async resolveNewMediaScope(
-    createDto: IngredientServerCreate,
-  ): Promise<AssetScope | undefined> {
-    const { brandId, category, organizationId, parentId } = createDto;
-    const scope = resolveDefaultMediaScope({ brandId, category });
-    if (!scope || !parentId || !organizationId) {
-      return scope;
-    }
-    const parent = await this.prisma.ingredient.findFirst({
-      select: { scope: true },
-      where: scopedWhere(organizationId, { id: parentId }),
-    });
-    return resolveDefaultMediaScope({
-      brandId,
-      category,
-      parentScope: parent?.scope,
-    });
   }
 
   /**

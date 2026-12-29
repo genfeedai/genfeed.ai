@@ -9,6 +9,10 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { MemberRole } from '@genfeedai/contracts';
 import { traced } from '@libs/tracing/traced';
+import { ForbiddenException } from '@nestjs/common';
+
+/** Update fields that take an asset away from, or open it to, others. */
+const MANAGED_FIELDS = ['folderId', 'isDeleted', 'scope'] as const;
 
 /** A member about to delete, restore, move or re-share assets. */
 export interface AssetManager extends TagEditor {
@@ -91,3 +95,45 @@ export function toAssetManager(
     userIds: [user.userId, user.id],
   };
 }
+
+/**
+ * Refuses an update that deletes, files or re-shares an asset for anyone but
+ * its creator or an admin; every other field is open to the brand's team.
+ */
+export const assertManagedUpdateAllowed = traced(
+  'assertManagedUpdateAllowed',
+  async (
+    ingredients: {
+      findManageableIds: (
+        organizationId: string,
+        assets: ReadonlyArray<TagEditableAsset & { id: string }>,
+        manager: AssetManager,
+      ) => Promise<Set<string>>;
+    },
+    asset: TagEditableAsset & {
+      folderId?: string | null;
+      id: string;
+      isDeleted?: boolean;
+    },
+    changes: Readonly<Record<string, unknown>>,
+    user: Parameters<typeof toAssetManager>[0] & { organizationId: string },
+  ): Promise<void> => {
+    const isManaging = MANAGED_FIELDS.some(
+      (field) =>
+        changes[field] !== undefined && changes[field] !== asset[field],
+    );
+    if (!isManaging) {
+      return;
+    }
+    const manageableIds = await ingredients.findManageableIds(
+      user.organizationId,
+      [asset],
+      toAssetManager(user),
+    );
+    if (!manageableIds.has(asset.id)) {
+      throw new ForbiddenException(
+        'Only the person who added this asset or an admin can delete it, move it or change who can see it',
+      );
+    }
+  },
+);
