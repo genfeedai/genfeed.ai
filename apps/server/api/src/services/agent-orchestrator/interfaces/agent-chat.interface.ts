@@ -123,17 +123,6 @@ export interface AgentChatRequest {
   hostSupportsApproval?: boolean;
 }
 
-export interface AgentTurnAcknowledgement {
-  brandId?: string;
-  clientRequestId: string;
-  contextId: string;
-  contextVersion: number;
-  queuedAt: string;
-  executionId: string;
-  status: 'queued';
-  threadId: string;
-}
-
 export interface AgentChatContext {
   /**
    * The user whose identity keys this turn's idempotency. Only set when a

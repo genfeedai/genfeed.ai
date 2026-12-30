@@ -16,7 +16,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { InlineNotice } from '@/components/InlineNotice';
 import { MonthGrid } from '@/components/MonthGrid';
 import { ErrorScreen, LoadingScreen } from '@/components/ScreenStates';
@@ -285,7 +284,7 @@ export default function Schedule() {
   const shift = (by: number) =>
     select(new Date(day.getFullYear(), day.getMonth() + by, 1));
   return (
-    <SafeAreaView edges={['top']} style={styles.container}>
+    <View style={styles.container}>
       <View
         style={{
           paddingHorizontal: 22,
@@ -386,6 +385,6 @@ export default function Schedule() {
           }}
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 }

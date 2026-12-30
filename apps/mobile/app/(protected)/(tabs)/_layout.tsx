@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 import { type SFSymbol, SymbolView } from 'expo-symbols';
 import type { ColorValue } from 'react-native';
 import { View } from 'react-native';
+import { WorkspaceButton } from '@/components/WorkspaceButton';
 import { JobStrip } from '@/contexts/studio-context';
 import { useMobileTheme } from '@/contexts/theme-context';
 
@@ -29,9 +30,14 @@ export default function TabsLayout() {
       backBehavior="history"
       screenOptions={{
         headerStyle: {
-          backgroundColor: colors.bgSecondary,
+          backgroundColor: colors.bgPrimary,
         },
+        headerRight: () => <WorkspaceButton />,
+        headerRightContainerStyle: { paddingRight: 16 },
+        headerShadowVisible: false,
         headerTintColor: colors.textPrimary,
+        headerTitleAlign: 'left',
+        headerTitleStyle: { fontSize: 22, fontWeight: '700' },
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textSubtle,
         tabBarStyle: {
@@ -44,7 +50,6 @@ export default function TabsLayout() {
         name="agent"
         options={{
           title: 'Agent',
-          headerShown: false,
           tabBarIcon: ({ color, size }) => (
             <TabIcon color={color} name="sparkles" size={size} />
           ),
@@ -54,7 +59,6 @@ export default function TabsLayout() {
         name="schedule"
         options={{
           title: 'Calendar',
-          headerShown: false,
           tabBarIcon: ({ color, size }) => (
             <TabIcon color={color} name="calendar" size={size} />
           ),

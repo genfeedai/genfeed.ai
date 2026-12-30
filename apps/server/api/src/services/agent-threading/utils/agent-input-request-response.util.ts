@@ -1,5 +1,7 @@
-import type { AgentTurnAcknowledgement } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
-import type { ValidatedAgentScope } from '@genfeedai/contracts/interfaces';
+import type {
+  AgentTurnAcknowledgement,
+  ValidatedAgentScope,
+} from '@genfeedai/contracts/interfaces';
 import type { AgentInputRequestResponsePayload } from '@genfeedai/contracts/interfaces/ai/agent-input-request.interface';
 import { ForbiddenException } from '@nestjs/common';
 
