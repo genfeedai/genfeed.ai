@@ -43,6 +43,7 @@ import type {
   IReferralProgram,
   IReferralReward,
 } from '@genfeedai/contracts/interfaces';
+import { isPaygCurrency, paygCentsToUsdCents } from '@genfeedai/pricing';
 import type { Prisma, ReferralCode } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -84,6 +85,8 @@ type ReferralActor = {
 };
 
 type PurchaseReferralInput = {
+  /** Currency the buyer paid in; the amounts are in its cents. */
+  currency: string;
   grossAmountCents: number;
   netAmountCents: number;
   organizationId: string;
@@ -91,6 +94,18 @@ type PurchaseReferralInput = {
   stripeCheckoutSessionId: string;
   stripePaymentIntentId: string | null;
 };
+
+/**
+ * Rewards are a share of the dollars paid (1 credit is $0.01), so a payment in
+ * euros counts for its dollar equivalent.
+ */
+function toUsdCents(cents: number, currency: string): number {
+  const paid = currency.toLowerCase();
+  if (!isPaygCurrency(paid)) {
+    throw new Error(`Referral rewards do not support ${paid} payments`);
+  }
+  return paygCentsToUsdCents(Math.max(0, Math.floor(cents)), paid);
+}
 
 function hasPrismaCode(error: unknown, code: string): boolean {
   return (
@@ -601,7 +616,7 @@ export class ReferralsService {
       },
       select: { codeId: true, id: true },
     });
-    const netAmountCents = Math.max(0, Math.floor(input.netAmountCents));
+    const netAmountCents = toUsdCents(input.netAmountCents, input.currency);
     const rewardCredits = Math.floor(netAmountCents * AFFILIATE_REWARD_RATE);
     if (!referral || rewardCredits < 1) {
       return;
@@ -611,7 +626,7 @@ export class ReferralsService {
       await this.prisma.referralReward.create({
         data: {
           eligibleAt,
-          grossAmountCents: Math.max(0, Math.floor(input.grossAmountCents)),
+          grossAmountCents: toUsdCents(input.grossAmountCents, input.currency),
           netAmountCents,
           nextAttemptAt: eligibleAt,
           purchasedCredits: Math.max(0, Math.floor(input.purchasedCredits)),
@@ -631,7 +646,7 @@ export class ReferralsService {
   }
 
   async applyPaymentReversal(
-    input: ReferralPaymentReversalInput,
+    input: ReferralPaymentReversalInput & { currency: string },
   ): Promise<void> {
     if (!hasOrganizationBilling()) {
       return;
@@ -644,7 +659,14 @@ export class ReferralsService {
       },
     });
     for (const candidate of rewards) {
-      await reverseReward(this.lifecycleDeps(), candidate.id, input);
+      await reverseReward(this.lifecycleDeps(), candidate.id, {
+        disputed: input.disputed,
+        // A dispute takes the whole reward back, whatever its amount.
+        refundedAmountCents: input.disputed
+          ? input.refundedAmountCents
+          : toUsdCents(input.refundedAmountCents, input.currency),
+        stripePaymentIntentId: input.stripePaymentIntentId,
+      });
     }
   }
 

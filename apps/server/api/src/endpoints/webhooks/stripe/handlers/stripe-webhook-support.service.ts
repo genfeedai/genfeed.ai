@@ -43,7 +43,8 @@ import {
 } from '@genfeedai/contracts/interfaces/billing';
 import {
   creditPackTotalCredits,
-  PAYG_CREDITS_PER_USD,
+  isPaygCurrency,
+  paygCreditsForCents,
   resolvePaygCreditPack,
 } from '@genfeedai/pricing';
 import { ConfigService } from '@libs/config/config.service';
@@ -141,10 +142,16 @@ export class StripeWebhookSupportService {
    * The session metadata only states what the buyer asked for; the amount
    * Stripe collected bounds it. The session must be `paid`, and the paid amount
    * is the subtotal less any discount (tax excluded). A session that is not
-   * paid, has no paid amount, is not in USD, or whose metadata claims more
-   * credits than the amount buys (a pack's bonus excepted) is refused with the
-   * non-retryable `invalid_payload`, so a replay cannot succeed and nothing is
-   * granted. Metadata without credits grants exactly what was paid for.
+   * paid, has no paid amount, is in a currency credits are not sold in, or
+   * whose metadata claims more credits than the amount buys (a pack's bonus
+   * excepted) is refused with the non-retryable `invalid_payload`, so a replay
+   * cannot succeed and nothing is granted. Metadata without credits grants
+   * exactly what was paid for.
+   *
+   * Credits are sold in dollars and euros. A buyer whose local currency is
+   * another one may pay in it through Stripe's adaptive pricing, but the
+   * session stays in dollars and names the local amount only in
+   * `presentment_details`, which does not matter here.
    */
   resolvePaidCheckoutCredits(session: {
     amount_subtotal?: number | null;
@@ -166,16 +173,16 @@ export class StripeWebhookSupportService {
       paidMinor === null ||
       !Number.isInteger(paidMinor) ||
       paidMinor <= 0 ||
-      currency !== 'usd'
+      !isPaygCurrency(currency)
     ) {
-      return this.rejectCheckoutCredits(session.id, 'no_usd_payment', {
+      return this.rejectCheckoutCredits(session.id, 'no_accepted_payment', {
         currency,
         paidMinor,
         paymentStatus: session.payment_status,
       });
     }
 
-    const paidCredits = Math.floor((paidMinor * PAYG_CREDITS_PER_USD) / 100);
+    const paidCredits = paygCreditsForCents(paidMinor, currency);
     if (paidCredits <= 0) {
       return this.rejectCheckoutCredits(session.id, 'payment_too_small', {
         paidMinor,
@@ -198,6 +205,7 @@ export class StripeWebhookSupportService {
     ) {
       return this.rejectCheckoutCredits(session.id, 'credits_exceed_payment', {
         claimedCredits: rawCredits,
+        currency,
         maxCredits,
         paidMinor,
       });

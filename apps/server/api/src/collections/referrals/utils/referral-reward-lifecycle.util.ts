@@ -27,6 +27,7 @@ export type ReferralRewardLifecycleDeps = {
 
 export type ReferralPaymentReversalInput = {
   disputed: boolean;
+  /** Dollar cents, like the amounts the reward was recorded with. */
   refundedAmountCents: number;
   stripePaymentIntentId: string;
 };
