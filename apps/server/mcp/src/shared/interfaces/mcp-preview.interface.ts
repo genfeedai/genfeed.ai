@@ -7,6 +7,8 @@ import type {
   McpCardMetric,
   McpCardPost,
   McpCardScheduleReview,
+  McpCardStoryboard,
+  McpCardStoryboardFrame,
   McpCardView,
   McpOrganizationSwitcher,
 } from '@mcp/shared/interfaces/mcp-app.interface';
@@ -259,4 +261,23 @@ export interface VersionsReviewProps {
     current: McpCard,
     onUpdate: VersionReviewItemProps['onUpdate'],
   ): ReactNode;
+}
+
+export interface StoryboardReviewProps {
+  bridge: PreviewBridge;
+  /** The organization the run belongs to; frame reads are made there. */
+  organization?: string;
+  storyboard: McpCardStoryboard;
+}
+
+/** One frame's picture, or why there is none. */
+export interface StoryboardFramePictureProps {
+  frame: McpCardStoryboardFrame;
+  /** Alt text of the picture. */
+  label: string;
+  /** The asset's signed link; `null` when it could not be read. */
+  url: string | null | undefined;
+  onError(): void;
+  /** The picture is on screen and still needs its link. */
+  onShow(): void;
 }

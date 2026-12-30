@@ -29,6 +29,7 @@ import {
 } from '@mcp/ui/card-parts';
 import { PostList } from '@mcp/ui/card-post-list';
 import { ReplyHint, useReplyMode } from '@mcp/ui/card-replies';
+import { StoryboardReview } from '@mcp/ui/card-storyboard-review';
 import { replyFor } from '@mcp/ui/card-tool-calls';
 import { record, safeUrl, trustedImageUrl } from '@mcp/ui/card-urls';
 import { rereadPosts } from '@mcp/ui/use-card-media';
@@ -375,6 +376,13 @@ export function SummaryCard({
               </li>
             ))}
           </ul>
+        ) : null}
+        {item.storyboard ? (
+          <StoryboardReview
+            bridge={bridge}
+            organization={item.organization}
+            storyboard={item.storyboard}
+          />
         ) : null}
         {metrics.length ? <MetricList metrics={metrics} /> : null}
         {item.posts?.length ? (
