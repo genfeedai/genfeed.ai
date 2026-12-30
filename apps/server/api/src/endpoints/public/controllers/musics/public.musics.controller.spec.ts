@@ -270,6 +270,25 @@ describe('PublicMusicsController', () => {
       expect(recorded.body).toBe('mp3-bytes');
     });
 
+    it('streams the stored file when it is not named after the music', async () => {
+      const musicId = testId('music');
+      musicsService.findOne.mockResolvedValue(
+        createIngredientDocumentFixture({
+          id: musicId,
+          s3Key: 'ingredients/musics/stored-name',
+        }),
+      );
+      filesClientService.getFileFromS3.mockImplementation(async (key, type) =>
+        Readable.from([`${type}/${key}`]),
+      );
+      const { recorded, res } = createRecordedResponse();
+
+      await controller.getMusic(musicId, res);
+      await finished(res as unknown as Writable);
+
+      expect(recorded.body).toBe('musics/stored-name');
+    });
+
     it('should return 404 when music not found', async () => {
       const musicId = testId('music');
 

@@ -9,6 +9,7 @@ import { scopedWhere } from '@api/index';
 import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
 import { isReplicateSubmissionRejected } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import { INGREDIENT_PATH_PATTERN } from '@api/services/media-urls/stored-ingredient-file.util';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { getActionDefinition } from '@genfeedai/actions';
 import {
@@ -30,7 +31,6 @@ import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { ConflictException, Injectable, Optional } from '@nestjs/common';
 
-const INGREDIENT_PATH_PATTERN = /^ingredients\/([^/]+)\/(.+)$/;
 /** A storage uuid is long; a short id is never matched against a key suffix. */
 const STORAGE_KEY_ID_MIN_LENGTH = 20;
 

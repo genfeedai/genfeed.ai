@@ -12,6 +12,7 @@ import {
 import { isEntityId } from '@api/helpers/validation/entity-id.validator';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { resolveStoredIngredientFile } from '@api/services/media-urls/stored-ingredient-file.util';
 import {
   AssetScope,
   IngredientCategory,
@@ -153,7 +154,7 @@ export class PublicMusicsController {
         scope: AssetScope.PUBLIC,
         status: IngredientStatus.GENERATED,
       },
-      { id: true },
+      { id: true, s3Key: true },
     );
 
     if (!music) {
@@ -162,9 +163,10 @@ export class PublicMusicsController {
     }
 
     try {
+      const file = resolveStoredIngredientFile(music, 'musics');
       const fileStream = await this.filesClientService.getFileFromS3(
-        musicId,
-        'musics',
+        file.key,
+        file.type,
       );
       res.set({
         'Cache-Control': 'public, max-age=3600', // Cache for 1 hour
