@@ -224,12 +224,6 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
       file: 'apps/server/api/src/skills-pro/services/skill-download.service.ts',
       line: 383,
     },
-    // #6120: superadmin platform billing-account migration; each write targets
-    // that organization's own rows.
-    {
-      file: 'apps/server/api/src/collections/billing-accounts/services/billing-account-migration.service.ts',
-      line: 28,
-    },
     // #6120: detachOrganization sibling-organization lookup on the shared
     // billing account, after the OWNER proof.
     {

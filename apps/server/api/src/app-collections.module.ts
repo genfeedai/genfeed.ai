@@ -138,7 +138,6 @@ import { AgentThreadingModule } from '@api/services/agent-threading/agent-thread
 import { StillBrandLayerModule } from '@api/services/still-brand-layer/still-brand-layer.module';
 import { WorkspaceTaskRollupModule } from '@api/services/task-orchestration/workspace-task-rollup.module';
 import { PresignedUploadHttpModule } from '@api/services/uploads/presigned-upload-http.module';
-import { AgentWorkflowsModule } from '@api/workflows/agent-workflows.module';
 import { Module } from '@nestjs/common';
 
 @Module({
@@ -279,7 +278,6 @@ import { Module } from '@nestjs/common';
     VotesModule,
     AdWatchedAdvertisersModule,
     WorkflowExecutionsModule,
-    AgentWorkflowsModule,
     PresignedUploadHttpModule,
     WorkspaceTaskRollupModule,
     WorkflowsModule,

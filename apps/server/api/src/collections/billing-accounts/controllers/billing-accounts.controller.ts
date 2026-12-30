@@ -1,11 +1,9 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { GrantBillingRoleDto } from '@api/collections/billing-accounts/dto/grant-billing-role.dto';
 import { LinkOrganizationDto } from '@api/collections/billing-accounts/dto/link-organization.dto';
-import { BillingAccountMigrationService } from '@api/collections/billing-accounts/services/billing-account-migration.service';
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
-import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RefuseBrandLimitedKeys } from '@api/helpers/decorators/scopes/refuse-brand-limited-keys.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -34,7 +32,6 @@ import {
 export class BillingAccountsController {
   constructor(
     private readonly billingAccountsService: BillingAccountsService,
-    private readonly migrationService: BillingAccountMigrationService,
   ) {}
 
   @WithoutBrandLimit('billing')
@@ -159,22 +156,6 @@ export class BillingAccountsController {
       user.userId ?? user.id,
     );
     return serializeSingle(request, BillingAccountSerializer, snapshot);
-  }
-
-  @Post('migrate/dry-run')
-  @RequiredScopes(ApiKeyScope.ADMIN)
-  @RolesDecorator('superadmin')
-  @LogMethod({ logEnd: false, logError: true, logStart: true })
-  async dryRunMigration() {
-    return this.migrationService.dryRun();
-  }
-
-  @Post('migrate/apply')
-  @RequiredScopes(ApiKeyScope.ADMIN)
-  @RolesDecorator('superadmin')
-  @LogMethod({ logEnd: false, logError: true, logStart: true })
-  async applyMigration() {
-    return this.migrationService.applyUnambiguous();
   }
 
   private organizationId(request: RequestWithContext, user: User): string {

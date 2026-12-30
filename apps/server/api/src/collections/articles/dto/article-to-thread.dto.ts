@@ -1,7 +1,3 @@
-export class ArticleToThreadDto {
-  // No body params needed - uses article ID from URL
-}
-
 interface TwitterThread {
   order: number;
   content: string;

@@ -78,7 +78,9 @@ const SERIALIZER_ROOT = 'packages/serializers/src';
 // Deleting the Goal and Watchlist API features (#11702) drops their two pairs.
 // Removing the profiles routes drops the Profile pair; the model and its rows
 // stay in Prisma.
-const SERIALIZER_MATCH_FLOOR = 94;
+// Removing the subscription attribution routes drops its pair; the Stripe
+// webhook still writes the model.
+const SERIALIZER_MATCH_FLOOR = 93;
 
 const SCHEMA_TO_SERIALIZER_BASENAME_OVERRIDES: Record<string, string> = {
   analytic: 'analytics',
@@ -424,18 +426,6 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
   'reply-bot-config:ReplyBotConfig': ['platform', 'schedule', 'templateId'],
   // Derived at read time from the last run's execution and from the cron.
   'scheduled-conversation:ScheduledConversation': ['lastStatus', 'nextRunAt'],
-  'subscription-attribution:SubscriptionAttribution': [
-    'amount',
-    'currency',
-    'email',
-    'expiresAt',
-    'plan',
-    'source',
-    'status',
-    'stripeCustomerId',
-    'subscribedAt',
-    'utm',
-  ],
   'studio-generate-draft:StudioGenerateDraft': ['droppedReferenceIds'],
   'studio-look:StudioLook': [],
   'subscription:Subscription': [],

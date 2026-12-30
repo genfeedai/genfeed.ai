@@ -3,7 +3,6 @@
 import type { ModalTrainingNewProps } from '@genfeedai/contracts/interfaces/training/modal-training-new.interface';
 import type {
   ModalArticleProps,
-  ModalAvatarProps,
   ModalBlacklistProps,
   ModalBrandCreateProps,
   ModalBrandGenerateProps,
@@ -56,11 +55,6 @@ export const LazyModalBrandLink = dynamic(
 ) as ComponentType<ModalBrandLinkProps>;
 
 // Ingredient modals
-export const LazyModalAvatar = dynamic(
-  () => import('@/components/modals/ingredients/avatar/ModalAvatar'),
-  { ssr: false },
-) as ComponentType<ModalAvatarProps>;
-
 export const LazyModalImageToVideo = dynamic(
   () =>
     import('@/components/modals/ingredients/image-to-video/ModalImageToVideo'),

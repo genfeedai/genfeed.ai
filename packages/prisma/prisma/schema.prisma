@@ -802,7 +802,6 @@ contentLearningOperations ContentLearningOperation[]
   avatarTwins               AvatarTwin[]
   socialConversations       SocialConversation[]
   socialMessages            SocialMessage[]
-  agentWorkflows            AgentWorkflow[]
   workflows                 Workflow[]
   workflowVersions          WorkflowVersion[]
   workflowExecutions        WorkflowExecution[]
@@ -993,7 +992,6 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   agentThreadEvents             AgentThreadEvent[]
   agentThreadSnapshots          AgentThreadSnapshot[]
   threadContextStates           ThreadContextState[]
-  agentWorkflows                AgentWorkflow[]
   agentStrategyOpportunities    AgentStrategyOpportunity[]
   agentStrategyReports          AgentStrategyReport[]
   workflows                     Workflow[]
@@ -6565,23 +6563,6 @@ model ThreadContextState {
 
   @@unique([organizationId, threadId])
   @@map("thread_context_states")
-}
-
-model AgentWorkflow {
-  id             String       @id @default(cuid())
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  userId         String
-  user           User         @relation(fields: [userId], references: [id])
-  label          String?
-  description    String?
-  config         Json         @default("{}")
-  isDeleted      Boolean      @default(false)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-
-  @@index([organizationId, isDeleted])
-  @@map("agent_workflows")
 }
 
 // ═══════════════════════════════════════════════════════════════

@@ -9,8 +9,6 @@ import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote
 import { modelBillableQuoteSnapshotSchema } from '@api/helpers/utils/credits/model-billable-quote.schema';
 import { normalizeModelProviderQuoteRequest } from '@api/helpers/utils/credits/model-provider-quote-request.util';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
-import { validateStoryboardPreparedMedia } from '@api/helpers/utils/credits/storyboard-prepared-media.schema';
-import { workflowFundingFixture } from '@api/helpers/utils/credits/workflow-generation-funding.fixture';
 import { ActivitySource } from '@genfeedai/contracts';
 import type { ReviewedVariantRule } from '@genfeedai/contracts/interfaces';
 import { applyMargin, quoteModelBillablePricing } from '@genfeedai/pricing';
@@ -192,50 +190,6 @@ describe('derived variant admission adapters', () => {
     });
     expect(validateGenerationLineReservationIntent(intent)).toEqual(intent);
     expect(intent.modelQuote.credits).toBe(applyMargin(0.047, 3.33));
-  });
-  it('validates storyboard input against frozen rules and detects variant tampering', () => {
-    const allocation = workflowFundingFixture().manifest.allocations.find(
-      (item) => item.actionId === 'imageGen',
-    );
-    if (!allocation) throw new Error('missing image fixture');
-    const quote = admitted();
-    const dispatch = structuredClone(allocation.dispatch);
-    dispatch.modelKey = quote.modelKey;
-    dispatch.preparationContract.brief.modelKey = quote.modelKey;
-    dispatch.preparationContract.reviewedOutput.modelKey = quote.modelKey;
-    dispatch.preparationContract.reviewedOutput.endpoint = quote.modelKey;
-    dispatch.preparationContract.reviewedOutput.target = {
-      model: quote.modelKey,
-    };
-    dispatch.target = JSON.stringify({ model: quote.modelKey });
-    if (quote.quantities.requests !== 1 || quote.quantities.outputs !== 1) {
-      throw new Error('Expected a single-request, single-output image quote');
-    }
-    dispatch.quantities = {
-      ...structuredClone(quote.quantities),
-      requests: quote.quantities.requests,
-      outputs: quote.quantities.outputs,
-    };
-    dispatch.contractVersion = `workflow-media-v1:${quoteSnapshotHash(dispatch.preparationContract)}`;
-    dispatch.billableFingerprint = quoteSnapshotHash({
-      ...dispatch,
-      billableFingerprint: undefined,
-    });
-    const value = {
-      version: 1 as const,
-      kind: 'media' as const,
-      dispatch,
-      quote,
-      request: {
-        kind: 'exact' as const,
-        providerInput: { quality: 'medium', prompt: 'test' },
-      },
-    };
-    expect(validateStoryboardPreparedMedia(value).quote?.credits).toBe(
-      quote.credits,
-    );
-    value.request.providerInput.quality = 'low';
-    expect(() => validateStoryboardPreparedMedia(value)).toThrow();
   });
 });
 

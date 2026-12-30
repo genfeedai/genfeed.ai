@@ -1,4 +1,3 @@
-import { CredentialPlatform } from '@genfeedai/contracts';
 import { HttpException, HttpStatus } from '@nestjs/common';
 
 type ExternalError = {
@@ -71,53 +70,5 @@ export class ExternalServiceException extends HttpException {
       HttpStatus.BAD_GATEWAY,
     );
     this.name = 'ExternalServiceException';
-  }
-}
-
-export class AIServiceException extends ExternalServiceException {
-  constructor(service: string, operation: string, originalError?: unknown) {
-    super(
-      service,
-      `AI operation failed: ${operation}`,
-      originalError,
-      'AI_SERVICE_ERROR',
-    );
-  }
-}
-
-export class PaymentServiceException extends ExternalServiceException {
-  constructor(provider: string, operation: string, originalError?: unknown) {
-    super(
-      provider,
-      `Payment operation failed: ${operation}`,
-      originalError,
-      'PAYMENT_SERVICE_ERROR',
-    );
-  }
-}
-
-export class StorageServiceException extends ExternalServiceException {
-  constructor(operation: string, originalError?: unknown) {
-    super(
-      'AWS S3',
-      `Storage operation failed: ${operation}`,
-      originalError,
-      'STORAGE_SERVICE_ERROR',
-    );
-  }
-}
-
-export class SocialMediaException extends ExternalServiceException {
-  constructor(
-    platform: CredentialPlatform,
-    operation: string,
-    originalError?: unknown,
-  ) {
-    super(
-      platform,
-      `Social media operation failed: ${operation}`,
-      originalError,
-      'SOCIAL_MEDIA_ERROR',
-    );
   }
 }

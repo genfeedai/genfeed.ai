@@ -11,7 +11,6 @@ import { RedisCacheInterceptor } from '@api/cache/redis/redis-cache.interceptor'
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { BillingAccountsController } from '@api/collections/billing-accounts/controllers/billing-accounts.controller';
-import { BillingAccountMigrationService } from '@api/collections/billing-accounts/services/billing-account-migration.service';
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import { CreatorEarningsController } from '@api/collections/creator-payments/controllers/creator-earnings.controller';
 import { CreatorEarningsService } from '@api/collections/creator-payments/services/creator-earnings.service';
@@ -166,7 +165,6 @@ describe('billing data and API keys limited to some brands', () => {
         { provide: CostReportingService, useValue: {} },
         { provide: CreatorEarningsService, useValue: {} },
         { provide: BillingAccountsService, useValue: {} },
-        { provide: BillingAccountMigrationService, useValue: {} },
         { provide: CacheService, useValue: cacheService },
         {
           provide: LoggerService,

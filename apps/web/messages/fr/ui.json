@@ -2013,14 +2013,6 @@
     "viewDetails": "Voir les détails",
     "cancel": "Annuler"
   },
-  "modalAvatar": {
-    "generateVideo": "Générer une vidéo",
-    "avatar": "Avatar",
-    "text": "Texte",
-    "enterAText": "Saisissez un texte",
-    "cancel": "Annuler",
-    "video": "Vidéo"
-  },
   "modalVoiceClone": {
     "voiceName": "Nom de la voix",
     "myVoice": "Ma voix",

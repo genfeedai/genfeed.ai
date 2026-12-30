@@ -32,15 +32,6 @@ export const ingredientClipSchema = z.object({
 
 export type IngredientClipSchema = z.infer<typeof ingredientClipSchema>;
 
-export const ingredientAvatarSchema = z.object({
-  avatar: z.string().min(1, 'Avatar is required'),
-  category: z.string().min(1, 'Category is required'),
-  text: z.string().min(1, 'Text is required'),
-  voice: z.string().min(1, 'Voice is required'),
-});
-
-export type IngredientAvatarSchema = z.infer<typeof ingredientAvatarSchema>;
-
 export const ingredientCategorySchema = z.object({
   brand: z.string().optional(),
   status: z.string().optional(),

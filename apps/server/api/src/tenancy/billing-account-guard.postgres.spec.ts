@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BillingAccountsController } from '@api/collections/billing-accounts/controllers/billing-accounts.controller';
-import type { BillingAccountMigrationService } from '@api/collections/billing-accounts/services/billing-account-migration.service';
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
@@ -124,12 +123,9 @@ describe.skipIf(!connectionString)(
       // regression test that drives it exercises the exact tenant-context
       // shape a real request produces: the interceptor sets the context from
       // the SESSION organization, and `linkOrganization`'s body carries a
-      // different TARGET organization. `migrationService` is unused by
-      // `linkOrganization`/`getCurrent` and is never constructed through Nest
-      // DI here, so a stub is safe.
+      // different TARGET organization.
       billingAccountsController = new BillingAccountsController(
         billingAccounts,
-        {} as BillingAccountMigrationService,
       );
     });
 
