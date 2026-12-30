@@ -575,7 +575,7 @@ const channelCapabilities = [
   {
     caption: { maxLength: 3_000, required: true },
     description:
-      'Text, media, or link publishing to an organization or member LinkedIn feed.',
+      'Text, media, or link publishing to a personal LinkedIn profile. Company pages are not supported.',
     helpers: [
       {
         key: 'linkedin.credential',
@@ -586,7 +586,7 @@ const channelCapabilities = [
       {
         key: 'linkedin.accounts',
         kind: 'account',
-        label: 'LinkedIn profile or organization',
+        label: 'LinkedIn profile',
         required: true,
       },
     ],
