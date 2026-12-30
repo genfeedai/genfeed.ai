@@ -523,6 +523,11 @@ describe.each([true, false])(
           picture: picture.sent.image_input,
           transfer: transfer.sent.image,
         }).toEqual({ edit: [stored], picture: [stored], transfer: stored });
+        // The prepared input is hashed between quote and dispatch: with
+        // authorized delivery on it keeps the asset's own link, unsigned.
+        expect(transfer.prepared.input.image).toBe(
+          isDeliveryAuthorized ? link(PHOTO.id, 'images') : stored,
+        );
       },
     );
 
