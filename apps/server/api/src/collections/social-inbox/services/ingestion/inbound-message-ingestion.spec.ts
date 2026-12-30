@@ -83,6 +83,17 @@ describe('inbound message ingestion', () => {
     ]);
   });
 
+  it('cuts a long excerpt without splitting an emoji', async () => {
+    const world = createInboxWorld();
+    await world.receive({
+      sourceContentTitle: `${'t'.repeat(498)}🔥${'t'.repeat(20)}`,
+    });
+
+    expect(world.conversations[0]?.sourceContentTitle).toBe(
+      `${'t'.repeat(498)}🔥…`,
+    );
+  });
+
   it('stores a direct message as one', async () => {
     const world = createInboxWorld();
     const message = await world.receive({

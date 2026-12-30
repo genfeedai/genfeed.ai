@@ -45,6 +45,12 @@ function ReleaseGlobalPreview({
         target: firstTarget,
       })
     : null;
+  // An account with no name or handle is still headed by its platform.
+  const authorName =
+    preview &&
+    (preview.author?.name ??
+      formatPlatformLabel(preview.platform) ??
+      preview.platform);
   const caption =
     stripHtmlToPlainText(release.baseContent) ||
     stripHtmlToPlainText(post?.description) ||
@@ -55,17 +61,17 @@ function ReleaseGlobalPreview({
       className="overflow-hidden rounded-lg border border-border bg-background"
       data-testid="release-global-preview"
     >
-      {preview?.author?.name ? (
+      {preview ? (
         <header className="flex items-center gap-3 px-3 py-2.5">
           <Avatar
-            name={preview.author?.name}
+            name={authorName ?? undefined}
             referrerPolicy="no-referrer"
             size="lg"
             src={preview.author?.avatarUrl}
           />
           <div className="min-w-0 flex-1 leading-tight">
             <p className="truncate text-sm font-medium text-foreground">
-              {preview.author?.name}
+              {authorName}
             </p>
             {preview.author?.handle ? (
               <p className="truncate text-xs text-muted-foreground">
