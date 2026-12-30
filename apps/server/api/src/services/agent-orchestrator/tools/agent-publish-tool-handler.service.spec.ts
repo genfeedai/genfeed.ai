@@ -1920,7 +1920,7 @@ describe('create_post mediaUrls through the MCP (#9673)', () => {
     );
     const run = runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
       f.handler.createPost(
-        { content: 'Carousel caption', ...params },
+        { content: 'Carousel caption', platform: 'instagram', ...params },
         scopedContext('brand-1'),
       ),
     );
@@ -2536,7 +2536,7 @@ describe('create_post text draft over MCP without a thread scope (#10081)', () =
 
     const result = await runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
       f.handler.createPost(
-        { brandId: 'brand-1', content: 'Hello world' },
+        { brandId: 'brand-1', content: 'Hello world', platform: 'x' },
         unscoped,
       ),
     );
@@ -2552,6 +2552,7 @@ describe('create_post text draft over MCP without a thread scope (#10081)', () =
           expect.objectContaining({
             caption: 'Hello world',
             format: 'post',
+            platform: 'twitter',
             postId: 'post-1',
           }),
         ],
@@ -2562,7 +2563,55 @@ describe('create_post text draft over MCP without a thread scope (#10081)', () =
     );
     await expect(
       f.postsService.create.mock.results[0].value,
-    ).resolves.toMatchObject({ brandId: 'brand-1', organizationId: 'org-1' });
+    ).resolves.toMatchObject({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      platform: 'twitter',
+    });
+  });
+
+  it.each([
+    ['no network', {}],
+    ['a network Genfeed does not post to', { platform: 'myspace' }],
+  ])(
+    'asks for the network of a draft with %s and saves nothing',
+    async (_case, params) => {
+      const f = setup();
+
+      const result = await runWithActionOrigin(
+        { origin: ActionOrigin.MCP },
+        () =>
+          f.handler.createPost(
+            { brandId: 'brand-1', content: 'Hello world', ...params },
+            unscoped,
+          ),
+      );
+
+      expect(result).toMatchObject({
+        error: expect.stringContaining('Name the network'),
+        success: false,
+      });
+      expect(f.postsService.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps the network of the draft it replaces', async () => {
+    const f = setup();
+    f.postsService.findOne.mockResolvedValue({
+      id: 'post-0',
+      platform: 'linkedin',
+    });
+
+    await runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
+      f.handler.createPost(
+        { brandId: 'brand-1', content: 'Hello', draftPostId: 'post-0' },
+        unscoped,
+      ),
+    );
+
+    await expect(
+      f.postsService.create.mock.results[0].value,
+    ).resolves.toMatchObject({ platform: 'linkedin' });
   });
 
   it('rejects a brand the caller is not authorized for and saves nothing', async () => {

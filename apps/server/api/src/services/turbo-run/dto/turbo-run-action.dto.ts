@@ -1,6 +1,8 @@
 import { ReviewRejectionReason } from '@genfeedai/contracts';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
   IsArray,
   IsDateString,
   IsEnum,
@@ -22,6 +24,9 @@ export enum TurboRunAction {
  */
 export const MAX_TURBO_RUN_ACTION_ITEMS = 100;
 
+/** More accounts than any brand connects, and few enough for one transaction. */
+export const MAX_TURBO_RUN_ACTION_ACCOUNTS = 25;
+
 export class TurboRunActionDto {
   @IsArray()
   @ArrayMaxSize(MAX_TURBO_RUN_ACTION_ITEMS)
@@ -41,6 +46,18 @@ export class TurboRunActionDto {
   @IsOptional()
   @IsDateString({ strict: true })
   scheduledDate?: string;
+
+  /**
+   * The accounts each draft goes to, one post per account. Needs
+   * `scheduledDate`. Read for `approve` only.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_TURBO_RUN_ACTION_ACCOUNTS)
+  @ArrayUnique()
+  @IsString({ each: true })
+  credentialIds?: string[];
 
   @IsEnum(TurboRunAction)
   action!: TurboRunAction;

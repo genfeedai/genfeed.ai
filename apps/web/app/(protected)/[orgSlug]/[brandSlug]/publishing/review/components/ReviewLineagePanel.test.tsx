@@ -42,6 +42,14 @@ describe('ReviewLineagePanel', () => {
     ).toHaveAttribute('href', 'https://example.com/coffee');
   });
 
+  it('shows nothing when nothing was recorded', () => {
+    const { container } = render(
+      <ReviewLineagePanel item={{ ...item, opportunityTopic: undefined }} />,
+    );
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it('shows no story link when none was recorded', () => {
     render(<ReviewLineagePanel item={item} />);
 

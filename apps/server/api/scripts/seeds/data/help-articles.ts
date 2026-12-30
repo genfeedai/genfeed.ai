@@ -595,16 +595,25 @@ appear on the home screen under <strong>Attention queue</strong>.</p>
 <strong>Previous</strong> and <strong>Next</strong> to move through the queue.
 <strong>All</strong> shows every piece as a card; choose a card to open it.</p>
 
+<h2>Choose where it goes</h2>
+<p>A post is shown as its network will show it. Choose one or more accounts
+above it: each account gets its own post and its own preview. The side panel
+holds the time, the assignee, where the draft came from and earlier
+decisions. A draft for a network you have not connected yet waits here, with
+a button to connect it.</p>
+
 <h2>Make a decision</h2>
 <ul>
-  <li><strong>Approve</strong> to let it publish on its date. When a post has
-  no date yet, its schedule opens so you can choose one.</li>
+  <li><strong>Approve</strong> to put it on the calendar. The button says when
+  the post goes out, and asks for an account or a time while one is
+  missing.</li>
   <li><strong>Request changes</strong> to send it back with your notes.</li>
   <li><strong>Refuse</strong> to decline it. Choose the reason that fits and
   the next piece opens.</li>
 </ul>
 <p>To handle several at once, choose <strong>All</strong>, select the cards and
-approve or refuse them together.</p>
+approve or refuse them together. Posts without an account or a time stay
+selected, so you can open them and choose.</p>
 
 <h2>Filter the queue</h2>
 <p>Use the filters to show <strong>Ready</strong>, <strong>Pending</strong>,

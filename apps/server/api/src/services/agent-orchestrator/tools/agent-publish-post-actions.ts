@@ -37,6 +37,7 @@ import {
   AgentPublishDecision,
   PostCategory,
   PostVisibility,
+  parsePlatform,
   ReleaseStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
@@ -652,6 +653,7 @@ export async function createAgentTextDraft(
   }
 
   const title = readOptionalString(params.title) ?? text.substring(0, 100);
+  const platform = parsePlatform(params.platform);
   const post = await postsService.create(
     {
       ...(ctx.runId ? { workflowExecutionId: ctx.runId } : {}),
@@ -665,6 +667,7 @@ export async function createAgentTextDraft(
       ...(media.category ? { category: media.category } : {}),
       label: title,
       organizationId: ctx.organizationId,
+      ...(platform ? { platform } : {}),
       source: 'agent',
       targetExecutionState: TargetExecutionState.DRAFT,
       userId: ctx.userId,
@@ -705,7 +708,7 @@ export async function createAgentTextDraft(
     ingredientId: media.ingredientIds[0],
     label: savedTitle,
     logger,
-    platform: readOptionalString(params.platform),
+    platform,
     postId,
     turboRunService,
   });

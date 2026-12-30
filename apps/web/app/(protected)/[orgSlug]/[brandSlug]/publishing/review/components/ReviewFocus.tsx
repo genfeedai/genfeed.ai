@@ -1,12 +1,18 @@
+import { ContextSidebarPanel } from '@genfeedai/contexts/ui/context-sidebar-context';
 import { useCanApprovePosts } from '@genfeedai/contexts/user/use-can-approve-posts/use-can-approve-posts';
 import { createPublishingBatchRoute } from '@genfeedai/contracts/constants';
 import { parseReviewInboxItemId } from '@genfeedai/contracts/interfaces';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useTranslations } from 'next-intl';
-import type { ReviewFocusProps } from '@/props/publishing/review-queue.props';
+import { useIsCompactViewport } from '@/components/workspace-shell/use-compact-viewport';
+import type {
+  ReviewDraftChoice,
+  ReviewFocusProps,
+} from '@/props/publishing/review-queue.props';
 import { useReviewDraftPost } from '../useReviewDraftPost';
 import ReviewDecisionBar from './ReviewDecisionBar';
 import ReviewDraftContent from './ReviewDraftContent';
+import ReviewDraftDetails from './ReviewDraftDetails';
 import ReviewRequestContent from './ReviewRequestContent';
 import ReviewUndoBar from './ReviewUndoBar';
 import { getPieceKey } from './review-piece.helpers';
@@ -18,10 +24,15 @@ import {
 } from './review-state';
 
 /** One piece in full, with its decision always in reach under it. */
-export default function ReviewFocus({ piece, queue }: ReviewFocusProps) {
+export default function ReviewFocus({
+  isPostDetailOpen,
+  piece,
+  queue,
+}: ReviewFocusProps) {
   const translate = useTranslations('pages.publishing.review');
   const translateApproval = useTranslations('common.postApproval');
   const { href } = useOrgUrl();
+  const isCompact = useIsCompactViewport();
   const canApprove = useCanApprovePosts();
   const approveBlockedReason = canApprove
     ? undefined
@@ -85,27 +96,71 @@ export default function ReviewFocus({ piece, queue }: ReviewFocusProps) {
 
   const { item } = piece;
   const isRewriting = queue.rewritingIds.has(piece.id);
+  const plan = queue.getPlan(piece, post);
+  const canDecide = isReadyToReview(item);
+  const sharedProps = {
+    isActioning: isBusy,
+    onPlanChange: (choice: ReviewDraftChoice) =>
+      queue.onPlanChange(piece, choice),
+    piece,
+    plan,
+  };
   return (
     <article className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
       <ReviewDraftContent
-        isActioning={isBusy}
+        {...sharedProps}
         isRewriting={isRewriting}
         key={key}
-        onAssign={(assigneeId) => void queue.onAssign(piece, assigneeId)}
-        onUnassign={() => void queue.onUnassign(piece)}
-        piece={piece}
+        post={post}
       />
+      {isPostDetailOpen ? null : (
+        <ContextSidebarPanel
+          selection={{
+            // One selection for the whole queue: the next draft fills the open
+            // tab, and a reviewer who closed it keeps it closed.
+            id: 'review-draft',
+            kind: 'review-draft',
+            // In front of the other tabs, but never a drawer over a phone.
+            origin: isCompact ? 'automatic' : 'user',
+            title: translate('detail.title'),
+          }}
+        >
+          <ReviewDraftDetails
+            {...sharedProps}
+            canChange={canDecide}
+            key={key}
+            onAssign={(assigneeId) => void queue.onAssign(piece, assigneeId)}
+            onUnassign={() => void queue.onUnassign(piece)}
+          />
+        </ContextSidebarPanel>
+      )}
       <ReviewDecisionBar
         {...navigation}
         approveBlockedReason={approveBlockedReason}
-        canDecide={isReadyToReview(item)}
+        canDecide={canDecide}
         hasFeedback
+        isAccountMissing={plan?.picked.length === 0}
         isBusy={isBusy || isRewriting}
+        isScheduling={plan !== null}
         key={`bar-${key}`}
-        onApprove={(scheduledDate) => queue.onApprove(piece, scheduledDate)}
+        onApprove={(newDate) =>
+          queue.onApprove(
+            piece,
+            plan
+              ? {
+                  credentialIds: plan.picked.map((account) => account.id),
+                  scheduledDate: newDate ?? plan.scheduledDate,
+                }
+              : { scheduledDate: newDate },
+          )
+        }
         onRefuse={(refusal) => queue.onRefuse(piece, refusal)}
         onRequestChanges={(note) => queue.onRequestChanges(piece, note)}
-        plannedDate={post?.scheduledDate ?? item.scheduledDate}
+        plannedDate={
+          plan
+            ? plan.scheduledDate
+            : (post?.scheduledDate ?? item.scheduledDate)
+        }
         status={translate(
           isApproved(item)
             ? 'decision.alreadyApproved'

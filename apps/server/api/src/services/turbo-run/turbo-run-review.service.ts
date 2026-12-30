@@ -33,6 +33,10 @@ import {
   writeTurboRunJsonAndItemRows,
 } from '@api/services/turbo-run/turbo-run-item-rows';
 import {
+  assignReviewAccounts,
+  scheduleReviewCopies,
+} from '@api/services/turbo-run/turbo-run-review-accounts';
+import {
   type ApproveTurboRunItemsContext,
   appendApprovedReviewEvent,
   pinApprovedDrafts,
@@ -257,7 +261,12 @@ export class TurboRunReviewService {
     autonomous = false,
     expectedPostVersions?: Record<string, string>,
     scheduledDate?: string,
+    credentialIds?: string[],
   ): Promise<ITurboRunSummary> {
+    if (credentialIds && !scheduledDate)
+      throw new BadRequestException(
+        'Pick when the post goes out to the chosen accounts.',
+      );
     if (autonomous)
       await this.prejudgeAutonomousDrafts(turboRunId, itemIds, orgId);
     let uneditedApprovals: TurboRunItemFull[] = [];
@@ -295,6 +304,7 @@ export class TurboRunReviewService {
           itemIdSet,
           orgId,
           autonomous,
+          credentialIds,
           expectedPostVersions,
           reviewedAt: new Date().toISOString(),
           selectedPostIds: getSelectedPostIds(turboRunItems, itemIdSet),
@@ -358,8 +368,21 @@ export class TurboRunReviewService {
       reviewedAt,
       selectedPostIds,
       autonomous,
+      credentialIds,
       expectedPostVersions,
     } = params;
+    const copiesByPostId = credentialIds
+      ? await assignReviewAccounts({
+          actorUserId: createdByUserId,
+          credentialIds,
+          itemIdSet,
+          organizationId: orgId,
+          postLifecycleService: this.postLifecycleService,
+          selectedPostIds,
+          transaction,
+          turboRunItems,
+        })
+      : undefined;
     const { publishApprovals, versionPinIds } = await pinApprovedDrafts({
       agentArtifactReferenceService: this.agentArtifactReferenceService,
       assertExpectedPostVersion,
@@ -431,6 +454,7 @@ export class TurboRunReviewService {
       await scheduleApprovedReviewPost({
         turboRunId,
         createdByUserId,
+        isStrict: Boolean(credentialIds),
         logger: this.logger,
         orgId,
         postId,
@@ -439,6 +463,22 @@ export class TurboRunReviewService {
         transaction,
         versionPinId: versionPinIds.get(postId),
       });
+      const item = turboRunItems.find(
+        (candidate) => candidate.postId === postId,
+      );
+      if (item)
+        await scheduleReviewCopies({
+          accounts: copiesByPostId?.get(postId) ?? [],
+          actorUserId: createdByUserId,
+          item,
+          organizationId: orgId,
+          postId,
+          postLifecycleService: this.postLifecycleService,
+          publishApprovalsService: this.publishApprovalsService,
+          reviewedAt,
+          transaction,
+          turboRunId,
+        });
     }
 
     const batchUpdate = await writeTurboRunJsonAndItemRows(transaction, {

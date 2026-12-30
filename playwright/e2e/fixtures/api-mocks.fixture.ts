@@ -1126,7 +1126,10 @@ export async function mockSelectedBrand(
 }
 
 /** The default brand with one connected account, so its results have a source. */
-export async function mockBrandWithAccount(page: Page): Promise<void> {
+export async function mockBrandWithAccount(
+  page: Page,
+  platform = 'tiktok',
+): Promise<void> {
   await mockSelectedBrand(
     page,
     generateMockBrand({
@@ -1134,13 +1137,13 @@ export async function mockBrandWithAccount(page: Page): Promise<void> {
         {
           brandId: 'brand-1',
           externalHandle: 'mock',
-          externalId: 'tiktok-user-1',
+          externalId: `${platform}-user-1`,
           externalName: 'Mock account',
           id: 'mock-id',
           isConnected: true,
           isDeleted: false,
           label: 'Mock account',
-          platform: 'tiktok',
+          platform,
         },
       ],
     }),
@@ -5358,6 +5361,7 @@ export async function mockReviewQueue(
   const now = new Date().toISOString();
 
   const turboRunDetail = {
+    brandId: 'brand-1',
     id: turboRunId,
     items: [
       {
@@ -5368,6 +5372,7 @@ export async function mockReviewQueue(
         platform: 'twitter',
         postId,
         prompt: 'Turn the winning clip into a reviewable draft.',
+        scheduledDate: new Date(Date.now() + 86_400_000).toISOString(),
         status: TurboRunItemStatus.COMPLETED,
         ...options.itemAttributes,
       },

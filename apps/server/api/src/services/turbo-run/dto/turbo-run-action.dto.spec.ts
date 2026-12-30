@@ -53,4 +53,13 @@ describe('TurboRunActionDto', () => {
         ?.constraints,
     ).toHaveProperty('arrayMaxSize');
   });
+
+  it.each([
+    ['none', []],
+    ['the same one twice', ['account-1', 'account-1']],
+  ])('refuses %s as the accounts to approve for', async (_case, ids) => {
+    await expect(
+      pipe.transform({ ...buildBody(1), credentialIds: ids }, metadata),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
 });

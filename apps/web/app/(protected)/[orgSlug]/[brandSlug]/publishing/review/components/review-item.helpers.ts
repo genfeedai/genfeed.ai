@@ -11,6 +11,7 @@ import {
   TurboRunItemStatus,
 } from '@genfeedai/contracts';
 import type {
+  ICredential,
   IReleaseMediaReference,
   ITurboRunItem,
 } from '@genfeedai/contracts/interfaces';
@@ -133,7 +134,7 @@ function buildReviewItemMedia(item: ITurboRunItem): IReleaseMediaReference[] {
 }
 
 /**
- * The preview of a draft that has no post yet.
+ * The preview of a draft whose post is missing or still loading.
  * Prefer the stored platform and never invent one — an unresolvable platform
  * returns `null` so callers can skip rendering a preview entirely.
  *
@@ -145,8 +146,9 @@ function buildReviewItemMedia(item: ITurboRunItem): IReleaseMediaReference[] {
 export function buildReviewItemTargetPreview(
   item: ITurboRunItem,
   translate: ReturnType<typeof useTranslations>,
+  credential?: ICredential,
+  platform = credential?.platform ?? parsePlatform(item.platform),
 ): TargetPreviewProps | null {
-  const platform = parsePlatform(item.platform);
   if (!platform) {
     return null;
   }
@@ -155,7 +157,7 @@ export function buildReviewItemTargetPreview(
   const caption = item.caption?.trim() || item.prompt?.trim() || title;
 
   return {
-    credential: {
+    credential: credential ?? {
       externalAvatar: null,
       externalHandle: undefined,
       externalName: undefined,
@@ -183,7 +185,7 @@ export function buildReviewItemTargetPreview(
       },
       attachments: [],
       createdAt: item.createdAt,
-      credentialId: '',
+      credentialId: credential?.id ?? '',
       executionState: TargetExecutionState.DRAFT,
       id: `${item.id}-target`,
       isDeleted: false,

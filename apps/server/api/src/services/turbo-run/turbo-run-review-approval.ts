@@ -31,6 +31,8 @@ export type ApproveTurboRunItemsContext = {
   orgId: string;
   reviewedAt: string;
   autonomous: boolean;
+  /** Accounts each item goes to; the draft's own account when left out. */
+  credentialIds?: string[];
   expectedPostVersions?: Record<string, string>;
   selectedPostIds: string[];
 };
@@ -170,11 +172,13 @@ export async function pinApprovedDrafts(input: {
  * the channel contract (#5193) — media the chosen platform can't take, a
  * caption that no longer fits — must not undo the approval decision recorded
  * for the rest: this fails just that item's post (to FAILED) instead of the
- * whole run.
+ * whole run. When the reviewer picked the accounts (`isStrict`), they are still
+ * on the page and can fix it, so the failure undoes the approval instead.
  */
 export async function scheduleApprovedReviewPost(input: {
   turboRunId: string;
   createdByUserId: string;
+  isStrict: boolean;
   logger: Pick<LoggerService, 'error' | 'warn'>;
   orgId: string;
   postId: string;
@@ -200,7 +204,10 @@ export async function scheduleApprovedReviewPost(input: {
       input.transaction,
     );
   } catch (error: unknown) {
-    if (!(error instanceof InvalidChannelTargetScheduleException)) {
+    if (
+      input.isStrict ||
+      !(error instanceof InvalidChannelTargetScheduleException)
+    ) {
       throw error;
     }
     input.logger.warn('Approved review item failed channel validation', {

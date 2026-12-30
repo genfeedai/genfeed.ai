@@ -57,7 +57,9 @@ export default function ReviewCard({
         excerpt: piece.request.preview.caption ?? '',
         title: piece.request.actionTitle,
       };
-  const platform = isDraft ? parsePlatform(piece.item.platform) : null;
+  const platform = isDraft
+    ? parsePlatform(piece.item.postPlatform ?? piece.item.platform)
+    : null;
   const performanceLabel = isDraft
     ? getReviewPerformanceLabel(
         getReviewPerformanceSignal(piece.item),
