@@ -72,7 +72,6 @@ export const click = (approvalId = 'apr-1'): ThreadUiActionExecutionParams => ({
     scope: {
       brandId: 'brand-1',
       contextVersion: 2,
-      isLegacyFallback: false,
       isVersionExplicit: true,
       organizationId: ORG,
       source: 'explicit',

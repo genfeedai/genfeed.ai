@@ -26,10 +26,6 @@ type ThreadRow = {
   contextVersion: number;
   id: string;
   isDeleted: boolean;
-  isLegacyBrandFallbackEligible: boolean;
-  legacyBrandFallbackCount: number;
-  legacyBrandFallbackLastBrandId: string | null;
-  legacyBrandFallbackLastSource: string | null;
   organizationId: string;
   scopeChangeProvenance: unknown;
   userId: string;
@@ -41,10 +37,6 @@ function makeThread(overrides: Partial<ThreadRow> = {}): ThreadRow {
     contextVersion: 3,
     id: 'thread-1',
     isDeleted: false,
-    isLegacyBrandFallbackEligible: false,
-    legacyBrandFallbackCount: 0,
-    legacyBrandFallbackLastBrandId: null,
-    legacyBrandFallbackLastSource: null,
     organizationId: 'org-1',
     scopeChangeProvenance: [],
     userId: 'user-1',
@@ -58,7 +50,6 @@ function makeScope(
   return {
     brandId: 'brand-1',
     contextVersion: 3,
-    isLegacyFallback: false,
     isVersionExplicit: true,
     organizationId: 'org-1',
     source: 'explicit',
@@ -71,7 +62,6 @@ function makeScope(
 describe('AgentScopeContextService', () => {
   const threadFindFirst = vi.fn();
   const threadUpdateMany = vi.fn();
-  const messageFindFirst = vi.fn();
   const brandFindFirst = vi.fn();
 
   const logger = {
@@ -81,10 +71,9 @@ describe('AgentScopeContextService', () => {
   } satisfies ServerLogger;
 
   const prisma = {
-    agentMessage: { findFirst: messageFindFirst },
     agentThread: { findFirst: threadFindFirst, updateMany: threadUpdateMany },
     brand: { findFirst: brandFindFirst },
-  } as unknown as Pick<ServerPrisma, 'agentMessage' | 'agentThread' | 'brand'>;
+  } as unknown as Pick<ServerPrisma, 'agentThread' | 'brand'>;
 
   let service: AgentScopeContextService;
 
@@ -97,7 +86,6 @@ describe('AgentScopeContextService', () => {
     );
     threadFindFirst.mockResolvedValue(null);
     threadUpdateMany.mockResolvedValue({ count: 1 });
-    messageFindFirst.mockResolvedValue(null);
     brandFindFirst.mockResolvedValue({ id: 'brand-1' });
   });
 
@@ -143,7 +131,6 @@ describe('AgentScopeContextService', () => {
       expect(result.initialBrandId).toBeUndefined();
       expect(result.initialScopeFields).toEqual({
         contextVersion: 1,
-        isLegacyBrandFallbackEligible: false,
         scopeChangeProvenance: [],
       });
     });
@@ -266,7 +253,6 @@ describe('AgentScopeContextService', () => {
       expect(result.existingScope).toEqual({
         brandId: 'brand-1',
         contextVersion: 3,
-        isLegacyFallback: false,
         isVersionExplicit: true,
         organizationId: 'org-1',
         provenanceId: 'prov-2',
@@ -345,9 +331,9 @@ describe('AgentScopeContextService', () => {
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
 
-    it('returns an unbranded explicit scope for an ineligible legacy thread', async () => {
+    it('returns an unbranded explicit scope for a thread with no brand', async () => {
       threadFindFirst.mockResolvedValue(
-        makeThread({ brandId: null, isLegacyBrandFallbackEligible: false }),
+        makeThread({ brandId: null }),
       );
 
       const result = await service.prepareForTurn({
@@ -357,7 +343,6 @@ describe('AgentScopeContextService', () => {
       });
 
       expect(result.existingScope?.brandId).toBeUndefined();
-      expect(result.existingScope?.isLegacyFallback).toBe(false);
       expect(logger.log).toHaveBeenCalledWith(
         'agent_context_compatibility_read',
         expect.objectContaining({
@@ -365,138 +350,6 @@ describe('AgentScopeContextService', () => {
           source: 'explicit_thread_scope',
         }),
       );
-    });
-  });
-
-  describe('prepareForTurn (legacy brand fallback)', () => {
-    const legacyThread = makeThread({
-      brandId: null,
-      isLegacyBrandFallbackEligible: true,
-    });
-
-    it('resolves the fallback brand from the execution policy', async () => {
-      threadFindFirst.mockResolvedValue(legacyThread);
-
-      const result = await service.prepareForTurn({
-        organizationId: 'org-1',
-        policyBrandId: 'brand-policy',
-        threadId: 'thread-1',
-        userId: 'user-1',
-      });
-
-      expect(result.existingScope).toMatchObject({
-        brandId: 'brand-policy',
-        isLegacyFallback: true,
-        source: 'legacy_execution_policy',
-      });
-    });
-
-    it('resolves the fallback brand from the latest branded message', async () => {
-      threadFindFirst.mockResolvedValue(legacyThread);
-      messageFindFirst.mockResolvedValue({ brandId: 'brand-msg' });
-
-      const result = await service.prepareForTurn({
-        organizationId: 'org-1',
-        threadId: 'thread-1',
-        userId: 'user-1',
-      });
-
-      expect(messageFindFirst).toHaveBeenCalledWith({
-        orderBy: { createdAt: 'desc' },
-        select: { brandId: true },
-        where: {
-          brandId: { not: null },
-          isDeleted: false,
-          organizationId: 'org-1',
-          threadId: 'thread-1',
-        },
-      });
-      expect(result.existingScope).toMatchObject({
-        brandId: 'brand-msg',
-        source: 'legacy_message_history',
-      });
-    });
-
-    it('falls back to organization-only when no brand can be inferred', async () => {
-      threadFindFirst.mockResolvedValue(legacyThread);
-
-      const result = await service.prepareForTurn({
-        organizationId: 'org-1',
-        threadId: 'thread-1',
-        userId: 'user-1',
-      });
-
-      expect(result.existingScope).toMatchObject({
-        brandId: undefined,
-        isLegacyFallback: true,
-        source: 'legacy_organization_only',
-      });
-    });
-
-    it('increments the fallback counter under a guarded conditional update', async () => {
-      threadFindFirst.mockResolvedValue(legacyThread);
-
-      await service.prepareForTurn({
-        organizationId: 'org-1',
-        policyBrandId: 'brand-policy',
-        threadId: 'thread-1',
-        userId: 'user-1',
-      });
-
-      expect(threadUpdateMany).toHaveBeenCalledWith({
-        data: {
-          legacyBrandFallbackCount: { increment: 1 },
-          legacyBrandFallbackLastBrandId: 'brand-policy',
-          legacyBrandFallbackLastSource: 'legacy_execution_policy',
-          legacyBrandFallbackLastUsedAt: expect.any(Date),
-        },
-        where: {
-          brandId: null,
-          contextVersion: 3,
-          id: 'thread-1',
-          isDeleted: false,
-          isLegacyBrandFallbackEligible: true,
-          legacyBrandFallbackCount: { lt: 20 },
-          organizationId: 'org-1',
-          userId: 'user-1',
-        },
-      });
-    });
-
-    it('refuses once the compatibility budget is exhausted', async () => {
-      threadFindFirst.mockResolvedValue(
-        makeThread({
-          brandId: null,
-          isLegacyBrandFallbackEligible: true,
-          legacyBrandFallbackCount: 20,
-        }),
-      );
-
-      await expect(
-        service.prepareForTurn({
-          organizationId: 'org-1',
-          threadId: 'thread-1',
-          userId: 'user-1',
-        }),
-      ).rejects.toMatchObject({
-        response: { code: 'legacy_agent_context_upgrade_required' },
-      });
-    });
-
-    it('refuses when the guarded counter update loses a race', async () => {
-      threadFindFirst.mockResolvedValue(legacyThread);
-      threadUpdateMany.mockResolvedValueOnce({ count: 0 });
-
-      await expect(
-        service.prepareForTurn({
-          organizationId: 'org-1',
-          policyBrandId: 'brand-policy',
-          threadId: 'thread-1',
-          userId: 'user-1',
-        }),
-      ).rejects.toMatchObject({
-        response: { code: 'legacy_agent_context_upgrade_required' },
-      });
     });
   });
 
@@ -617,23 +470,7 @@ describe('AgentScopeContextService', () => {
       ).rejects.toBeInstanceOf(HttpException);
     });
 
-    it('still rewrites a legacy-eligible thread whose brand already matches', async () => {
-      threadFindFirst.mockResolvedValue(
-        makeThread({ brandId: 'brand-1', isLegacyBrandFallbackEligible: true }),
-      );
-
-      await service.mutateBrandScope({
-        brandId: 'brand-1',
-        expectedContextVersion: 3,
-        organizationId: 'org-1',
-        threadId: 'thread-1',
-        userId: 'user-1',
-      });
-
-      expect(threadUpdateMany).toHaveBeenCalled();
-    });
-
-    it('bumps the version, clears legacy eligibility and appends provenance', async () => {
+    it('bumps the version and appends provenance', async () => {
       threadFindFirst.mockResolvedValue(
         makeThread({
           brandId: 'brand-old',
@@ -652,7 +489,6 @@ describe('AgentScopeContextService', () => {
       const call = threadUpdateMany.mock.calls[0][0];
       expect(call.data.brandId).toBe('brand-1');
       expect(call.data.contextVersion).toEqual({ increment: 1 });
-      expect(call.data.isLegacyBrandFallbackEligible).toBe(false);
       expect(call.data.scopeChangeProvenance).toEqual([
         { id: 'prov-0' },
         expect.objectContaining({
@@ -1008,27 +844,6 @@ describe('AgentScopeContextService', () => {
       ).resolves.toBeUndefined();
     });
 
-    it('exempts a legacy fallback scope from the explicit-version rule', async () => {
-      threadFindFirst.mockResolvedValue(
-        makeThread({
-          brandId: null,
-          legacyBrandFallbackLastBrandId: 'brand-1',
-          legacyBrandFallbackLastSource: 'legacy_execution_policy',
-        }),
-      );
-
-      await expect(
-        service.assertConsequentialBoundary(
-          makeScope({
-            isLegacyFallback: true,
-            isVersionExplicit: false,
-            source: 'legacy_execution_policy',
-          }),
-          'workflow',
-        ),
-      ).resolves.toBeUndefined();
-    });
-
     it('allows a boundary whose scope still matches the thread', async () => {
       threadFindFirst.mockResolvedValue(makeThread({ brandId: 'brand-1' }));
 
@@ -1074,26 +889,6 @@ describe('AgentScopeContextService', () => {
 
       await expect(
         service.assertConsequentialBoundary(makeScope(), 'tool'),
-      ).rejects.toBeInstanceOf(ConflictException);
-    });
-
-    it('blocks a legacy fallback whose recorded brand drifted', async () => {
-      threadFindFirst.mockResolvedValue(
-        makeThread({
-          brandId: null,
-          legacyBrandFallbackLastBrandId: 'brand-other',
-          legacyBrandFallbackLastSource: 'legacy_execution_policy',
-        }),
-      );
-
-      await expect(
-        service.assertConsequentialBoundary(
-          makeScope({
-            isLegacyFallback: true,
-            source: 'legacy_execution_policy',
-          }),
-          'workflow',
-        ),
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
@@ -1166,7 +961,6 @@ describe('Cloud actor authorization across persisted thread reuse', () => {
       member: { findFirst: findMember },
       brand: { findFirst: findBrand },
       agentThread: { findFirst: findThread, updateMany: updateThread },
-      agentMessage: { findFirst: vi.fn() },
     };
     const service = new AgentScopeContextService(
       prisma as never,

@@ -20,7 +20,6 @@ function fixture(operation: 'create' | 'rename' = 'rename') {
   const scope: ValidatedAgentScope = {
     brandId: thread.brandId ?? undefined,
     contextVersion: 2,
-    isLegacyFallback: false,
     isVersionExplicit: true,
     source: 'explicit',
     organizationId: 'org',

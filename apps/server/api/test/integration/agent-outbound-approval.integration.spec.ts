@@ -247,7 +247,6 @@ describe('agent approval for public actions with PostgreSQL', () => {
     threadId,
     brandId,
     contextVersion: 1,
-    isLegacyFallback: false,
     isVersionExplicit: true,
     source: 'explicit' as const,
   });

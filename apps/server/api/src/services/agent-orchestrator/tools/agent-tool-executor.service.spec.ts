@@ -187,7 +187,6 @@ describe('AgentToolExecutorService', () => {
     validatedScope: {
       brandId,
       contextVersion: 3,
-      isLegacyFallback: false,
       isVersionExplicit: true,
       organizationId: testId('org'),
       source: 'explicit',
@@ -5176,7 +5175,6 @@ describe('AgentToolExecutorService', () => {
         validatedScope: {
           brandId: 'brand-1',
           contextVersion: 1,
-          isLegacyFallback: false,
           isVersionExplicit: true,
           organizationId: testId('org'),
           source: 'explicit',
@@ -6991,7 +6989,6 @@ describe('AgentToolExecutorService', () => {
         validatedScope: {
           brandId: 'brand-1',
           contextVersion: 2,
-          isLegacyFallback: false,
           isVersionExplicit: true,
           organizationId: testId('org2'),
           source: 'explicit',

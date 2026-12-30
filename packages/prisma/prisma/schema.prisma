@@ -5685,11 +5685,6 @@ model AgentThread {
   parentThreadId                 String?
   parentThread                   AgentThread? @relation("agent_thread_parent", fields: [parentThreadId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
   scopeChangeProvenance          Json         @default("[]")
-  isLegacyBrandFallbackEligible  Boolean      @default(false)
-  legacyBrandFallbackCount       Int          @default(0)
-  legacyBrandFallbackLastUsedAt  DateTime?
-  legacyBrandFallbackLastSource  String?
-  legacyBrandFallbackLastBrandId String?
   isDeleted                      Boolean      @default(false)
   createdAt                      DateTime     @default(now())
   updatedAt                      DateTime     @updatedAt
@@ -5736,11 +5731,6 @@ model AgentMessage {
   artifactVersionPinIds              String[]     @default([])
   /// Canonical `users.id` of each teammate @-mentioned in the message (#9946).
   mentionedUserIds                   String[]     @default([])
-  isLegacyArtifactReferenceEligible  Boolean      @default(false)
-  artifactReferenceEligibleReadCount Int          @default(0)
-  legacyArtifactReferenceReadCount   Int          @default(0)
-  legacyArtifactReferenceLastUsedAt  DateTime?
-  legacyArtifactReferenceLastSource  String?
   isDeleted                          Boolean      @default(false)
   createdAt                          DateTime     @default(now())
   updatedAt                          DateTime     @updatedAt

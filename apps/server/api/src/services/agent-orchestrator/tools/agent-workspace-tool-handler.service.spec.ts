@@ -135,7 +135,6 @@ describe('AgentWorkspaceToolHandler.requestMediaUpload', () => {
       userId: 'user-1',
       threadId: 'thread-1',
       contextVersion: 1,
-      isLegacyFallback: false,
       isVersionExplicit: true,
       source: 'explicit',
     },

@@ -46,7 +46,6 @@ function scopedContext(brandId: string): ToolExecutionContext {
     validatedScope: {
       brandId,
       contextVersion: 1,
-      isLegacyFallback: false,
       isVersionExplicit: true,
       organizationId: 'org-1',
       source: 'explicit',

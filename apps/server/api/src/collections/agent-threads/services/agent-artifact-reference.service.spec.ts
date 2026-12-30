@@ -10,7 +10,6 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import {
-  ConflictException,
   ForbiddenException,
   HttpStatus,
 } from '@nestjs/common';
@@ -52,7 +51,6 @@ function createPrismaMock() {
     create: vi.fn(),
     findFirst: vi.fn(),
     findUnique: vi.fn(),
-    updateMany: vi.fn(),
   });
   return {
     agentMessage: delegate(),
@@ -461,11 +459,8 @@ describe('AgentArtifactReferenceService', () => {
           reference('ingredient', 'video-1'),
         ],
         id: 'message-1',
-        isLegacyArtifactReferenceEligible: false,
-        legacyArtifactReferenceReadCount: 0,
         metadata: {},
       });
-      prisma.agentMessage.updateMany.mockResolvedValue({ count: 1 });
     });
 
     async function readMessageOutputIds(): Promise<string[]> {
@@ -524,55 +519,19 @@ describe('AgentArtifactReferenceService', () => {
     });
   });
 
-  it('resolves only allowlisted canonical ids from an eligible legacy message', async () => {
+  it('reads no outputs from the cards of a message without references', async () => {
     prisma.agentMessage.findFirst.mockResolvedValue({
       artifactReferences: [],
       id: 'message-1',
-      isLegacyArtifactReferenceEligible: true,
-      legacyArtifactReferenceReadCount: 0,
-      metadata: {
-        mediaUrl: 'https://cdn.example/untrusted.mp4',
-        uiActions: [
-          {
-            contentId: 'ingredient-1',
-            images: ['https://cdn.example/copied.png'],
-            textContent: 'Copied presentation text',
-          },
-        ],
-      },
-    });
-    prisma.agentMessage.updateMany.mockResolvedValue({ count: 1 });
-    prisma.ingredient.findFirst.mockResolvedValue({
-      brandId,
-      id: 'ingredient-1',
-      organizationId: orgId,
-      sources: [],
-      version: 1,
+      metadata: { uiActions: [{ contentId: 'ingredient-1' }] },
     });
 
-    const resolved = await service.resolveMessageReferences({
-      messageId: 'message-1',
-      readContext: { brandId, organizationId: orgId },
-      telemetry: { client: 'web', deployment: 'saas' },
-    });
-
-    expect(resolved).toHaveLength(1);
-    expect(resolved[0].reference).toMatchObject({
-      kind: 'ingredient',
-      recordId: 'ingredient-1',
-    });
-    expect(logger.log).toHaveBeenCalledWith(
-      'agent_artifact_reference_read',
-      expect.objectContaining({
-        client: 'web',
-        deployment: 'saas',
-        organizationId: orgId,
-        resolution: 'legacy-message',
+    await expect(
+      service.resolveMessageReferences({
+        messageId: 'message-1',
+        readContext: { brandId, organizationId: orgId },
       }),
-    );
-    expect(JSON.stringify(logger.log.mock.calls)).not.toMatch(
-      /brandId|messageId|ingredient-1|Copied presentation text/,
-    );
+    ).resolves.toEqual([]);
   });
 
   describe('for a reader held to some brands', () => {
@@ -601,10 +560,6 @@ describe('AgentArtifactReferenceService', () => {
     beforeEach(() => {
       messageLimits = [];
       prisma.post.findFirst.mockImplementation(findRecord);
-      prisma.agentMessage.updateMany.mockImplementation(async () => {
-        messageLimits.push(getBrandLimit());
-        return { count: 1 };
-      });
     });
 
     function storeMessage(message: Record<string, unknown>) {
@@ -613,8 +568,6 @@ describe('AgentArtifactReferenceService', () => {
         return {
           artifactReferences: [],
           id: 'message-1',
-          isLegacyArtifactReferenceEligible: false,
-          legacyArtifactReferenceReadCount: 0,
           metadata: {},
           ...message,
         };
@@ -630,31 +583,13 @@ describe('AgentArtifactReferenceService', () => {
       return resolved.map((item) => item.reference.recordId);
     }
 
-    it.each([
-      [
-        'typed references',
-        {
-          artifactReferences: [
-            reference('post', 'post-kept'),
-            { ...reference('post', 'post-lost'), brandId: lostBrandId },
-          ],
-        },
-      ],
-      [
-        'legacy references',
-        {
-          isLegacyArtifactReferenceEligible: true,
-          metadata: {
-            uiActions: [{ contentId: 'post-kept' }, { contentId: 'post-lost' }],
-          },
-        },
-      ],
-    ])('leaves out records of a brand they lost: %s', async (kind, message) => {
-      if (kind === 'legacy references') {
-        // A legacy id is looked up as an ingredient.
-        prisma.ingredient.findFirst.mockImplementation(findRecord);
-      }
-      storeMessage(message);
+    it('leaves out records of a brand they lost', async () => {
+      storeMessage({
+        artifactReferences: [
+          reference('post', 'post-kept'),
+          { ...reference('post', 'post-lost'), brandId: lostBrandId },
+        ],
+      });
 
       await expect(readIds()).resolves.toEqual(['post-kept', 'post-lost']);
       await expect(readIds([brandId])).resolves.toEqual(['post-kept']);
@@ -672,20 +607,4 @@ describe('AgentArtifactReferenceService', () => {
     });
   });
 
-  it('stops legacy compatibility after the bounded read limit', async () => {
-    prisma.agentMessage.findFirst.mockResolvedValue({
-      artifactReferences: [],
-      id: 'message-1',
-      isLegacyArtifactReferenceEligible: true,
-      legacyArtifactReferenceReadCount: 20,
-      metadata: {},
-    });
-
-    await expect(
-      service.resolveMessageReferences({
-        messageId: 'message-1',
-        readContext: { organizationId: orgId },
-      }),
-    ).rejects.toBeInstanceOf(ConflictException);
-  });
 });

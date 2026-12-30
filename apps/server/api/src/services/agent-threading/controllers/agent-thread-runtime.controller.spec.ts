@@ -57,7 +57,6 @@ describe('Threading AgentThreadRuntimeController', () => {
     prepareForTurn.mockResolvedValue({
       existingScope: {
         contextVersion: 1,
-        isLegacyFallback: false,
         isVersionExplicit: true,
         organizationId,
         source: 'explicit',
@@ -341,7 +340,6 @@ describe('Threading AgentThreadRuntimeController', () => {
     const ownerUserId = 'user_owner';
     const sharedScope = {
       contextVersion: 1,
-      isLegacyFallback: false,
       isVersionExplicit: true,
       organizationId,
       source: 'explicit',

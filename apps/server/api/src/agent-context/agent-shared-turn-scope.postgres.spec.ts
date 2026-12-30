@@ -71,7 +71,7 @@ describe.skipIf(!connectionString)(
       new AgentScopeContextService(
         database() as unknown as Pick<
           ServerPrisma,
-          'agentMessage' | 'agentThread' | 'brand'
+          'agentThread' | 'brand'
         >,
         logger,
         brandAccess(),

@@ -1138,7 +1138,6 @@ describe('AgentWorkflowToolExecuteService partial reruns', () => {
     validatedScope: {
       brandId: 'brand-1',
       contextVersion: 2,
-      isLegacyFallback: false,
       isVersionExplicit: true,
       organizationId: 'org-1',
       source: 'explicit',

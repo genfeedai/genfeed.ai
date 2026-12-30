@@ -63,9 +63,7 @@ export interface AgentArtifactReferenceReadContext {
   organizationId: string;
 }
 
-export type AgentArtifactReferenceResolutionSource =
-  | 'canonical'
-  | 'legacy-message';
+export type AgentArtifactReferenceResolutionSource = 'canonical';
 
 /**
  * A canonical serializer result plus the reference and optional immutable pin

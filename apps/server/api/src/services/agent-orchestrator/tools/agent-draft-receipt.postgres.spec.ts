@@ -307,7 +307,6 @@ describe.skipIf(!connectionString)(
         const scope: ValidatedAgentScope = {
           brandId: brand.id,
           contextVersion: 2,
-          isLegacyFallback: false,
           isVersionExplicit: true,
           organizationId: organization.id,
           source: 'explicit',
