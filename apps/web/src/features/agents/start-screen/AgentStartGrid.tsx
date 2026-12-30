@@ -84,7 +84,7 @@ export function AgentStartGrid({
         >
           <Button
             ariaLabel={label}
-            className="absolute inset-0 z-10 size-full rounded-card focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="absolute inset-0 z-10 size-full"
             onClick={() => onSend(prompt)}
             variant={ButtonVariant.UNSTYLED}
             withWrapper={false}

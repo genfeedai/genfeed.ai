@@ -40,6 +40,8 @@ export default function MediaTile({
     <div
       className={cn(
         'group group/tile relative w-full cursor-pointer overflow-hidden rounded-card bg-card shadow-border',
+        // A button that covers the tile shows its focus on the tile's own edge.
+        'has-[>button:focus-visible]:ring-2 [&>button]:outline-hidden has-[>button:focus-visible]:ring-ring',
         className,
         isSelected && SELECTED_CARD_CLASS,
       )}
