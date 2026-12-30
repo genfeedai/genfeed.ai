@@ -109,49 +109,12 @@ are safe to run again, but Prisma records the migration as failed and refuses ev
 
 ## Replies stored as posts (v0.3.43)
 
-A reply is a comment (#13112). From v0.3.43 a new reply is stored only as a comment, and the
-database client refuses to add one to `source_posts` or `posts` (#13113). A segment of the
-brand's own thread stays a post. Replies collected or captured before are copied from
-`source_posts` and `posts` into `social_messages`, and each original points at its comment
-through `replacedByMessageId`. A replaced original is no longer read, so a reply is shown and
-counted once at every moment. Nothing is deleted, and nothing is announced: no unread count,
-notification, workflow or credit charge.
+A reply is a comment (#13112). The release after v0.3.43 removes the commands that copied
+replies stored as posts into comments.
 
-1. **Release.** The deploy runs the migrations. Replies that are not copied yet are still
-   read from where they are.
-2. **Copy.** Hosted: run the workflow "Seed hosted SaaS" with `legacy-replies-copy`, first
-   without and then with `live`. Each reply commits its comment and its pointer together, so
-   an interrupted run is finished by running it again. Repeat it until a dry run prints
-   `count copy nothing left`, or reports `copied=0`, `commentDeleted=0` and `failed=0` on
-   every line. Self-hosted: every start does this.
-3. **Hide.** `legacy-replies-hide`, first without and then with `live`. It soft-deletes only
-   originals whose comment exists, and refuses while a reply is left to copy.
-
-**Going back to v0.3.42.** That release reads replies only from the originals, so run
-`legacy-replies-undo` with `live` first. It brings back every hidden original except one whose
-comment a person has deleted since. What v0.3.42 does not show afterwards is anything only a
-comment holds: every reply collected or captured since v0.3.43. Its collector stores a recent
-one again when it next meets it.
-
-v0.3.42 also cannot read the receipt of a like, repost or answer sent from the following feed
-to a reply that is a comment, because such a receipt names no post. Repeating that same request
-fails there instead of returning its saved result; nothing is sent twice. Count them first:
-
-```sql
-SELECT count(*) FROM "source_post_native_actions" WHERE "postId" IS NULL;
-```
-
-By hand, against the database in `DATABASE_URL`, from the root of the server image:
-
-```sh
-node -r tsconfig-paths/register apps/server/dist/apps/api-legacy-replies/main copy --live
-```
-
-Replace `copy` with `hide` or `undo`; leave out `--live` for a dry run.
-
-The copy leaves three things where they are: an X reply to the brand's own post, which is
-part of a thread and stays a post; a reply without a platform id; and a reply in a thread a
-person deleted.
+- A self-hosted installation must start once on v0.3.43 before it upgrades further.
+  Otherwise replies stored as posts are not copied into comments.
+- There is no way back to v0.3.42.
 
 ## Credential encryption v1
 

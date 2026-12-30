@@ -27,7 +27,6 @@
       ],
       "outputs": [
         "$TURBO_ROOT$/apps/server/dist/apps/workers/**",
-        "$TURBO_ROOT$/apps/server/dist/apps/workers-default-queue-drain/**",
         "$TURBO_ROOT$/apps/server/dist/apps/workers-fal-model-sync/**",
         "$TURBO_ROOT$/apps/server/dist/server/workers/**"
       ]

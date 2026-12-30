@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stop hook: Biome and the tenant-scope guard over every file the session left
 # changed, however it was edited. The Edit|Write hooks never see an edit made
-# through Bash, and in the instruction ablation (scripts/agent-ablation) all 18
+# through Bash, and in the instruction ablation all 18
 # agent runs edited only through Bash, so those hooks never fired once.
 # Exit 2 hands the findings back to the agent before it can finish; a second
 # stop in a row (stop_hook_active) is let through so it cannot loop.

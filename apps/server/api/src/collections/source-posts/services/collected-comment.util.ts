@@ -26,7 +26,7 @@ const MAX_DROPS = 10;
  * Stores a collected reply as a comment: the brand's own when it comes from its
  * own account, else an observed one. The comment keeps what the feeds show.
  */
-export const storeCollectedReply = traced(
+const storeCollectedReply = traced(
   'storeCollectedReply',
   (
     db: CommentStore,
