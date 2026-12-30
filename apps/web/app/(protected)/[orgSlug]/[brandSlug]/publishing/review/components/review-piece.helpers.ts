@@ -2,6 +2,7 @@ import type {
   IReviewInboxItem,
   ITurboRunSummary,
 } from '@genfeedai/contracts/interfaces';
+import { containsHtmlTag } from '@helpers/security/html-markup.helper';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import type {
   ReviewDraftPiece,
@@ -12,7 +13,6 @@ import type {
 import { isReadyToReview } from './review-state';
 
 const READING_FORMATS: ReadonlySet<string> = new Set(['article', 'newsletter']);
-const HTML_TAG_PATTERN = /<[a-z][^<>]*>/i;
 const PARAGRAPH_BREAK_PATTERN = /\n+/;
 
 /** Unique across drafts and requests, for selection and React keys. */
@@ -89,17 +89,13 @@ export function isReadingFormat(format: string | undefined): boolean {
   return READING_FORMATS.has(String(format ?? '').toLowerCase());
 }
 
-export function isHtmlText(text: string): boolean {
-  return HTML_TAG_PATTERN.test(text);
-}
-
 /** A card's heading and excerpt: the first paragraph, then what follows it. */
 export function splitDraftText(text: string): {
   excerpt: string;
   title: string;
 } {
   const plainText = (
-    isHtmlText(text) ? stripHtmlToPlainText(text) : text
+    containsHtmlTag(text) ? stripHtmlToPlainText(text) : text
   ).trim();
   const [title = '', ...rest] = plainText.split(PARAGRAPH_BREAK_PATTERN);
   return { excerpt: rest.join(' ').trim(), title: title.trim() };

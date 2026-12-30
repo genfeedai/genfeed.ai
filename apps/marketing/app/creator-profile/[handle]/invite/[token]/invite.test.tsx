@@ -2,7 +2,13 @@
 
 import '@testing-library/jest-dom/vitest';
 import { hasPrivatePath } from '@genfeedai/helpers/security/private-path.helper';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -78,6 +84,13 @@ function inviteDocument(isClaimable = true) {
             replies: [{ media: [], text: 'And here is the reply.' }],
             text: 'A thread opens here.',
           },
+          {
+            id: 'item-3',
+            media: [],
+            platform: null,
+            replies: [],
+            text: 'No network chosen yet.',
+          },
         ],
       },
       id: 'preview',
@@ -130,6 +143,24 @@ describe('the private link page', () => {
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith(`${API}/${TOKEN}`, {
       cache: 'no-store',
     });
+  });
+
+  it('calls a draft with no network a post, on the page and in Markdown', async () => {
+    render(await InvitePage(params()));
+    const markdown = await (
+      await getMarkdown(new Request('https://x'), params())
+    ).text();
+
+    const card = screen.getByRole('article', { name: 'Post draft' });
+    expect(card).toBeVisible();
+    // "@handle on <network>" is only said when there is a network.
+    expect(within(card).queryByText(/^@\S+ on/)).not.toBeInTheDocument();
+    expect(
+      within(
+        screen.getByRole('article', { name: 'Instagram draft' }),
+      ).getByText(/^@\S+ on Instagram$/),
+    ).toBeInTheDocument();
+    expect(markdown).toContain('### 3. Post draft');
   });
 
   it('counts the visit and claims only from the browser', async () => {

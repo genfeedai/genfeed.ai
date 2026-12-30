@@ -233,6 +233,13 @@ describe('ContentPreviewsService', () => {
     expect(second.items[0].media[0].url).not.toBe(first.items[0].media[0].url);
   });
 
+  it('shows a draft with no network yet without inventing one', async () => {
+    world.posts.push(draft('post_n', { platform: null }));
+    const { token } = await mint({ postIds: ['post_n'] });
+
+    expect((await read(token)).items[0].platform).toBeNull();
+  });
+
   it('never shows a post that is published, scheduled, deleted or in another organization', async () => {
     world.posts.push(
       draft('published', { publishedAt: new Date(NOW), status: 'public' }),

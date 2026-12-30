@@ -35,8 +35,10 @@ import type { TurboRunService } from '@api/services/turbo-run/turbo-run.service'
 import {
   AgentAutonomyMode,
   AgentPublishDecision,
+  type Platform,
   PostCategory,
   PostVisibility,
+  parsePlatform,
   ReleaseStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
@@ -472,6 +474,19 @@ export function readAgentPostText(
  * changes only when `mediaUrls` is sent (an empty list removes it). A missing
  * or foreign draft fails, so an edit never leaves a second copy behind.
  */
+const UNKNOWN_DRAFT_PLATFORM_ERROR =
+  'Unknown platform. Name one network, such as linkedin, instagram or twitter.';
+
+/** The network a draft is written for, known before an account is connected. */
+function readDraftPlatform(
+  params: Record<string, unknown>,
+): { platform?: Platform } | { error: string } {
+  const value = readOptionalString(params.platform);
+  if (!value) return {};
+  const platform = parsePlatform(value);
+  return platform ? { platform } : { error: UNKNOWN_DRAFT_PLATFORM_ERROR };
+}
+
 const updateAgentDraft = traced(
   'updateAgentDraft',
   async (
@@ -504,6 +519,10 @@ const updateAgentDraft = traced(
     if (firstComment && 'error' in firstComment) {
       return { creditsUsed: 0, error: firstComment.error, success: false };
     }
+    const network = readDraftPlatform(params);
+    if ('error' in network) {
+      return { creditsUsed: 0, error: network.error, success: false };
+    }
     const isChangingMedia = Array.isArray(params.mediaUrls);
     const media = await resolveDraftMediaUrls({
       brandId,
@@ -521,12 +540,13 @@ const updateAgentDraft = traced(
       text === undefined &&
       title === undefined &&
       !isChangingMedia &&
+      !network.platform &&
       !firstComment
     ) {
       return {
         creditsUsed: 0,
         error:
-          'Send content, title, mediaUrls or firstComment to change on the draft. Use an empty mediaUrls list to remove its media.',
+          'Send content, title, platform, mediaUrls or firstComment to change on the draft. Use an empty mediaUrls list to remove its media.',
         success: false,
       };
     }
@@ -536,6 +556,7 @@ const updateAgentDraft = traced(
       {
         ...(text !== undefined ? { description: text } : {}),
         ...(title !== undefined ? { label: title } : {}),
+        ...network,
         ...(isChangingMedia
           ? {
               category: isClearingMedia ? PostCategory.TEXT : media.category,
@@ -642,6 +663,10 @@ export async function createAgentTextDraft(
   if (firstComment && 'error' in firstComment) {
     return { creditsUsed: 0, error: firstComment.error, success: false };
   }
+  const network = readDraftPlatform(params);
+  if ('error' in network) {
+    return { creditsUsed: 0, error: network.error, success: false };
+  }
   const text = readAgentPostText(params) ?? '';
   if (!text && media.ingredientIds.length === 0) {
     return {
@@ -665,6 +690,7 @@ export async function createAgentTextDraft(
       ...(media.category ? { category: media.category } : {}),
       label: title,
       organizationId: ctx.organizationId,
+      ...network,
       source: 'agent',
       targetExecutionState: TargetExecutionState.DRAFT,
       userId: ctx.userId,
@@ -705,7 +731,7 @@ export async function createAgentTextDraft(
     ingredientId: media.ingredientIds[0],
     label: savedTitle,
     logger,
-    platform: readOptionalString(params.platform),
+    platform: network.platform,
     postId,
     turboRunService,
   });

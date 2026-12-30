@@ -28,10 +28,12 @@ export interface TurboRunListQuery {
 
 export interface TurboRunActionRequest {
   action: 'approve' | 'reject' | 'request_changes';
+  /** The accounts approved drafts go to, one post each. Needs a date. */
+  credentialIds?: string[];
   feedback?: string;
   itemIds: string[];
   rejectionReason?: ReviewRejectionReason;
-  /** A new date for the approved drafts; needed when theirs has passed. */
+  /** When the approved drafts go out; needed when theirs has passed. */
   scheduledDate?: string;
 }
 

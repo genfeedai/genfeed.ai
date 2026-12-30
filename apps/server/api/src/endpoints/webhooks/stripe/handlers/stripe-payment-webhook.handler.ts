@@ -59,6 +59,7 @@ export class StripePaymentWebhookHandler {
       takesCredits: true,
     });
     await this.referralsService.applyPaymentReversal({
+      currency: charge.currency,
       disputed: false,
       refundedAmountCents: charge.amount_refunded,
       stripePaymentIntentId: paymentIntentId,
@@ -78,6 +79,7 @@ export class StripePaymentWebhookHandler {
       takesCredits: !isInquiry(dispute),
     });
     await this.referralsService.applyPaymentReversal({
+      currency: dispute.currency,
       disputed: true,
       refundedAmountCents: dispute.amount,
       stripePaymentIntentId: paymentIntentId,

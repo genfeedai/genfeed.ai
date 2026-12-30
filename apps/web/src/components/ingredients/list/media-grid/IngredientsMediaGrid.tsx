@@ -20,6 +20,7 @@ import IngredientTileOverlays from '@/components/ingredients/ingredient-tile-ove
 import type {
   IngredientMediaTileProps,
   IngredientsMediaGridProps,
+  IngredientsMediaGridSkeletonProps,
 } from '@/props/content/ingredient.props';
 import IngredientAudioTile from './IngredientAudioTile';
 import IngredientTextTile from './IngredientTextTile';
@@ -29,6 +30,9 @@ import { groupIngredientsByTime } from './ingredient-time-groups.util';
 
 const NOOP = () => {};
 const VIRTUALIZE_THRESHOLD = 24;
+/** Column width for the side panel: two columns at its default width. */
+export const SIDE_PANEL_COLUMN_WIDTH = 160;
+
 function getIngredientKey(ingredient: IIngredient): string {
   return ingredient.id;
 }
@@ -47,10 +51,13 @@ function getIngredientSpan(ingredient: IIngredient): number {
   );
 }
 
-export function IngredientsMediaGridSkeleton() {
+export function IngredientsMediaGridSkeleton({
+  count = 12,
+  minColumnWidth,
+}: IngredientsMediaGridSkeletonProps) {
   return (
-    <Masonry>
-      {Array.from({ length: 12 }).map((_, index) => (
+    <Masonry minColumnWidth={minColumnWidth}>
+      {Array.from({ length: count }).map((_, index) => (
         <Skeleton
           // biome-ignore lint/suspicious/noArrayIndexKey: Fixed loading slots have positional identity.
           key={index}
@@ -159,6 +166,7 @@ export default function IngredientsMediaGrid({
   isActionsEnabled = false,
   isDragEnabled = false,
   isTimeGroupingEnabled = true,
+  minColumnWidth,
   selectedIds = [],
   ...options
 }: IngredientsMediaGridProps) {
@@ -195,7 +203,7 @@ export default function IngredientsMediaGrid({
   };
 
   if (isLoading) {
-    return <IngredientsMediaGridSkeleton />;
+    return <IngredientsMediaGridSkeleton minColumnWidth={minColumnWidth} />;
   }
 
   if (items.length === 0) {
@@ -230,6 +238,7 @@ export default function IngredientsMediaGrid({
       getItemKey={getIngredientKey}
       getItemSpan={getIngredientSpan}
       items={columnItems}
+      minColumnWidth={minColumnWidth}
       renderItem={renderIngredient}
       virtualizeThreshold={shouldVirtualize ? 0 : VIRTUALIZE_THRESHOLD}
     />

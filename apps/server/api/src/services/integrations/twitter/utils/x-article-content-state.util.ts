@@ -1,5 +1,5 @@
+import { articleBodyToHtml } from '@genfeedai/helpers/content/article-body.helper';
 import { parseDocument } from 'htmlparser2';
-import { marked } from 'marked';
 import {
   type ArticleCreateDraftRequest,
   validateXArticleDraftRequest,
@@ -54,8 +54,6 @@ function isElementNode(node: DomNode): node is DomElementNode {
   return node.type === 'tag' || node.type === 'script' || node.type === 'style';
 }
 
-const HTML_BLOCK_TAG_PATTERN =
-  /<(?:p|h[1-6]|ul|ol|li|blockquote|pre|table|div|hr|figure|img|section|article|br)\b/i;
 const WHITESPACE_RUN_PATTERN = /[ \t\r\n]+/g;
 const LEADING_WHITESPACE_PATTERN = /^[ \t\r\n]+/;
 const TRAILING_WHITESPACE_PATTERN = /[ \t\r\n]+$/;
@@ -125,16 +123,9 @@ function normalizeWebUrl(raw: string | undefined): string | undefined {
   return undefined;
 }
 
-function normalizeToHtml(content: string): string {
-  const trimmed = content.trim();
-  if (!trimmed) return '';
-  if (HTML_BLOCK_TAG_PATTERN.test(trimmed)) return trimmed;
-  return marked.parse(trimmed, { async: false, gfm: true });
-}
-
 /** Extract unique valid `http(s)` inline image URLs from HTML or Markdown. */
 export function extractArticleImageUrls(content: string): string[] {
-  const html = normalizeToHtml(content);
+  const html = articleBodyToHtml(content);
   if (!html) return [];
 
   const document = parseDocument(html);
@@ -652,7 +643,7 @@ export function convertToXArticleDraft(
     throw new XArticleValidationError('X Article requires a non-empty title.');
   }
 
-  const html = normalizeToHtml(input.content);
+  const html = articleBodyToHtml(input.content);
   if (!html) {
     throw new XArticleValidationError(
       'X Article requires non-empty body content.',

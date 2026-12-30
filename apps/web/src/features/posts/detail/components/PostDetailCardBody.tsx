@@ -2,10 +2,12 @@
 
 import { Platform, PostStatus } from '@genfeedai/contracts';
 import {
+  isXArticleTargetSettings,
   resolveXLongPostSupport,
   X_CAPTION_LIMITS,
 } from '@genfeedai/contracts/api-types/contracts';
 import type { IIngredient, IPost } from '@genfeedai/contracts/interfaces';
+import { articleBodyToHtml } from '@helpers/content/article-body.helper';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import { calculateTweetLength } from '@helpers/formatting/tweet-length/tweet-length.helper';
 import {
@@ -94,7 +96,14 @@ export default function PostDetailCardBody({
   // HtmlContent read a string as HTML, where newlines are whitespace, so the
   // text is turned into paragraphs here. Stored HTML reaches the editor as is:
   // rewriting it would make the value differ from what the editor just typed.
-  const editorValue = plainTextToEditorHtml(descriptionValue);
+  // An X Article is stored as Markdown until its first edit.
+  const isArticle = isXArticleTargetSettings(
+    post.platform,
+    post.targetSettings,
+  );
+  const editorValue = isArticle
+    ? articleBodyToHtml(descriptionValue)
+    : plainTextToEditorHtml(descriptionValue);
   const tweetLength = calculateTweetLength(stripHtmlToPlainText(editorValue));
   // A thread post keeps the standard length; a stand-alone post is only counted.
   const isThreadPost = isThread || !isParent;
@@ -103,6 +112,7 @@ export default function PostDetailCardBody({
     : resolvePlatformCharLimit(Platform.TWITTER);
   const isTweetOverLimit = tweetLength > tweetLimit;
   const isLongPostLikelyRefused =
+    !isArticle &&
     !isThreadPost &&
     tweetLength > X_CAPTION_LIMITS.maxLength &&
     resolveXLongPostSupport(post.credential?.warmupSignals) === false;
@@ -189,7 +199,13 @@ export default function PostDetailCardBody({
 
         {/* Read-only content display for non-publisher scopes */}
         {!isEditable && post.description && (
-          <HtmlContent content={plainTextToHtml(post.description)} />
+          <HtmlContent
+            content={
+              isArticle
+                ? articleBodyToHtml(post.description)
+                : plainTextToHtml(post.description)
+            }
+          />
         )}
 
         {/* Carousel validation errors (edit mode only) */}

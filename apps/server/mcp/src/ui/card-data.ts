@@ -133,6 +133,14 @@ function withFollowUps(item: McpCard): McpCard {
   return actions.length ? { ...item, actions } : item;
 }
 
+/** Tools whose card draws a brand or organization logo the model must not get. */
+const BRAND_LOGO_TOOLS: ReadonlySet<string> = new Set([
+  'get_account',
+  'get_brands',
+  'get_orgs',
+  'onboard_brand',
+]);
+
 const FAILED_STATUS_PATTERN = /cancel|error|fail|reject/i;
 
 /** Short host status lines shown while a tool runs and once it returns. */
@@ -867,7 +875,7 @@ export function withCardResult<T extends McpAppResult>(
     ...result,
     structuredContent: {
       ...result.structuredContent,
-      ...(name === 'get_brands' || name === 'get_account'
+      ...(BRAND_LOGO_TOOLS.has(name)
         ? { data: withoutBrandLogos(record(result.structuredContent.data)) }
         : {}),
       genfeedCards: view,

@@ -355,6 +355,26 @@ describe('sanitize-html', () => {
     });
   });
 
+  describe('placeholders that look like tags', () => {
+    const post =
+      'Intro.\n\nSave qa/clip-<shot_id>.png\nfor <your-name>.\n\nEnd.';
+
+    it('keeps the paragraphs of plain text', () => {
+      const html =
+        '<p>Intro.</p><p>Save qa/clip-&lt;shot_id&gt;.png<br>for &lt;your-name&gt;.</p><p>End.</p>';
+      expect(plainTextToEditorHtml(post)).toBe(html);
+      expect(plainTextToHtml(post)).toBe(html);
+      expect(stripHtmlToPlainText(html)).toBe(post);
+    });
+
+    it('keeps the placeholder in the plain text', () => {
+      expect(stripHtmlToPlainText(post)).toBe(post);
+      expect(stripHtmlToPlainText('<p>Use <shot_id></p><o:p>x</o:p>')).toBe(
+        'Use <shot_id>\n\nx',
+      );
+    });
+  });
+
   describe('plainTextToEditorHtml', () => {
     it('hands markup to the editor exactly as the editor wrote it', () => {
       const html =

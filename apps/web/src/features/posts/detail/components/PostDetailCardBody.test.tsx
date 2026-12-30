@@ -98,6 +98,31 @@ describe('PostDetailCardBody', () => {
     expect(props.onDescriptionChange).not.toHaveBeenCalled();
   });
 
+  it('formats an X Article stored as Markdown', () => {
+    const props = buildProps({
+      descriptionValue: 'Intro.\n\n## Heading\n\n| A |\n|---|\n| 1 |',
+    });
+    render(
+      <PostDetailCardBody
+        {...props}
+        post={
+          {
+            ...props.post,
+            platform: 'twitter',
+            targetSettings: { postFormat: 'article' },
+          } as IPost
+        }
+      />,
+    );
+
+    const value = screen
+      .getByTestId('rich-text-editor')
+      .getAttribute('data-value');
+    expect(value).toContain('<p>Intro.</p>');
+    expect(value).toContain('<h2>Heading</h2>');
+    expect(value).toContain('<td>1</td>');
+  });
+
   it('feeds the editor back exactly what it wrote, so typing keeps the caret', () => {
     // The editor writes `<br>` and link attributes the sanitizer would
     // rewrite; a rewritten value resets the document after every keystroke.

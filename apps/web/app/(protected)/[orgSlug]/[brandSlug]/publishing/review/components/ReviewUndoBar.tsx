@@ -1,9 +1,4 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import { DATE_FORMATS } from '@helpers/formatting/date/date.helper';
-import {
-  formatDateInTimezone,
-  getBrowserTimezone,
-} from '@helpers/formatting/timezone/timezone.helper';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Undo2 } from 'lucide-react';
@@ -11,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import type { ReviewUndoBarProps } from '@/props/publishing/review-queue.props';
 import { useReviewKeys } from '../useReviewKeys';
 import ReviewKeyHint from './ReviewKeyHint';
+import { formatReviewDate } from './review-schedule.helpers';
 
 /** Says what was just decided, for as long as it can be taken back. */
 export default function ReviewUndoBar({ held, onUndo }: ReviewUndoBarProps) {
@@ -27,11 +23,7 @@ export default function ReviewUndoBar({ held, onUndo }: ReviewUndoBarProps) {
       <InlineMessage className="min-w-0 flex-1">
         {held.scheduledDate
           ? translate('approvedFor', {
-              date: formatDateInTimezone(
-                held.scheduledDate,
-                getBrowserTimezone(),
-                DATE_FORMATS.DISPLAY_DATETIME,
-              ),
+              date: formatReviewDate(held.scheduledDate),
             })
           : translate(held.action, { count })}
       </InlineMessage>

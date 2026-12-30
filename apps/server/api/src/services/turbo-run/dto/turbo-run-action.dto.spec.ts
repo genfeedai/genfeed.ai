@@ -8,6 +8,8 @@ import { type ArgumentMetadata, BadRequestException } from '@nestjs/common';
 
 const MAX_TURBO_RUN_ACTION_ITEMS = 100;
 
+const ACCOUNT = '3f0c2a4e-5b1d-4c7a-9e8f-1a2b3c4d5e6f';
+
 const metadata: ArgumentMetadata = {
   metatype: TurboRunActionDto,
   type: 'body',
@@ -52,5 +54,21 @@ describe('TurboRunActionDto', () => {
       response.errors.find((entry) => entry.property === 'itemIds')
         ?.constraints,
     ).toHaveProperty('arrayMaxSize');
+  });
+
+  it('accepts the accounts to approve for', async () => {
+    await expect(
+      pipe.transform({ ...buildBody(1), credentialIds: [ACCOUNT] }, metadata),
+    ).resolves.toMatchObject({ credentialIds: [ACCOUNT] });
+  });
+
+  it.each([
+    ['none', []],
+    ['the same one twice', [ACCOUNT, ACCOUNT]],
+    ['text that is no id', ['my-account']],
+  ])('refuses %s as the accounts to approve for', async (_case, ids) => {
+    await expect(
+      pipe.transform({ ...buildBody(1), credentialIds: ids }, metadata),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

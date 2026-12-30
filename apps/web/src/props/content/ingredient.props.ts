@@ -25,6 +25,12 @@ export interface IngredientTimeGroupHeadingProps {
   placement?: 'under-topbar' | 'under-column-header';
 }
 
+export interface IngredientsMediaGridSkeletonProps {
+  /** Placeholder tiles to draw. */
+  count?: number;
+  minColumnWidth?: number;
+}
+
 export interface IngredientsMediaGridProps extends IngredientMediaTileOptions {
   /** Shown when `items` is empty. Omit when the caller renders its own empty state. */
   emptyLabel?: string;
@@ -35,6 +41,8 @@ export interface IngredientsMediaGridProps extends IngredientMediaTileOptions {
   isLoading: boolean;
   /** Group newest-first lists under time headings. On unless a surface opts out. */
   isTimeGroupingEnabled?: boolean;
+  /** Narrower columns for a narrow container; the Library's width by default. */
+  minColumnWidth?: number;
   format?: IngredientFormat;
   selectedIds?: string[];
 }

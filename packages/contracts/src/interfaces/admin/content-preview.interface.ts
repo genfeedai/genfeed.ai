@@ -65,7 +65,8 @@ export interface IPublicContentPreviewPost {
 export interface IPublicContentPreviewItem extends IPublicContentPreviewPost {
   /** Position-based id, unrelated to database ids. */
   id: string;
-  platform: string;
+  /** Null while the draft has no network yet. */
+  platform: string | null;
   /** The rest of a thread, in order. */
   replies: IPublicContentPreviewPost[];
 }

@@ -1,5 +1,9 @@
 import { PostsLayoutContext } from '@contexts/posts/posts-layout-context';
 import {
+  ContextSidebarOutlet,
+  ContextSidebarProvider,
+} from '@genfeedai/contexts/ui/context-sidebar-context';
+import {
   ReviewDecision,
   TurboRunItemStatus,
   TurboRunStatus,
@@ -28,6 +32,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 
 const fixture = vi.hoisted(() => ({
+  brands: [] as Record<string, unknown>[],
   confirm: vi.fn(),
   draftContext: vi.fn(),
   inbox: {
@@ -105,11 +110,23 @@ vi.mock(
     useCollectionScope: () => fixture.scope,
   }),
 );
+vi.mock(
+  '@helpers/formatting/timezone/timezone.helper',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@helpers/formatting/timezone/timezone.helper')
+    >()),
+    getBrowserTimezone: () => 'UTC',
+  }),
+);
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => `/acme/main${path}` }),
 }));
+vi.mock('@hooks/navigation/use-settings-href/use-settings-href', () => ({
+  useSettingsModalHref: () => (page: string) => `?settings=${page}`,
+}));
 vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
-  useBrand: () => ({ brandId: 'brand-1', brands: [], credentials: [] }),
+  useBrand: () => ({ brandId: 'brand-1', brands: fixture.brands }),
 }));
 vi.mock(
   '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
@@ -145,10 +162,17 @@ vi.mock('@/features/posts/detail/components/PostDetailThreadPreview', () => ({
     preview,
     replies,
   }: {
-    preview: { release: { baseContent: string } };
+    preview: {
+      credential: { externalHandle?: string; externalName?: string };
+      release: { baseContent: string };
+      target: { platform: string };
+    };
     replies: { caption: string; id: string }[];
   }) => (
-    <div data-testid="post-preview">
+    <div
+      data-preview={`${preview.target.platform} ${preview.credential.externalHandle ?? preview.credential.externalName}`}
+      data-testid="post-preview"
+    >
       {preview.release.baseContent}
       {replies.map((reply) => (
         <p key={reply.id}>{reply.caption}</p>
@@ -270,11 +294,24 @@ function openPage(path = '') {
   });
   return render(
     <QueryClientProvider client={client}>
-      <PublishingLayout>
-        <ReviewQueueContent />
-      </PublishingLayout>
+      <ContextSidebarProvider>
+        <PublishingLayout>
+          <ReviewQueueContent />
+        </PublishingLayout>
+        <ContextSidebarOutlet testId="details" />
+      </ContextSidebarProvider>
     </QueryClientProvider>,
   );
+}
+
+function account(platform: string, overrides: Record<string, unknown> = {}) {
+  return {
+    externalHandle: `${platform}-handle`,
+    id: `account-${platform}`,
+    isConnected: true,
+    platform,
+    ...overrides,
+  };
 }
 
 const address = () => window.location.pathname + window.location.search;
@@ -302,6 +339,12 @@ describe('Approvals page', () => {
         window.dispatchEvent(new Event('test:address'));
       };
     }
+    fixture.brands = [
+      {
+        credentials: [account('twitter'), account('linkedin')],
+        id: 'brand-1',
+      },
+    ];
     fixture.scope = {
       brandId: 'brand-1',
       isReady: true,
@@ -500,11 +543,15 @@ describe('Approvals page', () => {
       expect(await screen.findByText('Caption of a2')).toBeVisible();
     });
 
-    it('approves a dated post without a stop, and asks for a missing date', async () => {
+    it('approves a dated article without a stop, and asks for a missing date', async () => {
       serverRuns = [
         run('run-a', [
-          draft('a1', { postId: 'post-1' }),
-          draft('a2', { postId: 'post-2', scheduledDate: undefined }),
+          draft('a1', { format: 'article', postId: 'post-1' }),
+          draft('a2', {
+            format: 'article',
+            postId: 'post-2',
+            scheduledDate: undefined,
+          }),
         ]),
       ];
       openPage();
@@ -557,8 +604,11 @@ describe('Approvals page', () => {
       openPage();
       await screen.findByText('Caption of a1');
 
-      await tap('Details');
-      await tap('Assign');
+      await userEvent.click(
+        within(screen.getByTestId('details')).getByRole('button', {
+          name: 'Assign',
+        }),
+      );
 
       expect(fixture.turbo.assignItem).toHaveBeenCalledWith(
         'run-a',
@@ -696,6 +746,7 @@ describe('Approvals page', () => {
 
   describe('late pieces', () => {
     const LATE = '2026-12-30T09:15:00.000Z';
+    const NEW_DATE = 'Approve for Jan 3, 09:15 AM';
 
     beforeEach(() => {
       serverRuns = [
@@ -708,15 +759,15 @@ describe('Approvals page', () => {
       await screen.findByText('Caption of a1');
       expect(screen.getByText('Late')).toBeVisible();
 
-      await userEvent.dblClick(button('Approve'));
-      await userEvent.click(button('Approve'));
+      await userEvent.dblClick(button('Choose a time'));
+      await userEvent.click(button(NEW_DATE));
       expect(
         screen.getByText(/Its time has passed. When should it go out/),
       ).toBeVisible();
       await letUndoEnd();
       expect(actions()).toEqual([]);
 
-      await tap('Approve');
+      await tap(NEW_DATE);
       expect(await screen.findByText('Caption of a2')).toBeVisible();
       expect(screen.queryByText('Late')).toBeNull();
       await letUndoEnd();
@@ -764,11 +815,19 @@ describe('Approvals page', () => {
       );
       expect(screen.queryByText('Late')).toBeNull();
 
-      await tap('Approve');
+      await tap('Approve for Jan 9, 09:00 AM');
       await letUndoEnd();
 
       expect(actions()).toEqual([
-        ['run-a', { action: 'approve', itemIds: ['a1'] }],
+        [
+          'run-a',
+          {
+            action: 'approve',
+            credentialIds: ['account-twitter'],
+            itemIds: ['a1'],
+            scheduledDate: '2027-01-09T09:00:00.000Z',
+          },
+        ],
       ]);
     });
 
@@ -788,11 +847,262 @@ describe('Approvals page', () => {
         ['run-a', { action: 'approve', itemIds: ['a2'] }],
       ]);
       expect(fixture.notify.warning).toHaveBeenCalledWith(
-        '1 late piece needs a new date. Open it to pick one.',
+        '1 piece needs an account or a time. Open it to choose.',
       );
       expect(
         screen.getByRole('checkbox', { name: 'Select Caption of a1' }),
       ).toBeChecked();
+    });
+  });
+
+  describe('accounts and time', () => {
+    const TIME = '2027-01-04T09:00:00.000Z';
+    const APPROVE = 'Approve for Jan 4, 09:00 AM';
+    const pick = (name: string) =>
+      userEvent.click(
+        within(screen.getByRole('group', { name: 'Accounts' })).getByRole(
+          'button',
+          { name },
+        ),
+      );
+    const X = '@twitter-handle, X';
+    const LINKEDIN = '@linkedin-handle, LinkedIn';
+    const previews = () =>
+      screen
+        .getAllByTestId('post-preview')
+        .map((preview) => preview.getAttribute('data-preview'));
+    const details = () => within(screen.getByTestId('details'));
+    const show = (...items: ITurboRunItem[]) => {
+      serverRuns = [run('run-a', items)];
+      return openPage();
+    };
+
+    it('holds back a draft without a network until an account is picked', async () => {
+      show(draft('a1', { platform: undefined, postId: 'post-1' }));
+      await screen.findByText('Caption of a1');
+
+      expect(previews()).toEqual(['social No account yet']);
+      expect(button('Choose an account')).toBeDisabled();
+      await userEvent.keyboard('a');
+      await letUndoEnd();
+      expect(actions()).toEqual([]);
+
+      await pick(LINKEDIN);
+
+      expect(screen.getByText('Goes to LinkedIn')).toBeVisible();
+      expect(previews()).toEqual(['linkedin linkedin-handle']);
+      expect(details().getByText('@linkedin-handle')).toBeVisible();
+      expect(button(APPROVE)).toBeEnabled();
+    });
+
+    it('schedules one post for each picked account and shows each', async () => {
+      show(draft('a1', { postId: 'post-1' }));
+      await screen.findByText('Caption of a1');
+      // The brand's only X account needs no pick.
+      expect(screen.getByText('Goes to X')).toBeVisible();
+
+      await pick(LINKEDIN);
+      expect(previews()).toEqual([
+        'twitter twitter-handle',
+        'linkedin linkedin-handle',
+      ]);
+      await tap(APPROVE);
+      expect(screen.getByText('Approved for Jan 4, 09:00 AM.')).toBeVisible();
+      await letUndoEnd();
+
+      expect(actions()).toEqual([
+        [
+          'run-a',
+          {
+            action: 'approve',
+            credentialIds: ['account-twitter', 'account-linkedin'],
+            itemIds: ['a1'],
+            scheduledDate: TIME,
+          },
+        ],
+      ]);
+    });
+
+    it('keeps the picks after an undo and between pieces', async () => {
+      show(
+        draft('a1', { postId: 'post-1' }),
+        draft('a2', { postId: 'post-2' }),
+      );
+      await screen.findByText('Caption of a1');
+      await pick(LINKEDIN);
+      await pick(X);
+      await tap('Next');
+      await screen.findByText('Caption of a2');
+      expect(screen.getByText('Goes to X')).toBeVisible();
+
+      await tap('Previous');
+      expect(await screen.findByText('Goes to LinkedIn')).toBeVisible();
+      await tap(APPROVE);
+      await tap('Undo');
+      expect(await screen.findByText('Goes to LinkedIn')).toBeVisible();
+    });
+
+    it('asks which account when the network has several', async () => {
+      fixture.brands = [
+        {
+          credentials: [
+            account('twitter'),
+            account('twitter', { externalHandle: 'second', id: 'account-2' }),
+          ],
+          id: 'brand-1',
+        },
+      ];
+      show(draft('a1', { postId: 'post-1' }));
+      await screen.findByText('Caption of a1');
+      expect(button('Choose an account')).toBeDisabled();
+
+      await pick(X);
+      await pick('@second, X');
+      expect(
+        screen.getByText('Goes to X @twitter-handle, X @second'),
+      ).toBeVisible();
+    });
+
+    it('offers to connect the network a draft was written for', async () => {
+      show(draft('a1', { platform: 'facebook', postId: 'post-1' }));
+      await screen.findByText('Caption of a1');
+
+      expect(
+        screen.getByText('No Facebook account is connected yet'),
+      ).toBeVisible();
+      expect(
+        screen.getByRole('link', { name: 'Connect Facebook' }),
+      ).toHaveAttribute('href', '?settings=brand/accounts');
+      expect(previews()).toEqual(['facebook No account yet']);
+      expect(button('Choose an account')).toBeDisabled();
+    });
+
+    it('never offers an account that cannot take a post', async () => {
+      fixture.brands = [
+        {
+          credentials: [
+            account('twitter', { isConnected: false }),
+            account('google_ads'),
+            account('instagram', { needsAccountSelection: true }),
+          ],
+          id: 'brand-1',
+        },
+        { credentials: [account('linkedin')], id: 'brand-2' },
+      ];
+      show(
+        draft('a1', { postCredentialId: 'account-twitter', postId: 'post-1' }),
+      );
+      await screen.findByText('Caption of a1');
+
+      expect(screen.queryByRole('group', { name: 'Accounts' })).toBeNull();
+      expect(screen.getByRole('link', { name: 'Connect X' })).toBeVisible();
+    });
+
+    it('approves the creative of an ad without an account or a time', async () => {
+      show(
+        draft('a1', {
+          isAdDraft: true,
+          platform: 'meta',
+          postId: 'post-1',
+          scheduledDate: undefined,
+        }),
+      );
+      await screen.findByText('Caption of a1');
+      expect(screen.queryByRole('group', { name: 'Accounts' })).toBeNull();
+
+      await tap('Approve');
+      await letUndoEnd();
+
+      expect(actions()).toEqual([
+        ['run-a', { action: 'approve', itemIds: ['a1'] }],
+      ]);
+    });
+
+    it('asks when a draft without a time goes out', async () => {
+      show(draft('a1', { postId: 'post-1', scheduledDate: undefined }));
+      await screen.findByText('Caption of a1');
+
+      await tap('Choose a time');
+
+      expect(
+        screen.getByText(/^When should it go out\?/, { selector: 'legend' }),
+      ).toBeVisible();
+      expect(button('Approve')).toBeDisabled();
+      expect(actions()).toEqual([]);
+    });
+
+    it('shows where a decided draft went, without a picker', async () => {
+      serverRuns = [
+        run('run-a', [
+          draft('a1', {
+            postCredentialId: 'account-linkedin',
+            postId: 'post-1',
+            postPlatform: 'linkedin',
+            reviewDecision: ReviewDecision.APPROVED,
+          }),
+        ]),
+      ];
+      openPage('/run-a/a1');
+
+      expect(await screen.findByText('Goes to LinkedIn')).toBeVisible();
+      expect(screen.queryByRole('group', { name: 'Accounts' })).toBeNull();
+    });
+
+    it('approves a selection as each draft stands and leaves the rest', async () => {
+      const ready = {
+        postCredentialId: 'account-twitter',
+        postPlatform: 'twitter',
+        postScheduledDate: TIME,
+      };
+      serverRuns = [
+        run('run-a', [
+          draft('a1', { ...ready, postId: 'post-1' }),
+          draft('a2', { ...ready, postId: 'post-2' }),
+          draft('a3', { platform: 'linkedin', postId: 'post-3' }),
+          draft('a4', { platform: undefined, postId: 'post-4' }),
+        ]),
+      ];
+      openPage('?view=all');
+      await screen.findByText('Caption of a1');
+      await userEvent.click(
+        screen.getByRole('checkbox', { name: 'Select Caption of a1' }),
+      );
+      await tap('Select all 4');
+
+      await tap('Approve');
+      await letUndoEnd();
+
+      await waitFor(() =>
+        expect(actions()).toEqual([
+          ['run-a', { action: 'approve', itemIds: ['a1', 'a2'] }],
+          [
+            'run-a',
+            {
+              action: 'approve',
+              credentialIds: ['account-linkedin'],
+              itemIds: ['a3'],
+              scheduledDate: TIME,
+            },
+          ],
+        ]),
+      );
+      expect(fixture.notify.warning).toHaveBeenCalledWith(
+        '1 piece needs an account or a time. Open it to choose.',
+      );
+      expect(
+        screen.getByRole('checkbox', { name: 'Select Caption of a4' }),
+      ).toBeChecked();
+    });
+
+    it('shows only what is recorded in the details', async () => {
+      show(draft('a1', { postId: 'post-1' }));
+      await screen.findByText('Caption of a1');
+
+      expect(details().getByText('No decisions yet')).toBeVisible();
+      for (const name of ['Publish approval', 'Publish outcome']) {
+        expect(details().queryByRole('heading', { name })).toBeNull();
+      }
+      expect(details().queryByText(/Not recorded|policy/i)).toBeNull();
     });
   });
 

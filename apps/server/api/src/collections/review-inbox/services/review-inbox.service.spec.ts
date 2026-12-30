@@ -301,6 +301,29 @@ describe('ReviewInboxService', () => {
       });
     });
 
+    it('leaves out a gate that paused with nothing to look at, and does not count it', async () => {
+      const empty = gateExecution({ brandId: 'brand-1', id: 'exec-empty' });
+      Object.assign(empty.result.metadata.pendingApproval, {
+        inputCaption: null,
+        inputMedia: null,
+      });
+      prisma.workflowExecution.findMany.mockResolvedValue([
+        empty,
+        gateExecution({ brandId: 'brand-1', id: 'exec-1' }),
+      ]);
+      prisma.turboRunItem.count.mockResolvedValue(0);
+
+      const items = await service.listPending(
+        { organizationId: 'org-1' },
+        ownerAccess,
+      );
+
+      expect(items.map((item) => item.executionId)).toEqual(['exec-1']);
+      await expect(
+        service.countWaiting({ organizationId: 'org-1' }, ownerAccess),
+      ).resolves.toBe(1);
+    });
+
     it('hands over the whole text of a long piece', async () => {
       const article = `<p>${'A long paragraph. '.repeat(200)}</p><p>The end.</p>`;
       const execution = gateExecution({ brandId: 'brand-1', id: 'exec-1' });

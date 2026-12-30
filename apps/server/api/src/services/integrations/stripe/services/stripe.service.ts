@@ -10,6 +10,7 @@ import {
 } from '@api/services/integrations/stripe/services/stripe-error.util';
 import {
   assertPaygQuantityWithinBounds,
+  reportPaygPriceDrift,
   resolvePaygCheckout,
 } from '@api/services/integrations/stripe/services/stripe-payg-checkout.util';
 import { StripeUpcomingInvoiceError } from '@api/services/integrations/stripe/services/stripe-upcoming-invoice.error';
@@ -161,6 +162,12 @@ export class StripeService {
       }
       await this.validateSubscriptionPriceForTier(priceId, tier);
     }
+
+    await reportPaygPriceDrift(
+      this.stripe,
+      this.loggerService,
+      this.configService.get('STRIPE_PRICE_PAYG'),
+    );
   }
 
   public async validateSubscriptionPriceForTier(

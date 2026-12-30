@@ -20,7 +20,6 @@ import type { ReactElement } from 'react';
 
 // Two columns still fit in a dialog on a 360 px phone.
 const TILE_MIN_WIDTH = 130;
-const COMPACT_TILE_MIN_WIDTH = 100;
 const TILE_GAP = 8;
 
 function isVideoKind(kind: string): boolean {
@@ -45,7 +44,6 @@ function kindIcon(kind: string): ReactElement {
 
 function LibraryTile({
   ariaLabel,
-  isCompact,
   isLocked,
   isPressable,
   isSelected,
@@ -54,7 +52,6 @@ function LibraryTile({
   onSelect,
 }: {
   ariaLabel: string;
-  isCompact: boolean;
   isLocked: boolean;
   /** A pressed state is exposed only when the caller tracks selection. */
   isPressable: boolean;
@@ -117,16 +114,14 @@ function LibraryTile({
           </span>
         ) : null}
       </div>
-      {isCompact ? null : (
-        <div className="flex min-w-0 flex-col gap-0.5 px-2 py-1.5">
-          <span className="truncate text-xs font-medium text-foreground/90">
-            {item.title}
-          </span>
-          <span className="truncate text-2xs text-muted-foreground">
-            {item.kind}
-          </span>
-        </div>
-      )}
+      <div className="flex min-w-0 flex-col gap-0.5 px-2 py-1.5">
+        <span className="truncate text-xs font-medium text-foreground/90">
+          {item.title}
+        </span>
+        <span className="truncate text-2xs text-muted-foreground">
+          {item.kind}
+        </span>
+      </div>
     </Button>
   );
 }
@@ -139,7 +134,6 @@ function LibraryTile({
 export default function LibraryGrid({
   ariaLabel,
   getItemAriaLabel,
-  isCompact = false,
   isSelectedLocked = false,
   items,
   maxColumns = 3,
@@ -152,7 +146,7 @@ export default function LibraryGrid({
       <Masonry
         gap={TILE_GAP}
         maxColumns={maxColumns}
-        minColumnWidth={isCompact ? COMPACT_TILE_MIN_WIDTH : TILE_MIN_WIDTH}
+        minColumnWidth={TILE_MIN_WIDTH}
       >
         {items.map((item) => {
           const isSelected = selectedIds?.has(item.id) ?? false;
@@ -160,7 +154,6 @@ export default function LibraryGrid({
           return (
             <LibraryTile
               ariaLabel={getItemAriaLabel?.(item) ?? item.title}
-              isCompact={isCompact}
               isLocked={isSelected && isSelectedLocked}
               isPressable={selectedIds !== undefined}
               isSelected={isSelected}

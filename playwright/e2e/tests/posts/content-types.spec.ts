@@ -1,6 +1,7 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   mockActiveSubscription,
+  mockBrandWithAccount,
   mockPostsList,
   mockReviewQueue,
 } from '../../fixtures/api-mocks.fixture';
@@ -49,6 +50,7 @@ test.describe('Posts — Content Types', () => {
   test('approvals view shows the review queue', async ({
     authenticatedPage,
   }) => {
+    await mockBrandWithAccount(authenticatedPage, 'twitter');
     await mockReviewQueue(authenticatedPage);
 
     await authenticatedPage.goto(APP_ROUTES.PUBLISHING.APPROVALS);
@@ -59,8 +61,8 @@ test.describe('Posts — Content Types', () => {
       authenticatedPage.getByText('Turn the winning clip into a reviewable'),
     ).toBeVisible();
     await expect(
-      authenticatedPage.getByRole('button', { exact: true, name: 'Approve' }),
-    ).toBeVisible();
+      authenticatedPage.getByRole('button', { name: /^Approve for / }),
+    ).toBeEnabled();
     await assertNoErrorBoundaryFallback(
       authenticatedPage,
       APP_ROUTES.PUBLISHING.APPROVALS,

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { getToolsForSurface, toMcpTools } from '@genfeedai/actions';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ClientService } from '@mcp/services/client.service';
@@ -9,7 +10,8 @@ const ORGANIZATIONS = [
 ];
 
 function build(canSwitchOrganizations: boolean) {
-  let activeOrganization: string | null = null;
+  // Nested and parallel scopes, like the real client.
+  const activeOrganization = new AsyncLocalStorage<string>();
   const client = {
     canSwitchOrganizations: vi.fn().mockResolvedValue(canSwitchOrganizations),
     executeAgentTool: vi.fn(async () => ({
@@ -19,20 +21,14 @@ function build(canSwitchOrganizations: boolean) {
     })),
     isApprovalRequired: vi.fn().mockResolvedValue(false),
     listBrands: vi.fn(async () =>
-      activeOrganization === 'org-b'
+      activeOrganization.getStore() === 'org-b'
         ? [{ id: 'brand-b', label: 'Beta Studio' }]
         : [{ id: 'brand-a', label: 'Acme Main' }],
     ),
     listOrganizations: vi.fn().mockResolvedValue(ORGANIZATIONS),
     runInOrganization: vi.fn(
-      async (organizationId: string, work: () => Promise<unknown>) => {
-        activeOrganization = organizationId;
-        try {
-          return await work();
-        } finally {
-          activeOrganization = null;
-        }
-      },
+      (organizationId: string, work: () => Promise<unknown>) =>
+        activeOrganization.run(organizationId, work),
     ),
   };
   const logger = createMockLogger();
@@ -240,5 +236,118 @@ describe('organization argument in the tool list', () => {
         'organization',
       );
     }
+  });
+});
+
+describe('logos on the Workspace card', () => {
+  const logoOf = (name: string) =>
+    `https://cdn.genfeed.ai/logos/${name}?Expires=1&Signature=s`;
+  const WITH_LOGOS = [
+    {
+      ...ORGANIZATIONS[0],
+      brands: [
+        {
+          id: 'brand-a',
+          label: 'Acme Main',
+          logoUrl: logoOf('acme-main'),
+          slug: 'acme-main',
+        },
+      ],
+      logoUrl: logoOf('acme'),
+    },
+    {
+      ...ORGANIZATIONS[1],
+      brands: [
+        {
+          id: 'brand-b',
+          label: 'Beta Studio',
+          logoUrl: logoOf('beta-studio'),
+          slug: 'beta-studio',
+        },
+        // A brand the connection cannot list never reaches the card.
+        {
+          id: 'brand-hidden',
+          label: 'Hidden',
+          logoUrl: logoOf('hidden'),
+          slug: 'hidden',
+        },
+      ],
+      logoUrl: null,
+    },
+  ];
+
+  async function open(canSwitch: boolean, organization?: string) {
+    const { client, registry } = build(canSwitch);
+    client.listOrganizations.mockResolvedValue(WITH_LOGOS);
+    const result = (await registry.handleToolCall({
+      arguments: {
+        action: 'organizations',
+        ...(organization ? { organization } : {}),
+      },
+      name: 'get_context',
+    })) as {
+      content: unknown;
+      structuredContent: {
+        data: { organizations: Record<string, unknown>[] };
+        genfeedCards: { cards: { avatarUrl?: string; title: string }[] };
+      };
+    };
+    const { genfeedCards, ...modelData } = result.structuredContent;
+    return {
+      cards: genfeedCards.cards.map(({ avatarUrl, title }) => ({
+        avatarUrl,
+        title,
+      })),
+      organizations: modelData.data.organizations,
+      read: JSON.stringify([result.content, modelData]),
+    };
+  }
+
+  it.each([
+    ['on first open', true, undefined, 'Acme Main', 'acme-main'],
+    ['after switching', true, 'org-b', 'Beta Studio', 'beta-studio'],
+    [
+      'on a one-organization connection',
+      false,
+      undefined,
+      'Acme Main',
+      'acme-main',
+    ],
+  ])(
+    'shows them %s and keeps every signed link from the model',
+    async (_when, canSwitch, organization, title, logo) => {
+      const { cards, organizations, read } = await open(
+        canSwitch,
+        organization,
+      );
+
+      expect(cards).toEqual([{ avatarUrl: logoOf(logo), title }]);
+      expect(read).not.toContain('Signature');
+      expect(read).not.toContain('logoUrl');
+      expect(organizations.map(({ id }) => id)).toEqual(['org-a', 'org-b']);
+    },
+  );
+
+  it('keeps the letter tile of a brand without a logo', async () => {
+    const { client, registry } = build(true);
+    client.listOrganizations.mockResolvedValue([
+      {
+        ...WITH_LOGOS[0],
+        brands: [{ ...WITH_LOGOS[0].brands[0], logoUrl: null }],
+      },
+      WITH_LOGOS[1],
+    ]);
+
+    const result = await registry.handleToolCall({
+      arguments: { action: 'organizations' },
+      name: 'get_context',
+    });
+
+    expect(result).toMatchObject({
+      structuredContent: {
+        genfeedCards: { cards: [{ hasAvatar: true, title: 'Acme Main' }] },
+      },
+    });
+    expect(JSON.stringify(result)).not.toContain('Signature');
   });
 });

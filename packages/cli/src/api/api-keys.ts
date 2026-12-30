@@ -1,3 +1,4 @@
+import { ApiKeyCategory } from '@genfeedai/contracts';
 import type {
   IApiKey,
   IApiKeyAttributes,
@@ -50,7 +51,7 @@ export async function listApiKeys(): Promise<ApiKey[]> {
 export async function createApiKey(input: CreateApiKeyInput): Promise<ApiKey> {
   const response = await post<JsonApiDocument>('/api-keys', {
     ...input,
-    category: 'genfeedai',
+    category: ApiKeyCategory.GENFEEDAI,
   });
   return flattenSingle<ApiKey>(response);
 }

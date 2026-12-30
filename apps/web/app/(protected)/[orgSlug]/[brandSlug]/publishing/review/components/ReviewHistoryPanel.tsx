@@ -1,25 +1,22 @@
-import { DATE_FORMATS } from '@helpers/formatting/date/date.helper';
-import { formatDateInTimezone } from '@helpers/formatting/timezone/timezone.helper';
 import { Avatar } from '@ui/primitives/avatar';
 import { useTranslations } from 'next-intl';
 import type { ReviewHistoryPanelProps } from '@/features/posts/props/review-history-panel.props';
+import { ReviewDetailSection } from './ReviewDetailSection';
+import { formatReviewDate } from './review-schedule.helpers';
 
 const LEADING_AT_SIGN_PATTERN = /^@/;
 
 export default function ReviewHistoryPanel({
-  browserTimezone,
   reviewEvents,
 }: ReviewHistoryPanelProps) {
   const translate = useTranslations('pages.publishing.review');
-  if (reviewEvents.length === 0) {
-    return null;
-  }
-
   return (
-    <div className="space-y-3 border-b border-border px-4 py-4 last:border-b-0">
-      <h3 className="text-sm font-medium text-foreground">
-        {translate('history.title')}
-      </h3>
+    <ReviewDetailSection title={translate('history.title')}>
+      {reviewEvents.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {translate('history.empty')}
+        </p>
+      ) : null}
       <div className="space-y-4">
         {reviewEvents.map((event) => (
           <div
@@ -31,11 +28,7 @@ export default function ReviewHistoryPanel({
                 {translate(`history.decisions.${event.decision}`)}
               </p>
               <p className="text-xs text-muted-foreground">
-                {formatDateInTimezone(
-                  event.reviewedAt,
-                  browserTimezone,
-                  DATE_FORMATS.DISPLAY_DATETIME,
-                )}
+                {formatReviewDate(event.reviewedAt)}
               </p>
             </div>
             {event.feedback ? (
@@ -80,6 +73,6 @@ export default function ReviewHistoryPanel({
           </div>
         ))}
       </div>
-    </div>
+    </ReviewDetailSection>
   );
 }

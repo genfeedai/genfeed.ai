@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -10,6 +10,16 @@ const SCRIPT_HOST_PATTERN =
   /\b(?:sentry-cdn\.com|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)\b/i;
 const REMOTE_SCRIPT_PATTERN =
   /<script\b[^>]*\ssrc\s*=\s*(?:\\?["']\s*)?(?:https?:)?\/\//i;
+const REMOTE_SCRIPT_URL_PATTERN =
+  /\bhttps?:\/\/[^\s"'`()<>\\]+\.(?:m?js|wasm)(?![\w.-])/i;
+const REMOTE_LOAD_PATTERN =
+  /\bimport(?:Scripts)?\s*\(\s*\\?["'`](?:https?:)?\/\//;
+const REMOTE_CODE_CHECKS = [
+  [SCRIPT_HOST_PATTERN, 'script CDN host'],
+  [REMOTE_SCRIPT_PATTERN, 'external script tag'],
+  [REMOTE_SCRIPT_URL_PATTERN, 'script file URL'],
+  [REMOTE_LOAD_PATTERN, 'remote import'],
+];
 
 function validateVersion(version, ref, prefix) {
   if (!STRICT_SEMVER_PATTERN.test(version ?? '')) {
@@ -71,7 +81,24 @@ export function prepareBrowserStoreManifest(manifest) {
   return result;
 }
 
+function auditBrowserStoreManifest(root) {
+  const file = join(root, 'manifest.json');
+  if (!existsSync(file)) return;
+  const manifest = JSON.parse(readFileSync(file, 'utf8'));
+  if ('key' in manifest) {
+    throw new Error('manifest.json still has the development key.');
+  }
+  const hosts = [
+    ...(manifest.host_permissions ?? []),
+    ...(manifest.content_scripts ?? []).flatMap((script) => script.matches),
+  ];
+  if (hosts.some((host) => LOCALHOST_WORD_PATTERN.test(host))) {
+    throw new Error('manifest.json still has a localhost host.');
+  }
+}
+
 export function auditBrowserStoreBundle(root) {
+  auditBrowserStoreManifest(root);
   for (const entry of readdirSync(root, {
     recursive: true,
     withFileTypes: true,
@@ -79,11 +106,13 @@ export function auditBrowserStoreBundle(root) {
     if (!entry.isFile() || !STORE_FILE_PATTERN.test(entry.name)) continue;
     const file = join(entry.parentPath, entry.name);
     const content = readFileSync(file, 'utf8');
-    const host = content.match(SCRIPT_HOST_PATTERN)?.[0];
-    if (host || REMOTE_SCRIPT_PATTERN.test(content)) {
-      throw new Error(
-        `Remote executable reference in ${relative(root, file)} (${host ?? 'external script tag'}).`,
-      );
+    for (const [pattern, reason] of REMOTE_CODE_CHECKS) {
+      const match = content.match(pattern)?.[0];
+      if (match) {
+        throw new Error(
+          `Remote executable reference in ${relative(root, file)} (${reason}: ${match}).`,
+        );
+      }
     }
   }
 }

@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 export interface AppTopbarFrameProps
   extends Pick<TopbarProps, 'isBesideMenu' | 'isMenuOpen' | 'onMenuToggle'> {
   breadcrumb?: ReactNode;
+  /** Follows the breadcrumb: where a conversation page puts its title. */
+  breadcrumbSlotRef?: (element: HTMLElement | null) => void;
   /** Phones hide the breadcrumb unless the page has no other name on screen. */
   isBreadcrumbOnPhone?: boolean;
   /** The side panel has the whole page area, so the page's own row is gone. */

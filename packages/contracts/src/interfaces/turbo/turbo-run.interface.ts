@@ -93,6 +93,12 @@ export interface ITurboRunItem {
   targetPostUrl?: string;
   targetAuthor?: string;
   targetPostContent?: string;
+  /** Creative for a paid ad: approved for the ad, never posted to an account. */
+  isAdDraft?: boolean;
+  /** The account, network and date of the post itself, as they stand now. */
+  postCredentialId?: string;
+  postPlatform?: string;
+  postScheduledDate?: string;
   postGenerationId?: string;
   postStatus?: string;
   postExternalId?: string;

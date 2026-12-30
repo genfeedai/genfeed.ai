@@ -80,6 +80,7 @@ export default function SidePanelProvider({
   const [wasDetailsInFront, setWasDetailsInFront] = useState(false);
   const [tool, setTool] = useState<SidePanelTool | null>(null);
   const [hiddenToolKey, setHiddenToolKey] = useState<string | null>(null);
+  const [topbarSlot, setTopbarSlot] = useState<HTMLElement | null>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
 
   const stored = states[scopeKey] ?? CLOSED;
@@ -105,11 +106,12 @@ export default function SidePanelProvider({
           selection &&
             (isCompact ? contextSidebar?.isMobileOpen : contextSidebar?.isOpen),
         ));
-  // A tool opened again after another tab covered it comes back in front.
+  // The open project's own output, as opposed to a tool someone opened.
+  const isPageOutput = Boolean(tool && !tool.onClose);
+  // A tool opened again after another tab covered it comes back in front. A
+  // project's output starts behind the conversation where only one fits.
   useResetOnChange([tool?.key], () => {
-    if (!tool) {
-      setHiddenToolKey(null);
-    }
+    setHiddenToolKey(tool && isPageOutput && isSinglePane ? tool.key : null);
   });
   const hasDetails =
     isHosted &&
@@ -206,6 +208,9 @@ export default function SidePanelProvider({
   const closeTab = useCallback(
     (tab: SidePanelTab) => {
       if (tab === 'details') {
+        if (isPageOutput) {
+          return;
+        }
         setClosedDetailsKey(detailsKey);
         if (closeTool) {
           closeTool();
@@ -248,6 +253,7 @@ export default function SidePanelProvider({
       closeTool,
       detailsKey,
       hasDetails,
+      isPageOutput,
       openTab,
       updateStored,
     ],
@@ -261,20 +267,34 @@ export default function SidePanelProvider({
     if (!isDetailsInFront) {
       return;
     }
+    if (isPageOutput) {
+      setHiddenToolKey(toolKey);
+      return;
+    }
     // The page deselects, so picking the same record opens it again.
     if (closeTool) {
       closeTool();
     } else {
       closeDetails?.();
     }
-  }, [closeDetails, closeTool, isDetailsInFront, updateStored]);
+  }, [
+    closeDetails,
+    closeTool,
+    isDetailsInFront,
+    isPageOutput,
+    toolKey,
+    updateStored,
+  ]);
 
   const canOpen = isHosted && (entries.length > 0 || detailsKey !== null);
   const open = useCallback(() => {
     if (!canOpen) {
       return;
     }
-    if (detailsKey !== null && (wasDetailsInFront || appTabs.length === 0)) {
+    if (
+      detailsKey !== null &&
+      (isPageOutput || wasDetailsInFront || appTabs.length === 0)
+    ) {
       openTab('details');
       return;
     }
@@ -288,6 +308,7 @@ export default function SidePanelProvider({
     bringForward,
     canOpen,
     detailsKey,
+    isPageOutput,
     openTab,
     stored.activeTab,
     wasDetailsInFront,
@@ -318,6 +339,7 @@ export default function SidePanelProvider({
       openTab,
       scopeKey,
       setTool,
+      setTopbarSlot,
       shouldFocusList,
       showList,
       tabs: hasDetails ? ['details', ...appTabs] : appTabs,
@@ -325,6 +347,7 @@ export default function SidePanelProvider({
       toggleFullWidth,
       toggleRef,
       tool,
+      topbarSlot,
     }),
     [
       activeTab,
@@ -345,6 +368,7 @@ export default function SidePanelProvider({
       toggle,
       toggleFullWidth,
       tool,
+      topbarSlot,
     ],
   );
 
