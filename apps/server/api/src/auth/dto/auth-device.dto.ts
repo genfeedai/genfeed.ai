@@ -1,8 +1,6 @@
-import { IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 
 export class SignOutDeviceDto {
-  @IsString()
-  @MinLength(1)
-  @MaxLength(64)
+  @IsEntityId()
   deviceId!: string;
 }

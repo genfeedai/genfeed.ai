@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonVariant } from '@genfeedai/contracts';
+import type { SettingsPhoneSignInRowProps } from '@genfeedai/props/pages/settings-phone-sign-in-row.props';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { PhoneSignInService } from '@services/organization/phone-sign-in.service';
@@ -12,12 +13,6 @@ import { getErrorStatus } from '@utils/error/json-api-status.util';
 import { useLocale, useTranslations } from 'next-intl';
 import { QRCodeSVG } from 'qrcode.react';
 import { PERSONAL_SETTINGS_ANCHOR } from '@/config/personal-settings-anchor';
-
-interface SettingsPhoneSignInRowProps {
-  /** Another phone is signed in already. */
-  hasPhone: boolean;
-  onSignedIn: () => void;
-}
 
 const STATUS_POLL_MS = 2_000;
 
