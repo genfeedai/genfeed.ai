@@ -18,10 +18,10 @@ import {
  */
 
 const EXTRA_ITEM_COST = 0.004;
-const FEWER_COLUMNS_COST = 0.15;
+const FEWER_COLUMNS_COST = 0.25;
 const NARROWED_ITEM_COST = 0.08;
 /** Beyond this share a crop is seen, and it costs more. */
-const SLIGHT_CROP = 0.1;
+const SLIGHT_CROP = 0.12;
 const VISIBLE_CROP_WEIGHT = 3;
 /** An empty or half-covered column: worse than any crop. */
 const BROKEN_COLUMN_COST = 100;
@@ -29,6 +29,11 @@ const MAX_SEARCH_ROUNDS = 40;
 /** Arranged at one width, so resizing a panel never reshuffles its tiles. */
 const REFERENCE_ITEM_WIDTH = 280;
 const MIN_TILE_HEIGHT = 1;
+/**
+ * A taller tile loses the sides of its picture, where words get cut. A shorter
+ * one loses its bottom, which the title covers. So tiles hardly grow.
+ */
+const MAX_GROWTH = 0.05;
 
 interface ColumnEnd {
   bottom: number;
@@ -54,15 +59,17 @@ function getTileHeight(
   return getSpannedWidth(itemWidth, gap, span) / aspectRatio;
 }
 
-/** The bottom line that asks the least of the last tiles. */
+/** The bottom line that asks the least of the last tiles, mostly shortening. */
 function resolveBottom(ends: readonly ColumnEnd[]): number {
   let weighted = 0;
   let weights = 0;
+  let highest = Number.POSITIVE_INFINITY;
   for (const { bottom, height } of ends) {
     weighted += bottom / height ** 2;
     weights += 1 / height ** 2;
+    highest = Math.min(highest, bottom + height * MAX_GROWTH);
   }
-  return weights > 0 ? weighted / weights : 0;
+  return weights > 0 ? Math.min(weighted / weights, highest) : 0;
 }
 
 function getCropCost(crop: number): number {

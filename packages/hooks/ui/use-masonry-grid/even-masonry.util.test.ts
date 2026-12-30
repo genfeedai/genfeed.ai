@@ -77,6 +77,17 @@ describe('even masonry', () => {
     }
   });
 
+  it('hardly grows a tile, which would cut the sides of its picture', () => {
+    for (const items of Object.values(MIXES)) {
+      for (const columnCount of [2, 3, 4, 5]) {
+        const { positions } = layOut(items, columnCount, columnCount * 250);
+        for (const { height, index, width } of positions) {
+          expect(height * items[index].aspectRatio).toBeLessThan(width * 1.051);
+        }
+      }
+    }
+  });
+
   it('brings in spare tiles only where they close a hole', () => {
     const items = wall(TALL, TALL, TALL, TALL, TALL, TALL);
     const show = (columnCount: number) =>

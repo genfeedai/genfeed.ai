@@ -67,7 +67,8 @@ export function AgentStartTile({
               loading="lazy"
               sizes="(min-width: 1024px) 34rem, 100vw"
               src={pictureUrl}
-              style={focus ? { objectPosition: focus } : undefined}
+              // A shortened tile cuts below, where the title is.
+              style={{ objectPosition: focus ?? 'top' }}
               // Trend pictures come from any social network's own host.
               unoptimized
             />
@@ -76,7 +77,7 @@ export function AgentStartTile({
             <VideoPlayer
               ariaLabel={label}
               config={VIDEO_CONFIG}
-              mediaClassName="object-cover"
+              mediaClassName="object-cover object-top"
               mediaProps={{ onError: () => setFailedUrl(playedUrl) }}
               src={playedUrl}
             />
