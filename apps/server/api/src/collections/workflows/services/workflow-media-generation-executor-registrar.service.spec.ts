@@ -713,6 +713,60 @@ describe('workflow reframe step', () => {
     ]);
   });
 
+  it('signs an unsigned link to an uploaded file for the asset that stores it', async () => {
+    const storageId = '0f8b6c1e-2d4a-4b7e-9c31-5a6d7e8f9012';
+    const { run, world } = createWorld({
+      hasGrants: true,
+      library: [
+        asset('upload-1', {
+          category: IngredientCategory.VIDEO,
+          s3Key: `ingredients/videos/${storageId}`,
+          status: IngredientStatus.UPLOADED,
+        }),
+      ],
+    });
+
+    await run('reframe', reframe, { media: videoUrl(storageId) });
+
+    expect(world.jobs).toEqual([
+      expect.objectContaining({
+        input: {
+          aspect_ratio: '9:16',
+          video: 'https://cdn.test/signed/upload-1?for=brand-1.user-1',
+        },
+      }),
+    ]);
+    expect(world.outputs).toEqual([
+      expect.objectContaining({ parentId: 'upload-1' }),
+    ]);
+  });
+
+  it.each([
+    ["another organization's upload", { organizationId: 'org-2' }],
+    ['a deleted upload', { isDeleted: true }],
+  ])('refuses an unsigned link to %s', async (_case, overrides) => {
+    const storageId = '0f8b6c1e-2d4a-4b7e-9c31-5a6d7e8f9012';
+    const { run, world } = createWorld({
+      hasGrants: true,
+      library: [
+        asset('upload-1', {
+          category: IngredientCategory.VIDEO,
+          s3Key: `ingredients/videos/${storageId}`,
+          ...overrides,
+        }),
+      ],
+    });
+
+    await expect(
+      run(
+        'reframe',
+        { ...reframe, brandId: 'brand-1' },
+        { media: videoUrl(storageId) },
+      ),
+    ).rejects.toThrow('Media is unavailable');
+    expect(world).toMatchObject(NOTHING_STARTED);
+  });
+
   it('sends a link that is already signed as it is', async () => {
     const signed = 'https://cdn.test/images/stored-1?Signature=abc';
     const { ledger, run, world } = createWorld({

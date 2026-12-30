@@ -71,6 +71,7 @@ function fixture(
   const helper = {
     buildMediaIngredientUrl: (id: string) => `https://api.test/images/${id}`,
     buildVideoIngredientUrl: (id: string) => `https://api.test/videos/${id}`,
+    resolveMediaAssetId: async (id: string) => id,
     extractIngredientId: () => undefined,
     requireBrandId: (brandId: unknown) => {
       if (typeof brandId !== 'string' || !brandId)

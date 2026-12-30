@@ -137,6 +137,9 @@ function fixture({ byok = false } = {}) {
   const url = vi.fn().mockResolvedValue('https://stored.test/guide.mp4');
   const preparation = new WorkflowMediaProviderPlanService(
     {
+      buildStoredVideoUrl: async (id: string) =>
+        `https://api.test/videos/${id}`,
+      resolveMediaAssetId: async (id: string) => id,
       extractIngredientId: (value: unknown) =>
         typeof value === 'string'
           ? value.match(/\/(?:videos|images)\/([^/?#]+)/)?.[1]

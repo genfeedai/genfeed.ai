@@ -11,6 +11,25 @@ export interface WorkflowReferenceScope {
   organizationId: string;
   brandId: string;
   availableAvatarIds: ReadonlySet<string>;
+  isDeliveryAuthorized: boolean;
+}
+
+/**
+ * The stable URL a prepared input names a Library asset by. With authorized
+ * delivery on, the dispatch signs it for the asset id in it. With it off, the
+ * provider fetches this URL as it is, so it names the stored file, which for an
+ * upload is not called after the asset id.
+ */
+export function workflowLibraryMediaUrl(
+  helper: WorkflowEngineExecutorHelperService,
+  asset: Awaited<
+    ReturnType<WorkflowEngineExecutorHelperService['requireMediaAsset']>
+  >,
+  isDeliveryAuthorized: boolean,
+): string {
+  return isDeliveryAuthorized
+    ? helper.buildMediaIngredientUrl(asset.id, asset.category)
+    : helper.buildIngredientUrl(asset.storageKey, asset.storageType);
 }
 
 /** Resolve only Library ids. Stable URLs participate in the quote hash,
@@ -40,7 +59,7 @@ export const resolveWorkflowMediaReference = traced(
       !scope.availableAvatarIds.has(asset.id)
     )
       throw new NotFoundException('Reference media');
-    return helper.buildMediaIngredientUrl(asset.id, asset.category);
+    return workflowLibraryMediaUrl(helper, asset, scope.isDeliveryAuthorized);
   },
 );
 
