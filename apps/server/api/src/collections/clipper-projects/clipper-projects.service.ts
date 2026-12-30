@@ -330,6 +330,8 @@ export class ClipperProjectsService extends BaseService<
 
     const stopped = await this.prisma.workflowExecutionNodeResult.findMany({
       select: { executionId: true },
+      // A run stores one row per step.
+      take: openClips.size,
       where: {
         error: { contains: CLIP_NOT_DISPATCHED },
         executionId: { in: [...new Set(openClips.values())] },
