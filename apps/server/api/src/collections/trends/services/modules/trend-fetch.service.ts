@@ -341,18 +341,11 @@ export class TrendFetchService {
   }
 
   @Traced()
-  private async fetchRedditTrends(
-    organizationId?: string,
-    brandId?: string,
-  ): Promise<TrendData[]> {
+  private async fetchRedditTrends(): Promise<TrendData[]> {
     return this.fetchNativeFirst(
       'reddit',
       async () => {
-        const trends = await this.redditService.getTrends(
-          organizationId,
-          brandId,
-          20,
-        );
+        const trends = await this.redditService.getTrends(20);
         return trends.map((trend) => ({
           createdAt: trend.createdAt,
           growthRate: trend.upvoteRatio * 100,
@@ -711,7 +704,7 @@ export class TrendFetchService {
               ),
             linkedin: () => this.fetchLinkedInTrends(organizationId, brandId),
             pinterest: () => this.fetchPinterestTrends(organizationId, brandId),
-            reddit: () => this.fetchRedditTrends(organizationId, brandId),
+            reddit: () => this.fetchRedditTrends(),
             tiktok: () => this.fetchTikTokTrends(organizationId, brandId),
             twitter: () =>
               this.fetchTwitterTrends(
