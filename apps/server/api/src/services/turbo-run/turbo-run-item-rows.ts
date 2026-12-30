@@ -12,6 +12,7 @@ import {
 } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import { toPrismaJson } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 
 export type TurboRunItemRowWriter = {
   turboRunItem: Pick<Prisma.TransactionClient['turboRunItem'], 'upsert'>;
@@ -70,19 +71,24 @@ export function turboRunItemRowsInclude(organizationId: string) {
 }
 
 /** One run of the organization with its items, or a not-found error. */
-export async function findTurboRunOrThrow(
-  prisma: { turboRun: Pick<Prisma.TransactionClient['turboRun'], 'findFirst'> },
-  turboRunId: string,
-  organizationId: string,
-  whereExtra: Prisma.TurboRunWhereInput = {},
-): Promise<TurboRunWithConfig> {
-  const turboRun = await prisma.turboRun.findFirst({
-    include: turboRunItemRowsInclude(organizationId),
-    where: scopedWhere(organizationId, { id: turboRunId, ...whereExtra }),
-  });
-  if (!turboRun) throw new NotFoundException('Turbo run', turboRunId);
-  return toTurboRunWithConfig(turboRun);
-}
+export const findTurboRunOrThrow = traced(
+  'findTurboRunOrThrow',
+  async (
+    prisma: {
+      turboRun: Pick<Prisma.TransactionClient['turboRun'], 'findFirst'>;
+    },
+    turboRunId: string,
+    organizationId: string,
+    whereExtra: Prisma.TurboRunWhereInput = {},
+  ): Promise<TurboRunWithConfig> => {
+    const turboRun = await prisma.turboRun.findFirst({
+      include: turboRunItemRowsInclude(organizationId),
+      where: scopedWhere(organizationId, { id: turboRunId, ...whereExtra }),
+    });
+    if (!turboRun) throw new NotFoundException('Turbo run', turboRunId);
+    return toTurboRunWithConfig(turboRun);
+  },
+);
 
 export async function withTurboRunWriteTransaction<TClient, T>(
   prisma: TClient,

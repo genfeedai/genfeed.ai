@@ -1,7 +1,4 @@
-export const AGENT_SCOPE_SOURCES = [
-  'explicit',
-  'thread_created',
-] as const;
+export const AGENT_SCOPE_SOURCES = ['explicit', 'thread_created'] as const;
 
 export type AgentScopeSource = (typeof AGENT_SCOPE_SOURCES)[number];
 

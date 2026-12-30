@@ -159,7 +159,12 @@ describe('WorkflowExecutionAuthorizationService', () => {
       {},
       BadRequestException,
     ],
-    ['a scope the boundary check rejects', {}, { isBoundaryRefused: true }, ForbiddenException],
+    [
+      'a scope the boundary check rejects',
+      {},
+      { isBoundaryRefused: true },
+      ForbiddenException,
+    ],
     [
       'a workflow of another brand',
       { workflowId: 'workflow-other-brand' },

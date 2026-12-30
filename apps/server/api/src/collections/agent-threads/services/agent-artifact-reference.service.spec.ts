@@ -9,10 +9,7 @@ import type {
   AgentArtifactReference,
 } from '@genfeedai/contracts/interfaces';
 import { getBrandLimit } from '@libs/prisma/brand-limit.context';
-import {
-  ForbiddenException,
-  HttpStatus,
-} from '@nestjs/common';
+import { ForbiddenException, HttpStatus } from '@nestjs/common';
 
 vi.mock('@genfeedai/serializers', () => {
   const serializer = {
@@ -606,5 +603,4 @@ describe('AgentArtifactReferenceService', () => {
       await expect(readIds([brandId])).resolves.toEqual([]);
     });
   });
-
 });

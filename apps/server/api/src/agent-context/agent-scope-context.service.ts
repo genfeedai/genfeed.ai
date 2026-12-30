@@ -87,10 +87,7 @@ export interface MutateAgentScopeParams extends BrandAccessActor {
 
 export class AgentScopeContextService {
   constructor(
-    private readonly prisma: Pick<
-      ServerPrisma,
-      'agentThread' | 'brand'
-    >,
+    private readonly prisma: Pick<ServerPrisma, 'agentThread' | 'brand'>,
     private readonly logger: ServerLogger | undefined,
     private readonly brandAccessService: BrandAccessService,
     private readonly threadAccess?: Pick<

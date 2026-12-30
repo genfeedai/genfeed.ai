@@ -210,11 +210,7 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
     if (finalization) {
       await this.processPendingPublishedFinalization(post);
     } else {
-      await this.finalizePublishedPost(
-        post,
-        result,
-        'ScheduledPostWorkflowService.finalize',
-      );
+      await this.finalizePublishedPost(post, result);
     }
     return result;
   }
@@ -288,7 +284,6 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
   async finalizePublishedPost(
     post: PostEntity,
     result: PublishResult,
-    source: string,
   ): Promise<void> {
     if (
       !result.success ||
@@ -321,7 +316,6 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
         id: true,
         recurrenceCompletedAt: true,
         result: true,
-        source: true,
       },
     });
     if (!finalization || finalization.completedAt) {

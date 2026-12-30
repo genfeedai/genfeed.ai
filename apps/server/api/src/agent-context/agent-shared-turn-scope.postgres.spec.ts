@@ -69,10 +69,7 @@ describe.skipIf(!connectionString)(
       );
     const scopes = () =>
       new AgentScopeContextService(
-        database() as unknown as Pick<
-          ServerPrisma,
-          'agentThread' | 'brand'
-        >,
+        database() as unknown as Pick<ServerPrisma, 'agentThread' | 'brand'>,
         logger,
         brandAccess(),
         access(),

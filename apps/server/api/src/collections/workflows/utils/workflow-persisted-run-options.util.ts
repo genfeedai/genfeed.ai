@@ -70,10 +70,7 @@ export function readPersistedAgentScope(
     scope.contextVersion < 1 ||
     scope.organizationId !== organizationId ||
     (brandId !== undefined && typeof brandId !== 'string') ||
-    ![
-      'explicit',
-      'thread_created',
-    ].includes(String(source))
+    !['explicit', 'thread_created'].includes(String(source))
   ) {
     throw new Error('Delayed workflow has invalid durable agent scope.');
   }

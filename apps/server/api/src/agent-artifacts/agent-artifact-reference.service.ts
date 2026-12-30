@@ -859,10 +859,7 @@ export class AgentArtifactReferenceService {
     }
 
     const unique = new Map<string, MetadataReferenceCandidate>();
-    for (const candidate of candidates.slice(
-      0,
-      MAX_METADATA_REFERENCES,
-    )) {
+    for (const candidate of candidates.slice(0, MAX_METADATA_REFERENCES)) {
       unique.set(`${candidate.kind}:${candidate.recordId}`, candidate);
     }
     return [...unique.values()];
