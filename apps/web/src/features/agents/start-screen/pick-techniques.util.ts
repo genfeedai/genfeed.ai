@@ -3,7 +3,7 @@ import { SHOWCASE_WORKFLOW_TEMPLATE_IDS } from '@genfeedai/contracts/constants/s
 import type { WorkflowCatalogWorkflow } from '@genfeedai/contracts/constants/workflow-catalog.constant';
 import type {
   AgentStartTechnique,
-  Unmeasured,
+  Unshaped,
 } from '@/features/agents/props/agent-start-screen.props';
 import { templateIllustration } from '@/features/workflows/pages/templates/workflow-template-preview';
 import type { WorkflowTemplate } from '@/features/workflows/services/workflow-api.types';
@@ -14,7 +14,7 @@ const TECHNIQUE_LIMIT = 8;
 /** A real example output first, then the workflow's own illustration. */
 function techniquePicture(
   template: WorkflowTemplate,
-): Pick<Unmeasured<AgentStartTechnique>, 'aspectRatio' | 'pictureUrl'> | null {
+): Pick<Unshaped<AgentStartTechnique>, 'aspectRatio' | 'pictureUrl'> | null {
   const example = template.exampleOutput;
   const examplePicture =
     example?.mediaType === MediaType.IMAGE ? example.url : example?.posterUrl;
@@ -33,7 +33,7 @@ function techniquePicture(
  */
 export function pickTechniques(
   templates: readonly WorkflowTemplate[],
-): Unmeasured<AgentStartTechnique>[] {
+): Unshaped<AgentStartTechnique>[] {
   return templates
     .flatMap((template, index) => {
       const picture = techniquePicture(template);

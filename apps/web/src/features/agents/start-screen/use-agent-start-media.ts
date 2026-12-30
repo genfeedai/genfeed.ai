@@ -15,7 +15,7 @@ import { IngredientsService } from '@services/content/ingredients.service';
 import type {
   AgentStartOutput,
   AgentStartTrend,
-  Unmeasured,
+  Unshaped,
 } from '@/features/agents/props/agent-start-screen.props';
 import { withPictureShapes } from './picture-shape.util';
 
@@ -36,8 +36,8 @@ const NO_TRENDS: AgentStartTrend[] = [];
 /** The newest outputs that have both a real picture and their own prompt. */
 export function pickStartOutputs(
   ingredients: readonly IIngredient[],
-): Unmeasured<AgentStartOutput>[] {
-  const byPrompt = new Map<string, Unmeasured<AgentStartOutput>>();
+): Unshaped<AgentStartOutput>[] {
+  const byPrompt = new Map<string, Unshaped<AgentStartOutput>>();
   for (const ingredient of ingredients) {
     const pictureUrl = getIngredientPreviewUrl(ingredient);
     // What the person typed reads better than the enhanced rewrite.
@@ -66,7 +66,7 @@ export function pickStartOutputs(
 /** The trends that come with a preview of their own. */
 export function pickStartTrends(
   trends: readonly TrendItem[],
-): Unmeasured<AgentStartTrend>[] {
+): Unshaped<AgentStartTrend>[] {
   return trends
     .flatMap(({ id, metadata, platform, sourcePreview, topic }) => {
       const pictureUrl =

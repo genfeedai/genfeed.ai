@@ -318,7 +318,8 @@ describe('pickCatalogTechniques', () => {
     expect(
       picked.slice(0, showcase.length).map(({ template: { id } }) => id),
     ).toEqual(showcase);
-    for (const { pictureUrl, template: shown } of picked) {
+    for (const { aspectRatio, pictureUrl, template: shown } of picked) {
+      expect(aspectRatio).toMatch(/^\d+ \/ \d+$/);
       expect(pictureUrl).toMatch(/^https:/);
       expect(shown.name).toBeTruthy();
     }

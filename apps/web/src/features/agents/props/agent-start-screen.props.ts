@@ -55,8 +55,9 @@ export interface AgentStartTrend {
   topic: string;
 }
 
+interface Shape {
+  aspectRatio: string;
+}
+
 /** A picked picture whose shape may still have to be read from the file. */
-export type Unmeasured<T extends { aspectRatio: string }> = Omit<
-  T,
-  'aspectRatio'
-> & { aspectRatio?: string };
+export type Unshaped<T extends Shape> = Omit<T, keyof Shape> & Partial<Shape>;
