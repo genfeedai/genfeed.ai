@@ -74,7 +74,6 @@
   "apps/server/api/src/collections/elements/scenes/controllers/scenes.controller.ts": 3,
   "apps/server/api/src/collections/elements/sounds/controllers/sounds.controller.ts": 3,
   "apps/server/api/src/collections/elements/styles/controllers/styles.controller.ts": 3,
-  "apps/server/api/src/collections/engagement-rules/controllers/engagement-rules.controller.ts": 3,
   "apps/server/api/src/collections/evaluations/controllers/evaluations.controller.ts": 7,
   "apps/server/api/src/collections/folders/controllers/folders.controller.ts": 3,
   "apps/server/api/src/collections/font-families/controllers/font-families.controller.ts": 3,

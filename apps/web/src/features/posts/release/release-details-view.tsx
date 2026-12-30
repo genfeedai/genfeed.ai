@@ -32,7 +32,6 @@ import { useTranslations } from 'next-intl';
 import { resolveTargetCaption } from '@/components/previews/preview.helpers';
 import type { ReleaseDetailsViewProps } from '@/features/posts/props/release-drawer.props';
 import ReleaseCampaignField from '@/features/posts/release/release-campaign-field';
-import ReleaseEngagementRules from '@/features/posts/release/release-engagement-rules';
 import ReleaseManualPostCard from '@/features/posts/release/release-manual-post-card';
 import ReleasePostFollowUps from '@/features/posts/release/release-post-follow-ups';
 import ReleaseRescheduleField from '@/features/posts/release/release-reschedule-field';
@@ -313,12 +312,6 @@ export default function ReleaseDetailsView({
                     )}
                   </InlineMessage>
                 ) : null}
-
-                <ReleaseEngagementRules
-                  postGroupId={release.id}
-                  reconnectHref={reconnectHref}
-                  target={target}
-                />
 
                 {followUpBrandId &&
                 target.executionState !== TargetExecutionState.FAILED &&

@@ -508,13 +508,6 @@
     "comments": "Comentarios",
     "basedOnPlatformAveragesActual": "Basado en promedios de la plataforma · Los resultados reales pueden variar"
   },
-  "engagementRules": {
-    "metric": "Métrica",
-    "action": "Acción",
-    "mode": "Modo",
-    "enableRule": "Activar regla",
-    "createRule": "Crear regla"
-  },
   "threadPreview": {
     "emptyPost": "Publicación vacía",
     "threadPreview": "Vista previa del hilo",

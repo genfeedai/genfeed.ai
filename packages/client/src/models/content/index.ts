@@ -2,7 +2,6 @@ export * from './agent-publish-audit.model';
 export * from './article.model';
 export * from './caption.model';
 export * from './dashboard-layout.model';
-export * from './engagement-rule.model';
 export * from './ingredient.model';
 export * from './knowledge-base.model';
 export * from './knowledge-source.model';

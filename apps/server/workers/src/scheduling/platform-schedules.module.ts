@@ -38,7 +38,6 @@ import { CronAvatarTwinsModule } from '@workers/crons/avatar-twins/cron.avatar-t
 import { CronBrandedDispatchRecoveryModule } from '@workers/crons/branded-dispatch-recovery/cron.branded-dispatch-recovery.module';
 import { CronCredentialsModule } from '@workers/crons/credentials/cron.credentials.module';
 import { CronCreditsModule } from '@workers/crons/credits/cron.credits.module';
-import { CronEngagementModule } from '@workers/crons/engagement/cron.engagement.module';
 import { CronExternalVoiceCatalogModule } from '@workers/crons/external-voice-catalog/cron.external-voice-catalog.module';
 import { CronFalModelWatcherModule } from '@workers/crons/fal-model-watcher/cron.fal-model-watcher.module';
 import { CronHiggsfieldModelWatcherModule } from '@workers/crons/higgsfield-model-watcher/cron.higgsfield-model-watcher.module';
@@ -135,7 +134,6 @@ import { DailyBriefScheduleService } from './daily-brief-schedule.service';
     CredentialsModule,
     GoogleSearchConsoleModule,
     CronCreditsModule,
-    CronEngagementModule,
     CronExternalVoiceCatalogModule,
     CronFalModelWatcherModule,
     CronHiggsfieldModelWatcherModule,

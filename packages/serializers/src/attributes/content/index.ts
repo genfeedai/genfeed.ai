@@ -30,7 +30,6 @@ export * from '@serializers/attributes/content/context-entry.attributes';
 export * from '@serializers/attributes/content/dashboard-layout.attributes';
 export * from '@serializers/attributes/content/distribution.attributes';
 export * from '@serializers/attributes/content/editor-project.attributes';
-export * from '@serializers/attributes/content/engagement-rule.attributes';
 export * from '@serializers/attributes/content/ingredient-generation-cost.attributes';
 export * from '@serializers/attributes/content/insight.attributes';
 export * from '@serializers/attributes/content/knowledge-source.attributes';

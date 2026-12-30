@@ -472,8 +472,6 @@ describe('Genfeed action registry', () => {
   it('owns atomic recurring-product actions launched by system sweeps', () => {
     expect(
       [
-        'engagement.sweep.discover',
-        'engagement.sweep.evaluate',
         'review-gate.timeout.discover',
         'review-gate.timeout.resolve',
         'rss.sweep.discover-sources',

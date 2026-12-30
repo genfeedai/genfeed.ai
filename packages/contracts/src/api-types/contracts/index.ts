@@ -45,7 +45,6 @@ export * from './content-pattern-extraction.contract';
 export * from './content-plan-generation.contract';
 export * from './content-quality-scoring.contract';
 export * from './credential-posting-times.contract';
-export * from './engagement-rules.contract';
 export * from './event-film-pet.contract';
 export * from './generation-brief.contract';
 export * from './generation-brief-compiler.contract';

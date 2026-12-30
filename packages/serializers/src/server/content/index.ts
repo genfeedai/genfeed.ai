@@ -35,7 +35,6 @@ export * from '@serializers/server/content/creator-analysis.serializer';
 export * from '@serializers/server/content/dashboard-layout.serializer';
 export * from '@serializers/server/content/distribution.serializer';
 export * from '@serializers/server/content/editor-project.serializer';
-export * from '@serializers/server/content/engagement-rule.serializer';
 export * from '@serializers/server/content/generated-content.serializer';
 export * from '@serializers/server/content/ingredient-generation-cost.serializer';
 export * from '@serializers/server/content/insight.serializer';

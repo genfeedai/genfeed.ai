@@ -20,24 +20,11 @@ const ITEMS_OUTPUT = closedObjectSchema(
   ['items'],
 );
 const COUNT_OUTPUT = closedObjectSchema({ count: INTEGER_SCHEMA }, ['count']);
-const BOOLEAN_OUTPUT = (field: string): ActionJsonSchema =>
-  closedObjectSchema({ [field]: BOOLEAN_SCHEMA }, [field]);
 const contract = (
   inputSchema: ActionJsonSchema,
   outputSchema: ActionJsonSchema,
 ): ActionContractSchemas => ({ inputSchema, outputSchema });
 
-const ENGAGEMENT_INPUT = closedObjectSchema(
-  { evaluation: JSON_DOCUMENT_SCHEMA, request: JSON_DOCUMENT_SCHEMA },
-  ['evaluation', 'request'],
-);
-const RULE_EXECUTION = closedObjectSchema(
-  {
-    releaseId: nullableSchema(STRING_SCHEMA),
-    requiresPublish: BOOLEAN_SCHEMA,
-  },
-  ['releaseId', 'requiresPublish'],
-);
 const STREAK_EVALUATION = closedObjectSchema(
   {
     currentStreak: NUMBER_SCHEMA,
@@ -141,55 +128,6 @@ const RSS_SOURCE = closedObjectSchema(
 );
 
 const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
-  'engagement.sweep.discover': contract(REQUEST_INPUT, ITEMS_OUTPUT),
-  'engagement.sweep.evaluate': contract(
-    REQUEST_INPUT,
-    closedObjectSchema(
-      {
-        outcome: enumSchema(['skip', 'expire', 'ineligible', 'trigger']),
-        reason: STRING_SCHEMA,
-        rule: JSON_DOCUMENT_SCHEMA,
-        target: JSON_DOCUMENT_SCHEMA,
-      },
-      ['outcome'],
-    ),
-  ),
-  'engagement.sweep.execute': contract(ENGAGEMENT_INPUT, RULE_EXECUTION),
-  'engagement.sweep.expire': contract(
-    closedObjectSchema(
-      { evaluation: JSON_DOCUMENT_SCHEMA, request: JSON_DOCUMENT_SCHEMA },
-      ['request'],
-    ),
-    BOOLEAN_OUTPUT('expired'),
-  ),
-  'engagement.sweep.finalize-failure': contract(
-    closedObjectSchema(
-      { failure: JSON_DOCUMENT_SCHEMA, request: JSON_DOCUMENT_SCHEMA },
-      ['failure', 'request'],
-    ),
-    BOOLEAN_OUTPUT('completed'),
-  ),
-  'engagement.sweep.finalize-success': contract(
-    closedObjectSchema(
-      { execution: JSON_DOCUMENT_SCHEMA, request: JSON_DOCUMENT_SCHEMA },
-      ['execution', 'request'],
-    ),
-    closedObjectSchema(
-      { completed: BOOLEAN_SCHEMA, releaseId: nullableSchema(STRING_SCHEMA) },
-      ['completed', 'releaseId'],
-    ),
-  ),
-  'engagement.sweep.mark-ineligible': contract(
-    ENGAGEMENT_INPUT,
-    BOOLEAN_OUTPUT('completed'),
-  ),
-  'engagement.sweep.publish': contract(
-    closedObjectSchema(
-      { execution: JSON_DOCUMENT_SCHEMA, request: JSON_DOCUMENT_SCHEMA },
-      ['execution', 'request'],
-    ),
-    RULE_EXECUTION,
-  ),
   'review-gate.timeout.discover': contract(REQUEST_INPUT, ITEMS_OUTPUT),
   'review-gate.timeout.resolve': contract(
     REQUEST_INPUT,

@@ -38,9 +38,6 @@ const YOUTUBE_COMMENT_REPLY_CALL_PATTERN =
   /\byoutubeService\s*\.\s*postCommentReply\s*\(/;
 const INSTAGRAM_REPLY_CALL_PATTERN =
   /\binstagramService\s*\.\s*(?:replyToComment|sendCommentReplyDm)\s*\(/;
-const POST_GROUPS_CALL_PATTERN =
-  /\bpostGroupsService\s*\.\s*(?:create|publishNow)\s*\(/;
-const POST_COMMENT_CALL_PATTERN = /\bpostComment\s*\(/;
 const RSS_POLL_SOURCE_CALL_PATTERN =
   /\brssSourcesService\s*\.\s*pollSource\s*\(/;
 const YOUTUBE_COMMENT_INGEST_CALL_PATTERN =
@@ -281,14 +278,6 @@ export const PRODUCT_WORKFLOW_BOUNDARY_EXCEPTIONS: ProductWorkflowBoundaryExcept
         'campaign.dm.execute-target',
       ],
     },
-    {
-      classification: 'workflow-adapter',
-      file: 'apps/server/workers/src/crons/engagement/cron.engagement-triggers.service.ts',
-      id: 'engagement-sweep-actions',
-      reason:
-        'Atomic engagement adapters are sequenced by the hidden sweep and per-rule workflow graphs.',
-      systemWorkflowIds: ['engagement.sweep', 'engagement.rule.process'],
-    },
   ];
 
 const PRODUCT_CRON_PATH_SEGMENTS = ['/content-pipeline/', '/posts/'];
@@ -420,16 +409,6 @@ const PRODUCT_WORKFLOW_BOUNDARY_RULES: ProductWorkflowBoundaryRule[] = [
         INSTAGRAM_REPLY_CALL_PATTERN.test(source)),
     message:
       'Social inbox reply/DM platform actions must run through workflow execution or be documented as a bounded migration exception.',
-  },
-  {
-    id: 'engagement-rule-direct-action',
-    matches: (file, source) =>
-      file ===
-        'apps/server/workers/src/crons/engagement/cron.engagement-triggers.service.ts' &&
-      (POST_GROUPS_CALL_PATTERN.test(source) ||
-        POST_COMMENT_CALL_PATTERN.test(source)),
-    message:
-      'Engagement rule product actions must be isolated inside a registered workflow action.',
   },
   {
     id: 'rss-source-direct-poll',

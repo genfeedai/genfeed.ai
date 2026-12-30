@@ -425,11 +425,6 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
       file: 'apps/server/api/src/collections/elements/blacklists/controllers/blacklists.controller.ts',
       line: 178,
     },
-    // #6120: superadmin names a foreign organization.
-    {
-      file: 'apps/server/api/src/collections/engagement-rules/controllers/engagement-rules.controller.ts',
-      line: 144,
-    },
     // #6120: superadmin reads any organization's folder.
     {
       file: 'apps/server/api/src/collections/folders/controllers/folders.controller.ts',
