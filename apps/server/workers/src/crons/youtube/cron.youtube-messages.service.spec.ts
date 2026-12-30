@@ -72,7 +72,7 @@ describe('CronYoutubeMessagesService.syncYoutubeMessages', () => {
       brandId: { not: null },
       isConnected: true,
       isDeleted: false,
-      organization: { isDeleted: false },
+      organization: { is: { isDeleted: false } },
       organizationId: { not: null },
       platform: PrismaCredentialPlatform.YOUTUBE,
     },
@@ -140,6 +140,7 @@ describe('CronYoutubeMessagesService.syncYoutubeMessages', () => {
     )?.[1];
 
     const pages = await runSweepPages(
+      YOUTUBE_MAINTENANCE_ACTION_IDS.DISCOVER_CREDENTIALS,
       (request) => discover({ input: { request } }),
       { requestedAt },
     );

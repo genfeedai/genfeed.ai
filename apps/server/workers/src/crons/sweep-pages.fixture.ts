@@ -1,18 +1,42 @@
 import { parseForEachOptions } from '@api/collections/workflows/system-workflow-for-each.util';
 import type { SystemWorkflowGraphDefinition } from '@api/collections/workflows/system-workflow-runner.service';
+import { getActionDefinition } from '@genfeedai/actions';
+import {
+  type ActionContractJsonSchema,
+  buildActionExecutionInput,
+  compileActionContract,
+} from '@genfeedai/workflows/engine';
+
+const RUN = {
+  nodeId: 'discover',
+  runId: 'run',
+  workflowId: 'workflow',
+  workflowVersionId: 'version',
+};
 
 /**
- * Runs a paged sweep the way its workflow does: every page goes through the
- * real `workflow.for-each` limits, then the next page runs from its request.
+ * Runs a paged sweep the way its workflow does: the discover action's real
+ * contract checks each request and page, the real `workflow.for-each` limits
+ * check the items, then the next page runs from its request.
  */
 export async function runSweepPages(
+  actionId: string,
   discover: (request: unknown) => Promise<unknown>,
   firstRequest: unknown,
 ): Promise<unknown[][]> {
+  const action = getActionDefinition(actionId);
+  if (!action) throw new Error(`Unknown action ${actionId}`);
+  const contract = compileActionContract(actionId, {
+    inputSchema: action.inputSchema as ActionContractJsonSchema,
+    outputSchema: action.outputSchema as ActionContractJsonSchema,
+  });
   const pages: unknown[][] = [];
   let request: unknown = firstRequest;
   while (request) {
-    const { continuations, items } = (await discover(request)) as {
+    contract.validateInput(buildActionExecutionInput({}, { request }), RUN);
+    const page = await discover(request);
+    contract.validateOutput(page, RUN);
+    const { continuations, items } = page as {
       continuations?: unknown[];
       items: unknown[];
     };

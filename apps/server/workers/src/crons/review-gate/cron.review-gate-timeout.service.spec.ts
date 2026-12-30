@@ -150,7 +150,7 @@ describe('CronReviewGateTimeoutService actions', () => {
     const { executorService, run } = registerActions();
     // Listed newest first, so paging cannot lean on the order of the scan.
     executorService.findPendingReviewGateExecutions.mockResolvedValue(
-      executionIds.toReversed().map((executionId) => ({
+      [...executionIds].reverse().map((executionId) => ({
         ...request,
         executionId,
         requestedAt: new Date(0),
@@ -159,6 +159,7 @@ describe('CronReviewGateTimeoutService actions', () => {
     );
 
     const pages = await runSweepPages(
+      'review-gate.timeout.discover',
       (page) =>
         run('review-gate.timeout.discover', 'genfeed-public-tools', {
           request: page,

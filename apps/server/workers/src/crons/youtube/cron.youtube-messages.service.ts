@@ -116,7 +116,7 @@ export class CronYoutubeMessagesService implements OnModuleInit {
         isConnected: true,
         isDeleted: false,
         // A deleted organization has no tenant to run as.
-        organization: { isDeleted: false },
+        organization: { is: { isDeleted: false } },
         organizationId: { not: null },
         platform: PrismaCredentialPlatform.YOUTUBE,
         id: afterId ? { gt: afterId } : undefined,

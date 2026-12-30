@@ -111,6 +111,7 @@ describe('streak maintenance paging (#15101)', () => {
     ).onModuleInit();
     return (actionId: string, firstRequest: Record<string, unknown>) =>
       runSweepPages(
+        actionId,
         async (request) =>
           actions.get(actionId)?.({ input: { request } } as never),
         firstRequest,
