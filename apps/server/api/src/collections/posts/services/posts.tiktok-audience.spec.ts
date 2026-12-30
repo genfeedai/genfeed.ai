@@ -4,6 +4,7 @@ import {
   LATER,
   MEMBER,
   ORG,
+  OTHER_ORG,
   type TurboRunWorld,
 } from '@api/services/turbo-run/turbo-run.world.testing';
 import {
@@ -12,6 +13,7 @@ import {
   TargetExecutionState,
   TargetValidationState,
 } from '@genfeedai/contracts';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
 
 vi.unmock('@genfeedai/prisma');
 
@@ -142,6 +144,38 @@ describe('booking a TikTok post outside a release', () => {
     expect(world.tiktok.asked).toHaveLength(asked);
     expect(post().targetValidationState).toBe(TargetValidationState.VALID);
   });
+
+  it.each([
+    [
+      'a draft edit scoped to the caller',
+      (change: Parameters<TurboRunWorld['posts']['patch']>[1]) =>
+        world.posts.patch('post-1', change, [], {
+          brandId: BRAND,
+          organizationId: OTHER_ORG,
+          userId: MEMBER,
+        }),
+    ],
+    [
+      "a request inside the caller's organization",
+      (change: Parameters<TurboRunWorld['posts']['patch']>[1]) =>
+        runWithTenantContext({ organizationId: OTHER_ORG }, () =>
+          world.posts.patch('post-1', change, []),
+        ),
+    ],
+  ])(
+    "does not ask TikTok about another organization's post for %s",
+    async (_name, edit) => {
+      post().targetSettings = settings('private');
+      await book();
+      const asked = world.tiktok.asked.length;
+
+      await expect(
+        edit({ platform: CredentialPlatform.TIKTOK }),
+      ).rejects.toThrow();
+
+      expect(world.tiktok.asked).toHaveLength(asked);
+    },
+  );
 
   it('fails an approved review post with the reason instead of scheduling it', async () => {
     world.seedRun('run-1', [

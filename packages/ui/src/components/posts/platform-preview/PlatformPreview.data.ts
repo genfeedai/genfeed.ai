@@ -211,6 +211,7 @@ function validatePreviewTarget(
       platform,
       publishMode: target.publishMode,
       settings: target.settings,
+      tiktokPrivacyOptions: target.tiktokPrivacyOptions,
     });
   }
 
@@ -221,6 +222,7 @@ function validatePreviewTarget(
       platform,
       publishMode: target.publishMode,
       settings: target.settings,
+      tiktokPrivacyOptions: target.tiktokPrivacyOptions,
     }),
   );
   const errors = segmentResults.flatMap((result, index) =>

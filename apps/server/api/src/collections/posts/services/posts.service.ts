@@ -35,6 +35,7 @@ import {
   type GeneratedDraftEditScope,
   type PostLearningMutationContext,
   type PostLearningPatch,
+  patchedPostWhere,
   patchPostWithLearning,
   removePostWithLearning,
 } from '@api/collections/posts/services/post-learning-mutation.util';
@@ -406,7 +407,7 @@ export class PostsService extends BaseService<
   private async applyPatch(patch: PostLearningPatch): Promise<PostDocument> {
     const context = this.postLearningContext();
     await this.tiktokAudience?.refreshForPatch(patch.dto, (select) =>
-      this.findOneSelect({ id: patch.id }, select),
+      this.findOneSelect(patchedPostWhere(patch), select),
     );
     const result = await withLearningFenceEscalation((fenceScope) =>
       this.prisma.$transaction((tx) =>

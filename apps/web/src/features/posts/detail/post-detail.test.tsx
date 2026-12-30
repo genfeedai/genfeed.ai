@@ -178,7 +178,7 @@ vi.mock(
   }),
 );
 
-vi.mock('@/components/previews/TargetPreview', () => ({
+vi.mock('@/features/posts/detail/components/PostDetailTargetPreview', () => ({
   default: ({ presentation, release, replies }: TargetPreviewProps) => (
     <div
       data-testid="target-preview"
