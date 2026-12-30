@@ -9,7 +9,7 @@ import { OutputPaneHeaderContext } from '@ui/layout/agent-output-layout/output-p
 import { SHELL_PANEL_TOOLBAR_CLASS } from '@ui-constants/shell-chrome.constant';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAgentDockBody } from '@/components/workspace-shell/AgentDock';
 import { useIsCompactViewport } from '@/components/workspace-shell/use-compact-viewport';
@@ -51,8 +51,8 @@ function HostedConversation({
   const paneHeader = useMemo(() => ({ slot: headerSlot }), [headerSlot]);
   const outputLabel = translate('output');
 
-  // use-effect-audit: ignore hands the page's output to the side panel
-  useEffect(() => {
+  // Registered before paint, so the page never shows with the panel shut first.
+  useLayoutEffect(() => {
     if (!body || !setTool) {
       return;
     }
@@ -102,7 +102,9 @@ function HostedConversation({
       data-testid="conversation-output-page"
     >
       {isCompact ? (
-        <header className={cn(SHELL_PANEL_TOOLBAR_CLASS, 'border-b')}>
+        <header
+          className={cn(SHELL_PANEL_TOOLBAR_CLASS, 'border-b border-border')}
+        >
           {title}
           {actions}
         </header>
