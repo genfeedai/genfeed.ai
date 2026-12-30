@@ -983,7 +983,7 @@ test('requires Redis TLS plus AUTH for shared ECS tasks', () => {
   assert.match(publicDeployCore, /Require Redis TLS and AUTH/);
   const registerApply = publicDeployCore.slice(
     publicDeployCore.indexOf(
-      'Register migration, backfill, and boot-smoke task definitions',
+      'Register migration and boot-smoke task definitions',
     ),
     publicDeployCore.indexOf('Snapshot RDS before migrations'),
   );

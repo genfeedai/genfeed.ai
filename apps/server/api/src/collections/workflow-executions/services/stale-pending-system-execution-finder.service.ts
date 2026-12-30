@@ -107,9 +107,7 @@ export class StalePendingSystemExecutionFinderService {
    * `createdBefore` (#5622). A separate, canonicalId-filtered query rather than
    * a slice of `findMany`: that cohort pages every `PENDING` system run oldest
    * first, so a backlog of unrelated runs (110k of them in the incident this
-   * was written for) would push a user's stuck turn far past the page. Rows
-   * whose job a deploy drain intentionally removed (`cancelRequestedAt`) are
-   * left to the silent-cancel path.
+   * was written for) would push a user's stuck turn far past the page.
    */
   async findStalledInteractiveAgentTurns(
     createdBefore: Date,
@@ -119,7 +117,6 @@ export class StalePendingSystemExecutionFinderService {
     // tenant-scope-ignore: this reconcile runs once per platform sweep tick across every organization, mirroring the other global reconcile jobs in apps/server/workers/src/scheduling
     return this.prisma.workflowExecution.findMany({
       select: {
-        cancelRequestedAt: true,
         createdAt: true,
         id: true,
         organizationId: true,
@@ -128,13 +125,7 @@ export class StalePendingSystemExecutionFinderService {
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       where: {
         AND: [
-          {
-            ...this.buildBaseWhere(
-              { gte: createdAfter, lt: createdBefore },
-              true,
-            ),
-            cancelRequestedAt: null,
-          },
+          this.buildBaseWhere({ gte: createdAfter, lt: createdBefore }, true),
           {
             canonicalId: { in: [...AGENT_CONVERSATION_WORKFLOW_IDS] },
             dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE,
@@ -266,7 +257,6 @@ export class StalePendingSystemExecutionFinderService {
     // tenant-scope-ignore: this reconcile runs once per platform sweep tick across every organization, mirroring the other global reconcile jobs in apps/server/workers/src/scheduling
     return this.prisma.workflowExecution.findMany({
       select: {
-        cancelRequestedAt: true,
         createdAt: true,
         id: true,
         organizationId: true,
