@@ -256,10 +256,10 @@ describe.skipIf(!connectionString)(
         expect(await stored(SocialMessageDirection.INBOUND)).toEqual([c.id]);
       });
 
-      it('still fails when the key belongs to no live comment', async () => {
+      it('still fails at a comment its own brand deleted', async () => {
         const a = comment('a');
         listed = [a];
-        await receiveForOtherBrand();
+        await syncLimited();
         await prisma.socialMessage.updateMany({
           data: { isDeleted: true },
           where: { externalMessageId: a.id, organizationId },

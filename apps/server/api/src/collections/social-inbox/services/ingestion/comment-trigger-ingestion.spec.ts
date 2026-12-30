@@ -280,11 +280,12 @@ describe('comment workflow trigger', () => {
 
   it('does not call a queued start failed when saving it fails', async () => {
     const world = createInboxWorld();
-    world.before.set('socialConversation.findFirst', () => {
+    world.onAdd = () => {
+      world.onAdd = () => {};
       world.before.set('socialConversation.findFirst', () => {
         throw new Error('database unavailable');
       });
-    });
+    };
     await expect(world.receive()).rejects.toThrow('database unavailable');
 
     const [conversation] = world.conversations;
