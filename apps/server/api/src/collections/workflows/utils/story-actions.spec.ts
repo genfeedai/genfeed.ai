@@ -83,10 +83,12 @@ describe('reusable story actions', () => {
           .raw()
           .toBuffer()),
       ];
-      const [red, green] = await colorAt(...picture);
+      const [red, green] = await colorAt(picture[0], picture[1]);
       expect(red - green).toBeGreaterThan(200);
       // The paper shows around a scene, never a black bar.
-      expect(Math.min(...(await colorAt(...paper)))).toBeGreaterThan(200);
+      expect(Math.min(...(await colorAt(paper[0], paper[1])))).toBeGreaterThan(
+        200,
+      );
     },
     30000,
   );
