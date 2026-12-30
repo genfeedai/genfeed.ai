@@ -6,12 +6,12 @@ import type {
   AgentChatContext,
   AgentChatRequest,
   AgentThreadUiActionRequest,
-  AgentTurnAcknowledgement,
 } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import type { AgentInitiatingPrincipal } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
 import { describeThreadUiAction } from '@api/services/agent-orchestrator/utils/agent-thread-ui-action-description.util';
 import type { HelperRunLimits } from '@api/services/agent-spawn/helper-credit-budget.util';
 import {
+  type AgentTurnAcknowledgement,
   getAgentUiActionSourceId,
   type ValidatedAgentScope,
 } from '@genfeedai/contracts/interfaces';

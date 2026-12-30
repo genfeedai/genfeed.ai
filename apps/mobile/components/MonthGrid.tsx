@@ -2,6 +2,9 @@ import { Pressable, Text, View } from 'react-native';
 import { useMobileTheme } from '@/contexts/theme-context';
 import type { SchedulePost } from '@/services/api/posts.service';
 
+/** The circle behind a day's number. The post dot sits below it. */
+const DAY_SIZE = 38;
+
 export function monthDays(date: Date) {
   const year = date.getFullYear(),
     month = date.getMonth();
@@ -48,7 +51,13 @@ export function MonthGrid({
       {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((label) => (
         <Text
           key={label}
-          style={{ width: '14.28%', textAlign: 'center', color: c.textMuted }}
+          style={{
+            color: c.textMuted,
+            fontSize: 13,
+            marginBottom: 4,
+            textAlign: 'center',
+            width: '14.28%',
+          }}
         >
           {label}
         </Text>
@@ -56,7 +65,7 @@ export function MonthGrid({
       {days.map((date, i) => {
         if (!date) return <View key={String(i)} style={{ width: '14.28%' }} />;
         const count = counts.get(date.toDateString()) ?? 0;
-        const active = date.getDate() === day.getDate();
+        const active = date.toDateString() === day.toDateString();
         return (
           <Pressable
             key={date.toDateString()}
@@ -67,31 +76,37 @@ export function MonthGrid({
             style={{
               width: '14.28%',
               alignItems: 'center',
-              justifyContent: 'center',
-              height: 48,
-              borderRadius: 14,
-              backgroundColor: active ? c.primary : 'transparent',
+              paddingVertical: 4,
             }}
           >
-            <Text
-              style={{
-                color: active ? c.bgPrimary : c.textPrimary,
-                fontWeight: active ? '700' : '400',
-              }}
-            >
-              {date.getDate()}
-            </Text>
             <View
               style={{
-                marginTop: 4,
+                alignItems: 'center',
+                backgroundColor: active ? c.primary : 'transparent',
+                borderRadius: DAY_SIZE / 2,
+                height: DAY_SIZE,
+                justifyContent: 'center',
+                width: DAY_SIZE,
+              }}
+            >
+              <Text
+                style={{
+                  color: active ? c.primaryForeground : c.textPrimary,
+                  fontSize: 16,
+                  fontVariant: ['tabular-nums'],
+                  fontWeight: active ? '700' : '400',
+                }}
+              >
+                {date.getDate()}
+              </Text>
+            </View>
+            <View
+              style={{
+                backgroundColor: count ? c.primary : 'transparent',
                 borderRadius: 3,
-                width: 5,
                 height: 5,
-                backgroundColor: count
-                  ? active
-                    ? c.bgPrimary
-                    : c.primary
-                  : 'transparent',
+                marginTop: 3,
+                width: 5,
               }}
             />
           </Pressable>

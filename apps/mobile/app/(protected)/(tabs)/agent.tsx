@@ -1,4 +1,3 @@
-import { randomUUID } from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { type ComponentRef, useRef, useState } from 'react';
@@ -10,26 +9,15 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { InlineNotice } from '@/components/InlineNotice';
 import { PromptComposer } from '@/components/PromptComposer';
 import { ThreadList } from '@/components/ThreadList';
-import { useMobileAuth } from '@/contexts/auth-context';
 import { useGuest } from '@/contexts/guest-context';
 import { useMobileTheme } from '@/contexts/theme-context';
+import { useWorkspace } from '@/contexts/workspace-context';
 import { useAIConsent } from '@/hooks/use-ai-consent';
-import { useAsyncItem } from '@/hooks/use-async-data';
-import { apiRequest } from '@/services/api/base-http.service';
-import { loadRequestScope } from '@/services/api/request-scope';
-import {
-  fetchThreadMessages,
-  type ThreadMessage,
-} from '@/services/api/threads';
-
-interface Turn {
-  threadId: string;
-  message: { content: string };
-  runOutcome?: { error: string };
-}
+import { useConversation } from '@/hooks/use-conversation';
+import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 
 function Conversation({
   onOpen,
@@ -45,74 +33,43 @@ function Conversation({
   const { colors: c } = useMobileTheme();
 
   const { agentDraft, setAgentDraft } = useGuest();
-  const { getToken } = useMobileAuth();
-  const history = useAsyncItem(fetchThreadMessages, threadId, 'messages');
-  const [sent, setSent] = useState<ThreadMessage[]>([]);
+  const {
+    error,
+    isWorking,
+    load,
+    loadError,
+    messages,
+    notice,
+    question,
+    send: sendMessage,
+  } = useConversation(threadId);
   const [draft, setDraft] = useState(threadId ? '' : agentDraft);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
-  const thread = useRef(threadId);
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
 
-  const messages = [...(history.data ?? []), ...sent];
   // Without a thread this is the Agent's home: past threads and the prompt.
-  const isHome = threadId === null && messages.length === 0;
+  const isHome = threadId === null && messages?.length === 0;
   // A thread is only continued once its earlier messages are on screen.
-  const isBlocked = pending || (threadId !== null && history.data === null);
+  const isBlocked = isWorking || messages === null;
 
-  async function send() {
-    const content = draft.trim();
+  async function send(text: string) {
+    const content = text.trim();
     if (!content || isBlocked) return;
-    setPending(true);
-    setError('');
     setDraft('');
     setAgentDraft('');
-    const id = randomUUID();
-    setSent((prev) => [...prev, { id, text: content, mine: true }]);
-    try {
-      const token = await getToken();
-      if (!token) throw new Error('Sign in again to continue.');
-      const body = { content, clientRequestId: id };
-      // An existing thread keeps its own brand, so only a new one names it.
-      const turn = thread.current
-        ? await apiRequest<Turn>(
-            token,
-            `agent/threads/${encodeURIComponent(thread.current)}/turns`,
-            { method: 'POST', body },
-          )
-        : await apiRequest<Turn>(token, 'agent/threads/turns', {
-            method: 'POST',
-            body: {
-              ...body,
-              brandId: (await loadRequestScope(token)).brandId,
-            },
-          });
-      thread.current = turn.threadId;
-      if (turn.runOutcome?.error || !turn.message?.content)
-        throw new Error(turn.runOutcome?.error || 'No reply received.');
-      setSent((prev) => [
-        ...prev,
-        { id: `${id}-reply`, text: turn.message.content, mine: false },
-      ]);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not send message.');
-      setDraft(content);
-      setSent((prev) => prev.filter((m) => m.id !== id));
-    } finally {
-      setPending(false);
-    }
+    if (!(await sendMessage(content))) setDraft(content);
   }
+
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, paddingHorizontal: 18 }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={110}
     >
-      <View style={{ alignItems: 'center', flexDirection: 'row' }}>
-        {isHome ? null : (
+      {isHome ? null : (
+        <View style={{ alignItems: 'center', flexDirection: 'row' }}>
           <Pressable
             accessibilityLabel="Threads"
             accessibilityRole="button"
-            disabled={pending}
             onPress={() => onOpen('', '')}
             style={{ marginLeft: -12, padding: 12 }}
           >
@@ -122,21 +79,20 @@ function Conversation({
               tintColor={c.textPrimary}
             />
           </Pressable>
-        )}
-        <Text
-          accessibilityRole="header"
-          numberOfLines={1}
-          style={{
-            color: c.textPrimary,
-            flex: 1,
-            fontSize: isHome ? 28 : 17,
-            fontWeight: isHome ? '700' : '600',
-            paddingVertical: 10,
-          }}
-        >
-          {isHome ? 'Agent' : title || 'New thread'}
-        </Text>
-      </View>
+          <Text
+            accessibilityRole="header"
+            numberOfLines={1}
+            style={{
+              color: c.textPrimary,
+              flex: 1,
+              fontSize: 17,
+              fontWeight: '600',
+            }}
+          >
+            {title || 'New thread'}
+          </Text>
+        </View>
+      )}
       {isHome ? (
         <ThreadList onOpen={onOpen} onPick={setDraft} />
       ) : (
@@ -144,7 +100,7 @@ function Conversation({
           ref={list}
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => {
-            if (messages.length) list.current?.scrollToEnd();
+            if (messages?.length) list.current?.scrollToEnd();
           }}
           style={{ marginHorizontal: -18 }}
           contentContainerStyle={{
@@ -154,15 +110,15 @@ function Conversation({
             paddingVertical: 16,
           }}
         >
-          {threadId && !history.data ? (
-            history.error ? (
+          {messages === null ? (
+            loadError ? (
               <View style={{ gap: 12 }}>
                 <Text accessibilityRole="alert" style={{ color: c.error }}>
-                  {history.error.message}
+                  {loadError}
                 </Text>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => void history.refetch()}
+                  onPress={() => void load()}
                 >
                   <Text style={{ color: c.primary, fontWeight: '600' }}>
                     Retry
@@ -192,9 +148,50 @@ function Conversation({
               </Text>
             ))
           )}
-          {pending ? (
-            <Text style={{ color: c.textMuted }}>Thinking…</Text>
+          {isWorking ? (
+            <Text
+              accessibilityLiveRegion="polite"
+              style={{ color: c.textMuted }}
+            >
+              Thinking…
+            </Text>
           ) : null}
+          {question ? (
+            <View style={{ gap: 10 }}>
+              <Text
+                style={{
+                  color: c.textPrimary,
+                  fontSize: 17,
+                  lineHeight: 25,
+                  padding: 4,
+                }}
+              >
+                {question.prompt}
+              </Text>
+              {question.options.map((option) => (
+                <Pressable
+                  key={option}
+                  accessibilityRole="button"
+                  onPress={() => withConsent(() => send(option))}
+                  style={{
+                    alignSelf: 'flex-start',
+                    borderColor: c.bgBorder,
+                    borderRadius: 18,
+                    borderWidth: 1,
+                    justifyContent: 'center',
+                    minHeight: 44,
+                    paddingHorizontal: 16,
+                    paddingVertical: 8,
+                  }}
+                >
+                  <Text style={{ color: c.textPrimary, fontSize: 16 }}>
+                    {option}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          {notice ? <InlineNotice message={notice} /> : null}
         </ScrollView>
       )}
       {error ? (
@@ -207,11 +204,11 @@ function Conversation({
       ) : null}
       <PromptComposer
         inputLabel="Message Agent"
-        isBusy={pending}
+        isBusy={isWorking}
         isSendDisabled={isBlocked}
         maxLength={32000}
         onChangeText={setDraft}
-        onSend={() => withConsent(send)}
+        onSend={() => withConsent(() => send(draft))}
         placeholder={
           isHome
             ? 'What do you want to make?'
@@ -229,6 +226,9 @@ export default function Agent() {
   const withConsent = useAIConsent();
   const { colors } = useMobileTheme();
   const router = useRouter();
+  const { refresh } = useWorkspace();
+  // The computer may have opened another workspace meanwhile.
+  useRefreshOnFocus(() => void refresh());
   const { fresh, thread, title } = useLocalSearchParams<{
     fresh?: string;
     thread?: string;
@@ -236,10 +236,7 @@ export default function Agent() {
   }>();
 
   return (
-    <SafeAreaView
-      edges={['top']}
-      style={{ flex: 1, backgroundColor: colors.bgPrimary }}
-    >
+    <View style={{ flex: 1, backgroundColor: colors.bgPrimary }}>
       <Conversation
         key={`${thread ?? ''}:${fresh ?? ''}`}
         // A new `fresh` value loads the thread again, even the same one.
@@ -254,6 +251,6 @@ export default function Agent() {
         title={title ?? ''}
         withConsent={withConsent}
       />
-    </SafeAreaView>
+    </View>
   );
 }

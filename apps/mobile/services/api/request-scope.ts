@@ -29,6 +29,11 @@ function readScope(payload: unknown): RequestScope | null {
   };
 }
 
+/** Call after the workspace changes, so the next request reads the new one. */
+export function clearRequestScope(): void {
+  cachedScope = null;
+}
+
 export async function loadRequestScope(token: string): Promise<RequestScope> {
   if (cachedScope?.token === token) {
     return cachedScope.scope;

@@ -39,6 +39,7 @@ export * from './ai/agent-task-list.interface';
 export * from './ai/agent-thread-status-event.interface';
 export * from './ai/agent-tool.interface';
 export * from './ai/agent-transfer.interface';
+export * from './ai/agent-turn.interface';
 export * from './ai/agent-ui-action.interface';
 export * from './ai/agent-ui-block.interface';
 export * from './ai/agent-untrusted-content-gate.interface';

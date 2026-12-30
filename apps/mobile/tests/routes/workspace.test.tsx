@@ -1,0 +1,139 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
+import { AppState, Text } from 'react-native';
+import { beforeEach, expect, it, vi } from 'vitest';
+import Workspace from '@/app/(protected)/workspace';
+import { useMobileAuth } from '@/contexts/auth-context';
+import { useWorkspace, WorkspaceProvider } from '@/contexts/workspace-context';
+import { apiRequest } from '@/services/api/base-http.service';
+import { loadRequestScope } from '@/services/api/request-scope';
+
+vi.mock('@/services/api/base-http.service', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  apiRequest: vi.fn(),
+}));
+
+const getToken = async () => 'token';
+const back = vi.fn();
+const started = vi.fn();
+
+/** The account's workspace on the server, shared by every device. */
+const server = { brandId: 'acme-one', organizationId: 'acme' };
+const refused = new Set<string>();
+
+const organization = (id: string, brands: string[]) => ({
+  brands: brands.map((name) => ({
+    id: `${id}-${name.toLowerCase()}`,
+    label: `${id} ${name}`,
+    logoUrl: null,
+    slug: name,
+  })),
+  id,
+  label: `${id} team`,
+});
+
+async function answer(_token: string, endpoint: string) {
+  if (refused.has(endpoint)) throw new Error('Refused');
+  if (endpoint === 'auth/bootstrap') return { access: { ...server } };
+  if (endpoint === 'organizations') {
+    return [
+      organization('acme', ['One', 'Two']),
+      organization('globex', ['One', 'Two']),
+    ];
+  }
+  if (endpoint === 'posts') return { data: [] };
+  const [kind, id, action] = endpoint.split('/').slice(-3);
+  if (kind === 'organizations' && action === 'activate') {
+    // Opening an organization goes to the brand last used in it.
+    server.organizationId = id ?? '';
+    server.brandId = `${id}-one`;
+    return {};
+  }
+  if (endpoint.startsWith('users/me/brands/')) {
+    const brandId = endpoint.split('/').at(-1) ?? '';
+    if (!brandId.startsWith(server.organizationId))
+      throw new Error('No access');
+    server.brandId = brandId;
+    return {};
+  }
+  throw new Error(`Unexpected ${endpoint}`);
+}
+
+function Current() {
+  const { brandLabel, organizationLabel } = useWorkspace();
+  useEffect(() => void started(), []);
+  return <Text>{`${organizationLabel} / ${brandLabel}`}</Text>;
+}
+
+const show = () =>
+  render(
+    <WorkspaceProvider>
+      <Current />
+      <Workspace />
+    </WorkspaceProvider>,
+  );
+
+const pick = (name: string) =>
+  act(async () => {
+    fireEvent.click(screen.getByRole('radio', { name }));
+  });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  refused.clear();
+  Object.assign(server, { brandId: 'acme-one', organizationId: 'acme' });
+  vi.mocked(apiRequest).mockImplementation(answer as typeof apiRequest);
+  vi.mocked(useMobileAuth).mockReturnValue({ ...useMobileAuth(), getToken });
+  vi.mocked(useRouter).mockReturnValue({ ...useRouter(), back });
+});
+
+it('opens a brand of another organization and starts the screens again', async () => {
+  show();
+  expect(await screen.findByText('acme team / acme One')).toBeTruthy();
+  await loadRequestScope('token');
+  await pick('globex Two, globex team');
+  expect(await screen.findByText('globex team / globex Two')).toBeTruthy();
+  expect(server).toEqual({ brandId: 'globex-two', organizationId: 'globex' });
+  expect(started).toHaveBeenCalledTimes(2);
+  // Requests with the same token must not keep the old workspace.
+  expect(await loadRequestScope('token')).toEqual(server);
+});
+
+it('changes only the brand inside the same organization', async () => {
+  show();
+  await screen.findByText('acme team / acme One');
+  await pick('acme Two, acme team');
+  expect(await screen.findByText('acme team / acme Two')).toBeTruthy();
+  expect(
+    vi
+      .mocked(apiRequest)
+      .mock.calls.some(([, endpoint]) => endpoint.endsWith('/activate')),
+  ).toBe(false);
+});
+
+it('stays put and says why when the switch is refused', async () => {
+  refused.add('organizations/globex/activate');
+  show();
+  await screen.findByText('acme team / acme One');
+  await pick('globex One, globex team');
+  expect(await screen.findByText('Refused')).toBeTruthy();
+  expect(screen.getByText('acme team / acme One')).toBeTruthy();
+  expect(started).toHaveBeenCalledTimes(1);
+});
+
+it('follows a change made on the computer when the app is opened again', async () => {
+  show();
+  await screen.findByText('acme team / acme One');
+  Object.assign(server, { brandId: 'globex-one', organizationId: 'globex' });
+  const reopen = vi.mocked(AppState.addEventListener).mock.calls.at(-1)?.[1];
+  await act(async () => reopen?.('active'));
+  expect(await screen.findByText('globex team / globex One')).toBeTruthy();
+});
+
+it('closes when the current brand is chosen', async () => {
+  show();
+  await screen.findByText('acme team / acme One');
+  await pick('acme One, acme team');
+  expect(back).toHaveBeenCalledOnce();
+});
