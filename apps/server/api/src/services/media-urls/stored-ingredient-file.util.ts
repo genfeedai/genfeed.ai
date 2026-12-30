@@ -1,5 +1,5 @@
 /** Splits an ingredient's object key into its storage type and file name. */
-export const INGREDIENT_PATH_PATTERN = /^ingredients\/([^/]+)\/(.+)$/;
+const INGREDIENT_PATH_PATTERN = /^ingredients\/([^/]+)\/(.+)$/;
 
 /**
  * Where the files service finds the file of an asset: an upload's file is not
