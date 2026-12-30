@@ -116,7 +116,7 @@ describe('api/api-keys', () => {
 
     expect(result.key).toBe('gf_test_created');
     expect(keys.at(-1)).toMatchObject({
-      category: 'genfeedai',
+      category: 'GENFEEDAI',
       label: 'MCP',
       scopes: ['videos:read'],
     });
@@ -128,7 +128,7 @@ describe('api/api-keys', () => {
       label: 'MCP',
     } as unknown as CreateApiKeyInput);
 
-    expect(keys.at(-1)).toMatchObject({ category: 'genfeedai', label: 'MCP' });
+    expect(keys.at(-1)).toMatchObject({ category: 'GENFEEDAI', label: 'MCP' });
   });
 
   it('revokes only the given key', async () => {
