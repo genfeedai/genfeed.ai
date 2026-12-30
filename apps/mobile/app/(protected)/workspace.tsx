@@ -12,7 +12,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { InlineNotice } from '@/components/InlineNotice';
 import { ErrorScreen, LoadingScreen } from '@/components/ScreenStates';
 import { createWorkflowScreenStyles } from '@/components/workflow-screen.styles';
 import { useMobileTheme } from '@/contexts/theme-context';
@@ -121,7 +120,6 @@ export default function Workspace() {
       <Text style={styles.meta}>
         This changes the workspace on your other devices too.
       </Text>
-      {switchError ? <InlineNotice message={switchError} tone="error" /> : null}
       {brandCount >= SEARCH_FROM ? (
         <TextInput
           accessibilityLabel="Search workspaces"
