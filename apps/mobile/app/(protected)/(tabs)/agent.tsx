@@ -226,18 +226,19 @@ export default function Agent() {
   const withConsent = useAIConsent();
   const { colors } = useMobileTheme();
   const router = useRouter();
-  const { current, refresh } = useWorkspace();
+  const { refresh, visit } = useWorkspace();
   // The computer may have opened another workspace meanwhile.
   useRefreshOnFocus(() => void refresh());
   const params = useLocalSearchParams<{
-    brand?: string;
     fresh?: string;
     thread?: string;
     title?: string;
+    visit?: string;
   }>();
-  const { brand, fresh } = params;
+  const { fresh } = params;
   // The computer may have changed the brand while a thread of the old was open.
-  const isOtherBrand = Boolean(brand && current && brand !== current.brandId);
+  const isOtherBrand =
+    params.visit !== undefined && params.visit !== String(visit);
   const thread = isOtherBrand ? '' : params.thread;
   const title = isOtherBrand ? '' : params.title;
 
@@ -248,10 +249,10 @@ export default function Agent() {
         // A new `fresh` value loads the thread again, even the same one.
         onOpen={(id, name) =>
           router.setParams({
-            brand: current?.brandId ?? '',
             fresh: String(Date.now()),
             thread: id,
             title: name,
+            visit: String(visit),
           })
         }
         threadId={thread || null}

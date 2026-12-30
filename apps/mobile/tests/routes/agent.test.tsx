@@ -15,8 +15,8 @@ vi.mock('@/services/api/request-scope', () => ({
 
 vi.mock('@/contexts/workspace-context', () => ({
   useWorkspace: vi.fn(() => ({
-    current: null,
     refresh: async () => undefined,
+    visit: 0,
   })),
 }));
 
@@ -110,7 +110,7 @@ beforeEach(() => {
   vi.mocked(apiRequest).mockReset();
   vi.mocked(apiRequest).mockImplementation(answer as typeof apiRequest);
   vi.mocked(useLocalSearchParams).mockReturnValue({});
-  vi.mocked(useWorkspace).mockReturnValue({ ...useWorkspace(), current: null });
+  vi.mocked(useWorkspace).mockReturnValue({ ...useWorkspace(), visit: 0 });
   vi.mocked(useMobileAuth).mockReturnValue({ ...useMobileAuth(), getToken });
 });
 
@@ -282,24 +282,53 @@ it('shows a reply that arrives while the thread opens', async () => {
   expect(await screen.findByText('All done.')).toBeTruthy();
 });
 
-it('leaves a thread of the old brand when the computer changes the brand', async () => {
+it('follows a run that replaced this one before it was ever seen', async () => {
+  render(<Agent />);
+  await say('Plan my week');
+  api.snapshot = { activeRun: { runId: 'run-b', status: 'running' } };
+  await nextPoll();
+  finish('run-b', 'Here is the other plan.');
+  await nextPoll();
+  expect(screen.queryByText('Thinking…')).toBeNull();
+});
+
+it('waits for its own reply while an older run is still shown', async () => {
   openThread();
-  vi.mocked(useLocalSearchParams).mockReturnValue({
-    ...useLocalSearchParams(),
-    brand: 'old',
+  finish('run-0', null);
+  render(<Agent />);
+  await screen.findByText('Here it is.');
+  await say('Add Friday');
+  api.messages.push({
+    attributes: { content: 'Your weekly report.', role: 'assistant' },
+    id: 'unrelated',
   });
-  const show = (brandId: string) => {
-    vi.mocked(useWorkspace).mockReturnValue({
-      ...useWorkspace(),
-      current: { brandId, organizationId: 'org' },
-    });
-    return render(<Agent />);
-  };
-  const before = show('old');
+  finish('run-0', null);
+  await nextPoll();
+  expect(screen.getByText('Your weekly report.')).toBeTruthy();
+  expect(screen.getByText('Thinking…')).toBeTruthy();
+  finish('run-1', 'Friday is in.');
+  await nextPoll();
+  expect(screen.getByText('Friday is in.')).toBeTruthy();
+  expect(screen.queryByText('Thinking…')).toBeNull();
+});
+
+it('leaves an open thread when the computer changes the brand', async () => {
+  const setParams = vi.fn();
+  vi.mocked(useRouter).mockReturnValue({ ...useRouter(), setParams });
+  api.threads = [{ id: 'thread', attributes: { title: 'Padel club' } }];
+  const home = render(<Agent />);
+  fireEvent.click(await screen.findByText('Padel club'));
+  home.unmount();
+  openThread();
+  vi.mocked(useLocalSearchParams).mockReturnValue(setParams.mock.lastCall?.[0]);
+  const thread = render(<Agent />);
   expect(await screen.findByText('Here it is.')).toBeTruthy();
-  before.unmount();
-  show('new');
-  expect(await screen.findByText('What do you want to make?')).toBeTruthy();
+  thread.unmount();
+
+  vi.mocked(useWorkspace).mockReturnValue({ ...useWorkspace(), visit: 1 });
+  render(<Agent />);
+  expect(await screen.findByText('Padel club')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Threads' })).toBeNull();
   expect(screen.queryByText('Here it is.')).toBeNull();
 });
 
