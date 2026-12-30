@@ -26,9 +26,6 @@ import type {
   ResolvedPlatformPreviewTarget,
 } from '@genfeedai/props/components/platform-preview.props';
 
-export const DEFAULT_PLATFORM_PREVIEW_AUTHOR_NAME = 'Your Account';
-export const DEFAULT_PLATFORM_PREVIEW_AUTHOR_HANDLE = 'youraccount';
-
 /**
  * Aliases such as `x` and `meta` reach the preview from stored drafts and MCP
  * payloads. `parsePlatform` is the shared canonicaliser, so routing, capability
@@ -303,11 +300,7 @@ export function buildMediaFromIngredients(
 /** Preview platform of a post that has no channel yet: the generic layout. */
 export const UNASSIGNED_PREVIEW_PLATFORM = 'social';
 
-export function buildPostTargets(
-  post: IPost,
-  accountName: string,
-  accountHandle: string,
-): PlatformPreviewTarget[] {
+export function buildPostTargets(post: IPost): PlatformPreviewTarget[] {
   // A draft that names no channel is not targeted anywhere. Fanning it out to
   // every productized platform showed a row of unconnected "Your Account"
   // targets and made the draft look scheduled everywhere.
@@ -318,9 +311,9 @@ export function buildPostTargets(
   return platforms.map((platform) => ({
     author: {
       avatarUrl: post.credential?.externalAvatar ?? undefined,
-      handle: post.credential?.externalHandle || accountHandle,
+      handle: post.credential?.externalHandle || undefined,
       name:
-        post.credential?.externalName || post.credential?.label || accountName,
+        post.credential?.externalName || post.credential?.label || undefined,
     },
     caption: stripHtmlToPlainText(post.description),
     media,

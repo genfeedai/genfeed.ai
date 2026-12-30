@@ -238,7 +238,7 @@ export async function ingestOwnedYoutubeComments(
               platform: Platform.YOUTUBE,
               postId: post.id,
               sourceContentId: String(post.externalId),
-              sourceContentTitle: post.label ?? post.description.slice(0, 120),
+              sourceContentTitle: post.label ?? post.description,
               sourceContentType: 'video',
               sourceContentUrl:
                 post.url ??

@@ -55,7 +55,7 @@ function ReleaseGlobalPreview({
       className="overflow-hidden rounded-lg border border-border bg-background"
       data-testid="release-global-preview"
     >
-      {preview ? (
+      {preview?.author?.name ? (
         <header className="flex items-center gap-3 px-3 py-2.5">
           <Avatar
             name={preview.author?.name}
@@ -67,9 +67,11 @@ function ReleaseGlobalPreview({
             <p className="truncate text-sm font-medium text-foreground">
               {preview.author?.name}
             </p>
-            <p className="truncate text-xs text-muted-foreground">
-              {preview.author?.handle}
-            </p>
+            {preview.author?.handle ? (
+              <p className="truncate text-xs text-muted-foreground">
+                {preview.author.handle}
+              </p>
+            ) : null}
           </div>
         </header>
       ) : null}

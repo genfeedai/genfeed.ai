@@ -21,15 +21,16 @@ describe('platform preview presentation helpers', () => {
       expect(formatHandle(input)).toBe(output);
     },
   );
-  it('uses the actual author name and preserves the existing empty-name fallback', () => {
+  it('names the author from the account, never from an invented placeholder', () => {
     const target = { platform: 'twitter', caption: '' };
     expect(getAuthorName({ ...target, author: { name: '  Example  ' } })).toBe(
       'Example',
     );
-    expect(getAuthorName({ ...target, author: { name: '  ' } })).toBe(
-      'Your Account',
+    expect(getAuthorName({ ...target, author: { name: '  ' } })).toBe('X');
+    expect(getAuthorName(target)).toBe('X');
+    expect(getAuthorName({ ...target, author: { handle: '@creator' } })).toBe(
+      'creator',
     );
-    expect(getAuthorName(target)).toBe('Your Account');
   });
   it('extracts the first HTTP URL without treating mentions as URLs', () => {
     expect(extractFirstUrl('@creator #tag')).toBeNull();

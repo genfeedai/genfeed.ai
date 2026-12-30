@@ -18,6 +18,7 @@ import type {
 } from '@api/collections/social-inbox/services/social-inbox.types';
 import { receivedOrOwnReply } from '@api/collections/social-inbox/services/social-inbox-brand-scope.util';
 import type { SocialInboxRealtimeService } from '@api/collections/social-inbox/services/social-inbox-realtime.service';
+import { normalizeProviderText } from '@api/helpers/utils/provider-text/provider-text.util';
 import { scopedWhere } from '@api/index';
 import type { TwitterInboxTweet } from '@api/services/integrations/twitter/services/twitter-inbox.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -89,7 +90,7 @@ export function toXPostReplyItem(
       platform: Platform.TWITTER,
       ...(post.isNative ? { sourcePostId: post.id } : { postId: post.id }),
       sourceContentId: String(post.externalId),
-      sourceContentTitle: post.label ?? post.description.slice(0, 120),
+      sourceContentTitle: post.label ?? post.description,
       sourceContentType: 'tweet',
       sourceContentUrl: post.url ?? `https://x.com/i/status/${post.externalId}`,
     },
@@ -414,7 +415,11 @@ async function findOrCreateConversation(
     platform: input.platform,
     postId: input.postId,
     sourceContentId: clamp(input.sourceContentId, 512),
-    sourceContentTitle: clamp(input.sourceContentTitle, 500),
+    sourceContentTitle: normalizeProviderText(
+      input.sourceContentTitle,
+      500,
+      '…',
+    ),
     sourceContentType: clamp(input.sourceContentType, 100),
     sourceContentUrl: clamp(input.sourceContentUrl, 2048),
     sourcePostId: input.sourcePostId,
