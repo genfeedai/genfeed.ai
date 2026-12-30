@@ -2,12 +2,36 @@ import {
   type CheckoutOffer,
   creditPackTotalCredits,
   ONBOARDING_STARTER_PACK,
+  PAYG_CENTS_PER_100_CREDITS,
   PAYG_CREDITS_PER_USD,
   PAYG_MAX_PURCHASE_USD,
   PAYG_MIN_PURCHASE_USD,
   resolvePaygCreditPack,
 } from '@genfeedai/pricing';
 import { BadRequestException } from '@nestjs/common';
+import type Stripe from 'stripe';
+
+/**
+ * Whether the Stripe credits price (with `currency_options` expanded) still
+ * charges what `PAYG_CENTS_PER_100_CREDITS` says in each currency. The webhook
+ * grants credits by those rates, so a price edited only in Stripe would have
+ * payments refused.
+ */
+export function matchesPaygRates(
+  price: Pick<Stripe.Price, 'currency' | 'currency_options'>,
+): boolean {
+  return (
+    price.currency === 'usd' &&
+    Object.entries(PAYG_CENTS_PER_100_CREDITS).every(
+      ([currency, centsPer100]) => {
+        const amount = price.currency_options?.[currency]?.unit_amount_decimal;
+        return (
+          amount != null && Math.abs(Number(amount) * 100 - centsPer100) < 1e-6
+        );
+      },
+    )
+  );
+}
 
 /**
  * Guard a PAYG credit top-up quantity against the flat top-up bounds.

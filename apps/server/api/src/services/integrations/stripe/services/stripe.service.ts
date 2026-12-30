@@ -10,6 +10,7 @@ import {
 } from '@api/services/integrations/stripe/services/stripe-error.util';
 import {
   assertPaygQuantityWithinBounds,
+  matchesPaygRates,
   resolvePaygCheckout,
 } from '@api/services/integrations/stripe/services/stripe-payg-checkout.util';
 import { StripeUpcomingInvoiceError } from '@api/services/integrations/stripe/services/stripe-upcoming-invoice.error';
@@ -160,6 +161,36 @@ export class StripeService {
         throw new StripeBillingConfigurationError();
       }
       await this.validateSubscriptionPriceForTier(priceId, tier);
+    }
+
+    await this.reportPaygPriceDrift();
+  }
+
+  /**
+   * Reports a credits price edited in Stripe but not in `@genfeedai/pricing`
+   * on every start, before a buyer is charged and refused. It only reports:
+   * one drifted currency must not stop the API or the other currencies.
+   */
+  private async reportPaygPriceDrift(): Promise<void> {
+    const paygPriceId = this.configService.get('STRIPE_PRICE_PAYG');
+    if (!paygPriceId) {
+      return;
+    }
+    try {
+      const price = await this.stripe.prices.retrieve(paygPriceId, {
+        expand: ['currency_options'],
+      });
+      if (!matchesPaygRates(price)) {
+        this.loggerService.error(
+          `${this.constructorName} credits price differs from the published rates`,
+          { category: 'configuration' },
+        );
+      }
+    } catch (error: unknown) {
+      this.loggerService.error(
+        `${this.constructorName} credits price check failed`,
+        { category: classifyStripeFailure(error) },
+      );
     }
   }
 
