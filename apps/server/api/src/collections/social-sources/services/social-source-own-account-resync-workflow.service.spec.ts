@@ -75,7 +75,7 @@ describe('SocialSourceOwnAccountResyncWorkflowService', () => {
                 ],
               }),
               expect.objectContaining({
-                credential: { isDeleted: false },
+                credential: { is: { isDeleted: false } },
                 sourceType: 'own-account',
               }),
             ],

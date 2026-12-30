@@ -120,10 +120,24 @@ export class SocialSourceHistoryImportService {
       return { skipReason: 'unsupported_platform', status: 'skipped' };
     }
 
+    const handle = resolveHandle(credential);
     if (
       !params.isRequestedByUser &&
       credential.isHistoryImportRequested === false
     ) {
+      // Without an import, an account that was already followed still has to
+      // move to its new login, or its regular refresh stays off.
+      if (handle) {
+        await this.prisma.socialSource.updateMany({
+          data: { credentialId: credential.id },
+          where: scopedWhere(params.organizationId, {
+            brandId: credential.brandId,
+            handle,
+            platform,
+            sourceType: SocialSourceType.OWN_ACCOUNT,
+          }),
+        });
+      }
       await this.recordActivity(ActivityKey.SOCIAL_HISTORY_IMPORT_SKIPPED, {
         ...activityBase,
         entityId: credential.id,
@@ -136,7 +150,6 @@ export class SocialSourceHistoryImportService {
       return { skipReason: 'not_requested', status: 'skipped' };
     }
 
-    const handle = resolveHandle(credential);
     if (!handle) {
       await this.recordActivity(ActivityKey.SOCIAL_HISTORY_IMPORT_SKIPPED, {
         ...activityBase,
