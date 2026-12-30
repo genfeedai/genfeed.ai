@@ -5,9 +5,11 @@ import { useAsyncItem, useRequestSignal } from '@/hooks/use-async-data';
 import {
   fetchThreadMessages,
   fetchThreadRun,
+  pressCard,
   startTurn,
   type ThreadMessage,
   type ThreadQuestion,
+  type ThreadRun,
 } from '@/services/api/threads';
 
 const POLL_MS = 1_500;
@@ -26,10 +28,13 @@ export function useConversation(initialThreadId: string | null) {
   );
   const [sent, setSent] = useState<ThreadMessage | null>(null);
   const [question, setQuestion] = useState<ThreadQuestion | null>(null);
+  const [cardStates, setCardStates] = useState<ThreadRun['cardStates']>({});
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [isWorking, setIsWorking] = useState(false);
   const threadId = useRef(initialThreadId);
+  /** The same id, for the screen: a new thread gets one with its first turn. */
+  const [openThreadId, setOpenThreadId] = useState(initialThreadId);
   /** Aborted when the thread closes. */
   const getLifetime = useRequestSignal('share');
   /** The run last seen in the thread, to tell a newer one from an older. */
@@ -73,6 +78,7 @@ export function useConversation(initialThreadId: string | null) {
             if (signal.aborted) return;
             failures = 0;
             show(next.data, known);
+            setCardStates(run.cardStates);
             const hasReply = next.data.some(
               (m) =>
                 !m.mine &&
@@ -135,6 +141,7 @@ export function useConversation(initialThreadId: string | null) {
       if (!signal?.aborted) {
         setMessages(history.data);
         setQuestion(run.question);
+        setCardStates(run.cardStates);
         setError(run.error ?? '');
         if (run.isWorking && run.runId) {
           void follow(id, run.runId, new Set(history.data.map((m) => m.id)));
@@ -173,6 +180,7 @@ export function useConversation(initialThreadId: string | null) {
       );
       failedSend.current = null;
       threadId.current = turn.threadId;
+      setOpenThreadId(turn.threadId);
       if (!signal.aborted) void follow(turn.threadId, turn.executionId, known);
       return true;
     } catch (cause) {
@@ -187,14 +195,41 @@ export function useConversation(initialThreadId: string | null) {
     }
   }
 
+  /** Presses a card's button. Its result is written into the thread. */
+  async function press(
+    action: string,
+    payload: Record<string, unknown>,
+  ): Promise<void> {
+    const id = threadId.current;
+    if (!id || isWorking) return;
+    const signal = getLifetime();
+    const known = new Set(messages?.map((m) => m.id));
+    setError('');
+    setNotice('');
+    setIsWorking(true);
+    try {
+      const run = await pressCard(await requireToken(), id, action, payload);
+      if (!signal.aborted) void follow(id, run.executionId, known);
+    } catch (cause) {
+      if (signal.aborted) return;
+      setIsWorking(false);
+      setError(
+        cause instanceof Error ? cause.message : 'That did not go through.',
+      );
+    }
+  }
+
   return {
+    cardStates,
     error,
     isWorking,
     load,
     loadError: loadError?.message ?? '',
     messages: messages && (sent ? [...messages, sent] : messages),
     notice,
+    press,
     question,
     send,
+    threadId: openThreadId,
   };
 }
