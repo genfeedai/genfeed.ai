@@ -80,6 +80,10 @@ type ApproveReviewGateInput = {
   execution: ReviewGateExecution;
 };
 
+/** A run of a workflow Genfeed shares between organizations; none of them owns its row. */
+const isSystemActionRun = (execution: ReviewGateExecution): boolean =>
+  execution.metadata?.isSystemAction === true;
+
 export class WorkflowReviewGateService {
   constructor(
     private readonly engineAdapter: WorkflowEngineAdapterService,
@@ -509,6 +513,7 @@ export class WorkflowReviewGateService {
       finalStatus: WorkflowExecutionStatus.FAILED,
       organizationId: input.execution.organizationId,
       result,
+      skipWorkflowStatusUpdate: isSystemActionRun(input.execution),
       workflowId: input.workflowId,
       workflowStatus: input.keepsWorkflowActive
         ? WorkflowStatus.ACTIVE
@@ -593,6 +598,7 @@ export class WorkflowReviewGateService {
         finalStatus: WorkflowExecutionStatus.COMPLETED,
         organizationId: input.execution.organizationId,
         result,
+        skipWorkflowStatusUpdate: isSystemActionRun(input.execution),
         workflowId: input.workflowId,
         workflowStatus: keepsWorkflowActive
           ? WorkflowStatus.ACTIVE
@@ -656,6 +662,7 @@ export class WorkflowReviewGateService {
         finalStatus,
         organizationId: input.execution.organizationId,
         result,
+        skipWorkflowStatusUpdate: isSystemActionRun(input.execution),
         workflowId: input.workflowId,
         workflowStatus: keepsWorkflowActive
           ? WorkflowStatus.ACTIVE
@@ -812,10 +819,7 @@ export class WorkflowReviewGateService {
 
   /** The reviewer decides on one run; the next scheduled one must still start. */
   private keepsWorkflowActive(execution: ReviewGateExecution): boolean {
-    return (
-      isKeptActiveBy(execution.trigger) ||
-      execution.metadata?.isSystemAction === true
-    );
+    return isKeptActiveBy(execution.trigger) || isSystemActionRun(execution);
   }
 
   private getPendingReviewGateState(

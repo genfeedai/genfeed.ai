@@ -5,6 +5,7 @@ import {
   link,
   stepNode,
 } from '@api/collections/workflows/services/workflow-run.world.testing';
+import { buildHiddenSystemWorkflowMetadata } from '@api/collections/workflows/system-workflow.contract';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import {
   ActivityKey,
@@ -12,6 +13,10 @@ import {
   WorkflowExecutionTrigger,
   WorkflowStatus,
 } from '@genfeedai/contracts';
+import {
+  HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE,
+  SYSTEM_WORKFLOW_PRINCIPAL_ID,
+} from '@genfeedai/contracts/interfaces';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import type { ModuleRef } from '@nestjs/core';
@@ -463,12 +468,41 @@ describe('the workflow a reviewed run leaves behind', () => {
     expect(world.workflow.status).toBe(WorkflowStatus.ACTIVE);
   });
 
-  it('stays active when one run of a reusable system workflow is rejected', async () => {
-    const { answer, metadata, world } = await waitingRun({ isLastStep: true });
-    metadata().isSystemAction = true;
+  it.each([
+    ['approved', true, WorkflowExecutionStatus.COMPLETED],
+    ['refused', false, WorkflowExecutionStatus.FAILED],
+  ])(
+    'leaves a shared system workflow of Genfeed alone when one run of it is %s',
+    async (_decision, isApproved, status) => {
+      const { answer, gate, metadata, world } = await waitingRun({
+        isLastStep: true,
+      });
+      metadata().isSystemAction = true;
+      const owned = {
+        organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
+        userId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
+      };
+      Object.assign(world.version, owned);
+      Object.assign(world.workflow, {
+        ...owned,
+        metadata: {
+          sourceType: HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE,
+          systemWorkflow: buildHiddenSystemWorkflowMetadata({
+            canonicalId: 'generate-image',
+            sourceIssue: 1,
+            version: 1,
+          }),
+        },
+      });
+      const before = { ...world.workflow };
 
-    await answer(false, { reason: 'regenerate the hook' });
+      await expect(answer(isApproved)).resolves.toMatchObject({
+        status: isApproved ? 'approved' : 'rejected',
+      });
 
-    expect(world.workflow.status).toBe(WorkflowStatus.ACTIVE);
-  });
+      expect(world.run().status).toBe(status);
+      expect(gate()).toBeNull();
+      expect(world.workflow).toEqual(before);
+    },
+  );
 });
