@@ -137,7 +137,6 @@
     "noScheduling": "Verbunden. Genfeed plant auf dieser Plattform keine Beiträge.",
     "readyToPublish": "Bereit zum Veröffentlichen.",
     "status": {
-      "ready": "Bereit",
       "reconnect": "Neu verbinden",
       "checking": "Wird geprüft",
       "unavailable": "Nicht geprüft",

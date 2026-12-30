@@ -137,7 +137,6 @@
     "noScheduling": "Connected. Genfeed does not schedule posts to this platform.",
     "readyToPublish": "Ready to publish.",
     "status": {
-      "ready": "Ready",
       "reconnect": "Reconnect",
       "checking": "Checking",
       "unavailable": "Not checked",
