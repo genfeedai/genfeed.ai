@@ -11,7 +11,6 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { CreativeAppAgentContext } from '@genfeedai/contracts/interfaces';
 import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import Card from '@ui/card/Card';
-import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
 import Container from '@ui/layout/container/Container';
 import CreativeAppWorkspace from '@ui/layout/creative-app-workspace/CreativeAppWorkspace';
 import Loading from '@ui/loading/default/Loading';
@@ -27,6 +26,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
+import ConversationOutputPage from '@/components/side-panel/ConversationOutputPage';
 import { useCreativeAppAgentContext } from '@/hooks/agent/use-creative-app-agent-context/use-creative-app-agent-context';
 import type {
   ClipperAvatarQualityChoice,
@@ -75,8 +75,8 @@ const PROVIDER_OPTIONS: Array<
 
 /**
  * Clipper with no project open is one workspace: the prompt that imports a
- * source on the left, the brand's projects on the right. A project keeps the
- * agent on the left and shows the source, clips and transcript on the right.
+ * source on the left, the brand's projects on the right. An open project is a
+ * conversation, with its source, clips and transcript in the side panel.
  * A Library video (`?video=<id>`) becomes a project and opens.
  */
 export default function ClipperWorkspace({ projectId }: ClipperWorkspaceProps) {
@@ -119,14 +119,14 @@ function ClipperProjectWorkspace({ projectId }: { projectId: string }) {
   useCreativeAppAgentContext(creativeApp);
 
   return (
-    <AgentOutputShell>
+    <ConversationOutputPage>
       <Container label={t('clipper')} titleVisibility="sr-only">
         <div className="flex w-full flex-col gap-4">
           <p className="text-sm text-muted-foreground">{t('description')}</p>
           <ClipperProjectDetail {...clipperPage} />
         </div>
       </Container>
-    </AgentOutputShell>
+    </ConversationOutputPage>
   );
 }
 

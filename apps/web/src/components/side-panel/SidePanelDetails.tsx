@@ -9,6 +9,7 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { getClosableTabId } from '@ui/primitives/closable-tabs';
 import { SHELL_PANEL_TOOLBAR_CLASS } from '@ui-constants/shell-chrome.constant';
 import type { ReactNode } from 'react';
+import { AgentDockBodyOutlet } from '@/components/workspace-shell/AgentDock';
 import { useIsCompactViewport } from '@/components/workspace-shell/use-compact-viewport';
 import { SIDE_PANEL_ID_PREFIX } from './SidePanelTabRow';
 import { useSidePanel } from './side-panel.context';
@@ -16,7 +17,7 @@ import { useSidePanel } from './side-panel.context';
 /**
  * The Details tab: the page's selection. The page draws its own content into
  * the outlet, so it stays mounted behind the other tabs. A creative tool open
- * beside the conversation takes the tab while it is open.
+ * beside the conversation, or the open project's output, takes the tab.
  */
 export default function SidePanelDetails({ tool }: { tool?: ReactNode }) {
   const contextSidebar = useContextSidebar();
@@ -24,6 +25,7 @@ export default function SidePanelDetails({ tool }: { tool?: ReactNode }) {
   const target = useIsCompactViewport() ? 'mobile' : 'desktop';
   const selection = contextSidebar?.selection ?? null;
   const isActive = panel?.activeTab === 'details';
+  const outputBody = panel?.tool?.body;
 
   return (
     <div
@@ -35,7 +37,11 @@ export default function SidePanelDetails({ tool }: { tool?: ReactNode }) {
       role="tabpanel"
     >
       {tool}
-      <div className="flex min-h-0 flex-1 flex-col" hidden={Boolean(tool)}>
+      {outputBody ? <AgentDockBodyOutlet body={outputBody} /> : null}
+      <div
+        className="flex min-h-0 flex-1 flex-col"
+        hidden={Boolean(tool ?? outputBody)}
+      >
         <div
           className={cn(
             SHELL_PANEL_TOOLBAR_CLASS,

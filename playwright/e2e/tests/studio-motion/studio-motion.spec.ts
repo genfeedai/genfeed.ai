@@ -2,8 +2,8 @@ import { VISUAL_CODE_RENDERER_VERSION } from '@genfeedai/contracts/constants';
 import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { expect, test } from '../../fixtures/auth.fixture';
 import {
+  expectConversationOutputLayout,
   expectEmptyProjectLayout,
-  expectOpenProjectLayout,
 } from '../../utils/agent-output-layout';
 import { expectStarterThumbnails } from '../../utils/starter-cards';
 
@@ -193,7 +193,7 @@ test('Motion lists saved projects beside the prompt and fills the form from a st
   await expect(page.getByRole('button', { name: 'Start' })).toHaveCount(0);
 });
 
-test('Motion opens a project with the agent on the left and the project on the right', async ({
+test('Motion opens a project as a conversation with the project in the side panel', async ({
   authenticatedPage: page,
 }) => {
   await page.setViewportSize({ height: 900, width: 1440 });
@@ -249,7 +249,7 @@ test('Motion opens a project with the agent on the left and the project on the r
 
   await page.goto('/test-org/brand-1/motion/layout-project');
 
-  await expectOpenProjectLayout(page);
+  await expectConversationOutputLayout(page);
   await expect(
     page
       .getByRole('navigation', { name: 'Breadcrumb' })

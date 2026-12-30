@@ -2,16 +2,16 @@
 
 import MotionProjectView from '@app/(protected)/[orgSlug]/[brandSlug]/motion/components/MotionProjectView';
 import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
-import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
+import ConversationOutputPage from '@/components/side-panel/ConversationOutputPage';
 import { readRouteParam } from '@/lib/route-params';
 
-/** An open project: the agent on the left, the project on the right. */
+/** An open project: the conversation, with the project in the side panel. */
 export default function MotionProjectRoute() {
   const params = useRouteParams<{ projectId: string }>();
   const projectId = readRouteParam(params.projectId);
   return (
-    <AgentOutputShell>
+    <ConversationOutputPage>
       <MotionProjectView projectId={projectId} />
-    </AgentOutputShell>
+    </ConversationOutputPage>
   );
 }

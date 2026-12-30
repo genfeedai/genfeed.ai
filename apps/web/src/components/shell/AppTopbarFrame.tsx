@@ -14,6 +14,7 @@ import type { AppTopbarFrameProps } from '@/props/ui/app-topbar-frame.props';
  */
 export default function AppTopbarFrame({
   breadcrumb,
+  breadcrumbSlotRef,
   isBesideMenu = false,
   isBreadcrumbOnPhone = false,
   isMenuOpen,
@@ -76,12 +77,19 @@ export default function AppTopbarFrame({
 
           <div
             className={cn(
-              'pointer-events-auto min-w-0 flex-1 md:flex',
+              'pointer-events-auto min-w-0 flex-1 md:flex md:items-center md:gap-1.5',
               !isBreadcrumbOnPhone && 'hidden',
             )}
             data-testid="app-protected-topbar-breadcrumb"
           >
             {breadcrumb}
+            {breadcrumbSlotRef ? (
+              <div
+                className="flex min-w-0 flex-1 items-center gap-1.5 empty:hidden max-md:hidden"
+                data-testid="app-protected-topbar-breadcrumb-slot"
+                ref={breadcrumbSlotRef}
+              />
+            ) : null}
           </div>
 
           <div

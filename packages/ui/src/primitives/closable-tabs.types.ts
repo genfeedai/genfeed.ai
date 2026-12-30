@@ -3,6 +3,8 @@ import type { ReactNode, Ref } from 'react';
 export interface ClosableTabItem {
   readonly icon: ReactNode;
   readonly id: string;
+  /** `false` for a tab that belongs to the page and cannot be closed. */
+  readonly isClosable?: boolean;
   /** Shown on the active tab; the tooltip and accessible name of the others. */
   readonly label: string;
 }

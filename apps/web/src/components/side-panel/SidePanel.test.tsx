@@ -1,3 +1,4 @@
+import { AgentOutputHostContext } from '@contexts/ui/agent-output-host-context';
 import {
   ContextSidebarPanel,
   ContextSidebarProvider,
@@ -13,6 +14,7 @@ import {
 } from '@testing-library/react';
 import { type ReactNode, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import ConversationOutputPage from './ConversationOutputPage';
 import SidePanelDetails from './SidePanelDetails';
 import SidePanelFrame from './SidePanelFrame';
 import SidePanelProvider from './SidePanelProvider';
@@ -83,10 +85,12 @@ vi.mock('./tabs/NotificationsTab', () => ({
   default: () => <FakeTab name="Notifications" />,
 }));
 
-function stubViewport(isCompact: boolean) {
+function stubViewport(isCompact: boolean, isSinglePane = isCompact) {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
     addEventListener: vi.fn(),
-    matches: isCompact && query === '(max-width: 767px)',
+    matches:
+      (isCompact && query === '(max-width: 767px)') ||
+      (isSinglePane && query === '(max-width: 1279px)'),
     media: query,
     removeEventListener: vi.fn(),
   }));
@@ -140,6 +144,10 @@ const panel: { current: ReturnType<typeof useSidePanel> } = { current: null };
 function PanelProbe() {
   panel.current = useSidePanel();
   return null;
+}
+
+function TopbarSlot() {
+  return <div data-testid="topbar-slot" ref={useSidePanel()?.setTopbarSlot} />;
 }
 
 const toggle = () => screen.getByTestId('topbar-side-panel-toggle');
@@ -444,5 +452,104 @@ describe('side panel', () => {
         .map((tab) => tab.getAttribute('aria-label')),
     ).toEqual(['Assets', 'Post']);
     expect(await within(drawer).findByText('Assets of brand-1')).toBeVisible();
+  });
+
+  describe('with an open project', () => {
+    const host = {
+      agent: <p>Conversation</p>,
+      agentTitle: 'Plan the week',
+      onNewThread: vi.fn(),
+      threadsPanel: <p>Earlier threads</p>,
+    };
+    const project = () =>
+      tree(
+        <>
+          <TopbarSlot />
+          <AgentOutputHostContext value={host}>
+            <ConversationOutputPage>
+              <label>
+                Clip title
+                <input />
+              </label>
+            </ConversationOutputPage>
+          </AgentOutputHostContext>
+        </>,
+      );
+    const output = () => screen.getByLabelText('Clip title');
+
+    beforeEach(() => {
+      app.pathname = '/acme/moonrise/clipper/project-1';
+    });
+
+    it('shows the project as the Output tab and the title in the top bar', () => {
+      const { container } = render(project());
+
+      expect(tabNames()).toEqual(['Output']);
+      expect(
+        container.querySelector('#workspace-context-inspector'),
+      ).toContainElement(output());
+      expect(screen.getByText('Conversation')).toBeVisible();
+      expect(
+        within(screen.getByTestId('topbar-slot')).getByText('Plan the week'),
+      ).toBeVisible();
+    });
+
+    it('hides and shows the output with the toggle and keeps what was typed', () => {
+      render(project());
+      fireEvent.change(output(), { target: { value: 'My hook' } });
+
+      fireEvent.click(toggle());
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+
+      fireEvent.click(toggle());
+      expect(activeTab()).toHaveAccessibleName('Output');
+      expect(output()).toHaveValue('My hook');
+    });
+
+    it('keeps the Output tab beside the others, with no way to close it', async () => {
+      render(project());
+      expect(screen.queryByRole('button', { name: 'Close Output' })).toBeNull();
+      fireEvent.keyDown(activeTab(), { key: 'Delete' });
+      expect(output()).toBeVisible();
+
+      act(() => panel.current?.openTab('assets'));
+      expect(await screen.findByText('Assets of brand-1')).toBeVisible();
+      expect(tabNames()).toEqual(['Output', 'Assets']);
+      expect(output()).not.toBeVisible();
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Output' }));
+      expect(output()).toBeVisible();
+    });
+
+    it('starts on the conversation where only one of the two fits', () => {
+      stubViewport(false, true);
+      render(project());
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+
+      fireEvent.click(toggle());
+      expect(output()).toBeVisible();
+    });
+
+    it('opens the output as a drawer on a phone, with the title on the page', () => {
+      stubViewport(true);
+      render(project());
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(
+        within(screen.getByTestId('conversation-output-page')).getByText(
+          'Plan the week',
+        ),
+      ).toBeVisible();
+
+      fireEvent.click(toggle());
+
+      expect(screen.getByRole('dialog')).toContainElement(output());
+    });
+
+    it('gives the panel back when the project closes', () => {
+      const { rerender } = render(project());
+      rerender(tree(<Page />));
+      expect(tabNames()).toEqual([]);
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+    });
   });
 });
