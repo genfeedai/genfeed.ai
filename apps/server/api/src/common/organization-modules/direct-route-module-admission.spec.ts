@@ -10,7 +10,6 @@ import { AdMultiplierRunsController } from '@api/collections/content-runs/contro
 import { BrandRemixGenerationController } from '@api/collections/content-runs/controllers/brand-remix-generation.controller';
 import { ContentRunsController } from '@api/collections/content-runs/controllers/content-runs.controller';
 import { CredentialsPublishingController } from '@api/collections/credentials/controllers/credentials-publishing.controller';
-import { EngagementRulesController } from '@api/collections/engagement-rules/controllers/engagement-rules.controller';
 import { ImagesResizeController } from '@api/collections/images/controllers/transformations/images-resize.controller';
 import { ListeningTopicsController } from '@api/collections/listening-topics/controllers/listening-topics.controller';
 import { MonitoredAccountsController } from '@api/collections/monitored-accounts/controllers/monitored-accounts.controller';
@@ -83,7 +82,6 @@ const surfaces = [
   { controller: ContentOptimizationController, moduleId: 'analytics' },
   { controller: CredentialsPublishingController, moduleId: 'publishing' },
   { controller: AssetsOperationsController, moduleId: 'playground' },
-  { controller: EngagementRulesController, moduleId: 'publishing' },
   { controller: SocialWarmupEnrollmentsController, moduleId: 'publishing' },
   { controller: CampaignsController, moduleId: 'publishing' },
   { controller: MonitoredAccountsController, moduleId: 'discovery' },

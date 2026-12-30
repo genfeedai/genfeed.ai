@@ -176,46 +176,6 @@ const AUTOMATION_ACTION_DEFINITIONS = AUTOMATION_ACTION_IDS.map((id) =>
 
 const SYSTEM_MAINTENANCE_ACTIONS = [
   [
-    'engagement.sweep.discover',
-    'Discover Engagement Rules',
-    'Discovers bounded armed engagement rules for a sweep.',
-  ],
-  [
-    'engagement.sweep.evaluate',
-    'Evaluate Engagement Rule',
-    'Evaluates one scoped engagement rule and its eligibility.',
-  ],
-  [
-    'engagement.sweep.execute',
-    'Execute Engagement Rule',
-    'Executes one eligible engagement-rule operation.',
-  ],
-  [
-    'engagement.sweep.expire',
-    'Expire Engagement Rules',
-    'Expires engagement rules whose configured lifetime elapsed.',
-  ],
-  [
-    'engagement.sweep.finalize-failure',
-    'Finalize Failed Engagement Rule',
-    'Persists one failed engagement-rule execution.',
-  ],
-  [
-    'engagement.sweep.finalize-success',
-    'Finalize Successful Engagement Rule',
-    'Persists one successful engagement-rule execution.',
-  ],
-  [
-    'engagement.sweep.mark-ineligible',
-    'Mark Engagement Rule Ineligible',
-    'Persists one ineligible engagement-rule evaluation.',
-  ],
-  [
-    'engagement.sweep.publish',
-    'Publish Engagement Output',
-    'Publishes one prepared engagement-rule output.',
-  ],
-  [
     'review-gate.timeout.discover',
     'Discover Timed-out Review Gates',
     'Discovers bounded workflow review gates whose timeout elapsed.',

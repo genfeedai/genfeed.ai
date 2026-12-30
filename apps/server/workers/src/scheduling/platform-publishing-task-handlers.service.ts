@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { CronBrandedDispatchRecoveryService } from '@workers/crons/branded-dispatch-recovery/cron.branded-dispatch-recovery.service';
-import { CronEngagementTriggersService } from '@workers/crons/engagement/cron.engagement-triggers.service';
 import { CronPatternExtractionService } from '@workers/crons/pattern-extraction/cron.pattern-extraction.service';
 import { CronManualPostRemindersService } from '@workers/crons/posts/cron.manual-post-reminders.service';
 import { CronPostQualityCheckService } from '@workers/crons/posts/cron.post-quality-check.service';
@@ -34,7 +33,6 @@ export class PlatformPublishingTaskHandlers {
     private readonly xReplyWatch: CronXReplyWatchService,
     private readonly rss: CronRssAutopostService,
     private readonly socialSourceResync: CronSocialSourceResyncService,
-    private readonly engagementTriggers: CronEngagementTriggersService,
     private readonly patternExtraction: CronPatternExtractionService,
     private readonly trends: CronTrendsService,
     private readonly reviewGate: CronReviewGateTimeoutService,
@@ -62,8 +60,6 @@ export class PlatformPublishingTaskHandlers {
   /** Publishing tasks that run on `system-sweeps`. */
   createHandlers() {
     return {
-      [PLATFORM_SCHEDULED_TASKS.ENGAGEMENT_TRIGGERS]: () =>
-        this.engagementTriggers.processArmedRules(),
       [PLATFORM_SCHEDULED_TASKS.GLOBAL_TRENDS_REFRESH]: () =>
         this.trends.refreshGlobalTrends(),
       [PLATFORM_SCHEDULED_TASKS.BRANDED_DISPATCH_RECOVERY]: () =>

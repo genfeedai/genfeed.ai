@@ -52,7 +52,6 @@ describe('what moves with a brand', () => {
   it('rewrites the organization of the brand and of everything it owns', async () => {
     h.seed('post', { id: 'post' });
     h.seed('post', { brandId: SPARE_BRAND, id: 'post-that-stays' });
-    h.seed('engagementRule', { id: 'rule' });
     h.seed('rssSource', { id: 'source' });
     h.seed('rssFeedItem', { id: 'item' });
     h.seed('lead', {
@@ -81,7 +80,6 @@ describe('what moves with a brand', () => {
     for (const [name, id] of [
       ['brand', BRAND],
       ['post', 'post'],
-      ['engagementRule', 'rule'],
       ['rssSource', 'source'],
       ['rssFeedItem', 'item'],
       ['task', 'task'],

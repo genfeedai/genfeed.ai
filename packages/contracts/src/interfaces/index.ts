@@ -376,7 +376,6 @@ export * from './publisher/publishing-readiness.interface';
 export * from './scheduler/agent-publish-audit.interface';
 export * from './scheduler/analytics-capability.interface';
 export * from './scheduler/channel-target.interface';
-export * from './scheduler/engagement-rule.interface';
 export * from './scheduler/posting-set.interface';
 export * from './scheduler/recurrence-rule.interface';
 export * from './scheduler/release-attachment.interface';

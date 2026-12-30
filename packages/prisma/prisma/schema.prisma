@@ -824,7 +824,6 @@ contentLearningOperations ContentLearningOperation[]
   postingSignatures         PostingSignature[]
   rssSources                RssSource[]
   rssFeedItems              RssFeedItem[]
-  engagementRules           EngagementRule[]
   agentPublishAudits        AgentPublishAudit[]
   agentUntrustedContentAudits AgentUntrustedContentAudit[]
   streaks                   Streak[]
@@ -1029,7 +1028,6 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   postingSignatures             PostingSignature[]
   rssSources                    RssSource[]
   rssFeedItems                  RssFeedItem[]
-  engagementRules               EngagementRule[]
   agentPublishAudits            AgentPublishAudit[]
   agentUntrustedContentAudits   AgentUntrustedContentAudit[]
   distributions                 Distribution[]
@@ -1348,7 +1346,6 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   postingSignatures          PostingSignature[]
   rssSources                 RssSource[]
   rssFeedItems               RssFeedItem[]
-  engagementRules            EngagementRule[]
   agentPublishAudits         AgentPublishAudit[]
   agentUntrustedContentAudits AgentUntrustedContentAudit[]
   bookmarks                  Bookmark[]
@@ -1414,40 +1411,6 @@ enum RssFeedItemStatus {
   FAILED
 
   @@map("rss_feed_item_status")
-}
-
-enum EngagementMetric {
-  LIKES
-  COMMENTS
-  SHARES
-  VIEWS
-  ENGAGEMENT_RATE
-
-  @@map("engagement_metric")
-}
-
-enum EngagementRuleAction {
-  REPOST
-  FOLLOW_UP_COMMENT
-
-  @@map("engagement_rule_action")
-}
-
-enum EngagementRuleMode {
-  APPROVAL
-  AUTO
-
-  @@map("engagement_rule_mode")
-}
-
-enum EngagementRuleState {
-  ARMED
-  TRIGGERED
-  COMPLETED
-  EXPIRED
-  DISABLED
-
-  @@map("engagement_rule_state")
 }
 
 enum AgentPublishDecision {
@@ -3840,7 +3803,6 @@ model PostGroup {
   isDeleted          Boolean             @default(false)
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
-  engagementRules    EngagementRule[]
   agentPublishAudits AgentPublishAudit[]
 
   @@unique([organizationId, idempotencyKey])
@@ -9488,40 +9450,6 @@ model RssFeedItem {
   @@index([organizationId, isDeleted, status, createdAt(sort: Desc)])
   @@index([rssSourceId, isDeleted, status])
   @@map("rss_feed_items")
-}
-
-/// Engagement-triggered automation attached to a published release target.
-model EngagementRule {
-  id                 String               @id @default(cuid())
-  userId             String
-  user               User                 @relation(fields: [userId], references: [id])
-  organizationId     String
-  organization       Organization         @relation(fields: [organizationId], references: [id])
-  brandId            String?
-  brand              Brand?               @relation(fields: [brandId], references: [id])
-  postGroupId        String
-  postGroup          PostGroup            @relation(fields: [postGroupId], references: [id])
-  targetId           String
-  metric             EngagementMetric
-  threshold          Float
-  windowEndsAt       DateTime?
-  actionType         EngagementRuleAction
-  actionPayload      Json                 @default("{}")
-  mode               EngagementRuleMode   @default(APPROVAL)
-  state              EngagementRuleState  @default(ARMED)
-  isEnabled          Boolean              @default(true)
-  triggeredAt        DateTime?
-  metricSnapshot     Json?
-  resultingReleaseId String?
-  lastError          String?
-  isDeleted          Boolean              @default(false)
-  createdAt          DateTime             @default(now())
-  updatedAt          DateTime             @updatedAt
-
-  @@index([organizationId, isDeleted, state, isEnabled])
-  @@index([organizationId, postGroupId, isDeleted])
-  @@index([targetId, isDeleted, state])
-  @@map("engagement_rules")
 }
 
 /// Queryable audit of every agent-initiated publish policy decision.

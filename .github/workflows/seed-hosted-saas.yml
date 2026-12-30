@@ -267,7 +267,7 @@ jobs:
               agent_strategies: 'jsonb_build_array(config,policies,"workflowInputOverrides")',
               agent_goals: 'config', agent_campaigns: 'config', agent_workflows: 'config',
               bots: 'jsonb_build_array(config,settings)', reply_bot_configs: 'config',
-              engagement_rules: '"actionPayload"', turbo_projects: 'settings',
+              turbo_projects: 'settings',
               content_plans: 'config', personas: 'config', skills: 'config', harness_profiles: 'content',
               editor_projects: 'config', clip_projects: 'config', outreach_campaigns: 'config'
             };

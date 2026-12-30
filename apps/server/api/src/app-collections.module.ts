@@ -57,7 +57,6 @@ import { ElementsMoodsModule } from '@api/collections/elements/moods/moods.modul
 import { ElementsScenesModule } from '@api/collections/elements/scenes/scenes.module';
 import { ElementsSoundsModule } from '@api/collections/elements/sounds/sounds.module';
 import { ElementsStylesModule } from '@api/collections/elements/styles/styles.module';
-import { EngagementRulesModule } from '@api/collections/engagement-rules/engagement-rules.module';
 import { EvaluationsModule } from '@api/collections/evaluations/evaluations.module';
 import { FoldersModule } from '@api/collections/folders/folders.module';
 import { FontFamiliesModule } from '@api/collections/font-families/font-families.module';
@@ -201,7 +200,6 @@ import { Module } from '@nestjs/common';
     ElementsSoundsModule,
     ElementsStylesModule,
     EvaluationsModule,
-    EngagementRulesModule,
     FoldersModule,
     FontFamiliesModule,
     GifsModule,

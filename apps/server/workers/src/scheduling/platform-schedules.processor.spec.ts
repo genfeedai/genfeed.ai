@@ -32,7 +32,6 @@ describe('PlatformSchedulesProcessor', () => {
   const credentials = {
     refreshExpiringTokens: handler(),
   };
-  const engagement = { processArmedRules: handler() };
   const falModels = { refreshRegistryModels: handler() };
   const higgsfieldModels = { discoverModels: handler() };
   const catalogWatchers = {
@@ -168,10 +167,6 @@ describe('PlatformSchedulesProcessor', () => {
       [
         PLATFORM_SCHEDULED_TASKS.EDITOR_RENDER_RECONCILE,
         video.reconcileEditorRenders,
-      ],
-      [
-        PLATFORM_SCHEDULED_TASKS.ENGAGEMENT_TRIGGERS,
-        engagement.processArmedRules,
       ],
       [
         PLATFORM_SCHEDULED_TASKS.FAL_MODEL_DISCOVERY,
@@ -434,7 +429,6 @@ describe('PlatformSchedulesProcessor', () => {
         xReplyWatch as never,
         rss as never,
         socialSourceResync as never,
-        engagement as never,
         patterns as never,
         trends as never,
         reviewGate as never,

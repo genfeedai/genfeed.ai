@@ -82,10 +82,6 @@ vi.mock('./release-campaign-field', () => ({
   ),
 }));
 
-vi.mock('./release-engagement-rules', () => ({
-  default: () => <div>Automation</div>,
-}));
-
 vi.mock('./release-post-follow-ups', () => ({
   default: () => <div>Follow-ups</div>,
 }));

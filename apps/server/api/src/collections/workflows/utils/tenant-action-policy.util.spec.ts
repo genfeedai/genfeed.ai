@@ -44,7 +44,7 @@ describe('tenant workflow action policy', () => {
 
   it.each([
     'review-gate.timeout.discover',
-    'engagement.sweep.publish',
+    'rss.sweep.discover-sources',
     'workflow.for-each-tenant',
   ])('refuses %s even when a catalog workflow uses it', (actionId) => {
     added.actionIds = [actionId];

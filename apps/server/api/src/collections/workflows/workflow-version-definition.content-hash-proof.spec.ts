@@ -354,8 +354,6 @@ const EXPECTED_SYSTEM_WORKFLOW_IDS: readonly string[] = [
   'daily-publishing.account',
   'email-digest.deliver-one',
   'email-digest.delivery',
-  'engagement.rule.process',
-  'engagement.sweep',
   'evergreen.release.expand',
   'harness.winners.promote',
   'harness.winners.promote.brand',

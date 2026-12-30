@@ -33,7 +33,6 @@ export const API_ENDPOINTS = {
   DASHBOARD_LAYOUTS: '/dashboard-layouts',
   EDITOR_PROJECTS: '/editor-projects',
   ELEMENTS: '/elements',
-  ENGAGEMENT_RULES: '/engagement-rules',
   EVALUATIONS: '/evaluations',
   FOLDERS: '/folders',
   FONT_FAMILIES: '/font-families',
