@@ -37,14 +37,18 @@ export const INBOUND_COMMENT: InboundSocialMessageInput = {
 type QueueArgs = ConstructorParameters<typeof WorkflowExecutionQueueService>;
 type IngestionArgs = ConstructorParameters<typeof SocialInboxIngestionService>;
 
-/** The unique indexes of messages and threads, which differ only in names. */
-const externalKeys = (externalId: string, received: Row) => [
+/** The unique indexes of messages and threads; `index` names the last one. */
+const externalKeys = (externalId: string, index: string, received: Row) => [
   { columns: ['organizationId', 'brandId', 'platform', externalId] },
   {
     columns: ['organizationId', 'platform', externalId],
     where: { brandId: null },
   },
-  { columns: ['organizationId', 'platform', externalId], where: received },
+  {
+    columns: ['organizationId', 'platform', externalId],
+    index,
+    where: received,
+  },
 ];
 
 /** The real inbox ingestion and workflow queue, on in-memory tables and jobs. */
@@ -67,12 +71,20 @@ export function createInboxWorld() {
       },
     },
     unique: {
-      socialConversation: externalKeys('externalConversationId', {
-        isInboxVisible: true,
-      }),
-      socialMessage: externalKeys('externalMessageId', {
-        direction: 'inbound',
-      }),
+      socialConversation: externalKeys(
+        'externalConversationId',
+        'social_conversations_inbox_external_key',
+        {
+          isInboxVisible: true,
+        },
+      ),
+      socialMessage: externalKeys(
+        'externalMessageId',
+        'social_messages_inbound_external_key',
+        {
+          direction: 'inbound',
+        },
+      ),
     },
   });
   const world = {

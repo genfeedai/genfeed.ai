@@ -550,7 +550,7 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
       // The report commits after the sync looked for it, before the sync writes.
       const racing = prisma.$extends({
         query: {
-          socialMessage: {
+          socialConversation: {
             async create({ args, query }) {
               if (!hasReported) {
                 hasReported = true;
