@@ -131,12 +131,9 @@ describe('TrendQueryService', () => {
         expect(prisma.trend.updateMany).not.toHaveBeenCalled();
       },
     );
-    it('excludes direct seed reads without widening the destructive purge', async () => {
+    it('excludes direct seed reads', async () => {
       prisma.trend.findFirst.mockResolvedValue(seed);
       expect(await service.getTrendById('seed')).toBeNull();
-      prisma.trend.findMany.mockResolvedValue([seed]);
-      expect(await service.purgeSyntheticTrendRows()).toEqual({ purged: 0 });
-      expect(prisma.trend.updateMany).not.toHaveBeenCalled();
     });
   });
 
@@ -269,7 +266,10 @@ describe('TrendQueryService', () => {
       prisma.trend.findMany.mockImplementation(
         serve([
           makeDoc('real'),
-          makeDoc('synthetic', { metadata: { prelaunchCorpus: true } }),
+          makeDoc('unobserved', {
+            platform: 'linkedin',
+            metadata: { source: 'public-reference' },
+          }),
           makeDoc('expired', { expiresAt: past }),
           makeDoc('open-ended', { expiresAt: null }),
           makeDoc('stale', { isCurrent: false }),
@@ -279,84 +279,6 @@ describe('TrendQueryService', () => {
 
       // `real` and `open-ended`: a trend without an expiry never expires.
       await expect(service.countActiveGlobalTrends()).resolves.toBe(2);
-    });
-  });
-
-  describe('synthetic prelaunch exclusion', () => {
-    it('filters prelaunch corpus rows out of active trend queries', async () => {
-      prisma.trend.findMany.mockImplementation(
-        serve([
-          makeDoc('prelaunch-1', {
-            metadata: { prelaunchCorpus: true, source: 'public-reference' },
-            platform: 'twitter',
-            topic: 'AI agent workflow demos',
-            viralityScore: 90,
-          }),
-          makeDoc('real-1', {
-            metadata: { source: 'apify' },
-            platform: 'twitter',
-            topic: '#RealSignal',
-            viralityScore: 70,
-          }),
-        ]),
-      );
-
-      const result = await service.findActiveTrends({
-        brandId: null,
-        organizationId: null,
-      });
-
-      expect(result).toHaveLength(1);
-      expect(result[0]?.topic).toBe('#RealSignal');
-    });
-
-    it('soft-deletes synthetic prelaunch rows in one batched update', async () => {
-      prisma.trend.findMany.mockResolvedValue([
-        {
-          data: {
-            metadata: { prelaunchCorpus: true },
-            platform: 'twitter',
-            topic: 'seed',
-          },
-          id: 'prelaunch-1',
-        },
-        {
-          data: {
-            metadata: { source: 'apify' },
-            platform: 'twitter',
-            topic: 'real',
-          },
-          id: 'real-1',
-        },
-      ]);
-      prisma.trend.updateMany.mockResolvedValue({ count: 1 });
-
-      const result = await service.purgeSyntheticTrendRows();
-
-      expect(result).toEqual({ purged: 1 });
-      expect(prisma.trend.updateMany).toHaveBeenCalledTimes(1);
-      expect(prisma.trend.updateMany).toHaveBeenCalledWith({
-        data: { isDeleted: true },
-        where: { id: { in: ['prelaunch-1'] }, isDeleted: false },
-      });
-    });
-
-    it('skips the update entirely when no synthetic rows exist', async () => {
-      prisma.trend.findMany.mockResolvedValue([
-        {
-          data: {
-            metadata: { source: 'apify' },
-            platform: 'twitter',
-            topic: 'real',
-          },
-          id: 'real-1',
-        },
-      ]);
-
-      await expect(service.purgeSyntheticTrendRows()).resolves.toEqual({
-        purged: 0,
-      });
-      expect(prisma.trend.updateMany).not.toHaveBeenCalled();
     });
   });
 });

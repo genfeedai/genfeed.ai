@@ -9,15 +9,11 @@ import {
   platformOrTenantScope,
   withPlatformTenantArm,
 } from '@libs/prisma/platform-scope';
-import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 /**
  * Owns trend read queries against Prisma.
- *
- * Prelaunch/bootstrap fake corpus is hard-cut: discovery returns real rows only
- * (tenant-scoped or genuine global ingestion), never synthetic seed content.
  */
 @Traced()
 @Injectable()
@@ -87,7 +83,7 @@ export class TrendQueryService {
   }
 
   /**
-   * Count active global trends (real rows only — prelaunch seed excluded).
+   * Count active global trends (observed rows only).
    */
   async countActiveGlobalTrends(): Promise<number> {
     const now = new Date();
@@ -105,44 +101,6 @@ export class TrendQueryService {
 
     return activeGlobalTrends.filter((doc) => !this.isUnobservedTrend(doc))
       .length;
-  }
-
-  /**
-   * Soft-delete every prelaunch seed trend row so nothing can surface again.
-   * Idempotent.
-   */
-  async purgeSyntheticTrendRows(): Promise<{ purged: number }> {
-    // Superadmin maintenance sweep: prelaunch seed rows were planted across
-    // every organization, so the purge must see (and soft-delete) all of them.
-    return crossOrgUnsafe(async () => await this.purgeSyntheticRows());
-  }
-
-  private async purgeSyntheticRows(): Promise<{ purged: number }> {
-    // tenant-scope-ignore: platform maintenance sweep — prelaunch seed rows were planted across every organization, so the purge must see all of them
-    const docs = await this.prisma.trend.findMany({
-      select: { data: true, id: true },
-      where: { isDeleted: false },
-    });
-
-    const syntheticIds = docs
-      .filter((doc) =>
-        this.isSyntheticTrendData(
-          doc.data as unknown as Record<string, unknown>,
-        ),
-      )
-      .map((doc) => doc.id);
-
-    if (syntheticIds.length === 0) {
-      return { purged: 0 };
-    }
-
-    // tenant-scope-ignore: purging the synthetic rows found by the sweep above, addressed by their own primary keys
-    const result = await this.prisma.trend.updateMany({
-      data: { isDeleted: true },
-      where: { id: { in: syntheticIds }, isDeleted: false },
-    });
-
-    return { purged: result.count };
   }
 
   /**
@@ -165,7 +123,6 @@ export class TrendQueryService {
     platform: string | null;
   }): boolean {
     const data = doc.data as Record<string, unknown> | null;
-    if (this.isSyntheticTrendData(data)) return true;
     const metadata = data?.metadata;
     return (
       doc.platform === 'linkedin' &&
@@ -174,29 +131,6 @@ export class TrendQueryService {
       'source' in metadata &&
       metadata.source === 'public-reference'
     );
-  }
-
-  private isSyntheticTrendData(data: Record<string, unknown> | null): boolean {
-    if (!data || typeof data !== 'object') {
-      return false;
-    }
-    const metadata =
-      data.metadata && typeof data.metadata === 'object'
-        ? (data.metadata as Record<string, unknown>)
-        : null;
-    if (metadata?.prelaunchCorpus === true) {
-      return true;
-    }
-    if (typeof metadata?.launchCorpusSlice === 'string') {
-      return true;
-    }
-    if (typeof metadata?.prelaunchCorpusKey === 'string') {
-      return true;
-    }
-    if (typeof data.id === 'string' && data.id.startsWith('bootstrap-trend-')) {
-      return true;
-    }
-    return false;
   }
 
   private async queryTrendsByFilter(

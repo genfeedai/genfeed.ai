@@ -391,9 +391,6 @@ export class TrendCorpusFreshnessService {
 
       const data = this.asRecord(doc.data);
       const metadata = this.asRecord(data.metadata);
-      if (metadata.prelaunchCorpus === true) {
-        continue;
-      }
 
       const sourcePreviewState = this.readString(metadata.sourcePreviewState);
       const cachedAt = this.readDate(metadata.sourcePreviewCachedAt);
