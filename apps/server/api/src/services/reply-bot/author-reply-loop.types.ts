@@ -79,3 +79,9 @@ export type RecordAuthorClosedLoopParams = {
   platform?: string;
   replyContentId?: string;
 };
+
+/** The bot that answers comments on a brand's own posts, and who owns it. */
+export interface AuthorResponder {
+  botConfigId: string;
+  userId: string;
+}

@@ -166,6 +166,11 @@ const INBOUND_RESULT = closedObjectSchema(
 );
 const INBOUND_PREPARATION = closedObjectSchema(
   {
+    // The commenter's cooldown slot this run holds, freed if no reply goes out.
+    cooldown: closedObjectSchema(
+      { botConfigId: STRING_SCHEMA, reservedAt: STRING_SCHEMA },
+      ['botConfigId', 'reservedAt'],
+    ),
     input: INBOUND_REQUEST,
     items: arraySchema(AUTHOR_REQUEST),
     outcome: INBOUND_RESULT,

@@ -151,13 +151,40 @@ export class InstagramCommentDmService {
       return 0;
     }
 
-    // Any exit before the DM is out hands the reserved slot back.
+    // Any exit before the DM is out hands both reserved slots back.
+    const commentKey = `comment:${event.commentId}`;
+    const commenterKey = `commenter:${event.mediaId}:${event.fromId}`;
+    const person = { handle: event.fromUsername, id: event.fromId };
+    let cooldownReservedAt: string | undefined;
     let delivered = false;
     try {
+      const cooldown = await this.rateLimitService.reserveCooldown(
+        rule.id,
+        owner.organizationId,
+        person,
+      );
+      if (!cooldown.allowed) {
+        // Nothing is claimed, so a later comment still gets the DM. A comment
+        // the claims below would have turned away keeps that outcome.
+        if (await this.isClaimed(owner, commentKey)) {
+          return 0;
+        }
+        const isAnswered = await this.isClaimed(owner, commenterKey);
+        await this.recordActivity(owner, rule, event, {
+          ...(isAnswered ? {} : { errorMessage: cooldown.reason }),
+          skipReason: isAnswered
+            ? BotActivitySkipReason.ALREADY_PROCESSED
+            : BotActivitySkipReason.RATE_LIMITED,
+          status: BotActivityStatus.SKIPPED,
+        });
+        return 0;
+      }
+      cooldownReservedAt = cooldown.reservedAt;
+
       // Two claims, both atomic: the comment (a replayed delivery) and the
       // commenter on this post (one DM per person, however many times they comment).
       const claimedComment = await this.processedTweetsService.tryClaim(
-        `comment:${event.commentId}`,
+        commentKey,
         owner.organizationId,
         ReplyBotType.COMMENT_TO_DM,
         rule.id,
@@ -167,7 +194,7 @@ export class InstagramCommentDmService {
       }
 
       const claimedCommenter = await this.processedTweetsService.tryClaim(
-        `commenter:${event.mediaId}:${event.fromId}`,
+        commenterKey,
         owner.organizationId,
         ReplyBotType.COMMENT_TO_DM,
         rule.id,
@@ -226,8 +253,22 @@ export class InstagramCommentDmService {
     } finally {
       if (!delivered) {
         this.rateLimitService.releaseCapacity(rule.id);
+        await this.rateLimitService.releaseCooldown(
+          rule.id,
+          owner.organizationId,
+          person,
+          cooldownReservedAt,
+        );
       }
     }
+  }
+
+  private isClaimed(owner: CommentOwner, key: string): Promise<boolean> {
+    return this.processedTweetsService.isProcessed(
+      key,
+      owner.organizationId,
+      ReplyBotType.COMMENT_TO_DM,
+    );
   }
 
   private ruleMatches(

@@ -53,7 +53,7 @@ describe('ReplyInboundProcessorService workflow boundary', () => {
     findIntentReviewHold: vi.fn().mockResolvedValue(null),
   };
   const authorReplyLoopService = {
-    findResponderOwnerUserId: vi.fn().mockResolvedValue('user-1'),
+    findActiveResponder: vi.fn(),
   };
   const replyIntentClassifierService = { classify: vi.fn() };
   const credential = { findMany: vi.fn() };
@@ -82,7 +82,10 @@ describe('ReplyInboundProcessorService workflow boundary', () => {
     processedTweetsService.isProcessed.mockResolvedValue(false);
     botActivitiesService.findIntentReviewHold.mockResolvedValue(null);
     botActivitiesService.create.mockResolvedValue({ id: 'activity-1' });
-    authorReplyLoopService.findResponderOwnerUserId.mockResolvedValue('user-1');
+    authorReplyLoopService.findActiveResponder.mockResolvedValue({
+      botConfigId: 'bot-1',
+      userId: 'user-1',
+    });
     service = new ReplyInboundProcessorService(
       processedTweetsService as never,
       botActivitiesService as never,
@@ -91,6 +94,10 @@ describe('ReplyInboundProcessorService workflow boundary', () => {
       workflowQueue as never,
       replyIntentClassifierService as never,
       asPrismaService({ credential }),
+      {
+        releaseCooldown: async () => undefined,
+        reserveCooldown: async () => ({ allowed: true }),
+      } as never,
     );
   });
 

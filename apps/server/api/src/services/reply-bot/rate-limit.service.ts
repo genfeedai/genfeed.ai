@@ -1,5 +1,6 @@
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { DEFAULT_REPLY_BOT_COOLDOWN_MINUTES } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -12,6 +13,21 @@ export interface RateLimitCheck {
   remainingDaily?: number;
   resetTime?: Date;
 }
+
+export interface CooldownReservation {
+  allowed: boolean;
+  reason?: string;
+  /** Names the slot taken, for `releaseCooldown`; absent when none was needed. */
+  reservedAt?: string;
+}
+
+export interface ReplyBotPerson {
+  handle?: string;
+  id?: string;
+}
+
+/** Marks cooldown slots apart from the comments a bot has processed. */
+const COOLDOWN_PROCESSED_BY = 'reply_cooldown';
 
 interface RateLimitCounter {
   hourly: number;
@@ -32,6 +48,32 @@ interface ReplyBotConfigData {
     activeHoursStart?: string;
     activeHoursEnd?: string;
   };
+}
+
+const LEADING_AT_SIGN_PATTERN = /^@/;
+
+/** Monitors write `unknown` when the platform names no author. */
+function knownIdentity(value: string | undefined): string | undefined {
+  const identity = value
+    ?.trim()
+    .replace(LEADING_AT_SIGN_PATTERN, '')
+    .toLowerCase();
+  return identity && identity !== 'unknown' ? identity : undefined;
+}
+
+function cooldownSlot(
+  botConfigId: string,
+  organizationId: string,
+  person: ReplyBotPerson,
+) {
+  const identity = knownIdentity(person.id) ?? knownIdentity(person.handle);
+  return identity
+    ? {
+        organizationId,
+        processedBy: COOLDOWN_PROCESSED_BY,
+        tweetId: `cooldown:${botConfigId}:${identity}`,
+      }
+    : undefined;
 }
 
 @Traced()
@@ -307,37 +349,102 @@ export class RateLimitService {
   }
 
   /**
-   * Check cooldown between replies to same user
+   * Take the person's cooldown slot for this bot, before a reply is generated.
+   *
+   * The slot is one database row per bot and person holding the time of the
+   * bot's last reply to them, and it is taken in a single statement: of two
+   * comments handled at once, by any two workers, only one gets it. Call
+   * `releaseCooldown` when no reply went out. A slot whose run died expires with
+   * the cooldown.
    */
-  async checkCooldown(
+  async reserveCooldown(
     botConfigId: string,
     organizationId: string,
-    _targetUserId: string,
-    lastReplyTime: Date,
-  ): Promise<{ allowed: boolean; remainingSeconds?: number }> {
-    const record = await this.prisma.replyBotConfig.findFirst({
-      where: scopedWhere(organizationId, { id: botConfigId }),
-      select: { config: true },
-    });
+    person: ReplyBotPerson,
+  ): Promise<CooldownReservation> {
+    try {
+      const record = await this.prisma.replyBotConfig.findFirst({
+        where: scopedWhere(organizationId, { id: botConfigId }),
+        select: { config: true },
+      });
+      if (!record) {
+        return { allowed: false, reason: 'Bot configuration not found' };
+      }
 
-    if (!record) {
-      return { allowed: false };
+      const botConfig = (record.config ?? {}) as ReplyBotConfigData;
+      const cooldownMinutes =
+        botConfig.rateLimits?.cooldownMinutes ??
+        DEFAULT_REPLY_BOT_COOLDOWN_MINUTES;
+      const slot = cooldownSlot(botConfigId, organizationId, person);
+      // Without an id or a handle, two people cannot be told apart.
+      if (cooldownMinutes <= 0 || !slot) {
+        return { allowed: true };
+      }
+
+      const now = new Date();
+      const renewed = await this.prisma.processedTweet.updateMany({
+        data: { processedAt: now },
+        where: {
+          organizationId: slot.organizationId,
+          processedAt: {
+            lte: new Date(now.getTime() - cooldownMinutes * 60 * 1000),
+          },
+          processedBy: slot.processedBy,
+          tweetId: slot.tweetId,
+        },
+      });
+      if (renewed.count === 0) {
+        const created = await this.prisma.processedTweet.createMany({
+          data: [{ ...slot, processedAt: now, replyBotConfigId: botConfigId }],
+          skipDuplicates: true,
+        });
+        if (created.count === 0) {
+          return {
+            allowed: false,
+            reason: `Cooldown: already replied to this person in the last ${cooldownMinutes} min`,
+          };
+        }
+      }
+      return { allowed: true, reservedAt: now.toISOString() };
+    } catch (error: unknown) {
+      this.loggerService.error(
+        `${this.constructorName} reserveCooldown failed`,
+        error,
+      );
+      return { allowed: false, reason: 'Cooldown check failed' };
     }
+  }
 
-    const botConfig = (record.config ?? {}) as ReplyBotConfigData;
-    const cooldownMinutes = botConfig.rateLimits?.cooldownMinutes ?? 60;
-    const cooldownMs = cooldownMinutes * 60 * 1000;
-    const timeSinceLastReply = Date.now() - lastReplyTime.getTime();
-
-    if (timeSinceLastReply < cooldownMs) {
-      const remainingMs = cooldownMs - timeSinceLastReply;
-      return {
-        allowed: false,
-        remainingSeconds: Math.ceil(remainingMs / 1000),
-      };
+  /**
+   * Free a slot taken by `reserveCooldown` for a reply that never went out.
+   * `reservedAt` keeps a slow run from freeing a slot another run has since taken.
+   */
+  async releaseCooldown(
+    botConfigId: string,
+    organizationId: string,
+    person: ReplyBotPerson,
+    reservedAt: string | undefined,
+  ): Promise<void> {
+    const slot = cooldownSlot(botConfigId, organizationId, person);
+    if (!reservedAt || !slot) {
+      return;
     }
-
-    return { allowed: true };
+    try {
+      await this.prisma.processedTweet.deleteMany({
+        where: {
+          organizationId: slot.organizationId,
+          processedAt: new Date(reservedAt),
+          processedBy: slot.processedBy,
+          tweetId: slot.tweetId,
+        },
+      });
+    } catch (error: unknown) {
+      // The slot expires with the cooldown, so the outcome of the run stands.
+      this.loggerService.error(
+        `${this.constructorName} releaseCooldown failed`,
+        error,
+      );
+    }
   }
 
   /**

@@ -139,6 +139,8 @@ function setup(options: SetupOptions = {}) {
       },
     } as never,
     {
+      releaseCooldown: async () => undefined,
+      reserveCooldown: async () => ({ allowed: true }),
       releaseCapacity: (ruleId: string) => {
         state.rateReleased.push(ruleId);
       },

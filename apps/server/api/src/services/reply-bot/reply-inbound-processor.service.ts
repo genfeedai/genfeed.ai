@@ -7,6 +7,11 @@ import {
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
 import { AuthorReplyLoopService } from '@api/services/reply-bot/author-reply-loop.service';
+import type { AuthorResponder } from '@api/services/reply-bot/author-reply-loop.types';
+import {
+  RateLimitService,
+  type ReplyBotPerson,
+} from '@api/services/reply-bot/rate-limit.service';
 import {
   buildReplyInboundWorkflowDefinition,
   REPLY_INGESTION_ACTION_IDS,
@@ -28,6 +33,8 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 
 type InboundPreparation = {
+  /** The commenter's cooldown slot this run holds. */
+  cooldown?: { botConfigId: string; reservedAt: string };
   input: ReplyInboundWorkflowInput;
   items: Array<Record<string, unknown>>;
   outcome?: ReplyInboundWorkflowResult;
@@ -44,6 +51,7 @@ export class ReplyInboundProcessorService implements OnModuleInit {
     private readonly workflowQueue: WorkflowExecutionQueueService,
     private readonly replyIntentClassifierService: ReplyIntentClassifierService,
     private readonly prisma: PrismaService,
+    private readonly rateLimitService: RateLimitService,
   ) {}
 
   onModuleInit(): void {
@@ -149,6 +157,63 @@ export class ReplyInboundProcessorService implements OnModuleInit {
         outcome: { ...baseResult, skipped: true, success: true },
       };
     }
+    const responder = input.brandId
+      ? await this.authorReplyLoopService.findActiveResponder(
+          input.organizationId,
+          input.brandId,
+          platform,
+        )
+      : undefined;
+    if (!responder) return this.decideInbound(input, platform, undefined);
+
+    // Before the comment is classified, so a held-back one costs no decision.
+    const reservation = await this.rateLimitService.reserveCooldown(
+      responder.botConfigId,
+      input.organizationId,
+      this.readCommenter(input),
+    );
+    if (!reservation.allowed) {
+      // Not marked as processed: it stays in the author inbox, and the bot's
+      // next poll picks it up once the cooldown is over.
+      await this.recordSkip(input, responder, {
+        errorMessage: reservation.reason,
+        skipReason: BotActivitySkipReason.RATE_LIMITED,
+      });
+      return {
+        input,
+        items: [],
+        outcome: { ...baseResult, skipped: true, success: true },
+      };
+    }
+    const cooldown = reservation.reservedAt
+      ? {
+          botConfigId: responder.botConfigId,
+          reservedAt: reservation.reservedAt,
+        }
+      : undefined;
+    try {
+      const preparation = await this.decideInbound(input, platform, responder);
+      if (preparation.items.length > 0) {
+        return { ...preparation, ...(cooldown ? { cooldown } : {}) };
+      }
+      await this.releaseCooldown(input, cooldown);
+      return preparation;
+    } catch (error: unknown) {
+      await this.releaseCooldown(input, cooldown);
+      throw error;
+    }
+  }
+
+  /** Classifies the comment and prepares the reply, or says why there is none. */
+  private async decideInbound(
+    input: ReplyInboundWorkflowInput,
+    platform: ReplyBotPlatform,
+    responder: AuthorResponder | undefined,
+  ): Promise<InboundPreparation> {
+    const baseResult = {
+      commentId: input.commentId,
+      organizationId: input.organizationId,
+    };
     const classification = await this.replyIntentClassifierService.classify({
       authorHandle: input.commentAuthorUsername,
       ...(input.brandId === undefined ? {} : { brandId: input.brandId }),
@@ -165,7 +230,9 @@ export class ReplyInboundProcessorService implements OnModuleInit {
     // a person is the whole point of the confidence gate (#4866). The hold
     // record is what keeps the next delivery from deciding it again.
     if (classification.isNeedsReview) {
-      await this.recordIntentReviewHold(input, platform, classification);
+      if (responder) {
+        await this.recordIntentReviewHold(input, responder, classification);
+      }
       return {
         input,
         items: [],
@@ -197,12 +264,7 @@ export class ReplyInboundProcessorService implements OnModuleInit {
         },
       };
     }
-    const userId = await this.authorReplyLoopService.findResponderOwnerUserId(
-      input.organizationId,
-      input.brandId,
-      platform,
-    );
-    if (!userId) {
+    if (!responder) {
       return {
         input,
         items: [],
@@ -237,7 +299,7 @@ export class ReplyInboundProcessorService implements OnModuleInit {
             ? {}
             : { parentPostPreview: input.parentPostPreview }),
           platform,
-          userId,
+          userId: responder.userId,
         },
       ],
     };
@@ -254,6 +316,9 @@ export class ReplyInboundProcessorService implements OnModuleInit {
     const first = this.readRecord(results[0]);
     const result = this.readRecord(first.result);
     const error = typeof result.error === 'string' ? result.error : undefined;
+    if (result.success !== true) {
+      await this.releaseCooldown(input, state.cooldown);
+    }
     return {
       commentId: input.commentId,
       ...(error === undefined ? {} : { error }),
@@ -269,28 +334,35 @@ export class ReplyInboundProcessorService implements OnModuleInit {
       : ReplyBotPlatform.TWITTER;
   }
 
+  private readCommenter(input: ReplyInboundWorkflowInput): ReplyBotPerson {
+    return { handle: input.commentAuthorUsername, id: input.commentAuthorId };
+  }
+
+  private async releaseCooldown(
+    input: ReplyInboundWorkflowInput,
+    cooldown: InboundPreparation['cooldown'],
+  ): Promise<void> {
+    if (!cooldown) return;
+    await this.rateLimitService.releaseCooldown(
+      cooldown.botConfigId,
+      input.organizationId,
+      this.readCommenter(input),
+      cooldown.reservedAt,
+    );
+  }
+
   /**
    * The same skipped activity the orchestrator path writes for an uncertain
    * comment, so the hold is one record whichever path found the comment.
-   * Without a brand or a responder owner nothing could auto-send it anyway,
-   * and an activity row needs an owner — so there is nothing to hold.
+   * Without a responder nothing could auto-send it anyway, and an activity row
+   * needs an owner — so there is nothing to hold.
    */
-  private async recordIntentReviewHold(
+  private recordIntentReviewHold(
     input: ReplyInboundWorkflowInput,
-    platform: ReplyBotPlatform,
+    responder: AuthorResponder,
     classification: IReplyIntentClassification,
   ): Promise<void> {
-    if (!input.brandId) return;
-    const userId = await this.authorReplyLoopService.findResponderOwnerUserId(
-      input.organizationId,
-      input.brandId,
-      platform,
-    );
-    if (!userId) return;
-    await this.botActivitiesService.create({
-      botType: ReplyBotType.COMMENT_RESPONDER,
-      brandId: input.brandId,
-      completedAt: new Date(),
+    return this.recordSkip(input, responder, {
       errorMessage:
         'Intent confidence below threshold — queued for human review',
       intent: classification.intent,
@@ -299,8 +371,22 @@ export class ReplyInboundProcessorService implements OnModuleInit {
         : { intentConfidence: classification.confidence }),
       intentSource: classification.source,
       isIntentNeedsReview: true,
-      organizationId: input.organizationId,
       skipReason: BotActivitySkipReason.NEEDS_REVIEW,
+    });
+  }
+
+  private async recordSkip(
+    input: ReplyInboundWorkflowInput,
+    responder: AuthorResponder,
+    details: Record<string, unknown>,
+  ): Promise<void> {
+    await this.botActivitiesService.create({
+      ...details,
+      botType: ReplyBotType.COMMENT_RESPONDER,
+      brandId: input.brandId,
+      completedAt: new Date(),
+      organizationId: input.organizationId,
+      replyBotConfigId: responder.botConfigId,
       status: BotActivityStatus.SKIPPED,
       ...(input.commentAuthorId === undefined
         ? {}
@@ -308,7 +394,7 @@ export class ReplyInboundProcessorService implements OnModuleInit {
       triggerTweetAuthorUsername: input.commentAuthorUsername,
       triggerTweetId: input.commentId,
       triggerTweetText: input.commentText,
-      userId,
+      userId: responder.userId,
     });
   }
 

@@ -4,11 +4,15 @@
  * service file from growing past its runtime-complexity ratchet baseline.
  */
 
+import type { BotActivityCreateInput } from '@api/collections/bot-activities/services/bot-activities.service';
 import type { ReplyBotConfigDocument } from '@api/collections/reply-bot-configs/schemas/reply-bot-config.schema';
+import type { ReplyBotPerson } from '@api/services/reply-bot/rate-limit.service';
+import { requireBotOwnerUserId } from '@api/services/reply-bot/reply-bot-sender.util';
 import type { ReplyCandidate } from '@api/services/reply-bot/reply-candidate-prefilter.service';
 import { getReplyIntentPersona } from '@api/services/reply-bot/reply-intent.util';
 import {
-  type BotActivitySkipReason,
+  BotActivitySkipReason,
+  BotActivityStatus,
   ReplyBotType,
   ReplyLength,
   ReplyTone,
@@ -59,6 +63,8 @@ export type ReplyBotContentResult = {
 };
 export type ReplyBotContentState = ReplyBotContentRequest & {
   activityId?: string;
+  /** Names the person's cooldown slot this run holds. */
+  cooldownReservedAt?: string;
   dmDelayMs: number;
   dmItems: ReplyBotDmRequest[];
   dmText?: string;
@@ -167,6 +173,105 @@ export function deserializeCandidate(
   candidate: SerializedReplyCandidate,
 ): ReplyCandidate {
   return { ...candidate, createdAt: new Date(candidate.createdAt) };
+}
+
+/** Who the bot would answer, as the cooldown tells people apart. */
+export function replyRecipient(
+  request: Pick<ReplyBotContentRequest, 'content'>,
+): ReplyBotPerson {
+  return {
+    handle: request.content.authorUsername,
+    id: request.content.authorId,
+  };
+}
+
+export function skippedContentState(
+  request: ReplyBotContentRequest,
+  skipReason: BotActivitySkipReason,
+): ReplyBotContentState {
+  return {
+    ...request,
+    dmDelayMs: 0,
+    dmItems: [],
+    replySent: false,
+    skipReason,
+    skipped: true,
+  };
+}
+
+/** What people see of a comment the bot held back for now. */
+export function rateLimitedActivity(
+  request: ReplyBotContentRequest,
+  botConfig: ReplyBotConfigDocument,
+  reason: string | undefined,
+): BotActivityCreateInput {
+  return {
+    replyBotConfigId: botConfig.id,
+    botType: botConfig.type,
+    ...(typeof botConfig.brandId === 'string'
+      ? { brandId: botConfig.brandId }
+      : {}),
+    errorMessage: reason,
+    organizationId: request.organizationId,
+    skipReason: BotActivitySkipReason.RATE_LIMITED,
+    status: BotActivityStatus.SKIPPED,
+    triggerTweetAuthorId: request.content.authorId,
+    triggerTweetAuthorUsername: request.content.authorUsername,
+    triggerTweetId: request.content.id,
+    triggerTweetText: request.content.text,
+    userId: requireBotOwnerUserId(botConfig, request.botConfigId),
+  };
+}
+
+export function matchesBotKeywords(
+  text: string,
+  filters: ReplyBotConfigDocument['filters'],
+): boolean {
+  const lowered = text.toLowerCase();
+  const hasKeyword = (keyword: string) =>
+    lowered.includes(keyword.toLowerCase());
+  const isIncluded =
+    !filters?.includeKeywords?.length ||
+    filters.includeKeywords.some(hasKeyword);
+  return isIncluded && !filters?.excludeKeywords?.some(hasKeyword);
+}
+
+export function dmInstructionsFor(
+  botConfig: ReplyBotConfigDocument,
+): string | undefined {
+  const { ctaLink, customInstructions, offer } = botConfig.dmConfig ?? {};
+  return (
+    [
+      customInstructions,
+      offer ? `The offer: ${offer}` : '',
+      ctaLink ? `Include this link: ${ctaLink}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n') || undefined
+  );
+}
+
+/** The DM to schedule after a handled comment, if the bot wrote one. */
+export function dmItemsFor(state: ReplyBotContentState): ReplyBotDmRequest[] {
+  if (!state.dmText || !state.activityId) return state.dmItems;
+  return [
+    {
+      activityId: state.activityId,
+      botConfigId: state.botConfigId,
+      credentialId: state.credentialId,
+      dmText: state.dmText,
+      organizationId: state.organizationId,
+      recipientId: state.content.authorId,
+      ...(state.content.parentContentId || state.content.inReplyToId
+        ? { commentId: state.content.id }
+        : {}),
+      ...(state.replyContentId ? { replyContentId: state.replyContentId } : {}),
+      ...(state.replyContentUrl
+        ? { replyContentUrl: state.replyContentUrl }
+        : {}),
+      ...(state.replyText ? { replyText: state.replyText } : {}),
+    },
+  ];
 }
 
 const OWN_POST_TONES: Partial<Record<ReplyIntent, ReplyTone>> = {
