@@ -182,7 +182,7 @@ export class PublicVideosController {
     });
 
     if (!video) {
-      returnNotFound(this.constructorName, videoId);
+      return returnNotFound(this.constructorName, videoId);
     }
 
     try {
