@@ -17,7 +17,7 @@ describe('MCP input documentation', () => {
 
     expect(postId).toMatchObject({
       description:
-        'Post ID from get_posts/scheduling; only brandId goes with it.',
+        'Post ID from get_content(action=posts)/scheduling; only brandId goes with it.',
     });
     expect(brandId).toMatchObject({
       description: 'Only this brand; inaccessible brand errors.',
