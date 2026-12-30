@@ -5,17 +5,21 @@ import type {
 } from '@mcp/shared/interfaces/mcp-preview.interface';
 import { useStoryboardMedia } from '@mcp/ui/use-storyboard-media';
 import { Button } from '@ui/primitives/button';
+import { Skeleton } from '@ui/primitives/skeleton';
 import { Heading } from '@ui/typography/heading';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import { ChevronLeft, ChevronRight, LayoutGrid } from 'lucide-react';
 import Image from 'next/image';
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 function FramePicture({
   frame,
   label,
   url,
   onError,
+  onShow,
 }: StoryboardFramePictureProps) {
   if (!frame.media || url === null)
     return (
@@ -23,7 +27,17 @@ function FramePicture({
         {frame.media ? 'Preview unavailable' : 'No frame yet'}
       </span>
     );
-  if (!url) return <span className="block size-full animate-pulse bg-muted" />;
+  if (!url)
+    return (
+      <span
+        ref={(node) => {
+          if (node) onShow();
+        }}
+        className="block size-full"
+      >
+        <Skeleton className="size-full" aria-hidden="true" />
+      </span>
+    );
   return frame.media.kind === 'image' ? (
     <Image
       src={url}
@@ -57,27 +71,14 @@ export function StoryboardReview({
   storyboard,
 }: StoryboardReviewProps) {
   const { frames, isPortrait, totalSeconds } = storyboard;
-  const { urls, onError } = useStoryboardMedia(
-    bridge,
-    storyboard,
-    organization,
-  );
+  const { urls, load, onError } = useStoryboardMedia(bridge, organization);
   const [selected, setSelected] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
   const detail = useRef<HTMLElement>(null);
   const tiles = useRef<(HTMLButtonElement | null)[]>([]);
-  const wasOpen = useRef(false);
   const index = Math.min(selected, frames.length - 1);
   const frame = frames[index];
   const shape = isPortrait ? 'aspect-[9/16]' : 'aspect-video';
-
-  // use-effect-audit: ignore moves focus between the grid and the open frame
-  useEffect(() => {
-    if (isOpen) detail.current?.focus();
-    else if (wasOpen.current) tiles.current[index]?.focus();
-    wasOpen.current = isOpen;
-    bridge.resize();
-  }, [isOpen, index, bridge]);
 
   function picture(at: number) {
     const item = frames[at];
@@ -88,6 +89,7 @@ export function StoryboardReview({
         label={`Frame ${at + 1}: ${item.label}`}
         url={media ? urls.get(media.assetId) : undefined}
         onError={() => media && onError(media.assetId, media.kind)}
+        onShow={() => media && load(media.assetId, media.kind)}
       />
     );
   }
@@ -96,10 +98,26 @@ export function StoryboardReview({
     setSelected(Math.min(frames.length - 1, Math.max(0, index + by)));
   }
 
+  // Focus follows the view: onto the open frame, then back to its tile.
+  function open(at: number) {
+    flushSync(() => {
+      setSelected(at);
+      setIsOpen(true);
+    });
+    detail.current?.focus();
+    bridge.resize();
+  }
+
+  function close() {
+    flushSync(() => setIsOpen(false));
+    tiles.current[index]?.focus();
+    bridge.resize();
+  }
+
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === 'ArrowLeft') step(-1);
     else if (event.key === 'ArrowRight') step(1);
-    else if (event.key === 'Escape') setIsOpen(false);
+    else if (event.key === 'Escape') close();
     else return;
     event.preventDefault();
   }
@@ -118,16 +136,15 @@ export function StoryboardReview({
             variant={ButtonVariant.GHOST}
             size={ButtonSize.SM}
             withWrapper={false}
-            onClick={() => setIsOpen(false)}
+            onClick={close}
           >
             <LayoutGrid aria-hidden="true" />
             All frames
           </Button>
-          <Text size="xs" color="muted" aria-live="polite">
-            {[`${index + 1} / ${frames.length}`, frame.time]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
+          <MetaLine
+            aria-live="polite"
+            items={[`${index + 1} / ${frames.length}`, frame.time]}
+          />
         </div>
         <div
           className={`mx-auto w-full overflow-hidden rounded-lg bg-muted/40 ${shape} ${isPortrait ? 'max-w-64' : ''}`}
@@ -184,15 +201,13 @@ export function StoryboardReview({
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <Text size="xs" color="muted">
-        {[
+      <MetaLine
+        items={[
           totalSeconds ? `${totalSeconds}s` : '',
           `${frames.length} ${frames.length === 1 ? 'frame' : 'frames'}`,
           'Select a frame to enlarge',
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-      </Text>
+        ]}
+      />
       <ol
         className={`grid gap-x-2 gap-y-3 ${isPortrait ? 'grid-cols-[repeat(auto-fill,minmax(min(30%,7rem),1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(min(30%,11rem),1fr))]'}`}
       >
@@ -209,10 +224,7 @@ export function StoryboardReview({
                 .join(', ')}
               aria-current={at === index ? 'true' : undefined}
               className="group flex w-full min-w-0 flex-col items-stretch gap-1 text-left"
-              onClick={() => {
-                setSelected(at);
-                setIsOpen(true);
-              }}
+              onClick={() => open(at)}
             >
               <span
                 className={`block w-full overflow-hidden rounded-md bg-muted/40 ${shape} group-aria-[current=true]:ring-2 group-aria-[current=true]:ring-ring`}

@@ -1,33 +1,28 @@
-import type { McpCardStoryboard } from '@mcp/shared/interfaces/mcp-app.interface';
 import type { PreviewBridge } from '@mcp/shared/interfaces/mcp-preview.interface';
 import { readFirstCard } from '@mcp/ui/card-preview-data';
 import { mediaUrl, trustedImageUrl } from '@mcp/ui/card-urls';
 import { jobStatusCall } from '@mcp/ui/use-card-media';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 /** Frame reads in flight at once; a storyboard can name two dozen assets. */
 const READS_AT_ONCE = 4;
 
 /**
- * A short-lived link for every asset the frames name, read the way media cards
- * read theirs. Reading is the only call a storyboard makes.
+ * A short-lived link for each asset a frame shows, read the way media cards
+ * read theirs, once the frame is on screen. Reading is the only call a
+ * storyboard makes.
  */
 export function useStoryboardMedia(
   bridge: PreviewBridge,
-  { frames }: McpCardStoryboard,
   organization: string | undefined,
 ) {
   const [urls, setUrls] = useState<ReadonlyMap<string, string | null>>(
     new Map(),
   );
+  const requested = useRef(new Set<string>());
   const retried = useRef(new Set<string>());
-  const assetKinds = JSON.stringify([
-    ...new Map(
-      frames.flatMap(({ media }) =>
-        media ? [[media.assetId, media.kind] as const] : [],
-      ),
-    ),
-  ]);
+  const queue = useRef<(() => Promise<void>)[]>([]);
+  const inFlight = useRef(0);
   const read = useCallback(
     async (assetId: string, kind: string) => {
       let url: string | undefined;
@@ -50,20 +45,27 @@ export function useStoryboardMedia(
     },
     [bridge, organization],
   );
-  // use-effect-audit: ignore reads the frame assets through the host bridge once per storyboard
-  useEffect(() => {
-    let isStopped = false;
-    const queue: [string, string][] = JSON.parse(assetKinds);
-    async function drain() {
-      for (let next = queue.shift(); next && !isStopped; next = queue.shift()) {
-        await read(...next);
-      }
+  const drain = useCallback(() => {
+    while (inFlight.current < READS_AT_ONCE) {
+      const next = queue.current.shift();
+      if (!next) return;
+      inFlight.current += 1;
+      void next().finally(() => {
+        inFlight.current -= 1;
+        drain();
+      });
     }
-    for (let worker = 0; worker < READS_AT_ONCE; worker += 1) void drain();
-    return () => {
-      isStopped = true;
-    };
-  }, [assetKinds, read]);
+  }, []);
+  /** Asks for an asset's link; frames that share an asset ask once. */
+  const load = useCallback(
+    (assetId: string, kind: string) => {
+      if (requested.current.has(assetId)) return;
+      requested.current.add(assetId);
+      queue.current.push(() => read(assetId, kind));
+      drain();
+    },
+    [read, drain],
+  );
   /** A link that stops loading has expired: read it once more, then give up. */
   const onError = useCallback(
     (assetId: string, kind: string) => {
@@ -76,5 +78,5 @@ export function useStoryboardMedia(
     },
     [read],
   );
-  return { urls, onError };
+  return { urls, load, onError };
 }

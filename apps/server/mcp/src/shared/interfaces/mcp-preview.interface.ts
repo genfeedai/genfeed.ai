@@ -278,4 +278,6 @@ export interface StoryboardFramePictureProps {
   /** The asset's signed link; `null` when it could not be read. */
   url: string | null | undefined;
   onError(): void;
+  /** The picture is on screen and still needs its link. */
+  onShow(): void;
 }

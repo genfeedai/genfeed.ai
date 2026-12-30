@@ -4058,15 +4058,15 @@ describe('storyboard review', () => {
 
   it('lists frames in order, opens one and returns to it', async () => {
     await show();
-    expect(document.body.textContent).toContain('12s · 2 frames');
+    expect(document.body.textContent).toContain('12s 2 frames');
     expect(document.body.textContent).toContain('No frame yet');
 
     button('Frame 1, 00–05s, Cast off')?.click();
     await vi.advanceTimersByTimeAsync(0);
-    expect(document.body.textContent).toContain('1 / 2 · 00–05s');
+    expect(document.body.textContent).toContain('1 / 2 00–05s');
     press('ArrowRight');
     await vi.advanceTimersByTimeAsync(0);
-    expect(document.body.textContent).toContain('2 / 2 · 05–12s');
+    expect(document.body.textContent).toContain('2 / 2 05–12s');
     expect(document.body.textContent).toContain('Open water.');
     press('ArrowLeft');
     await vi.advanceTimersByTimeAsync(0);
