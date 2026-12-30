@@ -14,6 +14,11 @@ const ORGANIZATION_ID = 'org-1';
 const STORAGE_ID = '0f8b6c1e-2d4a-4b7e-9c31-5a6d7e8f9012';
 const ASSET_ID = 'ckupload000000000000asset';
 const UPLOAD_URL = `https://cdn.test/ingredients/videos/${STORAGE_ID}?signature=abc`;
+const CDN = 'https://cdn.test/ingredients';
+const DELIVERY_OFF = {
+  ingredientsEndpoint: CDN,
+  isAuthorizedMediaDeliveryEnabled: false,
+};
 const context = {
   organizationId: ORGANIZATION_ID,
   runId: 'run-1',
@@ -21,6 +26,26 @@ const context = {
   workflowId: 'workflow-1',
   workflowVersionId: 'version-1',
 };
+
+function getActionExecutor(
+  engine: WorkflowEngine,
+  actionId: string,
+): NodeExecutor | undefined {
+  const executor = engine.getExecutor('genfeedAction');
+  return executor
+    ? (node, inputs, context) =>
+        executor(
+          createExecutableActionNode({
+            actionId,
+            id: node.id,
+            label: node.label,
+            parameters: node.config,
+          }),
+          inputs,
+          context,
+        )
+    : undefined;
+}
 
 interface AssetRow {
   brandId: string;
@@ -63,11 +88,12 @@ function buildHelper(rows: AssetRow[]): WorkflowEngineExecutorHelperService {
         (where.s3Key === undefined || row.s3Key.endsWith(where.s3Key.endsWith)),
     );
   return new WorkflowEngineExecutorHelperService(
-    asConfigService({}),
+    asConfigService(DELIVERY_OFF),
     undefined,
     undefined,
     {
       find: async (where: AssetWhere) => matching(where),
+      patchAll: async () => ({ modifiedCount: 1 }),
       findOne: async (where: AssetWhere) => matching(where)[0] ?? null,
       findOneSelect: async (where: AssetWhere) => matching(where)[0] ?? null,
     } as unknown as IngredientsService,
@@ -142,7 +168,7 @@ describe('cover and frame nodes on an uploaded video', () => {
     const engine = new WorkflowEngine();
     new WorkflowMediaProcessingExecutorRegistrarService(
       buildHelper([upload()]),
-      asConfigService({ isAuthorizedMediaDeliveryEnabled: false }),
+      asConfigService(DELIVERY_OFF),
       undefined,
       undefined,
       undefined,
@@ -198,5 +224,58 @@ describe('cover and frame nodes on an uploaded video', () => {
     expect(files.getPresignedDownloadUrlForObjectKey).toHaveBeenCalledWith(
       `ingredients/videos/${STORAGE_ID}`,
     );
+  });
+});
+
+describe('captions on an uploaded video with authorized delivery off', () => {
+  it.each([
+    ['the stored file URL', UPLOAD_URL],
+    ['the asset id URL', `https://cdn.test/ingredients/videos/${ASSET_ID}`],
+  ])('burns into the stored file, given %s', async (_label, input) => {
+    const processVideo = vi.fn().mockResolvedValue({ jobId: 'job-1' });
+    const createCaption = vi.fn().mockResolvedValue(undefined);
+    const createDocuments = vi.fn().mockResolvedValue({
+      ingredientData: { id: 'output-1' },
+      metadataData: { id: 'metadata-1' },
+    });
+    const engine = new WorkflowEngine();
+    new WorkflowMediaProcessingExecutorRegistrarService(
+      buildHelper([upload()]),
+      asConfigService(DELIVERY_OFF),
+      undefined,
+      { create: createCaption } as never,
+      {
+        processVideo,
+        waitForJob: async () => ({ outputPath: '/output/captioned.mp4' }),
+      } as never,
+      { uploadToS3: async () => ({ s3Key: 'videos/output-1' }) } as never,
+      {} as never,
+      { patch: async () => undefined } as never,
+      undefined,
+      { createMediaDocumentsInternal: createDocuments } as never,
+      { generateCaptions: async () => 'captions' } as never,
+    ).register(engine);
+
+    await getActionExecutor(engine, 'effect-captions')?.(
+      {
+        config: { brandId: 'brand-1' },
+        id: 'node-1',
+        inputs: [],
+        label: 'Captions',
+        type: 'effect-captions',
+      },
+      new Map([['video', input]]),
+      context,
+    );
+
+    expect(processVideo).toHaveBeenCalledWith(
+      expect.objectContaining({
+        params: expect.objectContaining({
+          inputPath: `${CDN}/videos/${STORAGE_ID}`,
+        }),
+      }),
+    );
+    expect(createCaption.mock.calls[0]?.[0].ingredientId).toBe(ASSET_ID);
+    expect(createDocuments.mock.calls[0]?.[0].parentId).toBe(ASSET_ID);
   });
 });

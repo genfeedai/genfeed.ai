@@ -136,6 +136,8 @@ function createWorld({
       },
     } as unknown as MetadataService,
     {
+      find: async (where: Row) =>
+        [...assets.values()].filter((row) => matches(row, where)),
       findOne: find,
       findOneSelect: find,
       patch: async (id: string, data: Row) => {
@@ -682,6 +684,33 @@ describe('workflow reframe step', () => {
       mediaUrl: imageUrl('output-1'),
       targetAspectRatio: '9:16',
     });
+  });
+
+  it('parents the reframe of an uploaded video on its asset, not its file name', async () => {
+    // An upload's file is stored under a uuid that is not its asset id.
+    const storageId = '0f8b6c1e-2d4a-4b7e-9c31-5a6d7e8f9012';
+    const signed = `https://cdn.test/videos/${storageId}?Signature=abc`;
+    const { run, world } = createWorld({
+      hasGrants: true,
+      library: [
+        asset('upload-1', {
+          category: IngredientCategory.VIDEO,
+          s3Key: `ingredients/videos/${storageId}`,
+          status: IngredientStatus.UPLOADED,
+        }),
+      ],
+    });
+
+    await run('reframe', reframe, { media: signed });
+
+    expect(world.outputs).toEqual([
+      expect.objectContaining({ brandId: 'brand-1', parentId: 'upload-1' }),
+    ]);
+    expect(world.jobs).toEqual([
+      expect.objectContaining({
+        input: { aspect_ratio: '9:16', video: signed },
+      }),
+    ]);
   });
 
   it('sends a link that is already signed as it is', async () => {

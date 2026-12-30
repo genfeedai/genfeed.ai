@@ -404,6 +404,7 @@ describe('WorkflowMediaProcessingExecutorRegistrarService effect-captions', () =
       completeOutput: async () => undefined,
       extractIngredientId: () => 'video-1',
       resolveMediaAssetId: async (id: string) => id,
+      buildStoredVideoUrl: async (id: string) => `https://media.test/${id}`,
       getRequiredBrandId: () => 'brand-1',
       getRequiredJobOutputPath: (result: { outputPath: string }) =>
         result.outputPath,

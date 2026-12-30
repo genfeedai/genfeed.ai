@@ -464,7 +464,7 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
           context.organizationId,
         );
 
-        let sourceVideoUrl = `${this.configService.ingredientsEndpoint}/videos/${sourceIngredientId}`;
+        let sourceVideoUrl: string;
         if (this.configService.isAuthorizedMediaDeliveryEnabled) {
           if (!this.authorizedMediaUrls)
             throw new Error('Authorized media issuer is unavailable');
@@ -476,6 +476,11 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
           if (!authorizedUrl)
             throw new Error('The source video has no authorized media URL');
           sourceVideoUrl = authorizedUrl;
+        } else {
+          sourceVideoUrl = await this.helper.buildStoredVideoUrl(
+            sourceIngredientId,
+            context.organizationId,
+          );
         }
 
         const captionContent = await whisperService.generateCaptions(

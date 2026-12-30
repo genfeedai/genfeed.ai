@@ -564,6 +564,21 @@ export class WorkflowEngineExecutorHelperService {
     return asset ? String(asset.id) : id;
   }
 
+  /**
+   * The unsigned link to the file a video asset stores, for when authorized
+   * delivery is off. An upload's file is not named after its asset id.
+   */
+  async buildStoredVideoUrl(
+    assetId: string,
+    organizationId: string,
+  ): Promise<string> {
+    const asset = await this.findMediaRecord(assetId, organizationId);
+    const stored = asset?.s3Key?.match(INGREDIENT_PATH_PATTERN);
+    return stored
+      ? this.buildIngredientUrl(stored[2], stored[1])
+      : this.buildVideoIngredientUrl(assetId);
+  }
+
   async requireMediaAsset(
     value: unknown,
     organizationId: string,
