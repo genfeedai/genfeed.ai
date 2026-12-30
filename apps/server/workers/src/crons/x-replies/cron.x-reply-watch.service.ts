@@ -1,3 +1,4 @@
+import { livePublicXPostFilter } from '@api/collections/posts/services/post-publication-capture.filters';
 import { SocialInboxService } from '@api/collections/social-inbox/services/social-inbox.service';
 import type {
   CreatedSocialMessageRef,
@@ -13,7 +14,7 @@ import {
   isTwitterScopeOrTierError,
 } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
 import { SocialReplyNotificationService } from '@api/services/notifications/social-reply-notifications/social-reply-notification.service';
-import { Platform, PostStatus } from '@genfeedai/contracts';
+import { Platform } from '@genfeedai/contracts';
 import { CredentialPlatform as PrismaCredentialPlatform } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { PrismaService } from '@libs/prisma/prisma.service';
@@ -282,8 +283,7 @@ export class CronXReplyWatchService {
           ],
         },
         platform: Platform.TWITTER,
-        publishedAt: { gte: windowStart, lte: now },
-        status: PostStatus.PUBLIC,
+        ...livePublicXPostFilter(windowStart, now),
       },
     });
 

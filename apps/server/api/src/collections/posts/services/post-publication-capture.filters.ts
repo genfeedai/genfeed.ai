@@ -97,3 +97,31 @@ export function publicYoutubeInboxPostFilter(
     ],
   };
 }
+
+/**
+ * X posts that went live for everyone between two moments.
+ *
+ * Publishing gives a root post `public` visibility, but marks an X thread
+ * reply published without writing any, so an unset visibility counts as public.
+ * An extension capture with no visibility has an unknown audience and does not.
+ * A provider draft carries neither date, so the window leaves it out.
+ */
+export function livePublicXPostFilter(
+  since: Date,
+  until: Date,
+): Prisma.PostWhereInput {
+  const window = { gte: since, lte: until };
+  return {
+    AND: [
+      publishedInboxPostStateFilter([PostStatus.PUBLIC]),
+      {
+        OR: [
+          { publishedAt: window },
+          { publicationDate: window, publishedAt: null },
+        ],
+      },
+      { OR: [{ visibility: 'public' }, { visibility: null }] },
+      legacyOrCaptureFilter({ visibility: 'public' }),
+    ],
+  };
+}
