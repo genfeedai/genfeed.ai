@@ -1,5 +1,6 @@
 'use client';
 
+import { AppAssetCatalogBoundary } from '@app-i18n/AppGlobalModalIntlBoundary';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
@@ -58,13 +59,15 @@ export default function AssetsTab() {
         label: translate('viewAll.library'),
       }}
     >
-      <IngredientsMediaGrid
-        isLoading={false}
-        isTimeGroupingEnabled={false}
-        items={items}
-        minColumnWidth={SIDE_PANEL_COLUMN_WIDTH}
-        onClickIngredient={openIngredientSidebar}
-      />
+      <AppAssetCatalogBoundary>
+        <IngredientsMediaGrid
+          isLoading={false}
+          isTimeGroupingEnabled={false}
+          items={items}
+          minColumnWidth={SIDE_PANEL_COLUMN_WIDTH}
+          onClickIngredient={openIngredientSidebar}
+        />
+      </AppAssetCatalogBoundary>
     </SidePanelList>
   );
 }

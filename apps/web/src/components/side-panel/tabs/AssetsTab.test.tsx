@@ -1,5 +1,6 @@
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AssetsTab from './AssetsTab';
 
@@ -17,6 +18,11 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
 });
+// Loads the tiles' translations on pages outside the Library; the route
+// coverage contract checks that it delivers them.
+vi.mock('@app-i18n/AppGlobalModalIntlBoundary', () => ({
+  AppAssetCatalogBoundary: ({ children }: { children: ReactNode }) => children,
+}));
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ brandId: 'brand-1', organizationId: 'org-1' }),
 }));
