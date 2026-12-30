@@ -285,5 +285,13 @@
     "deleteReference": "Eliminar la referencia",
     "uploadReference": "Subir una referencia",
     "noReferenceAssetsYet": "Aún no hay recursos de referencia."
+  },
+  "guidelines": {
+    "label": "Guía de marca",
+    "helper": "Texto libre que se envía con todo lo que Genfeed escribe para esta marca.",
+    "save": "Guardar la guía",
+    "saving": "Guardando…",
+    "saved": "Guía guardada.",
+    "failed": "No se pudo guardar la guía."
   }
 }

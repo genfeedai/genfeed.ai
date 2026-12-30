@@ -89,6 +89,18 @@
     "vocabulary": {
       "helper": "Ein bevorzugtes Wort oder eine bevorzugte Wendung pro Zeile.",
       "label": "Vokabular"
+    },
+    "systemDirectives": {
+      "label": "Immer befolgen",
+      "helper": "Anweisungen, die jeder Text dieser Marke befolgt. Eine pro Zeile."
+    },
+    "styleDirectives": {
+      "label": "Stil",
+      "helper": "Wie die Texte klingen sollen. Eine pro Zeile."
+    },
+    "evaluationCriteria": {
+      "label": "Prüfpunkte für Entwürfe",
+      "helper": "Woran ein Entwurf gemessen wird. Eine pro Zeile."
     }
   },
   "learning": {
@@ -175,7 +187,8 @@
     "examples": "Beispiele",
     "identity": "Identität",
     "structure": "Struktur",
-    "thesis": "These"
+    "thesis": "These",
+    "instructions": "Schreibanweisungen"
   },
   "title": "Inhaltsregeln"
 }

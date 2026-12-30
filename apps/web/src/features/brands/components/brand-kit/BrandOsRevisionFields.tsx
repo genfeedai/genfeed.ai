@@ -329,8 +329,12 @@ export default function BrandOsRevisionFields({
               : (field.proposedValue ?? field.currentValue)
             : field.applyActionDefault === 'reject'
               ? field.currentValue
-              : key === 'visualDirection' &&
-                  typeof field.proposedValue === 'string'
+              : // An accepted value is the user's own edit, so an emptied field
+                // stays empty instead of showing the old value again.
+                (field.applyActionDefault === 'accept' &&
+                    field.proposedValue !== undefined) ||
+                  (key === 'visualDirection' &&
+                    typeof field.proposedValue === 'string')
                 ? field.proposedValue
                 : hasRevisionDisplayValue(field.proposedValue)
                   ? field.proposedValue

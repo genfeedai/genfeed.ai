@@ -27,6 +27,7 @@ export interface HarnessProfileDocument
       | 'status'
     >,
     HarnessProfileData {
+  rules?: IHarnessProfile['rules'];
   /** Server-only; see `HarnessRuleRewriteService`. */
   ruleRewrite?: HarnessRuleRewriteState;
 }

@@ -89,6 +89,18 @@
     "vocabulary": {
       "helper": "One preferred word or phrase per line.",
       "label": "Vocabulary"
+    },
+    "systemDirectives": {
+      "label": "Always follow",
+      "helper": "Instructions every text for this brand follows. One per line."
+    },
+    "styleDirectives": {
+      "label": "Style",
+      "helper": "How the writing should sound. One per line."
+    },
+    "evaluationCriteria": {
+      "label": "Checks for a draft",
+      "helper": "What a draft is judged against. One per line."
     }
   },
   "learning": {
@@ -175,7 +187,8 @@
     "examples": "Examples",
     "identity": "Identity",
     "structure": "Structure",
-    "thesis": "Thesis"
+    "thesis": "Thesis",
+    "instructions": "Writing instructions"
   },
   "title": "Content rules"
 }
