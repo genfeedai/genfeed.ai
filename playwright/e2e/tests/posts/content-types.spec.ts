@@ -1,7 +1,9 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
+  generateMockPost,
   mockActiveSubscription,
   mockBrandWithAccount,
+  mockPostDetail,
   mockPostsList,
   mockReviewQueue,
 } from '../../fixtures/api-mocks.fixture';
@@ -34,6 +36,14 @@ test.describe('Posts — Content Types', () => {
   }) => {
     await mockBrandWithAccount(authenticatedPage, 'twitter');
     await mockReviewQueue(authenticatedPage);
+    // The preview shows the post's own text once the post has loaded.
+    await mockPostDetail(
+      authenticatedPage,
+      generateMockPost({
+        description: 'Turn the winning clip into a reviewable draft.',
+        id: 'post-review-001',
+      }),
+    );
 
     await authenticatedPage.goto(APP_ROUTES.PUBLISHING.APPROVALS);
 
