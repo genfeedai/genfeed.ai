@@ -201,11 +201,6 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
       file: 'apps/server/api/src/collections/trends/services/modules/trend-corpus-freshness.service.ts',
       line: 265,
     },
-    // #6120: superadmin purge of synthetic trend rows.
-    {
-      file: 'apps/server/api/src/collections/trends/services/modules/trend-query.service.ts',
-      line: 117,
-    },
     // #6120: superadmin pricing report over the platform model registry. The
     // OpenRouter token-rate comparison above it moves the hatch.
     {
