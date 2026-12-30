@@ -10,7 +10,11 @@ import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { IngredientsService } from '@services/content/ingredients.service';
 import { useTranslations } from 'next-intl';
-import AssetGrid from '@/components/ingredients/asset-grid/AssetGrid';
+import IngredientsMediaGrid, {
+  IngredientsMediaGridSkeleton,
+  SIDE_PANEL_COLUMN_WIDTH,
+} from '@/components/ingredients/list/media-grid/IngredientsMediaGrid';
+import { useIngredientSidebar } from '@/hooks/ui/ingredient/use-ingredient-sidebar/use-ingredient-sidebar';
 import SidePanelList from '../SidePanelList';
 
 const ASSET_LIMIT = 24;
@@ -20,6 +24,7 @@ const NO_ASSETS: IIngredient[] = [];
 export default function AssetsTab() {
   const translate = useTranslations('common.sidePanel');
   const { href } = useOrgUrl();
+  const { openIngredientSidebar } = useIngredientSidebar();
   const { brandId, organizationId } = useBrand();
   const { data, isError, isPending, refetch } = useAuthedQuery<
     IngredientsService,
@@ -43,12 +48,23 @@ export default function AssetsTab() {
       isError={isError && items.length === 0}
       isLoading={isPending}
       onRetry={() => void refetch()}
+      skeleton={
+        <IngredientsMediaGridSkeleton
+          minColumnWidth={SIDE_PANEL_COLUMN_WIDTH}
+        />
+      }
       viewAll={{
         href: href(APP_ROUTES.LIBRARY.ASSETS),
         label: translate('viewAll.library'),
       }}
     >
-      <AssetGrid ariaLabel={translate('tabs.assets')} assets={items} />
+      <IngredientsMediaGrid
+        isLoading={false}
+        isTimeGroupingEnabled={false}
+        items={items}
+        minColumnWidth={SIDE_PANEL_COLUMN_WIDTH}
+        onClickIngredient={openIngredientSidebar}
+      />
     </SidePanelList>
   );
 }

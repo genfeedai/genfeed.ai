@@ -8,10 +8,13 @@ import {
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { Skeleton } from '@ui/primitives/skeleton';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import AssetGrid from '@/components/ingredients/asset-grid/AssetGrid';
+import IngredientsMediaGrid, {
+  IngredientsMediaGridSkeleton,
+  SIDE_PANEL_COLUMN_WIDTH,
+} from '@/components/ingredients/list/media-grid/IngredientsMediaGrid';
+import { useIngredientSidebar } from '@/hooks/ui/ingredient/use-ingredient-sidebar/use-ingredient-sidebar';
 import ReferenceSection from './ReferenceSection';
 import { useCharacterAssets } from './use-character-assets';
 
@@ -27,6 +30,7 @@ export default function MadeWithAssets({
 }) {
   const translate = useTranslations('common.settings.characters.madeWith');
   const { href } = useOrgUrl();
+  const { openIngredientSidebar } = useIngredientSidebar();
   const { data, isError, isPending, refetch } = useCharacterAssets(characterId);
   const assets = data?.items ?? [];
   const firstName = label.trim().split(WHITESPACE)[0] ?? label;
@@ -57,14 +61,11 @@ export default function MadeWithAssets({
       title={title}
     >
       {isPending ? (
-        <div
-          aria-label={translate('loading')}
-          className="grid grid-cols-3 gap-2"
-          role="status"
-        >
-          <Skeleton className="aspect-square w-full" />
-          <Skeleton className="aspect-square w-full" />
-          <Skeleton className="aspect-square w-full" />
+        <div aria-label={translate('loading')} role="status">
+          <IngredientsMediaGridSkeleton
+            count={4}
+            minColumnWidth={SIDE_PANEL_COLUMN_WIDTH}
+          />
         </div>
       ) : isError ? (
         <div className="flex items-center gap-2">
@@ -79,7 +80,13 @@ export default function MadeWithAssets({
       ) : assets.length === 0 ? (
         <p className="text-sm text-muted-foreground">{translate('empty')}</p>
       ) : (
-        <AssetGrid ariaLabel={title} assets={assets} isCompact />
+        <IngredientsMediaGrid
+          isLoading={false}
+          isTimeGroupingEnabled={false}
+          items={assets}
+          minColumnWidth={SIDE_PANEL_COLUMN_WIDTH}
+          onClickIngredient={openIngredientSidebar}
+        />
       )}
     </ReferenceSection>
   );
