@@ -1,6 +1,8 @@
 'use client';
 
 import type { PlatformPreviewRendererProps } from '@genfeedai/props/components/platform-preview.props';
+import HtmlContent from '@ui/display/html-content/HtmlContent';
+import { PreviewPresentation } from '@ui/posts/platform-preview/PlatformPreview.context';
 import CaptionText, {
   CharacterCounter,
   LinkPreviewCard,
@@ -18,10 +20,17 @@ import {
   ThumbsUp,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useContext } from 'react';
 
 export default function XPreviewRenderer({
   target,
 }: PlatformPreviewRendererProps) {
+  const { onReadMore } = useContext(PreviewPresentation);
+  // A card that opens the whole text elsewhere keeps the short plain caption.
+  if (target.articleHtml && !onReadMore) {
+    return <XArticlePreview target={target} />;
+  }
+
   return (
     <PreviewShell target={target}>
       <div className="mb-2 flex justify-end empty:hidden">
@@ -38,6 +47,25 @@ export default function XPreviewRenderer({
         <Heart className="size-4" />
         <Bookmark className="size-4" />
       </PreviewEngagementRow>
+      <ValidationIssues target={target} />
+    </PreviewShell>
+  );
+}
+
+/** A native X Article: the cover, the title, then the formatted body. */
+function XArticlePreview({ target }: PlatformPreviewRendererProps) {
+  return (
+    <PreviewShell target={target}>
+      <div className="mt-3">
+        <MediaGrid target={target} />
+      </div>
+      {target.title ? (
+        <h3 className="mt-3 text-lg font-semibold">{target.title}</h3>
+      ) : null}
+      <HtmlContent
+        className="mt-3 break-words [&_table]:block [&_table]:overflow-x-auto"
+        content={target.articleHtml ?? ''}
+      />
       <ValidationIssues target={target} />
     </PreviewShell>
   );

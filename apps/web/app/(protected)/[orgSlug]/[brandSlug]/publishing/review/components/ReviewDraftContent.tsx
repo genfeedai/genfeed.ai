@@ -10,6 +10,7 @@ import {
   formatDateInTimezone,
   getBrowserTimezone,
 } from '@helpers/formatting/timezone/timezone.helper';
+import { containsHtmlTag } from '@helpers/security/html-markup.helper';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import HtmlContent from '@ui/display/html-content/HtmlContent';
 import { Badge } from '@ui/primitives/badge';
@@ -37,7 +38,7 @@ import {
   getReviewFormatLabel,
   getReviewItemBadgeStatus,
 } from './review-item.helpers';
-import { isHtmlText, isReadingFormat } from './review-piece.helpers';
+import { isReadingFormat } from './review-piece.helpers';
 import { isLateDraft } from './review-schedule.helpers';
 import { isReadyToReview } from './review-state';
 
@@ -90,7 +91,7 @@ export default function ReviewDraftContent({
 
   const isReading = isReadingFormat(item.format);
   const platform = parsePlatform(item.platform);
-  const isHtml = Boolean(text && isHtmlText(text));
+  const isHtml = Boolean(text && containsHtmlTag(text));
   const title = post?.label?.trim();
 
   return (

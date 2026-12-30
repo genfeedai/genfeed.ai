@@ -10,6 +10,7 @@ import {
   TargetExecutionState,
   TargetValidationState,
 } from '@genfeedai/contracts';
+import { isXArticleTargetSettings } from '@genfeedai/contracts/api-types/contracts';
 import { withInstagramPlacement } from '@genfeedai/contracts/api-types/contracts/instagram-publishing.contract';
 import {
   displayedYouTubeAudience,
@@ -106,7 +107,15 @@ export function buildPostTargetPreview(
 
   const isProviderDraft =
     post.isProviderDraft ?? isProviderDraftDelivered(post);
-  const caption = stripHtmlToPlainText(descriptionDraft || post.description);
+  const body = descriptionDraft || (post.description ?? '');
+  const caption = stripHtmlToPlainText(body);
+  // An article keeps its formatting, which the preview renders.
+  const baseContent = isXArticleTargetSettings(
+    post.platform,
+    post.targetSettings,
+  )
+    ? body
+    : caption;
 
   return {
     credential: credential ?? {
@@ -131,7 +140,7 @@ export function buildPostTargetPreview(
             },
           ]
         : [],
-      baseContent: caption,
+      baseContent,
       media: buildPostMedia(post),
       title: post.label?.trim() || caption || 'Untitled post',
     },

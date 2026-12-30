@@ -66,6 +66,15 @@ describe('splitDraftText', () => {
     ).toEqual({ excerpt: 'First. Second.', title: 'Post daily' });
   });
 
+  it('keeps the spacing of plain text that holds a placeholder', () => {
+    expect(
+      splitDraftText('Steps for <your-name>\n\n1.  Save\n    clip.png'),
+    ).toEqual({
+      excerpt: '1.  Save     clip.png',
+      title: 'Steps for <your-name>',
+    });
+  });
+
   it('leaves a one-paragraph post without an excerpt', () => {
     expect(splitDraftText('  Just this  ')).toEqual({
       excerpt: '',

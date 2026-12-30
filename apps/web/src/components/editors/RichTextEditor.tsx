@@ -16,6 +16,7 @@ import type {} from '@tiptap/extension-list';
 import type {} from '@tiptap/extension-paragraph';
 import Placeholder from '@tiptap/extension-placeholder';
 import type {} from '@tiptap/extension-strike';
+import { TableKit } from '@tiptap/extension-table';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useCallback, useEffect, useState } from 'react';
@@ -79,6 +80,7 @@ export default function RichTextEditor({
           class: 'max-w-full h-auto',
         },
       }),
+      TableKit,
       Placeholder.configure({
         placeholder,
       }),

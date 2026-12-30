@@ -50,6 +50,8 @@ export type PlatformPreviewTarget = {
   id?: string;
   platform: CredentialPlatform | string;
   caption: string;
+  /** The body of a native long-form article, shown formatted instead of `caption`. */
+  articleHtml?: string;
   firstComment?: string;
   title?: string;
   author?: PlatformPreviewAuthor;

@@ -1,4 +1,5 @@
 import { Parser } from 'htmlparser2';
+import { escapeNonHtmlTags } from './html-markup.helper';
 
 const CR_LINE_ENDINGS_PATTERN = /\r\n?/g;
 const HORIZONTAL_WHITESPACE_RUNS_PATTERN = /[^\S\n]+/g;
@@ -85,7 +86,7 @@ export function stripHtmlToPlainText(value?: string | null): string {
     { decodeEntities: true },
   );
 
-  parser.write(value);
+  parser.write(escapeNonHtmlTags(value));
   parser.end();
 
   return parts

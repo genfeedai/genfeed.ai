@@ -7,7 +7,9 @@ import {
   type SuggestedAction,
   useAgentDraftContext,
 } from '@genfeedai/agent';
+import { isXArticleTargetSettings } from '@genfeedai/contracts/api-types/contracts';
 import { starterThumbnail } from '@genfeedai/helpers/media/starter/starter-thumbnail.helper';
+import { articleBodyToHtml } from '@helpers/content/article-body.helper';
 import { getPostsPlatformLabel } from '@helpers/content/posts.helper';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import { ClipboardCheck, Clock, Lightbulb } from 'lucide-react';
@@ -103,11 +105,23 @@ export function usePostAgent({
     [platformLabel, translate],
   );
 
+  const isArticle = isXArticleTargetSettings(
+    post?.platform,
+    post?.targetSettings,
+  );
   const handleApplySuggestion = useCallback(
     (payload: AgentDraftSuggestionPayload) => {
-      onApplyText(applyAgentTextToPost(descriptionDraft, payload));
+      onApplyText(
+        isArticle
+          ? applyAgentTextToPost(
+              articleBodyToHtml(descriptionDraft),
+              payload,
+              articleBodyToHtml,
+            )
+          : applyAgentTextToPost(descriptionDraft, payload),
+      );
     },
-    [descriptionDraft, onApplyText],
+    [descriptionDraft, isArticle, onApplyText],
   );
 
   useAgentDraftContext({

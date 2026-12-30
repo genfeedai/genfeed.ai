@@ -47,6 +47,30 @@ describe('TargetPreview', () => {
     expect(screen.getByText('x'.repeat(300))).toBeInTheDocument();
   });
 
+  it('shows an X Article formatted, with its title', () => {
+    render(
+      <TargetPreview
+        credential={makeCredential({ platform: CredentialPlatform.TWITTER })}
+        release={makeRelease({
+          baseContent: 'Intro.\n\n## Heading\n\n| Views |\n|---|\n| 113,505 |',
+          title: 'Article title',
+        })}
+        target={makeTarget({
+          platform: CredentialPlatform.TWITTER,
+          settings: { postFormat: 'article' },
+        })}
+      />,
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Article title' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Heading' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: '113,505' })).toBeInTheDocument();
+  });
+
   it('shows the recorded publication outcome for a historical Instagram target', () => {
     const preview = (executionState: TargetExecutionState) => (
       <TargetPreview
