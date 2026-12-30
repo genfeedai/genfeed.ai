@@ -45,6 +45,7 @@ export async function handleWorkflowStatusTool(
   client: ClientService,
   name: string,
   args: Record<string, unknown>,
+  runnableWorkflows?: ReadonlySet<string>,
 ) {
   switch (name) {
     case 'get_workflow_status': {
@@ -70,7 +71,10 @@ export async function handleWorkflowStatusTool(
         typeof args.query === 'string' && args.query.trim()
           ? args.query.trim()
           : undefined;
-      const templates = await client.listWorkflowTemplates(query);
+      const catalog = await client.listWorkflowTemplates(query);
+      const templates = runnableWorkflows
+        ? catalog.filter(({ id }) => runnableWorkflows.has(id))
+        : catalog;
 
       return {
         structuredContent: { data: templates.map(toTemplateAnswer) },

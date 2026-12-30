@@ -32,7 +32,7 @@ const AUTH_CONTROLLER_ROUTES = AUTH_CONTROLLERS.flatMap((controller) =>
               (path) =>
                 [
                   RequestMethod[Reflect.getMetadata(METHOD_METADATA, handler)],
-                  `${prefix}/${path}`.slice('auth'.length),
+                  `${prefix}/${path}`.slice('auth'.length).replace(/\/+$/, ''),
                 ] as const,
             ),
       ),

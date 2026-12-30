@@ -1,36 +1,35 @@
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { getBrandEntityId } from '@genfeedai/contexts/user/brand-context/brand-context.helpers';
 import {
+  type CredentialPlatform,
   formatPlatformLabel,
   parsePlatform,
   TurboRunItemStatus,
 } from '@genfeedai/contracts';
-import { DATE_FORMATS } from '@helpers/formatting/date/date.helper';
-import {
-  formatDateInTimezone,
-  getBrowserTimezone,
-} from '@helpers/formatting/timezone/timezone.helper';
+import type {
+  ICredential,
+  IPost,
+  ITurboRunItem,
+} from '@genfeedai/contracts/interfaces';
 import { containsHtmlTag } from '@helpers/security/html-markup.helper';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import HtmlContent from '@ui/display/html-content/HtmlContent';
+import { UNASSIGNED_PREVIEW_PLATFORM } from '@ui/posts/platform-preview/PlatformPreview.data';
 import { Badge } from '@ui/primitives/badge';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@ui/primitives/collapsible';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
-import { useMemo } from 'react';
 import PostDetailThreadPreview from '@/features/posts/detail/components/PostDetailThreadPreview';
 import {
   buildPostMedia,
   buildPostTargetPreview,
 } from '@/features/posts/detail/post-detail-preview.helpers';
-import type { ReviewDraftContentProps } from '@/props/publishing/review-queue.props';
-import { useReviewDraftPost } from '../useReviewDraftPost';
-import ReviewDraftDetails from './ReviewDraftDetails';
+import type { PostDetailThreadPreviewProps } from '@/features/posts/props/post-detail-thread-preview.props';
+import type {
+  ReviewDraftContentProps,
+  ReviewDraftPlan,
+} from '@/props/publishing/review-queue.props';
+import ReviewDraftTarget from './ReviewDraftTarget';
 import ReviewMedia from './ReviewMedia';
 import {
   buildReviewItemTargetPreview,
@@ -39,90 +38,150 @@ import {
   getReviewItemBadgeStatus,
 } from './review-item.helpers';
 import { isReadingFormat } from './review-piece.helpers';
-import { isLateDraft } from './review-schedule.helpers';
+import { formatReviewDate, isLateDraft } from './review-schedule.helpers';
 import { isReadyToReview } from './review-state';
 
 const H1_PATTERN = /<h1[\s>]/i;
+
+/** The post as one account shows it, or as its network does without one. */
+function buildDraftPreview({
+  credential,
+  item,
+  plan,
+  post,
+  translate,
+}: {
+  credential: ICredential | undefined;
+  item: ITurboRunItem;
+  plan: ReviewDraftPlan | null;
+  post: IPost | null;
+  translate: ReturnType<typeof useTranslations>;
+}): PostDetailThreadPreviewProps | null {
+  const platform =
+    credential?.platform ??
+    (plan
+      ? (plan.network ??
+        // The neutral layout of a post that has no network yet.
+        (UNASSIGNED_PREVIEW_PLATFORM as CredentialPlatform))
+      : (post?.platform ?? parsePlatform(item.platform)));
+  const preview =
+    (post &&
+      buildPostTargetPreview(
+        {
+          ...post,
+          credentialId: credential?.id,
+          platform,
+          // Settings are written for one network and mean nothing on another.
+          targetSettings:
+            post.platform === platform ? post.targetSettings : undefined,
+        },
+        post.description ?? '',
+        credential,
+      )) ||
+    buildReviewItemTargetPreview(item, translate, credential, platform);
+  if (!preview) return null;
+  return {
+    preview: credential
+      ? preview
+      : {
+          ...preview,
+          credential: {
+            ...preview.credential,
+            externalName: translate('target.noAccount'),
+          },
+        },
+    replies: (post?.children ?? [])
+      .toSorted((left, right) => (left.order ?? 0) - (right.order ?? 0))
+      .map((child) => ({
+        caption: stripHtmlToPlainText(child.description),
+        id: child.id,
+        media: buildPostMedia(child),
+      })),
+  };
+}
 
 /** The draft as its reader will meet it: an article to read, or a post. */
 export default function ReviewDraftContent({
   isActioning,
   isRewriting,
-  onAssign,
-  onUnassign,
+  onPlanChange,
   piece,
+  plan,
+  post,
 }: ReviewDraftContentProps) {
   const translate = useTranslations('pages.publishing.review');
   const translateRewrite = useTranslations('common.turboRewrite');
-  const { brands, credentials } = useBrand();
+  const { brands } = useBrand();
   const { item, run } = piece;
-  const post = useReviewDraftPost(item.postId);
   const text =
     post?.description?.trim() || item.caption?.trim() || item.prompt?.trim();
   const media = post ? buildPostMedia(post) : [];
   const mediaUrl = item.mediaUrl ?? media[0]?.url ?? null;
-  const plannedDate = post?.scheduledDate ?? item.scheduledDate;
+  const plannedDate =
+    plan?.scheduledDate ?? post?.scheduledDate ?? item.scheduledDate;
   const brandLabel =
     brands.length > 1
       ? brands.find((brand) => getBrandEntityId(brand) === run.brandId)?.label
       : undefined;
-
-  const preview = useMemo(() => {
-    const postPreview =
-      post &&
-      buildPostTargetPreview(
-        post,
-        post.description ?? '',
-        credentials.find((credential) => credential.id === post.credentialId),
-      );
-    if (postPreview) {
-      const replies = (post.children ?? [])
-        .toSorted((left, right) => (left.order ?? 0) - (right.order ?? 0))
-        .map((child) => ({
-          caption: stripHtmlToPlainText(child.description),
-          id: child.id,
-          media: buildPostMedia(child),
-        }));
-      return { preview: postPreview, replies };
-    }
-    const itemPreview = buildReviewItemTargetPreview(item, translate);
-    return itemPreview ? { preview: itemPreview, replies: [] } : null;
-  }, [credentials, item, post, translate]);
-
   const isReading = isReadingFormat(item.format);
   const platform = parsePlatform(item.platform);
+  const picked = plan?.picked ?? [];
+  const previews = isReading
+    ? []
+    : (picked.length > 0 ? picked : [undefined]).flatMap((credential) => {
+        const preview = buildDraftPreview({
+          credential,
+          item,
+          plan,
+          post,
+          translate,
+        });
+        return preview ? [{ ...preview, id: credential?.id ?? 'draft' }] : [];
+      });
   const isHtml = Boolean(text && containsHtmlTag(text));
   const title = post?.label?.trim();
+  const isReady = isReadyToReview(item);
 
   return (
     <div className="flex flex-col gap-4 pb-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <MetaLine
-          items={[
-            getReviewFormatLabel(item.format, translate),
-            platform ? formatPlatformLabel(platform) : null,
-            brandLabel,
-            plannedDate
-              ? formatDateInTimezone(
-                  plannedDate,
-                  getBrowserTimezone(),
-                  DATE_FORMATS.DISPLAY_DATETIME,
-                )
-              : translate('detail.notScheduled'),
-          ]}
-          size="sm"
-        />
+      <div className="flex flex-wrap items-center gap-2 empty:hidden">
+        {plan ? (
+          brandLabel ? (
+            <MetaLine items={[brandLabel]} size="sm" />
+          ) : null
+        ) : (
+          <MetaLine
+            items={[
+              getReviewFormatLabel(item.format, translate),
+              platform ? formatPlatformLabel(platform) : null,
+              brandLabel,
+              plannedDate
+                ? formatReviewDate(plannedDate)
+                : translate('detail.notScheduled'),
+            ]}
+            size="sm"
+          />
+        )}
         {isLateDraft(item, plannedDate) ? (
           <Badge casing="normal" variant="warning">
             {translate('late.badge')}
           </Badge>
         ) : null}
-        {isReadyToReview(item) ? null : (
+        {isReady ? null : (
           <Badge status={getReviewItemBadgeStatus(item)}>
             {formatReviewItemStatus(item, translate)}
           </Badge>
         )}
       </div>
+
+      {plan ? (
+        <ReviewDraftTarget
+          canChange={isReady}
+          isDisabled={isActioning || isRewriting}
+          onPick={(credentialIds) => onPlanChange({ credentialIds })}
+          plan={plan}
+        />
+      ) : null}
 
       {isRewriting ? (
         <InlineMessage tone="muted">
@@ -133,8 +192,10 @@ export default function ReviewDraftContent({
         <InlineMessage tone="error">{item.error}</InlineMessage>
       ) : null}
 
-      {preview && !isReading ? (
-        <PostDetailThreadPreview {...preview} />
+      {previews.length > 0 ? (
+        previews.map(({ id, ...preview }) => (
+          <PostDetailThreadPreview key={id} {...preview} />
+        ))
       ) : (
         <>
           {mediaUrl ? (
@@ -164,18 +225,6 @@ export default function ReviewDraftContent({
           )}
         </>
       )}
-
-      <Collapsible className="border-y border-border">
-        <CollapsibleTrigger>{translate('detail.title')}</CollapsibleTrigger>
-        <CollapsibleContent>
-          <ReviewDraftDetails
-            isActioning={isActioning}
-            onAssign={onAssign}
-            onUnassign={onUnassign}
-            piece={piece}
-          />
-        </CollapsibleContent>
-      </Collapsible>
     </div>
   );
 }

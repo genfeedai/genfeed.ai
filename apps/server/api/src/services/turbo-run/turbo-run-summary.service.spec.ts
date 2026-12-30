@@ -92,6 +92,60 @@ describe('TurboRunSummaryService item projection', () => {
     expect(JSON.stringify(summary.items[0]?.assignee)).not.toContain('email');
   });
 
+  it('names the account, network and date the linked post has now', async () => {
+    prisma.post.findMany.mockResolvedValue([
+      {
+        credentialId: 'account-1',
+        id: 'post-1',
+        platform: 'linkedin',
+        scheduledDate: new Date('2026-08-21T09:00:00.000Z'),
+      },
+    ]);
+
+    const summary = await service.toTurboRunSummary({
+      brandId: 'brand-1',
+      config: {},
+      createdAt: new Date('2026-08-19T10:00:00.000Z'),
+      id: 'run-1',
+      items: [
+        {
+          format: ContentFormat.IMAGE,
+          id: 'item-1',
+          postId: 'post-1',
+          status: TurboRunItemStatus.COMPLETED,
+        },
+      ],
+      organizationId: 'org-1',
+      status: TurboRunStatus.COMPLETED,
+    } as never);
+
+    expect(summary.items[0]).toMatchObject({
+      postCredentialId: 'account-1',
+      postPlatform: 'linkedin',
+      postScheduledDate: '2026-08-21T09:00:00.000Z',
+    });
+  });
+
+  it('tells the creative of a paid ad from a post for an account', async () => {
+    const summary = await service.toTurboRunSummary({
+      brandId: 'brand-1',
+      config: {},
+      createdAt: new Date('2026-08-19T10:00:00.000Z'),
+      id: 'run-1',
+      items: ['campaign', 'test'].map((publishIntent) => ({
+        contentRunId: 'remix-1',
+        format: ContentFormat.IMAGE,
+        id: publishIntent,
+        publishIntent,
+        status: TurboRunItemStatus.COMPLETED,
+      })),
+      organizationId: 'org-1',
+      status: TurboRunStatus.COMPLETED,
+    } as never);
+
+    expect(summary.items.map((item) => item.isAdDraft)).toEqual([true, false]);
+  });
+
   it('omits assignee identity when membership is missing or the user is deleted', async () => {
     prisma.member.findMany.mockResolvedValue([]);
 

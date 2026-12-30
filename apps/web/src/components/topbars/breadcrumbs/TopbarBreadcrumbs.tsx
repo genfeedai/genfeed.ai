@@ -21,6 +21,13 @@ function breadcrumbText(label: string) {
   );
 }
 
+/**
+ * On a narrow page row a conversation title after the breadcrumb takes the
+ * room of the section and the page: the way back to the list stays.
+ */
+const YIELDS_TO_TITLE_CLASS =
+  '@max-2xl/topbar-page:group-has-[[data-breadcrumb-slot]:not(:empty)]/breadcrumb:hidden';
+
 interface TopbarBreadcrumbsProps {
   /** Used when the active sidebar item has no group (e.g. workspace root nav). */
   fallbackRootLabel?: string;
@@ -85,31 +92,36 @@ export default function TopbarBreadcrumbs({
       className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-sm max-md:[&>:not([aria-current])]:hidden"
       aria-label="Breadcrumb"
     >
-      {groupLabel && breadcrumbPageLabel && canExitNestedGroup ? (
-        <Button
-          variant={ButtonVariant.UNSTYLED}
-          withWrapper={false}
-          onClick={exitNestedGroup}
-          className={cn(
-            'font-medium text-foreground/50 transition-colors duration-150 hover:text-foreground/80',
-            'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:rounded-sm',
-          )}
-        >
-          {groupLabel}
-        </Button>
-      ) : groupLabel && rootLinkHref ? (
-        <Link href={rootLinkHref} className={linkClass}>
-          {groupLabel}
-        </Link>
-      ) : groupLabel ? (
-        <span className={segmentClass}>{groupLabel}</span>
-      ) : null}
+      <span className={cn('contents', YIELDS_TO_TITLE_CLASS)}>
+        {groupLabel && breadcrumbPageLabel && canExitNestedGroup ? (
+          <Button
+            variant={ButtonVariant.UNSTYLED}
+            withWrapper={false}
+            onClick={exitNestedGroup}
+            className={cn(
+              'font-medium text-foreground/50 transition-colors duration-150 hover:text-foreground/80',
+              'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:rounded-sm',
+            )}
+          >
+            {groupLabel}
+          </Button>
+        ) : groupLabel && rootLinkHref ? (
+          <Link href={rootLinkHref} className={linkClass}>
+            {groupLabel}
+          </Link>
+        ) : groupLabel ? (
+          <span className={segmentClass}>{groupLabel}</span>
+        ) : null}
 
-      {groupLabel && (breadcrumbParentLabel || breadcrumbPageLabel) ? (
-        <span aria-hidden="true" className="select-none text-muted-foreground">
-          /
-        </span>
-      ) : null}
+        {groupLabel && (breadcrumbParentLabel || breadcrumbPageLabel) ? (
+          <span
+            aria-hidden="true"
+            className="select-none text-muted-foreground"
+          >
+            /
+          </span>
+        ) : null}
+      </span>
 
       {breadcrumbParentLabel ? (
         <>
@@ -135,7 +147,10 @@ export default function TopbarBreadcrumbs({
           {breadcrumbPageLabel ? (
             <span
               aria-hidden="true"
-              className="select-none text-muted-foreground"
+              className={cn(
+                'select-none text-muted-foreground',
+                YIELDS_TO_TITLE_CLASS,
+              )}
             >
               /
             </span>
@@ -151,7 +166,10 @@ export default function TopbarBreadcrumbs({
         >
           <span
             aria-current="page"
-            className="max-w-truncate-lg truncate font-semibold text-foreground"
+            className={cn(
+              'max-w-truncate-lg truncate font-semibold text-foreground',
+              YIELDS_TO_TITLE_CLASS,
+            )}
           >
             {breadcrumbText(breadcrumbPageLabel)}
           </span>

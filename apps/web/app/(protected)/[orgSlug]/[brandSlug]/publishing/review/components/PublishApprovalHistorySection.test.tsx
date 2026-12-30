@@ -142,8 +142,10 @@ describe('ReviewDraftDetails publish approval', () => {
 
     renderEnglish(
       <ReviewDraftDetails
+        canChange={false}
         isActioning={false}
         onAssign={vi.fn()}
+        onPlanChange={vi.fn()}
         onUnassign={vi.fn()}
         piece={{
           id: item.id,
@@ -151,6 +153,7 @@ describe('ReviewDraftDetails publish approval', () => {
           kind: 'draft',
           run: { id: 'batch-1' } as ITurboRunSummary,
         }}
+        plan={null}
       />,
     );
 

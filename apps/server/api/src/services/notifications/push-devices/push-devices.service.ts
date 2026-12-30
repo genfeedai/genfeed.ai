@@ -4,7 +4,8 @@ import type {
 } from '@api/services/notifications/push-devices/dto/push-device.dto';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
-import type { NotificationDevice } from '@genfeedai/prisma';
+import type { NotificationDevice, Prisma } from '@genfeedai/prisma';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -22,11 +23,9 @@ export class PushDevicesService {
   ): Promise<NotificationDevice> {
     const token = dto.token.trim();
     const now = new Date();
-    // tenant-scope-ignore: a token is one physical phone, so signing in on it ends delivery to whoever used it before, in any organization. Their sign-out may have failed offline.
-    await this.prisma.notificationDevice.updateMany({
-      data: { isDeleted: true },
-      where: { isDeleted: false, token, userId: { not: userId } },
-    });
+    // A token is one physical phone, so signing in on it ends delivery to
+    // whoever used it before. Their sign-out may have failed offline.
+    await this.stopInEveryOrganization({ token, userId: { not: userId } });
     // Revive a previously soft-deleted token for this tenant and user before upserting.
     await this.prisma.notificationDevice.updateMany({
       data: {
@@ -63,6 +62,11 @@ export class PushDevicesService {
         },
       }),
     });
+  }
+
+  /** Stops notifications on every phone of this person. */
+  async stopForUser(userId: string): Promise<void> {
+    await this.stopInEveryOrganization({ userId });
   }
 
   async unregister(
@@ -109,5 +113,29 @@ export class PushDevicesService {
       }),
     });
     return result.count;
+  }
+
+  /**
+   * A phone can be registered in organizations other than the request's.
+   * Organization is a root model, so this read finds them, and each write then
+   * runs inside the one organization it names.
+   */
+  private async stopInEveryOrganization(where: {
+    token?: string;
+    userId: Prisma.StringFilter | string;
+  }): Promise<void> {
+    // sql-risk-audit: ignore unbounded-read -- the organizations one person or one phone is registered in; a cap would leave notifications on in the rest
+    const organizations = await this.prisma.organization.findMany({
+      select: { id: true },
+      where: { notificationDevices: { some: { ...where, isDeleted: false } } },
+    });
+    for (const { id: organizationId } of organizations) {
+      await runWithTenantContext({ organizationId }, async () => {
+        await this.prisma.notificationDevice.updateMany({
+          data: { isDeleted: true },
+          where: scopedWhere(organizationId, where),
+        });
+      });
+    }
   }
 }

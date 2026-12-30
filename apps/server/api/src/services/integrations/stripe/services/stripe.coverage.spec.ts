@@ -324,6 +324,65 @@ describe('StripeService — coverage spec', () => {
       expect(retrieve).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ['matches the published rates', { eur: '0.9', usd: '1' }, []],
+      [
+        'charges another euro amount',
+        { eur: '0.85', usd: '1' },
+        ['credits price differs from the published rates'],
+      ],
+      [
+        'lost its euro amount',
+        { usd: '1' },
+        ['credits price differs from the published rates'],
+      ],
+      ['cannot be read', null, ['credits price check failed']],
+    ])(
+      'starts and reports a credits price that %s',
+      async (_case, amounts, reported) => {
+        const configGet = buildConfigGet();
+        configGet.mockImplementation((key: string) => {
+          if (key === 'NODE_ENV') return 'production';
+          if (key === 'GENFEEDAI_APP_URL') return 'https://app.genfeed.ai';
+          if (key === 'STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY')
+            return 'price_scale123';
+          return buildConfigGet()(key);
+        });
+        const production = await buildModule(configGet);
+        vi.spyOn(
+          production.service.stripe.prices,
+          'retrieve',
+        ).mockImplementation((async (id: string) => {
+          if (id === 'price_scale123') {
+            return {
+              active: true,
+              currency: 'usd',
+              metadata: {},
+              recurring: { interval: 'month', interval_count: 1 },
+              unit_amount: 49_900,
+            };
+          }
+          if (!amounts) throw new Error('stripe unavailable');
+          return {
+            currency: 'usd',
+            currency_options: Object.fromEntries(
+              Object.entries(amounts).map(([currency, amount]) => [
+                currency,
+                { unit_amount_decimal: amount },
+              ]),
+            ),
+          };
+        }) as never);
+
+        await expect(
+          production.service.onApplicationBootstrap(),
+        ).resolves.toBeUndefined();
+        expect(
+          production.loggerMock.error.mock.calls.map(([message]) => message),
+        ).toEqual(reported.map((text) => `Stripe ${text}`));
+      },
+    );
+
     it('ignores the Cloud flag in production without a *.genfeed.ai URL', async () => {
       const configGet = buildConfigGet();
       configGet.mockImplementation((key: string) => {

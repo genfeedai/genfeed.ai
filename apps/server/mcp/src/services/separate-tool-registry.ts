@@ -25,6 +25,12 @@ type StandardRegistry = Pick<
 >;
 type ToolCall = Parameters<ToolRegistryService['handleToolCall']>[0];
 
+/** The reads that list catalog workflows. */
+const WORKFLOW_LIST_OPERATIONS: ReadonlySet<string> = new Set([
+  'get_system_workflow_catalog',
+  'get_workflow_templates',
+]);
+
 interface SeparateToolRegistryOptions {
   catalog: SeparateWorkflowCatalog;
   client: Pick<ClientService, 'listWorkflowTemplates'>;
@@ -55,11 +61,15 @@ export class SeparateToolRegistry {
   async handleToolCall(call: ToolCall) {
     try {
       const { approvalAnswer, arguments: args, name } = call;
+      const operationCall = toStandardMcpCall(name, args);
+      const scope = operationCall
+        ? await this.workflowScope(name, args)
+        : undefined;
       const standardCall =
-        toStandardMcpCall(name, args) ??
-        (await this.toWorkflowCall(name, args));
+        operationCall ?? (await this.toWorkflowCall(name, args));
       const result = await this.options.registry.handleToolCall({
         ...standardCall,
+        ...scope,
         ...(approvalAnswer ? { approvalAnswer } : {}),
       });
       return toSeparateToolResult(result, name);
@@ -79,14 +89,43 @@ export class SeparateToolRegistry {
     );
   }
 
+  /**
+   * The workflow reads show what this connection can run here, the same list the
+   * `run_` tools come from, and nothing else in the catalog.
+   */
+  private async workflowScope(name: string, args: Record<string, unknown>) {
+    const operation = this.executedTool(name);
+    if (WORKFLOW_LIST_OPERATIONS.has(operation)) {
+      const runnable = await this.readRunnableWorkflows();
+      return { runnableWorkflows: new Set(runnable.map(({ id }) => id)) };
+    }
+    // It looks a catalog workflow up by the key in `workflowId`.
+    if (operation !== 'inspect_workflow') return undefined;
+    const { workflowId } = args;
+    const isHidden =
+      (await this.readCatalog()).some(({ id }) => id === workflowId) &&
+      !(await this.readRunnableWorkflows()).some(({ id }) => id === workflowId);
+    if (isHidden) {
+      throw new McpToolInputError(
+        `No workflow ${String(workflowId)} can be run here.`,
+        'workflowId',
+      );
+    }
+    return undefined;
+  }
+
+  /** The catalog workflows that have a `run_` tool for this connection. */
+  private async readRunnableWorkflows(): Promise<McpWorkflowToolSource[]> {
+    if (!canRunCatalogWorkflows(this.options.listStandardTools())) return [];
+    return (await this.readCatalog()).filter(
+      (entry) => toSeparateWorkflowTools([entry]).length > 0,
+    );
+  }
+
   private async toWorkflowCall(name: string, args: Record<string, unknown>) {
-    const workflow = canRunCatalogWorkflows(this.options.listStandardTools())
-      ? (await this.readCatalog()).find(
-          (entry) =>
-            separateWorkflowToolName(entry.id) === name &&
-            toSeparateWorkflowTools([entry]).length > 0,
-        )
-      : undefined;
+    const workflow = (await this.readRunnableWorkflows()).find(
+      (entry) => separateWorkflowToolName(entry.id) === name,
+    );
     if (!workflow) {
       throw new McpToolInputError(
         `Unknown tool: ${name}. Refresh the tool list of this connection.`,

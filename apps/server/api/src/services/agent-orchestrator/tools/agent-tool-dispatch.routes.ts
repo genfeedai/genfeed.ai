@@ -182,8 +182,9 @@ function dispatchWorkspaceFamily(
 }
 
 /**
- * `get_posts` modes: `postId` opens one post (exclusive with every other
- * field), `days` reads the content calendar, otherwise recent posts are listed.
+ * `get_posts` modes: `postId` opens one post (only `brandId` goes with it, and
+ * narrows the read to that brand: the API adds it to a brand-limited key's call
+ * that names none), `days` reads the content calendar, otherwise recent posts are listed.
  * `limit` and `page` size and page the calendar rows as well as the list.
  */
 function dispatchGetPosts(
@@ -198,7 +199,6 @@ function dispatchGetPosts(
   // is rejected instead of silently listing unrelated posts.
   if (params.postId !== undefined && params.postId !== null) {
     const others = [
-      'brandId',
       'days',
       'executionState',
       'includeDrafts',

@@ -97,9 +97,42 @@
       "manual": "Manuel : l’agent demande avant de dépenser des crédits, d’écrire le contexte de marque ou de lancer une action protégée.",
       "plan": "Plan : l’agent rédige un plan avec une estimation en crédits et ne l’exécute qu’après votre approbation."
     },
+    "devices": {
+      "title": "Appareils",
+      "description": "Tous les endroits où votre compte Genfeed est connecté. Déconnectez ceux que vous ne reconnaissez pas.",
+      "thisDevice": "Cet appareil",
+      "kind": {
+        "browser": "Web",
+        "desktop": "Application de bureau",
+        "phone": "Application mobile",
+        "other": "Autre application"
+      },
+      "unnamed": {
+        "browser": "Navigateur web",
+        "desktop": "Genfeed Desktop ou ligne de commande",
+        "phone": "Téléphone",
+        "other": "Appareil inconnu"
+      },
+      "browserOn": "{browser} sur {os}",
+      "signedIn": "Connecté le {date}",
+      "lastUsed": "dernière utilisation le {date}",
+      "signOut": "Déconnecter",
+      "signOutLabel": "Déconnecter {name}",
+      "signOutOthers": "Déconnecter tous les autres appareils",
+      "cancel": "Annuler",
+      "confirmTitle": "Déconnecter {name} ?",
+      "confirmDescription": "Il devra se reconnecter pour utiliser votre compte. Une page ouverte sur cet appareil peut continuer à fonctionner pendant 15 minutes au maximum.",
+      "confirmDesktop": "Il devra se reconnecter pour utiliser votre compte ou lancer des agents locaux. Une fenêtre ouverte sur cet appareil peut continuer à fonctionner pendant 15 minutes au maximum.",
+      "confirmOthersTitle": "Déconnecter tous les autres appareils ?",
+      "confirmOthersDescription": "Seul cet appareil reste connecté. Les pages ouvertes ailleurs peuvent continuer à fonctionner pendant 15 minutes au maximum.",
+      "error": "Cela n’a pas fonctionné. Réessayez.",
+      "loadError": "Vos appareils n’ont pas pu être chargés",
+      "retry": "Réessayer",
+      "othersError": "Les autres appareils n’ont pas été déconnectés. Réessayez."
+    },
     "phoneSignIn": {
-      "title": "Application mobile",
       "label": "Se connecter sur votre téléphone",
+      "another": "Connecter un autre téléphone",
       "description": "Scannez un code avec l’application Genfeed au lieu de saisir votre mot de passe.",
       "show": "Afficher le code",
       "newCode": "Nouveau code",

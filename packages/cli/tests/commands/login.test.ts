@@ -188,6 +188,7 @@ describe('login command', () => {
             sessionOnly: true,
             state: 'state-123',
           }),
+          headers: expect.objectContaining({ 'User-Agent': 'Genfeed CLI' }),
         })
       );
       expect(data.session).toEqual(session);

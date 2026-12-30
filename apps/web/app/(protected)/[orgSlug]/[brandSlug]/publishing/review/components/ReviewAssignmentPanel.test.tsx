@@ -48,6 +48,9 @@ vi.mock('@ui/primitives/select', () => ({
       <button type="button" onClick={() => onValueChange('user-1')}>
         Choose user-1
       </button>
+      <button type="button" onClick={() => onValueChange('')}>
+        Choose nobody
+      </button>
     </div>
   ),
   SelectContent: ({ children }: { children: ReactNode }) => (
@@ -123,7 +126,10 @@ describe('ReviewAssignmentPanel', () => {
       />,
     );
 
-    expect(screen.getByText('Unassigned')).toBeInTheDocument();
+    expect(screen.getByTestId('assignee-select')).toHaveAttribute(
+      'data-value',
+      '',
+    );
 
     await waitFor(() => {
       expect(screen.getByText('Jane Doe (@jane)')).toBeInTheDocument();
@@ -158,7 +164,7 @@ describe('ReviewAssignmentPanel', () => {
     expect(screen.queryByText(/secret@example\.com/)).not.toBeInTheDocument();
   });
 
-  it('assigns the selected teammate and unassigns without touching decision UI', async () => {
+  it('saves the picked teammate at once, and nobody again', async () => {
     const onAssign = vi.fn();
     const onUnassign = vi.fn();
     const user = userEvent.setup();
@@ -177,8 +183,6 @@ describe('ReviewAssignmentPanel', () => {
     });
 
     await user.click(screen.getByRole('button', { name: 'Choose user-1' }));
-    await user.click(screen.getByRole('button', { name: 'Assign' }));
-
     expect(onAssign).toHaveBeenCalledWith('item-1', 'user-1');
 
     rerender(
@@ -200,7 +204,7 @@ describe('ReviewAssignmentPanel', () => {
 
     expect(screen.getAllByText('Jane Doe (@jane)').length).toBeGreaterThan(0);
 
-    await user.click(screen.getByRole('button', { name: 'Unassign' }));
+    await user.click(screen.getByRole('button', { name: 'Choose nobody' }));
     expect(onUnassign).toHaveBeenCalledWith('item-1');
   });
 
@@ -221,7 +225,7 @@ describe('ReviewAssignmentPanel', () => {
     );
 
     expect(screen.getByText('Unavailable member')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Unassign' }));
+    await user.click(screen.getByRole('button', { name: 'Choose nobody' }));
     expect(onUnassign).toHaveBeenCalledWith('item-1');
   });
 

@@ -233,6 +233,11 @@ async function createAuthorization(
   });
 }
 
+const DEVICE = {
+  ipAddress: '203.0.113.7',
+  userAgent: 'Genfeed app on iPhone',
+};
+
 describe('AuthDesktopService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -259,11 +264,10 @@ describe('AuthDesktopService', () => {
       buildService();
     const authorization = await createAuthorization(service);
 
-    const result = await service.exchangeCode({
-      code: authorization.code,
-      codeVerifier,
-      state,
-    });
+    const result = await service.exchangeCode(
+      { code: authorization.code, codeVerifier, state },
+      DEVICE,
+    );
 
     expect(prisma.session.update).toHaveBeenCalledWith({
       where: { id: 'session-1', userId },
@@ -273,6 +277,7 @@ describe('AuthDesktopService', () => {
     expect(result.session).toEqual(desktopCookie);
     expect(betterAuthService.createDesktopSessionCookie).toHaveBeenCalledWith(
       userId,
+      DEVICE,
     );
     expect(apiKeysService.createWithKey).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -528,34 +533,35 @@ describe('AuthDesktopService', () => {
 
   it('issues an ordinary mobile session without a persistent API key', async () => {
     mockGetIsSuperAdmin.mockReturnValue(false);
-    const { apiKeysService, service } = buildService();
+    const { apiKeysService, betterAuthService, service } = buildService();
     const { code } = await createAuthorization(service);
-    const result = await service.exchangeCode({
-      code,
-      codeVerifier,
-      mobileSession: true,
-      state,
-    });
+    const result = await service.exchangeCode(
+      { code, codeVerifier, mobileSession: true, state },
+      DEVICE,
+    );
+    expect(betterAuthService.createDesktopSessionCookie).toHaveBeenCalledWith(
+      userId,
+      DEVICE,
+    );
     expect(result).toMatchObject({ session: desktopCookie, token: '' });
     expect(apiKeysService.createWithKey).not.toHaveBeenCalled();
   });
 
-  it('returns only the session, with no API key, for a super admin session-only exchange', async () => {
+  it('returns only an unnamed session, with no API key, for a super admin session-only exchange', async () => {
     mockGetIsSuperAdmin.mockReturnValue(true);
     const { apiKeysService, betterAuthService, service } = buildService();
     const authorization = await createAuthorization(service);
 
-    const result = await service.exchangeCode({
-      code: authorization.code,
-      codeVerifier,
-      sessionOnly: true,
-      state,
-    });
+    const result = await service.exchangeCode(
+      { code: authorization.code, codeVerifier, sessionOnly: true, state },
+      DEVICE,
+    );
 
     expect(result.token).toBe('');
     expect(result.session).toEqual(desktopCookie);
     expect(betterAuthService.createDesktopSessionCookie).toHaveBeenCalledWith(
       userId,
+      undefined,
     );
     expect(apiKeysService.createWithKey).not.toHaveBeenCalled();
   });

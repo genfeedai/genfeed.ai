@@ -23,10 +23,12 @@ import {
   TurboRunItemStatus,
 } from '@genfeedai/contracts';
 import type {
+  ITurboRunItem,
   ITurboRunReviewEvent,
   ITurboRunReviewEventReviewer,
   ITurboRunSummary,
 } from '@genfeedai/contracts/interfaces';
+import type { Post } from '@genfeedai/prisma';
 import { serializeTurboRunItemAssignee } from '@genfeedai/serializers';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -70,6 +72,25 @@ function isPublished(status: PostStatus | undefined): boolean {
     status === PostStatus.PRIVATE ||
     status === PostStatus.UNLISTED
   );
+}
+
+/** The remix hand-off marks a remix that was made for an ad. */
+function isAdDraft(item: TurboRunItemFull): boolean {
+  return Boolean(item.contentRunId) && item.publishIntent === 'campaign';
+}
+
+/** Where the post itself goes and when, as it stands now. */
+function toPostTarget(
+  post: Pick<Post, 'credentialId' | 'platform' | 'scheduledDate'> | undefined,
+): Pick<
+  ITurboRunItem,
+  'postCredentialId' | 'postPlatform' | 'postScheduledDate'
+> {
+  return {
+    postCredentialId: post?.credentialId ?? undefined,
+    postPlatform: post?.platform ?? undefined,
+    postScheduledDate: post?.scheduledDate?.toISOString(),
+  };
 }
 
 @Traced()
@@ -174,6 +195,7 @@ export class TurboRunSummaryService {
             gateOverallScore: item.gateOverallScore,
             gateReasons: item.gateReasons ?? [],
             id: item.id,
+            isAdDraft: isAdDraft(item),
             mediaUrl: item.mediaUrl,
             opportunitySourceType: item.opportunitySourceType,
             opportunitySourceUrl: item.opportunitySourceUrl,
@@ -187,6 +209,7 @@ export class TurboRunSummaryService {
             postPromptUsed: linkedPost?.promptUsed ?? undefined,
             postPublishedAt: receipt?.publishedAt?.toISOString(),
             postRetryCount: linkedPost?.retryCount,
+            ...toPostTarget(linkedPost),
             postStatus: receipt || !isPublished(status) ? status : undefined,
             postTotalComments: analytics?.totalComments,
             postTotalLikes: analytics?.totalLikes,
@@ -249,6 +272,7 @@ export class TurboRunSummaryService {
         ? await this.prisma.post.findMany({
             select: {
               ...POST_STATUS_SELECT,
+              credentialId: true,
               generationId: true,
               id: true,
               lastAttemptAt: true,
@@ -259,6 +283,7 @@ export class TurboRunSummaryService {
               reviewedAt: true,
               reviewFeedback: true,
               reviewVersionPinId: true,
+              scheduledDate: true,
               publishApproval: true,
               url: true,
             },

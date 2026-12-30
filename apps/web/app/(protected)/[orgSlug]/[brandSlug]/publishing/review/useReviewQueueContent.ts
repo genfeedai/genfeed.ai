@@ -1,5 +1,7 @@
 import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
+import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
+import { getBrandEntityId } from '@genfeedai/contexts/user/brand-context/brand-context.helpers';
 import { TurboRunStatus } from '@genfeedai/contracts';
 import type { ReviewInboxDecision } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
@@ -21,6 +23,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useUsageCostText } from '@/hooks/data/billing/use-usage-cost-text/use-usage-cost-text';
 import type { ReviewInboxApprovalsState } from '@/props/publishing/review-inbox-approvals.props';
 import type {
+  ReviewDraftChoice,
   ReviewDraftPiece,
   ReviewPiece,
   ReviewPieceRef,
@@ -42,6 +45,11 @@ import {
   toPieceRef,
   toRequestPieces,
 } from './components/review-piece.helpers';
+import {
+  getReviewAccounts,
+  isPlanComplete,
+  resolveDraftPlan,
+} from './components/review-plan.helpers';
 import { isLateDraft } from './components/review-schedule.helpers';
 import { useHeldDecision } from './useHeldDecision';
 import { DEFAULT_REVIEW_FILTERS, useReviewAddress } from './useReviewAddress';
@@ -72,6 +80,7 @@ export function useReviewQueueContent(
   const translate = useTranslations('pages.publishing.review');
   const translateInbox = useTranslations('pages.publishing.review.inbox');
   const notifications = NotificationsService.getInstance();
+  const { brands } = useBrand();
   const { openConfirm } = useConfirmModal();
   const describeCost = useUsageCostText();
   const queryClient = useQueryClient();
@@ -91,6 +100,10 @@ export function useReviewQueueContent(
   // on top never swaps the piece under the reviewer's finger.
   const [pinnedRef, setPinnedRef] = useState<ReviewPieceRef | null>(null);
   const [pickedKeys, setPickedKeys] = useState<ReadonlySet<string>>(new Set());
+  // Kept per piece, so moving through the queue never loses a pick.
+  const [choices, setChoices] = useState<
+    ReadonlyMap<string, ReviewDraftChoice>
+  >(new Map());
   const [startedRewriteRunId, setStartedRewriteRunId] = useState<string | null>(
     null,
   );
@@ -290,7 +303,24 @@ export function useReviewQueueContent(
   const openPiece = (piece: ReviewPiece) =>
     changeAddress({ piece: toPieceRef(piece), view: 'one' });
 
-  const onApprove: ReviewQueueState['onApprove'] = (piece, scheduledDate) => {
+  const getPlan: ReviewQueueState['getPlan'] = (piece, post) =>
+    resolveDraftPlan({
+      accounts: getReviewAccounts(
+        brands.find((brand) => getBrandEntityId(brand) === piece.run.brandId),
+      ),
+      choice: choices.get(getPieceKey(piece)),
+      piece,
+      post,
+    });
+
+  const onPlanChange: ReviewQueueState['onPlanChange'] = (piece, choice) =>
+    setChoices((current) => {
+      const key = getPieceKey(piece);
+      return new Map(current).set(key, { ...current.get(key), ...choice });
+    });
+
+  const onApprove: ReviewQueueState['onApprove'] = (piece, choice) => {
+    const { scheduledDate } = choice;
     const { postId } = piece.item;
     // An approved post with no date still needs one before it can go out.
     const needsDate = Boolean(
@@ -304,13 +334,16 @@ export function useReviewQueueContent(
       send: async () => {
         const isApproved = await decideDrafts(
           piece.run.id,
-          { action: 'approve', itemIds: [piece.id], scheduledDate },
+          { action: 'approve', itemIds: [piece.id], ...choice },
           () => openPiece(piece),
         );
         if (isApproved && needsDate) setSelectedPostId(postId ?? null);
       },
     });
-    if (isTaken) moveOn(piece);
+    if (!isTaken) return;
+    // Undo, or a decision that is not saved, brings the piece back as picked.
+    onPlanChange(piece, choice);
+    moveOn(piece);
   };
 
   const decideDraft = (
@@ -355,18 +388,37 @@ export function useReviewQueueContent(
     decided: readonly ReviewPiece[],
     decision: ReviewInboxDecision,
   ) => {
-    const draftIdsByRun = new Map<string, string[]>();
+    const draftGroups = new Map<
+      string,
+      { choice: ReviewDraftChoice; itemIds: string[]; runId: string }
+    >();
     const requests: ReviewRequestPiece[] = [];
     for (const piece of decided) {
       if (piece.kind === 'request') {
         requests.push(piece);
       } else {
-        const itemIds = draftIdsByRun.get(piece.run.id) ?? [];
-        draftIdsByRun.set(piece.run.id, [...itemIds, piece.id]);
+        // One request decides the drafts of a batch that need no change, and
+        // those that go to the same accounts at the same time.
+        const plan = decision === 'approve' ? getPlan(piece) : null;
+        const choice: ReviewDraftChoice =
+          plan && !plan.isSaved
+            ? {
+                credentialIds: plan.picked.map((account) => account.id),
+                scheduledDate: plan.scheduledDate,
+              }
+            : {};
+        const key = JSON.stringify([piece.run.id, choice]);
+        const group = draftGroups.get(key) ?? {
+          choice,
+          itemIds: [],
+          runId: piece.run.id,
+        };
+        group.itemIds.push(piece.id);
+        draftGroups.set(key, group);
       }
     }
-    for (const [runId, itemIds] of draftIdsByRun) {
-      await decideDrafts(runId, { action: decision, itemIds });
+    for (const { choice, itemIds, runId } of draftGroups.values()) {
+      await decideDrafts(runId, { action: decision, itemIds, ...choice });
     }
     if (requests.length > 0) {
       await approvals.onDecideMany(
@@ -377,16 +429,15 @@ export function useReviewQueueContent(
   };
 
   const onBulkDecide = (decision: ReviewInboxDecision) => {
-    // Each late piece needs its own new date, so it stays selected.
-    const latePieces =
-      decision === 'approve'
-        ? selectedPieces.filter(
-            (piece) => piece.kind === 'draft' && isLateDraft(piece.item),
-          )
-        : [];
-    const decided = selectedPieces.filter(
-      (piece) => !latePieces.includes(piece),
-    );
+    // A piece without an account or a time to come is opened to pick one, so it
+    // stays selected.
+    const isUndecidable = (piece: ReviewPiece) => {
+      if (decision !== 'approve' || piece.kind !== 'draft') return false;
+      const plan = getPlan(piece);
+      return plan ? !isPlanComplete(plan) : isLateDraft(piece.item);
+    };
+    const skippedCount = selectedPieces.filter(isUndecidable).length;
+    const decided = selectedPieces.filter((piece) => !isUndecidable(piece));
     const decideSelected = () => {
       if (
         decided.length > 0 &&
@@ -398,9 +449,9 @@ export function useReviewQueueContent(
       ) {
         return;
       }
-      if (latePieces.length > 0) {
+      if (skippedCount > 0) {
         notifications.warning(
-          translate('late.bulkSkipped', { count: latePieces.length }),
+          translate('queue.bulkSkipped', { count: skippedCount }),
         );
       }
     };
@@ -459,6 +510,7 @@ export function useReviewQueueContent(
     error: runsQuery.error ?? approvals.error ?? linkedRunQuery.error,
     filterCounts,
     filters,
+    getPlan,
     held,
     isActioning,
     // The address follows a moment after a decision; the piece it still names
@@ -495,6 +547,7 @@ export function useReviewQueueContent(
     // From the cards, Back returns to them.
     onOpenPiece: (piece) =>
       changeAddress({ piece: toPieceRef(piece), view: 'one' }, view === 'all'),
+    onPlanChange,
     onRefuse: (piece, { note, reason }) =>
       decideDraft(piece, 'reject', {
         feedback: note || undefined,

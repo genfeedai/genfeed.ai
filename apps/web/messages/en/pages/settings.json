@@ -454,9 +454,42 @@
       "manual": "Manual — the Agent asks before spending credits, writing brand context, or running a gated action.",
       "plan": "Plan — the Agent drafts a plan with a credit estimate and runs it only after you approve."
     },
+    "devices": {
+      "title": "Devices",
+      "description": "Everywhere your Genfeed account is signed in. Sign out any device you do not recognize.",
+      "thisDevice": "This device",
+      "kind": {
+        "browser": "Web",
+        "desktop": "Desktop app",
+        "phone": "Phone app",
+        "other": "Other app"
+      },
+      "unnamed": {
+        "browser": "Web browser",
+        "desktop": "Genfeed Desktop or command line",
+        "phone": "Phone",
+        "other": "Unknown device"
+      },
+      "browserOn": "{browser} on {os}",
+      "signedIn": "Signed in {date}",
+      "lastUsed": "last used {date}",
+      "signOut": "Sign out",
+      "signOutLabel": "Sign out {name}",
+      "signOutOthers": "Sign out all other devices",
+      "cancel": "Cancel",
+      "confirmTitle": "Sign out {name}?",
+      "confirmDescription": "It has to sign in again to use your account. A page that is open there can keep working for up to 15 minutes.",
+      "confirmDesktop": "It has to sign in again to use your account or run local agents. A window that is open there can keep working for up to 15 minutes.",
+      "confirmOthersTitle": "Sign out all other devices?",
+      "confirmOthersDescription": "Only this device stays signed in. Pages that are open elsewhere can keep working for up to 15 minutes.",
+      "error": "That did not work. Try again.",
+      "loadError": "Your devices could not be loaded",
+      "retry": "Try again",
+      "othersError": "The other devices were not signed out. Try again."
+    },
     "phoneSignIn": {
-      "title": "Phone app",
       "label": "Sign in on your phone",
+      "another": "Connect another phone",
       "description": "Scan a code with the Genfeed app instead of typing your password.",
       "show": "Show code",
       "newCode": "New code",

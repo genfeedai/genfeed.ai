@@ -146,7 +146,15 @@ class MockAnimatedValue {
   }
 }
 
-const MockView = MockDiv;
+/** Keeps the style, so a test can check a layout. */
+function MockView({ children, style, ...props }: PrimitiveProps) {
+  const styles = [style].flat(Number.POSITIVE_INFINITY).filter(Boolean);
+  return React.createElement(
+    'div',
+    { ...props, style: Object.assign({}, ...styles) },
+    children,
+  );
+}
 const MockText = MockSpan;
 function MockScrollView({
   automaticallyAdjustKeyboardInsets,
