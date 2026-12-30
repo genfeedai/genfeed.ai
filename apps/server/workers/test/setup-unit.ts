@@ -4,7 +4,8 @@
  * Stubs the ambient env unit tests must never depend on. Processors that
  * reach EncryptionUtil (via @api imports) resolve the key through
  * `resolveTokenEncryptionKey()`, which throws when TOKEN_ENCRYPTION_KEY is
- * unset — specs pass plaintext fixtures, which the cipher passes through.
+ * unset. The cipher refuses a value that is not encrypted, so a spec that
+ * reaches it stores `EncryptionUtil.encrypt(...)` fixtures.
  */
 
 // Per-file reset for `isolate: false` (vitest.config.ts). Setup files run

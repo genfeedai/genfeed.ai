@@ -107,6 +107,22 @@ are safe to run again, but Prisma records the migration as failed and refuses ev
    `cd packages/prisma && bun x prisma migrate resolve --rolled-back 20261228090000_organization_telegram_on_by_default`
 3. Run `prisma migrate deploy` again, or start the container again.
 
+## Secrets stored in an old format (after v0.3.43)
+
+After v0.3.43 a stored secret is read only in the current encrypted format. An older value,
+plain text or the retired format without an authentication tag, is refused with
+"Stored secret is not in the supported encrypted format". The upgrade changes no stored value.
+
+An installation that first ran before the encryption of connected accounts re-encrypts them
+on v0.3.43, in the server image, before it upgrades further:
+
+```sh
+cd apps/server/api && bun run migrate:credentials
+```
+
+A bot token or provider key that still gives the error is saved again in the app, and an
+account is reconnected.
+
 ## Replies stored as posts (v0.3.43)
 
 A reply is a comment (#13112). From v0.3.43 a new reply is stored only as a comment, and the

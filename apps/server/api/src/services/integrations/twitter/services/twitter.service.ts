@@ -372,12 +372,7 @@ export class TwitterService {
       if (!credentials?.accessToken || credentials.isConnected === false) {
         return null;
       }
-      try {
-        return EncryptionUtil.decrypt(credentials.accessToken);
-      } catch {
-        // Token may already be plain in some test/local paths.
-        return credentials.accessToken;
-      }
+      return EncryptionUtil.decrypt(credentials.accessToken);
     } catch (error: unknown) {
       this.loggerService.warn(
         `${this.constructorName} resolveBrandUserAccessToken failed`,

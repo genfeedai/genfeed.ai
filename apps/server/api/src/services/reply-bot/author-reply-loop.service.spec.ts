@@ -21,6 +21,7 @@ import type {
   IReplyIntentClassifyParams,
 } from '@genfeedai/contracts/interfaces';
 import { compileActionContract } from '@genfeedai/workflows/engine';
+import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const PROVENANCE = {
@@ -393,7 +394,7 @@ describe('AuthorReplyLoopService', () => {
 
   it('sends a reply for the person who asked for it', async () => {
     credentialsService.findOne.mockResolvedValue({
-      accessToken: 'token',
+      accessToken: EncryptionUtil.encrypt('token'),
       id: 'x-cred',
     });
     replyBotConfigsService.find.mockResolvedValue([

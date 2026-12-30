@@ -508,11 +508,11 @@ describe('FileQueueService', () => {
   describe('refreshYoutubeToken concurrent refresh', () => {
     it('keeps the channel connected when a peer refreshed only the access token', async () => {
       const findOne = vi.fn().mockResolvedValue({
-        accessToken: 'peer-access',
+        accessToken: EncryptionUtil.encrypt('peer-access'),
         accessTokenExpiry: new Date(Date.now() + 3_600_000).toISOString(),
         id: 'credential',
         isConnected: true,
-        refreshToken: 'same-refresh',
+        refreshToken: EncryptionUtil.encrypt('same-refresh'),
         updatedAt: new Date().toISOString(),
       });
       const patchIfUnchanged = vi.fn();
@@ -538,10 +538,10 @@ describe('FileQueueService', () => {
             }) => Promise<{ access_token?: string | null }>;
           }
         ).refreshYoutubeToken({
-          accessToken: 'old-access',
+          accessToken: EncryptionUtil.encrypt('old-access'),
           id: 'credential',
           organizationId: 'org',
-          refreshToken: 'same-refresh',
+          refreshToken: EncryptionUtil.encrypt('same-refresh'),
         });
 
         expect(refreshed.access_token).toBe('peer-access');

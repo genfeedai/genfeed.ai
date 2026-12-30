@@ -74,13 +74,9 @@ export class CredentialCryptoService {
   }
 
   /**
-   * Decrypt a secret.
-   *
-   * - Values that do NOT match a ciphertext envelope are treated as legacy
-   *   plaintext and returned as-is (migration support).
-   * - Values in the GCM envelope that fail authenticated decryption (wrong
-   *   key, tampered ciphertext) throw immediately so the caller is never
-   *   silently handed back raw ciphertext.
+   * Decrypt a secret. Throws for a value outside the ciphertext envelope, a
+   * wrong key or tampered ciphertext, so the caller is never silently handed
+   * back what is stored.
    */
   decrypt(value: string): string {
     if (!value) {

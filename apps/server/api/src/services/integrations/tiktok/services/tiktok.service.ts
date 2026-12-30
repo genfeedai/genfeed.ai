@@ -528,9 +528,9 @@ export class TiktokService {
     try {
       let decryptedAccessToken: string;
 
-      // Use provided access token (from verify flow) or fetch from DB
+      // The verify flow passes the token it just received; it is not encrypted.
       if (accessToken) {
-        decryptedAccessToken = EncryptionUtil.decrypt(accessToken);
+        decryptedAccessToken = accessToken;
       } else {
         credential = await this.getValidCredential(organizationId, brandId);
 
