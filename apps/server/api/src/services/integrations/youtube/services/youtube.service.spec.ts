@@ -95,7 +95,11 @@ const video = (
     description: 'Description',
     publishedAt: '2026-08-29T12:00:00Z',
     tags: ['ai', 'video'],
-    thumbnails: { high: { url: `https://img/${id}.jpg` } },
+    thumbnails: {
+      high: { url: `https://img/${id}-with-black-bars.jpg` },
+      maxres: { url: `https://img/${id}.jpg` },
+      medium: { url: `https://img/${id}-small.jpg` },
+    },
     title: `AI agents ${id}`,
     ...fields,
   },
@@ -179,6 +183,27 @@ describe('YoutubeService', () => {
       },
     ]);
     expect(youtube.keysUsed).toEqual(['youtube-api-key']);
+  });
+
+  it('never takes a 4:3 picture, which has black bars', async () => {
+    youtube.catalog = [
+      video(
+        'no-maxres',
+        {
+          thumbnails: {
+            default: { url: 'https://img/default.jpg' },
+            high: { url: 'https://img/high.jpg' },
+            medium: { url: 'https://img/medium.jpg' },
+          },
+        },
+        10,
+        ['US'],
+      ),
+    ];
+
+    const [trend] = await build().getTrends('US', 1);
+
+    expect(trend.thumbnailUrl).toBe('https://img/medium.jpg');
   });
 
   it('searches the brand topic over the last week instead of the global chart', async () => {

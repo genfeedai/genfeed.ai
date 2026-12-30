@@ -6,8 +6,11 @@ import { SELECTED_CARD_CLASS } from '@ui/styles/selected-card';
 import type { ReactNode } from 'react';
 
 interface MediaTileProps {
-  /** Buttons at the top right, revealed on hover and keyboard focus. */
-  actions: ReactNode;
+  /**
+   * Buttons at the top right, revealed on hover and keyboard focus. A tile
+   * that does one thing leaves them out and puts its button over the picture.
+   */
+  actions?: ReactNode;
   /** The picture. It fills the tile, or gives the tile its height. */
   children: ReactNode;
   /** Fixes the tile's shape, such as `aspect-[4/5]`. */
@@ -16,7 +19,7 @@ interface MediaTileProps {
   /** Second line under the title. */
   kind?: ReactNode;
   /** Pointer shortcut; one of `actions` must offer the same to the keyboard. */
-  onOpen: () => void;
+  onOpen?: () => void;
   testId: string;
   title: string;
 }
@@ -48,7 +51,7 @@ export default function MediaTile({
           event.currentTarget.contains(event.target) &&
           !event.target.closest('button, a')
         ) {
-          onOpen();
+          onOpen?.();
         }
       }}
     >
@@ -70,14 +73,16 @@ export default function MediaTile({
           </p>
         ) : null}
       </div>
-      <div
-        className={cn(
-          'absolute right-2 top-2 z-20 flex gap-1 transition-opacity duration-200',
-          hoverRevealClassName({ focus: 'within' }),
-        )}
-      >
-        {actions}
-      </div>
+      {actions ? (
+        <div
+          className={cn(
+            'absolute right-2 top-2 z-20 flex gap-1 transition-opacity duration-200',
+            hoverRevealClassName({ focus: 'within' }),
+          )}
+        >
+          {actions}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -1,18 +1,30 @@
 import { MediaType } from '@genfeedai/contracts';
 import { SHOWCASE_WORKFLOW_TEMPLATE_IDS } from '@genfeedai/contracts/constants/showcase-workflow-template-ids.constant';
 import type { WorkflowCatalogWorkflow } from '@genfeedai/contracts/constants/workflow-catalog.constant';
-import type { AgentStartTechnique } from '@/features/agents/props/agent-start-screen.props';
+import type {
+  AgentStartTechnique,
+  Unmeasured,
+} from '@/features/agents/props/agent-start-screen.props';
 import { templateIllustration } from '@/features/workflows/pages/templates/workflow-template-preview';
 import type { WorkflowTemplate } from '@/features/workflows/services/workflow-api.types';
+import { hasShape } from './picture-shape.util';
 
 const TECHNIQUE_LIMIT = 8;
 
 /** A real example output first, then the workflow's own illustration. */
-function techniquePicture(template: WorkflowTemplate): string | undefined {
+function techniquePicture(
+  template: WorkflowTemplate,
+): Pick<Unmeasured<AgentStartTechnique>, 'aspectRatio' | 'pictureUrl'> | null {
   const example = template.exampleOutput;
   const examplePicture =
     example?.mediaType === MediaType.IMAGE ? example.url : example?.posterUrl;
-  return examplePicture || templateIllustration(template.id)?.url;
+  if (examplePicture) {
+    return { pictureUrl: examplePicture };
+  }
+  const illustration = templateIllustration(template.id);
+  return illustration
+    ? { aspectRatio: illustration.aspectRatio, pictureUrl: illustration.url }
+    : null;
 }
 
 /**
@@ -21,11 +33,11 @@ function techniquePicture(template: WorkflowTemplate): string | undefined {
  */
 export function pickTechniques(
   templates: readonly WorkflowTemplate[],
-): AgentStartTechnique[] {
+): Unmeasured<AgentStartTechnique>[] {
   return templates
     .flatMap((template, index) => {
-      const pictureUrl = techniquePicture(template);
-      return pictureUrl ? [{ index, pictureUrl, template }] : [];
+      const picture = techniquePicture(template);
+      return picture ? [{ index, picture, template }] : [];
     })
     .sort(
       (a, b) =>
@@ -34,8 +46,8 @@ export function pickTechniques(
         a.index - b.index,
     )
     .slice(0, TECHNIQUE_LIMIT)
-    .map(({ pictureUrl, template: { description, id, name } }) => ({
-      pictureUrl,
+    .map(({ picture, template: { description, id, name } }) => ({
+      ...picture,
       template: { description, id, name },
     }));
 }
@@ -58,5 +70,5 @@ export function pickCatalogTechniques(
       id: key,
       name: label,
     })),
-  );
+  ).filter(hasShape);
 }
