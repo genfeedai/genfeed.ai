@@ -192,10 +192,7 @@ export interface GenerationJudgeVerdict {
   checkedAt: string;
 }
 
-/**
- * Nothing compares the speech with the script on its own any more. Receipts
- * from when it did can still say `pending`; that check never comes (#15082).
- */
+/** The script a clip speaks and, on older receipts, how its speech compared. */
 export type GenerationAdDialogueReceipt =
   | {
       status: 'matched' | 'needs_review';
