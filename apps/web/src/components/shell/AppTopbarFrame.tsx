@@ -40,7 +40,7 @@ export default function AppTopbarFrame({
       >
         <div
           className={cn(
-            'flex h-full min-w-0 flex-1 items-center gap-1 md:gap-3',
+            '@container/topbar-page flex h-full min-w-0 flex-1 items-center gap-1 md:gap-3',
             // The open panel's header starts right after this row. While it is
             // shut the panel toggle just continues the row.
             panel &&
@@ -77,7 +77,7 @@ export default function AppTopbarFrame({
 
           <div
             className={cn(
-              'pointer-events-auto min-w-0 flex-1 md:flex md:items-center md:gap-1.5',
+              'group/breadcrumb pointer-events-auto min-w-0 flex-1 md:flex md:items-center md:gap-1.5',
               !isBreadcrumbOnPhone && 'hidden',
             )}
             data-testid="app-protected-topbar-breadcrumb"
@@ -85,7 +85,9 @@ export default function AppTopbarFrame({
             {breadcrumb}
             {breadcrumbSlotRef ? (
               <div
-                className="flex min-w-0 flex-1 items-center gap-1.5 empty:hidden max-md:hidden"
+                // Shares the row with the breadcrumb: both truncate.
+                className="flex min-w-0 grow items-center gap-1.5 empty:hidden max-md:hidden"
+                data-breadcrumb-slot=""
                 data-testid="app-protected-topbar-breadcrumb-slot"
                 ref={breadcrumbSlotRef}
               />

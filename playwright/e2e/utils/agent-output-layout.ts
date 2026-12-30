@@ -72,11 +72,25 @@ export async function expectConversationOutputLayout(
   );
   await expect(page.getByTestId('agent-output-layout')).toHaveCount(0);
   await expect(page.getByTestId('agent-dock')).toHaveCount(0);
+  const topbar = page.getByTestId('app-protected-topbar-inner');
+  const title = topbar.getByTestId('conversation-title');
+  await expect(title).toBeVisible();
+  // Beside the open panel the row is at its narrowest: nothing may overlap.
+  const [titleBox, controlsBox, trailingBox] = await Promise.all([
+    title.boundingBox(),
+    topbar.getByTestId('agent-output-full-page').boundingBox(),
+    topbar.getByTestId('app-protected-topbar-trailing').boundingBox(),
+  ]);
+  if (!titleBox || !controlsBox || !trailingBox) {
+    throw new Error('The title and the controls must be laid out.');
+  }
+  expect(titleBox.width).toBeGreaterThan(30);
+  expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(controlsBox.x);
+  expect(controlsBox.x + controlsBox.width).toBeLessThanOrEqual(trailingBox.x);
+  // No empty strip above the project.
   await expect(
-    page
-      .getByTestId('app-protected-topbar-inner')
-      .getByTestId('conversation-title'),
-  ).toBeVisible();
+    output.locator('..').getByTestId('conversation-output-header'),
+  ).toBeHidden();
   await expect(conversation.getByTestId('prompt-bar-toolbar')).toBeVisible();
 
   const [conversationBox, panelBox] = await Promise.all([

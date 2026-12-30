@@ -88,7 +88,7 @@ export default function TopbarAppsMenu({ orgSlug }: TopbarAppsMenuProps) {
               target="_blank"
             >
               <Download aria-hidden="true" className="size-4" />
-              <span className="max-lg:hidden">
+              <span className="max-lg:hidden @max-2xl/topbar-page:hidden">
                 {translate('desktop.downloadForMac')}
               </span>
             </a>
@@ -118,7 +118,9 @@ export default function TopbarAppsMenu({ orgSlug }: TopbarAppsMenuProps) {
               withWrapper={false}
             >
               <Terminal aria-hidden="true" className="size-4" />
-              <span className="max-lg:hidden">{translate('cli.get')}</span>
+              <span className="max-lg:hidden @max-2xl/topbar-page:hidden">
+                {translate('cli.get')}
+              </span>
               <ChevronDown aria-hidden="true" className="size-3.5" />
             </Button>
           )}
