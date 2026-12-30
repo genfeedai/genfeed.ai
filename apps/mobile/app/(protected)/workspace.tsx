@@ -94,7 +94,7 @@ export default function Workspace() {
       await switchTo({ brandId, organizationId });
       // Starts on the thread list: an open thread belongs to the old brand.
       router.dismissTo({
-        params: { fresh: String(Date.now()), thread: '', title: '' },
+        params: { thread: '', title: '' },
         pathname: '/agent',
       });
     } catch (cause) {
