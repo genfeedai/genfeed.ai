@@ -298,12 +298,14 @@ describe('booking a TikTok post with a privacy status', () => {
 
   it('asks TikTok before the booking opens its transaction', async () => {
     world.tiktok.allow('cred-tiktok', 'SELF_ONLY');
-    const { get } = world.tiktok.moduleRef;
+    const { moduleRef } = world.tiktok;
     const open: boolean[] = [];
-    world.tiktok.moduleRef.get = (...args: Parameters<typeof get>) => {
-      open.push(world.isInTransaction());
-      return get(...args);
-    };
+    moduleRef.get = new Proxy(moduleRef.get, {
+      apply: (get, self, args) => {
+        open.push(world.isInTransaction());
+        return Reflect.apply(get, self, args);
+      },
+    });
     const created = await createDraft('private');
 
     await schedule(created);
