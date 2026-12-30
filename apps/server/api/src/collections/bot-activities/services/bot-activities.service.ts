@@ -536,7 +536,11 @@ export class BotActivitiesService extends BaseService<
     const current = this.isActivityObject(existing.data) ? existing.data : {};
     const updated = await this.prisma.botActivity.updateMany({
       data: { data: toPrismaJson({ ...current, ...patch }) },
-      where: { ...pending, id: existing.id },
+      where: scopedWhere(organizationId, {
+        ...comment,
+        id: existing.id,
+        status: BotActivityStatus.PENDING,
+      }),
     });
     return updated.count > 0;
   }

@@ -160,12 +160,15 @@ export class RateLimitService {
 
       return await this.prisma.$transaction(async (tx) => {
         const lock = `reply-capacity:${botConfigId}`;
+        // sql-risk-audit: ignore raw-sql-review -- Takes one parameterised transaction lock and reads no table.
         await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lock}, 0))::text`;
 
         const now = new Date();
         await tx.processedTweet.deleteMany({
           where: {
-            ...slots,
+            organizationId: slots.organizationId,
+            processedBy: slots.processedBy,
+            replyBotConfigId: slots.replyBotConfigId,
             processedAt: { lte: new Date(now.getTime() - DAY_MS) },
           },
         });
@@ -225,7 +228,7 @@ export class RateLimitService {
     try {
       await this.prisma.processedTweet.deleteMany({
         where: {
-          organizationId,
+          organizationId: organizationId,
           processedBy: CAPACITY_PROCESSED_BY,
           tweetId: reservationId,
         },

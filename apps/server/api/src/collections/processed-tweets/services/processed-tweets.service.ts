@@ -123,7 +123,7 @@ export class ProcessedTweetsService extends BaseService<
     processedBy: ReplyBotType,
   ): Promise<void> {
     await this.prisma.processedTweet.deleteMany({
-      where: { organizationId, processedBy, tweetId },
+      where: { organizationId: organizationId, processedBy, tweetId },
     });
   }
 
