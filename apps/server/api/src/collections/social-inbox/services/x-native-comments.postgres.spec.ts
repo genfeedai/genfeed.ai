@@ -94,6 +94,7 @@ describe.skipIf(!connectionString)('native comments on PostgreSQL', () => {
     { emit } as never,
     { get: () => queue } as never,
     {} as never,
+    {} as never,
   );
   const locks = new Set<string>();
   const native = new SocialInboxXNativeIngestionService(

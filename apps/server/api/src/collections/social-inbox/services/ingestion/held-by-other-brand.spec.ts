@@ -97,6 +97,7 @@ describe('a comment another brand holds', () => {
         { emit: vi.fn() } as never,
         { get: () => undefined } as never,
         {} as never,
+        {} as never,
       );
       const syncs: Record<string, () => Promise<unknown>> = {
         FACEBOOK: () =>

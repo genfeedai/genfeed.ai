@@ -146,6 +146,7 @@ export function createInboxWorld() {
       },
     } as unknown as IngestionArgs[6],
     {} as unknown as IngestionArgs[7],
+    {} as unknown as IngestionArgs[8],
   );
 
   return Object.assign(world, {

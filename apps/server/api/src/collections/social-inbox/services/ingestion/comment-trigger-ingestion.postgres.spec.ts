@@ -63,6 +63,7 @@ describe.skipIf(!connectionString)('comment triggers on PostgreSQL', () => {
       }),
     } as never,
     {} as never,
+    {} as never,
   );
 
   /** Someone mentions a brand, later than everyone before. */

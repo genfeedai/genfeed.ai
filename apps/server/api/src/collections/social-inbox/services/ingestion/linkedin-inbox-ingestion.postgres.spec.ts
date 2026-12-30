@@ -28,6 +28,13 @@ import {
 vi.unmock('@genfeedai/prisma');
 vi.unmock('@prisma/adapter-pg');
 
+type Listed = {
+  id: string;
+  isOwn?: boolean;
+  parentId?: string;
+  text?: string;
+}[];
+
 /** A disposable, migrated database, never DATABASE_URL. */
 const connectionString = process.env.BRAND_DELETE_SAFETY_TEST_DATABASE_URL;
 
@@ -45,12 +52,10 @@ describe.skipIf(!connectionString)(
     let sequence = 0;
     const nextId = () => `${Date.now()}${String(sequence++).padStart(4, '0')}`;
     /** LinkedIn's list of comments on the post, in its order. */
-    let listed: {
-      id: string;
-      isOwn?: boolean;
-      parentId?: string;
-      text?: string;
-    }[];
+    let listed: Listed;
+    /** Whether LinkedIn says how many comments the list holds. */
+    let isTotalKnown: boolean;
+    const cache = new Map<string, unknown>();
     let accountId: string;
     let postId: string;
     let postUrn: string;
@@ -64,6 +69,7 @@ describe.skipIf(!connectionString)(
         ) =>
           of({
             data: {
+              paging: isTotalKnown ? { total: listed.length } : {},
               // A captured reply is kept as a post too; it has no comments.
               elements: (url.includes(encodeURIComponent(postUrn))
                 ? listed
@@ -98,6 +104,11 @@ describe.skipIf(!connectionString)(
         { emit: vi.fn() } as never,
         { get: () => undefined } as never,
         {} as never,
+        {
+          generateKey: (...parts: string[]) => parts.join(':'),
+          get: async (key: string) => cache.get(key) ?? null,
+          set: async (key: string, value: unknown) => cache.set(key, value),
+        } as never,
       );
     const inbox = inboxOn(prisma);
     /** Like production: holds queries to the brands a limited key names. */
@@ -162,6 +173,8 @@ describe.skipIf(!connectionString)(
     });
     beforeEach(async () => {
       vi.clearAllMocks();
+      cache.clear();
+      isTotalKnown = true;
       // One account and one post per test: a sync reads all of an account's posts.
       await prisma.credential.updateMany({
         data: { isConnected: false },
@@ -298,7 +311,7 @@ describe.skipIf(!connectionString)(
       },
     );
 
-    it('reads on past pages that hold only own replies or no text', async () => {
+    it('finds a comment behind pages that hold only own replies or no text', async () => {
       const [a, own1, own2, own3, own4, late] = [
         'a',
         'own',
@@ -310,9 +323,8 @@ describe.skipIf(!connectionString)(
       const images = [comment(), comment()];
       listed = [a, own1, own2, own3, own4, ...images, late];
       for (const own of [own1, own2, own3, own4]) await capture(own.id);
-      await sync(2);
 
-      expect(await sync(2)).toMatchObject({ messagesCreated: 1 });
+      expect(await sync(2)).toMatchObject({ messagesCreated: 2 });
 
       expect(await stored(SocialMessageDirection.INBOUND)).toEqual(
         [a.id, late.id].sort(),
@@ -329,8 +341,128 @@ describe.skipIf(!connectionString)(
       expect(await sync(2)).toMatchObject({ messagesCreated: 0 });
 
       expect(http.get.mock.calls.map(([, { params }]) => params.start)).toEqual(
-        [1, 3],
+        [0, 2],
       );
+    });
+
+    it.each([
+      ['oldest', (known: Listed, added: Listed) => [...known, ...added]],
+      ['newest', (known: Listed, added: Listed) => [...added, ...known]],
+    ])(
+      'receives a new comment after a received one is deleted, %s first',
+      async (_order, list) => {
+        const known = ['a', 'b', 'c'].map(comment);
+        const added = comment('new');
+        listed = known;
+        await sync();
+        listed = list(known.slice(1), [added]);
+
+        expect(await sync()).toMatchObject({ messagesCreated: 1 });
+
+        expect(await stored(SocialMessageDirection.INBOUND)).toEqual(
+          [...known, added].map(({ id }) => id).sort(),
+        );
+      },
+    );
+
+    it.each([
+      ['oldest', (known: Listed, added: Listed) => [...known, ...added]],
+      ['newest', (known: Listed, added: Listed) => [...added, ...known]],
+    ])(
+      'receives a new comment on a long list at the next sync, %s first',
+      async (_order, list) => {
+        const known = Array.from({ length: 20 }, () => comment('known'));
+        listed = known;
+        await sync(2);
+        const added = comment('new');
+        listed = list(known, [added]);
+
+        await sync(2);
+
+        expect(await stored(SocialMessageDirection.INBOUND)).toContain(
+          added.id,
+        );
+      },
+    );
+
+    it.each([
+      ['with', true],
+      ['without', false],
+    ])(
+      'completes a long list %s a total over several syncs of three requests',
+      async (_case, isKnown) => {
+        isTotalKnown = isKnown;
+        // Mostly own replies, which bring nothing new however far a sync reads.
+        listed = Array.from({ length: 21 }, (_, index) =>
+          comment(index % 3 === 0 ? 'someone' : 'own'),
+        );
+        for (const { id, isOwn } of listed) if (isOwn) await capture(id);
+        const received = () =>
+          listed
+            .filter(({ isOwn }) => !isOwn)
+            .map(({ id }) => id)
+            .sort();
+        /** One round: the first page is read each time, the others in turn. */
+        const syncRound = async () => {
+          for (let count = 0; count < 10; count++) {
+            http.get.mockClear();
+            await sync(2);
+            const requests = http.get.mock.calls.filter(([url]) =>
+              url.includes(encodeURIComponent(postUrn)),
+            );
+            expect(requests.length).toBeLessThanOrEqual(3);
+          }
+        };
+        await syncRound();
+        expect(await stored(SocialMessageDirection.INBOUND)).toEqual(
+          received(),
+        );
+
+        // Halfway through a round, deletions move a new comment to a page that
+        // was already read.
+        const all = received();
+        for (let count = 0; count < 5; count++) await sync(2);
+        const added = comment('someone');
+        listed = [...listed.slice(4, 10), added, ...listed.slice(10)];
+        await syncRound();
+        expect(await stored(SocialMessageDirection.INBOUND)).toEqual(
+          [...all, added.id].sort(),
+        );
+      },
+    );
+
+    it('reads the end of a list that shrank below where the last sync was', async () => {
+      const known = Array.from({ length: 12 }, () => comment('known'));
+      listed = known;
+      for (let count = 0; count < 4; count++) await sync(2);
+      const added = comment('new');
+      listed = [...known.slice(0, 5), added];
+
+      await sync(2);
+
+      expect(await stored(SocialMessageDirection.INBOUND)).toContain(added.id);
+    });
+
+    it('reads a page again after a sync failed on it', async () => {
+      const known = Array.from({ length: 12 }, () => comment('known'));
+      listed = known;
+      const starts = () =>
+        http.get.mock.calls.map(([, { params }]) => params.start);
+      await sync(2);
+      http.get.mockClear();
+      const answer = http.get.getMockImplementation();
+      http.get
+        .mockImplementationOnce((...args) => answer?.(...args) as never)
+        .mockImplementationOnce(() => {
+          throw new Error('LinkedIn is down');
+        });
+      await expect(sync(2)).rejects.toThrow('LinkedIn is down');
+      const [, failed] = starts();
+      http.get.mockClear();
+
+      await sync(2);
+
+      expect(starts()[1]).toBe(failed);
     });
   },
 );
