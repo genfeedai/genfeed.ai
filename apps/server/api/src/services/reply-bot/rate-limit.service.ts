@@ -61,12 +61,19 @@ function knownIdentity(value: string | undefined): string | undefined {
   return identity && identity !== 'unknown' ? identity : undefined;
 }
 
-function cooldownSlotKey(
+function cooldownSlot(
   botConfigId: string,
+  organizationId: string,
   person: ReplyBotPerson,
-): string | undefined {
+) {
   const identity = knownIdentity(person.id) ?? knownIdentity(person.handle);
-  return identity ? `cooldown:${botConfigId}:${identity}` : undefined;
+  return identity
+    ? {
+        organizationId,
+        processedBy: COOLDOWN_PROCESSED_BY,
+        tweetId: `cooldown:${botConfigId}:${identity}`,
+      }
+    : undefined;
 }
 
 @Traced()
@@ -368,25 +375,22 @@ export class RateLimitService {
       const cooldownMinutes =
         botConfig.rateLimits?.cooldownMinutes ??
         DEFAULT_REPLY_BOT_COOLDOWN_MINUTES;
-      const slotKey = cooldownSlotKey(botConfigId, person);
+      const slot = cooldownSlot(botConfigId, organizationId, person);
       // Without an id or a handle, two people cannot be told apart.
-      if (cooldownMinutes <= 0 || !slotKey) {
+      if (cooldownMinutes <= 0 || !slot) {
         return { allowed: true };
       }
 
       const now = new Date();
-      const slot = {
-        organizationId,
-        processedBy: COOLDOWN_PROCESSED_BY,
-        tweetId: slotKey,
-      };
       const renewed = await this.prisma.processedTweet.updateMany({
         data: { processedAt: now },
         where: {
-          ...slot,
+          organizationId: slot.organizationId,
           processedAt: {
             lte: new Date(now.getTime() - cooldownMinutes * 60 * 1000),
           },
+          processedBy: slot.processedBy,
+          tweetId: slot.tweetId,
         },
       });
       if (renewed.count === 0) {
@@ -421,17 +425,17 @@ export class RateLimitService {
     person: ReplyBotPerson,
     reservedAt: string | undefined,
   ): Promise<void> {
-    const slotKey = cooldownSlotKey(botConfigId, person);
-    if (!reservedAt || !slotKey) {
+    const slot = cooldownSlot(botConfigId, organizationId, person);
+    if (!reservedAt || !slot) {
       return;
     }
     try {
       await this.prisma.processedTweet.deleteMany({
         where: {
-          organizationId,
+          organizationId: slot.organizationId,
           processedAt: new Date(reservedAt),
-          processedBy: COOLDOWN_PROCESSED_BY,
-          tweetId: slotKey,
+          processedBy: slot.processedBy,
+          tweetId: slot.tweetId,
         },
       });
     } catch (error: unknown) {

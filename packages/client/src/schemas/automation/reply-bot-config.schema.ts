@@ -3,15 +3,10 @@ import {
   ReplyBotPlatform,
   ReplyBotType,
 } from '@genfeedai/contracts';
-import { DEFAULT_REPLY_BOT_COOLDOWN_MINUTES } from '@genfeedai/contracts/constants';
 import { z } from 'zod';
 
 export const replyBotRateLimitsSchema = z.object({
-  cooldownMinutes: z
-    .number()
-    .min(0)
-    .max(60)
-    .default(DEFAULT_REPLY_BOT_COOLDOWN_MINUTES),
+  cooldownMinutes: z.number().min(0).max(60).default(5),
   maxDmsPerDay: z.number().min(0).max(200).default(20),
   maxDmsPerHour: z.number().min(0).max(50).default(5),
   maxRepliesPerDay: z.number().min(1).max(500).default(50),
@@ -80,7 +75,7 @@ export const replyBotConfigSchema = z.object({
   name: z.string().min(1, 'Name is required').max(100),
   platform: z.nativeEnum(ReplyBotPlatform),
   rateLimits: replyBotRateLimitsSchema.default({
-    cooldownMinutes: DEFAULT_REPLY_BOT_COOLDOWN_MINUTES,
+    cooldownMinutes: 5,
     maxDmsPerDay: 20,
     maxDmsPerHour: 5,
     maxRepliesPerDay: 50,
