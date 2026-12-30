@@ -108,16 +108,11 @@ export class SocialSourceHistoryImportService {
     };
     const platform = toSocialSourcePlatform(credential.platform);
     if (!platform || !SOCIAL_HISTORY_IMPORT_PLATFORMS.has(platform)) {
-      await this.recordActivity(ActivityKey.SOCIAL_HISTORY_IMPORT_SKIPPED, {
-        ...activityBase,
-        entityId: credential.id,
-        value: {
-          credentialId: credential.id,
-          platform: credential.platform,
-          skipReason: 'unsupported_platform',
-        },
+      return this.recordSkip(activityBase, {
+        credentialId: credential.id,
+        platform: credential.platform,
+        skipReason: 'unsupported_platform',
       });
-      return { skipReason: 'unsupported_platform', status: 'skipped' };
     }
 
     const handle = resolveHandle(credential);
@@ -125,42 +120,27 @@ export class SocialSourceHistoryImportService {
       !params.isRequestedByUser &&
       credential.isHistoryImportRequested === false
     ) {
-      // Without an import, an account that was already followed still has to
-      // move to its new login, or its regular refresh stays off.
       if (handle) {
-        await this.prisma.socialSource.updateMany({
-          data: { credentialId: credential.id },
-          where: scopedWhere(params.organizationId, {
-            brandId: credential.brandId,
-            handle,
-            platform,
-            sourceType: SocialSourceType.OWN_ACCOUNT,
-          }),
+        await this.relinkOwnAccountSource(params.organizationId, {
+          brandId: credential.brandId,
+          credentialId: credential.id,
+          handle,
+          platform,
         });
       }
-      await this.recordActivity(ActivityKey.SOCIAL_HISTORY_IMPORT_SKIPPED, {
-        ...activityBase,
-        entityId: credential.id,
-        value: {
-          credentialId: credential.id,
-          platform,
-          skipReason: 'not_requested',
-        },
+      return this.recordSkip(activityBase, {
+        credentialId: credential.id,
+        platform,
+        skipReason: 'not_requested',
       });
-      return { skipReason: 'not_requested', status: 'skipped' };
     }
 
     if (!handle) {
-      await this.recordActivity(ActivityKey.SOCIAL_HISTORY_IMPORT_SKIPPED, {
-        ...activityBase,
-        entityId: credential.id,
-        value: {
-          credentialId: credential.id,
-          platform,
-          skipReason: 'missing_handle',
-        },
+      return this.recordSkip(activityBase, {
+        credentialId: credential.id,
+        platform,
+        skipReason: 'missing_handle',
       });
-      return { skipReason: 'missing_handle', status: 'skipped' };
     }
 
     const historyImport: SocialSourceHistoryImport = {
@@ -280,6 +260,47 @@ export class SocialSourceHistoryImportService {
         handle: source.handle,
         platform: source.platform,
       },
+    });
+  }
+
+  private async recordSkip(
+    activityBase: { brandId: string; organizationId: string; userId: string },
+    value: {
+      credentialId: string;
+      platform: string;
+      skipReason: NonNullable<
+        SocialSourceHistoryImportScheduleResult['skipReason']
+      >;
+    },
+  ): Promise<SocialSourceHistoryImportScheduleResult> {
+    await this.recordActivity(ActivityKey.SOCIAL_HISTORY_IMPORT_SKIPPED, {
+      ...activityBase,
+      entityId: value.credentialId,
+      value,
+    });
+    return { skipReason: value.skipReason, status: 'skipped' };
+  }
+
+  /**
+   * Without an import, an account that was already followed still has to move
+   * to its new login, or its regular refresh stays off.
+   */
+  private async relinkOwnAccountSource(
+    organizationId: string,
+    account: {
+      brandId: string;
+      credentialId: string;
+      handle: string;
+      platform: string;
+    },
+  ): Promise<void> {
+    const { credentialId, ...identity } = account;
+    await this.prisma.socialSource.updateMany({
+      data: { credentialId },
+      where: scopedWhere(organizationId, {
+        ...identity,
+        sourceType: SocialSourceType.OWN_ACCOUNT,
+      }),
     });
   }
 
