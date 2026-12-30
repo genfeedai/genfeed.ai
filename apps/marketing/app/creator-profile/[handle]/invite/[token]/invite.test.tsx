@@ -78,6 +78,13 @@ function inviteDocument(isClaimable = true) {
             replies: [{ media: [], text: 'And here is the reply.' }],
             text: 'A thread opens here.',
           },
+          {
+            id: 'item-3',
+            media: [],
+            platform: null,
+            replies: [],
+            text: 'No network chosen yet.',
+          },
         ],
       },
       id: 'preview',
@@ -130,6 +137,16 @@ describe('the private link page', () => {
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith(`${API}/${TOKEN}`, {
       cache: 'no-store',
     });
+  });
+
+  it('calls a draft with no network a post, on the page and in Markdown', async () => {
+    render(await InvitePage(params()));
+    const markdown = await (
+      await getMarkdown(new Request('https://x'), params())
+    ).text();
+
+    expect(screen.getByRole('article', { name: 'Post draft' })).toBeVisible();
+    expect(markdown).toContain('### 3. Post draft');
   });
 
   it('counts the visit and claims only from the browser', async () => {

@@ -55,12 +55,14 @@ export default function InvitePostCard({
       <Card padding={CardPadding.MD}>
         <div className="flex items-center justify-between gap-3">
           <span className="flex min-w-0 items-center gap-2">
-            <CreatorNetworkStack
-              avatarUrl={avatarUrl}
-              handle={handle}
-              networks={[{ platform: item.platform }]}
-              surface="card"
-            />
+            {item.platform ? (
+              <CreatorNetworkStack
+                avatarUrl={avatarUrl}
+                handle={handle}
+                networks={[{ platform: item.platform }]}
+                surface="card"
+              />
+            ) : null}
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold text-foreground">
                 {brandName}

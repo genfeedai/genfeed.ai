@@ -35,11 +35,12 @@ describe('MCP schema projection (#7178)', () => {
       'scheduledAt',
       'timezone',
       'postingSetId',
-      'platform',
       'platforms',
     ]) {
       expect(properties).not.toContain(inert);
     }
+    // The one network field: it sets the draft's network.
+    expect(properties).toContain('platform');
     expect(tool.description).toContain('never publishes or schedules');
   });
 
