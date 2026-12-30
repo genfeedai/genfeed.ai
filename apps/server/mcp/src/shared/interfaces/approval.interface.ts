@@ -8,6 +8,7 @@ import type {
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { ClientService } from '@mcp/services/client.service';
 import type { CardApprovalProofs } from '@mcp/services/mcp-card-approval-proof.util';
+import type { McpHeldRelease } from '@mcp/shared/interfaces/held-release.interface';
 import type { McpAppResult } from '@mcp/shared/interfaces/mcp-app.interface';
 import type { CardDirectAnswers } from '@mcp/shared/interfaces/mcp-card-direct-answer.interface';
 import type { SchedulerToolOptions } from '@mcp/shared/interfaces/scheduler-tool.interface';
@@ -80,7 +81,9 @@ export type McpApprovalAnswerOutcome =
       kind: 'message';
       message: string;
       /** Set when the answer failed, so the card does not read it as done. */
-      failure?: McpApprovalAnswerFailure;
+      failure?: McpApprovalAnswerFailure | 'publishing_held';
+      /** Releases the approved run left held, to review and not to repeat. */
+      heldReleases?: McpHeldRelease[];
     };
 
 /**

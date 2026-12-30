@@ -677,6 +677,61 @@ describe('ToolRegistryService — scheduling review card (#13003)', () => {
     expect(client.runYoutubeApproved).not.toHaveBeenCalled();
   });
 
+  it('keeps naming the held release when an approved call is repeated (#15179)', async () => {
+    const { client, registry } = build(proofs());
+    client.createScheduledRelease.mockRejectedValue(
+      new McpUpstreamError('Held', {
+        body: {
+          errors: [
+            {
+              code: 'brand_policy_check_unavailable',
+              meta: {
+                heldRelease: {
+                  brandSlug: 'main',
+                  organizationSlug: 'acme',
+                  releaseId: 'release-held',
+                  targets: [
+                    {
+                      credentialId: 'credential-1',
+                      platform: 'linkedin',
+                      reason: 'Too long for the check to read.',
+                      targetId: 'post-held',
+                    },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+        status: 409,
+      }),
+    );
+    const held = [
+      { releaseId: 'release-held', targets: [{ targetId: 'post-held' }] },
+    ];
+
+    const card = await schedule(registry, { release: linkedinRelease });
+    const approved = await answer(registry, card, 'approve');
+    expect(approved.structuredContent).toMatchObject({
+      code: 'policy_check_unavailable',
+      heldReleases: held,
+    });
+
+    for (const repeated of [
+      await answer(registry, card, 'approve'),
+      await schedule(registry, { confirmed: true, release: linkedinRelease }),
+    ]) {
+      expect(repeated).toMatchObject({
+        isError: true,
+        structuredContent: { code: 'publishing_held', heldReleases: held },
+      });
+      expect(JSON.stringify(repeated.content)).not.toContain(
+        'nothing was scheduled again',
+      );
+    }
+    expect(client.createScheduledRelease).toHaveBeenCalledTimes(1);
+  });
+
   describe('a brand that requires a person to approve every post', () => {
     const memberHold = {
       detail: 'The Policy requires a person to approve every post.',

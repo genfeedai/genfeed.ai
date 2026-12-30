@@ -6,6 +6,7 @@ import {
   approveScheduledReleaseTargets,
   enqueueReleaseTargets,
   invalidateReleaseApprovals,
+  reportHeldRelease,
 } from '@api/collections/post-groups/services/post-group-approvals.util';
 import { assertReleaseLinksNotRepeated } from '@api/collections/post-groups/services/post-group-attachment-links.util';
 import {
@@ -57,10 +58,7 @@ import {
   flattenPostIngredients,
   orderedPostIngredientLinks,
 } from '@api/collections/posts/services/post-ingredient-links.util';
-import {
-  reportScheduleRefusals,
-  scheduleRefusalError,
-} from '@api/collections/posts/services/post-schedule-refusal.util';
+import { scheduleRefusalError } from '@api/collections/posts/services/post-schedule-refusal.util';
 import type { ScheduledPostWorkflowSource } from '@api/collections/posts/services/scheduled-post-workflow-definition';
 import { ScheduledPostWorkflowQueueService } from '@api/collections/posts/services/scheduled-post-workflow-queue.service';
 import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
@@ -855,7 +853,10 @@ export class PostGroupsService {
         approvedIds,
       );
     }
-    reportScheduleRefusals(refused, { release, approvedIds, mode });
+    await reportHeldRelease(this.prisma, release, refused, {
+      approvedIds,
+      mode,
+    });
   }
 
   async transitionGroupTargets(

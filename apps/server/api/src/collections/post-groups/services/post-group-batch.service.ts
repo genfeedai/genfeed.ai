@@ -4,7 +4,10 @@ import { PostGroupPersistenceService } from '@api/collections/post-groups/servic
 import { PostGroupReadinessService } from '@api/collections/post-groups/services/post-group-readiness.service';
 import { withMediaKinds } from '@api/collections/post-groups/services/post-group-release-media.util';
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
-import { readReleaseOutcome } from '@api/collections/posts/services/post-schedule-refusal.util';
+import {
+  readHeldRelease,
+  readReleaseOutcome,
+} from '@api/collections/posts/services/post-schedule-refusal.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ApiKeyPublishingContext } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
@@ -413,6 +416,7 @@ export class PostGroupBatchService {
         }
       } catch (error) {
         const outcome = readReleaseOutcome(error);
+        const held = readHeldRelease(error);
         for (const { index, release } of group) {
           const account = readString(
             readRecords(release.targets)[0]?.credentialId,
@@ -423,7 +427,15 @@ export class PostGroupBatchService {
             result.created.push({ index, releaseId: outcome.releaseId });
             continue;
           }
+          // The release exists, so its id goes with the reason: sending the
+          // post again would make a second one.
+          const targets = (held?.targets ?? []).filter(
+            (target) => target.credentialId === account,
+          );
           result.errors.push({
+            ...(held && targets.length > 0
+              ? { heldRelease: { ...held, targets } }
+              : {}),
             index,
             message:
               outcome?.message ??

@@ -14,6 +14,7 @@ import {
 import type { ScheduledPostWorkflowSource } from '@api/collections/posts/services/scheduled-post-workflow-definition';
 import type { ScheduledPostWorkflowQueueService } from '@api/collections/posts/services/scheduled-post-workflow-queue.service';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
+import { findReleaseLinkScope } from '@api/helpers/utils/brand-link-scope/brand-link-scope.util';
 import type { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -66,6 +67,27 @@ export const approveScheduledReleaseTargets = traced(
       else approvedIds.push(targetId);
     }
     return { approvedIds, refused };
+  },
+);
+
+/**
+ * Answers what refused a release that already exists, naming the release and
+ * the brand it belongs to. Does nothing when no target was refused.
+ */
+export const reportHeldRelease = traced(
+  'reportHeldRelease',
+  async (
+    prisma: Pick<PrismaService, 'brand' | 'organization'>,
+    release: IReleaseGroup,
+    refused: ScheduleRefusal[],
+    outcome: {
+      approvedIds: readonly string[];
+      mode: 'immediate' | 'scheduled';
+    },
+  ): Promise<void> => {
+    if (refused.length === 0) return;
+    const linkScope = await findReleaseLinkScope(prisma, release);
+    reportScheduleRefusals(refused, { ...outcome, linkScope, release });
   },
 );
 
@@ -163,6 +185,7 @@ export const reapproveEditedTarget = traced(
   async (
     dependencies: {
       postLifecycleService: Pick<PostLifecycleService, 'transition'>;
+      prisma: Pick<PrismaService, 'brand' | 'organization'>;
       publishApprovalsService: Pick<
         PublishApprovalsService,
         'createForCurrentPost' | 'invalidatePost'
@@ -209,7 +232,12 @@ export const reapproveEditedTarget = traced(
           // A pause that fails too must not hide what failed first.
         }
       }
-      reportScheduleRefusals([{ targetId: params.targetId, error }]);
+      await reportHeldRelease(
+        dependencies.prisma,
+        params.release,
+        [{ targetId: params.targetId, error }],
+        { approvedIds: [], mode: 'scheduled' },
+      );
     }
   },
 );

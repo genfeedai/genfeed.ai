@@ -192,6 +192,7 @@ export * from './content/enhancement-response.interface';
 export * from './content/generation-entry.interface';
 export * from './content/generation-harness.interface';
 export * from './content/generation-payload.interface';
+export * from './content/held-release.interface';
 export * from './content/ingredient-time-group.interface';
 export * from './content/library-element.interface';
 export * from './content/link-preview.interface';

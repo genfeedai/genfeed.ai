@@ -1,4 +1,7 @@
-import { readReleaseOutcome } from '@api/collections/posts/services/post-schedule-refusal.util';
+import {
+  readHeldRelease,
+  readReleaseOutcome,
+} from '@api/collections/posts/services/post-schedule-refusal.util';
 import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
 import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
 import type { ResearchScanLimitMeta } from '@api/helpers/exceptions/research-scan-limit/research-scan-limit.exception';
@@ -9,7 +12,10 @@ import {
   OAuthRegistrationExceptionFilter,
 } from '@api/oauth/filters/oauth-exception.filter';
 import { getDeploymentFromReader } from '@genfeedai/config';
-import type { WorkflowMissingInput } from '@genfeedai/contracts/interfaces';
+import type {
+  IHeldRelease,
+  WorkflowMissingInput,
+} from '@genfeedai/contracts/interfaces';
 import { redactSensitiveString } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -145,6 +151,7 @@ export class AllExceptionFilter implements ExceptionFilter {
           ? exception.brandedGenerationReceiptId
           : undefined,
       detail: outcome?.message ?? detail,
+      heldRelease: readHeldRelease(exception),
       persistedVideoIngredientIds:
         exception instanceof PersistedVideoGenerationException
           ? exception.persistedVideoIngredientIds
@@ -206,6 +213,8 @@ export class AllExceptionFilter implements ExceptionFilter {
       refusedTargets?: { targetId: string; reason: string }[];
       approvedTargetIds?: string[];
       brandedGenerationReceiptId?: string;
+      /** The existing release whose posts this refusal paused. */
+      heldRelease?: IHeldRelease;
       /** Where a refused scan stands: when the next one opens. */
       scanLimit?: ResearchScanLimitMeta;
       /** Every required input a workflow run was started without. */
@@ -226,6 +235,7 @@ export class AllExceptionFilter implements ExceptionFilter {
         ...(error.persistedVideoIngredientIds ||
         error.brandedGenerationReceiptId ||
         error.missingInputs ||
+        error.heldRelease ||
         error.refusedTargets?.length ||
         error.scanLimit ||
         error.upgradeUrl
@@ -236,6 +246,9 @@ export class AllExceptionFilter implements ExceptionFilter {
                   : {}),
                 ...(error.refusedTargets?.length
                   ? { refusedTargets: error.refusedTargets }
+                  : {}),
+                ...(error.heldRelease
+                  ? { heldRelease: error.heldRelease }
                   : {}),
                 ...(error.scanLimit ? error.scanLimit : {}),
                 ...(error.persistedVideoIngredientIds

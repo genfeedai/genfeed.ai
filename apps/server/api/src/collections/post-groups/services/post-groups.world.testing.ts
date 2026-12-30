@@ -308,7 +308,7 @@ export function createPostGroupsWorld({
     memberId: 'member-1',
     organizationId: ORG,
   });
-  tables.insert('brand', { id: 'brand-1', organizationId: ORG });
+  tables.insert('brand', { id: 'brand-1', organizationId: ORG, slug: 'main' });
   /** Connects a channel whose token works until September 2026. */
   const connect = (id: string, columns: Row = {}): Row =>
     tables.insert('credential', {

@@ -1,4 +1,5 @@
 import type { BrandPolicyRule } from '../organization/brand-publish-policy.interface';
+import type { IHeldRelease } from './held-release.interface';
 
 /**
  * A week of releases scheduled over MCP with one approval (#10134). The MCP
@@ -28,6 +29,8 @@ export const MCP_APPROVAL_EXPIRY_DAYS = 7;
 export const MCP_APPROVAL_EXPIRED_REASON = 'expired';
 
 export interface IScheduledReleaseBatchItemError {
+  /** Set when the release exists and this post of it was held. */
+  heldRelease?: IHeldRelease;
   /** Position of the release in the request's `releases`. */
   index: number;
   message: string;

@@ -18,7 +18,6 @@ describe('pending approval guidance (#6596)', () => {
     const result = approvalPendingToolResult(approval, undefined, true);
     expect(result.content[0].text).toContain('approve or decline');
     expect(result.structuredContent.canResolveApproval).toBe(true);
-    expect(result.content[0].text).not.toContain('approval-fixture');
     expect(result.structuredContent.approvalId).toBe('approval-fixture');
   });
 });
@@ -40,11 +39,10 @@ describe('pending approval link scope (#9646)', () => {
     expect(result.structuredContent.nextStepUrl).toBe(
       `https://app.genfeed.ai/genfeedai/itsshaylamonroe/publishing/approvals?${approvalQuery}`,
     );
-    // The display text links the same brand's queue, without the id.
+    // The display text opens the same request, not whichever comes first.
     expect(result.content[0].text).toContain(
-      'Continue in Genfeed: https://app.genfeed.ai/genfeedai/itsshaylamonroe/publishing/approvals',
+      `Continue in Genfeed: https://app.genfeed.ai/genfeedai/itsshaylamonroe/publishing/approvals?${approvalQuery}`,
     );
-    expect(result.content[0].text).not.toContain('apr_1');
   });
 
   it('opens an organization-level approval under the ~ scope', () => {
