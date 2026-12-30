@@ -96,8 +96,9 @@ function fixture(options: { isDeliveryAuthorized: boolean }) {
     },
     buildIngredientUrl: (id: string, segment: string) =>
       `https://api.test/${segment}/${id}`,
-    buildStoredVideoUrl: async (id: string) => `https://api.test/videos/${id}`,
-    resolveMediaAssetId: async (id: string) => id,
+    // The file that `video-1` stores is not named after it.
+    resolveMediaAssetId: async (id: string) =>
+      id === 'stored-file' ? 'video-1' : id,
     extractIngredientId: (value: unknown) =>
       typeof value === 'string'
         ? /\/(?:images|videos)\/([^/?#]+)/.exec(value)?.[1]
