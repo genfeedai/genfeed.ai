@@ -190,6 +190,35 @@ describe('AgentStartScreen', () => {
     ]);
   });
 
+  it('shows a YouTube trend from the middle, between its black bars', () => {
+    mocks.media.trends = [
+      {
+        aspectRatio: '16 / 9',
+        focus: 'center',
+        id: 'yt',
+        pictureUrl: 'https://cdn.test/hqdefault.jpg',
+        topic: 'Barred',
+      },
+    ];
+    renderStartScreen();
+
+    const [trend, sample] = sectionCards('Start here').map((card) =>
+      cardOf(card).querySelector('img'),
+    );
+    expect(trend?.style.objectPosition).toBe('center');
+    expect(sample?.style.objectPosition).toBe('top');
+  });
+
+  it('leaves out a card whose picture does not load', () => {
+    renderStartScreen();
+    const [broken] = sectionCards('Start here');
+    const name = broken.getAttribute('aria-label') as string;
+    fireEvent.error(cardOf(broken).querySelector('img') as HTMLImageElement);
+
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    expect(sectionCards('Start here')).toHaveLength(5);
+  });
+
   it('plays an item’s own video only while the pointer is on it', () => {
     mocks.media.outputs = [
       {

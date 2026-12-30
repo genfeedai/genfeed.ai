@@ -29,10 +29,11 @@ export function AgentStartScreen({ onSend }: AgentStartScreenProps) {
           prompt,
           videoUrl,
         })),
-        ...trends.map(({ aspectRatio, id, pictureUrl, topic }) => {
+        ...trends.map(({ aspectRatio, focus, id, pictureUrl, topic }) => {
           const prompt = translate('trendPrompt', { topic });
           return {
             aspectRatio,
+            focus,
             id: `trend-${id}`,
             label: prompt,
             pictureUrl,

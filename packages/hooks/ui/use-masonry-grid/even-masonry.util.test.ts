@@ -77,12 +77,12 @@ describe('even masonry', () => {
     }
   });
 
-  it('hardly grows a tile, which would cut the sides of its picture', () => {
+  it('never grows a tile, which would cut the sides of its picture', () => {
     for (const items of Object.values(MIXES)) {
       for (const columnCount of [2, 3, 4, 5]) {
         const { positions } = layOut(items, columnCount, columnCount * 250);
         for (const { height, index, width } of positions) {
-          expect(height * items[index].aspectRatio).toBeLessThan(width * 1.051);
+          expect(height * items[index].aspectRatio).toBeLessThan(width + 0.01);
         }
       }
     }

@@ -28,9 +28,9 @@ const OUTPUT_CATEGORIES = [IngredientCategory.IMAGE, IngredientCategory.VIDEO];
 const STALE_TIME_MS = 60_000;
 /**
  * YouTube's 4:3 files are the wide picture between black bars, and this shape
- * cuts exactly the bars.
+ * from the middle cuts exactly the bars.
  */
-const YOUTUBE_ASPECT_RATIO = '16 / 9';
+const YOUTUBE_SHAPE = { aspectRatio: '16 / 9', focus: 'center' };
 const NO_OUTPUTS: AgentStartOutput[] = [];
 const NO_TRENDS: AgentStartTrend[] = [];
 
@@ -85,11 +85,8 @@ export function pickStartTrends(
       const pictureUrl =
         metadata?.thumbnailUrl ||
         sourcePreview?.find((source) => source.thumbnailUrl)?.thumbnailUrl;
-      const aspectRatio =
-        platform === 'youtube' ? YOUTUBE_ASPECT_RATIO : undefined;
-      return pictureUrl && topic
-        ? [{ aspectRatio, id, pictureUrl, topic }]
-        : [];
+      const shape = platform === 'youtube' ? YOUTUBE_SHAPE : undefined;
+      return pictureUrl && topic ? [{ ...shape, id, pictureUrl, topic }] : [];
     })
     .slice(0, ROW_LIMIT);
 }

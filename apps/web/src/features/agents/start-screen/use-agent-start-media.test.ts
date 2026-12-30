@@ -103,9 +103,11 @@ describe('pickStartTrends', () => {
       trend('tt', { metadata }),
     ]);
 
-    expect(picked.map(({ aspectRatio }) => aspectRatio)).toEqual([
-      '16 / 9',
-      undefined,
+    expect(
+      picked.map(({ aspectRatio, focus }) => [aspectRatio, focus]),
+    ).toEqual([
+      ['16 / 9', 'center'],
+      [undefined, undefined],
     ]);
   });
 

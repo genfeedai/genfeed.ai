@@ -29,6 +29,7 @@ export interface AgentStartGridProps extends AgentStartScreenProps {
 export interface AgentStartTileProps extends AgentStartScreenProps {
   /** The picture waits for this. */
   isPageLoaded: boolean;
+  onPictureError: (id: string) => void;
   picture: AgentStartPicture;
 }
 
@@ -60,6 +61,7 @@ export interface AgentStartOutput {
 /** A current trend with its own preview. */
 export interface AgentStartTrend {
   aspectRatio: string;
+  focus?: string;
   id: string;
   pictureUrl: string;
   topic: string;

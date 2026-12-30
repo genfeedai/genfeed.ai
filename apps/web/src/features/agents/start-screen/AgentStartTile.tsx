@@ -28,11 +28,13 @@ const VIDEO_CONFIG = {
  */
 export function AgentStartTile({
   isPageLoaded,
+  onPictureError,
   onSend,
   picture: {
     aspectRatio,
     description,
     focus,
+    id,
     label,
     pictureUrl,
     prompt,
@@ -65,6 +67,7 @@ export function AgentStartTile({
               className="object-cover"
               fill
               loading="lazy"
+              onError={() => onPictureError(id)}
               sizes="(min-width: 1024px) 34rem, 100vw"
               src={pictureUrl}
               // A shortened tile cuts below, where the title is.

@@ -7,6 +7,7 @@ import {
 } from '@genfeedai/hooks/ui/use-masonry-grid/masonry-windowing.util';
 import Masonry from '@ui/display/masonry/Masonry';
 import { Skeleton } from '@ui/primitives/skeleton';
+import { useState } from 'react';
 import type {
   AgentStartGridProps,
   AgentStartPicture,
@@ -42,6 +43,8 @@ export function AgentStartGrid({
 }: AgentStartGridProps) {
   // The pictures are megabytes: the page's own code goes first.
   const isPageLoaded = useIsPageLoaded();
+  // A picture whose file is gone leaves, and the wall closes up.
+  const [failedIds, setFailedIds] = useState<readonly string[]>([]);
 
   const renderTile = (picture: AgentStartPicture) =>
     isLoading ? (
@@ -52,6 +55,7 @@ export function AgentStartGrid({
     ) : (
       <AgentStartTile
         isPageLoaded={isPageLoaded}
+        onPictureError={(id) => setFailedIds((ids) => [...ids, id])}
         onSend={onSend}
         picture={picture}
       />
@@ -64,7 +68,7 @@ export function AgentStartGrid({
       getItemKey={getKey}
       getItemSpan={getSpan}
       isList={!isLoading}
-      items={pictures}
+      items={pictures.filter(({ id }) => !failedIds.includes(id))}
       renderItem={renderTile}
     />
   );
