@@ -5,7 +5,7 @@ import { filmScoreCredit, filmStyleKey } from '@api/events/event-film-catalog';
 import { filmConfig } from '@api/events/event-film-config';
 import { EventFilmFulfilmentService } from '@api/events/event-film-fulfilment.service';
 import { filmPets } from '@api/events/event-film-pets';
-import { filmEdition } from '@api/events/event-film-render';
+import { FILM_ITEM_KINDS, filmEdition } from '@api/events/event-film-render';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
 import { EventUploadsService } from '@api/events/event-uploads.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -16,10 +16,13 @@ import {
   type EventFilmView,
   FILM_ADDONS,
   FILM_TYPES,
+  type FilmFormat,
+  filmFormat,
   filmOffered,
   filmTier,
   getEventCurrency,
   isEventSlug,
+  otherFilmFormat,
 } from '@genfeedai/contracts/constants';
 import { WORKFLOW_CATALOG_SOURCE } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
@@ -133,6 +136,7 @@ export class EventFilmsService {
               catalogCommit: WORKFLOW_CATALOG_SOURCE.commit,
               names: dto.names.map((name) => name.trim()),
               filmType: dto.filmType,
+              format: dto.format,
               styleKey: filmStyleKey(dto.slug, dto.filmType),
               recipient: dto.recipient,
               letter: dto.letter?.trim(),
@@ -199,15 +203,20 @@ export class EventFilmsService {
       this.worker.start(order.id);
     const sign = (key: string) =>
       this.files.getPresignedDownloadUrlForObjectKey(key, 3600);
-    const file = async (kind: string) => {
-      const position =
-        kind === 'render' || kind === 'tv' ? filmEdition(film.addons) : 0;
+    const file = async (kind: string, position = 0) => {
       const item = film.items.find(
         (row) => row.kind === kind && row.position === position,
       );
       return item?.storageKey ? sign(item.storageKey) : undefined;
     };
     const paid = Boolean(order.paidAt);
+    const format = filmFormat(film.format);
+    // A finished film stays on the page while the other format is being made.
+    const video = (key: FilmFormat) =>
+      paid
+        ? file(FILM_ITEM_KINDS[key].render, filmEdition(film.addons))
+        : undefined;
+    const videoUrl = await video(format);
     const purchase =
       paid && typeof sessionId === 'string' && sessionId.length <= 255
         ? await this.prisma.eventOrderCheckout.findFirst({
@@ -221,9 +230,8 @@ export class EventFilmsService {
         : null;
     const files: EventFilmView['files'] = {};
     if (paid) {
-      for (const key of ['book', 'radio', 'song', 'tv', 'print'] as const) {
-        if (key === 'print' || film.phase === 'ready')
-          files[key] = await file(key);
+      for (const key of ['book', 'radio', 'song', 'print'] as const) {
+        if (key === 'print' || videoUrl) files[key] = await file(key);
       }
     }
     const scenes =
@@ -256,6 +264,7 @@ export class EventFilmsService {
       extraPeople: Math.max(0, film.names.length - 2),
       pets: filmPets(film.answers).map((pet) => pet.name),
       hasLetter: Boolean(film.letter),
+      format,
       phase: film.phase,
       unsubscribed: Boolean(film.unsubscribedAt),
       regenerations: film.regenerations,
@@ -264,10 +273,9 @@ export class EventFilmsService {
       files,
       failureKind: film.items.find((item) => item.failureKind)?.failureKind,
       posterUrl: await file('poster'),
-      videoUrl:
-        paid && film.phase === 'ready' ? await file('render') : undefined,
-      musicCredit:
-        paid && film.phase === 'ready' ? filmScoreCredit(film) : undefined,
+      videoUrl,
+      otherVideoUrl: await video(otherFilmFormat(format)),
+      musicCredit: videoUrl ? filmScoreCredit(film) : undefined,
     };
   }
 

@@ -172,6 +172,42 @@ const phrases = {
     'Livre illustré · PDF',
     'Libro ilustrado · PDF',
   ],
+  format: [
+    'Your film in the other format',
+    'Dein Film im anderen Format',
+    'Votre film dans l’autre format',
+    'Tu película en el otro formato',
+  ],
+  addLandscape: [
+    'Want to watch it on the TV too?',
+    'Auch auf dem Fernseher ansehen?',
+    'Envie de le voir aussi à la télé ?',
+    '¿Quieres verla también en la tele?',
+  ],
+  addPortrait: [
+    'Want it for your phone too?',
+    'Auch fürs Handy?',
+    'Envie de l’avoir aussi sur votre téléphone ?',
+    '¿La quieres también para el móvil?',
+  ],
+  addFormatBody: [
+    'We film your story again in the other format, so nothing is cut off. Same story, voice, music and characters, with newly filmed scenes.',
+    'Wir filmen deine Geschichte im anderen Format noch einmal, damit nichts abgeschnitten wird. Gleiche Geschichte, Stimme, Musik und Figuren, mit neu gefilmten Szenen.',
+    'Nous filmons à nouveau votre histoire dans l’autre format, pour que rien ne soit coupé. Même histoire, même voix, même musique et mêmes personnages, avec des scènes refilmées.',
+    'Volvemos a filmar tu historia en el otro formato para que no se corte nada. La misma historia, voz, música y personajes, con escenas filmadas de nuevo.',
+  ],
+  buyFormat: [
+    'Add this format',
+    'Format dazunehmen',
+    'Ajouter ce format',
+    'Añadir este formato',
+  ],
+  makingFormat: [
+    'We’re filming your story in the other format. It appears here once it’s ready, usually within a few hours.',
+    'Wir filmen deine Geschichte im anderen Format. Der Film erscheint hier, sobald er fertig ist, meist in wenigen Stunden.',
+    'Nous filmons votre histoire dans l’autre format. Le film apparaîtra ici une fois prêt, en général en quelques heures.',
+    'Estamos filmando tu historia en el otro formato. Aparecerá aquí cuando esté lista, normalmente en unas horas.',
+  ],
   song: [
     'Personal end-credits song',
     'Persönliches Lied im Abspann',
@@ -215,10 +251,10 @@ const phrases = {
     '¿Cuándo podemos verla?',
   ],
   timeA: [
-    'Look for your story within an hour. You have 12 hours to edit it before automatic approval; late orders get a shorter edit window. Within a few hours of approval we’ll email your MP4 for mobile and TV.',
-    'Deine Geschichte ist in etwa einer Stunde fertig. Du hast 12 Stunden Zeit, sie anzupassen, danach wird sie automatisch freigegeben; bei späten Bestellungen ist die Frist kürzer. Wenige Stunden nach Freigabe schicken wir dir den MP4-Link für Handy und TV per E-Mail.',
-    'Votre histoire arrive en une heure environ. Vous avez 12 heures pour la modifier avant validation automatique ; les commandes tardives ont un délai plus court. Quelques heures après validation, vous recevrez le lien du MP4 pour mobile et télévision.',
-    'Recibirás tu historia en aproximadamente una hora. Tienes 12 horas para editarla antes de la aprobación automática; los pedidos de última hora tienen un plazo más corto. Pocas horas después te enviaremos el enlace al MP4 para móvil y televisión.',
+    'Look for your story within an hour. You have 12 hours to edit it before automatic approval; late orders get a shorter edit window. Within a few hours of approval we’ll email your film as an MP4.',
+    'Deine Geschichte ist in etwa einer Stunde fertig. Du hast 12 Stunden Zeit, sie anzupassen, danach wird sie automatisch freigegeben; bei späten Bestellungen ist die Frist kürzer. Wenige Stunden nach Freigabe schicken wir dir den Link zu deinem Film als MP4 per E-Mail.',
+    'Votre histoire arrive en une heure environ. Vous avez 12 heures pour la modifier avant validation automatique ; les commandes tardives ont un délai plus court. Quelques heures après validation, vous recevrez le lien de votre film en MP4.',
+    'Recibirás tu historia en aproximadamente una hora. Tienes 12 horas para editarla antes de la aprobación automática; los pedidos de última hora tienen un plazo más corto. Pocas horas después te enviaremos el enlace a tu película en MP4.',
   ],
   freeQ: [
     'Is the poster really free?',
@@ -251,10 +287,10 @@ const phrases = {
     '¿Qué recibo?',
   ],
   deliverA: [
-    'A private link to your film as an MP4 for phone and TV, by email. Any extras you add arrive by email too.',
-    'Einen privaten Link zu deinem Film als MP4 für Handy und TV, per E-Mail. Gebuchte Extras bekommst du ebenfalls per E-Mail.',
-    'Un lien privé vers votre film en MP4 pour mobile et télévision, par e-mail. Les options choisies vous sont aussi envoyées par e-mail.',
-    'Un enlace privado a tu película en MP4 para móvil y televisión, por correo. Los extras que añadas también te llegan por correo.',
+    'A private link to your film as an MP4, by email. You choose upright for the phone or wide for the TV, and can add the other format once it’s ready. Any extras you add arrive by email too.',
+    'Einen privaten Link zu deinem Film als MP4, per E-Mail. Du wählst Hochformat fürs Handy oder Querformat für den Fernseher und kannst das andere Format dazunehmen, sobald er fertig ist. Gebuchte Extras bekommst du ebenfalls per E-Mail.',
+    'Un lien privé vers votre film en MP4, par e-mail. Vous choisissez le format vertical pour le téléphone ou horizontal pour la télé, et pouvez ajouter l’autre une fois le film prêt. Les options choisies vous sont aussi envoyées par e-mail.',
+    'Un enlace privado a tu película en MP4, por correo. Eliges formato vertical para el móvil u horizontal para la tele, y puedes añadir el otro cuando esté lista. Los extras que añadas también te llegan por correo.',
   ],
   refundQ: [
     'What if we don’t love it?',
@@ -416,10 +452,10 @@ const phrases = {
     'Revisión antes de grabar',
   ],
   incMp4: [
-    'MP4 for phone and TV',
-    'MP4 für Handy und TV',
-    'MP4 pour mobile et télévision',
-    'MP4 para móvil y televisión',
+    'MP4 for phone or TV',
+    'MP4 für Handy oder TV',
+    'MP4 pour mobile ou télévision',
+    'MP4 para móvil o televisión',
   ],
   extrasLede: [
     'Optional, added when you order.',

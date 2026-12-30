@@ -66,14 +66,24 @@ export type FilmRecipient = (typeof FILM_RECIPIENTS)[number];
 
 export const FILM_TYPES = ['couple', 'two-adults', 'kids'] as const;
 export type FilmType = (typeof FILM_TYPES)[number];
-export const FILM_ADDONS = [
+/** Extras chosen with the order, each at one price for every length. */
+export const FILM_ORDER_ADDONS = [
   'extraPerson',
   'letter',
   'radio',
   'book',
   'song',
 ] as const;
+/** `format` films the finished story again in the other format, priced by its length. */
+export const FILM_ADDONS = [...FILM_ORDER_ADDONS, 'format'] as const;
 export type FilmAddon = (typeof FILM_ADDONS)[number];
+/** Upright for phones or wide for TV: a film is drawn and filmed in one of them. */
+export const FILM_FORMATS = ['portrait', 'landscape'] as const;
+export type FilmFormat = (typeof FILM_FORMATS)[number];
+export const FILM_ASPECT_RATIOS = {
+  portrait: '9:16',
+  landscape: '16:9',
+} as const satisfies Record<FilmFormat, string>;
 export const FILM_TIERS = ['classic', 'extended', 'keepsake'] as const;
 export type FilmTier = (typeof FILM_TIERS)[number];
 export interface EventFilmConfig {
@@ -84,9 +94,18 @@ export interface EventFilmConfig {
   presetPrefix: string;
   tiers: Record<
     FilmTier,
-    { seconds: number; scenes: number; prices: Record<EventCurrency, number> }
+    {
+      seconds: number;
+      scenes: number;
+      prices: Record<EventCurrency, number>;
+      /** The same story filmed again in the other format. */
+      formatPrices: Record<EventCurrency, number>;
+    }
   >;
-  addons: Record<FilmAddon, Record<EventCurrency, number>>;
+  addons: Record<
+    (typeof FILM_ORDER_ADDONS)[number],
+    Record<EventCurrency, number>
+  >;
   sampleUrl: string | null;
   /**
    * Orders paid before this arrive in time. Later orders are sold without that promise.
@@ -97,9 +116,24 @@ export interface EventFilmConfig {
 
 /** Story length and price; the same for every event. */
 export const FILM_TIER_DETAILS: EventFilmConfig['tiers'] = {
-  classic: { seconds: 90, scenes: 12, prices: { eur: 3990, usd: 3999 } },
-  extended: { seconds: 120, scenes: 16, prices: { eur: 4990, usd: 4999 } },
-  keepsake: { seconds: 180, scenes: 24, prices: { eur: 5990, usd: 5999 } },
+  classic: {
+    seconds: 90,
+    scenes: 12,
+    prices: { eur: 3990, usd: 3999 },
+    formatPrices: { eur: 1990, usd: 1999 },
+  },
+  extended: {
+    seconds: 120,
+    scenes: 16,
+    prices: { eur: 4990, usd: 4999 },
+    formatPrices: { eur: 2490, usd: 2499 },
+  },
+  keepsake: {
+    seconds: 180,
+    scenes: 24,
+    prices: { eur: 5990, usd: 5999 },
+    formatPrices: { eur: 3490, usd: 3499 },
+  },
 };
 
 export const CHRISTMAS_FILM: EventFilmConfig & { cutoff: string } = {
@@ -234,23 +268,47 @@ export function filmOffered(
   return config.types.includes(type) && config.recipients.includes(recipient);
 }
 
+export function filmFormat(value: string): FilmFormat {
+  const format = FILM_FORMATS.find((key) => key === value);
+  if (!format) throw new Error('Unknown film format');
+  return format;
+}
+
+export function otherFilmFormat(format: FilmFormat): FilmFormat {
+  return format === 'portrait' ? 'landscape' : 'portrait';
+}
+
+export function filmAddonPrice(
+  config: EventFilmConfig,
+  currency: EventCurrency,
+  tier: FilmTier,
+  key: FilmAddon,
+) {
+  return key === 'format'
+    ? config.tiers[tier].formatPrices[currency]
+    : config.addons[key][currency];
+}
+
+/** What a checkout costs: the film with its extras, or only extras once it is paid. */
 export function filmPrice(
   config: EventFilmConfig,
   currency: EventCurrency,
-  tier: FilmTier | null,
+  { isPaid, tier }: { isPaid: boolean; tier: FilmTier },
   addons: readonly FilmAddon[],
   extraPeople: number,
 ) {
-  return (
-    (tier ? config.tiers[tier].prices[currency] : 0) +
-    addons.reduce(
-      (total, key) =>
-        total +
-        config.addons[key][currency] *
-          (key === 'extraPerson' ? extraPeople : 1),
-      0,
-    )
+  return addons.reduce(
+    (total, key) =>
+      total +
+      filmAddonPrice(config, currency, tier, key) *
+        (key === 'extraPerson' ? extraPeople : 1),
+    isPaid ? 0 : config.tiers[tier].prices[currency],
   );
+}
+
+/** The other format is sold once the buyer has seen the film; everything else goes into it. */
+export function filmAddonOpen(key: FilmAddon, phase: string) {
+  return (key === 'format') === (phase === 'ready');
 }
 
 export function filmAddonAllowed(key: FilmAddon, type: FilmType) {
@@ -270,11 +328,15 @@ export interface EventFilmView {
   /** Pet names; absent from an API deployed before pets existed. */
   pets?: string[];
   hasLetter: boolean;
-  files: Partial<Record<'tv' | 'book' | 'radio' | 'song' | 'print', string>>;
+  /** The format the buyer chose; `videoUrl` is that film. */
+  format: FilmFormat;
+  files: Partial<Record<'book' | 'radio' | 'song' | 'print', string>>;
 
   failureKind?: string | null;
   posterUrl?: string;
   videoUrl?: string;
+  /** The film in the other format, once it is bought and made. */
+  otherVideoUrl?: string;
   /** Attribution the score's licence asks for, shown beside the downloads. */
   musicCredit?: string;
   reviewUntil?: string;

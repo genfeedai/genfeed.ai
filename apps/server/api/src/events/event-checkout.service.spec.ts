@@ -133,6 +133,7 @@ describe('EventCheckoutService buyer identity', () => {
               filmType: CHRISTMAS_FILM.types[0],
               letter: null,
               names: ['Ada'],
+              phase: 'preview',
               tier: 'classic',
             }
           : null,

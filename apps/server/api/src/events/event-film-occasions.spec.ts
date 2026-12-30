@@ -28,6 +28,7 @@ const film = (filmType: string) => ({
   filmType,
   letter: null,
   names: ['Noa', 'Mia'],
+  phase: 'preview',
   tier: 'classic',
 });
 

@@ -11,6 +11,11 @@ import { storySchema } from '@api/events/event-film-story';
 import { runFilmWorkflow } from '@api/events/event-film-workflow';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import {
+  FILM_ASPECT_RATIOS,
+  filmFormat,
+  otherFilmFormat,
+} from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -261,12 +266,18 @@ export class EventFilmFulfilmentService
     if (film.addons.includes('book')) await run('story-picture-book', values);
     if (film.addons.includes('radio')) await run('story-radio-play', values);
     const song = film.items.find((row) => row.kind === 'song')?.storageKey;
-    await run('story-film-render', {
-      ...values,
-      songUrl: song
-        ? await this.files.getPresignedDownloadUrlForObjectKey(song)
-        : '',
-    });
+    const format = filmFormat(film.format);
+    const formats = film.addons.includes('format')
+      ? [format, otherFilmFormat(format)]
+      : [format];
+    for (const key of formats)
+      await run('story-film-render', {
+        ...values,
+        aspectRatio: FILM_ASPECT_RATIOS[key],
+        songUrl: song
+          ? await this.files.getPresignedDownloadUrlForObjectKey(song)
+          : '',
+      });
     return 'ready';
   }
 }

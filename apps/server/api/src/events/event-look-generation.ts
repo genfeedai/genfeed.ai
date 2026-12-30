@@ -25,7 +25,7 @@ import { SEASONAL_PRESET_DATA } from '@genfeedai/contracts/constants/generated/p
 export const EVENT_IMAGE_COST_CENTS = 5;
 
 export interface EventImageRequest {
-  aspectRatio?: '1:1' | '9:16' | 'match_input_image';
+  aspectRatio?: '16:9' | '9:16' | 'match_input_image';
   negativePrompt?: string;
   prompt: string;
   /** The pictures the model works from, the most binding one first. */

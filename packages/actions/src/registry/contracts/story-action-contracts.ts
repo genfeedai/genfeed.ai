@@ -25,8 +25,7 @@ export const STORY_ACTION_CONTRACTS = {
     inputSchema: closedObjectSchema(
       {
         format: STRING_SCHEMA,
-        portrait: JSON_DOCUMENT_SCHEMA,
-        landscape: JSON_DOCUMENT_SCHEMA,
+        aspectRatio: STRING_SCHEMA,
         endSlate: STRING_SCHEMA,
         clips: arraySchema(JSON_DOCUMENT_SCHEMA),
         narration: arraySchema(JSON_DOCUMENT_SCHEMA),
@@ -38,18 +37,15 @@ export const STORY_ACTION_CONTRACTS = {
       },
       ['clips', 'narration', 'title'],
     ),
-    outputSchema: closedObjectSchema(
-      {
-        videoUrl: NON_EMPTY_STRING_SCHEMA,
-        tvVideoUrl: NON_EMPTY_STRING_SCHEMA,
-      },
-      ['videoUrl', 'tvVideoUrl'],
-    ),
+    outputSchema: closedObjectSchema({ videoUrl: NON_EMPTY_STRING_SCHEMA }, [
+      'videoUrl',
+    ]),
   },
   'story.picture-book': {
     inputSchema: closedObjectSchema(
       {
         pageCount: INTEGER_SCHEMA,
+        aspectRatio: STRING_SCHEMA,
         scenes: arraySchema(JSON_DOCUMENT_SCHEMA),
         locale: STRING_SCHEMA,
         title: STRING_SCHEMA,

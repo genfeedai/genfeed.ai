@@ -76,6 +76,8 @@ function addPets(scope: ReturnType<typeof within>) {
 }
 
 const f = flowCopy('en');
+/** A format tile, whose name also carries its note. */
+const format = (key: 'portrait' | 'landscape') => new RegExp(`^${f(key)}`);
 const press = (name: string) =>
   fireEvent.click(screen.getByRole('button', { name }));
 const pick = (name: string) =>
@@ -254,6 +256,14 @@ describe('Christmas film', () => {
       next();
       // The face comes from a photo, or from taps when there is none.
       const file = scope.getByLabelText('Mia');
+      // A phone starts upright; the buyer can still choose the wide film.
+      expect(
+        scope.getByRole('radio', { name: format('portrait') }),
+      ).toBeChecked();
+      if (mode === 'describe')
+        fireEvent.click(
+          scope.getByRole('radio', { name: format('landscape') }),
+        );
       if (mode === 'together') {
         fireEvent.change(file, {
           target: { files: [photo('private.txt', 'text/plain')] },
@@ -359,6 +369,7 @@ describe('Christmas film', () => {
           expect.objectContaining({
             names: ['Mia'],
             email: 'mia@example.com',
+            format: mode === 'describe' ? 'landscape' : 'portrait',
             // The "from" price of the page, not a longer film.
             tier: 'classic',
             narrator:
@@ -422,6 +433,30 @@ describe('Christmas film', () => {
       expect(window.localStorage.getItem(draftKey)).toBeNull();
     },
   );
+  it('starts with a wide film on a computer and an upright one on a phone', () => {
+    for (const [isMouse, chosen] of [
+      [true, 'landscape'],
+      [false, 'portrait'],
+    ] as const) {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: isMouse && query === '(pointer: fine)',
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }));
+      window.localStorage.clear();
+      window.history.replaceState(
+        null,
+        '',
+        '/christmas/start?recipient=partner',
+      );
+      const form = render(page);
+      answerStory();
+      typeName('Mia');
+      next();
+      expect(screen.getByRole('radio', { name: format(chosen) })).toBeChecked();
+      form.unmount();
+    }
+  });
   it('keeps the step in the address, so Back returns to the previous question', async () => {
     const { t } = filmCopy('en');
     const heading = (key: string) =>
@@ -550,6 +585,7 @@ describe('Christmas film', () => {
   it.each([
     '{"version":1,"draft":{"cast":[]}}',
     '{"version":2,"draft":{"cast":[]}}',
+    '{"version":3,"draft":{"cast":[]}}',
   ])(
     'starts over from the gift in the link when the saved answers are %s',
     (saved) => {

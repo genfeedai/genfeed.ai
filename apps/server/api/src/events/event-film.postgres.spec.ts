@@ -116,6 +116,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
     locale: 'de',
     recipient: 'kids',
     filmType: 'kids',
+    format: 'portrait',
     tier: 'classic',
     answers: ['toy'],
     descriptions: ['round glasses'],
@@ -597,11 +598,13 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
   });
 
   it.each(FILM_TIERS)(
-    'resumes the %s workflow through review, approved extras and both exports',
+    'resumes the %s workflow through review, approved extras and the other format',
     async (tier) => {
       const kids = tier === 'classic';
+      const format = tier === 'extended' ? 'landscape' : 'portrait';
       const { token } = await service.preview({
         ...dto,
+        format,
         tier,
         email: tier + email,
         names: ['Lou', 'Noa', 'Ari'],
@@ -736,8 +739,9 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       const ready = await service.view(token);
       expect(ready.phase).toBe('ready');
       expect(ready.videoUrl).toContain('.mp4');
-      expect(ready.files.tv).toContain('.mp4');
-      expect(ready.files.tv).not.toEqual(ready.videoUrl);
+      expect(ready.format).toBe(format);
+      // Only the format the buyer chose was filmed.
+      expect(ready.otherVideoUrl).toBeUndefined();
       expect(ready.musicCredit).toBe('Music: Carol, CC BY 4.0');
       expect(seen).toContain('Edited line 0');
       expect(sent).toEqual(['preview', 'review', 'ready']);
@@ -757,8 +761,11 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       const rows = await prisma.eventFilmItem.findMany({
         where: { orderId: id },
       });
-      const clips = rows.filter((row) => row.kind === 'clip');
+      const isWide = format === 'landscape';
+      const [own, other] = isWide ? ['wideClip', 'clip'] : ['clip', 'wideClip'];
+      const clips = rows.filter((row) => row.kind === own);
       expect(clips).toHaveLength(count);
+      expect(rows.some((row) => row.kind === other)).toBe(false);
       // Scenes copy the poster's characters.
       const cover = rows.find((row) => row.kind === 'cover')?.storageKey;
       const drawings = replicate.state.submissions
@@ -768,14 +775,15 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
         .map(({ input }) => input as Record<string, unknown>);
       const drawn = (ratio: string) =>
         drawings.filter((input) => input.aspect_ratio === ratio);
-      expect(drawn('9:16')).toHaveLength(1);
-      expect(drawn('1:1')).toHaveLength(count);
+      // The poster is upright; the scenes have the shape of the film.
+      expect(drawn('9:16')).toHaveLength(isWide ? 1 : count + 1);
+      expect(drawn('16:9')).toHaveLength(isWide ? count : 0);
       expect(drawings).toHaveLength(count + 1);
       expect(
-        drawn('1:1').every((input) =>
-          String((input.image_input as string[])[0]).endsWith(String(cover)),
+        drawings.filter((input) =>
+          String((input.image_input as string[])?.[0]).endsWith(String(cover)),
         ),
-      ).toBe(true);
+      ).toHaveLength(count);
       // Every still and clip came from the shared service; stills one at a time.
       expect(
         replicate.state.submissions.filter(
@@ -796,6 +804,34 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
         (await prisma.eventOrder.findUniqueOrThrow({ where: { id } }))
           .costCents,
       ).toBe(rows.reduce((total, row) => total + row.costCents, 0));
+
+      // The buyer adds the other format to the finished film.
+      const before = replicate.state.submissions.length;
+      await prisma.eventFilm.update({
+        where: { orderId: id },
+        data: {
+          addons: { push: 'format' },
+          phase: 'render',
+          nextRunAt: new Date(),
+        },
+      });
+      const during = await service.view(token);
+      expect(during.videoUrl).toEqual(ready.videoUrl);
+      expect(during.otherVideoUrl).toBeUndefined();
+      await advance();
+      const both = await service.view(token);
+      expect(both.phase).toBe('ready');
+      expect(both.videoUrl).toEqual(ready.videoUrl);
+      expect(both.otherVideoUrl).toContain('.mp4');
+      expect(both.otherVideoUrl).not.toEqual(both.videoUrl);
+      // It is filmed from the pictures the buyer approved: nothing is redrawn,
+      // and nothing of the first film is made again.
+      const added = replicate.state.submissions.slice(before);
+      expect(added).toHaveLength(count);
+      for (const { input, model } of added) {
+        expect(model).toBe(MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH);
+        expect(input).toMatchObject({ aspect_ratio: isWide ? '9:16' : '16:9' });
+      }
     },
     60000,
   );

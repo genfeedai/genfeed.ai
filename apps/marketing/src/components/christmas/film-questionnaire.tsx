@@ -55,6 +55,7 @@ import {
   suggestionOf,
 } from './film-flow';
 import { flowCopy } from './film-flow-copy';
+import { deviceFilmFormat, FilmFormatField } from './film-format-field';
 import { FilmLooksField } from './film-looks-field';
 import { FilmNamesField, filmPerson } from './film-names-field';
 import { FilmPetFields, filmPet, isFilmPetComplete } from './film-pet-fields';
@@ -130,6 +131,7 @@ function startingDraft(
     cast: castFor(type),
     email: '',
     extras: [],
+    format: deviceFilmFormat(),
     narrator: voices[0].id,
     pets: [],
     step: 0,
@@ -175,7 +177,16 @@ export default function FilmQuestionnaire({
       draftKey,
     ),
   );
-  const { answers, asksRecipient, cast, extras, pets, narrator, email } = draft;
+  const {
+    answers,
+    asksRecipient,
+    cast,
+    extras,
+    format,
+    pets,
+    narrator,
+    email,
+  } = draft;
   const [photos, setPhotos] = useState<Record<string, FilmPhoto>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -356,6 +367,7 @@ export default function FilmQuestionnaire({
         filmType: type,
         // The shortest film: the "from" price a buyer came for. The order page offers the longer ones.
         tier: 'classic',
+        format,
         names,
         pets: pets.length ? pets.map(filmPet) : undefined,
         narrator,
@@ -401,6 +413,14 @@ export default function FilmQuestionnaire({
       onChange={(e) =>
         change({ answers: withAnswer(q.key, e.target.value || undefined) })
       }
+    />
+  );
+  const formatField = (
+    <FilmFormatField
+      isDisabled={busy}
+      locale={locale}
+      value={format}
+      onChange={(next) => change({ format: next })}
     />
   );
   const [title, help] = {
@@ -538,6 +558,7 @@ export default function FilmQuestionnaire({
               }}
             />
           ))}
+          {formatField}
           <div className="flex flex-col gap-2">
             {people.length > 1 && (
               <Button
@@ -588,6 +609,8 @@ export default function FilmQuestionnaire({
         ))}
       {current.kind === 'email' && (
         <>
+          {/* A photos order has no photo step to choose the format on. */}
+          {photoOrderToken && formatField}
           {!photoOrderToken && (
             <>
               <Input
