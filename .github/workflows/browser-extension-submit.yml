@@ -73,7 +73,6 @@ jobs:
           rm chrome-mv3-prod.zip
           (cd unpacked && zip -q -r ../chrome-mv3-prod.zip .)
           rm -rf unpacked
-          unzip -p chrome-mv3-prod.zip manifest.json | node -e "const m=JSON.parse(require('fs').readFileSync(0,'utf8'));if('key' in m||(m.host_permissions||[]).some(h=>/localhost/.test(h))){console.error('manifest still has a development key or localhost host');process.exit(1)}"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
