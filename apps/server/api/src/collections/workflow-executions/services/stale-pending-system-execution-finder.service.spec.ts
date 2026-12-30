@@ -146,7 +146,7 @@ describe('StalePendingSystemExecutionFinderService', () => {
       );
     });
 
-    it('selects createdAt and cancelRequestedAt so the caller can build the next cursor and honour a drain cancellation intent (#5450)', async () => {
+    it('selects createdAt so the caller can build the next cursor', async () => {
       const findMany = vi.fn().mockResolvedValue([]);
       const prisma = { workflowExecution: { findMany } };
       const service = new StalePendingSystemExecutionFinderService(
@@ -158,7 +158,6 @@ describe('StalePendingSystemExecutionFinderService', () => {
       expect(findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           select: {
-            cancelRequestedAt: true,
             createdAt: true,
             id: true,
             organizationId: true,
@@ -396,7 +395,6 @@ describe('StalePendingSystemExecutionFinderService', () => {
       const [base, agentTurn] = args.where.AND;
       expect(base).toEqual(
         expect.objectContaining({
-          cancelRequestedAt: null,
           createdAt: { gte: createdAfter, lt: createdBefore },
           isDeleted: false,
           status: 'PENDING',

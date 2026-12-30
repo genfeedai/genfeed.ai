@@ -26,7 +26,6 @@ import { VideoCompletionCoreModule } from '@api/services/video-completion/video-
 import {
   PLATFORM_SCHEDULE_QUEUE,
   PUBLISH_SWEEP_QUEUE,
-  WORKFLOW_EXECUTION_QUEUE,
 } from '@genfeedai/contracts/queue';
 import { ConfigModule as LibsConfigModule } from '@libs/config/config.module';
 import { LoggerModule } from '@libs/logger/logger.module';
@@ -128,8 +127,6 @@ import { DailyBriefScheduleService } from './daily-brief-schedule.service';
         },
         name: PUBLISH_SWEEP_QUEUE,
       },
-      // The registry drains platform-sweep jobs queued here before #5162.
-      { name: WORKFLOW_EXECUTION_QUEUE },
     ),
     CronTurboRunModule,
     CronAvatarTwinsModule,

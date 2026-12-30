@@ -45,7 +45,6 @@ describe('PublishSweepsProcessor', () => {
         unused,
         unused,
         unused,
-        unused,
       ),
     );
   });

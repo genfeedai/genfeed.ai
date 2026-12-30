@@ -13,8 +13,7 @@
  *    existed, or a spread that could hide a missing field from a quick read.
  * 2. A NEW `@InjectQueue(WORKFLOW_EXECUTION_QUEUE | PLATFORM_SYSTEM_WORKFLOW_QUEUE
  *    | WORKFLOW_BACKGROUND_QUEUE | SCHEDULED_PUBLISH_QUEUE)` outside the one service that owns routing
- *    (`WorkflowExecutionQueueService`) and the one documented boot-drain
- *    exception (`PlatformScheduleRegistryService`, #5162/#5252). Injecting
+ *    (`WorkflowExecutionQueueService`). Injecting
  *    one of these queues directly lets a producer call `Queue.add()` on it
  *    and skip `dispatchClass` entirely — the required-option type only
  *    guards `queueSystemWorkflow` itself, not the raw BullMQ `Queue`.
@@ -48,10 +47,7 @@ const ROUTED_QUEUE_TOKEN_NAMES = new Set([
   'SCHEDULED_PUBLISH_QUEUE',
 ]);
 
-/**
- * The routing service may inject all routed queues. The registry exception
- * is checked separately and permits only the execution queue for its boot drain.
- */
+/** The routing service may inject all routed queues. */
 const ALLOWED_INJECT_QUEUE_FILES = new Set([
   'apps/server/api/src/collections/workflows/services/workflow-execution-queue.service.ts',
 ]);
@@ -147,15 +143,11 @@ function findInjectQueueViolations(
       const token = tokenExpression
         ? routedTokens.get(tokenExpression)
         : undefined;
-      const isBootDrain =
-        relativeFile ===
-          'apps/server/workers/src/scheduling/platform-schedule-registry.service.ts' &&
-        token === 'WORKFLOW_EXECUTION_QUEUE';
-      if (isInjectQueue && token && !isBootDrain) {
+      if (isInjectQueue && token) {
         violations.push({
           file: relativeFile,
           line: getLine(sourceFile, node),
-          message: `@InjectQueue(${tokenExpression}) is only allowed in WorkflowExecutionQueueService (or the documented #5162 boot drain) — a producer must route through queueSystemWorkflow's required dispatchClass instead of injecting this queue directly.`,
+          message: `@InjectQueue(${tokenExpression}) is only allowed in WorkflowExecutionQueueService — a producer must route through queueSystemWorkflow's required dispatchClass instead of injecting this queue directly.`,
         });
       }
     }

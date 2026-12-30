@@ -10371,7 +10371,6 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
   WorkflowExecution: {
     allFields: [
       'campaignId',
-      'cancelRequestedAt',
       'canonicalId',
       'clipperContinuityProject',
       'clipperGenerationProject',
