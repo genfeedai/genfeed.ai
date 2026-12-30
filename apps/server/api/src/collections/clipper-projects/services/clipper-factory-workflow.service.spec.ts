@@ -315,6 +315,56 @@ describe('ClipperFactoryWorkflowService', () => {
       });
     });
 
+    it.each([
+      [
+        'clip_source_youtube_refused',
+        'YouTube refused to let us download this video. Upload the video file instead.',
+        false,
+        'YouTube refused to let us download this video. Upload the video file instead.',
+      ],
+      [
+        'clip_source_youtube_private',
+        'This YouTube video is private. Upload the video file instead.',
+        false,
+        'This YouTube video is private. Upload the video file instead.',
+      ],
+      [
+        'clip_source_youtube_unavailable',
+        'This YouTube video is not available. Upload the video file instead.',
+        false,
+        'This YouTube video is not available. Upload the video file instead.',
+      ],
+      [
+        'clip_source_too_long',
+        'Clip sources may be up to 6 hours long.',
+        false,
+        'Clip sources may be up to 6 hours long.',
+      ],
+      [
+        'clip_source_youtube_download_failed',
+        'We could not download this video from YouTube. Try again, or upload the video file.',
+        true,
+        'yt-dlp exited with code 1: ERROR: [youtube] abc: HTTP Error 503',
+      ],
+    ])(
+      'stores %s with its plain message',
+      async (code, message, retryable, thrown) => {
+        const world = setup();
+
+        await world.fail(
+          `Nodes failed: prepare-source: Audio extraction job 7 failed: ${thrown}`,
+        );
+
+        expect(world.project()).toMatchObject({
+          config: {
+            source: { failure: { code, message, retryable }, status: 'failed' },
+          },
+          error: message,
+          status: 'failed',
+        });
+      },
+    );
+
     it('keeps a completed source once clips exist', async () => {
       const world = setup();
       world.addClip('clip-1');

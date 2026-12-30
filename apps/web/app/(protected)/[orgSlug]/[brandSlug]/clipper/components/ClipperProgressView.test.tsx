@@ -27,9 +27,12 @@ function renderApproval() {
   render(
     <ClipperProgressView
       clipsService={clipsService as unknown as ClipperApiService}
-      isRetrying={false}
+      error={null}
+      isSubmitting={false}
       onRetryFailedClips={vi.fn()}
       onRetrySource={vi.fn()}
+      onUploadInstead={vi.fn()}
+      uploadProgress={0}
       project={{
         clips: [],
         highlights: [],
@@ -57,9 +60,12 @@ describe('ClipperProgressView hook approval', () => {
       render(
         <ClipperProgressView
           clipsService={{} as ClipperApiService}
-          isRetrying={false}
+          error={null}
+          isSubmitting={false}
           onRetryFailedClips={vi.fn()}
           onRetrySource={onRetrySource}
+          onUploadInstead={vi.fn()}
+          uploadProgress={0}
           project={{
             clips: [],
             highlights: [],
@@ -143,9 +149,12 @@ describe('ClipperProgressView hook approval', () => {
       render(
         <ClipperProgressView
           clipsService={{} as ClipperApiService}
-          isRetrying={false}
+          error={null}
+          isSubmitting={false}
           onRetryFailedClips={vi.fn()}
           onRetrySource={vi.fn()}
+          onUploadInstead={vi.fn()}
+          uploadProgress={0}
           project={{
             clips,
             error: 'Avatar provider rejected the job',

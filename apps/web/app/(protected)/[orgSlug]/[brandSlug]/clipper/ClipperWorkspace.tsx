@@ -41,9 +41,11 @@ import ClipperNewPane from './components/ClipperNewPane';
 import ClipperProgressView from './components/ClipperProgressView';
 import ClipperProjectsPane from './components/ClipperProjectsPane';
 import ClipperReferenceFrameSelector from './components/ClipperReferenceFrameSelector';
+import ClipperSourceFailureActions from './components/ClipperSourceFailureActions';
 import ClipperSourcePreview from './components/ClipperSourcePreview';
 import HighlightReviewCard from './components/HighlightReviewCard';
 import { useStudioClipperPage } from './useStudioClipperPage';
+import { clipperSourceFailureKey } from './utils/clipper-source-failure-key';
 
 const PROVIDER_OPTIONS: Array<
   Omit<ProviderOption, 'description'> & {
@@ -181,6 +183,7 @@ function ClipperProjectControls({
   handleRetrySource,
   handleSelectReferenceFrame,
   handleStartFromYoutube,
+  handleUploadInstead,
   identityDefaults,
   isHydrating,
   isSubmitting,
@@ -264,11 +267,14 @@ function ClipperProjectControls({
     return (
       <ClipperProgressView
         project={project}
-        isRetrying={isSubmitting}
+        error={error}
+        isSubmitting={isSubmitting}
         selectedCount={project.estimatedClips ?? selectedCount}
         clipsService={clipsService}
         onRetryFailedClips={handleRetryFailedClips}
         onRetrySource={handleRetrySource}
+        onUploadInstead={handleUploadInstead}
+        uploadProgress={uploadProgress}
       />
     );
   }
@@ -277,8 +283,8 @@ function ClipperProjectControls({
     const isAnalyzing =
       project.status !== 'analyzed' && project.status !== 'failed';
     const isManagedProvider = avatarProvider === 'genfeedai';
-    const isSourceRetryExhausted = Boolean(
-      project.source && project.source.retryCount >= project.source.maxRetries,
+    const sourceFailureKey = clipperSourceFailureKey(
+      project.source?.failure?.code,
     );
     const hasSelectedReference = Boolean(
       project.referenceFrames?.selectedCandidateId,
@@ -297,7 +303,7 @@ function ClipperProjectControls({
             {isAnalyzing
               ? t('processingSource')
               : project.status === 'failed'
-                ? 'Analysis failed. Please try again.'
+                ? t('sourceNotAnalyzed')
                 : editedHighlights.length > 0
                   ? `Found ${editedHighlights.length} highlights. Edit scripts, deselect weak clips, then generate.`
                   : null}
@@ -318,28 +324,22 @@ function ClipperProjectControls({
         ) : project.status === 'failed' ? (
           <div className="space-y-3">
             <Alert variant="destructive">
-              {project.source?.failure?.message ??
-                project.error ??
-                t('sourceProcessingFailed')}
+              {sourceFailureKey
+                ? t(sourceFailureKey)
+                : (project.source?.failure?.message ??
+                  project.error ??
+                  t('sourceProcessingFailed'))}
             </Alert>
-            {project.source?.status === 'failed' &&
-            project.source.failure?.retryable ? (
-              <>
-                <Button
-                  size={ButtonSize.SM}
-                  variant={ButtonVariant.SECONDARY}
-                  withWrapper={false}
-                  isDisabled={isSubmitting || isSourceRetryExhausted}
-                  onClick={handleRetrySource}
-                >
-                  {t('retrySourceProcessing')}
-                </Button>
-                {isSourceRetryExhausted ? (
-                  <InlineMessage size="xs" tone="muted">
-                    {t('sourceRetryLimitReached')}
-                  </InlineMessage>
-                ) : null}
-              </>
+            {project.source?.status === 'failed' ? (
+              <ClipperSourceFailureActions
+                error={error}
+                isSubmitting={isSubmitting}
+                mode={project.mode}
+                onRetrySource={handleRetrySource}
+                onUploadInstead={handleUploadInstead}
+                source={project.source}
+                uploadProgress={uploadProgress}
+              />
             ) : null}
           </div>
         ) : editedHighlights.length === 0 ? (

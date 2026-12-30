@@ -36,7 +36,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject } from '@nestjs/common';
-import { Job } from 'bullmq';
+import { type Job, UnrecoverableError } from 'bullmq';
 
 const VIDEO_WORKER = withLongJobWorkerOptions({ concurrency: 2 });
 @Processor(QUEUE_NAMES.VIDEO_PROCESSING, VIDEO_WORKER)
@@ -752,7 +752,7 @@ export class VideoProcessor extends WorkerHost {
           sourceDurationSeconds !== undefined &&
           sourceDurationSeconds > maxDurationSeconds
         ) {
-          throw new Error(
+          throw new UnrecoverableError(
             params.maxDurationSeconds === undefined
               ? 'Clip sources may be up to 6 hours long.'
               : YtDlpService.sourceTooLongMessage(maxDurationSeconds),
@@ -790,7 +790,7 @@ export class VideoProcessor extends WorkerHost {
             await this.ffmpegService.getVideoMetadata(inputPath);
           // An unreadable length is refused too: this limit bounds paid work.
           if (!(Number(format?.duration) <= params.maxDurationSeconds)) {
-            throw new Error(
+            throw new UnrecoverableError(
               YtDlpService.sourceTooLongMessage(params.maxDurationSeconds),
             );
           }

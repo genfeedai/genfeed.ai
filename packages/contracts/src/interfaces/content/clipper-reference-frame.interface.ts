@@ -88,9 +88,13 @@ export interface ClipperProjectReadResponse {
   referenceFrames?: ClipperReferenceFrameSet;
   source?: import('./clipper-source.interface').ClipperSourceContract;
   settings?: {
+    avatarId?: string;
+    avatarProvider?: string;
     maxClips?: number;
     minViralityScore?: number;
     mode?: string;
+    preset?: string;
+    voiceId?: string;
   };
   transcriptText?: string;
   sourceVideoUrl?: string;

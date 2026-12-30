@@ -38,6 +38,34 @@ export const CLIPPER_PROCESSING_FLOWS = ['quick', 'review'] as const;
 
 export type ClipProcessingFlow = (typeof CLIPPER_PROCESSING_FLOWS)[number];
 
+/**
+ * YouTube downloads that a retry cannot fix. The files service throws the
+ * message and logs what yt-dlp said, so its raw text never reaches a person.
+ */
+export const YOUTUBE_SOURCE_FAILURES = [
+  {
+    code: 'clip_source_youtube_refused',
+    message:
+      'YouTube refused to let us download this video. Upload the video file instead.',
+  },
+  {
+    code: 'clip_source_youtube_private',
+    message: 'This YouTube video is private. Upload the video file instead.',
+  },
+  {
+    code: 'clip_source_youtube_unavailable',
+    message:
+      'This YouTube video is not available. Upload the video file instead.',
+  },
+] as const;
+
+export type YoutubeSourceFailureCode =
+  (typeof YOUTUBE_SOURCE_FAILURES)[number]['code'];
+
+export const CLIPPER_SOURCE_DOWNLOAD_FAILED_CODE =
+  'clip_source_youtube_download_failed';
+export const CLIPPER_SOURCE_TOO_LONG_CODE = 'clip_source_too_long';
+
 export interface ClipperSourceFailure {
   code: string;
   message: string;

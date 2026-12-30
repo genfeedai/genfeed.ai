@@ -14,6 +14,7 @@ const mockGetToken = vi.fn();
 const mockGenerateClips = vi.fn();
 let tokenReader = mockGetToken;
 let orgId = 'org-1';
+let brandConfig: Record<string, string> | undefined;
 const mockPush = vi.fn();
 const mockSaveDraft = vi.fn();
 const mockRetrySource = vi.fn();
@@ -23,7 +24,10 @@ const mockFinalizeUpload = vi.fn();
 const mockUpdateProject = vi.fn();
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
-  useBrand: () => ({ selectedBrand: { id: 'brand-1' }, settings: null }),
+  useBrand: () => ({
+    selectedBrand: { agentConfig: brandConfig, id: 'brand-1' },
+    settings: null,
+  }),
 }));
 
 vi.mock('@genfeedai/hooks/auth/use-auth-identity/use-auth-identity', () => ({
@@ -71,12 +75,14 @@ vi.mock('./services/clipper-api.service', () => ({
 
 import {
   CLIPPER_DRAFT_AUTOSAVE_DELAY_MS,
-  resolveAvatarProviderSelection,
   resolveClipperStepFromStatus,
-  resolveQuickAvatarIdentity,
-  resolveStudioClipperIdentityDefaults,
   useStudioClipperPage,
 } from './useStudioClipperPage';
+import {
+  resolveAvatarProviderSelection,
+  resolveQuickAvatarIdentity,
+  resolveStudioClipperIdentityDefaults,
+} from './utils/clipper-identity';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -327,6 +333,124 @@ describe('uploaded source', () => {
       'The uploaded clip source is not supported audio or video media.',
     );
     expect(mockUpdateProject).not.toHaveBeenCalled();
+  });
+});
+
+describe('uploading the file after YouTube refused the link', () => {
+  /** Opens the failed project fresh, as after a reload, and uploads a file. */
+  async function replace(failed: {
+    flow: 'quick' | 'review';
+    name?: string;
+    settings: Record<string, unknown>;
+  }) {
+    mockGetProject.mockResolvedValue({
+      name: failed.name,
+      settings: failed.settings,
+      source: { flow: failed.flow, kind: 'youtube', status: 'failed' },
+      status: 'failed',
+    });
+    mockGetHookApproval.mockResolvedValue(null);
+    mockPrepareUpload.mockResolvedValue({
+      ingredientId: 'ingredient-1',
+      projectId: 'uploaded-project-1',
+      uploadUrl: 'https://uploads.test/ingredient-1',
+    });
+    mockUploadSource.mockResolvedValue(undefined);
+    mockFinalizeUpload.mockResolvedValue({ status: 'pending' });
+    const { result } = renderHook(() =>
+      useStudioClipperPage({ projectId: 'refused-project' }),
+    );
+    await waitFor(() => expect(result.current.isHydrating).toBe(false));
+    const file = new File(['clip'], 'talk.mp4', { type: 'video/mp4' });
+
+    await act(async () => {
+      await result.current.handleUploadInstead(file);
+    });
+
+    return { file, request: mockPrepareUpload.mock.calls[0]?.[0], result };
+  }
+
+  afterEach(() => {
+    brandConfig = undefined;
+  });
+
+  it('starts a new project with the same flow and settings', async () => {
+    const { file, request, result } = await replace({
+      flow: 'review',
+      name: 'Talk',
+      settings: { maxClips: 4, minViralityScore: 70, mode: 'raw-cut' },
+    });
+
+    expect(request).toMatchObject({
+      draftProjectId: undefined,
+      filename: 'talk.mp4',
+      flow: 'review',
+      maxClips: 4,
+      minViralityScore: 70,
+      mode: 'raw-cut',
+      name: undefined,
+    });
+    expect(mockUploadSource.mock.calls[0]?.[1]).toBe(file);
+    expect(mockFinalizeUpload).toHaveBeenCalledWith(
+      'uploaded-project-1',
+      'ingredient-1',
+    );
+    expect(result.current.error).toBeNull();
+  });
+
+  it.each([
+    ['were removed', undefined],
+    ['changed', { heygenAvatarId: 'new-avatar', heygenVoiceId: 'new-voice' }],
+  ])(
+    'keeps the avatar and voice of the failed project when the defaults %s',
+    async (_name, defaults) => {
+      brandConfig = defaults;
+
+      const { request, result } = await replace({
+        flow: 'quick',
+        settings: {
+          avatarId: 'saved-avatar',
+          avatarProvider: 'argil',
+          mode: 'avatar',
+          voiceId: 'saved-voice',
+        },
+      });
+
+      expect(result.current.error).toBeNull();
+      expect(request).toMatchObject({
+        avatarId: 'saved-avatar',
+        avatarProvider: 'argil',
+        voiceId: 'saved-voice',
+      });
+    },
+  );
+
+  it('uses the brand defaults when the failed project saved none', async () => {
+    brandConfig = { heygenAvatarId: 'new-avatar', heygenVoiceId: 'new-voice' };
+
+    const { request } = await replace({
+      flow: 'quick',
+      settings: { mode: 'avatar' },
+    });
+
+    expect(request).toMatchObject({
+      avatarId: 'new-avatar',
+      avatarProvider: 'heygen',
+      voiceId: 'new-voice',
+    });
+  });
+
+  it.each([
+    ['[podcast] Episode 12', '[podcast] Episode 12'],
+    ['Renamed episode', '[podcast] Renamed episode'],
+  ])('keeps "%s" a podcast', async (name, sent) => {
+    const { request } = await replace({
+      flow: 'review',
+      name,
+      settings: { mode: 'raw-cut', preset: 'podcast' },
+    });
+
+    expect(request).toMatchObject({ flow: 'review', name: sent });
   });
 });
 

@@ -5,12 +5,9 @@ import {
   type ClipProcessingFlow,
   type ClipperDraftSourceKind,
   type ClipperProjectReadResponse,
-  type IBrand,
-  type IOrganizationSetting,
   isClipperResultMode,
 } from '@genfeedai/contracts/interfaces';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
-import { readString } from '@genfeedai/utils/data/extract.util';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useDocumentVisibility } from '@hooks/ui/use-document-visibility/use-document-visibility';
@@ -33,9 +30,6 @@ import type {
   ClipperStep,
   IHighlight,
   ProjectState,
-  StudioClipperIdentityContext,
-  StudioClipperIdentityDefaults,
-  StudioClipperIdentityField,
 } from '@/props/studio/clipper.props';
 import type {
   QueuedClipperDraftSave,
@@ -43,6 +37,12 @@ import type {
 } from '@/props/studio/clipper-api.props';
 import { ClipperApiService } from './services/clipper-api.service';
 import { buildGenerateClipsPayload } from './utils/build-generate-clips-payload';
+import {
+  readReplacedProject,
+  resolveAvatarProviderSelection,
+  resolveQuickAvatarIdentity,
+  resolveStudioClipperIdentityDefaults,
+} from './utils/clipper-identity';
 import { loadClipperProject } from './utils/load-clipper-project';
 
 /** Debounce for new-project form autosave; a save lands well inside 2 s. */
@@ -53,132 +53,6 @@ const TERMINAL_PROJECT_STATUSES = new Set([
   'failed',
   'partially-completed',
 ]);
-
-function isHeygenProvider(provider?: string | null): boolean {
-  return provider?.toLowerCase() === 'heygen';
-}
-
-function resolveHeygenVoiceRef(
-  ref:
-    | NonNullable<IBrand['agentConfig']>['defaultVoiceRef']
-    | IOrganizationSetting['defaultVoiceRef']
-    | undefined,
-): string | undefined {
-  if (
-    ref?.source !== 'catalog' ||
-    !isHeygenProvider(ref.provider) ||
-    !ref.externalVoiceId
-  ) {
-    return undefined;
-  }
-
-  return readString(ref.externalVoiceId);
-}
-
-/**
- * Mirrors the API's legacy voice fallback (`defaultVoiceProvider` +
- * `defaultVoiceId`) so a brand configured that way is not blocked locally
- * before the server resolver ever runs.
- */
-function resolveHeygenVoiceFallback(
-  provider?: string | null,
-  voiceId?: string | null,
-): string | undefined {
-  return isHeygenProvider(provider) ? readString(voiceId) : undefined;
-}
-
-export function resolveStudioClipperIdentityDefaults({
-  selectedBrand,
-  settings,
-}: StudioClipperIdentityContext): StudioClipperIdentityDefaults {
-  const brandConfig = selectedBrand?.agentConfig;
-  const brandAvatarId =
-    readString(brandConfig?.defaultAvatarRef?.lookId) ??
-    readString(brandConfig?.heygenAvatarId);
-  const organizationAvatarId = readString(settings?.defaultAvatarRef?.lookId);
-  const brandVoiceId =
-    readString(brandConfig?.heygenVoiceId) ??
-    resolveHeygenVoiceRef(brandConfig?.defaultVoiceRef) ??
-    resolveHeygenVoiceFallback(
-      brandConfig?.defaultVoiceProvider,
-      brandConfig?.defaultVoiceId,
-    );
-  const organizationVoiceId =
-    resolveHeygenVoiceRef(settings?.defaultVoiceRef) ??
-    resolveHeygenVoiceFallback(
-      settings?.defaultVoiceProvider,
-      settings?.defaultVoiceId,
-    );
-  const avatarId = brandAvatarId ?? organizationAvatarId;
-  const voiceId = brandVoiceId ?? organizationVoiceId;
-  const missing: StudioClipperIdentityField[] = [];
-
-  if (!avatarId) {
-    missing.push('avatar');
-  }
-
-  if (!voiceId) {
-    missing.push('voice');
-  }
-
-  return {
-    avatarId,
-    avatarProvider: 'heygen',
-    isComplete: missing.length === 0,
-    missing,
-    source:
-      brandAvatarId || brandVoiceId
-        ? 'brand'
-        : organizationAvatarId || organizationVoiceId
-          ? 'organization'
-          : 'missing',
-    voiceId,
-  };
-}
-
-export function resolveQuickAvatarIdentity({
-  avatarId,
-  avatarProvider,
-  identityDefaults,
-  voiceId,
-}: {
-  avatarId: string;
-  avatarProvider: AvatarProvider;
-  identityDefaults: StudioClipperIdentityDefaults;
-  voiceId: string;
-}): { avatarId?: string; voiceId?: string } {
-  const usesIdentityDefaults =
-    avatarProvider === identityDefaults.avatarProvider;
-
-  return {
-    avatarId:
-      avatarId ||
-      (usesIdentityDefaults ? identityDefaults.avatarId : undefined),
-    voiceId:
-      voiceId || (usesIdentityDefaults ? identityDefaults.voiceId : undefined),
-  };
-}
-
-export function resolveAvatarProviderSelection({
-  avatarProvider,
-  identityDefaults,
-  provider,
-}: {
-  avatarProvider: AvatarProvider;
-  identityDefaults: StudioClipperIdentityDefaults;
-  provider: AvatarProvider;
-}): { avatarId: string; voiceId: string } | null {
-  if (provider === avatarProvider) {
-    return null;
-  }
-
-  return provider === identityDefaults.avatarProvider
-    ? {
-        avatarId: identityDefaults.avatarId ?? '',
-        voiceId: identityDefaults.voiceId ?? '',
-      }
-    : { avatarId: '', voiceId: '' };
-}
 
 const PROGRESS_STATUSES = new Set([
   'captioning',
@@ -409,6 +283,8 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
         setEditedHighlights(highlights);
         setSelectedIds(new Set(highlights.map((highlight) => highlight.id)));
         setGenerationMode(mode);
+        setMaxClips(data.settings?.maxClips ?? 10);
+        setMinViralityScore(data.settings?.minViralityScore ?? 50);
         setStep(resolveClipperStepFromStatus(status));
         setError(null);
       })
@@ -544,18 +420,18 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
   );
 
   const startUploadedSource = useCallback(
-    async (flow: ClipProcessingFlow) => {
-      if (!sourceFile) {
-        throw new Error('Choose an audio or video file.');
-      }
-
+    async (
+      flow: ClipProcessingFlow,
+      file: File,
+      replaced?: ReturnType<typeof readReplacedProject>,
+    ) => {
+      const chosen = replaced?.identity ?? {
+        avatarId,
+        avatarProvider,
+        voiceId,
+      };
       const { avatarId: quickAvatarId, voiceId: quickVoiceId } =
-        resolveQuickAvatarIdentity({
-          avatarId,
-          avatarProvider,
-          identityDefaults,
-          voiceId,
-        });
+        resolveQuickAvatarIdentity({ ...chosen, identityDefaults });
 
       if (
         flow === 'quick' &&
@@ -571,26 +447,27 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
         ...(generationMode === 'avatar'
           ? {
               avatarId: quickAvatarId,
-              avatarProvider,
+              avatarProvider: chosen.avatarProvider,
               voiceId: quickVoiceId,
             }
           : {}),
         brandId: selectedBrand?.id,
-        contentType: sourceFile.type || 'video/mp4',
+        contentType: file.type || 'video/mp4',
         draftProjectId,
-        filename: sourceFile.name,
+        filename: file.name,
         flow,
         language: 'en',
         maxClips,
         minViralityScore,
         mode: generationMode,
-        sizeBytes: sourceFile.size,
+        name: replaced?.name,
+        sizeBytes: file.size,
       });
 
       try {
         await clipsService.uploadSource(
           prepared.uploadUrl,
-          sourceFile,
+          file,
           setUploadProgress,
         );
       } catch (uploadError: unknown) {
@@ -658,7 +535,6 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
       projectIdFromRoute,
       selectedBrand?.id,
       showStartedProject,
-      sourceFile,
       voiceId,
     ],
   );
@@ -678,8 +554,8 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
     setError(null);
 
     try {
-      if (sourceKind === 'upload') {
-        await startUploadedSource('review');
+      if (sourceKind === 'upload' && sourceFile) {
+        await startUploadedSource('review', sourceFile);
         return;
       }
       const data = await clipsService.analyzeVideo({
@@ -757,8 +633,8 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
     });
 
     try {
-      if (sourceKind === 'upload') {
-        await startUploadedSource('quick');
+      if (sourceKind === 'upload' && sourceFile) {
+        await startUploadedSource('quick', sourceFile);
         return;
       }
       const data = await clipsService.createFromYoutube({
@@ -1056,6 +932,41 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
     }
   }, [clipsService, project?.projectId, project?.source?.flow]);
 
+  /** Starts a new project from a file, with the failed project's settings. */
+  const handleUploadInstead = useCallback(
+    async (file: File) => {
+      if (!project?.projectId) {
+        return;
+      }
+      setIsSubmitting(true);
+      setError(null);
+      setUploadProgress(0);
+      try {
+        const failed = await clipsService.getProject(project.projectId);
+        await startUploadedSource(
+          project.source?.flow ?? 'quick',
+          file,
+          readReplacedProject(failed),
+        );
+      } catch (uploadError: unknown) {
+        setError(
+          getJsonApiErrorMessage(
+            uploadError,
+            'The file could not be uploaded.',
+          ),
+        );
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [
+      clipsService,
+      project?.projectId,
+      project?.source?.flow,
+      startUploadedSource,
+    ],
+  );
+
   const handleRetryFailedClips = useCallback(async () => {
     if (!project?.projectId) {
       return;
@@ -1324,6 +1235,7 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
     handleRetrySource,
     handleSelectReferenceFrame,
     handleStartFromYoutube,
+    handleUploadInstead,
     identityDefaults,
     isHydrating,
     isSubmitting,
