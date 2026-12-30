@@ -1,3 +1,4 @@
+import { readNonNegativeInteger } from '@api/services/integrations/linkedin/services/linkedin-authorized-signals-evidence.mapper';
 import type {
   LinkedInCommentsResponse,
   LinkedInInboxComment,
@@ -118,12 +119,16 @@ export class LinkedInCommentsService {
       });
 
       // Comments without text are dropped above but still take up a position. A
-      // page with fewer elements than requested is the last one.
+      // page with fewer elements than requested is the last one, unless
+      // LinkedIn counts more comments than it reaches.
+      const total = readNonNegativeInteger(response.data.paging?.total);
+      const end = start + count;
       return {
         comments,
-        ...(elements.length < count
-          ? {}
-          : { nextStart: start + elements.length }),
+        ...(elements.length === count || end < (total ?? 0)
+          ? { nextStart: end }
+          : {}),
+        ...(total === undefined ? {} : { total }),
       };
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
