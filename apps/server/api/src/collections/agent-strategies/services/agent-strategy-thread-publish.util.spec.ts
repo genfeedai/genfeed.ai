@@ -24,7 +24,6 @@ function policy(
   return {
     autonomyMode: AgentAutonomyMode.AUTO_PUBLISH,
     result: { decision, reason } as ResolvedAutonomousPostPolicy['result'],
-    reviewTimeoutHours: 24,
   };
 }
 

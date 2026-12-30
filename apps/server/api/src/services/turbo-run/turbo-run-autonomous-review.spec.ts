@@ -215,16 +215,20 @@ describe('expiring a draft nobody reviewed', () => {
     expect(post().targetExecutionState).toBe(TargetExecutionState.DRAFT);
   });
 
-  it('waits as long as the strategy allows', async () => {
+  it.each([
+    ['a week when the strategy sets nothing', undefined, 168],
+    ['as long as the strategy allows', 24, 24],
+  ])('waits %s', async (_label, configured, allowed) => {
     const policies = world.row('agentStrategy', 'strategy-1').policies as {
       publishPolicy: Record<string, unknown>;
     };
-    policies.publishPolicy.reviewTimeoutHours = 168;
+    policies.publishPolicy.reviewTimeoutHours = configured;
     const hoursLater = (hours: number) =>
       new Date(DRAFTED.getTime() + hours * 3_600_000);
 
-    expect(await expire(hoursLater(167))).toEqual([]);
-    expect(await expire(hoursLater(168))).toEqual(['post-1']);
+    expect(await expire(hoursLater(allowed - 1))).toEqual([]);
+    expect(post().isDeleted).toBe(false);
+    expect(await expire(hoursLater(allowed))).toEqual(['post-1']);
   });
 
   it.each([
