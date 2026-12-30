@@ -12,6 +12,13 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // Every account is looked up among the connected ones of the draft's own
+      // brand and organization: any other refuses the approval, and neither
+      // the draft nor a copy of it is scheduled.
+      fields: ['TurboRunActionDto.credentialIds'],
+      spec: 'services/turbo-run/turbo-run.service.spec.ts',
+    },
+    {
       // Every pinned post is looked up as a draft of the prepared brand in the
       // workspace's own organization: a post of another organization is
       // refused and no link is stored.

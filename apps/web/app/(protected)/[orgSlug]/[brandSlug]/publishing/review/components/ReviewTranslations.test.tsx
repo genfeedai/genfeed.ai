@@ -28,6 +28,7 @@ import {
   getReviewItemTitle,
 } from './review-item.helpers';
 import { getReviewPerformanceLabel } from './review-performance';
+import { formatReviewDate, getNextSameTime } from './review-schedule.helpers';
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => path }),
@@ -123,7 +124,7 @@ describe('Review messages through the real next-intl runtime', () => {
     };
     const now = vi.spyOn(Date, 'now');
     const { rerender } = renderLocalized(<ReviewDecisionBar {...props} />);
-    tap('decision.approve');
+    tap('decision.chooseTime');
     rerender(
       localized(
         <ReviewDecisionBar {...props} approveBlockedReason="Only an owner." />,
@@ -132,7 +133,13 @@ describe('Review messages through the real next-intl runtime', () => {
     now.mockReturnValue(Date.now() + 60_000);
 
     expect(
-      screen.getByRole('button', { name: translate('decision.approve') }),
+      screen.getByRole('button', {
+        name: translate('decision.approveFor', {
+          date: formatReviewDate(
+            getNextSameTime(props.plannedDate).toISOString(),
+          ),
+        }),
+      }),
     ).toBeDisabled();
     expect(screen.getByText('Only an owner.')).toBeVisible();
     fireEvent.keyDown(document.body, { key: 'a' });
@@ -157,16 +164,20 @@ describe('Review messages through the real next-intl runtime', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('localizes metadata, approval, outcome and review history fallbacks', () => {
+  it('localizes metadata, outcome and review history fallbacks', () => {
     renderLocalized(
       <ReviewDraftDetails
+        canChange
         isActioning={false}
         onAssign={vi.fn()}
+        onPlanChange={vi.fn()}
         onUnassign={vi.fn()}
+        plan={{ accounts: [], isSaved: false, network: null, picked: [] }}
         piece={{
           id: item.id,
           item: {
             ...item,
+            postLastAttemptAt: '2026-10-23T12:00:00.000Z',
             reviewEvents: [
               {
                 decision: ReviewDecision.REQUEST_CHANGES,
@@ -180,8 +191,8 @@ describe('Review messages through the real next-intl runtime', () => {
       />,
     );
     for (const key of [
-      'detail.title',
-      'approval.title',
+      'target.title',
+      'detail.draft',
       'outcome.title',
       'history.title',
     ]) {
@@ -190,15 +201,13 @@ describe('Review messages through the real next-intl runtime', () => {
       ).toBeInTheDocument();
     }
     for (const key of [
-      'detail.notScheduled',
-      'approval.pinnedOnApproval',
-      'approval.awaitingTypedApproval',
       'history.decisions.request_changes',
       'history.unavailable',
-      'outcome.notSynced',
+      'outcome.lastAttempt',
     ]) {
       expect(screen.getByText(translate(key))).toBeInTheDocument();
     }
+    expect(screen.getAllByText(translate('target.notChosen'))).toHaveLength(2);
   });
 
   it('localizes helper-generated statuses, performance, titles and preview content', () => {

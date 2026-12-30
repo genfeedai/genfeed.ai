@@ -731,7 +731,7 @@ export async function createAgentTextDraft(
     ingredientId: media.ingredientIds[0],
     label: savedTitle,
     logger,
-    platform: readOptionalString(params.platform),
+    platform: network.platform,
     postId,
     turboRunService,
   });

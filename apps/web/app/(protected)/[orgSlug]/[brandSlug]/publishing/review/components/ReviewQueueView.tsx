@@ -263,7 +263,11 @@ export default function ReviewQueueView({
       ) : null}
 
       {activePiece ? (
-        <ReviewFocus piece={activePiece} queue={queue} />
+        <ReviewFocus
+          isPostDetailOpen={selectedPostId !== null}
+          piece={activePiece}
+          queue={queue}
+        />
       ) : (
         <>
           {pieces.length > 0 ? <ReviewCards queue={queue} /> : emptyState}

@@ -16,6 +16,7 @@ export type ContextSidebarSelectionKind =
   | 'organization'
   | 'outlier'
   | 'post'
+  | 'review-draft'
   | 'record'
   | 'run'
   | 'skill'
