@@ -26,6 +26,8 @@ import {
   readDeletedSources,
   readLiveSources,
   readPostMediaSources,
+  readStoredMedia,
+  type StoredMedia,
 } from '@api/services/media-urls/media-source-read.util';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -627,6 +629,20 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
     ingredientIds: readonly string[],
   ): Promise<MediaDeliverySource[]> {
     return readLiveSources(this.prisma, organizationId, ingredientIds);
+  }
+
+  /** The organization's live asset by id, or by the key of its stored file. */
+  findStoredMedia(
+    organizationId: string,
+    ingredientId: string,
+    objectKey?: string,
+  ): Promise<StoredMedia | null> {
+    return readStoredMedia(
+      this.prisma,
+      organizationId,
+      ingredientId,
+      objectKey,
+    );
   }
 
   /** Also deleted media a live post still uses: showing and publishing posts. */

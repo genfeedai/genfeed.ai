@@ -6,6 +6,8 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
 import { ConfigService } from '@files/config/config.service';
+import { DEFAULT_DOWNLOAD_MAX_BYTES } from '@files/constants/download.constants';
+import { downloadPublicMediaToFile } from '@files/services/audio-overlay/media-download';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import {
   REVALIDATING_CACHE_CONTROL,
@@ -13,7 +15,9 @@ import {
 } from '@files/services/s3/s3.service';
 import { overlayTitle } from '@files/services/thumbnails/thumbnail-title-overlay.util';
 import { WatermarkExportService } from '@files/services/watermark-export/watermark-export.service';
+import { isSelfHostedDeployment } from '@genfeedai/config';
 import type { ICoverStyle } from '@genfeedai/contracts/interfaces';
+import type { StorageProvider } from '@genfeedai/storage';
 import { LoggerService } from '@libs/logger/logger.service';
 import { safeSharp } from '@libs/media/safe-sharp.util';
 import { assertSafeSegment, resolveContainedPath } from '@libs/security';
@@ -23,7 +27,7 @@ import {
 } from '@libs/security/destination-guard';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { createBadRequest } from '@libs/utils/error/create-bad-request.util';
-import { Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 
 const FAST_SEEK_PROBE_BYTES = 16;
 const FAST_SEEK_PROBE_TIMEOUT_MS = 5_000;
@@ -267,6 +271,7 @@ export class VideoThumbnailService {
     private readonly ffmpegService: FFmpegService,
     private readonly s3Service: S3Service,
     private readonly watermarkExport: WatermarkExportService,
+    @Inject('STORAGE_PROVIDER') private readonly storage: StorageProvider,
     @Optional() private readonly configService?: ConfigService,
   ) {}
 
@@ -433,7 +438,10 @@ export class VideoThumbnailService {
       videoUrl,
     } = input;
 
-    if (isRemoteHttpUrl) {
+    // The remote fetches below refuse private addresses, and the files this
+    // install serves itself are on one.
+    const isLocalMedia = this.isLocalMediaUrl(videoUrl);
+    if (isRemoteHttpUrl && !isLocalMedia) {
       const fastSeekStartTime = Date.now();
       const extractedRemotely = await this.tryFastSeekRemoteFrame(
         videoUrl,
@@ -456,7 +464,14 @@ export class VideoThumbnailService {
     }
 
     const downloadStartTime = Date.now();
-    if (isRemoteHttpUrl) {
+    if (isLocalMedia) {
+      await downloadPublicMediaToFile(
+        videoUrl,
+        videoPath,
+        DEFAULT_DOWNLOAD_MAX_BYTES,
+        this.configService,
+      );
+    } else if (isRemoteHttpUrl) {
       await this.s3Service.downloadFromUrl(videoUrl, videoPath);
     } else {
       await this.s3Service.downloadFile(videoUrl, videoPath);
@@ -490,6 +505,16 @@ export class VideoThumbnailService {
     });
 
     return { downloadDuration, extractDuration };
+  }
+
+  /** A file of this self-hosted install, served from its own media base URL. */
+  private isLocalMediaUrl(url: string): boolean {
+    const mediaBaseUrl = this.configService?.get('GENFEEDAI_CDN_URL');
+    return (
+      isSelfHostedDeployment() &&
+      Boolean(mediaBaseUrl) &&
+      url.startsWith(`${mediaBaseUrl}/`)
+    );
   }
 
   private async probeSafeFastSeekDemuxer(
@@ -646,6 +671,18 @@ export class VideoThumbnailService {
       isUniqueKey ? randomUUID() : ingredientId,
     );
     const uploadStartTime = Date.now();
+    if (isSelfHostedDeployment()) {
+      const s3Key = await this.storage.upload(
+        thumbnailBuffer,
+        requestedKey,
+        'image/jpeg',
+      );
+      return {
+        publicUrl: this.s3Service.getPublicUrl(s3Key),
+        s3Key,
+        uploadDuration: Date.now() - uploadStartTime,
+      };
+    }
     // Reused plain thumbnail keys overwrite the same S3 object on regeneration,
     // so they must use a revalidating cache policy instead of immutable.
     const uploaded = isUniqueKey

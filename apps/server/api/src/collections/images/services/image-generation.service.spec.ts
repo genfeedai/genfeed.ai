@@ -23,6 +23,7 @@ import type { RequestWithContext as ExpressRequest } from '@api/common/middlewar
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { ReplicatePredictionFailedError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import { findMediaWithoutKey } from '@api/services/media-urls/stored-media.testing';
 import { buildFlux2KleinInput } from '@api/services/prompt-builder/builders/replicate/flux-2-klein.builder';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
@@ -477,6 +478,7 @@ function createWorld(quotes?: ModelCreditQuoteService) {
       logger,
       personasService as never,
       dispatchClaims as never,
+      { findStoredMedia: findMediaWithoutKey } as never,
     ),
     {
       waitForIngredientCompletion: async (id: string) =>

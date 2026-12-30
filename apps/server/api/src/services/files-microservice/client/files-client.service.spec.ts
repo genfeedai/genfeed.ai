@@ -26,6 +26,7 @@ function createHarness(
   apiKey?: string,
 ) {
   const configService = asConfigService({
+    cdnUrl: 'https://files.test/local',
     isAuthorizedMediaDeliveryEnabled: isIssuerEnabled,
     get: vi.fn((key: string) =>
       key === 'GENFEEDAI_MICROSERVICES_FILES_URL'
@@ -1335,6 +1336,20 @@ describe('FilesClientService', () => {
         expect.any(Error),
       );
     });
+  });
+
+  it('links the file a self-hosted install serves instead of signing for S3', async () => {
+    const { get, post, service } = createHarness();
+    isSelfHostedDeployment.mockReturnValue(true);
+
+    await expect(
+      service.getPresignedDownloadUrl('key-1', 'musics'),
+    ).resolves.toBe('https://files.test/local/ingredients/musics/key-1');
+    await expect(
+      service.getPresignedDownloadUrlForObjectKey('ingredients/images/a?b.png'),
+    ).resolves.toBe('https://files.test/local/ingredients/images/a%3Fb.png');
+    expect(get).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
   });
 
   describe('getPresignedDownloadUrlForObjectKey', () => {

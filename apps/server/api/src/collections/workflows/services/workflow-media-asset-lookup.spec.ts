@@ -1,6 +1,9 @@
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowMediaProcessingExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-processing-executor-registrar.service';
+import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import {
   createExecutableActionNode,
@@ -8,7 +11,10 @@ import {
   WorkflowEngine,
 } from '@genfeedai/workflows/engine';
 import { asConfigService } from '@libs/config/config.mock';
-import { describe, expect, it, vi } from 'vitest';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { of } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const ORGANIZATION_ID = 'org-1';
 // An upload's storage uuid is not its asset id.
@@ -17,6 +23,8 @@ const ASSET_ID = 'ckupload000000000000asset';
 const UPLOAD_URL = `https://cdn.test/ingredients/videos/${STORAGE_ID}?signature=abc`;
 const CDN = 'https://cdn.test/ingredients';
 const DELIVERY_OFF = {
+  cdnUrl: 'https://cdn.test',
+  get: () => undefined,
   ingredientsEndpoint: CDN,
   isAuthorizedMediaDeliveryEnabled: false,
 };
@@ -225,6 +233,155 @@ describe('cover and frame nodes on an uploaded video', () => {
     expect(files.getPresignedDownloadUrlForObjectKey).toHaveBeenCalledWith(
       `ingredients/videos/${STORAGE_ID}`,
     );
+  });
+});
+
+describe('uploaded media on an install that keeps files on local disk', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  /** The files service signs for S3 whatever the install stores files on. */
+  function buildFiles() {
+    const files = new FilesClientService(
+      {
+        get: () => of({ data: { downloadUrl: 'https://s3.test/signed' } }),
+        post: () => of({ data: { downloadUrl: 'https://s3.test/signed' } }),
+      } as never,
+      asConfigService(DELIVERY_OFF),
+      createMockLogger(),
+    );
+    const generateThumbnail = vi
+      .spyOn(files, 'generateThumbnail')
+      .mockResolvedValue({ thumbnailUrl: 'https://cdn.test/cover.jpg' });
+    return { files, generateThumbnail };
+  }
+
+  const cover = async (cloud: boolean) => {
+    vi.stubEnv('GENFEED_CLOUD', cloud ? 'true' : 'false');
+    const { files, generateThumbnail } = buildFiles();
+    const engine = new WorkflowEngine();
+    new WorkflowMediaProcessingExecutorRegistrarService(
+      buildHelper([upload()]),
+      asConfigService(DELIVERY_OFF),
+      undefined,
+      undefined,
+      undefined,
+      files,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { resolveCoverStyle: vi.fn().mockResolvedValue(undefined) } as never,
+    ).register(engine);
+    await getActionExecutor(engine, 'brandCover')?.(
+      {
+        config: { brandId: 'brand-1' },
+        id: 'node-1',
+        inputs: [],
+        label: 'Cover',
+        type: 'brandCover',
+      },
+      new Map([['video', UPLOAD_URL]]),
+      context,
+    );
+    return generateThumbnail.mock.calls[0]?.[0];
+  };
+
+  it('covers an upload from the file the install serves', async () => {
+    await expect(cover(false)).resolves.toBe(`${CDN}/videos/${STORAGE_ID}`);
+  });
+
+  it('keeps the presigned link on S3', async () => {
+    await expect(cover(true)).resolves.toBe('https://s3.test/signed');
+  });
+
+  const PHOTO = upload({
+    category: IngredientCategory.IMAGE,
+    s3Key: `ingredients/images/${STORAGE_ID}`,
+  });
+  const sendAvatarPhoto = async (row: AssetRow) => {
+    const config = asConfigService(DELIVERY_OFF);
+    const matches = (where: {
+      id?: { in: string[] };
+      isDeleted: boolean;
+      organizationId: string;
+      s3Key?: string;
+    }) =>
+      (!where.id || where.id.in.includes(row.id)) &&
+      (!where.s3Key || where.s3Key === row.s3Key) &&
+      where.isDeleted === row.isDeleted &&
+      where.organizationId === row.organizationId;
+    const prisma = asPrismaService({
+      ingredient: {
+        findFirst: async ({ where }: { where: never }) =>
+          matches(where) ? row : null,
+        findMany: async ({ where }: { where: never }) =>
+          matches(where) ? [row] : [],
+      },
+    });
+    const generateAvatarVideo = vi
+      .fn()
+      .mockRejectedValue(new Error('stop before the provider'));
+    const engine = new WorkflowEngine();
+    new WorkflowMediaProcessingExecutorRegistrarService(
+      buildHelper([row]),
+      config,
+      { generateAvatarVideo } as never,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      new AuthorizedMediaUrlService(
+        prisma,
+        config,
+        new MediaUrlService(config),
+        createMockLogger(),
+      ),
+    ).register(engine);
+    const error = await Promise.resolve(
+      getActionExecutor(engine, 'aiAvatarVideo')?.(
+        {
+          config: { brandId: 'brand-1' },
+          id: 'node-1',
+          inputs: [],
+          label: 'Avatar',
+          type: 'aiAvatarVideo',
+        },
+        new Map([
+          ['photoUrl', ASSET_ID],
+          ['script', 'Hello'],
+        ]),
+        context,
+      ),
+    ).catch((reason: Error) => reason.message);
+    return { error, photoUrl: generateAvatarVideo.mock.calls[0]?.[0].photoUrl };
+  };
+
+  it('sends the avatar the file an uploaded photo stores', async () => {
+    await expect(sendAvatarPhoto(PHOTO)).resolves.toMatchObject({
+      photoUrl: `${CDN}/images/${STORAGE_ID}`,
+    });
+  });
+
+  it.each([
+    ["another organization's", { organizationId: 'org-2' }],
+    ['a deleted', { isDeleted: true }],
+  ])('sends no link to %s photo', async (_label, change) => {
+    await expect(sendAvatarPhoto({ ...PHOTO, ...change })).resolves.toEqual({
+      error: `Media with identifier '${ASSET_ID}' not found`,
+      photoUrl: undefined,
+    });
   });
 });
 

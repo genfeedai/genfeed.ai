@@ -2,6 +2,7 @@ import type { AvatarVideoGenerationService } from '@api/collections/videos/servi
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowMediaProcessingExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-processing-executor-registrar.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { findMediaWithoutKey } from '@api/services/media-urls/stored-media.testing';
 import { metadataTableWorld } from '@api-test/fixtures/metadata-row.world';
 import { IngredientCategory } from '@genfeedai/contracts';
 import {
@@ -37,6 +38,7 @@ const wrapEngineExecutor =
 /** Issues one URL per id that names the organization and the id. */
 function signingIssuer(): AuthorizedMediaUrlService {
   return {
+    findStoredMedia: findMediaWithoutKey,
     issueServerPublish: async (organizationId: string, ids: string[]) =>
       new Map(
         ids.map((id) => [id, `https://signed.test/${organizationId}/${id}`]),

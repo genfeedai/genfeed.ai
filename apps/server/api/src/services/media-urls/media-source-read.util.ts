@@ -43,6 +43,39 @@ export function readPostMediaSources(
   });
 }
 
+/** A live asset of the organization with the key of the file it stores. */
+export interface StoredMedia {
+  id: string;
+  objectKey: string | null;
+}
+
+/**
+ * The live asset with this id or, when a key is given, the one that stores the
+ * file under it. An upload's file is not named after its asset id, so a media
+ * link can carry either. An id match wins.
+ */
+export const readStoredMedia = traced(
+  'readStoredMedia',
+  async (
+    prisma: MediaSourceClient,
+    organizationId: string,
+    ingredientId: string,
+    objectKey?: string,
+  ): Promise<StoredMedia | null> => {
+    const [byId] = await readLiveSources(prisma, organizationId, [
+      ingredientId,
+    ]);
+    if (byId) return { id: byId.id, objectKey: byId.s3Key };
+    if (!objectKey) return null;
+    const byKey = await prisma.ingredient.findFirst({
+      orderBy: { id: 'asc' },
+      select: { id: true },
+      where: { isDeleted: false, organizationId, s3Key: objectKey },
+    });
+    return byKey && { id: byKey.id, objectKey };
+  },
+);
+
 /** Records of this organization that a member deleted from the Library. */
 export function readDeletedSources(
   prisma: MediaSourceClient,

@@ -1,6 +1,7 @@
 import { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
 import { GenerationQuoteGroupService } from '@api/collections/credits/services/generation-quote-group.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { findMediaWithoutKey } from '@api/services/media-urls/stored-media.testing';
 import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 
@@ -164,7 +165,10 @@ describe('VideosReframeController', () => {
         },
         {
           provide: AuthorizedMediaUrlService,
-          useValue: { issueServerPublish: vi.fn() },
+          useValue: {
+            findStoredMedia: findMediaWithoutKey,
+            issueServerPublish: vi.fn(),
+          },
         },
         { provide: GenerationQuoteGroupService, useValue: {} },
         {

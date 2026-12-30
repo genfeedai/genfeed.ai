@@ -72,7 +72,10 @@ async function setup() {
       findFirst: vi.fn().mockResolvedValue(null),
       findMany: vi.fn().mockResolvedValue([]),
     },
-    ingredient: { findMany: vi.fn().mockResolvedValue([source]) },
+    ingredient: {
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([source]),
+    },
     personaGrant: { findMany: vi.fn().mockResolvedValue([]) },
     mediaDeliveryVariant: {
       findMany: vi.fn().mockResolvedValue([]),
@@ -110,6 +113,52 @@ async function setup() {
 }
 
 describe('AuthorizedMediaUrlService', () => {
+  describe('findStoredMedia', () => {
+    const upload = {
+      id: 'upload-1',
+      isDeleted: false,
+      organizationId,
+      s3Key: 'ingredients/images/stored-file',
+    };
+    async function find(rows: FakeRow[], id: string, objectKey?: string) {
+      const { prisma, service } = await setup();
+      prisma.ingredient.findMany.mockImplementation(async ({ where }) =>
+        rows.filter((row) => matchesWhere(row, where)),
+      );
+      prisma.ingredient.findFirst.mockImplementation(
+        async ({ where }) =>
+          rows.find((row) => matchesWhere(row, where)) ?? null,
+      );
+      return service.findStoredMedia(organizationId, id, objectKey);
+    }
+
+    it('finds an upload by its id and by the key of its file', async () => {
+      const found = { id: 'upload-1', objectKey: upload.s3Key };
+
+      await expect(find([upload], 'upload-1')).resolves.toEqual(found);
+      await expect(
+        find([upload], 'stored-file', upload.s3Key),
+      ).resolves.toEqual(found);
+    });
+
+    it('prefers the asset whose id is the name in the link', async () => {
+      const generated = { ...upload, id: 'stored-file', s3Key: 'other' };
+
+      await expect(
+        find([upload, generated], 'stored-file', upload.s3Key),
+      ).resolves.toEqual({ id: 'stored-file', objectKey: 'other' });
+    });
+
+    it.each([{ organizationId: 'org-other' }, { isDeleted: true }])(
+      'finds nothing for %o',
+      async (change) => {
+        await expect(
+          find([{ ...upload, ...change }], 'upload-1', upload.s3Key),
+        ).resolves.toBeNull();
+      },
+    );
+  });
+
   it('projects assets only from canonical organization-bound stored keys', async () => {
     const { service, prisma, urls } = await setup();
     prisma.asset.findMany.mockResolvedValue([

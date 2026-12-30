@@ -52,6 +52,7 @@ import type {
 import { filesServiceAuthHeaders } from '@libs/auth/files-service-key';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { buildMediaUrl } from '@libs/media/media-url.util';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
@@ -833,6 +834,14 @@ export class FilesClientService {
   }
 
   /**
+   * Self-hosted installs keep files on local disk, where there is no S3 object
+   * to sign: the files service serves them under the media base URL.
+   */
+  private localDownloadUrl(storageKey: string): string {
+    return buildMediaUrl(storageKey, { cdnUrl: this.configService.cdnUrl });
+  }
+
+  /**
    * Get presigned download URL via files app
    */
   async getPresignedDownloadUrl(
@@ -840,6 +849,10 @@ export class FilesClientService {
     type: string,
     _expiresIn: number = 3600,
   ): Promise<string> {
+    if (isSelfHostedDeployment() && type !== 'skills') {
+      return this.localDownloadUrl(`ingredients/${type}/${key}`);
+    }
+
     try {
       const response = await this.send(
         'getPresignedDownloadUrl',
@@ -863,6 +876,10 @@ export class FilesClientService {
     storageKey: string,
     expiresInSeconds?: number,
   ): Promise<string> {
+    if (isSelfHostedDeployment()) {
+      return this.localDownloadUrl(storageKey);
+    }
+
     const response = await this.send(
       'getPresignedDownloadUrlForObjectKey',
       () =>
