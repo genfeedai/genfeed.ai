@@ -2,12 +2,18 @@ import {
   createTestQueryClient,
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
-import { CredentialPlatform } from '@genfeedai/contracts';
+import {
+  CredentialPlatform,
+  IngredientCategory,
+  PostCategory,
+} from '@genfeedai/contracts';
 import { tiktokAuthorizedSignalEvidenceKeys } from '@genfeedai/contracts/api-types/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TikTokPublishingSettings from '@/features/posts/components/posts/tiktok-publishing/TikTokPublishingSettings';
+import PostDetailTargetPreview from '@/features/posts/detail/components/PostDetailTargetPreview';
+import { buildPostTargetPreview } from '@/features/posts/detail/post-detail-preview.helpers';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -216,12 +222,111 @@ describe('TikTok publishing settings', () => {
       'TikTok does not allow “Everyone” for this account. Choose one it allows: Only me.',
     );
 
+    expect(screen.getByRole('combobox')).toHaveTextContent(/^Everyone$/);
+
     fireEvent.click(screen.getByRole('combobox'));
+    expect(
+      await screen.findByRole('option', { name: 'Everyone' }),
+    ).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(await screen.findByRole('option', { name: 'Only me' }));
+    expect(screen.getByRole('combobox')).toHaveTextContent(/^Only me$/);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Save TikTok settings' }),
     ).toBeEnabled();
+  });
+
+  it('names a saved level the account may use', async () => {
+    render(
+      <TikTokPublishingSettings
+        post={{
+          ...post,
+          targetSettings: { musicUsageAccepted: true, privacyLevel: 'private' },
+        }}
+      />,
+      { wrapper },
+    );
+    await screen.findByText('Test Creator');
+
+    expect(screen.getByRole('combobox')).toHaveTextContent(/^Only me$/);
+  });
+
+  it('gives the preview the levels it was given, and none before that', async () => {
+    let answer: (value: ReturnType<typeof credential>) => void = () => {};
+    refresh.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const videoPost = {
+      ...post,
+      category: PostCategory.VIDEO,
+      credential: { id: 'credential-1' },
+      credentialId: undefined,
+      description: 'A video',
+      ingredients: [
+        {
+          category: IngredientCategory.VIDEO,
+          id: 'video-1',
+          metadata: { duration: 5 },
+        },
+      ],
+      platform: CredentialPlatform.TIKTOK,
+      targetSettings: { musicUsageAccepted: true, privacyLevel: 'public' },
+    } as unknown as IPost;
+    const page = (shown: IPost) => {
+      const preview = buildPostTargetPreview(shown, '', undefined);
+      return (
+        <>
+          {preview ? <PostDetailTargetPreview {...preview} /> : null}
+          <TikTokPublishingSettings key={shown.id} post={shown} />
+        </>
+      );
+    };
+    const { rerender } = render(page(videoPost), { wrapper });
+
+    expect(screen.getByText('Warnings')).toBeInTheDocument();
+
+    answer(credential());
+    expect(await screen.findByText('Blocked')).toBeInTheDocument();
+
+    rerender(
+      page({
+        ...videoPost,
+        targetSettings: { musicUsageAccepted: true, privacyLevel: 'private' },
+      }),
+    );
+    expect(screen.getByText('Valid')).toBeInTheDocument();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('warns in the preview when TikTok gave no levels', async () => {
+    refresh.mockRejectedValue(new Error('TikTok is unreachable'));
+    const failedPost = {
+      ...post,
+      category: PostCategory.VIDEO,
+      description: 'A video',
+      ingredients: [
+        {
+          category: IngredientCategory.VIDEO,
+          id: 'video-1',
+          metadata: { duration: 5 },
+        },
+      ],
+      platform: CredentialPlatform.TIKTOK,
+      targetSettings: { musicUsageAccepted: true, privacyLevel: 'private' },
+    } as unknown as IPost;
+    const preview = buildPostTargetPreview(failedPost, '', undefined);
+    render(
+      <>
+        {preview ? <PostDetailTargetPreview {...preview} /> : null}
+        <TikTokPublishingSettings post={failedPost} />
+      </>,
+      { wrapper },
+    );
+    await screen.findByRole('button', { name: 'Refresh TikTok options' });
+
+    expect(screen.getByText('Warnings')).toBeInTheDocument();
   });
 
   it('blocks videos longer than the freshly returned creator limit', async () => {

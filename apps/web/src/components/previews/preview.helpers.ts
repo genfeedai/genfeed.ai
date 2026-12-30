@@ -185,6 +185,7 @@ export function buildTargetPreview({
   credential,
   linkPreviews,
   replies = [],
+  tiktokPrivacyOptions,
 }: TargetPreviewProps): PlatformPreviewTarget {
   const caption = resolveTargetCaption(release, target);
   const signature = resolveSignature(release, target);
@@ -218,6 +219,7 @@ export function buildTargetPreview({
             })),
           ]
         : undefined,
+    tiktokPrivacyOptions,
     title: release.title,
   };
 }

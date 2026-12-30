@@ -159,7 +159,7 @@ export function buildPostTargetPreview(
       },
       attachments: [],
       createdAt: post.createdAt,
-      credentialId: post.credentialId ?? '',
+      credentialId: post.credentialId ?? post.credential?.id ?? '',
       executionState: isProviderDraft
         ? TargetExecutionState.DRAFT
         : isPostPublished(post)
