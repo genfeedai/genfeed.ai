@@ -109,6 +109,35 @@ function buildHelper(rows: AssetRow[]): WorkflowEngineExecutorHelperService {
   );
 }
 
+/** The real media lookup over one stored row. */
+function buildMediaUrls(row: AssetRow): AuthorizedMediaUrlService {
+  const config = asConfigService(DELIVERY_OFF);
+  const matches = (where: {
+    id?: { in: string[] };
+    isDeleted: boolean;
+    organizationId: string;
+    s3Key?: string;
+  }) =>
+    (!where.id || where.id.in.includes(row.id)) &&
+    (!where.s3Key || where.s3Key === row.s3Key) &&
+    where.isDeleted === row.isDeleted &&
+    where.organizationId === row.organizationId;
+  const prisma = asPrismaService({
+    ingredient: {
+      findFirst: async ({ where }: { where: never }) =>
+        matches(where) ? row : null,
+      findMany: async ({ where }: { where: never }) =>
+        matches(where) ? [row] : [],
+    },
+  });
+  return new AuthorizedMediaUrlService(
+    prisma,
+    config,
+    new MediaUrlService(config),
+    createMockLogger(),
+  );
+}
+
 const lookup = (rows: AssetRow[], value: unknown = UPLOAD_URL) =>
   buildHelper(rows).requireMediaAsset(value, ORGANIZATION_ID, [
     IngredientCategory.VIDEO,
@@ -306,24 +335,6 @@ describe('uploaded media on an install that keeps files on local disk', () => {
   });
   const sendAvatarPhoto = async (row: AssetRow) => {
     const config = asConfigService(DELIVERY_OFF);
-    const matches = (where: {
-      id?: { in: string[] };
-      isDeleted: boolean;
-      organizationId: string;
-      s3Key?: string;
-    }) =>
-      (!where.id || where.id.in.includes(row.id)) &&
-      (!where.s3Key || where.s3Key === row.s3Key) &&
-      where.isDeleted === row.isDeleted &&
-      where.organizationId === row.organizationId;
-    const prisma = asPrismaService({
-      ingredient: {
-        findFirst: async ({ where }: { where: never }) =>
-          matches(where) ? row : null,
-        findMany: async ({ where }: { where: never }) =>
-          matches(where) ? [row] : [],
-      },
-    });
     const generateAvatarVideo = vi
       .fn()
       .mockRejectedValue(new Error('stop before the provider'));
@@ -342,12 +353,7 @@ describe('uploaded media on an install that keeps files on local disk', () => {
       undefined,
       undefined,
       undefined,
-      new AuthorizedMediaUrlService(
-        prisma,
-        config,
-        new MediaUrlService(config),
-        createMockLogger(),
-      ),
+      buildMediaUrls(row),
     ).register(engine);
     const error = await Promise.resolve(
       getActionExecutor(engine, 'aiAvatarVideo')?.(
@@ -382,6 +388,90 @@ describe('uploaded media on an install that keeps files on local disk', () => {
       error: `Media with identifier '${ASSET_ID}' not found`,
       photoUrl: undefined,
     });
+  });
+});
+
+describe('input nodes with authorized delivery off', () => {
+  const VIDEO = upload();
+  const IMAGE = upload({
+    category: IngredientCategory.IMAGE,
+    s3Key: `ingredients/images/${STORAGE_ID}`,
+  });
+
+  async function runInput(
+    type: 'input-image' | 'input-video',
+    row: AssetRow,
+    config: Record<string, unknown>,
+  ) {
+    const engine = new WorkflowEngine();
+    new WorkflowMediaProcessingExecutorRegistrarService(
+      buildHelper([row]),
+      asConfigService(DELIVERY_OFF),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      buildMediaUrls(row),
+    ).register(engine);
+    return engine.getExecutor(type)?.(
+      { config, id: 'node-1', inputs: [], label: 'Input', type },
+      new Map(),
+      context,
+    );
+  }
+
+  it.each([
+    ['input-image', IMAGE, `${CDN}/images/${STORAGE_ID}`],
+    ['input-video', VIDEO, `${CDN}/videos/${STORAGE_ID}`],
+  ] as const)('%s links the file an upload stores', async (type, row, url) => {
+    await expect(runInput(type, row, { itemId: ASSET_ID })).resolves.toBe(url);
+  });
+
+  it('links a generated asset, stored under its own id', async () => {
+    const generated = upload({ s3Key: `ingredients/videos/${ASSET_ID}` });
+
+    await expect(
+      runInput('input-video', generated, {
+        itemId: ASSET_ID,
+        source: 'library',
+      }),
+    ).resolves.toBe(`${CDN}/videos/${ASSET_ID}`);
+  });
+
+  it.each([
+    ["another organization's", { organizationId: 'org-2' }],
+    ['a deleted', { isDeleted: true }],
+  ])('refuses %s asset', async (_label, change) => {
+    await expect(
+      runInput('input-video', { ...VIDEO, ...change }, { itemId: ASSET_ID }),
+    ).rejects.toThrow(`Media with identifier '${ASSET_ID}' not found`);
+  });
+
+  it.each([
+    [
+      'a brand reference',
+      { itemId: 'reference-1', source: 'brand-references' },
+      'https://cdn.test/references/reference-1',
+    ],
+    [
+      'an explicit URL',
+      { itemId: ASSET_ID, source: 'url', url: 'https://example.test/a.mp4' },
+      'https://example.test/a.mp4',
+    ],
+    [
+      'the saved link of a Library item',
+      { itemId: ASSET_ID, selectedResolvedUrl: 'https://cdn.test/saved.mp4' },
+      'https://cdn.test/saved.mp4',
+    ],
+  ])('keeps %s', async (_label, config, url) => {
+    await expect(runInput('input-video', VIDEO, config)).resolves.toBe(url);
   });
 });
 

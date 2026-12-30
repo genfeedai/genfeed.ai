@@ -267,6 +267,8 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
    * A Library image or video is fetched through a fresh grant for its
    * ingredient, never through the URL saved in the node: that URL is the
    * unsigned CDN path (403 for a private asset) or a grant that has expired.
+   * With authorized delivery off a saved URL works, so only a node without one
+   * is looked up.
    */
   private async resolveDirectMediaInput(
     node: ExecutableNode,
@@ -281,10 +283,13 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
         : (this.helper.readConfigString(node.config, 'itemCategory') ??
           defaultCategory);
 
+    const isLookedUp = this.configService.isAuthorizedMediaDeliveryEnabled
+      ? source !== 'brand-references' || defaultCategory === 'video'
+      : source !== 'brand-references' && !this.helper.readSavedMediaUrl(node);
+
     if (
-      this.configService.isAuthorizedMediaDeliveryEnabled &&
+      isLookedUp &&
       source !== 'url' &&
-      (source !== 'brand-references' || defaultCategory === 'video') &&
       itemId &&
       (itemCategory === 'image' || itemCategory === 'video')
     ) {

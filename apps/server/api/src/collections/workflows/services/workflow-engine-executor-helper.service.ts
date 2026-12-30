@@ -749,20 +749,25 @@ export class WorkflowEngineExecutorHelperService {
     return undefined;
   }
 
+  /** The link saved in a media input node, if it has one. */
+  readSavedMediaUrl(node: ExecutableNode): string | undefined {
+    const linkField =
+      this.readConfigString(node.config, 'source') === 'url'
+        ? 'url'
+        : 'selectedResolvedUrl';
+    return (
+      this.readConfigString(node.config, 'resolvedUrl') ??
+      this.readConfigString(node.config, linkField)
+    );
+  }
+
   resolveConfiguredMediaInput(
     node: ExecutableNode,
     defaultCategory: 'image' | 'video',
   ): string {
     const source = this.readConfigString(node.config, 'source') ?? 'library';
-    const resolvedUrl =
-      this.readConfigString(node.config, 'resolvedUrl') ??
-      (source === 'url'
-        ? this.readConfigString(node.config, 'url')
-        : this.readConfigString(node.config, 'selectedResolvedUrl'));
-
-    if (resolvedUrl) {
-      return resolvedUrl;
-    }
+    const savedUrl = this.readSavedMediaUrl(node);
+    if (savedUrl) return savedUrl;
 
     const itemId = this.readConfigString(node.config, 'itemId');
     if (!itemId) {
