@@ -9,29 +9,6 @@ import type { IModel } from '@genfeedai/contracts/interfaces';
 import type { TableAction } from '@props/ui/display/table.props';
 import type { ReactNode } from 'react';
 
-export const ADMIN_MODEL_TYPE_TABS = [
-  { label: 'Active', value: 'active' },
-  { label: 'Image', value: 'image' },
-  { label: 'Video', value: 'video' },
-  { label: 'Music', value: 'music' },
-  { label: 'Text', value: 'text' },
-  { label: 'Other', value: 'other' },
-  { label: 'All', value: 'all' },
-] as const;
-
-export type AdminModelType = (typeof ADMIN_MODEL_TYPE_TABS)[number]['value'];
-
-function isAdminModelType(value: string): value is AdminModelType {
-  return ADMIN_MODEL_TYPE_TABS.some((tab) => tab.value === value);
-}
-
-export function resolveAdminModelType(
-  value?: string | string[],
-): AdminModelType {
-  const raw = Array.isArray(value) ? value[0] : value;
-  return raw && isAdminModelType(raw) ? raw : 'active';
-}
-
 /** Admin only: what each model ran and cost the vendor over a period. */
 export interface ModelsListUsage {
   periodDays: number;
@@ -61,7 +38,6 @@ export interface ModelsListProps {
    */
   customerOrganizationId?: string;
   type?: string;
-  category?: string;
   onRefreshRegister?: (fn: (() => Promise<void>) | null) => void;
   onPricingDetails?: (model: IModel) => void;
   getModelHref?: (model: IModel) => string;
@@ -105,29 +81,12 @@ export const ADMIN_SYSTEM_USE_FILTERS: AdminSystemUseFilter[] = [
   SYSTEM_USE_NONE,
 ];
 
-export function resolveAdminModelFilters(
-  params: URLSearchParams,
-  legacyType?: string,
-) {
+/** The admin list's filters from the address: active, current models by default. */
+export function resolveAdminModelFilters(params: URLSearchParams) {
   const categories = params
     .getAll('category')
     .filter((value) =>
       Object.values(ModelCategory).some((category) => category === value),
-    );
-  if (
-    !params.has('category') &&
-    legacyType &&
-    Object.values(ModelCategory).some((value) => value === legacyType)
-  )
-    categories.push(legacyType);
-  if (!params.has('category') && legacyType === 'other')
-    categories.push(
-      ModelCategory.TEXT,
-      ModelCategory.IMAGE_EDIT,
-      ModelCategory.VIDEO_EDIT,
-      ModelCategory.IMAGE_UPSCALE,
-      ModelCategory.VIDEO_UPSCALE,
-      ModelCategory.VOICE,
     );
   const providers = params
     .getAll('provider')
@@ -138,20 +97,15 @@ export function resolveAdminModelFilters(
     ? params
         .getAll('status')
         .filter((value) => value === 'active' || value === 'inactive')
-    : legacyType === 'active'
-      ? ['active']
-      : [];
-  // No lifecycle param means the default; `all` is an explicit "show every stage",
-  // and so is the legacy All tab.
+    : ['active'];
+  // No lifecycle param means the default; `all` is an explicit "show every stage".
   const lifecycles = params.has('lifecycle')
     ? params
         .getAll('lifecycle')
         .filter((value): value is ModelLifecycle =>
           Object.values(ModelLifecycle).some((entry) => entry === value),
         )
-    : legacyType === 'all'
-      ? []
-      : DEFAULT_ADMIN_MODEL_LIFECYCLES;
+    : DEFAULT_ADMIN_MODEL_LIFECYCLES;
   const systemUse = params
     .getAll('system')
     .filter((value): value is AdminSystemUseFilter =>
@@ -161,7 +115,6 @@ export function resolveAdminModelFilters(
 }
 
 export interface AdminModelsFiltersProps {
-  category?: string;
   /** Sits inside the search field's trailing edge. */
   isAttached?: boolean;
 }
@@ -182,7 +135,4 @@ export interface ModelPricingToolbarProps {
   models: IModel[];
   onCopyAuditPrompt: () => void;
   onCopyFixPrompt: () => void;
-}
-export interface AdminModelsPageContentProps {
-  type: AdminModelType;
 }

@@ -25,7 +25,6 @@ import { useModelsList } from './useModelsList';
 export default function ModelsList({
   customerOrganizationId,
   type,
-  category,
   scope = PageScope.ORGANIZATION,
   onRefreshRegister,
   onPricingDetails,
@@ -69,7 +68,6 @@ export default function ModelsList({
   } = useModelsList({
     customerOrganizationId,
     type,
-    category,
     scope,
     onRefreshRegister,
     onRefresh,
@@ -322,7 +320,6 @@ export default function ModelsList({
   if (!isAdminScope) return content;
   return (
     <AdminModelsToolbar
-      category={category}
       overflow={renderOverflow?.(models)}
       dateRange={dateRange}
       isRefreshing={isRefreshing}

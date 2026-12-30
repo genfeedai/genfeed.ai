@@ -16,7 +16,6 @@ import { ClipboardCopy, Wrench } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import ModelsList from '@/features/models/list/models-list';
-import type { AdminModelsPageContentProps } from '@/features/models/props/models.props';
 import ModelFixPromptFallbackDialog from './model-fix-prompt-fallback';
 import ModelPricingAttentionPanel from './model-pricing-attention-panel';
 import { ModelPricingToolbar } from './model-pricing-details';
@@ -30,9 +29,7 @@ import { useModelFixPrompt } from './use-model-fix-prompt';
 
 const USAGE_PERIOD_DAYS = [7, 30, 90] as const;
 
-export default function AdminModelsPageContent({
-  type,
-}: AdminModelsPageContentProps) {
+export default function AdminModelsPageContent() {
   const t = useTranslations('pages.adminModelPricing');
   const queryClient = useQueryClient();
   const [usagePeriodDays, setUsagePeriodDays] = useState<number>(30);
@@ -116,7 +113,6 @@ export default function AdminModelsPageContent({
       getModelHref={(model) =>
         `${APP_ROUTES.ADMIN.AUTOMATION.MODELS}/${encodeURIComponent(model.id)}`
       }
-      category={type}
       scope={PageScope.SUPERADMIN}
       onRefresh={refreshPricing}
       rowActions={rowActions}

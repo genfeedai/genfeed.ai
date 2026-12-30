@@ -32,7 +32,7 @@ export const CONVERSATION_COMPOSER_ACTIONS = [
     label: 'Remix',
     name: 'remix',
     requiredScope: 'brand',
-    route: APP_ROUTES.PUBLISHING.REMIX,
+    route: APP_ROUTES.STUDIO.PLAYGROUND,
   },
   {
     description: 'Find trends and inspiration',

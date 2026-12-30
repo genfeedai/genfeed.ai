@@ -131,7 +131,6 @@ describe('PUBLISHING_MENU_ITEMS', () => {
     expect(hrefs).not.toContain('/automation/campaigns');
     expect(hrefs).not.toContain('/publishing/outreach-campaigns');
     expect(hrefs).not.toContain('/publishing/newsletters');
-    expect(hrefs).not.toContain('/publishing/remix');
     expect(labels).toContain('Campaigns');
     expect(labels).not.toContain('Outreach');
     expect(labels).not.toContain('Newsletters');

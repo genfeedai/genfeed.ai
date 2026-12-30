@@ -31,28 +31,6 @@ const repoRoot = path.resolve(appDir, '../..');
 const GUARDED_ORG_SLUG = ':orgSlug((?!(?:v1|admin)(?:/|$))[^/]+)';
 
 describe('app next.config', () => {
-  it('opens the current issue editor from a saved agent preview card', async () => {
-    const response = await unstable_getResponseFromNextConfig({
-      url: 'https://example.com/acme/brand/edit/newsletter/n1?source=desk',
-      nextConfig: { redirects: config.redirects },
-    });
-    expect(response.status).toBe(308);
-    expect(response.headers.get('location')).toBe(
-      'https://example.com/acme/brand/newsletter/issues/n1?source=desk',
-    );
-  });
-
-  it('sends the retired Modules page to the Organization tab of Apps', async () => {
-    const response = await unstable_getResponseFromNextConfig({
-      url: 'https://example.com/acme/~/settings/modules',
-      nextConfig: { redirects: config.redirects },
-    });
-    expect(response.status).toBe(308);
-    expect(response.headers.get('location')).toBe(
-      'https://example.com/acme/~/apps/organization',
-    );
-  });
-
   it.each([
     '/acme/brand/publishing/newsletter',
     '/acme/brand/publishing/newsletter/settings',
@@ -60,6 +38,10 @@ describe('app next.config', () => {
     '/acme/brand/automation/scheduled',
     '/acme/~/automation/scheduled',
     '/acme/brand/agent/scheduled',
+    '/acme/brand/edit/newsletter/n1',
+    '/acme/~/settings/modules',
+    '/acme/brand/admin',
+    '/acme/~/admin/users',
   ])('does not redirect the retired address %s', async (source) => {
     const response = await unstable_getResponseFromNextConfig({
       url: `https://example.com${source}`,
@@ -275,7 +257,7 @@ describe('app next.config', () => {
             .replace(/:\w+\*?/g, 'item')}`,
       );
     expect(apiPaths).toContain('/v1/trends/discovery');
-    expect(apiPaths).toContain('/v1/trends/admin/item');
+    expect(apiPaths).toContain('/v1/trends/library');
 
     const redirected: string[] = [];
     for (const path of apiPaths) {
@@ -290,19 +272,18 @@ describe('app next.config', () => {
     expect(redirected).toEqual([]);
   });
 
-  it.each([
-    ['/acme/brand/discovery', '/acme/brand/discovery/feed'],
-    ['/acme/brand/admin', APP_ROUTES.ADMIN.OVERVIEW.ROOT],
-    ['/acme/brand/admin/users', APP_ROUTES.ADMIN.OVERVIEW.ROOT],
-  ])('still redirects the brand page %s', async (source, destination) => {
-    const response = await unstable_getResponseFromNextConfig({
-      url: `https://example.com${source}`,
-      nextConfig: { redirects: config.redirects },
-    });
-    expect(response.headers.get('location')).toBe(
-      `https://example.com${destination}`,
-    );
-  });
+  it.each([['/acme/brand/discovery', '/acme/brand/discovery/feed']])(
+    'still redirects the brand page %s',
+    async (source, destination) => {
+      const response = await unstable_getResponseFromNextConfig({
+        url: `https://example.com${source}`,
+        nextConfig: { redirects: config.redirects },
+      });
+      expect(response.headers.get('location')).toBe(
+        `https://example.com${destination}`,
+      );
+    },
+  );
 
   it('still redirects a real brand app home to its overview', async () => {
     const response = await unstable_getResponseFromNextConfig({
@@ -335,30 +316,6 @@ describe('app next.config', () => {
         String(redirect.source).endsWith(APP_ROUTES.LIBRARY.ASSETS),
       ),
     ).toEqual([]);
-  });
-
-  it('redirects brand-scoped and org-scoped /admin to the platform dashboard', async () => {
-    const redirects = await config.redirects?.();
-    expect(redirects).toContainEqual({
-      destination: '/admin/overview',
-      permanent: true,
-      source: `/${GUARDED_ORG_SLUG}/:brandSlug/admin`,
-    });
-    expect(redirects).toContainEqual({
-      destination: '/admin/overview',
-      permanent: true,
-      source: `/${GUARDED_ORG_SLUG}/:brandSlug/admin/:path*`,
-    });
-    expect(redirects).toContainEqual({
-      destination: '/admin/overview',
-      permanent: true,
-      source: '/:orgSlug/~/admin',
-    });
-    expect(redirects).toContainEqual({
-      destination: '/admin/overview',
-      permanent: true,
-      source: '/:orgSlug/~/admin/:path*',
-    });
   });
 
   it.each(['', '/:orgSlug/:brandSlug', '/:orgSlug/~'])(

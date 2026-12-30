@@ -63,10 +63,6 @@
     "title": "Campaigns",
     "body": "Grouped posts that share a goal and timeframe. Create one to plan and measure a push across channels."
   },
-  "publishingRemix": {
-    "title": "Remix",
-    "body": "Turn existing posts into new formats or channels. Pick a source post and a target to generate variants."
-  },
   "analyticsOverview": {
     "title": "Analytics overview",
     "body": "Posts, views, and engagement for the selected range, plus per-platform trends once data lands."

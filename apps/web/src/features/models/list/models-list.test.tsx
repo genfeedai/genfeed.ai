@@ -285,6 +285,7 @@ describe('ModelsList', () => {
       expect(mockFindAllPage).toHaveBeenCalled();
     });
     expect(mockFindAllPage.mock.calls[0]?.[0]).toMatchObject({
+      isActive: true,
       lifecycles: 'RECOMMENDED,AVAILABLE',
     });
   });
@@ -411,21 +412,15 @@ describe('ModelsList', () => {
     expect(labels).toEqual(['Zebra', 'Alpha', 'Beta']);
   });
 
-  it('includes retired models on the admin All listing', async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <ModelsList category="all" scope={PageScope.SUPERADMIN} />
-      </QueryClientProvider>,
-    );
+  it('includes retired and inactive models when the filters ask for all', async () => {
+    mockSearchParams = 'status=all&lifecycle=all';
+    renderModelsList(PageScope.SUPERADMIN);
 
     await waitFor(() => {
       expect(mockFindAllPage).toHaveBeenCalled();
     });
     expect(mockFindAllPage.mock.calls[0]?.[0]).not.toHaveProperty('lifecycles');
+    expect(mockFindAllPage.mock.calls[0]?.[0]).not.toHaveProperty('isActive');
   });
 
   it('requests the selected column sort for the full paginated result', async () => {

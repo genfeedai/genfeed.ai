@@ -63,10 +63,6 @@
     "title": "Kampagnen",
     "body": "Gruppierte Beiträge mit gemeinsamem Ziel und Zeitraum. Erstellen Sie eine, um einen Push über mehrere Kanäle zu planen und zu messen."
   },
-  "publishingRemix": {
-    "title": "Remix",
-    "body": "Verwandeln Sie bestehende Beiträge in neue Formate oder für andere Kanäle. Wählen Sie einen Quellbeitrag und ein Ziel, um Varianten zu generieren."
-  },
   "analyticsOverview": {
     "title": "Analysen-Übersicht",
     "body": "Beiträge, Aufrufe und Interaktionen für den gewählten Zeitraum, plus Trends pro Plattform, sobald Daten vorliegen."

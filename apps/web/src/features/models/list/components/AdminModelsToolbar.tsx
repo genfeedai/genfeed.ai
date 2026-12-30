@@ -9,7 +9,6 @@ import AdminModelsActions from './AdminModelsActions';
 import AdminModelsFilters from './AdminModelsFilters';
 
 export default function AdminModelsToolbar({
-  category,
   children,
   dateRange,
   overflow,
@@ -30,7 +29,7 @@ export default function AdminModelsToolbar({
           placeholder={translate('searchModels')}
           value={searchTerm}
         >
-          <AdminModelsFilters category={category} isAttached />
+          <AdminModelsFilters isAttached />
         </SearchField>
       }
       onRefresh={onRefresh}

@@ -1617,24 +1617,6 @@ describe('AppRail', () => {
     );
   });
 
-  it('keeps the contextual remix route inside Publishing', () => {
-    render(
-      <AppRail
-        orgSlug="acme"
-        brandSlug="my-brand"
-        currentPath="/acme/my-brand/publishing/remix"
-      />,
-    );
-
-    expect(screen.getByRole('link', { name: 'Publishing' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    expect(
-      screen.queryByRole('link', { name: 'Remix' }),
-    ).not.toBeInTheDocument();
-  });
-
   it('highlights Turbo for the Batch surface it runs on', () => {
     render(
       <AppRail

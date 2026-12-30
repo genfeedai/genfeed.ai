@@ -6,7 +6,6 @@ import {
   mockReviewQueue,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { brandPath } from '../../utils/app-chrome';
 import {
   isPlaywrightAuthBypassed,
   PLAYWRIGHT_AUTH_BYPASS_SKIP,
@@ -16,8 +15,7 @@ import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 /**
  * E2E Tests for Posts Sub-Routes (Content Types)
  *
- * Covers: /publishing/remix,
- *         /publishing/approvals
+ * Covers: /publishing/approvals
  *
  * CRITICAL: All tests use mocked API responses.
  * No real backend calls occur.
@@ -29,22 +27,6 @@ test.describe('Posts — Content Types', () => {
       plan: 'pro',
     });
     await mockPostsList(authenticatedPage);
-  });
-
-  test('legacy remix page opens Studio Generate', async ({
-    authenticatedPage,
-  }) => {
-    await authenticatedPage.goto(brandPath(APP_ROUTES.PUBLISHING.REMIX));
-    await expect
-      .poll(() => new URL(authenticatedPage.url()).pathname)
-      .toBe(brandPath(APP_ROUTES.STUDIO.PLAYGROUND));
-    await expect(
-      authenticatedPage.getByRole('button', { name: 'Generate', exact: true }),
-    ).toBeVisible();
-    await assertNoErrorBoundaryFallback(
-      authenticatedPage,
-      brandPath(APP_ROUTES.STUDIO.PLAYGROUND),
-    );
   });
 
   test('approvals view shows the review queue', async ({
