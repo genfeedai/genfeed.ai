@@ -186,6 +186,37 @@ describe.skipIf(!connectionString)(
       );
     });
 
+    it('refuses a source image of another organization and stores nothing', async () => {
+      const foreignImage = id('img-b1');
+      await database().ingredient.create({
+        data: {
+          brandId: brandB1,
+          category: IngredientCategory.IMAGE,
+          id: foreignImage,
+          organizationId: orgB,
+          status: IngredientStatus.VALIDATED,
+          userId,
+        },
+      });
+
+      for (const referenceIngredientIds of [undefined, [imageA1[0]]]) {
+        await expect(
+          service.create(actor(orgA, brandA1), {
+            handle: 'foreign-room',
+            label: 'Foreign room',
+            referenceIngredientIds,
+            sourceIngredientId: foreignImage,
+            type: LibraryElementType.LOCATION,
+          }),
+        ).rejects.toBeInstanceOf(ValidationException);
+      }
+      expect(
+        await database().libraryElement.count({
+          where: { handle: 'foreign-room' },
+        }),
+      ).toBe(0);
+    });
+
     it('rejects a reference file that belongs to another brand', async () => {
       await expect(
         service.create(actor(orgA, brandA1), {

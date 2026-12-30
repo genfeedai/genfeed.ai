@@ -1,5 +1,5 @@
 import { CreateLibraryElementDto } from '@api/collections/library-elements/dto/create-library-element.dto';
-import { PartialType } from '@nestjs/swagger';
+import { OmitType, PartialType } from '@nestjs/swagger';
 
 /**
  * The type of an element never changes: a style cannot become a prop.
@@ -8,6 +8,6 @@ import { PartialType } from '@nestjs/swagger';
  * for any other field is a validation error.
  */
 export class UpdateLibraryElementDto extends PartialType(
-  CreateLibraryElementDto,
+  OmitType(CreateLibraryElementDto, ['sourceIngredientId'] as const),
   { skipNullProperties: false },
 ) {}
