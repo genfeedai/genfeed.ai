@@ -94,6 +94,24 @@ describe('inbound message ingestion', () => {
     );
   });
 
+  it('drops a flag emoji whole when the cut lands inside it', async () => {
+    const world = createInboxWorld();
+    await world.receive({
+      sourceContentTitle: `${'t'.repeat(498)}🇺🇸${'t'.repeat(20)}`,
+    });
+
+    expect(world.conversations[0]?.sourceContentTitle).toBe(
+      `${'t'.repeat(498)}…`,
+    );
+  });
+
+  it('stores a literal escape sequence in a post as written', async () => {
+    const world = createInboxWorld();
+    await world.receive({ sourceContentTitle: 'Code: \\ud83d' });
+
+    expect(world.conversations[0]?.sourceContentTitle).toBe('Code: \\ud83d');
+  });
+
   it('stores a direct message as one', async () => {
     const world = createInboxWorld();
     const message = await world.receive({

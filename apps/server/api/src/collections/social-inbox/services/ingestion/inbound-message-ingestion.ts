@@ -11,6 +11,7 @@ import {
 } from '@api/collections/social-inbox/services/ingestion/received-message-store';
 import {
   clamp,
+  ellipsize,
   getAvailability,
   normalizePlatform,
   sanitizeBody,
@@ -21,7 +22,6 @@ import {
   type XReplyTargetPost,
 } from '@api/collections/social-inbox/services/social-inbox.types';
 import type { SocialInboxRealtimeService } from '@api/collections/social-inbox/services/social-inbox-realtime.service';
-import { normalizeProviderText } from '@api/helpers/utils/provider-text/provider-text.util';
 import { scopedWhere } from '@api/index';
 import type { TwitterInboxTweet } from '@api/services/integrations/twitter/services/twitter-inbox.service';
 import {
@@ -314,11 +314,7 @@ function toThreadRow(
     platform: input.platform,
     postId: input.postId,
     sourceContentId: clamp(input.sourceContentId, 512),
-    sourceContentTitle: normalizeProviderText(
-      input.sourceContentTitle,
-      500,
-      '…',
-    ),
+    sourceContentTitle: ellipsize(input.sourceContentTitle, 500),
     sourceContentType: clamp(input.sourceContentType, 100),
     sourceContentUrl: clamp(input.sourceContentUrl, 2048),
     sourcePostId: input.sourcePostId,
