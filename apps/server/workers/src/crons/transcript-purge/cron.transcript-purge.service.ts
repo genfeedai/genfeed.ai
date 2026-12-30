@@ -24,7 +24,6 @@ const EXPIRED_MESSAGE_WIPE = {
   content: null,
   metadata: Prisma.DbNull,
   toolCalls: Prisma.DbNull,
-  toolResults: Prisma.DbNull,
 } as const;
 
 export type TranscriptPurgeTotals = {

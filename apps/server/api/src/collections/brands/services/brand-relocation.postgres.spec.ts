@@ -848,24 +848,6 @@ describe.skipIf(!connectionString)(
         await assertNothingMoved(s);
       });
 
-      it('answers 409 for a brand whose executions carry append-only authorization history', async () => {
-        const s = await seed(prisma);
-        await prisma.workflowExecutionReadScope.create({
-          data: {
-            executionId: s.execution,
-            family: 'AUTHORED',
-            organizationId: s.source,
-            producer: 'fixture',
-            rootContentHash: 'sha256:v1:fixture',
-          },
-        });
-
-        await expect(move(s, s.destination)).rejects.toThrow(
-          /authorization history/,
-        );
-        await assertNothingMoved(s);
-      });
-
       it('answers 409 for a brand with a finalized publication, which is retained history', async () => {
         const s = await seed(prisma, { hasFinalization: true });
 

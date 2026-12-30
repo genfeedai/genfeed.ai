@@ -32,7 +32,7 @@ export const TRACED_DEFINITIONS_BASELINE: Readonly<Record<string, number>> = {
   'apps/server/api/src/collections/brands/utils/brand-logo-urls.util.ts': 1,
   'apps/server/api/src/collections/brands/utils/brand-relocation-cascade.util.ts': 4,
   'apps/server/api/src/collections/brands/utils/brand-relocation-guards.util.ts': 7,
-  'apps/server/api/src/collections/brands/utils/brand-relocation-in-flight.util.ts': 7,
+  'apps/server/api/src/collections/brands/utils/brand-relocation-in-flight.util.ts': 6,
   'apps/server/api/src/collections/brands/utils/brand-relocation-preview.util.ts': 1,
   'apps/server/api/src/collections/brands/utils/brand-relocation-receipt.util.ts': 3,
   'apps/server/api/src/collections/brands/utils/brand-relocation-schedules.util.ts': 3,

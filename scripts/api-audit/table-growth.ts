@@ -34,7 +34,6 @@ const CATALOG_MODELS = [
 ] as const;
 
 const CONFIG_MODELS = [
-  'adOptimizationConfig',
   'agentCampaign',
   'agentGoal',
   'agentStrategy',
@@ -92,7 +91,6 @@ const GROWING_MODELS = [
   'accountAnalyticsSnapshot',
   'activity',
   'adCreativeMapping',
-  'adOptimizationRecommendation',
   'adPerformance',
   'agentMessage',
   'agentStrategyOpportunity',

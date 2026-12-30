@@ -183,10 +183,6 @@ export class WorkflowExecutionPurgeService {
               WHERE audit."workflowExecutionId" = execution."id"
             )
             AND NOT EXISTS (
-              SELECT 1 FROM "workflow_execution_read_scopes" AS scope
-              WHERE scope."executionId" = execution."id"
-            )
-            AND NOT EXISTS (
               SELECT 1 FROM "posts" AS post
               WHERE post."workflowExecutionId" = execution."id"
                 AND post."targetExecutionState" IN ('scheduled', 'publishing')

@@ -77,7 +77,6 @@ export const UNREVIEWED_STRING_ID_FIELDS: readonly string[] = [
   'CreateMediaGenerationDto.groupId',
   'CreateMediaGenerationDto.sourceActionId',
   'CreateMediaGenerationDto.userId',
-  'CreateMemberDto.authProviderMembershipId',
   'CreateMemberDto.userId',
   'CreateModelDto.organizationId',
   'CreateModelDto.parentModelId',

@@ -71,14 +71,6 @@ export class CreateSettingDto {
   readonly isFirstLogin!: boolean;
 
   @IsBoolean()
-  @ApiProperty({
-    default: false,
-    description: 'Whether the sidebar menu is collapsed',
-    required: true,
-  })
-  readonly isMenuCollapsed!: boolean;
-
-  @IsBoolean()
   @IsOptional()
   @ApiProperty({
     default: true,
@@ -86,16 +78,6 @@ export class CreateSettingDto {
     required: false,
   })
   readonly isSidebarProgressVisible?: boolean;
-
-  @IsBoolean()
-  @IsOptional()
-  @ApiProperty({
-    default: false,
-    description:
-      'Whether the consolidated sidebar progress module is collapsed',
-    required: false,
-  })
-  readonly isSidebarProgressCollapsed?: boolean;
 
   @IsBoolean()
   @ApiProperty({
@@ -369,15 +351,6 @@ export class CreateSettingDto {
     type: String,
   })
   readonly defaultRewritingModel?: string | null;
-
-  @IsBoolean()
-  @IsOptional()
-  @ApiProperty({
-    default: false,
-    description: 'Whether the conversation assets panel is open in agent chat',
-    required: false,
-  })
-  readonly isAgentAssetsPanelOpen?: boolean;
 
   @IsEnum(GenerationPriority)
   @IsOptional()

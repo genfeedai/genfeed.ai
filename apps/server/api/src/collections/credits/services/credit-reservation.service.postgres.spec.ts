@@ -66,7 +66,7 @@ describe.skipIf(!connectionString)(
       await pool.query(`CREATE TABLE "${schema}"."agent_messages" (
         id text PRIMARY KEY, "threadId" text NOT NULL, "organizationId" text NOT NULL,
         "userId" text, "brandId" text, role text NOT NULL, content text, "toolCalls" jsonb,
-        "toolResults" jsonb, metadata jsonb, "artifactReferences" jsonb DEFAULT '[]',
+        metadata jsonb, "artifactReferences" jsonb DEFAULT '[]',
         "artifactVersionPinIds" text[] DEFAULT '{}', "mentionedUserIds" text[] DEFAULT '{}',
         "isDeleted" boolean DEFAULT false,
         "createdAt" timestamp(3) DEFAULT now(), "updatedAt" timestamp(3) DEFAULT now())`);
