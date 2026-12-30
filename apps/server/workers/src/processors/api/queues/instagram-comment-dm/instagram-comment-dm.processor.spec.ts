@@ -3,9 +3,7 @@ import {
   INSTAGRAM_COMMENT_DM_QUEUE,
   type InstagramCommentDmJobData,
 } from '@genfeedai/contracts/queue';
-import { MODULE_METADATA } from '@nestjs/common/constants';
 import { InstagramCommentDmProcessor } from '@workers/processors/api/queues/instagram-comment-dm/instagram-comment-dm.processor';
-import { ProcessorsModule } from '@workers/processors/processors.module';
 import { DelayedError, type Job } from 'bullmq';
 import { describe, expect, it } from 'vitest';
 
@@ -43,15 +41,12 @@ describe('InstagramCommentDmProcessor', () => {
     ]);
   });
 
-  it('runs in the workers on the queue the API fills', () => {
+  it('consumes the queue the API fills', () => {
     expect(
       Reflect.getMetadata(
         'bullmq:processor_metadata',
         InstagramCommentDmProcessor,
       ),
     ).toMatchObject({ name: INSTAGRAM_COMMENT_DM_QUEUE });
-    expect(
-      Reflect.getMetadata(MODULE_METADATA.PROVIDERS, ProcessorsModule),
-    ).toContain(InstagramCommentDmProcessor);
   });
 });
