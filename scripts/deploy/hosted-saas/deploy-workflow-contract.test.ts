@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { brotliDecompressSync, gunzipSync } from 'node:zlib';
+import { gunzipSync } from 'node:zlib';
 
 const workflow = (name: string): Promise<string> =>
   Bun.file(`../../../.github/workflows/${name}`).text();
@@ -382,53 +382,7 @@ describe('hosted SaaS on-demand seed contract', () => {
     );
   });
 
-  test('the Instagram recheck needs opaque workspace references and prints counts only', async () => {
-    const seed = await workflow('seed-hosted-saas.yml');
-    const start = seed.indexOf('\n            instagram-recheck)');
-    const block = seed.slice(start, seed.indexOf('\n              ;;', start));
-
-    expect(seed).toContain('          - instagram-recheck');
-    expect(seed).toContain(
-      '[[ ! "${WORKSPACES}" =~ ^[0-9a-f]{12}(,[0-9a-f]{12})*$ ]]',
-    );
-    expect(block).toContain('"--ownerEmail=${HOSTED_OWNER_EMAIL}"');
-    expect(block).toContain('"--workspaces=${WORKSPACES}"');
-    expect(block).toMatch(
-      /if \[ "\$\{LIVE\}" = "true" \]; then\n\s+recheck_args\+=\(--live\)/,
-    );
-    expect(seed).toMatch(
-      /= "instagram-recheck" \]; then\n\s+aws logs tail [^\n]+\n\s+grep -E ' instagram-recheck count '/,
-    );
-  });
-
-  test('legacy replies are a dry run unless live is ticked, and print counts only', async () => {
-    const seed = await workflow('seed-hosted-saas.yml');
-    const label =
-      'legacy-replies-copy | legacy-replies-hide | legacy-replies-undo)';
-    const start = seed.indexOf(`\n            ${label}`);
-    const block = seed.slice(start, seed.indexOf('\n              ;;', start));
-
-    expect(start).toBeGreaterThan(-1);
-    for (const command of ['copy', 'hide', 'undo'])
-      expect(seed).toContain(`          - legacy-replies-${command}\n`);
-    expect(block).toContain(
-      'replies_args=(apps/server/dist/apps/api-legacy-replies/main "${SEED#legacy-replies-}")',
-    );
-    expect(block).toMatch(
-      /if \[ "\$\{LIVE\}" = "true" \]; then\n\s+replies_args\+=\(--live\)/,
-    );
-    expect(seed).toMatch(
-      /== legacy-replies-\* \]\]; then\n\s+aws logs tail [^\n]+\n\s+grep -E ' legacy-replies \(dry-run\|live\) count '/,
-    );
-  });
-
-  test.each([
-    'articles',
-    'reference-data-sync',
-    'model-registry-retirement',
-    'instagram-recheck',
-    'legacy-replies-copy | legacy-replies-hide | legacy-replies-undo',
-  ])(
+  test.each(['articles', 'reference-data-sync', 'model-registry-retirement'])(
     'the %s override loop hands every argument to the task runner in equals form',
     async (seedName) => {
       const seed = await workflow('seed-hosted-saas.yml');
@@ -446,12 +400,7 @@ describe('hosted SaaS on-demand seed contract', () => {
     },
   );
 
-  const reportNames = [
-    'backfill-report',
-    'linkedin-credential-report',
-    'model-usage-report',
-    'legacy-counts-report',
-  ];
+  const reportNames = ['backfill-report', 'linkedin-credential-report'];
   const reportBranch = `            ${reportNames.join(' | ')})`;
 
   function packageReport(seed: string, name: string) {
@@ -476,57 +425,6 @@ describe('hosted SaaS on-demand seed contract', () => {
     expect(packageReport(seed, 'constructor').exitCode).not.toBe(0);
   });
 
-  test('legacy counts publish only bands and reject unexpected text', async () => {
-    const seed = await workflow('seed-hosted-saas.yml');
-    const script = packageReport(
-      seed,
-      'legacy-counts-report',
-    ).stdout.toString();
-    const reader = script.slice(
-      0,
-      script.indexOf('(async function readReport'),
-    );
-    const run = (values: string[]) =>
-      Bun.spawnSync([
-        'node',
-        '-e',
-        `${reader}
-        const rows = ${JSON.stringify(values)}.map(total => ({ total }));
-        readCounts({ query: async () => ({rows}) }, 'counts', '-- sample\\nSELECT 1')
-          .catch(() => process.exit(1));`,
-      ]);
-    const result = run(
-      [
-        0, 1, 19, 20, 999, 1000, 99999, 100000, 999999, 1000000, 4999999,
-        5000000,
-      ].map(String),
-    );
-    expect(result.exitCode).toBe(0);
-    expect(
-      result.stdout
-        .toString()
-        .trim()
-        .split('\n')
-        .map((line) => JSON.parse(line.slice('counts '.length)).total),
-    ).toEqual([
-      0,
-      '1-19',
-      '1-19',
-      '20-999',
-      '20-999',
-      '1k-99k',
-      '1k-99k',
-      '100k-999k',
-      '100k-999k',
-      '1M-4.9M',
-      '1M-4.9M',
-      '5M or more',
-    ]);
-    const unexpected = run(['unexpected data']);
-    expect(unexpected.exitCode).toBe(1);
-    expect(unexpected.stdout.toString()).toBe('');
-  });
-
   test.each(reportNames)(
     '%s ships bounded, read-only SQL in an ECS override',
     async (name) => {
@@ -547,48 +445,13 @@ describe('hosted SaaS on-demand seed contract', () => {
         /process\.argv\[1\],'([A-Za-z0-9+/=]+)'/,
       )?.[1];
       if (!packed) throw new Error('Missing fixed SQL');
-      const unpack =
-        name === 'legacy-counts-report' ? brotliDecompressSync : gunzipSync;
-      const sql = unpack(Buffer.from(packed, 'base64')).toString();
+      const sql = gunzipSync(Buffer.from(packed, 'base64')).toString();
       expect(sql).not.toMatch(
         /\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|COMMIT)\b/i,
       );
-      if (name === 'legacy-counts-report') {
-        expect(sql).toBe(await Bun.file('legacy-counts.sql').text());
-        expect(sql.match(/^-- \w+$/gm)).toEqual([
-          '-- source_posts',
-          '-- brand',
-          '-- artifacts',
-          '-- grants',
-          '-- runs',
-          '-- posts',
-        ]);
-        expect(script).toContain("SET LOCAL statement_timeout = '12s'");
-        expect(script).toContain('ROLLBACK TO section');
-        expect(script).not.toContain('error.message');
-        expect(seed).toContain("grep -E ' legacy-counts-report");
-        expect(seed).not.toMatch(
-          /HOSTED_(OWNER_EMAIL|ORGANIZATION_LABEL): \$\{\{ vars\./,
-        );
-      } else if (name === 'model-usage-report') {
-        expect(script).toContain("SET LOCAL statement_timeout = '12s'");
-        expect(script).toContain("SET LOCAL lock_timeout = '1s'");
-        expect(script).not.toContain('error.message');
-        expect(sql).toContain('v.id=w."currentVersionId"');
-        expect(sql).toContain('v."organizationId"=w."organizationId"');
-        expect(sql).toContain('k.key=p.value');
-        expect(sql).toContain("coalesce(k.key,'other')");
-        expect(sql).toContain('HAVING count(*)>50000');
-        expect(sql).not.toMatch(
-          /workflow_executions|receipts|ingredients|agent_messages/,
-        );
-        expect(sql).not.toMatch(/nano-banana-(2|3|pro)/);
-        expect(seed).toContain("grep -E ' model-usage-report");
-      } else {
-        expect(sql).toMatch(/LIMIT \d+$/);
-        if (name === 'linkedin-credential-report')
-          expect(sql).toContain(`c."platform" = 'LINKEDIN'`);
-      }
+      expect(sql).toMatch(/LIMIT \d+$/);
+      if (name === 'linkedin-credential-report')
+        expect(sql).toContain(`c."platform" = 'LINKEDIN'`);
     },
   );
 

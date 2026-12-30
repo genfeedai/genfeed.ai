@@ -120,8 +120,6 @@
   "scripts": {
     "build": "cd .. && nest build api --webpackPath api/webpack.all.config.cjs",
     "build:prod": "cd .. && nest build api --webpackPath api/webpack.all.config.cjs && cd api && (bun run sentry:sourcemaps || true)",
-    "cleanup:orphan-social-oauth:dry": "bun run scripts/cleanup-orphan-social-oauth.ts",
-    "cleanup:orphan-social-oauth:live": "bun run scripts/cleanup-orphan-social-oauth.ts --live",
     "db-load:profile": "node scripts/db-load/run.mjs profile",
     "db-load:report": "node scripts/db-load/run.mjs report",
     "db-load:seed": "node scripts/db-load/run.mjs seed",
@@ -143,8 +141,6 @@
     "seed:local-debug:live": "bun run scripts/seeds/local-debug-data.seed.ts --live",
     "seed:workflows": "bun run scripts/seeds/workflows.seed.ts",
     "seed:workflows:dry": "bun run scripts/seeds/workflows.seed.ts --dry-run",
-    "purge:prelaunch-corpus": "bun run scripts/seeds/purge-prelaunch-reference-corpus.ts --live",
-    "purge:prelaunch-corpus:dry": "bun run scripts/seeds/purge-prelaunch-reference-corpus.ts",
     "sentry:inject": "sentry-cli sourcemaps inject --org genfeedai --project api-genfeed-ai ../dist/apps/api",
     "sentry:sourcemaps": "[ -z \"$SENTRY_AUTH_TOKEN\" ] && echo 'Sentry upload skipped (no token)' || (bun run sentry:inject && bun run sentry:upload)",
     "sentry:upload": "sentry-cli sourcemaps upload --org genfeedai --project api-genfeed-ai ../dist/apps/api",

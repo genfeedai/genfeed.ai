@@ -118,8 +118,7 @@ operator-only receipt without pack contents.
 
 Hosted deployment never bakes private packs into the server image: the hosted
 image is the public server digest, copied as is. Private packs reach hosted
-Genfeed as org-scoped harness profiles, seeded from the SSM parameters under
-`HARNESS_SEED_SSM_PATH` by the `harness-profile-seed` task. Without any external
+Genfeed only as org-scoped harness profiles saved in the app. Without any external
 runtime configuration, only built-in packs load.
 
 Activation is not proven by merging this code. Record the deployed image digest,

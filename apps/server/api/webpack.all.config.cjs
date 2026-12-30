@@ -9,12 +9,6 @@ const config = createWebpackConfig({
   entries: {
     'api/main': 'src/main.ts',
     'api-articles-seed/main': 'src/seeds/articles-seed.entrypoint.ts',
-    'api-harness-profile-seed/main':
-      'src/seeds/harness-profile-seed.entrypoint.ts',
-    'api-instagram-recheck/main':
-      'scripts/recheck-stopped-instagram-posts.entrypoint.ts',
-    'api-legacy-replies/main':
-      'scripts/legacy-replies/legacy-replies.entrypoint.ts',
     'api-reference-data-sync/main':
       'src/seeds/reference-data-sync.entrypoint.ts',
   },

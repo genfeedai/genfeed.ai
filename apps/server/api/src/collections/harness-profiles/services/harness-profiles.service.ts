@@ -20,12 +20,6 @@ import {
 import { resolveRefusalLessons } from '@api/collections/harness-profiles/utils/refusal-lessons.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ExpertHarnessDraft } from '@api/services/expert-path/utils/expert-harness-draft.util';
-import {
-  type HarnessPackSeed,
-  mergeSeedIntoExistingExamples,
-  mergeSeedIntoExistingProfile,
-  packSeedToProfilePayload,
-} from '@api/services/harness/harness-profile-seed.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { findOrThrow } from '@api/shared/utils/find-or-throw/find-or-throw.util';
 import { readRecordOrEmpty as readRecord } from '@api/shared/utils/object/read-record-or-empty.util';
@@ -36,7 +30,6 @@ import type {
   IExpertPositioningScore,
   IHarnessProfileExamples,
   IHarnessProfileRules,
-  IHarnessProfileSeedRules,
   IHarnessProfileStructure,
   IHarnessProfileThesis,
   IHarnessProfileVoice,
@@ -91,14 +84,6 @@ function expertPathChange(userId: string | undefined): HarnessProfileChange {
   };
 }
 
-function seedChange(userId: string | undefined): HarnessProfileChange {
-  return {
-    actorLabel: 'harness-pack-seed',
-    actorUserId: userId,
-    source: HarnessProfileRevisionSource.SEED,
-  };
-}
-
 /** Fields of the profile that live in the `content` column, not in their own column. */
 const COLUMN_FIELDS = [
   'brandId',
@@ -113,7 +98,6 @@ const COLUMN_FIELDS = [
 /** Fields only the server writes; never accepted from the HTTP DTOs. */
 export interface HarnessProfileServerFields {
   positioning?: IExpertPositioningScore;
-  seedRules?: IHarnessProfileSeedRules;
 }
 
 /** The harness profile rows of a brand; callers add the tenant scope. */
@@ -297,7 +281,6 @@ export class HarnessProfilesService {
       dto.isDefault ?? existingProfile.isDefault,
       {
         positioning: serverFields.positioning ?? existingProfile.positioning,
-        seedRules: serverFields.seedRules ?? existingProfile.seedRules,
       },
     );
 
@@ -535,7 +518,7 @@ export class HarnessProfilesService {
 
   /**
    * Create or merge the Expert Path positioning draft into the brand's
-   * default harness profile. Mirrors `upsertSeedForBrand`: operator-set
+   * default harness profile. Operator-set
    * scalars win, lists merge, and only the interview-owned thesis keys and
    * the positioning scorecard are replaced.
    */
@@ -610,47 +593,6 @@ export class HarnessProfilesService {
       params.organizationId,
       { positioning: draft.positioning },
       expertPathChange(params.userId),
-    );
-  }
-
-  /**
-   * Create or merge a seed payload into the brand's default harness profile.
-   * Existing operator examples are preserved; seed examples append when new.
-   */
-  async upsertSeedForBrand(params: {
-    organizationId: string;
-    userId: string;
-    brandId: string;
-    seed: HarnessPackSeed;
-  }): Promise<HarnessProfileDocument> {
-    const existing = await this.getActiveForBrand(
-      params.organizationId,
-      params.brandId,
-    );
-    const { seedRules, ...payload } = packSeedToProfilePayload(
-      params.seed,
-      params.brandId,
-    );
-
-    if (!existing) {
-      return this.create(
-        {
-          ...payload,
-          examples: mergeSeedIntoExistingExamples(undefined, params.seed),
-        },
-        params.organizationId,
-        params.userId,
-        { seedRules },
-        seedChange(params.userId),
-      );
-    }
-
-    return this.update(
-      existing.id,
-      mergeSeedIntoExistingProfile(existing, params.seed, payload, seedRules),
-      params.organizationId,
-      { seedRules },
-      seedChange(params.userId),
     );
   }
 
@@ -770,9 +712,6 @@ export class HarnessProfilesService {
       profileType: HARNESS_PROFILE_TYPE,
       rules: readStringArrayRecord(data.rules) as IHarnessProfileRules,
       scope: readScope(profile.scope),
-      seedRules: readStringArrayRecord(
-        data.seedRules,
-      ) as IHarnessProfileSeedRules,
       status: readStatus(profile.status),
       structure: readStringArrayRecord(
         data.structure,
@@ -821,12 +760,10 @@ export class HarnessProfilesService {
     serverFields: HarnessProfileServerFields = {},
   ) {
     const positioning = readPositioning(serverFields.positioning);
-    const seedRules = readStringArrayRecord(serverFields.seedRules);
     const platformRules = readPlatformRules(dto.platformRules);
     const structure = readStringArrayRecord(dto.structure);
     return {
       ...(positioning ? { positioning } : {}),
-      ...(Object.keys(seedRules).length > 0 ? { seedRules } : {}),
       rules: readStringArrayRecord(dto.rules),
       audience: readStringArray(dto.audience),
       avoidFeedback: readAvoidFeedback(dto.avoidFeedback),

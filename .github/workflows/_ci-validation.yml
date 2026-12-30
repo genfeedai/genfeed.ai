@@ -678,8 +678,7 @@ jobs:
           node scripts/ci/check-migration-safety.mjs
       # A fix PR's changed unit tests must fail with each changed source file
       # put back on its own, or no test covers that part of the fix. Replays
-      # the weak regression tests the instruction ablation found
-      # (scripts/agent-ablation). Opt out with a `Fix-Tests: none - <reason>`
+      # the weak regression tests the instruction ablation found. Opt out with a `Fix-Tests: none - <reason>`
       # commit trailer. Last before calibration: it rewrites and restores
       # source files in the checkout.
       - name: Check a fix's tests fail without the fix
@@ -1115,7 +1114,6 @@ jobs:
       # name and builds temp tables. Without these the suites self-skip.
       BRAND_DELETE_SAFETY_TEST_DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/brand_delete_safety_test
       AGENT_MASTER_THREAD_TEST_DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/agent_master_thread_test
-      LEGACY_REPLIES_TEST_DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/legacy_replies_test
       POST_LINK_TEST_DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/genfeed_7823_disposable
       PUBLIC_POSTS_ORDER_TEST_DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/public_posts_order_test
       REDIS_URL: redis://localhost:6379
@@ -1160,7 +1158,6 @@ jobs:
           psql -h localhost -U genfeed -d test -c "CREATE DATABASE credit_balance_test TEMPLATE billing_scope_test;"
           psql -h localhost -U genfeed -d test -c "CREATE DATABASE brand_delete_safety_test TEMPLATE billing_scope_test;"
           psql -h localhost -U genfeed -d test -c "CREATE DATABASE agent_master_thread_test TEMPLATE billing_scope_test;"
-          psql -h localhost -U genfeed -d test -c "CREATE DATABASE legacy_replies_test TEMPLATE billing_scope_test;"
           psql -h localhost -U genfeed -d test -c "CREATE DATABASE public_posts_order_test TEMPLATE billing_scope_test;"
           psql -h localhost -U genfeed -d test -c "CREATE DATABASE genfeed_7823_disposable;"
       - name: Build API dependencies

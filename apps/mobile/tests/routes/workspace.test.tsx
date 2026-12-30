@@ -65,9 +65,14 @@ async function answer(_token: string, endpoint: string) {
 }
 
 function Current() {
-  const { brandLabel, organizationLabel } = useWorkspace();
+  const { brandLabel, organizationLabel, visit } = useWorkspace();
   useEffect(() => void started(), []);
-  return <Text>{`${organizationLabel} / ${brandLabel}`}</Text>;
+  return (
+    <>
+      <Text>{`${organizationLabel} / ${brandLabel}`}</Text>
+      <Text>{`Visit ${visit}`}</Text>
+    </>
+  );
 }
 
 const show = () =>
@@ -185,6 +190,31 @@ it('follows a change made on the computer when the app is opened again', async (
   const reopen = vi.mocked(AppState.addEventListener).mock.calls.at(-1)?.[1];
   await act(async () => reopen?.('active'));
   expect(await screen.findByText('globex team / globex One')).toBeTruthy();
+});
+
+it('starts a new visit only when the workspace changes', async () => {
+  // An open thread remembers its visit, and closes when the visit is over.
+  const visit = () => Number(screen.getByText(/^Visit /).textContent?.slice(6));
+  show();
+  await screen.findByText('acme team / acme One');
+  const first = visit();
+  const reopen = async () => {
+    const listener = vi.mocked(AppState.addEventListener).mock.calls.at(-1);
+    await act(async () => listener?.[1]('active'));
+  };
+
+  await reopen();
+  expect(visit()).toBe(first);
+
+  await pick('acme Two, acme team');
+  await screen.findByText('acme team / acme Two');
+  const second = visit();
+  expect(second).toBeGreaterThan(first);
+
+  Object.assign(server, { brandId: 'globex-one', organizationId: 'globex' });
+  await reopen();
+  await screen.findByText('globex team / globex One');
+  expect(visit()).toBeGreaterThan(second);
 });
 
 it('closes when the current brand is chosen', async () => {
