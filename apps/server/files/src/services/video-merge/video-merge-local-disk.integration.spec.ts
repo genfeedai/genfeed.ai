@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { ConfigService } from '@files/config/config.service';
 import { BinaryValidationService } from '@files/services/ffmpeg/config/binary-validation.service';
 import {
   FFmpegCoreService,
@@ -18,7 +19,6 @@ import {
   type MediaWorld,
 } from '@files/shared/testing/media-world.testing';
 import { FILE_JOB_TYPES } from '@genfeedai/contracts/queue';
-import { asConfigService } from '@libs/config/config.mock';
 
 function isOnPath(binary: string): boolean {
   try {
@@ -60,13 +60,13 @@ describeRealFFmpeg('merge on a self-hosted disk (real ffmpeg)', () => {
     }
 
     const { logger, redis, websocket } = world.services;
-    const config = asConfigService({
-      get: (key: string) =>
-        ({
-          GENFEED_STORAGE_PATH: disk,
-          GENFEEDAI_CDN_URL: 'http://localhost:3012/local',
-        })[key],
-    });
+    const settings: Record<string, string> = {
+      GENFEED_STORAGE_PATH: disk,
+      GENFEEDAI_CDN_URL: 'http://localhost:3012/local',
+    };
+    const config = {
+      get: (key: string) => settings[key],
+    } as unknown as ConfigService;
     const core = new FFmpegCoreService(
       logger,
       new BinaryValidationService(logger),
