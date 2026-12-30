@@ -1044,6 +1044,11 @@ column of its own. On phones it is a drawer with the same tabs.
   the one tab row in the app; views of the same thing stay a `SegmentedControl`.
 - **Details** comes first and is what the page has selected, under its name. A new
   selection replaces it. A page registers it with `ContextSidebarPanel`.
+- **Output** takes the place of Details on an open Clipper, Motion or Turbo project
+  (`ConversationOutputPage`). The page is the conversation, with its title and
+  controls after the breadcrumb in the page's header row. Output opens with the
+  project, half the window wide, and has no close button: the panel toggle hides
+  and shows it. Below 1280px it starts hidden.
 - **Chat, Assets, References, Post, Storyboard, Workflow Runs and Notifications**
   open from the list behind the plus button, one of each. They stay open between
   pages of the same organization and brand, and never show another brand's. A tab
