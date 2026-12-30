@@ -32,6 +32,8 @@ export function useConversation(initialThreadId: string | null) {
   const threadId = useRef(initialThreadId);
   /** Aborted when the thread closes. */
   const getLifetime = useRequestSignal('share');
+  /** The run last seen in the thread, to tell a newer one from an older. */
+  const lastRunId = useRef<string | null>(null);
   const failedSend = useRef<{ content: string; id: string } | null>(null);
 
   const requireToken = useCallback(async () => {
@@ -55,7 +57,7 @@ export function useConversation(initialThreadId: string | null) {
     async (id: string, startedRunId: string, known: Set<string>) => {
       const signal = getLifetime();
       let runId = startedRunId;
-      let hasStarted = false;
+      const earlierRunId = lastRunId.current;
       let failures = 0;
       let token: string | null = null;
       setIsWorking(true);
@@ -71,14 +73,25 @@ export function useConversation(initialThreadId: string | null) {
             if (signal.aborted) return;
             failures = 0;
             show(next.data, known);
-            // Replies the server writes without a model do not name their run.
             const hasReply = next.data.some(
               (m) =>
-                !m.mine && (m.runId ? m.runId === runId : !known.has(m.id)),
+                !m.mine &&
+                (m.runId
+                  ? m.runId === runId
+                  : // Replies written without a model do not name their run.
+                    run.runId === runId && !known.has(m.id)),
             );
-            // Until this run starts, the thread may still show an older one.
-            if (run.runId === runId) hasStarted = true;
-            else if (hasStarted && !hasReply && run.runId) runId = run.runId;
+            // A queued run may still show the one before it. Any other run
+            // started later, on another device, and has taken over.
+            if (
+              run.runId &&
+              run.runId !== runId &&
+              run.runId !== earlierRunId &&
+              !hasReply
+            ) {
+              runId = run.runId;
+            }
+            lastRunId.current = run.runId;
             // Another run may have taken the thread over since.
             const isOver = run.runId === runId ? !run.isWorking : hasReply;
             if (!isOver) continue;
@@ -118,6 +131,7 @@ export function useConversation(initialThreadId: string | null) {
       // The run is read first: once it is over, its reply is stored.
       const run = await fetchThreadRun(token, id);
       const history = await fetchThreadMessages(token, id);
+      lastRunId.current = run.runId;
       if (!signal?.aborted) {
         setMessages(history.data);
         setQuestion(run.question);

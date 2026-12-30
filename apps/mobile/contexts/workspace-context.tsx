@@ -26,6 +26,8 @@ interface WorkspaceContextValue {
   organizations: OrganizationOption[];
   refresh: () => Promise<void>;
   switchTo: (next: RequestScope) => Promise<void>;
+  /** Changes when the app moves to another workspace. */
+  visit: number;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue>({
@@ -36,6 +38,7 @@ const WorkspaceContext = createContext<WorkspaceContextValue>({
   organizations: [],
   refresh: async () => undefined,
   switchTo: async () => undefined,
+  visit: 0,
 });
 
 interface WorkspaceState {
@@ -153,8 +156,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       organizations,
       refresh: store.refresh,
       switchTo: store.switchTo,
+      visit,
     };
-  }, [error, store, workspaces]);
+  }, [error, store, visit, workspaces]);
 
   return (
     <WorkspaceContext.Provider value={value}>
