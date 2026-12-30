@@ -1,5 +1,6 @@
 import { forEachRunningExecution } from '@api/collections/workflow-executions/services/workflow-execution-running-scan.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it } from 'vitest';
 
 type Row = { createdAt: Date; id: string; isOrganizationDeleted: boolean };
@@ -14,7 +15,7 @@ type Where = {
 
 /** A table that answers the scan's `where` and `take`, oldest row first. */
 function runningExecutions(rows: Row[]): PrismaService {
-  return {
+  return asPrismaService({
     workflowExecution: {
       findMany: async ({ take, where }: { take: number; where: Where }) =>
         rows
@@ -34,7 +35,7 @@ function runningExecutions(rows: Row[]): PrismaService {
           })
           .slice(0, take),
     },
-  } as unknown as PrismaService;
+  });
 }
 
 describe('forEachRunningExecution', () => {
