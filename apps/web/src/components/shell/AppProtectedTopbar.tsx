@@ -57,7 +57,8 @@ function AppProtectedTopbarContent({
   orgSlug,
 }: AppProtectedTopbarProps = {}) {
   const pathname = usePathname();
-  const isPageCovered = useSidePanel()?.isFullWidth ?? false;
+  const sidePanel = useSidePanel();
+  const isPageCovered = sidePanel?.isFullWidth ?? false;
   const breadcrumbLeaf = useBreadcrumbLeaf();
   const isAppsRoute = pathname?.split('/').filter(Boolean)[2] === 'apps';
   const translateApps = useTranslations('common.apps');
@@ -84,6 +85,7 @@ function AppProtectedTopbarContent({
           />
         )
       }
+      breadcrumbSlotRef={sidePanel?.setTopbarSlot}
       isBesideMenu={isBesideMenu}
       isBreadcrumbOnPhone={isAppsRoute || Boolean(breadcrumbLeaf)}
       isMenuOpen={isMenuOpen}

@@ -4,7 +4,7 @@ import { useContextSidebar } from '@contexts/ui/context-sidebar-context';
 import type { ContextSidebarSelectionKind } from '@genfeedai/props/ui/context-sidebar.props';
 import type { SidePanelTab } from '@genfeedai/props/ui/side-panel.props';
 import { ClosableTabs } from '@ui/primitives/closable-tabs';
-import { Info, UserRound } from 'lucide-react';
+import { GalleryVerticalEnd, Info, UserRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { useSidePanel } from './side-panel.context';
@@ -22,8 +22,12 @@ export default function SidePanelTabRow() {
   const translate = useTranslations('common.sidePanel');
   const panel = useSidePanel();
   const kind = useContextSidebar()?.selection?.kind;
-  const DetailsIcon =
-    kind && PERSON_KINDS.has(kind) && !panel?.tool ? UserRound : Info;
+  const isPageOutput = Boolean(panel?.tool && !panel.tool.onClose);
+  const DetailsIcon = isPageOutput
+    ? GalleryVerticalEnd
+    : kind && PERSON_KINDS.has(kind) && !panel?.tool
+      ? UserRound
+      : Info;
 
   const items = useMemo(
     () =>
@@ -33,13 +37,21 @@ export default function SidePanelTabRow() {
         return {
           icon: <Icon aria-hidden="true" />,
           id,
+          isClosable: !(id === 'details' && isPageOutput),
           label:
             id === 'details'
               ? panel?.detailsLabel || translate('details')
               : translate(`tabs.${id}`),
         };
       }),
-    [DetailsIcon, panel?.detailsLabel, panel?.entries, panel?.tabs, translate],
+    [
+      DetailsIcon,
+      isPageOutput,
+      panel?.detailsLabel,
+      panel?.entries,
+      panel?.tabs,
+      translate,
+    ],
   );
 
   if (!panel) {

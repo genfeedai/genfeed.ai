@@ -12,8 +12,7 @@ const PANE_MENU_STEP_TIMEOUT_MS = 2_000;
 const PROMPT_BAR_BOTTOM_GAP_PX = 160;
 
 /**
- * An open project in a creative app (Turbo, Clipper, Motion, Editor,
- * Storyboard) shares one layout: the agent conversation on the left with its
+ * An open Editor or Storyboard project shares one layout: the agent conversation on the left with its
  * prompt bar at the bottom of that column, the project on the right, and no
  * second agent dock.
  *
@@ -51,6 +50,53 @@ export async function expectOpenProjectLayout(page: Page): Promise<void> {
     agentBox.y + agentBox.height - (promptBox.y + promptBox.height),
   ).toBeLessThanOrEqual(PROMPT_BAR_BOTTOM_GAP_PX);
   expect(promptBox.y).toBeGreaterThan(agentBox.y + agentBox.height / 2);
+}
+
+/**
+ * An open Clipper, Motion or Turbo project: the conversation is the page, its
+ * title sits in the top bar, and the project is the side panel's Output tab.
+ *
+ * Call at a desktop viewport (1440 wide). Below `xl` the panel starts closed.
+ */
+export async function expectConversationOutputLayout(
+  page: Page,
+): Promise<Locator> {
+  const conversation = page.getByTestId('conversation-pane');
+  const panel = page.getByRole('complementary', { name: 'Side Panel' });
+  const output = panel.getByTestId('conversation-output');
+  await expect(conversation).toBeVisible();
+  await expect(output).toBeVisible();
+  await expect(panel.getByRole('tab', { name: 'Output' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByTestId('agent-output-layout')).toHaveCount(0);
+  await expect(page.getByTestId('agent-dock')).toHaveCount(0);
+  await expect(
+    page
+      .getByTestId('app-protected-topbar-inner')
+      .getByTestId('conversation-title'),
+  ).toBeVisible();
+  await expect(conversation.getByTestId('prompt-bar-toolbar')).toBeVisible();
+
+  const [conversationBox, panelBox] = await Promise.all([
+    conversation.boundingBox(),
+    panel.boundingBox(),
+  ]);
+  if (!conversationBox || !panelBox) {
+    throw new Error('The conversation and the panel must both be laid out.');
+  }
+  expect(conversationBox.x + conversationBox.width).toBeLessThanOrEqual(
+    panelBox.x + 1,
+  );
+
+  // The panel's own toggle hides the output and brings it back.
+  const toggle = page.getByTestId('topbar-side-panel-toggle');
+  await toggle.click();
+  await expect(output).toBeHidden();
+  await toggle.click();
+  await expect(output).toBeVisible();
+  return output;
 }
 
 /** An empty creative workspace gives its New pane the whole available width. */

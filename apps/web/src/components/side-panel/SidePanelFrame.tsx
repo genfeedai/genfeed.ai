@@ -29,8 +29,14 @@ import { useSidePanel } from './side-panel.context';
 const DEFAULT_WIDTH = 400;
 const MIN_WIDTH = 320;
 const MAX_WIDTH = 560;
-/** A creative tool needs room beside the conversation. */
-const TOOL_WIDTH = '50vw';
+/**
+ * A creative tool or a project's output needs room beside the conversation:
+ * half the window, as long as the conversation keeps 24rem.
+ */
+const TOOL_WIDTH =
+  'min(50vw, max(20rem, calc(100vw - var(--desktop-rail-width, 0px) - var(--desktop-sidebar-width, 0px) - 24rem)))';
+/** The most of the window a dragged tool may take. */
+const TOOL_MAX_SHARE = 0.7;
 const FULL_WIDTH =
   'calc(100vw - var(--desktop-rail-width, 0px) - var(--desktop-sidebar-width, 0px))';
 /**
@@ -40,8 +46,8 @@ const FULL_WIDTH =
 const FULL_WIDTH_ROW_START =
   'max(0.5rem, calc(max(0.5rem, var(--desktop-traffic-lights-inset, 0px)) + 8.75rem - var(--desktop-rail-width, 0px) - var(--desktop-sidebar-width, 0px)))';
 
-function clampWidth(width: number): number {
-  return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width));
+function clampWidth(width: number, maxWidth: number): number {
+  return Math.min(maxWidth, Math.max(MIN_WIDTH, width));
 }
 
 /**
@@ -57,12 +63,17 @@ export default function SidePanelFrame({ children }: SidePanelFrameProps) {
   const isFullWidth = panel?.isFullWidth ?? false;
   const isToolInFront = Boolean(panel?.tool) && panel?.activeTab === 'details';
   const [resizedWidth, setResizedWidth] = useState(DEFAULT_WIDTH);
+  const [resizedToolWidth, setResizedToolWidth] = useState<number | null>(null);
   const panelRef = useRef<HTMLElement>(null);
   const dragStartRef = useRef<{ width: number; x: number } | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const wasOpenRef = useRef(isOpen);
   const toggleRef = panel?.toggleRef;
-  const width = isToolInFront ? TOOL_WIDTH : `${resizedWidth}px`;
+  const width = !isToolInFront
+    ? `${resizedWidth}px`
+    : resizedToolWidth === null
+      ? TOOL_WIDTH
+      : `${resizedToolWidth}px`;
   const reservedWidth = isOpen ? width : '0px';
   const visibleWidth = isFullWidth ? FULL_WIDTH : width;
 
@@ -130,16 +141,30 @@ export default function SidePanelFrame({ children }: SidePanelFrameProps) {
     }
   };
 
+  const windowWidth = isOpen ? window.innerWidth : 0;
+  const maxWidth = isToolInFront
+    ? Math.round(windowWidth * TOOL_MAX_SHARE)
+    : MAX_WIDTH;
+  const currentWidth = isToolInFront
+    ? (resizedToolWidth ?? Math.round(windowWidth / 2))
+    : resizedWidth;
+  const resizeTo = (next: number) =>
+    (isToolInFront ? setResizedToolWidth : setResizedWidth)(
+      clampWidth(next, maxWidth),
+    );
+  // A tool nobody has resized is as wide as the window makes it.
+  const measureWidth = () => panelRef.current?.offsetWidth || currentWidth;
+
   // The captured pointer keeps the drag on this handle, over any frame.
   const handleResizeStart = (event: ReactPointerEvent<HTMLButtonElement>) => {
     event.preventDefault();
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    dragStartRef.current = { width: resizedWidth, x: event.clientX };
+    dragStartRef.current = { width: measureWidth(), x: event.clientX };
   };
   const handleResizeMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
     const start = dragStartRef.current;
     if (start) {
-      setResizedWidth(clampWidth(start.width + start.x - event.clientX));
+      resizeTo(start.width + start.x - event.clientX);
     }
   };
   const handleResizeEnd = () => {
@@ -152,10 +177,10 @@ export default function SidePanelFrame({ children }: SidePanelFrameProps) {
     const step = event.shiftKey ? 32 : 16;
     if (event.key === 'ArrowLeft') {
       event.preventDefault();
-      setResizedWidth((current) => clampWidth(current + step));
+      resizeTo(measureWidth() + step);
     } else if (event.key === 'ArrowRight') {
       event.preventDefault();
-      setResizedWidth((current) => clampWidth(current - step));
+      resizeTo(measureWidth() - step);
     }
   };
 
@@ -217,12 +242,12 @@ export default function SidePanelFrame({ children }: SidePanelFrameProps) {
       ref={panelRef}
       style={{ width: isOpen ? visibleWidth : 0 }}
     >
-      {isOpen && !isFullWidth && !isToolInFront ? (
+      {isOpen && !isFullWidth ? (
         <Button
           aria-orientation="vertical"
-          aria-valuemax={MAX_WIDTH}
+          aria-valuemax={maxWidth}
           aria-valuemin={MIN_WIDTH}
-          aria-valuenow={resizedWidth}
+          aria-valuenow={currentWidth}
           ariaLabel={translate('resize')}
           className="absolute inset-y-0 left-0 z-10 w-1.5 cursor-col-resize touch-none"
           onKeyDown={handleResizeKeyDown}

@@ -73,6 +73,12 @@ export interface AgentOutputHostValue {
   readonly threadsPanel: ReactNode;
 }
 
+export interface AgentThreadActionsProps {
+  readonly host: AgentOutputHostValue;
+  readonly isThreadsOpen: boolean;
+  readonly onThreadsOpenChange: (isOpen: boolean) => void;
+}
+
 export interface AgentOutputShellProps {
   /**
    * The page's own agent pane. Leave out for the shell's conversation; a page

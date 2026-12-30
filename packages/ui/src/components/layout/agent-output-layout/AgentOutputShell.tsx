@@ -1,14 +1,12 @@
 'use client';
 
 import { useAgentOutputHost } from '@genfeedai/contexts/ui/agent-output-host-context';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type {
   AgentOutputShellProps,
   AgentOutputTabDefinition,
 } from '@genfeedai/props/ui/agent-output-shell.props';
 import AgentOutputLayout from '@ui/layout/agent-output-layout/AgentOutputLayout';
-import { Button } from '@ui/primitives/button';
-import { Expand, History, SquarePen } from 'lucide-react';
+import AgentThreadActions from '@ui/layout/agent-output-layout/AgentThreadActions';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -77,44 +75,11 @@ export default function AgentOutputShell({
             {resolvedTitle}
           </span>
           {hasOwnAgent ? null : (
-            <>
-              <Button
-                ariaLabel={translate('threads')}
-                aria-pressed={isThreadsOpen}
-                data-testid="agent-output-threads-toggle"
-                icon={<History className="size-4" />}
-                onClick={() => setIsThreadsOpen((current) => !current)}
-                size={ButtonSize.SM}
-                tooltip={translate('threads')}
-                variant={ButtonVariant.GHOST}
-                withWrapper={false}
-              />
-              <Button
-                ariaLabel={translate('newThread')}
-                data-testid="agent-output-new-thread"
-                icon={<SquarePen className="size-4" />}
-                onClick={() => {
-                  host.onNewThread();
-                  setIsThreadsOpen(false);
-                }}
-                size={ButtonSize.SM}
-                tooltip={translate('newThread')}
-                variant={ButtonVariant.GHOST}
-                withWrapper={false}
-              />
-              {host.onOpenFullPage ? (
-                <Button
-                  ariaLabel={translate('openFullPage')}
-                  data-testid="agent-output-full-page"
-                  icon={<Expand className="size-4" />}
-                  onClick={host.onOpenFullPage}
-                  size={ButtonSize.SM}
-                  tooltip={translate('openFullPage')}
-                  variant={ButtonVariant.GHOST}
-                  withWrapper={false}
-                />
-              ) : null}
-            </>
+            <AgentThreadActions
+              host={host}
+              isThreadsOpen={isThreadsOpen}
+              onThreadsOpenChange={setIsThreadsOpen}
+            />
           )}
         </>
       }
