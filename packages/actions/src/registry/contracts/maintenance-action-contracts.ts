@@ -192,11 +192,17 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
     RSS_SOURCE,
   ),
   'rss.sweep.discover-sources': contract(REQUEST_INPUT, PAGED_ITEMS_OUTPUT),
-  'streak.organization.discover-records': contract(REQUEST_INPUT, PAGED_ITEMS_OUTPUT),
+  'streak.organization.discover-records': contract(
+    REQUEST_INPUT,
+    PAGED_ITEMS_OUTPUT,
+  ),
   'streak.record.apply-freeze': contract(STREAK_INPUT, STREAK_EVALUATION),
   'streak.record.break': contract(STREAK_INPUT, STREAK_EVALUATION),
   'streak.record.evaluate': contract(REQUEST_INPUT, STREAK_EVALUATION),
-  'streak.sweep.discover-organizations': contract(REQUEST_INPUT, PAGED_ITEMS_OUTPUT),
+  'streak.sweep.discover-organizations': contract(
+    REQUEST_INPUT,
+    PAGED_ITEMS_OUTPUT,
+  ),
   'tiktok.status.discover': contract(REQUEST_INPUT, ITEMS_OUTPUT),
   'tiktok.status.reconcile': contract(REQUEST_INPUT, BOOLEAN_SCHEMA),
   'trends.maintenance.discover-scoped': contract(

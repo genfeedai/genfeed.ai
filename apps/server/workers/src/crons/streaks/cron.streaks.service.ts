@@ -36,8 +36,7 @@ export class CronStreaksService implements OnModuleInit {
     this.systemWorkflowRunner.registerAction(
       STREAK_MAINTENANCE_ACTION_IDS.DISCOVER_ORGANIZATIONS,
       async ({ input }) => {
-        const { afterId, referenceDate } =
-          input.request as StreakSweepRequest;
+        const { afterId, referenceDate } = input.request as StreakSweepRequest;
         const { nextAfterId, organizationIds } =
           await this.streaksService.listStreakOrganizationIds(afterId);
         return {

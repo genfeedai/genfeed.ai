@@ -1,5 +1,5 @@
-import type { SystemWorkflowGraphDefinition } from '@api/collections/workflows/system-workflow-runner.service';
 import { parseForEachOptions } from '@api/collections/workflows/system-workflow-for-each.util';
+import type { SystemWorkflowGraphDefinition } from '@api/collections/workflows/system-workflow-runner.service';
 
 /**
  * Runs a paged sweep the way its workflow does: every page goes through the

@@ -297,14 +297,6 @@
       "reason": "unresolved-where"
     },
     {
-      "delegate": "streak",
-      "file": "apps/server/api/src/collections/streaks/services/streaks.service.ts",
-      "fingerprint": "f0ce6919b381a5c64506",
-      "method": "findMany",
-      "model": "Streak",
-      "reason": "missing-organization-id"
-    },
-    {
       "delegate": "taskCounter",
       "file": "apps/server/api/src/collections/task-counters/services/task-counters.service.ts",
       "fingerprint": "442e9a294e38eaeabf53",

@@ -1531,6 +1531,25 @@ describe.skipIf(!connectionString)(
             workflowId: workflow.id,
           })),
         );
+
+        // A deleted organization has no tenant to resolve its gates as.
+        const organization = { id: owner.organizationId };
+        await db.organization.update({
+          data: { isDeleted: true },
+          where: organization,
+        });
+        try {
+          expect(
+            (await service.findPendingReviewGateExecutions()).filter(
+              ({ organizationId }) => organizationId === owner.organizationId,
+            ),
+          ).toEqual([]);
+        } finally {
+          await db.organization.update({
+            data: { isDeleted: false },
+            where: organization,
+          });
+        }
       });
     });
 

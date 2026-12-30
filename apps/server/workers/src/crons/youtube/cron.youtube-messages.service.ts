@@ -119,7 +119,7 @@ export class CronYoutubeMessagesService implements OnModuleInit {
         organization: { isDeleted: false },
         organizationId: { not: null },
         platform: PrismaCredentialPlatform.YOUTUBE,
-        ...(afterId ? { id: { gt: afterId } } : {}),
+        id: afterId ? { gt: afterId } : undefined,
       },
     });
     return credentials.flatMap((credential) =>

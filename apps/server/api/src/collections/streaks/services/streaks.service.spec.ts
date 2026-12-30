@@ -51,6 +51,8 @@ describe('StreaksService tenant-scoped maintenance', () => {
     );
 
     expect(streak.findMany).toHaveBeenCalledWith({
+      orderBy: { id: 'asc' },
+      take: 501,
       where: { isDeleted: false, organizationId: 'org-1' },
     });
     expectCloudGuardPasses('Streak', 'findMany', streak.findMany);
