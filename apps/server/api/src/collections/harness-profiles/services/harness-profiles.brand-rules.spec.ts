@@ -36,6 +36,7 @@ describe('HarnessProfilesService brand rules', () => {
         scope: 'brand',
       },
       'org-1',
+      'user-1',
     );
 
     await service.update(
@@ -61,6 +62,7 @@ describe('HarnessProfilesService brand rules', () => {
         scope: 'brand',
       },
       'org-1',
+      'user-1',
     );
 
     const document = HarnessProfileSerializer.serialize(profile);

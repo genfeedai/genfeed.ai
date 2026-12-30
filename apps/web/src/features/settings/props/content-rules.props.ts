@@ -43,7 +43,7 @@ type HarnessVoiceChange = (
 ) => void;
 
 type HarnessListChange = (
-  section: 'examples' | 'rules' | 'structure' | 'thesis',
+  section: 'examples' | 'structure' | 'thesis',
   key: string,
   value: string,
 ) => void;
@@ -75,9 +75,11 @@ export interface HarnessThesisSectionProps {
   onListChange: HarnessListChange;
 }
 
+type RulesListChange = (section: 'rules', key: string, value: string) => void;
+
 export interface HarnessInstructionsSectionProps {
   draft: ICreateHarnessProfilePayload;
-  onListChange: HarnessListChange;
+  onListChange: RulesListChange;
 }
 
 export interface HarnessExamplesSectionProps {

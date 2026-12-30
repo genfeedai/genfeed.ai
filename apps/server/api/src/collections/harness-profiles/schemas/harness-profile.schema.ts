@@ -25,4 +25,6 @@ export interface HarnessProfileDocument
       | 'scope'
       | 'status'
     >,
-    HarnessProfileData {}
+    HarnessProfileData {
+  rules?: IHarnessProfile['rules'];
+}
