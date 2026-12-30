@@ -136,7 +136,7 @@ describe('AgentStartScreen', () => {
     ];
     mocks.media.trends = [
       {
-        aspectRatio: '16 / 9',
+        aspectRatio: '4 / 5',
         id: 't1',
         pictureUrl: 'https://cdn.test/t1.webp',
         topic: 'Slow TV',
@@ -158,7 +158,7 @@ describe('AgentStartScreen', () => {
     );
   });
 
-  it('keeps landscape, portrait and square pictures in their own shape', () => {
+  it('keeps every picture in its own shape and puts wide ones first', () => {
     mocks.media.outputs = [
       {
         aspectRatio: '1080 / 1920',
@@ -184,9 +184,9 @@ describe('AgentStartScreen', () => {
     renderStartScreen();
 
     expect(tileShapes('Start here').slice(0, 3)).toEqual([
+      '16 / 9',
       '1080 / 1920',
       '1024 / 1024',
-      '16 / 9',
     ]);
   });
 

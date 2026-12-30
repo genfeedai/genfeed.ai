@@ -32,9 +32,12 @@ function getAspectRatio({ aspectRatio }: AgentStartPicture): string {
   return aspectRatio;
 }
 
-function getSpan({ aspectRatio }: AgentStartPicture): number {
-  const isWide = (parseAspectRatio(aspectRatio) ?? 1) >= WIDE_RATIO;
-  return getMediaMasonrySpan(isWide, aspectRatio);
+export function isWidePicture({ aspectRatio }: AgentStartPicture): boolean {
+  return (parseAspectRatio(aspectRatio) ?? 1) >= WIDE_RATIO;
+}
+
+function getSpan(picture: AgentStartPicture): number {
+  return getMediaMasonrySpan(isWidePicture(picture), picture.aspectRatio);
 }
 
 /** The Library's masonry, each picture at its own shape and one press away. */

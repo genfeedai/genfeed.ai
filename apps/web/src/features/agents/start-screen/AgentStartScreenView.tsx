@@ -8,7 +8,7 @@ import type {
   AgentStartPicture,
   AgentStartScreenViewProps,
 } from '@/features/agents/props/agent-start-screen.props';
-import { AgentStartGrid } from './AgentStartGrid';
+import { AgentStartGrid, isWidePicture } from './AgentStartGrid';
 
 const START_HERE_LIMIT = 8;
 /**
@@ -53,8 +53,11 @@ export function AgentStartScreenView({
   const translate = useTranslations('common.agentWorkspace.start');
   const pathname = usePathname();
   // Until the brand's pictures are in, the samples' shapes hold the place.
+  // Two-column pictures go first: after a tall one they leave a hole.
   const startHere = [
-    ...(isLoading ? NO_PICTURES : brandPictures),
+    ...(isLoading ? NO_PICTURES : brandPictures).toSorted(
+      (a, b) => Number(isWidePicture(b)) - Number(isWidePicture(a)),
+    ),
     ...SAMPLE_PICTURES,
   ].slice(0, START_HERE_LIMIT);
   const techniquePictures = techniques.map(
