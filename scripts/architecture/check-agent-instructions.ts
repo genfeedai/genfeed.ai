@@ -2,7 +2,7 @@
  * Always-on agent instructions stay smaller than the checks they used to restate.
  *
  * `AGENTS.md` and the Cursor rule that includes it are loaded into every agent
- * session. The blinded instruction ablation (`scripts/agent-ablation`) found
+ * session. The blinded instruction ablation found
  * that more text did not help: 18 runs opened no instruction file, and the
  * 1.1 KB root scored highest, so the skills, subagents, memory notes, slash
  * commands and glossary were deleted. This module holds the prune rule, the
@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 /**
  * Drop the larger instruction set unless its median replicate score beats the
  * smaller set by at least 2 points. A missing or tied score keeps the smaller
- * set. Applied A vs B, then B vs C (`scripts/agent-ablation/protocol.json`).
+ * set. Applied A vs B, then B vs C.
  */
 export const PRUNE_RULE = [
   'Drop the larger instruction set unless its median replicate score',
@@ -28,7 +28,7 @@ export const PRUNE_RULE = [
   'the smaller set.',
 ].join(' ');
 
-/** Medians out of 20 from `scripts/agent-ablation/results.json`. */
+/** Medians out of 20 from the instruction ablation. */
 export const ABLATION_MEDIANS = { A: 19, B: 19, C: 20 } as const;
 
 export const PRUNE_MARGIN = 2;

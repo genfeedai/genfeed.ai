@@ -50,16 +50,6 @@ export interface IHarnessProfileRules {
   systemDirectives?: string[];
 }
 
-/**
- * The lines the last pack seed wrote, per list. A line in the profile that is
- * listed here came from the seed; every other line was saved in the app. The
- * next seed run changes or removes only the lines listed here.
- */
-export interface IHarnessProfileSeedRules extends IHarnessProfileRules {
-  bannedPhrases?: string[];
-  guardrails?: string[];
-}
-
 /** A rule that applies only to content for the platforms it names. */
 export interface IHarnessPlatformRule {
   platforms: string[];
@@ -140,8 +130,6 @@ export interface IHarnessProfile extends IBaseEntity {
   examples: IHarnessProfileExamples;
   /** Style, system and evaluation lines beyond the voice and thesis fields. */
   rules?: IHarnessProfileRules;
-  /** Origin ledger of the pack seed's lines. Server-written, read-only for clients. */
-  seedRules?: IHarnessProfileSeedRules;
   /** Auto-added anti-example audit trail. See `IHarnessAvoidFeedbackEntry`. */
   avoidFeedback?: IHarnessAvoidFeedbackEntry[];
   /** Approved-draft positive example audit trail. See `IHarnessGoodFeedbackEntry`. */

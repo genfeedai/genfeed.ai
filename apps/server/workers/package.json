@@ -44,8 +44,6 @@
     "dev:debug": "bun run dev",
     "dev:process": "bun run dev",
     "dev:webpack": "cd .. && NODE_OPTIONS=\"--max-old-space-size=4096 --expose-gc\" nest start workers --watch",
-    "drain:default-queue": "node -r tsconfig-paths/register ../dist/apps/workers-default-queue-drain/main --live",
-    "drain:default-queue:dry": "node -r tsconfig-paths/register ../dist/apps/workers-default-queue-drain/main",
     "lint": "biome lint --write src --no-errors-on-unmatched",
     "sentry:inject": "sentry-cli sourcemaps inject --org genfeedai --project workers-genfeed-ai ../dist/apps/workers*",
     "sentry:sourcemaps": "[ -z \"$SENTRY_AUTH_TOKEN\" ] && echo 'Sentry upload skipped (no token)' || (bun run sentry:inject && bun run sentry:upload)",

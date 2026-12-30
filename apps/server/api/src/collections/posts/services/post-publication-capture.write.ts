@@ -224,7 +224,7 @@ async function recordCapturedReply(
  * Stores a captured reply as a comment. On X a reply to the brand's own post is
  * a thread segment: it stays a post, and `isThreadSegment` says so.
  */
-export const storeCapturedReply = traced(
+const storeCapturedReply = traced(
   'storeCapturedReply',
   async (
     tx: CommentStore,

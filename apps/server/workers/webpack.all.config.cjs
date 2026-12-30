@@ -8,8 +8,6 @@ module.exports = createWebpackConfig({
   distRoot: path.resolve(__dirname, '..'),
   entries: {
     'workers/main': 'src/main.ts',
-    'workers-default-queue-drain/main':
-      'src/maintenance/default-queue-drain.entrypoint.ts',
     'workers-fal-model-sync/main':
       'src/maintenance/fal-model-sync.entrypoint.ts',
   },

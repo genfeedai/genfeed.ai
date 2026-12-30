@@ -1,4 +1,3 @@
-import { seedRuleKey } from '@api/services/harness/harness-profile-seed.util';
 import { readRecordOrEmpty as readRecord } from '@api/shared/utils/object/read-record-or-empty.util';
 import { ReviewRejectionReason } from '@genfeedai/contracts';
 import type {
@@ -15,6 +14,11 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { isRuleForPlatform } from '@genfeedai/harness';
 import { readString } from '@genfeedai/utils/data/extract.util';
+
+/** Identity of a rule line: case and spacing do not make a different rule. */
+function ruleKey(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase();
+}
 
 const EXPERT_POSITIONING_DIMENSION_KEYS: readonly ExpertPositioningDimensionKey[] =
   [
@@ -235,8 +239,8 @@ export function withoutLimitedRules(
   lines: readonly string[],
   limited: readonly IHarnessPlatformRule[],
 ): string[] {
-  const limitedKeys = new Set(limited.map((rule) => seedRuleKey(rule.text)));
-  return lines.filter((line) => !limitedKeys.has(seedRuleKey(line)));
+  const limitedKeys = new Set(limited.map((rule) => ruleKey(rule.text)));
+  return lines.filter((line) => !limitedKeys.has(ruleKey(line)));
 }
 
 /** Every saved guardrail, also the ones limited to some platforms. */
