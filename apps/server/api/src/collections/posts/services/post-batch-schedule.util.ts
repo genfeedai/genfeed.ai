@@ -1,3 +1,4 @@
+import type { TikTokBookingAudienceService } from '@api/collections/credentials/services/tiktok-booking-audience.service';
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import {
   assertValidChannelTargetSchedule,
@@ -17,6 +18,10 @@ import {
 } from '@api/collections/posts/services/post-schedule-refusal.util';
 import { assertStrategyCadenceAdmission } from '@api/collections/posts/services/post-strategy-cadence-admission.util';
 import type { ScheduledPostWorkflowQueueService } from '@api/collections/posts/services/scheduled-post-workflow-queue.service';
+import {
+  readTikTokBookingOptions,
+  tikTokValidationColumns,
+} from '@api/collections/posts/services/tiktok-booking-check.util';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import { EntityIdUtil } from '@api/helpers/utils/entity-id/entity-id.util';
 import { PostLifecycleService, scopedWhere } from '@api/index';
@@ -73,7 +78,12 @@ export interface PostBatchScheduleContext {
     PublishApprovalsService,
     'assertPostMutable' | 'createForCurrentPost'
   >;
+  tiktokAudience?: Pick<TikTokBookingAudienceService, 'refreshForBooking'>;
 }
+
+type TikTokOptionsFor = (
+  target: PostBatchScheduleTarget & { brandId?: string | null },
+) => { tiktokPrivacyOptions?: string[] | null };
 
 type ExistingPost = {
   agentStrategyId?: string | null;
@@ -134,6 +144,7 @@ function planBatchWrites(
   organizationId: string,
   target: PostBatchScheduleTarget,
   categoryByIngredientId: ReadonlyMap<string, string>,
+  tiktokOptionsFor: TikTokOptionsFor,
 ): {
   refusedTargets: PostBatchScheduleResult['refusedTargets'];
   updateIndexes: number[];
@@ -166,8 +177,9 @@ function planBatchWrites(
           )
         : existing.category;
 
+    let validation: ReturnType<typeof assertValidChannelTargetSchedule>;
     try {
-      assertValidChannelTargetSchedule({
+      validation = assertValidChannelTargetSchedule({
         caption: item.text,
         category,
         credentialId: target.credentialId,
@@ -175,6 +187,7 @@ function planBatchWrites(
         platform: target.platform,
         publishMode: 'scheduled',
         settings: existing.targetSettings as Record<string, unknown> | null,
+        ...tiktokOptionsFor({ ...target, brandId: existing.brandId }),
         visibility: existing.visibility,
       });
     } catch (error: unknown) {
@@ -223,6 +236,7 @@ function planBatchWrites(
       platform: target.platform,
       scheduledDate,
       targetExecutionState: TargetExecutionState.SCHEDULED,
+      ...tikTokValidationColumns(validation),
       ...(item.timezone !== undefined && { timezone: item.timezone }),
     });
 
@@ -394,6 +408,14 @@ export async function batchSchedulePosts(
     ]),
   );
 
+  await context.tiktokAudience?.refreshForBooking(organizationId, [
+    target.credentialId,
+  ]);
+  const tiktokOptionsFor: TikTokOptionsFor = await readTikTokBookingOptions(
+    context.prisma,
+    organizationId,
+    [target],
+  );
   const planned = existingPosts.some((post) => post.agentStrategyId)
     ? await context.prisma.$transaction(async (tx) => {
         const refusedTargets: PostBatchScheduleResult['refusedTargets'] = [];
@@ -412,6 +434,7 @@ export async function batchSchedulePosts(
             organizationId,
             target,
             categoryByIngredientId,
+            tiktokOptionsFor,
           );
           refusedTargets.push(...plan.refusedTargets);
           if (plan.writes.length === 0) continue;
@@ -439,6 +462,7 @@ export async function batchSchedulePosts(
         organizationId,
         target,
         categoryByIngredientId,
+        tiktokOptionsFor,
       );
   const { refusedTargets, updateIndexes, results } = planned;
 
@@ -501,6 +525,7 @@ async function executeLegacyBatchWrites(
   organizationId: string,
   target: PostBatchScheduleTarget,
   categoryByIngredientId: ReadonlyMap<string, string>,
+  tiktokOptionsFor: TikTokOptionsFor,
 ) {
   const { refusedTargets, updateIndexes, writes } = planBatchWrites(
     context,
@@ -509,6 +534,7 @@ async function executeLegacyBatchWrites(
     organizationId,
     target,
     categoryByIngredientId,
+    tiktokOptionsFor,
   );
 
   if (writes.length === 0) {

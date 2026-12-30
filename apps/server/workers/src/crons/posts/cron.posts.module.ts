@@ -2,6 +2,7 @@ import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { ActivitiesModule } from '@api/collections/activities/activities.module';
 import { CredentialsModule } from '@api/collections/credentials/credentials.module';
+import { TikTokBookingAudienceService } from '@api/collections/credentials/services/tiktok-booking-audience.service';
 import { CreditsModule } from '@api/collections/credits/credits.module';
 import { OrganizationsModule } from '@api/collections/organizations/organizations.module';
 import { XQuoteEntitlementService } from '@api/collections/post-follow-ups/services/x-quote-entitlement.service';
@@ -120,13 +121,25 @@ import { ThreadCommentDeliveryService } from '@workers/services/thread-comment-d
         new SchedulerPublishStateService(prisma, logger, postLifecycleService),
     },
     {
-      inject: [PrismaService, LoggerService, PublishApprovalsService],
+      inject: [
+        PrismaService,
+        LoggerService,
+        PublishApprovalsService,
+        TikTokBookingAudienceService,
+      ],
       provide: ReleaseRecurrenceMaterializerService,
       useFactory: (
         prisma: PrismaService,
         logger: LoggerService,
         approvals: PublishApprovalsService,
-      ) => new ReleaseRecurrenceMaterializerService(prisma, logger, approvals),
+        tiktokAudience: TikTokBookingAudienceService,
+      ) =>
+        new ReleaseRecurrenceMaterializerService(
+          prisma,
+          logger,
+          approvals,
+          tiktokAudience,
+        ),
     },
     {
       inject: [PrismaService, LoggerService, BrandAccessService],

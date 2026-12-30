@@ -8,7 +8,10 @@ import type {
 } from '@api/services/integrations/publishers/interfaces/publisher.interface';
 import { TIKTOK_APP_HANDOFF_SETTING } from '@api/services/integrations/publishers/interfaces/publisher.interface';
 import { mapTikTokFailure } from '@api/services/integrations/publishers/provider-publish-error.mappers';
-import { throwAsPublishError } from '@api/services/integrations/publishers/publish-error.util';
+import {
+  logProviderPublishFailure,
+  toPublishError,
+} from '@api/services/integrations/publishers/publish-error.util';
 import { TiktokService } from '@api/services/integrations/tiktok/services/tiktok.service';
 import {
   CredentialPlatform,
@@ -228,11 +231,13 @@ export class TikTokPublisherService extends BasePublisherService {
         visibility: tikTokAppliedVisibility(context.settings),
       };
     } catch (error: unknown) {
-      this.logger.error(`${url} failed to publish`, {
+      const failure = toPublishError(error, mapTikTokFailure);
+      logProviderPublishFailure(this.logger, `${url} failed to publish`, {
         error: (error as Error)?.message,
+        failure,
         postId: context.postId,
       });
-      throwAsPublishError(error, mapTikTokFailure);
+      throw failure ?? error;
     }
   }
 

@@ -1,3 +1,4 @@
+import { tikTokWarmupSignals } from '@api/collections/credentials/services/tiktok-booking-audience.testing';
 import {
   batchSchedulePosts,
   type PostBatchScheduleContext,
@@ -33,6 +34,7 @@ describe('batchSchedulePosts channel target validation (#5193)', () => {
       visibility: string | null;
     }[],
     ingredientRows: readonly { category: string; id: string }[] = [],
+    accounts: readonly { id: string; warmupSignals: unknown }[] = [],
   ): {
     context: PostBatchScheduleContext;
     updateCalls: Record<string, unknown>[];
@@ -55,6 +57,7 @@ describe('batchSchedulePosts channel target validation (#5193)', () => {
       normalizeDocument: (document) => document as never,
       prisma: {
         $transaction,
+        credential: { findMany: async () => accounts },
         ingredient: { findMany: vi.fn().mockResolvedValue(ingredientRows) },
         organization: paidOrganization,
         post,
@@ -201,6 +204,52 @@ describe('batchSchedulePosts channel target validation (#5193)', () => {
     expect(updateCalls[0]?.data).toMatchObject({
       category: PostCategory.VIDEO,
     });
+  });
+
+  it('refuses only the posts whose TikTok level the account may not use', async () => {
+    const draft = (id: string, privacyLevel: string) => ({
+      category: PostCategory.VIDEO,
+      id,
+      parentId: null,
+      publishApprovalId: null,
+      targetSettings: { musicUsageAccepted: true, privacyLevel },
+      visibility: null,
+    });
+    const { context, updateCalls } = makeContext(
+      [draft('post-public', 'public'), draft('post-private', 'private')],
+      [{ category: IngredientCategory.VIDEO, id: 'video-1' }],
+      [
+        {
+          id: 'account-1',
+          warmupSignals: tikTokWarmupSignals('account-1', ['SELF_ONLY']),
+        },
+      ],
+    );
+
+    const result = await batchSchedulePosts(
+      context,
+      ['post-public', 'post-private'].map((postId) => ({
+        ingredientIds: ['video-1'],
+        postId,
+        scheduledDate: '2026-11-27T14:30:00Z',
+        text: 'A video',
+      })),
+      'org-1',
+      { credentialId: 'account-1', platform: CredentialPlatform.TIKTOK },
+    );
+
+    expect(result.refusedTargets).toEqual([
+      {
+        reason: expect.stringContaining('It allows: Only me.'),
+        targetId: 'post-public',
+      },
+    ]);
+    expect(updateCalls).toMatchObject([
+      {
+        data: { targetValidationState: 'valid' },
+        where: { id: 'post-private' },
+      },
+    ]);
   });
 
   describe('with a post the person may not approve', () => {

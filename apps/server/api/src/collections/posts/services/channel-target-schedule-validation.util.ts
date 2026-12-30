@@ -80,6 +80,8 @@ export type SchedulableChannelTargetFields = {
   platform?: string | null;
   publishMode?: ValidateChannelTargetSettingsInput['publishMode'];
   settings?: Record<string, unknown> | null;
+  /** From `readTikTokBookingOptions`. */
+  tiktokPrivacyOptions?: string[] | null;
   visibility?: string | null;
 };
 
@@ -279,6 +281,7 @@ function buildChannelTargetScheduleInput(
       fields.platform,
       fields.settings ?? {},
     ),
+    tiktokPrivacyOptions: fields.tiktokPrivacyOptions,
     visibility: fields.visibility ?? undefined,
   } as ValidateChannelTargetSettingsInput;
 }

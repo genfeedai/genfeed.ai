@@ -2,6 +2,8 @@ import {
   assertPlatformAvailable,
   withoutHiddenYoutube,
 } from '@api/action-origin/youtube-app-only.policy';
+import { TikTokBookingAudienceService } from '@api/collections/credentials/services/tiktok-booking-audience.service';
+import { readTikTokBookingOptions } from '@api/collections/posts/services/tiktok-booking-check.util';
 import { GetOptimalTimeDto } from '@api/collections/schedules/dto/optimal-time.dto';
 import {
   buildPostingTimeRecommendation,
@@ -22,6 +24,7 @@ import {
   listChannelCapabilities as resolveChannelCapabilities,
   getChannelCapability as resolveChannelCapability,
   validateChannelTargetSettings as resolveChannelTargetValidation,
+  validateChannelTargetSettingsInputSchema,
 } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
 import type { PostingTimeRecommendation } from '@genfeedai/contracts/interfaces';
 import { computePostingWindows } from '@genfeedai/helpers';
@@ -33,7 +36,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 @Traced()
 @Injectable()
 export class SchedulesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tiktokAudience: TikTokBookingAudienceService,
+  ) {}
 
   listChannelCapabilities(
     options: ChannelCapabilityListOptions = {},
@@ -55,11 +61,28 @@ export class SchedulesService {
     return capability;
   }
 
-  validateChannelTargetSettings(
+  /**
+   * What booking would answer. The TikTok levels always come from the caller's
+   * own connected account, never from the request.
+   */
+  async validateChannelTargetSettings(
     input: ValidateChannelTargetSettingsInput,
-  ): ChannelTargetValidationResult {
+    organizationId: string,
+  ): Promise<ChannelTargetValidationResult> {
     assertPlatformAvailable(resolveChannelCapability(input.platform)?.platform);
-    return resolveChannelTargetValidation(input);
+    const parsed = validateChannelTargetSettingsInputSchema.safeParse(input);
+    if (!parsed.success) return resolveChannelTargetValidation(input);
+    const { tiktokPrivacyOptions: _untrusted, ...target } = parsed.data;
+    if (target.publishMode !== 'draft')
+      await this.tiktokAudience.refreshForBooking(organizationId, [
+        target.credentialId,
+      ]);
+    const optionsFor = await readTikTokBookingOptions(
+      this.prisma,
+      organizationId,
+      [target],
+    );
+    return resolveChannelTargetValidation({ ...target, ...optionsFor(target) });
   }
 
   /**

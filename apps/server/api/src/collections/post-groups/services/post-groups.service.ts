@@ -17,6 +17,7 @@ import {
 import { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import { PostGroupIdempotencyService } from '@api/collections/post-groups/services/post-group-idempotency.service';
 import { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
+import { assertTargetsPublishable } from '@api/collections/post-groups/services/post-group-publish-now.util';
 import { PostGroupReadinessService } from '@api/collections/post-groups/services/post-group-readiness.service';
 import {
   bindPostToRelease,
@@ -75,12 +76,7 @@ import {
 import { assertMayCloseOpenReview } from '@api/publish-approvals/publish-approval-permission';
 import type { RecordingCommit } from '@api/services/activity-recording/activity-recording.types';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import {
-  CredentialPlatform,
-  ReleaseStatus,
-  TargetExecutionState,
-} from '@genfeedai/contracts';
-import { validateChannelTargetSettings } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
+import { ReleaseStatus, TargetExecutionState } from '@genfeedai/contracts';
 import type { ScheduleRecoveryFrom } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type {
   IReleaseGroup,
@@ -133,6 +129,11 @@ export class PostGroupsService {
           status === ReleaseStatus.DRAFT ? 'draft' : 'schedule',
         );
         const scheduledAt = this.contractService.toDate(input.scheduledDate);
+        if (status !== ReleaseStatus.DRAFT)
+          await this.readinessService.tiktokAudience.refreshForBooking(
+            organizationId,
+            input.targets.map((target) => target.credentialId),
+          );
         return this.prisma.$transaction((tx) =>
           this.persistenceService.createPostGroup(tx, {
             input: { ...input, idempotencyKey },
@@ -399,6 +400,14 @@ export class PostGroupsService {
     // A text-only edit of a release that is already out sends nothing: it fixes
     // the stored record, so it needs no publish scope and no re-approval.
     let isPublishedCaptionEdit = false;
+    if (
+      input.scheduledDate !== undefined ||
+      input.status === ReleaseStatus.SCHEDULED
+    )
+      await this.readinessService.tiktokAudience.refreshForPosts(
+        organizationId,
+        { groupId },
+      );
 
     const release = await this.prisma.$transaction(async (tx) => {
       const existing = await this.persistenceService.getGroupOrThrow(
@@ -687,6 +696,9 @@ export class PostGroupsService {
       groupId,
       this.targetOperationDependencies(),
     );
+    await this.readinessService.tiktokAudience.refreshForPosts(organizationId, {
+      groupId: releaseId,
+    });
     const release = await this.prisma.$transaction(async (tx) => {
       const { group, targets } = await getActionableRelease(
         this.persistenceService,
@@ -703,53 +715,16 @@ export class PostGroupsService {
         posts: await readApprovalState(tx, organizationId, publishing),
       });
 
-      /**
-       * Readiness is resolved inside the write transaction, exactly as
-       * `scheduleTarget` does, so the verdict and the rows it gates come from
-       * one snapshot. Drafts are saved ungated on purpose, so for the agent's
-       * immediate-publish path — draft group, then publish-now — this is the
-       * only readiness gate the release ever passes through. Only the targets
-       * this call transitions are gated: a cancelled or already-published
-       * sibling is never queued, so its channel cannot block the rest.
-       */
-      const readinessByCredential =
-        await this.readinessService.resolveForCredentials(
-          tx,
-          organizationId,
-          publishing.map((target) => target.credentialId),
-        );
-
-      for (const target of publishing) {
-        const validation = validateChannelTargetSettings({
-          caption: this.contractService.readPostCaption(group, target),
-          credentialId: target.credentialId,
-          media: this.contractService.toValidationMedia(
-            this.contractService.asMedia(group.media),
-          ),
-          platform: target.platform,
-          publishMode: 'publish_now',
-          settings: this.contractService.asRecord(target.targetSettings),
-          visibility: this.contractService.toPostVisibility(target.visibility),
-        });
-
-        if (!validation.valid) {
-          throw this.contractService.invalidTargetException(
-            {
-              credentialId: target.credentialId,
-              platform: target.platform as CredentialPlatform,
-            },
-            validation,
-          );
-        }
-
-        this.readinessService.assertSchedulable(
-          {
-            credentialId: target.credentialId,
-            platform: target.platform,
-          },
-          readinessByCredential.get(target.credentialId),
-        );
-      }
+      await assertTargetsPublishable(
+        tx,
+        {
+          contractService: this.contractService,
+          readinessService: this.readinessService,
+        },
+        organizationId,
+        group,
+        publishing,
+      );
 
       await this.readinessService.assertXPostingAllowed(
         organizationId,
@@ -873,6 +848,11 @@ export class PostGroupsService {
     refusal?: ReturnType<typeof scheduleRefusalError>,
   ): Promise<IReleaseGroup> {
     const commits: RecordingCommit[] = [];
+    if (nextState === TargetExecutionState.SCHEDULED)
+      await this.readinessService.tiktokAudience.refreshForPosts(
+        organizationId,
+        { groupId },
+      );
     const release = await this.prisma.$transaction(async (tx) => {
       const { group, targets } = await getActionableRelease(
         this.persistenceService,

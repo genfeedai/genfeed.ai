@@ -45,10 +45,11 @@ import { hiddenChannelCapabilities } from './hidden-channel-capabilities.contrac
 import { INSTAGRAM_PUBLISHING_SETTINGS } from './instagram-publishing.contract';
 import { publishingProviderReadinessSchema } from './publishing-readiness.contract';
 import {
+  isTikTokAppDelivery,
   TIKTOK_AI_GENERATED_SETTING,
   TIKTOK_DELIVERY_MODE_SETTING,
   TIKTOK_PRIVACY_OPTIONS,
-  validateTikTokPublishingSettings,
+  validateTikTokTarget,
 } from './tiktok-publishing.contract';
 import {
   resolveCaptionCapabilityForTarget,
@@ -245,6 +246,12 @@ export const validateChannelTargetSettingsInputSchema = z.object({
   publishMode: channelPublishModeSchema.optional(),
   scheduledDate: z.iso.datetime({ offset: true }).optional(),
   settings: channelTargetSettingsSchema.optional(),
+  /**
+   * TikTok's own privacy levels for the account. Null means the server asked
+   * and has no recent answer, which is a warning. Absent means the caller
+   * cannot know, as in a browser preview; the server always decides.
+   */
+  tiktokPrivacyOptions: z.array(z.string()).nullable().optional(),
   visibility: z.nativeEnum(PostVisibility).optional(),
 });
 
@@ -1053,20 +1060,10 @@ export function validateChannelTargetSettings(
   errors.push(
     ...validateProviderConstraints(parsedInput.data, capability.platform),
   );
-  if (
-    normalizedPlatform === CredentialPlatform.TIKTOK &&
-    parsedInput.data.publishMode !== 'draft'
-  ) {
-    const consentIssues = validateTikTokPublishingSettings(
-      parsedInput.data.settings ?? {},
-    );
-    if (consentIssues.length > 0)
-      errors.push({
-        code: 'channel_target.tiktok_consent_required',
-        field: 'settings',
-        message: consentIssues.join(' '),
-        severity: 'error',
-      });
+  if (normalizedPlatform === CredentialPlatform.TIKTOK) {
+    const tiktok = validateTikTokTarget(parsedInput.data);
+    errors.push(...tiktok.errors);
+    warnings.push(...tiktok.warnings);
   }
   warnings.push(...collectMediaWarnings(parsedInput.data, capability));
 
@@ -1380,12 +1377,16 @@ function validateSettings(
     }
   }
 
+  // The creator picks these in the TikTok app, so none is asked for here.
+  const isAppDelivery =
+    capability.platform === CredentialPlatform.TIKTOK &&
+    isTikTokAppDelivery(settings);
   for (const setting of capability.settings) {
     const value = settings[setting.key];
     const field = `settings.${setting.key}`;
 
     if (isMissingValue(value)) {
-      if (setting.required) {
+      if (setting.required && !isAppDelivery) {
         errors.push({
           code: 'channel_target.required_setting',
           field,

@@ -1,5 +1,9 @@
 import { PublishErrorKind } from '@genfeedai/contracts';
-import { isPublishError, PublishError } from '@genfeedai/contracts/interfaces';
+import {
+  isPublishError,
+  PublishError,
+  TIKTOK_SETTINGS_REJECTED_CODE,
+} from '@genfeedai/contracts/interfaces';
 import { parseGrantedOAuthScopes } from '@genfeedai/helpers';
 import type { AxiosError } from 'axios';
 
@@ -105,9 +109,14 @@ export function tiktokPublishFailure(
   );
 }
 
-/** Publish settings TikTok's consent rules refuse; retrying cannot change them. */
+/**
+ * Publish settings TikTok refuses before anything is sent. An automatic retry
+ * cannot change them; the owner can choose others and publish again.
+ */
 export function tiktokSettingsRejection(issues: string[]): PublishError {
-  return new PublishError(PublishErrorKind.CONTENT_REJECTED, issues.join(' '));
+  return new PublishError(PublishErrorKind.CONTENT_REJECTED, issues.join(' '), {
+    providerCode: TIKTOK_SETTINGS_REJECTED_CODE,
+  });
 }
 
 /**

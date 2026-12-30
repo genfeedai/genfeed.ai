@@ -112,6 +112,30 @@ describe('stopped schedule recovery', () => {
     expect(open.mock.calls).toEqual([['draft']]);
     expect(publish).not.toHaveBeenCalled();
   });
+  it.each([
+    [
+      'tiktok_settings_rejected',
+      'TikTok does not allow "Everyone" for this account. It allows: Only me. Choose one of these and try again.',
+    ],
+    [
+      'content_rejected',
+      'This privacy status is not available for this TikTok account.',
+    ],
+  ])(
+    'says why TikTok refused the settings and that the same post can go out: %s',
+    async (code, message) => {
+      show({
+        platform: CredentialPlatform.TIKTOK,
+        targetExecutionState: TargetExecutionState.FAILED,
+        targetError: { code, isRetryable: false, message },
+      });
+
+      expect(await screen.findByText(new RegExp(message))).toBeInTheDocument();
+      expect(
+        screen.getByText(/pick a new time and press Schedule/),
+      ).toBeInTheDocument();
+    },
+  );
   it('puts the post itself first when the brand Policy held it', async () => {
     check.mockResolvedValue({
       conversion: { state: 'ready' },

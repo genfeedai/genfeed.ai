@@ -1,6 +1,9 @@
 import { AgentArtifactReferenceService } from '@api/agent-artifacts/agent-artifact-reference.service';
 import { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
+import { TikTokBookingAudienceService } from '@api/collections/credentials/services/tiktok-booking-audience.service';
+import { createFakeTikTok } from '@api/collections/credentials/services/tiktok-booking-audience.testing';
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import { PostGroupBatchService } from '@api/collections/post-groups/services/post-group-batch.service';
 import { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import { PostGroupIdempotencyService } from '@api/collections/post-groups/services/post-group-idempotency.service';
 import { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
@@ -14,6 +17,7 @@ import { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service
 import type { IPublishApprovalHold } from '@api/publish-approvals/publish-approval-hold';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { RecordActivityInput } from '@api/services/activity-recording/activity-recording.types';
+import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   createInMemoryPrisma,
@@ -229,6 +233,7 @@ export function createPostGroupsWorld({
   };
 
   const contract = new PostGroupContractService();
+  const tiktok = createFakeTikTok(tables);
   const readiness = new PostGroupReadinessService(
     new CredentialPublishingReadinessService(
       new PublishingProviderSetupService(config),
@@ -247,6 +252,7 @@ export function createPostGroupsWorld({
       },
     } as unknown as CreditsUtilsService),
     config,
+    new TikTokBookingAudienceService(prisma, logger, tiktok.moduleRef),
   );
   const persistence = new PostGroupPersistenceService(
     prisma,
@@ -289,6 +295,16 @@ export function createPostGroupsWorld({
     new PostGroupIdempotencyService(persistence),
   );
 
+  const batch = new PostGroupBatchService(
+    prisma,
+    logger,
+    contract,
+    persistence,
+    readiness,
+    service,
+    { isEnabled: false } as unknown as AuthorizedMediaUrlService,
+  );
+
   tables.insert('organization', { id: ORG, slug: 'acme', userId: 'owner-1' });
   tables.insert('subscription', {
     organizationId: ORG,
@@ -325,6 +341,7 @@ export function createPostGroupsWorld({
 
   return {
     alerts,
+    batch,
     connect,
     isInTransaction: () => openTransactions > 0,
     jobs,
@@ -337,6 +354,8 @@ export function createPostGroupsWorld({
     rows: (table: string): readonly Row[] => tables.table(table),
     seed: tables.insert,
     service,
+    /** What TikTok answers for each account; an account it lacks is unreachable. */
+    tiktok,
     world,
   };
 }

@@ -185,6 +185,45 @@ describe('TikTok publishing settings', () => {
     expect(updateTarget).not.toHaveBeenCalled();
   });
 
+  it('names a level that cannot be used when it was saved without consent', async () => {
+    render(
+      <TikTokPublishingSettings
+        post={{ ...post, targetSettings: { privacyLevel: 'public' } }}
+      />,
+      { wrapper },
+    );
+    await screen.findByText('Test Creator');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('“Everyone”');
+    expect(screen.getByRole('combobox')).toHaveTextContent('Choose privacy');
+    expect(
+      screen.getByRole('checkbox', { name: /By posting/ }),
+    ).not.toBeChecked();
+  });
+
+  it('says why a saved privacy level cannot be used and which ones can', async () => {
+    render(
+      <TikTokPublishingSettings
+        post={{
+          ...post,
+          targetSettings: { musicUsageAccepted: true, privacyLevel: 'public' },
+        }}
+      />,
+      { wrapper },
+    );
+    await screen.findByText('Test Creator');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'TikTok does not allow “Everyone” for this account. Choose one it allows: Only me.',
+    );
+
+    fireEvent.click(screen.getByRole('combobox'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Only me' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Save TikTok settings' }),
+    ).toBeEnabled();
+  });
+
   it('blocks videos longer than the freshly returned creator limit', async () => {
     render(
       <TikTokPublishingSettings

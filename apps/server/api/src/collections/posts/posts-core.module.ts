@@ -1,3 +1,4 @@
+import { CredentialsCoreModule } from '@api/collections/credentials/credentials-core.module';
 import { CreditsModule } from '@api/collections/credits/credits.module';
 import { OrganizationSettingsModule } from '@api/collections/organization-settings/organization-settings.module';
 import { ConnectedAccountDraftsListener } from '@api/collections/posts/listeners/connected-account-drafts.listener';
@@ -18,6 +19,7 @@ import { Module } from '@nestjs/common';
     WhatWorkedService,
   ],
   imports: [
+    CredentialsCoreModule,
     CreditsModule,
     OrganizationSettingsModule,
     PostLifecycleModule,

@@ -41,6 +41,7 @@ const describeWithDatabase =
 
 import { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { TikTokBookingAudienceService } from '@api/collections/credentials/services/tiktok-booking-audience.service';
 import { ListeningTopicAnalysisService } from '@api/collections/listening-topics/services/listening-topic-analysis.service';
 import { ListeningTopicAttributionService } from '@api/collections/listening-topics/services/listening-topic-attribution.service';
 import { ListeningTopicCollectorService } from '@api/collections/listening-topics/services/listening-topic-collector.service';
@@ -293,6 +294,11 @@ describeWithDatabase('Listening content attribution lifecycle (#1798)', () => {
       // Attribution is under test here, not X billing: every post may go.
       { check: async () => null } as never,
       { get: () => 'https://app.genfeed.ai' } as never,
+      new TikTokBookingAudienceService(
+        prisma,
+        logger,
+        moduleRef as unknown as ModuleRef,
+      ),
     );
     const persistenceService = new PostGroupPersistenceService(
       prisma,

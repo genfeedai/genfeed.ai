@@ -997,6 +997,7 @@
     "durationUnavailable": "Die Videodauer ist nicht verfügbar. Wählen Sie ein Video mit Dauer-Metadaten.",
     "privacy": "Datenschutz",
     "choosePrivacy": "Datenschutz wählen",
+    "privacyNotAllowed": "TikTok erlaubt „{chosen}“ für dieses Konto nicht. Wählen Sie eine erlaubte Option: {allowed}.",
     "allowComments": "Kommentare erlauben",
     "allowDuet": "Duett erlauben",
     "allowStitch": "Stitch erlauben",

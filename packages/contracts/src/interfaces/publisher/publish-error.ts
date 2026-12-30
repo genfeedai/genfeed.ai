@@ -14,6 +14,14 @@ export const DUPLICATE_CONTENT_PROVIDER_CODE = 'duplicate_content';
  */
 export const REPLY_RESTRICTED_PROVIDER_CODE = 'reply_restricted';
 
+/**
+ * The `providerCode` of a `CONTENT_REJECTED` failure whose reason is the
+ * post's TikTok settings, such as a privacy level the account may not use.
+ * Refused before anything is sent, and checked again when the post is booked,
+ * so the owner can choose another setting and publish the same post.
+ */
+export const TIKTOK_SETTINGS_REJECTED_CODE = 'tiktok_settings_rejected';
+
 export interface PublishErrorOptions {
   /** The provider's own error code, read from its response. */
   providerCode?: string;

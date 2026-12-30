@@ -2,6 +2,7 @@ import {
   assertPlatformAvailable,
   withoutHiddenYoutube,
 } from '@api/action-origin/youtube-app-only.policy';
+import { TikTokBookingAudienceService } from '@api/collections/credentials/services/tiktok-booking-audience.service';
 import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
@@ -87,6 +88,7 @@ export class TurboRunReviewService {
     private readonly autonomousPublishPolicy: AutonomousPublishPolicyService,
     private readonly activityRecorder: ActivityRecorderService,
     private readonly reviewLocks: TurboRunReviewLockService,
+    private readonly tiktokAudience: TikTokBookingAudienceService,
     @Optional()
     private readonly harnessReviewFeedbackService?: HarnessReviewFeedbackService,
   ) {}
@@ -300,6 +302,8 @@ export class TurboRunReviewService {
           selectedPostIds: getSelectedPostIds(turboRunItems, itemIdSet),
         });
       },
+      () =>
+        this.refreshTikTokAudience(turboRunId, itemIds, orgId, credentialIds),
     );
 
     recordTurboReviewFeedback(
@@ -317,6 +321,34 @@ export class TurboRunReviewService {
     });
 
     return this.summaryService.toTurboRunSummary(updatedTurboRun);
+  }
+
+  /** Asks TikTok what the accounts allow before the transaction locks any row. */
+  private async refreshTikTokAudience(
+    turboRunId: string,
+    itemIds: string[],
+    orgId: string,
+    credentialIds?: string[],
+  ): Promise<void> {
+    if (credentialIds) {
+      await this.tiktokAudience.refreshForBooking(orgId, credentialIds);
+      return;
+    }
+    const turboRun = await this.prisma.turboRun.findFirst({
+      include: turboRunItemRowsInclude(orgId),
+      where: scopedWhere(orgId, { id: turboRunId }),
+    });
+    if (!turboRun) return;
+    await this.tiktokAudience.refreshForPosts(orgId, {
+      id: {
+        in: [
+          ...getSelectedPostIds(
+            resolveTurboRunItems(turboRun),
+            new Set(itemIds),
+          ),
+        ],
+      },
+    });
   }
 
   /**
@@ -772,6 +804,7 @@ export class TurboRunReviewService {
       transaction: Prisma.TransactionClient,
       turboRun: TurboRunWithConfig,
     ) => Promise<T>,
+    prepare?: () => Promise<void>,
   ): Promise<T> {
     return runLockedReviewTransaction(
       this.prisma,
@@ -779,6 +812,7 @@ export class TurboRunReviewService {
       turboRunId,
       orgId,
       operation,
+      prepare,
     );
   }
 

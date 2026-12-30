@@ -103,6 +103,8 @@ describe('PostGroupPersistenceService', () => {
         ),
         { check: vi.fn().mockResolvedValue(null) } as never,
         { get: () => 'https://app.genfeed.ai' } as never,
+        // No TikTok account is booked here.
+        { refreshForBooking: async () => undefined } as never,
       ),
     );
   });

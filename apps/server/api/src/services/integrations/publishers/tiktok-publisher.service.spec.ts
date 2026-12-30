@@ -13,6 +13,7 @@ import type {
 import { TIKTOK_APP_HANDOFF_SETTING } from '@api/services/integrations/publishers/interfaces/publisher.interface';
 import { TikTokPublisherService } from '@api/services/integrations/publishers/tiktok-publisher.service';
 import { TiktokService } from '@api/services/integrations/tiktok/services/tiktok.service';
+import { tiktokSettingsRejection } from '@api/services/integrations/tiktok/utils/tiktok-error.util';
 import {
   CredentialPlatform,
   PostCategory,
@@ -657,6 +658,23 @@ describe('TikTokPublisherService', () => {
         }),
       );
     });
+  });
+
+  it('leaves refused settings to the one report the publish run makes', async () => {
+    const context = createPublishContext(mockVideoPost);
+    const refusal = tiktokSettingsRejection(['Not allowed.']);
+    tiktokService.uploadVideo.mockRejectedValue(refusal);
+
+    await expect(service.publish(context)).rejects.toBe(refusal);
+
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('failed to publish'),
+      expect.objectContaining({
+        error: 'Not allowed.',
+        providerCode: 'tiktok_settings_rejected',
+      }),
+    );
   });
 
   describe('typed publish errors', () => {

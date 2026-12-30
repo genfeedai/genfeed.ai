@@ -17,7 +17,10 @@ import { BadRequestException } from '@nestjs/common';
 export type PostReferenceClient = {
   brand: Pick<Prisma.TransactionClient['brand'], 'findFirst'>;
   contentRun: Pick<Prisma.TransactionClient['contentRun'], 'findFirst'>;
-  credential: Pick<Prisma.TransactionClient['credential'], 'findFirst'>;
+  credential: Pick<
+    Prisma.TransactionClient['credential'],
+    'findFirst' | 'findMany'
+  >;
   ingredient: Pick<Prisma.TransactionClient['ingredient'], 'findMany'>;
   persona: Pick<Prisma.TransactionClient['persona'], 'findFirst'>;
   tag: Pick<Prisma.TransactionClient['tag'], 'findMany'>;

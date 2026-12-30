@@ -1,4 +1,5 @@
 import { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
+import { TikTokBookingAudienceService } from '@api/collections/credentials/services/tiktok-booking-audience.service';
 import type {
   SchedulerPostTarget,
   SchedulerTx,
@@ -34,6 +35,8 @@ export class PostGroupReadinessService {
     private readonly readinessService: CredentialPublishingReadinessService,
     private readonly xPostingGate: XPostingBillingGate,
     private readonly configService: ConfigService,
+    /** Asked before a booking opens its transaction. */
+    readonly tiktokAudience: TikTokBookingAudienceService,
   ) {}
 
   /**
