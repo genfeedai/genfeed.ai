@@ -21,6 +21,7 @@ import {
   skipTrendRefreshAttempt,
   withTrendRefreshAttempt,
 } from '@api/collections/trends/utils/trend-refresh-evidence.util';
+import { readBrandYoutubeQuery } from '@api/collections/trends/utils/trend-youtube-query.util';
 import { CacheService } from '@api/services/cache/cache.service';
 import { ApifyService } from '@api/services/integrations/apify/services/apify.service';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
@@ -38,9 +39,6 @@ import type { Prisma, Trend } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { mayShareCache } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
-
-const NON_ALPHANUMERIC_CHARS_PATTERN = /[^a-z0-9\s]/g;
-const WHITESPACE_RUN_PATTERN = /\s+/;
 
 export interface TrendProviderExecutionOptions {
   allowApifyFallback?: boolean;
@@ -384,56 +382,10 @@ export class TrendFetchService {
   ): Promise<TrendData[]> {
     let query: string | undefined;
     if (organizationId && brandId) {
-      const [brand, preferences] = await Promise.all([
-        this.prisma.brand.findFirst({
-          select: { description: true },
-          where: { id: brandId, organizationId, isDeleted: false },
-        }),
-        this.prisma.trendPreferences.findFirst({
-          select: { config: true },
-          where: { brandId, organizationId, isDeleted: false },
-        }),
-      ]);
-      if (!brand) {
-        recordTrendProviderOutcome('native_empty', 'native_empty');
-        return [];
-      }
-      const config = preferences?.config;
-      const keywords =
-        config &&
-        typeof config === 'object' &&
-        !Array.isArray(config) &&
-        Array.isArray(config.keywords)
-          ? config.keywords.filter(
-              (word): word is string =>
-                typeof word === 'string' && Boolean(word.trim()),
-            )
-          : [];
-      const words = (brand.description ?? '')
-        .toLowerCase()
-        .replace(NON_ALPHANUMERIC_CHARS_PATTERN, ' ')
-        .split(WHITESPACE_RUN_PATTERN)
-        .filter(
-          (word) =>
-            (word.length > 2 || word === 'ai') &&
-            !new Set([
-              'the',
-              'and',
-              'for',
-              'with',
-              'your',
-              'our',
-              'that',
-              'from',
-              'using',
-            ]).has(word),
-        );
-      query = keywords.length
-        ? keywords.slice(0, 5).join('|')
-        : Array.from(new Set(words)).slice(0, 5).join(' ');
+      query = await readBrandYoutubeQuery(this.prisma, organizationId, brandId);
       if (!query) {
-        // No keywords and no description: nothing to search for. Without an
-        // outcome the receipt keeps its provider failure default and alerts.
+        // Nothing to search for. Without an outcome the receipt keeps its
+        // provider failure default and alerts.
         recordTrendProviderOutcome('native_empty', 'native_empty');
         return [];
       }
