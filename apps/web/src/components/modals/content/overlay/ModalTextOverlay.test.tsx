@@ -1,7 +1,7 @@
 import type { IVideo } from '@genfeedai/contracts/interfaces';
 import type { ModalProps } from '@genfeedai/props/modals/modal.props';
 import type { BaseButtonProps } from '@genfeedai/props/ui/forms/button.props';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { PropsWithChildren } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import ModalTextOverlay from '@/components/modals/content/overlay/ModalTextOverlay';
@@ -73,6 +73,14 @@ describe('ModalTextOverlay', () => {
   it('renders text overlay form', () => {
     render(<ModalTextOverlay {...defaultProps} />);
     expect(screen.getByTestId('modal')).toBeInTheDocument();
+  });
+
+  it('offers only the positions the API accepts', () => {
+    render(<ModalTextOverlay {...defaultProps} />);
+    fireEvent.click(screen.getByRole('combobox', { name: 'position' }));
+    expect(
+      screen.getAllByRole('option').map(({ textContent }) => textContent),
+    ).toEqual(['top', 'center', 'bottom']);
   });
 
   it('offers a font picker that defaults to the video font', () => {

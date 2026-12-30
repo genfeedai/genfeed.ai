@@ -363,8 +363,14 @@ export class VideosEditsController {
             WebSocketEventType.VIDEO_REVERSED,
           );
         })
-        .catch((error: unknown) => {
+        .catch(async (error: unknown) => {
           this.loggerService.error(`${url} addTextOverlay failed`, error);
+          await this.websocketService.publishMediaFailed(
+            WebSocketPaths.video(ingredientData.id),
+            'Failed to add text overlay',
+            user.id,
+            getUserRoomName(user.id),
+          );
         });
 
       return serializeSingle(request, IngredientSerializer, ingredientData);
