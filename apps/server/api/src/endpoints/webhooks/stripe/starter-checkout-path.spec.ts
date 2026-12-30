@@ -343,6 +343,21 @@ describe('the $5 checkout, from the request to the finished onboarding', () => {
     expect(world.grants()).toEqual([1_000]);
   });
 
+  it('grants 1,000 credits once when Checkout charges the start as €4.50', async () => {
+    await world.checkout(STARTER).expect(201);
+    // Stripe moves the session to euros once it knows where the buyer is.
+    Object.assign(world.sessions.get('cs_1') ?? {}, {
+      amount_subtotal: 450,
+      amount_total: 450,
+      currency: 'eur',
+    });
+
+    await world.pay('cs_1');
+    await world.pay('cs_1');
+
+    expect(world.grants()).toEqual([1_000]);
+  });
+
   it('sells the offer at its own price whatever quantity the request names', async () => {
     await world.checkout({ ...STARTER, quantity: 50_000 }).expect(201);
 

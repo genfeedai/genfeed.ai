@@ -80,7 +80,12 @@ function HostedConversation({
   const output: ReactNode = (
     <>
       <div
-        className={cn(SHELL_PANEL_TOOLBAR_CLASS, 'empty:hidden')}
+        // The link back to the list shows on phones only: alone, it leaves an
+        // empty row on wider screens.
+        className={cn(
+          SHELL_PANEL_TOOLBAR_CLASS,
+          'empty:hidden md:has-[>[data-testid=parent-page-link]:only-child]:hidden',
+        )}
         data-testid="conversation-output-header"
         ref={setHeaderSlot}
       />

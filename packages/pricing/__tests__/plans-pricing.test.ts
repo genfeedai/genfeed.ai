@@ -26,6 +26,7 @@ import {
   getPlanLabel,
   getRuntimeMarginMultiplier,
   getScalePlan,
+  isPaygCurrency,
   type LaunchPromotionProps,
   MAX_MARGIN_MULTIPLIER,
   PAYG_CREDIT_PACKS,
@@ -33,6 +34,8 @@ import {
   PLAN_COPY,
   PLAN_LABELS,
   PRO_LAUNCH_PROMOTION,
+  paygCentsToUsdCents,
+  paygCreditsForCents,
   SUBSCRIPTION_PRICE_CONTRACTS,
   setRuntimeMarginMultiplier,
   TIER_INCLUDED_MONTHLY_CREDITS,
@@ -306,6 +309,35 @@ describe('applyMargin and runtime margin multiplier (generation)', () => {
 describe('credit packs', () => {
   it('exports the canonical PAYG credit conversion rate', () => {
     expect(PAYG_CREDITS_PER_USD).toBe(100);
+  });
+
+  it('buys back every quantity from the price Stripe rounds it to', () => {
+    // 1 to 100,000 credits at 1 dollar cent and at 0.9 euro cents each.
+    for (let credits = 1; credits <= 100_000; credits += 1) {
+      const euroCents = Math.floor((credits * 90 + 50) / 100);
+      if (
+        paygCreditsForCents(credits, 'usd') !== credits ||
+        paygCreditsForCents(euroCents, 'eur') < credits ||
+        paygCreditsForCents(euroCents, 'eur') > credits + 1
+      ) {
+        throw new Error(`${credits} credits do not match their price`);
+      }
+    }
+    expect(paygCreditsForCents(450, 'eur')).toBe(500);
+    expect(paygCreditsForCents(449, 'eur')).toBe(499);
+    expect(paygCreditsForCents(0, 'eur')).toBe(0);
+  });
+
+  it('turns euro cents into the dollar cents that buy the same credits', () => {
+    expect(paygCentsToUsdCents(450, 'eur')).toBe(500);
+    expect(paygCentsToUsdCents(450, 'usd')).toBe(450);
+  });
+
+  it('sells credits in dollars and euros only', () => {
+    expect(['eur', 'usd', 'gbp', 'toString'].filter(isPaygCurrency)).toEqual([
+      'eur',
+      'usd',
+    ]);
   });
 
   it('computes total credits including bonus', () => {
