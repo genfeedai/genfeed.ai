@@ -358,6 +358,10 @@ export class ProactiveAgentRuntimeFixture {
       this.policy,
       this.activity as never,
       this.reviewLocks,
+      {
+        refreshForBooking: async () => {},
+        refreshForPosts: async () => {},
+      } as never,
     );
     this.creation = new TurboRunCreationService(
       this.prisma as never,
@@ -456,7 +460,6 @@ export class ProactiveAgentRuntimeFixture {
       this.prisma as never,
       {
         materializeRecurrence: async () => {},
-        scheduleNextRepeat: async () => {},
       } as never,
       this.runner,
     );

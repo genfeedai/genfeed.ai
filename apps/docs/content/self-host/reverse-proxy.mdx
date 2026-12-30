@@ -64,8 +64,8 @@ BETTER_AUTH_URL=https://api.genfeed.example.com
 BETTER_AUTH_TRUSTED_ORIGINS=https://genfeed.example.com
 ```
 
-`GENFEEDAI_CDN_URL` must be the files-service origin **as the browser sees it**,
-for example a public address that proxies to the files service. An internal
+`GENFEEDAI_CDN_URL` must be the files-service address **as the browser sees it**,
+ending in `/local`, for example a public address that proxies to the files service. An internal
 Docker hostname is not a browser URL. The published image defaults to
 `localhost` values for the browser-facing settings, so after changing them open
 the web UI and check in your browser's network tools that requests go to your

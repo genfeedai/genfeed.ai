@@ -134,7 +134,7 @@ export function buildAccountView(data: Record<string, unknown>): McpCardView {
 }
 
 /** The brand's logo URL, when the API signed one for this caller. */
-function brandLogoUrl(row: Record<string, unknown>): string | undefined {
+export function brandLogoUrl(row: Record<string, unknown>): string | undefined {
   return safeCardUrl(text(record(row.logo), 'cdnUrl'));
 }
 

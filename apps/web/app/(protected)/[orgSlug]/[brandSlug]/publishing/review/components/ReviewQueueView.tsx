@@ -24,6 +24,7 @@ import ReviewCards from './ReviewCards';
 import ReviewFilterMenu from './ReviewFilterMenu';
 import ReviewFocus from './ReviewFocus';
 import ReviewRewriteProgress from './ReviewRewriteProgress';
+import ReviewRuleRewrite from './ReviewRuleRewrite';
 import ReviewUndoBar from './ReviewUndoBar';
 import { getPieceKey } from './review-piece.helpers';
 
@@ -261,9 +262,14 @@ export default function ReviewQueueView({
       {queue.rewriteProgress ? (
         <ReviewRewriteProgress {...queue.rewriteProgress} />
       ) : null}
+      <ReviewRuleRewrite />
 
       {activePiece ? (
-        <ReviewFocus piece={activePiece} queue={queue} />
+        <ReviewFocus
+          isPostDetailOpen={selectedPostId !== null}
+          piece={activePiece}
+          queue={queue}
+        />
       ) : (
         <>
           {pieces.length > 0 ? <ReviewCards queue={queue} /> : emptyState}

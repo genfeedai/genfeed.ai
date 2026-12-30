@@ -87,8 +87,7 @@ describe('routes.constant', () => {
     expect(isUserFacingAppPathname(pathname)).toBe(false);
   });
 
-  it('keeps legacy long-form aliases separate from the project editor', () => {
-    expect(APP_ROUTES.EDIT.ROOT).toBe('/edit');
+  it('keeps long-form posts separate from the project editor', () => {
     expect(APP_ROUTES.PUBLISHING.POSTS).toBe('/publishing/posts');
     expect(APP_ROUTES.STUDIO.EDITOR).toBe('/editor');
     expect(APP_ROUTES.STUDIO.TURBO).toBe('/turbo');

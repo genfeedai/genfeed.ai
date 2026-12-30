@@ -5,6 +5,7 @@ import {
   type EventFilmConfig,
   type FilmAddon,
   filmAddonAllowed,
+  filmAddonOpen,
   filmPrice,
 } from '@genfeedai/contracts/constants';
 import type { EventFilm } from '@genfeedai/prisma';
@@ -14,7 +15,7 @@ export function filmQuote(
   config: EventFilmConfig,
   film: Pick<
     EventFilm,
-    'names' | 'answers' | 'addons' | 'letter' | 'filmType' | 'tier'
+    'names' | 'answers' | 'addons' | 'letter' | 'filmType' | 'phase' | 'tier'
   >,
   dto: FilmCheckoutDto,
   currency: EventCurrency,
@@ -31,6 +32,7 @@ export function filmQuote(
       (key) =>
         film.addons.includes(key) ||
         !filmAddonAllowed(key, type) ||
+        !filmAddonOpen(key, film.phase) ||
         (key === 'letter' && !film.letter),
     )
   ) {
@@ -39,7 +41,7 @@ export function filmQuote(
   const amountCents = filmPrice(
     config,
     currency,
-    paid ? null : dto.tier,
+    { isPaid: paid, tier: dto.tier },
     addons,
     extras,
   );

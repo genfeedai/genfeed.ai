@@ -17,6 +17,5 @@ export * from '@serializers/configs/billing/referral-program.config';
 export * from '@serializers/configs/billing/referral-reward.config';
 export * from '@serializers/configs/billing/speech-generation-quote.config';
 export * from '@serializers/configs/billing/subscription.config';
-export * from '@serializers/configs/billing/subscription-attribution.config';
 export { topbarBalancesSerializerConfig } from '@serializers/configs/billing/topbar-balances.config';
 export * from '@serializers/configs/billing/unit-economics-report.config';

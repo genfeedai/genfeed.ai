@@ -1,3 +1,4 @@
+import { tikTokWarmupSignals } from '@api/collections/credentials/services/tiktok-booking-audience.testing';
 import {
   createInMemoryPrisma,
   type Row,
@@ -96,6 +97,7 @@ function createWorld(group: Row = {}, target: Row = {}) {
       createForCurrentPost: approvals.approve,
       readApproverId: approvals.readApprover,
     } as never,
+    { refreshForPosts: async () => {} },
   );
   const scope = { groupId: 'release-1', organizationId: ORG };
   return Object.assign(world, {
@@ -122,6 +124,34 @@ function createWorld(group: Row = {}, target: Row = {}) {
 }
 
 describe('ReleaseRecurrenceMaterializerService', () => {
+  it('stores a repeat its TikTok account may not send as failed, with the reason', async () => {
+    const world = createWorld(
+      {},
+      {
+        category: PostCategory.VIDEO,
+        platform: CredentialPlatform.TIKTOK,
+        targetSettings: { musicUsageAccepted: true, privacyLevel: 'public' },
+        targetValidationState: 'valid',
+      },
+    );
+    world.tables.insert('credential', {
+      id: 'credential-1',
+      organizationId: ORG,
+      warmupSignals: tikTokWarmupSignals('credential-1', ['SELF_ONLY']),
+    });
+
+    await world.run();
+
+    expect(world.newPosts()[0]).toMatchObject({
+      targetError: {
+        message: expect.stringContaining('It allows: Only me.'),
+      },
+      targetExecutionState: TargetExecutionState.FAILED,
+      targetValidationIssues: [expect.stringContaining('It allows: Only me.')],
+      targetValidationState: 'invalid',
+    });
+  });
+
   it('stores the next release with its target, reply, media and approval', async () => {
     const world = createWorld();
 

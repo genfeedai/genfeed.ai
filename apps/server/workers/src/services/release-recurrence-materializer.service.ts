@@ -1,10 +1,14 @@
 import { isYoutubePlatform } from '@api/action-origin/youtube-app-only.policy';
+import { TikTokBookingAudienceService } from '@api/collections/credentials/services/tiktok-booking-audience.service';
 import {
-  assertValidChannelTargetSchedule,
   InvalidChannelTargetScheduleException,
   toChannelTargetError,
 } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import { createPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
+import {
+  assertBookableChannelTarget,
+  tikTokValidationColumns,
+} from '@api/collections/posts/services/tiktok-booking-check.util';
 import type { PublishApprovalsService } from '@api/index';
 import { ReleaseStatus, TargetExecutionState } from '@genfeedai/contracts';
 import {
@@ -57,6 +61,10 @@ export class ReleaseRecurrenceMaterializerService {
     private readonly prisma: PrismaService,
     private readonly logger: LoggerService,
     private readonly publishApprovalsService: PublishApprovalsService,
+    private readonly tiktokAudience: Pick<
+      TikTokBookingAudienceService,
+      'refreshForPosts'
+    >,
   ) {}
 
   async shouldMaterialize(
@@ -100,6 +108,9 @@ export class ReleaseRecurrenceMaterializerService {
   async materializeNext(
     input: MaterializeRecurrenceInput,
   ): Promise<RecurrenceMaterializationResult> {
+    await this.tiktokAudience.refreshForPosts(input.organizationId, {
+      groupId: input.groupId,
+    });
     for (let attempt = 1; attempt <= MAX_SERIALIZABLE_ATTEMPTS; attempt += 1) {
       try {
         return await this.prisma.$transaction(
@@ -394,19 +405,30 @@ export class ReleaseRecurrenceMaterializerService {
       TargetExecutionState.SCHEDULED;
     let targetError: Prisma.InputJsonValue | typeof Prisma.JsonNull =
       Prisma.JsonNull;
+    let checkedColumns: Awaited<
+      ReturnType<typeof assertBookableChannelTarget>
+    > = {};
     try {
-      assertValidChannelTargetSchedule({
-        caption: sourceTarget.description,
-        category: sourceTarget.category,
-        credentialId: sourceTarget.credentialId,
-        ingredients: sourceTarget.ingredientLinks.map(
-          (link) => link.ingredientId,
-        ),
-        platform: sourceTarget.platform,
-        publishMode: 'scheduled',
-        settings: sourceTarget.targetSettings as Record<string, unknown> | null,
-        visibility: sourceTarget.visibility,
-      });
+      checkedColumns = await assertBookableChannelTarget(
+        tx,
+        context.input.organizationId,
+        {
+          brandId: sourceTarget.brandId,
+          caption: sourceTarget.description,
+          category: sourceTarget.category,
+          credentialId: sourceTarget.credentialId,
+          ingredients: sourceTarget.ingredientLinks.map(
+            (link) => link.ingredientId,
+          ),
+          platform: sourceTarget.platform,
+          publishMode: 'scheduled',
+          settings: sourceTarget.targetSettings as Record<
+            string,
+            unknown
+          > | null,
+          visibility: sourceTarget.visibility,
+        },
+      );
     } catch (error: unknown) {
       if (!(error instanceof InvalidChannelTargetScheduleException)) {
         throw error;
@@ -414,6 +436,7 @@ export class ReleaseRecurrenceMaterializerService {
       targetExecutionState = TargetExecutionState.FAILED;
       const channelError = toChannelTargetError(error.validation);
       targetError = channelError ? this.toJson(channelError) : Prisma.JsonNull;
+      checkedColumns = tikTokValidationColumns(error.validation);
       this.logger.warn(`${this.logContext} materialized target is invalid`, {
         error: error.message,
         groupId: context.group.id,
@@ -462,6 +485,7 @@ export class ReleaseRecurrenceMaterializerService {
         targetSettings: this.copyJson(sourceTarget.targetSettings),
         targetValidationIssues: sourceTarget.targetValidationIssues,
         targetValidationState: sourceTarget.targetValidationState,
+        ...checkedColumns,
         timezone: sourceTarget.timezone,
         userId: sourceTarget.userId,
         visibility: resolvePostVisibility(sourceTarget.visibility),

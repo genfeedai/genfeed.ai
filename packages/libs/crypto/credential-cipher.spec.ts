@@ -12,24 +12,12 @@ import {
 const SECRET = 'test-secret';
 const KEY = deriveEncryptionKey(SECRET);
 
-/** Produce a legacy AES-256-CBC envelope exactly as the retired CryptoService did. */
-function legacyCbcEncrypt(key: Buffer, value: string): string {
+/** A stored value as the retired CryptoService wrote it: no auth tag. */
+function retiredCbcEnvelope(value: string): string {
   const iv = randomBytes(16);
-  const cipher = createCipheriv('aes-256-cbc', key, iv);
+  const cipher = createCipheriv('aes-256-cbc', KEY, iv);
   const encrypted = Buffer.concat([
     cipher.update(value, 'utf8'),
-    cipher.final(),
-  ]);
-  return `${iv.toString('hex')}:${encrypted.toString('hex')}`;
-}
-
-/** Produce a legacy envelope that deterministically fails PKCS#7 validation. */
-function legacyCbcWithInvalidPadding(key: Buffer): string {
-  const iv = randomBytes(16);
-  const cipher = createCipheriv('aes-256-cbc', key, iv);
-  cipher.setAutoPadding(false);
-  const encrypted = Buffer.concat([
-    cipher.update(Buffer.alloc(16)),
     cipher.final(),
   ]);
   return `${iv.toString('hex')}:${encrypted.toString('hex')}`;
@@ -50,35 +38,23 @@ describe('credential-cipher', () => {
   // V8 compiles a pattern unoptimized once a process holds a lot of compiled
   // patterns; a repeated group over the value then overflows the stack. A new
   // process with the flag makes that state certain.
-  it.each([
-    ['GCM', 'aes-256-gcm'],
-    ['legacy CBC', 'aes-256-cbc'],
-  ])(
-    'decrypts a multi-megabyte %s value without regex optimization',
-    (_name, algorithm) => {
-      const script = `
-      import { createCipheriv } from 'node:crypto';
+  it('decrypts a multi-megabyte value without regex optimization', () => {
+    const script = `
       import { decryptWithKey, deriveEncryptionKey, encryptWithKey } from ${JSON.stringify(
         new URL('./credential-cipher.ts', import.meta.url).href,
       )};
       const key = deriveEncryptionKey('test-secret');
       const value = 'x'.repeat(2_000_000);
-      const iv = Buffer.alloc(16, 1);
-      const cipher = createCipheriv('aes-256-cbc', key, iv);
-      const stored = ${JSON.stringify(algorithm)} === 'aes-256-gcm'
-        ? encryptWithKey(key, value)
-        : iv.toString('hex') + ':' + Buffer.concat([cipher.update(value), cipher.final()]).toString('hex');
-      process.stdout.write(String(decryptWithKey(key, stored) === value));
+      process.stdout.write(String(decryptWithKey(key, encryptWithKey(key, value)) === value));
     `;
-      expect(
-        execFileSync(
-          process.execPath,
-          ['--no-regexp-optimization', '--input-type=module', '--eval', script],
-          { encoding: 'utf8' },
-        ),
-      ).toBe('true');
-    },
-  );
+    expect(
+      execFileSync(
+        process.execPath,
+        ['--no-regexp-optimization', '--input-type=module', '--eval', script],
+        { encoding: 'utf8' },
+      ),
+    ).toBe('true');
+  });
 
   it.each([
     ['odd-length payload', `${'a'.repeat(32)}:abc:${'b'.repeat(32)}`],
@@ -88,9 +64,19 @@ describe('credential-cipher', () => {
     ['short auth tag', `${'a'.repeat(32)}:ab:${'b'.repeat(30)}`],
     ['extra segment', `${'a'.repeat(32)}:ab:${'b'.repeat(32)}:ab`],
     ['trailing newline', `${'a'.repeat(32)}:ab:${'b'.repeat(32)}\n`],
-  ])('treats a value with %s as plaintext', (_name, value) => {
+    ['no envelope (plain text)', 'plain-oauth-token'],
+    ['the retired AES-256-CBC envelope', retiredCbcEnvelope('old-bot-token')],
+  ])('refuses a value with %s, without repeating it', (_name, value) => {
     expect(isEncryptedValue(value)).toBe(false);
-    expect(decryptWithKey(KEY, value)).toBe(value);
+
+    let message = '';
+    try {
+      decryptWithKey(KEY, value);
+    } catch (error: unknown) {
+      message = error instanceof Error ? error.message : '';
+    }
+    expect(message).toContain('not in the supported encrypted format');
+    expect(message).not.toContain(value);
   });
 
   it('accepts an upper-case envelope', () => {
@@ -102,11 +88,6 @@ describe('credential-cipher', () => {
   it('passes empty values through unchanged', () => {
     expect(encryptWithKey(KEY, '')).toBe('');
     expect(decryptWithKey(KEY, '')).toBe('');
-  });
-
-  it('treats non-envelope values as legacy plaintext', () => {
-    expect(decryptWithKey(KEY, 'plain-oauth-token')).toBe('plain-oauth-token');
-    expect(isEncryptedValue('plain-oauth-token')).toBe(false);
   });
 
   it('throws on GCM auth failure (wrong key)', () => {
@@ -122,16 +103,5 @@ describe('credential-cipher', () => {
       ? `b${payload.slice(1)}`
       : `a${payload.slice(1)}`;
     expect(() => decryptWithKey(KEY, `${iv}:${flipped}:${tag}`)).toThrow();
-  });
-
-  it('decrypts legacy CBC envelopes written by the retired CryptoService', () => {
-    const legacy = legacyCbcEncrypt(KEY, 'legacy-bot-token');
-    expect(isEncryptedValue(legacy)).toBe(false);
-    expect(decryptWithKey(KEY, legacy)).toBe('legacy-bot-token');
-  });
-
-  it('returns legacy CBC values as-is when decryption fails', () => {
-    const legacy = legacyCbcWithInvalidPadding(KEY);
-    expect(decryptWithKey(KEY, legacy)).toBe(legacy);
   });
 });

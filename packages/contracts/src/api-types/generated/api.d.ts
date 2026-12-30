@@ -19,10 +19,8 @@ export interface components {
       isAnalyticsEnabled?: boolean;
       isHiddenFromProfile?: boolean;
       isLinkTrackingEnabled?: boolean | null;
-      isRepeat?: boolean;
       isShareToFeedSelected?: boolean;
       label: string;
-      maxRepeats?: number;
       order?: number;
       parentId?: string;
       contentRunId?: string;
@@ -35,10 +33,6 @@ export interface components {
       source?: string;
       publicationDate?: string;
       quoteTweetId?: string;
-      repeatDaysOfWeek?: number[];
-      repeatEndDate?: string;
-      repeatFrequency?: PostFrequency;
-      repeatInterval?: number;
       scheduledDate?: string;
       status?: PostStatus;
       targetExecutionState?: TargetExecutionState;
@@ -58,10 +52,8 @@ export interface components {
       isAnalyticsEnabled?: boolean;
       isHiddenFromProfile?: boolean;
       isLinkTrackingEnabled?: boolean | null;
-      isRepeat?: boolean;
       isShareToFeedSelected?: boolean;
       label?: string;
-      maxRepeats?: number;
       order?: number;
       parentId?: string;
       contentRunId?: string;
@@ -73,10 +65,6 @@ export interface components {
       publishIntent?: string;
       publicationDate?: string;
       quoteTweetId?: string;
-      repeatDaysOfWeek?: number[];
-      repeatEndDate?: string;
-      repeatFrequency?: PostFrequency;
-      repeatInterval?: number;
       scheduledDate?: string;
       status?: PostStatus;
       targetExecutionState?: TargetExecutionState;

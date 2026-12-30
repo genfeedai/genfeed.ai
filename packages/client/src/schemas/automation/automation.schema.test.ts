@@ -23,6 +23,7 @@ import {
   ReplyBotPlatform,
   ReplyBotType,
 } from '@genfeedai/contracts';
+import { DEFAULT_REPLY_BOT_COOLDOWN_MINUTES } from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
 
 describe('automation schemas', () => {
@@ -541,6 +542,21 @@ describe('automation schemas', () => {
           type: ReplyBotType.REPLY_GUY,
         }).success,
       ).toBe(false);
+    });
+
+    it('defaults to the cooldown a bot applies when it stores none', () => {
+      const base = {
+        actionType: ReplyBotActionType.REPLY_ONLY,
+        name: 'Bot',
+        platform: ReplyBotPlatform.TWITTER,
+        type: ReplyBotType.REPLY_GUY,
+      };
+
+      for (const input of [base, { ...base, rateLimits: {} }]) {
+        expect(
+          replyBotConfigSchema.parse(input).rateLimits.cooldownMinutes,
+        ).toBe(DEFAULT_REPLY_BOT_COOLDOWN_MINUTES);
+      }
     });
   });
 });

@@ -22,15 +22,20 @@ import { Check, Film, Scissors, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { ClipperProgressViewProps } from '@/props/studio/clipper.props';
+import { clipperSourceFailureKey } from '../utils/clipper-source-failure-key';
 import ClipperResultCard from './ClipperResultCard';
+import ClipperSourceFailureActions from './ClipperSourceFailureActions';
 
 export default function ClipperProgressView({
   clipsService,
-  isRetrying,
+  error,
+  isSubmitting,
   onRetryFailedClips,
   onRetrySource,
+  onUploadInstead,
   project,
   selectedCount,
+  uploadProgress,
 }: ClipperProgressViewProps) {
   const t = useTranslations('pages.studioClipper');
   const [feedback, setFeedback] = useState('');
@@ -41,8 +46,8 @@ export default function ClipperProgressView({
     sourceState?: HookClipApprovalStatus['state'];
     status: HookClipApprovalStatus;
   } | null>(null);
-  const isSourceRetryExhausted = Boolean(
-    project.source && project.source.retryCount >= project.source.maxRetries,
+  const sourceFailureKey = clipperSourceFailureKey(
+    project.source?.failure?.code,
   );
   const serverApproval = project.hookApproval;
   const approval =
@@ -139,7 +144,9 @@ export default function ClipperProgressView({
                       project.status === 'partially-completed'
                     ? t('doneClipCount', { count: project.clips.length })
                     : isSourceFailed
-                      ? t('sourceFailedDescription')
+                      ? project.source?.failure?.retryable
+                        ? t('sourceFailedDescription')
+                        : t('sourceFailedNoClips')
                       : project.status === 'failed'
                         ? canRetryFailedClips
                           ? t('pipelineFailed')
@@ -170,31 +177,27 @@ export default function ClipperProgressView({
           )}
       </div>
 
-      {project.source?.status === 'failed' &&
-      project.source.failure?.retryable ? (
+      {project.source?.status === 'failed' && project.source.failure ? (
         <Card padding={CardPadding.LG} className="mb-6">
           <div>
             <h3 className="text-sm font-medium text-foreground">
               {t('sourceProcessingFailed')}
             </h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              {project.source.failure.message}
+              {sourceFailureKey
+                ? t(sourceFailureKey)
+                : project.source.failure.message}
             </p>
           </div>
-          <Button
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
-            withWrapper={false}
-            isDisabled={isRetrying || isSourceRetryExhausted}
-            onClick={onRetrySource}
-          >
-            {t('retrySourceProcessing')}
-          </Button>
-          {isSourceRetryExhausted ? (
-            <InlineMessage size="xs" tone="muted">
-              {t('sourceRetryLimitReached')}
-            </InlineMessage>
-          ) : null}
+          <ClipperSourceFailureActions
+            error={error}
+            isSubmitting={isSubmitting}
+            mode={project.mode}
+            onRetrySource={onRetrySource}
+            onUploadInstead={onUploadInstead}
+            source={project.source}
+            uploadProgress={uploadProgress}
+          />
         </Card>
       ) : null}
 
@@ -212,7 +215,7 @@ export default function ClipperProgressView({
             size={ButtonSize.SM}
             variant={ButtonVariant.SECONDARY}
             withWrapper={false}
-            isDisabled={isRetrying}
+            isDisabled={isSubmitting}
             onClick={onRetryFailedClips}
           >
             {t('retryFailedClips')}

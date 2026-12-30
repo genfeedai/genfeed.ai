@@ -90,7 +90,6 @@ const observedTemplates = [
   '/v1/agent-strategies/{id}/performance-snapshot',
   '/v1/agent-strategies/{id}/reports',
   '/v1/agent-strategies/{id}/workflow-binding',
-  '/v1/agent-workflows/{workflowId}',
   '/v1/agent/goals',
   '/v1/agent/goals/{goalId}',
   '/v1/agent/memories',
@@ -322,21 +321,21 @@ const observedTemplates = [
 
 describe('combined tenant read policy registry', () => {
   it('covers the exact canonical routes, prefixes and distinct owned controllers', () => {
-    expect(routes).toHaveLength(234);
-    expect(new Set(routes.map((entry) => entry.route)).size).toBe(234);
+    expect(routes).toHaveLength(233);
+    expect(new Set(routes.map((entry) => entry.route)).size).toBe(233);
     expect(new Set(routes.map((entry) => entry.route.split('/')[2])).size).toBe(
-      71,
+      70,
     );
-    expect(new Set(routes.map((entry) => entry.controller)).size).toBe(117);
+    expect(new Set(routes.map((entry) => entry.controller)).size).toBe(116);
     expect(routes.map((entry) => entry.route).sort()).toEqual(
       [...observedTemplates].sort(),
     );
-    expect(cohorts.map((cohort) => cohort.length)).toEqual([53, 62, 119]);
+    expect(cohorts.map((cohort) => cohort.length)).toEqual([53, 61, 119]);
     expect(
       cohorts.map(
         (cohort) => new Set(cohort.map((entry) => entry.controller)).size,
       ),
-    ).toEqual([24, 32, 61]);
+    ).toEqual([24, 31, 61]);
     const owners = new Map<object, number>();
     cohorts.forEach((cohort, index) => {
       cohort.forEach((entry) => {

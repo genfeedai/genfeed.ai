@@ -43,6 +43,39 @@ export function readPostMediaSources(
   });
 }
 
+/** A live asset of the organization with the key of the file it stores. */
+export interface StoredMedia {
+  id: string;
+  objectKey: string | null;
+}
+
+/**
+ * The live asset with this id or, when a key is given, the one that stores the
+ * file under it. An upload's file is not named after its asset id, so a media
+ * link can carry either. An id match wins.
+ */
+export const readStoredMedia = traced(
+  'readStoredMedia',
+  async (
+    prisma: MediaSourceClient,
+    organizationId: string,
+    ingredientId: string,
+    objectKey?: string,
+  ): Promise<StoredMedia | null> => {
+    const [byId] = await readLiveSources(prisma, organizationId, [
+      ingredientId,
+    ]);
+    if (byId) return { id: byId.id, objectKey: byId.s3Key };
+    if (!objectKey) return null;
+    const byKey = await prisma.ingredient.findFirst({
+      orderBy: { id: 'asc' },
+      select: { id: true },
+      where: { isDeleted: false, organizationId, s3Key: objectKey },
+    });
+    return byKey && { id: byKey.id, objectKey };
+  },
+);
+
 /** Records of this organization that a member deleted from the Library. */
 export function readDeletedSources(
   prisma: MediaSourceClient,
@@ -74,7 +107,7 @@ export function readAssetRows(
 }
 
 /** A cover image is named in the post's settings, not linked to the post. */
-export const readDeletedCoverSources = traced(
+const readDeletedCoverSources = traced(
   'readDeletedCoverSources',
   async (
     prisma: MediaSourceClient,
@@ -102,6 +135,29 @@ export const readDeletedCoverSources = traced(
       ingredientIds.filter((_id, index) => named[index]),
       { storagePurgedAt: null },
     );
+  },
+);
+
+/** Media a post publishes, with the deleted covers its settings still name. */
+export const readPostPublishSources = traced(
+  'readPostPublishSources',
+  async (
+    prisma: MediaSourceClient,
+    organizationId: string,
+    ingredientIds: readonly string[],
+  ): Promise<MediaDeliverySource[]> => {
+    const sources = await readPostMediaSources(
+      prisma,
+      organizationId,
+      ingredientIds,
+    );
+    const found = new Set(sources.map((source) => source.id));
+    const missing = [...new Set(ingredientIds)].filter((id) => !found.has(id));
+    if (missing.length === 0) return sources;
+    return [
+      ...sources,
+      ...(await readDeletedCoverSources(prisma, organizationId, missing)),
+    ];
   },
 );
 

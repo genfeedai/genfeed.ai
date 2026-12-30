@@ -8,7 +8,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const validatedScope: ValidatedAgentScope = {
   brandId: 'brand-1',
   contextVersion: 3,
-  isLegacyFallback: false,
   isVersionExplicit: true,
   organizationId: 'org-1',
   source: 'explicit',

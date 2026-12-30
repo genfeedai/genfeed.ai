@@ -70,7 +70,6 @@ describe('atomic agent mutation admission with PostgreSQL', () => {
       userId,
       threadId,
       contextVersion: 1,
-      isLegacyFallback: false,
       isVersionExplicit: true,
       source: 'explicit' as const,
     };
@@ -181,7 +180,6 @@ describe('atomic agent mutation admission with PostgreSQL', () => {
       userId,
       threadId,
       contextVersion: 1,
-      isLegacyFallback: false,
       isVersionExplicit: true,
       source: 'explicit' as const,
     };
@@ -303,7 +301,6 @@ describe('atomic agent mutation admission with PostgreSQL', () => {
       userId,
       threadId,
       contextVersion: 1,
-      isLegacyFallback: false,
       isVersionExplicit: true,
       source: 'explicit' as const,
     };

@@ -7,7 +7,6 @@ import { AccountNewsletterSubscribeController } from '@api/collections/newslette
 import { ReferralsController } from '@api/collections/referrals/controllers/referrals.controller';
 import { SpeechController } from '@api/collections/speech/controllers/speech.controller';
 import { StreaksController } from '@api/collections/streaks/controllers/streaks.controller';
-import { SubscriptionAttributionsController } from '@api/collections/subscription-attributions/controllers/subscription-attributions.controller';
 import { TrackedLinksController } from '@api/collections/tracked-links/controllers/tracked-links.controller';
 import { VotesController } from '@api/collections/votes/controllers/votes.controller';
 import { AdsResearchController } from '@api/endpoints/ads-research/ads-research.controller';
@@ -96,11 +95,6 @@ const ADMIN_ROUTES: readonly ScopedRoute[] = [
     'PATCH /organizations/:organizationId/streaks/me',
     StreaksController,
     StreaksController.prototype.patchMyStreak,
-  ],
-  [
-    'POST /analytics/subscription-attribution',
-    SubscriptionAttributionsController,
-    SubscriptionAttributionsController.prototype.trackSubscription,
   ],
   [
     'POST /tracking/links',

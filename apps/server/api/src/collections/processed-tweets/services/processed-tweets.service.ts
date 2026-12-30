@@ -103,6 +103,30 @@ export class ProcessedTweetsService extends BaseService<
     }
   }
 
+  /** When a key was claimed, or `null` when it is free. */
+  async findClaimedAt(
+    tweetId: string,
+    organizationId: string,
+    processedBy: ReplyBotType,
+  ): Promise<Date | null> {
+    const claim = await this.prisma.processedTweet.findFirst({
+      select: { processedAt: true },
+      where: { organizationId, processedBy, tweetId },
+    });
+    return claim?.processedAt ?? null;
+  }
+
+  /** Undo a `tryClaim` for an action that never started. */
+  async releaseClaim(
+    tweetId: string,
+    organizationId: string,
+    processedBy: ReplyBotType,
+  ): Promise<void> {
+    await this.prisma.processedTweet.deleteMany({
+      where: { organizationId: organizationId, processedBy, tweetId },
+    });
+  }
+
   /**
    * Bulk check if tweets have been processed
    * Returns a Set of tweet IDs that have been processed

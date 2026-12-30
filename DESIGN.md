@@ -930,6 +930,11 @@ replace both **Browse by type** tiles and a category filter. Each template is a
 masonry tile: its output at its own aspect ratio, with the title on the picture
 and the actions on hover and focus. The description and facts open in details.
 
+A short, fixed masonry, such as the agent start page, ends every column on one
+line: pass `evenEndMinItems` to `Masonry`. Spare tiles fill the holes first, then
+the last tile of each column is cropped slightly. A wall that loads more as you
+scroll does not use it.
+
 **Density follows the page column, not the viewport.** Pages render beside the
 sidebar (see Shell Layout), which is roughly 300px narrower than the window while
 it is open, and narrower again beside the side panel. Grid columns therefore
@@ -942,7 +947,7 @@ resolve from container queries on the collection itself:
 | ≥ 960px | 3 |
 | ≥ 1280px | 4 |
 
-Cards use `gap-4`, stat tiles `gap-3`, media masonry its own 4px gutter. No
+Cards use `gap-4`, stat tiles `gap-3`, media masonry its own 8px gutter. No
 collection uses `gap-6`, and no collection picks columns from `sm:`/`md:`/`lg:`
 viewport breakpoints. `CollectionGrid` (`@ui/collection/CollectionGrid`) owns
 this ladder: pass `maxColumns` (2–4), `density="tile"` for stat or type tiles,
@@ -1044,6 +1049,11 @@ column of its own. On phones it is a drawer with the same tabs.
   the one tab row in the app; views of the same thing stay a `SegmentedControl`.
 - **Details** comes first and is what the page has selected, under its name. A new
   selection replaces it. A page registers it with `ContextSidebarPanel`.
+- **Output** takes the place of Details on an open Clipper, Motion or Turbo project
+  (`ConversationOutputPage`). The page is the conversation, with its title and
+  controls after the breadcrumb in the page's header row. Output opens with the
+  project, half the window wide, and has no close button: the panel toggle hides
+  and shows it. Below 1280px it starts hidden.
 - **Chat, Assets, References, Post, Storyboard, Workflow Runs and Notifications**
   open from the list behind the plus button, one of each. They stay open between
   pages of the same organization and brand, and never show another brand's. A tab

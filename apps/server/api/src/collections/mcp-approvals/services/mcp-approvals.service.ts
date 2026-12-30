@@ -13,6 +13,7 @@ import {
 import { McpApprovalPricingService } from '@api/collections/mcp-approvals/services/mcp-approval-pricing.service';
 import { isHiddenYoutubeCall } from '@api/collections/mcp-approvals/utils/hidden-youtube-approval.util';
 import { expireStaleMcpApprovals } from '@api/collections/mcp-approvals/utils/mcp-approval-expiry.util';
+import { releaseCredentialIds } from '@api/collections/review-inbox/utils/scheduled-release-summary.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import {
@@ -23,6 +24,10 @@ import {
 } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { assertMcpAccessModeAllowsTool } from '@api/helpers/utils/auth/mcp-access-mode.util';
+import {
+  type BrandLinkScope,
+  findBrandLinkScope,
+} from '@api/helpers/utils/brand-link-scope/brand-link-scope.util';
 import {
   buildPaginatedResult,
   type PaginatedResult,
@@ -42,7 +47,10 @@ import {
   Prisma,
   toPrismaJson,
 } from '@genfeedai/prisma';
-import { isRecord } from '@genfeedai/utils/data/extract.util';
+import {
+  isRecord,
+  readNonBlankStringOrNull as readString,
+} from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -658,40 +666,57 @@ export class McpApprovalsService extends BaseService<
 
   /**
    * Slugs the web app needs to open this approval: its organization, and the
-   * brand the call named (`arguments.brandId`) when that brand belongs to the
-   * same organization. A call without a brand, or naming one outside the
-   * organization, resolves to an organization-level link.
+   * brand that owns the request when it belongs to the same organization. A
+   * call that concerns no brand resolves to an organization-level link.
    */
   async findLinkScope(
     approval: Pick<McpApproval, 'arguments' | 'organizationId'>,
-  ): Promise<{ brandSlug: string | null; organizationSlug: string | null }> {
-    const args = isRecord(approval.arguments) ? approval.arguments : {};
-    // A scheduled release batch names its brand on its first release.
-    const firstRelease = Array.isArray(args.releases) ? args.releases[0] : null;
-    const brandId =
-      typeof args.brandId === 'string' && args.brandId.length > 0
-        ? args.brandId
-        : isRecord(firstRelease) &&
-            typeof firstRelease.brandId === 'string' &&
-            firstRelease.brandId.length > 0
-          ? firstRelease.brandId
-          : null;
-    const [organization, brand] = await Promise.all([
-      this.prisma.organization.findFirst({
-        select: { slug: true },
-        where: { id: approval.organizationId, isDeleted: false },
-      }),
-      brandId
-        ? this.prisma.brand.findFirst({
-            select: { slug: true },
-            where: scopedWhere(approval.organizationId, { id: brandId }),
-          })
-        : Promise.resolve(null),
-    ]);
-    return {
-      brandSlug: brand?.slug ?? null,
-      organizationSlug: organization?.slug ?? null,
-    };
+  ): Promise<BrandLinkScope> {
+    return findBrandLinkScope(
+      this.prisma,
+      approval.organizationId,
+      await this.findOwningBrandId(approval),
+    );
+  }
+
+  /**
+   * The brand a call names, or else the one its release goes out under: the
+   * brand of the release, of its channel account, or of the existing release
+   * the call changes. The Approvals queue names the brand the same way.
+   */
+  private async findOwningBrandId({
+    arguments: requested,
+    organizationId,
+  }: Pick<McpApproval, 'arguments' | 'organizationId'>): Promise<
+    string | null
+  > {
+    const args = isRecord(requested) ? requested : {};
+    // A batch names its brand on its first release.
+    const release = Array.isArray(args.releases)
+      ? args.releases[0]
+      : args.release;
+    const named =
+      readString(args.brandId) ??
+      (isRecord(release) ? readString(release.brandId) : null);
+    if (named) return named;
+    const credentialIds = releaseCredentialIds(release);
+    if (credentialIds.length > 0) {
+      const credential = await this.prisma.credential.findFirst({
+        select: { brandId: true },
+        where: scopedWhere(organizationId, {
+          brandId: { not: null },
+          id: { in: credentialIds },
+        }),
+      });
+      return credential?.brandId ?? null;
+    }
+    const releaseId = readString(args.releaseId);
+    if (!releaseId) return null;
+    const existing = await this.prisma.postGroup.findFirst({
+      select: { brandId: true },
+      where: scopedWhere(organizationId, { id: releaseId }),
+    });
+    return existing?.brandId ?? null;
   }
 
   async findActiveByIdempotencyKey(

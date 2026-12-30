@@ -267,6 +267,8 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
    * A Library image or video is fetched through a fresh grant for its
    * ingredient, never through the URL saved in the node: that URL is the
    * unsigned CDN path (403 for a private asset) or a grant that has expired.
+   * With authorized delivery off a saved URL works, so only a node without one
+   * is looked up.
    */
   private async resolveDirectMediaInput(
     node: ExecutableNode,
@@ -281,10 +283,13 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
         : (this.helper.readConfigString(node.config, 'itemCategory') ??
           defaultCategory);
 
+    const isLookedUp = this.configService.isAuthorizedMediaDeliveryEnabled
+      ? source !== 'brand-references' || defaultCategory === 'video'
+      : source !== 'brand-references' && !this.helper.readSavedMediaUrl(node);
+
     if (
-      this.configService.isAuthorizedMediaDeliveryEnabled &&
+      isLookedUp &&
       source !== 'url' &&
-      (source !== 'brand-references' || defaultCategory === 'video') &&
       itemId &&
       (itemCategory === 'image' || itemCategory === 'video')
     ) {
@@ -452,15 +457,19 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
       async (node, inputs, context) => {
         const brandId = this.helper.getRequiredBrandId(node);
         const sourceVideo = this.helper.getVideoResultInput(inputs, 'video');
-        const sourceIngredientId = this.helper.extractIngredientId(sourceVideo);
+        const namedId = this.helper.extractIngredientId(sourceVideo);
 
-        if (!sourceIngredientId) {
+        if (!namedId) {
           throw new Error(
             'effect-captions requires a source video ingredient id',
           );
         }
+        const sourceIngredientId = await this.helper.resolveMediaAssetId(
+          namedId,
+          context.organizationId,
+        );
 
-        let sourceVideoUrl = `${this.configService.ingredientsEndpoint}/videos/${sourceIngredientId}`;
+        let sourceVideoUrl: string;
         if (this.configService.isAuthorizedMediaDeliveryEnabled) {
           if (!this.authorizedMediaUrls)
             throw new Error('Authorized media issuer is unavailable');
@@ -472,6 +481,11 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
           if (!authorizedUrl)
             throw new Error('The source video has no authorized media URL');
           sourceVideoUrl = authorizedUrl;
+        } else {
+          sourceVideoUrl = await this.helper.buildStoredVideoUrl(
+            sourceIngredientId,
+            context.organizationId,
+          );
         }
 
         const captionContent = await whisperService.generateCaptions(
@@ -808,12 +822,10 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
         context.organizationId,
         [isVideo ? IngredientCategory.VIDEO : IngredientCategory.IMAGE],
       );
-      const mediaUrl = this.configService.isAuthorizedMediaDeliveryEnabled
-        ? await this.processingMediaUrl(context.organizationId, asset)
-        : await filesClientService.getPresignedDownloadUrl(
-            asset.id,
-            isVideo ? 'videos' : 'images',
-          );
+      const mediaUrl = await this.processingMediaUrl(
+        context.organizationId,
+        asset,
+      );
 
       const variant = this.helper.readConfigString(node.config, 'variant');
       const configuredPlacement = this.helper.readConfigString(
@@ -842,7 +854,7 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
 
       const result = await filesClientService.generateThumbnail(
         mediaUrl,
-        ingredientId,
+        asset.id,
         isVideo
           ? this.helper.getOptionalNumberConfig(
               node.config,
@@ -857,7 +869,7 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
       );
 
       return {
-        id: ingredientId,
+        id: asset.id,
         image: result.thumbnailUrl,
         status: 'generated',
       };
@@ -886,13 +898,10 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
           [IngredientCategory.VIDEO],
         );
 
-        const providerVideoUrl = this.configService
-          .isAuthorizedMediaDeliveryEnabled
-          ? await this.processingMediaUrl(context.organizationId, source)
-          : await filesClientService.getPresignedDownloadUrl(
-              source.id,
-              'videos',
-            );
+        const providerVideoUrl = await this.processingMediaUrl(
+          context.organizationId,
+          source,
+        );
 
         const metadata =
           await filesClientService.extractMetadataFromUrl(providerVideoUrl);
@@ -957,8 +966,10 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
       const request = toWorkflowStitchRequest(
         params,
         brandId,
-        params.videoUrls.map((videoUrl) =>
-          this.helper.requireMediaAssetId(videoUrl),
+        await Promise.all(
+          params.videoUrls.map((videoUrl) =>
+            this.helper.resolveMediaAssetId(videoUrl, params.organizationId),
+          ),
         ),
       );
 

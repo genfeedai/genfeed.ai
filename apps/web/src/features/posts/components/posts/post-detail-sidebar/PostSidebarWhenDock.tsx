@@ -138,8 +138,9 @@ export default function PostSidebarWhenDock({
       : activeMode === 'schedule' && !scheduleDraft
         ? translate('chooseDateTime')
         : undefined;
-  const isBlocked =
-    isSavingSchedule || isPublishBlocked || isTikTokBlocked || isChannelMissing;
+  const isDeliveryBlocked =
+    isSavingSchedule || isPublishBlocked || isChannelMissing;
+  const isBlocked = isDeliveryBlocked || isTikTokBlocked;
 
   return (
     <div className={DOCK_CLASS_NAME} data-testid="post-when-dock">
@@ -228,7 +229,7 @@ export default function PostSidebarWhenDock({
                   variant={ButtonVariant.DEFAULT}
                   size={ButtonSize.ICON}
                   withWrapper={false}
-                  isDisabled={isBlocked}
+                  isDisabled={isDeliveryBlocked}
                 />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-72">

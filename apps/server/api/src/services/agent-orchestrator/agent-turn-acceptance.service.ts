@@ -16,7 +16,6 @@ import { AgentStreamPublisherService } from '@api/services/agent-orchestrator/ag
 import type {
   AgentChatContext,
   AgentChatRequest,
-  AgentTurnAcknowledgement,
 } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import type { HelperRunLimits } from '@api/services/agent-spawn/helper-credit-budget.util';
 import { AgentThreadEngineService } from '@api/services/agent-threading/services/agent-thread-engine.service';
@@ -32,6 +31,7 @@ import {
 } from '@genfeedai/contracts';
 import {
   type AgentInputRequestOption,
+  type AgentTurnAcknowledgement,
   toAgentScopeMetadata,
   type ValidatedAgentScope,
 } from '@genfeedai/contracts/interfaces';

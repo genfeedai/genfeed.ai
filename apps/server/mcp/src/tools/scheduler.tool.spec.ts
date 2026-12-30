@@ -9,7 +9,12 @@ import {
 
 function buildClient() {
   return {
-    scheduler: { releaseSpacing: vi.fn().mockResolvedValue([]) },
+    scheduler: {
+      createScheduledReleaseBatch: vi
+        .fn()
+        .mockResolvedValue({ created: [], errors: [] }),
+      releaseSpacing: vi.fn().mockResolvedValue([]),
+    },
     controlScheduledRelease: vi
       .fn()
       .mockResolvedValue({ id: 'release-1', status: 'paused' }),
@@ -183,6 +188,89 @@ describe('handleSchedulerTool', () => {
     expect(result).toMatchObject({
       isError: true,
       content: [{ type: 'text', text: detail }],
+    });
+  });
+
+  describe('a batch with held posts (#15179)', () => {
+    const release = (credentialId: string) => ({
+      baseContent: 'Hello',
+      scheduledDate: '2099-12-01T09:00:00Z',
+      targets: [{ credentialId, platform: 'linkedin' }],
+      timezone: 'UTC',
+      title: 'Launch',
+    });
+    const heldError = (index: number) => ({
+      heldRelease: {
+        brandSlug: 'main',
+        organizationSlug: 'acme',
+        releaseId: 'release-held',
+        targets: [
+          {
+            credentialId: `cred-${index}`,
+            platform: 'linkedin',
+            reason: 'A member must approve it.',
+            targetId: `post-${index}`,
+          },
+        ],
+      },
+      index,
+      message: 'A member must approve it.',
+    });
+    const reviewUrl = expect.stringContaining(
+      '/acme/main/publishing/posts/post-1',
+    );
+
+    it('names the existing release when nothing could be scheduled', async () => {
+      const client = buildClient();
+      client.scheduler.createScheduledReleaseBatch.mockResolvedValue({
+        created: [],
+        errors: [heldError(1), heldError(2)],
+      });
+
+      const result = await call(client, 'create_scheduled_release', {
+        releases: [release('cred-1'), release('cred-2')],
+      });
+
+      expect(result).toMatchObject({
+        isError: true,
+        structuredContent: {
+          code: 'publishing_held',
+          heldReleases: [
+            {
+              releaseId: 'release-held',
+              targets: [
+                { reviewUrl, targetId: 'post-1' },
+                { targetId: 'post-2' },
+              ],
+            },
+          ],
+          nextStepUrl: reviewUrl,
+        },
+      });
+    });
+
+    it('names it beside the posts that were scheduled', async () => {
+      const client = buildClient();
+      client.scheduler.createScheduledReleaseBatch.mockResolvedValue({
+        created: [{ index: 0, releaseId: 'release-0' }],
+        errors: [heldError(1)],
+      });
+
+      const result = await call(client, 'create_scheduled_release', {
+        releases: [release('cred-0'), release('cred-1')],
+      });
+
+      expect(result).toMatchObject({
+        structuredContent: {
+          data: {
+            heldReleases: [
+              { releaseId: 'release-held', targets: [{ reviewUrl }] },
+            ],
+          },
+        },
+      });
+      expect(result.content.at(-1)?.text).toContain('release-held');
+      expect(result.content.at(-1)?.text).toContain('do not create them again');
     });
   });
 

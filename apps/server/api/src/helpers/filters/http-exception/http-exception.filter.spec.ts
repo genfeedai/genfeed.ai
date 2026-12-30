@@ -124,6 +124,46 @@ describe('HttpExceptionFilter', () => {
       },
     });
   });
+  it('names the release a refusal left paused, with only its held posts (#15179)', () => {
+    const error = new HttpException({ detail: 'Held for review.' }, 409);
+    expect(() =>
+      reportScheduleRefusals([{ targetId: 'a', error }], {
+        approvedIds: [],
+        linkScope: { brandSlug: 'main', organizationSlug: 'acme' },
+        mode: 'scheduled',
+        release: {
+          id: 'r',
+          targets: [
+            {
+              id: 'a',
+              platform: CredentialPlatform.TWITTER,
+              credentialId: 'x',
+            },
+          ],
+        },
+      }),
+    ).toThrow(error);
+    expect(answer(error)).toMatchObject({
+      status: 409,
+      error: {
+        meta: {
+          heldRelease: {
+            brandSlug: 'main',
+            organizationSlug: 'acme',
+            releaseId: 'r',
+            targets: [
+              {
+                credentialId: 'x',
+                platform: 'twitter',
+                reason: 'Held for review.',
+                targetId: 'a',
+              },
+            ],
+          },
+        },
+      },
+    });
+  });
   it('keeps individual schedule refusals on the wire without changing the first status', () => {
     const error = new HttpException('Needs member approval.', 403);
     expect(() =>

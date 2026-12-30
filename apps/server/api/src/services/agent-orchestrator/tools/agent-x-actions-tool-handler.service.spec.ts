@@ -276,18 +276,30 @@ describe('AgentXActionsToolHandler', () => {
     expect(twitterService.searchRecentTweets).not.toHaveBeenCalled();
   });
 
+  it('fetches one post for a call that carries a brand', async () => {
+    const { handler, twitterService } = createHandler();
+
+    await handler.execute(
+      'fetch_x_posts',
+      { brandId: 'brand-explicit', postIdOrUrl: '1234567890' },
+      ctx,
+    );
+
+    expect(twitterService.getTweetById).toHaveBeenCalled();
+  });
+
   it('rejects search-only fields when fetching one post', async () => {
     const { handler, twitterService } = createHandler();
 
     const result = await handler.execute(
       'fetch_x_posts',
-      { brandId: 'brand-explicit', limit: 5, postIdOrUrl: '1234567890' },
+      { limit: 5, postIdOrUrl: '1234567890', sortOrder: 'recency' },
       ctx,
     );
 
     expect(result).toMatchObject({
       creditsUsed: 0,
-      error: 'brandId, limit apply only to a query search',
+      error: 'limit, sortOrder apply only to a query search',
       success: false,
     });
     expect(twitterService.getTweetById).not.toHaveBeenCalled();

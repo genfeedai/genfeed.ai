@@ -58,6 +58,91 @@ describe('MCP tool error contract', () => {
     expect(JSON.stringify(result)).not.toContain('Internal provider payload');
   });
 
+  const heldBody = (code: string, heldRelease: unknown) => ({
+    errors: [
+      { code, detail: 'Internal provider payload', meta: { heldRelease } },
+    ],
+  });
+  const heldRelease = {
+    brandSlug: 'second-brand',
+    organizationSlug: 'acme',
+    releaseId: 'release-1',
+    targets: [
+      {
+        credentialId: 'cred-1',
+        platform: 'twitter',
+        reason: 'This post is too long for the brand Policy check to read.',
+        rules: ['banned_topic: Names a rival.'],
+        targetId: 'post-1',
+      },
+    ],
+  };
+
+  it.each([
+    ['brand_policy_check_unavailable', 'policy_check_unavailable'],
+    ['brand_policy_held', 'publishing_held'],
+    ['member_approval_required', 'publishing_held'],
+    ['branded_receipt_held', 'publishing_held'],
+  ])(
+    'names the release %s left paused, why, and where to review it (#15179)',
+    (domainCode, code) => {
+      const result = toMcpToolErrorResult(
+        new McpUpstreamError('Held', {
+          body: heldBody(domainCode, heldRelease),
+          status: 409,
+        }),
+      );
+      const reviewUrl = appUrl('/acme/second-brand/publishing/posts/post-1');
+
+      expect(result?.structuredContent).toMatchObject({
+        code,
+        heldReleases: [
+          {
+            releaseId: 'release-1',
+            targets: [
+              {
+                platform: 'twitter',
+                reason: heldRelease.targets[0].reason,
+                reviewUrl,
+                rules: ['banned_topic: Names a rival.'],
+                targetId: 'post-1',
+              },
+            ],
+          },
+        ],
+        nextStepUrl: reviewUrl,
+      });
+      const text = result?.content[0].text ?? '';
+      for (const part of [
+        'release-1',
+        'post-1',
+        'too long for the brand Policy check',
+        'Names a rival.',
+        reviewUrl,
+        'not create another release',
+      ])
+        expect(text).toContain(part);
+      expect(text).not.toContain('Internal provider payload');
+    },
+  );
+
+  it('makes no review link when the brand of the held release is unknown', () => {
+    const result = toMcpToolErrorResult(
+      new McpUpstreamError('Held', {
+        body: heldBody('brand_policy_held', {
+          ...heldRelease,
+          brandSlug: null,
+        }),
+        status: 409,
+      }),
+    );
+
+    expect(result?.structuredContent.heldReleases?.[0].releaseId).toBe(
+      'release-1',
+    );
+    expect(JSON.stringify(result)).not.toContain('http');
+  });
+
   it('sends a held publish to the post page and away from a second release', () => {
     const result = toMcpToolErrorResult(
       new McpUpstreamError('Held', {
@@ -424,9 +509,8 @@ describe('MCP tool error contract', () => {
     });
     expect(result.structuredContent.message).toContain('requires approval');
     expect(result.structuredContent.approvalId).toBe('apr-1');
-    expect(result.content[0].text).not.toContain('apr-1');
     expect(result.content[0].text).toContain(
-      `Continue in Genfeed: ${appUrl(APP_ROUTES.PUBLISHING.APPROVALS)}`,
+      `Continue in Genfeed: ${inboxUrl}`,
     );
     expect(result.structuredContent).not.toHaveProperty('retryAfterSeconds');
     expect(result.structuredContent).not.toHaveProperty('estimatedCredits');

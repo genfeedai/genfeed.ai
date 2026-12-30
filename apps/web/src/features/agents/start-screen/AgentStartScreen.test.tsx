@@ -4,7 +4,13 @@ import '@testing-library/jest-dom/vitest';
 import { MediaType } from '@genfeedai/contracts';
 import { SHOWCASE_WORKFLOW_TEMPLATE_IDS } from '@genfeedai/contracts/constants/showcase-workflow-template-ids.constant';
 import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { TooltipProvider } from '@ui/primitives/tooltip';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -55,14 +61,35 @@ vi.mock('./use-agent-start-media', async (importOriginal) => ({
 
 const { AgentStartScreen } = await import('./AgentStartScreen');
 
-function renderStartScreen() {
-  const onSend = vi.fn();
-  render(
+function StartScreen({ onSend = vi.fn() }: { onSend?: () => void }) {
+  return (
     <TooltipProvider>
       <AgentStartScreen onSend={onSend} />
-    </TooltipProvider>,
+    </TooltipProvider>
   );
+}
+
+function renderStartScreen() {
+  const onSend = vi.fn();
+  render(<StartScreen onSend={onSend} />);
   return onSend;
+}
+
+/** The card a button covers: its picture, title and frame. */
+function cardOf(button: HTMLElement) {
+  return button.closest('[data-testid="agent-start-card"]') as HTMLElement;
+}
+
+/** The shape and width of every tile in a section, loading or not. */
+function tileShapes(name: string) {
+  const section = screen
+    .getByRole('heading', { name })
+    .closest('section') as HTMLElement;
+  return [...section.querySelectorAll('.masonry-item')].map(
+    (tile) =>
+      tile.querySelector<HTMLElement>('[style*="aspect-ratio"]')?.style
+        .aspectRatio,
+  );
 }
 
 function sectionCards(name: string) {
@@ -90,33 +117,43 @@ describe('AgentStartScreen', () => {
     expect(agent).toHaveAttribute('href', '/acme/~/agent/new');
   });
 
-  it('shows every sample prompt under its picture and sends what it says', () => {
+  it('shows every sample prompt on its picture and sends what it says', () => {
     const onSend = renderStartScreen();
 
     const cards = sectionCards('Start here');
     expect(cards).toHaveLength(6);
     for (const card of cards) {
-      expect(card.querySelector('img')).toHaveAttribute('src');
-      expect(card.textContent).not.toContain('{{');
+      expect(cardOf(card).querySelector('img')).toHaveAttribute('src');
+      expect(cardOf(card).textContent).not.toContain('{{');
     }
 
     fireEvent.click(cards[0]);
-    expect(onSend).toHaveBeenCalledWith(cards[0].textContent);
+    expect(onSend).toHaveBeenCalledWith(cardOf(cards[0]).textContent);
   });
 
   it('puts the brand’s outputs and trends before the samples', () => {
     mocks.media.outputs = [
-      { id: 'o1', pictureUrl: 'https://cdn.test/o1.webp', prompt: 'A red car' },
+      {
+        aspectRatio: '1 / 1',
+        id: 'o1',
+        pictureUrl: 'https://cdn.test/o1.webp',
+        prompt: 'A red car',
+      },
     ];
     mocks.media.trends = [
-      { id: 't1', pictureUrl: 'https://cdn.test/t1.webp', topic: 'Slow TV' },
+      {
+        aspectRatio: '4 / 5',
+        id: 't1',
+        pictureUrl: 'https://cdn.test/t1.webp',
+        topic: 'Slow TV',
+      },
     ];
     const onSend = renderStartScreen();
 
     const cards = sectionCards('Start here');
     expect(cards).toHaveLength(8);
-    expect(cards[0]).toHaveTextContent('A red car');
-    expect(cards[0].querySelector('img')).toHaveAttribute(
+    expect(cards[0]).toHaveAccessibleName('A red car');
+    expect(cardOf(cards[0]).querySelector('img')).toHaveAttribute(
       'src',
       'https://cdn.test/o1.webp',
     );
@@ -125,6 +162,143 @@ describe('AgentStartScreen', () => {
     expect(onSend).toHaveBeenCalledWith(
       'Make a post about the trend "Slow TV".',
     );
+  });
+
+  it('keeps every picture in its own shape', () => {
+    mocks.media.outputs = [
+      {
+        aspectRatio: '1080 / 1920',
+        id: 'tall',
+        pictureUrl: 'https://cdn.test/tall.webp',
+        prompt: 'Tall',
+      },
+      {
+        aspectRatio: '1024 / 1024',
+        id: 'square',
+        pictureUrl: 'https://cdn.test/square.webp',
+        prompt: 'Square',
+      },
+    ];
+    mocks.media.trends = [
+      {
+        aspectRatio: '16 / 9',
+        id: 'wide',
+        pictureUrl: 'https://cdn.test/wide.webp',
+        topic: 'Wide',
+      },
+    ];
+    renderStartScreen();
+
+    expect(tileShapes('Start here').slice(0, 3)).toEqual([
+      '1080 / 1920',
+      '1024 / 1024',
+      '16 / 9',
+    ]);
+  });
+
+  it('shows a YouTube trend from the middle, between its black bars', () => {
+    mocks.media.trends = [
+      {
+        aspectRatio: '16 / 9',
+        focus: 'center',
+        id: 'yt',
+        pictureUrl: 'https://cdn.test/hqdefault.jpg',
+        topic: 'Barred',
+      },
+    ];
+    renderStartScreen();
+
+    const [trend, sample] = sectionCards('Start here').map((card) =>
+      cardOf(card).querySelector('img'),
+    );
+    expect(trend?.style.objectPosition).toBe('center');
+    expect(sample?.style.objectPosition).toBe('top');
+  });
+
+  it('leaves out a card whose picture does not load', () => {
+    renderStartScreen();
+    const [broken] = sectionCards('Start here');
+    const name = broken.getAttribute('aria-label') as string;
+    fireEvent.error(cardOf(broken).querySelector('img') as HTMLImageElement);
+
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    expect(sectionCards('Start here')).toHaveLength(5);
+  });
+
+  it('plays an item’s own video only while the pointer is on it', async () => {
+    mocks.media.outputs = [
+      {
+        aspectRatio: '9 / 16',
+        id: 'clip',
+        pictureUrl: 'https://cdn.test/clip.webp',
+        prompt: 'A clip',
+        videoUrl: 'https://cdn.test/clip.mp4',
+      },
+    ];
+    renderStartScreen();
+    const [clip, picture] = sectionCards('Start here');
+    const videoOf = (button: HTMLElement) =>
+      cardOf(button).querySelector('video');
+    expect(videoOf(clip)).toBeNull();
+
+    fireEvent.mouseEnter(clip);
+    await waitFor(() =>
+      expect(videoOf(clip)).toHaveAttribute('src', 'https://cdn.test/clip.mp4'),
+    );
+    fireEvent.mouseLeave(clip);
+    expect(videoOf(clip)).toBeNull();
+
+    fireEvent.mouseEnter(picture);
+    expect(videoOf(picture)).toBeNull();
+  });
+
+  it('keeps the picture when its video cannot play', async () => {
+    mocks.media.outputs = [
+      {
+        aspectRatio: '9 / 16',
+        id: 'gone',
+        pictureUrl: 'https://cdn.test/gone.webp',
+        prompt: 'Gone',
+        videoUrl: 'https://cdn.test/gone.mp4',
+      },
+    ];
+    renderStartScreen();
+    const [card] = sectionCards('Start here');
+    fireEvent.mouseEnter(card);
+    const video = await waitFor(() => {
+      const element = cardOf(card).querySelector('video');
+      expect(element).not.toBeNull();
+      return element as HTMLVideoElement;
+    });
+    fireEvent.error(video);
+
+    expect(cardOf(card).querySelector('video')).toBeNull();
+    expect(cardOf(card).querySelector('img')).toHaveAttribute(
+      'src',
+      'https://cdn.test/gone.webp',
+    );
+  });
+
+  it('loads in the shape of the result and holds Techniques back until then', () => {
+    mocks.techniques = [
+      {
+        aspectRatio: '4 / 5',
+        pictureUrl: 'https://cdn.test/batch.webp',
+        template: template('weekly-batch'),
+      },
+    ];
+    mocks.media.isLoading = true;
+    const { rerender } = render(<StartScreen />);
+    const loading = tileShapes('Start here');
+    expect(
+      screen.queryByRole('heading', { name: 'Techniques' }),
+    ).not.toBeInTheDocument();
+
+    mocks.media = { ...mocks.media, isLoading: false };
+    rerender(<StartScreen />);
+
+    expect(tileShapes('Start here')).toEqual(loading);
+    expect(screen.getByRole('heading', { name: 'Techniques' })).toBeVisible();
   });
 
   it('holds the cards back until the brand’s pictures are in', () => {
@@ -145,6 +319,7 @@ describe('AgentStartScreen', () => {
   it('shows a Technique as a picture that asks the agent to run it', () => {
     mocks.techniques = [
       {
+        aspectRatio: '1200 / 675',
         pictureUrl: 'https://cdn.test/batch.webp',
         template: template('weekly-batch', { name: 'Weekly batch' }),
       },
@@ -152,7 +327,7 @@ describe('AgentStartScreen', () => {
     const onSend = renderStartScreen();
 
     const [card] = sectionCards('Techniques');
-    expect(card.querySelector('img')).toHaveAttribute(
+    expect(cardOf(card).querySelector('img')).toHaveAttribute(
       'src',
       'https://cdn.test/batch.webp',
     );
@@ -179,14 +354,12 @@ describe('pickTechniques', () => {
     },
   });
 
-  it('puts curated templates first and keeps eight', () => {
+  it('puts curated templates first and keeps twelve', () => {
     const picked = pickTechniques([
       template('a', image('a')),
       template('b', { ...image('b'), featuredRank: 2 }),
       template('c', { ...image('c'), featuredRank: 1 }),
-      ...['d', 'e', 'f', 'g', 'h', 'i', 'j'].map((id) =>
-        template(id, image(id)),
-      ),
+      ...[...'defghijklmn'].map((id) => template(id, image(id))),
     ]);
 
     expect(picked.map((item) => item.template.id)).toEqual([
@@ -198,6 +371,10 @@ describe('pickTechniques', () => {
       'f',
       'g',
       'h',
+      'i',
+      'j',
+      'k',
+      'l',
     ]);
   });
 
@@ -215,8 +392,14 @@ describe('pickTechniques', () => {
         template('no-picture', { featuredRank: 1 }),
         template('no-poster', video()),
         template('poster', video('https://cdn.test/poster.webp')),
-      ]).map(({ pictureUrl, template: { id } }) => [id, pictureUrl]),
-    ).toEqual([['poster', 'https://cdn.test/poster.webp']]);
+      ]).map(({ pictureUrl, template: { id }, videoUrl }) => [
+        id,
+        pictureUrl,
+        videoUrl,
+      ]),
+    ).toEqual([
+      ['poster', 'https://cdn.test/poster.webp', 'https://cdn.test/clip.mp4'],
+    ]);
   });
 });
 
@@ -228,11 +411,12 @@ describe('pickCatalogTechniques', () => {
       catalogKeys.has(id),
     );
 
-    expect(picked).toHaveLength(8);
+    expect(picked).toHaveLength(12);
     expect(
       picked.slice(0, showcase.length).map(({ template: { id } }) => id),
     ).toEqual(showcase);
-    for (const { pictureUrl, template: shown } of picked) {
+    for (const { aspectRatio, pictureUrl, template: shown } of picked) {
+      expect(aspectRatio).toMatch(/^\d+ \/ \d+$/);
       expect(pictureUrl).toMatch(/^https:/);
       expect(shown.name).toBeTruthy();
     }

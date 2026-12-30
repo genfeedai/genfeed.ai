@@ -48,7 +48,6 @@ export class ScheduledPostExecutionGuardService {
     const scope = {
       brandId,
       contextVersion,
-      isLegacyFallback: source.startsWith('legacy_'),
       isVersionExplicit: true,
       organizationId,
       source,

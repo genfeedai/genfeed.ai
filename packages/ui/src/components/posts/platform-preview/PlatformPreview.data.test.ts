@@ -1,4 +1,7 @@
-import { CredentialPlatform } from '@genfeedai/contracts';
+import {
+  CredentialPlatform,
+  TargetValidationState,
+} from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import {
   buildPostTargets,
@@ -66,6 +69,42 @@ it('explains why the image-only Reel cannot be scheduled in the preview', () => 
     valid: false,
     errors: [{ message: expect.stringContaining('Add a video') }],
   });
+});
+
+describe('a TikTok preview and the levels its account allows', () => {
+  const validate = (
+    tiktokPrivacyOptions: string[] | null | undefined,
+    isThread = false,
+  ) =>
+    resolvePlatformPreviewTarget({
+      author: { handle: 'brand', name: 'Brand' },
+      caption: 'A video',
+      media: [
+        { id: 'clip', kind: 'video', url: 'https://cdn.example.com/clip.mp4' },
+      ],
+      platform: CredentialPlatform.TIKTOK,
+      settings: { musicUsageAccepted: true, privacyLevel: 'public' },
+      threadSegments: isThread
+        ? [
+            { caption: 'A video', id: 'one' },
+            { caption: 'A reply', id: 'two' },
+          ]
+        : undefined,
+      tiktokPrivacyOptions,
+    }).validation.validationState;
+
+  it.each([false, true])(
+    'blocks a refused level and warns when they are unknown (thread: %s)',
+    (isThread) => {
+      expect(validate(['SELF_ONLY'], isThread)).toBe(
+        TargetValidationState.INVALID,
+      );
+      expect(validate(null, isThread)).toBe(TargetValidationState.WARNING);
+      expect(validate(['PUBLIC_TO_EVERYONE'], isThread)).toBe(
+        TargetValidationState.VALID,
+      );
+    },
+  );
 });
 
 describe('resolvePlatformPreviewTarget for a draft with no channel', () => {

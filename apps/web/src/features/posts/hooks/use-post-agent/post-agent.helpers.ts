@@ -18,11 +18,13 @@ function escapeInlineText(value: string): string {
 /**
  * Applies text the agent wrote to a post body (HTML). A post is short, so a
  * suggestion replaces the whole body; with text selected in the editor, it
- * replaces only that selection.
+ * replaces only that selection. `toHtml` reads the agent's text: plain text for
+ * a post, Markdown for an article.
  */
 export function applyAgentTextToPost(
   currentHtml: string,
   payload: AgentDraftSuggestionPayload,
+  toHtml: (text: string) => string = plainTextToHtml,
 ): string {
   const selectedText = payload.selectedText?.trim();
   const escapedSelection = selectedText ? escapeInlineText(selectedText) : '';
@@ -37,5 +39,5 @@ export function applyAgentTextToPost(
     );
   }
 
-  return plainTextToHtml(payload.text);
+  return toHtml(payload.text);
 }

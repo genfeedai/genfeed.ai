@@ -1,10 +1,10 @@
 import type { TwitterInboxTweet } from '@api/services/integrations/twitter/services/twitter-inbox.service';
+import { Prisma } from '@genfeedai/prisma';
 import {
   CronXReplyWatchService,
   matchRepliesToPosts,
 } from '@workers/crons/x-replies/cron.x-reply-watch.service';
 import {
-  X_REPLY_WATCH_DISCOVERY_WINDOW_MS,
   X_REPLY_WATCH_LOCK_KEY,
   X_REPLY_WATCH_MAX_PAGES,
   X_REPLY_WATCH_WINDOW_MS,
@@ -118,6 +118,137 @@ function setup() {
   };
 }
 
+type Where = Record<string, unknown>;
+
+/** The parts of Prisma's `where` the post query uses, applied to one row. */
+function matches(row: Where, where: Where): boolean {
+  return Object.entries(where).every(([key, clause]) => {
+    if (key === 'AND') return (clause as Where[]).every((w) => matches(row, w));
+    if (key === 'OR') return (clause as Where[]).some((w) => matches(row, w));
+    const value = row[key] ?? null;
+    if (clause === null || typeof clause !== 'object') return value === clause;
+    const test = clause as {
+      equals?: unknown;
+      gte?: Date;
+      in?: unknown[];
+      lte?: Date;
+      not?: unknown;
+      path?: string[];
+    };
+    if (test.path) {
+      const found = test.path.reduce<unknown>(
+        (node, step) => (node as Where | undefined)?.[step],
+        value,
+      );
+      if ('not' in test) return found !== undefined && found !== test.not;
+      return test.equals === Prisma.AnyNull
+        ? found === undefined || found === null
+        : found === test.equals;
+    }
+    if (test.in) return test.in.includes(value);
+    if ('not' in test) return value !== null && value !== test.not;
+    return (
+      value instanceof Date &&
+      value >= (test.gte as Date) &&
+      value <= (test.lte as Date)
+    );
+  });
+}
+
+describe('CronXReplyWatchService live posts (#14673)', () => {
+  const recent = new Date(NOW.getTime() - 60 * 60 * 1000);
+  const old = new Date(NOW.getTime() - 3 * X_REPLY_WATCH_WINDOW_MS);
+  /** As publishing leaves a root post: the legacy status stays `draft`. */
+  const live = (id: string, overrides: Where = {}) => ({
+    ...post(id, 'a', `18000000000000001${id}`),
+    isDeleted: false,
+    platform: 'twitter',
+    publicationDate: recent,
+    publishedAt: recent,
+    source: null,
+    status: 'draft',
+    targetExecutionState: 'published',
+    targetSettings: null,
+    visibility: 'public',
+    ...overrides,
+  });
+  const capture = { extensionCapture: { version: 1 } };
+
+  function watch(rows: ReturnType<typeof live>[]) {
+    const context = setup();
+    context.prisma.credential.findMany.mockResolvedValue([credential('a')]);
+    context.prisma.post.findMany.mockImplementation(
+      async ({ where }: { where: Where }) =>
+        rows.filter((row) => matches(row, where)),
+    );
+    return context;
+  }
+
+  it('watches live public posts whatever their legacy status', async () => {
+    const context = watch([
+      live('10'),
+      live('11', { visibility: null }),
+      live('12', {
+        status: 'public',
+        targetExecutionState: null,
+        visibility: null,
+      }),
+      live('13', { publishedAt: null }),
+      live('14', { source: 'extension', targetSettings: capture }),
+    ]);
+
+    const [target] = await context.service.discoverTargets(NOW);
+
+    expect(target?.posts.map(({ id }) => id)).toEqual([
+      '10',
+      '11',
+      '12',
+      '13',
+      '14',
+    ]);
+  });
+
+  it('leaves out posts that are not live, public and recent', async () => {
+    const context = watch([
+      live('20', { visibility: 'private' }),
+      live('21', { visibility: 'unlisted' }),
+      // A provider draft reads published but carries neither date.
+      live('22', { publicationDate: null, publishedAt: null }),
+      live('23', { targetExecutionState: 'scheduled' }),
+      live('24', { publishedAt: old }),
+      live('25', { publicationDate: old, publishedAt: null }),
+      live('26', {
+        source: 'extension',
+        targetSettings: capture,
+        visibility: null,
+      }),
+      live('27', { isDeleted: true }),
+    ]);
+
+    await expect(context.service.discoverTargets(NOW)).resolves.toEqual([]);
+  });
+
+  it('matches a reply to a live post that has no visibility set', async () => {
+    const context = watch([live('30', { visibility: null })]);
+    const reply = tweet('1800000000000000900', {
+      inReplyToId: '1800000000000000130',
+    });
+    context.twitterService.listMentionsPage.mockResolvedValue({
+      tweets: [reply],
+    });
+
+    await context.service.watchRecentPostReplies(NOW);
+
+    expect(context.socialInboxService.ingestXPostReplies).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        credentialId: 'a',
+        replies: [{ post: expect.objectContaining({ id: '30' }), reply }],
+      },
+    );
+  });
+});
+
 describe('CronXReplyWatchService', () => {
   let context: ReturnType<typeof setup>;
 
@@ -145,11 +276,6 @@ describe('CronXReplyWatchService', () => {
           credentialId: { in: ['a'] },
           isDeleted: false,
           organizationId: { in: ['org-a'] },
-          publishedAt: {
-            gte: new Date(NOW.getTime() - X_REPLY_WATCH_DISCOVERY_WINDOW_MS),
-            lte: NOW,
-          },
-          status: 'public',
         }),
       }),
     );

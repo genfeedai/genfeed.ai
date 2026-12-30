@@ -300,6 +300,28 @@ describe('VideosEditsController', () => {
     expect(mockServices.fileQueueService.processVideo).toHaveBeenCalled();
   });
 
+  it('tells the user when the text overlay fails', async () => {
+    mockServices.videosService.findOne.mockResolvedValue(mockVideo);
+    mockServices.metadataService.findOne.mockResolvedValue({
+      height: 1080,
+      ingredient: videoId,
+      width: 1920,
+    });
+    mockServices.fileQueueService.processVideo.mockRejectedValueOnce(
+      new Error('render failed'),
+    );
+
+    await controller.addTextOverlay(mockRequest, mockUser, videoId, {
+      text: 'Hello',
+    });
+
+    await vi.waitFor(() =>
+      expect(
+        mockServices.websocketService.publishMediaFailed.mock.calls[0]?.[1],
+      ).toBe('Failed to add text overlay'),
+    );
+  });
+
   describe('text overlay font', () => {
     const overlayParams = () =>
       mockServices.fileQueueService.processVideo.mock.calls.at(-1)?.[0].params;

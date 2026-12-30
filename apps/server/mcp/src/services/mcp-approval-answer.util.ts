@@ -22,6 +22,10 @@ import type {
   McpApprovalResource,
 } from '@mcp/shared/interfaces/approval.interface';
 import {
+  RECORDED_HOLD_MESSAGE,
+  recordedHeldReleases,
+} from '@mcp/tools/mcp-held-release.util';
+import {
   approvalPendingToolResult,
   generateApprovalCostEstimate,
 } from '@mcp/tools/mcp-tool-error';
@@ -240,6 +244,15 @@ export async function settleApprovalAnswer(
     };
   }
   if (approval.result) {
+    const heldReleases = recordedHeldReleases(approval.result);
+    if (heldReleases.length > 0) {
+      return {
+        failure: 'publishing_held',
+        heldReleases,
+        kind: 'message',
+        message: RECORDED_HOLD_MESSAGE,
+      };
+    }
     // Scheduling that failed stays an error, so a second click on the review
     // card never reads as done.
     return approval.result.isError === true &&

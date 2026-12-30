@@ -55,7 +55,6 @@ describe('AgentOrchestratorService.handleThreadUiAction', () => {
             organizationId: 'org-1',
             brandId: 'brand-1',
             contextVersion: 1,
-            isLegacyFallback: false,
             isVersionExplicit: true,
             source: 'explicit',
             threadId: 'thread-1',

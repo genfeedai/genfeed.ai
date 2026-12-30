@@ -20,6 +20,7 @@ import {
   PublishError,
   REPLY_RESTRICTED_PROVIDER_CODE,
   readPublishErrorKind,
+  TIKTOK_SETTINGS_REJECTED_CODE,
 } from '@genfeedai/contracts/interfaces';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { LoggerService } from '@libs/logger/logger.service';
@@ -114,6 +115,9 @@ export function getPublishErrorCode(error: unknown): string {
       }
       if (error.providerCode === REPLY_RESTRICTED_PROVIDER_CODE) {
         return REPLY_RESTRICTED_PROVIDER_CODE;
+      }
+      if (error.providerCode === TIKTOK_SETTINGS_REJECTED_CODE) {
+        return TIKTOK_SETTINGS_REJECTED_CODE;
       }
     }
     if (

@@ -38,6 +38,8 @@ export const forEachRunningExecution = traced(
         take: RUNNING_SCAN_PAGE_SIZE,
         where: {
           isDeleted: false,
+          // A deleted organization has no tenant to resolve its gates as.
+          organization: { isDeleted: false },
           status: WorkflowExecutionStatus.RUNNING,
           // A keyset, not a Prisma cursor: the last row can leave RUNNING
           // between two pages.

@@ -45,7 +45,10 @@ import {
 } from '@genfeedai/contracts/constants';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
-import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
+import {
+  crossOrgUnsafe,
+  runWithTenantContext,
+} from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 
@@ -92,17 +95,24 @@ export class ImageGenerationAdmissionService {
     grantedOwners?: ReadonlyMap<string, string>,
   ): Promise<string[]> {
     return Promise.all(
-      ids.map((id) =>
-        resolveIngredientProcessingUrl(
-          {
-            authorizedMediaUrls: this.authorizedMediaUrls,
-            configService: this.configService,
-          },
-          grantedOwners?.get(id) ?? organizationId,
-          id,
-          'images',
-        ),
-      ),
+      ids.map((id) => {
+        const ownerId = grantedOwners?.get(id);
+        const resolve = (imageOwnerId: string) =>
+          resolveIngredientProcessingUrl(
+            {
+              authorizedMediaUrls: this.authorizedMediaUrls,
+              configService: this.configService,
+            },
+            imageOwnerId,
+            id,
+            'images',
+          );
+        return ownerId
+          ? runWithTenantContext({ organizationId: ownerId }, () =>
+              resolve(ownerId),
+            )
+          : resolve(organizationId);
+      }),
     );
   }
 

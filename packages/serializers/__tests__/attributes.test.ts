@@ -825,7 +825,6 @@ describe('Serializer Attributes', () => {
 
     it('should include persisted UI preference attributes', () => {
       expect(settingAttributes).toContain('isSidebarProgressVisible');
-      expect(settingAttributes).toContain('isSidebarProgressCollapsed');
       expect(settingAttributes).toContain('favoriteModelKeys');
       expect(settingAttributes).toContain('favoriteWorkflowIds');
       expect(settingAttributes).toContain('railAppOrder');

@@ -124,12 +124,6 @@ export const FIRST_ORDER_TARGETS: readonly FirstOrderCascadeTarget[] = [
     orgField: 'organizationId',
   },
   {
-    delegate: 'engagementRule',
-    table: 'engagement_rules',
-    brandField: 'brandId',
-    orgField: 'organizationId',
-  },
-  {
     delegate: 'rssFeedItem',
     table: 'rss_feed_items',
     brandField: 'brandId',
@@ -1183,10 +1177,6 @@ export const KNOWN_EXCLUDED_MODELS: readonly string[] = [
   'SkillAssignment',
   'SkillGrant',
   'SkillResolution',
-  // Append-only by trigger and keyed by composite FK to the execution; a brand
-  // with execution read-scope history cannot move (assertNoWorkflowExecutionReadHistory).
-  'WorkflowExecutionReadBrandDependency',
-  'WorkflowExecutionReadScope',
   // Org-keyed rows that point at a moved parent but belong to another tenant's
   // ledger and stay put: revenue attribution is the subscriber's, and a
   // notification is the recipient's inbox entry.
@@ -1251,8 +1241,6 @@ export const AUDITOR_IGNORED_TABLES: readonly string[] = [
   'skill_grants',
   'skill_resolutions',
   'skills',
-  'workflow_execution_read_brand_dependencies',
-  'workflow_execution_read_scopes',
   'notification_events',
   'notification_inbox_items',
   'subscription_attributions',

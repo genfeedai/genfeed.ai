@@ -103,7 +103,6 @@ export function resolveAgentPromptSurface(
     STUDIO_APP_ROUTE_PREFIXES.some(
       (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
     ) ||
-    pathname.startsWith(APP_ROUTES.EDIT.ROOT) ||
     pathname.startsWith('/articles')
   ) {
     return 'studio';

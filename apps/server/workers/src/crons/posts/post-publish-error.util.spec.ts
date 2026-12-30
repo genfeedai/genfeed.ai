@@ -1,4 +1,5 @@
 import { PostEntity } from '@api/collections/posts/entities/post.entity';
+import { tiktokSettingsRejection } from '@api/services/integrations/tiktok/utils/tiktok-error.util';
 import {
   ActivityEntityModel,
   ActivityKey,
@@ -124,6 +125,14 @@ describe('post publish error policy', () => {
 
       expect(getPublishErrorCode(duplicate)).toBe('duplicate_content');
       expect(isRetryablePublishError(duplicate)).toBe(false);
+    });
+
+    it('stores refused TikTok settings under their own code and never retries them alone', () => {
+      const refused = tiktokSettingsRejection(['Not allowed.']);
+
+      expect(getPublishErrorCode(refused)).toBe('tiktok_settings_rejected');
+      expect(isRetryablePublishError(refused)).toBe(false);
+      expect(isAmbiguousPublishError(refused)).toBe(false);
     });
 
     it('keeps another content rejection under content_rejected, whatever its provider code', () => {

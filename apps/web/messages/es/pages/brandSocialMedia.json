@@ -137,7 +137,6 @@
     "noScheduling": "Conectada. Genfeed no programa publicaciones en esta plataforma.",
     "readyToPublish": "Lista para publicar.",
     "status": {
-      "ready": "Lista",
       "reconnect": "Reconectar",
       "checking": "Comprobando",
       "unavailable": "Sin comprobar",

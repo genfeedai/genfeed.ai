@@ -39,7 +39,7 @@ export function createAppNextConfig(options: AppNextConfigOptions): NextConfig {
   const config: NextConfig = {
     // next 16.3+ writes a managed agent-rules block into CLAUDE.md / AGENTS.md
     // at the Next project root on `next dev`. The repository keeps one root
-    // AGENTS.md on purpose (scripts/agent-ablation); do not let Next add more.
+    // AGENTS.md on purpose; do not let Next add more.
     agentRules: false,
     // `**` (not `*`) is required: Next matches these patterns label-by-label
     // (next/dist/server/app-render/csrf-protection.js), so `*` consumes exactly

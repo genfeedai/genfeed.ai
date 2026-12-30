@@ -31,6 +31,11 @@ describe('manual publish recovery', () => {
     { code: 'provider_error', isRetryable: false },
     { code: 'provider_refused', isRetryable: false },
     { code: 'provider_timeout', isRetryable: true },
+    { code: 'tiktok_settings_rejected', isRetryable: false },
+    {
+      code: 'content_rejected',
+      message: 'This privacy status is not available for this TikTok account.',
+    },
   ])('keeps manual retry for %j', (error) => {
     expect(publishRecovery(error)).toBeNull();
   });

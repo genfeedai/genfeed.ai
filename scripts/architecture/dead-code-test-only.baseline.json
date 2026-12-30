@@ -5,14 +5,10 @@
     "apps/server/api/src/collections/content-runs/services/brand-remix-runs.factory.ts",
     "apps/server/api/src/collections/contexts/utils/tenant-read-automation.registry.ts",
     "apps/server/api/src/collections/imported-sources/tenant-read-account.registry.ts",
-    "apps/server/api/src/collections/models/utils/openrouter-text-contract.util.ts",
     "apps/server/api/src/collections/videos/tenant-read-content.registry.ts",
-    "apps/server/api/src/helpers/utils/credits/storyboard-prepared-media.schema.ts",
     "apps/server/api/src/services/generation-brief/generation-brief-eval-corpus.ts",
     "apps/server/api/src/services/generation-brief/schnell-live-ablation.ts",
     "apps/server/api/src/services/moderation/moderation-calibration.util.ts",
-    "apps/web/src/lib/security/content-security-policy.ts",
-    "packages/models/billing/stripe.model.ts",
-    "packages/services/analytics/subscription-attribution.service.ts"
+    "apps/web/src/lib/security/content-security-policy.ts"
   ]
 }

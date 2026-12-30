@@ -64,28 +64,6 @@ export function createRelocationWorld() {
       workflowExecution: {
         workflow: { from: 'workflowId', table: 'workflow', to: 'id' },
       },
-      workflowExecutionReadScope: {
-        batchChildVersion: {
-          from: 'batchChildVersionId',
-          table: 'workflowVersion',
-          to: 'id',
-        },
-        execution: {
-          from: 'executionId',
-          table: 'workflowExecution',
-          to: 'id',
-        },
-        proactiveStrategy: {
-          from: 'proactiveStrategyId',
-          table: 'agentStrategy',
-          to: 'id',
-        },
-        proactiveThread: {
-          from: 'proactiveThreadId',
-          table: 'agentThread',
-          to: 'id',
-        },
-      },
       workflowNodeContinuation: {
         execution: {
           from: 'executionId',

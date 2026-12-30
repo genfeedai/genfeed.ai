@@ -25,6 +25,7 @@ import {
   type WorldOptions,
 } from '@api/collections/outliers/services/breakout-acceptance.world.fixture';
 import { resolveTurboRunItems } from '@api/services/turbo-run/turbo-run.types';
+import { turboRunItemRowsInclude } from '@api/services/turbo-run/turbo-run-item-rows';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
@@ -151,6 +152,7 @@ export async function approveInReviewQueue(
   );
   const run = must(
     await db.turboRun.findFirst({
+      include: turboRunItemRowsInclude(world.organizationId),
       where: scopedWhere(world.organizationId, { id: turboRunId }),
     }),
     'the review run',

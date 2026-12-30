@@ -5,7 +5,6 @@ import {
   assertNoInFlightWorkflowWork,
   assertNoOpenExecutionCreditHolds,
   assertNoUnresolvedPublishReceipts,
-  assertNoWorkflowExecutionReadHistory,
 } from '@api/collections/brands/utils/brand-relocation-in-flight.util';
 import type { Prisma } from '@genfeedai/prisma';
 import { ConflictException } from '@nestjs/common';
@@ -24,8 +23,6 @@ function emptyClient() {
     postProviderPublishReceipt: finder(),
     turboRun: finder(),
     workflowExecution: finder(),
-    workflowExecutionReadBrandDependency: finder(),
-    workflowExecutionReadScope: finder(),
     workflowNodeContinuation: finder(),
   };
 }
@@ -205,42 +202,5 @@ describe('brand relocation in-flight guards (#6689)', () => {
         ).rejects.toThrow(/breakout responses in progress/);
       },
     );
-  });
-
-  describe('execution read-scope history', () => {
-    it('reaches the brand through the execution, thread, strategy and batch version, deleted rows included', async () => {
-      const client = emptyClient();
-
-      await assertNoWorkflowExecutionReadHistory(asTx(client), 'brand', 'org');
-
-      const [scopeQuery] =
-        client.workflowExecutionReadScope.findFirst.mock.calls[0];
-      expect(scopeQuery.where.organizationId).toBe('org');
-      expect(scopeQuery.where.OR).toEqual([
-        { execution: { workflow: { brandId: 'brand' } } },
-        { proactiveThread: { brandId: 'brand' } },
-        { proactiveStrategy: { brandId: 'brand' } },
-        { batchChildVersion: { workflow: { brandId: 'brand' } } },
-      ]);
-      expect(scopeQuery.where).not.toHaveProperty('isDeleted');
-      expect(
-        client.workflowExecutionReadBrandDependency.findFirst,
-      ).toHaveBeenCalledWith({
-        select: { executionId: true },
-        where: { brandId: 'brand', organizationId: 'org' },
-      });
-    });
-
-    it.each([
-      'workflowExecutionReadScope',
-      'workflowExecutionReadBrandDependency',
-    ] as const)('refuses on a %s row', async (delegate) => {
-      const client = emptyClient();
-      client[delegate].findFirst.mockResolvedValue({ executionId: 'e' });
-
-      await expect(
-        assertNoWorkflowExecutionReadHistory(asTx(client), 'brand', 'org'),
-      ).rejects.toThrow(/append-only/);
-    });
   });
 });

@@ -211,58 +211,11 @@ const config = createAppNextConfig({
       destination: 'https://cdn.genfeed.ai/assets/email/platforms/:file',
       permanent: true,
     },
-    // Agent preview cards saved before #8082 link to the original editor.
-    {
-      source: createBrandAppRoute(
-        GUARDED_ORG_SLUG,
-        ':brandSlug',
-        `${APP_ROUTES.EDIT.ROOT}/newsletter/:id`,
-      ),
-      destination: createBrandAppRoute(
-        ':orgSlug',
-        ':brandSlug',
-        `${APP_ROUTES.NEWSLETTER.ISSUES}/:id`,
-      ),
-      permanent: true,
-    },
     // Platform admin home is Overview. Bare `/admin` permanently redirects here.
     {
       destination: APP_ROUTES.ADMIN.OVERVIEW.ROOT,
       permanent: true,
       source: APP_ROUTES.ADMIN.ROOT,
-    },
-
-    // Brand-scoped /admin/* never existed. Send it to the platform dashboard.
-    {
-      destination: APP_ROUTES.ADMIN.OVERVIEW.ROOT,
-      permanent: true,
-      source: createBrandAppRoute(
-        GUARDED_ORG_SLUG,
-        ':brandSlug',
-        APP_ROUTES.ADMIN.ROOT,
-      ),
-    },
-    {
-      destination: APP_ROUTES.ADMIN.OVERVIEW.ROOT,
-      permanent: true,
-      source: createBrandAppRoute(
-        GUARDED_ORG_SLUG,
-        ':brandSlug',
-        `${APP_ROUTES.ADMIN.ROOT}/:path*`,
-      ),
-    },
-    {
-      destination: APP_ROUTES.ADMIN.OVERVIEW.ROOT,
-      permanent: true,
-      source: createOrganizationAppRoute(':orgSlug', APP_ROUTES.ADMIN.ROOT),
-    },
-    {
-      destination: APP_ROUTES.ADMIN.OVERVIEW.ROOT,
-      permanent: true,
-      source: createOrganizationAppRoute(
-        ':orgSlug',
-        `${APP_ROUTES.ADMIN.ROOT}/:path*`,
-      ),
     },
     {
       destination: APP_ROUTES.DISCOVERY.FEED,
@@ -281,15 +234,6 @@ const config = createAppNextConfig({
         ':brandSlug',
         APP_ROUTES.DISCOVERY.ROOT,
       ),
-    },
-    // Settings → Modules became the Organization tab of Apps.
-    {
-      destination: createOrganizationAppRoute(
-        ':orgSlug',
-        APP_ROUTES.APPS.ORGANIZATION,
-      ),
-      permanent: true,
-      source: createOrganizationAppRoute(':orgSlug', '/settings/modules'),
     },
     // Complete-path homes: bare `/[app]` → the `bareRootRedirect` of its route
     // manifest entry. The former Studio apps have no parent: each is its own

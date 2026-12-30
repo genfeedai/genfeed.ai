@@ -84,6 +84,7 @@ function setup(options: SetupOptions = {}) {
         state.activities.push(activity);
         return {};
       },
+      patchPending: async () => false,
     } as never,
     {
       sendPrivateReply: async (
@@ -126,6 +127,7 @@ function setup(options: SetupOptions = {}) {
       },
     } as never,
     {
+      isProcessed: async (key: string) => state.claims.has(key),
       tryClaim: async (key: string) => {
         if (claimFailures > 0) {
           claimFailures -= 1;
@@ -138,16 +140,22 @@ function setup(options: SetupOptions = {}) {
         return true;
       },
     } as never,
+    { schedule: async () => undefined } as never,
     {
-      releaseCapacity: (ruleId: string) => {
-        state.rateReleased.push(ruleId);
+      releaseCooldown: async () => undefined,
+      reserveCooldown: async () => ({ allowed: true }),
+      releaseCapacity: async (
+        _organizationId: string,
+        reservationId: string,
+      ) => {
+        state.rateReleased.push(reservationId);
       },
       reserveCapacity: async (ruleId: string) => {
         const verdict = options.rateLimit ?? { allowed: true };
         if (verdict.allowed) {
           state.rateReserved.push(ruleId);
         }
-        return verdict;
+        return { ...verdict, reservationId: `slot-of-${ruleId}` };
       },
     } as never,
     {
@@ -298,9 +306,9 @@ describe('InstagramCommentDmService', () => {
     expect(state.sent).toEqual([]);
   });
 
-  it('records a skipped activity and sends nothing when rate limited', async () => {
+  it('records a skipped activity and sends nothing when the bot is paused', async () => {
     const { service, state } = setup({
-      rateLimit: { allowed: false, reason: 'Hourly limit reached' },
+      rateLimit: { allowed: false, reason: 'Bot is paused' },
     });
 
     await expect(service.handleComments([EVENT])).resolves.toBe(0);
@@ -309,7 +317,7 @@ describe('InstagramCommentDmService', () => {
     expect([...state.claims]).toEqual([]);
     expect(state.activities).toHaveLength(1);
     expect(state.activities[0]).toMatchObject({
-      skipReason: BotActivitySkipReason.RATE_LIMITED,
+      skipReason: BotActivitySkipReason.BOT_PAUSED,
       status: BotActivityStatus.SKIPPED,
     });
   });
@@ -326,7 +334,7 @@ describe('InstagramCommentDmService', () => {
       errorMessage: 'Meta rejected the private reply',
       status: BotActivityStatus.FAILED,
     });
-    expect(state.rateReleased).toEqual(['rule-1']);
+    expect(state.rateReleased).toEqual(['slot-of-rule-1']);
     expect(state.claims.has('comment:c1')).toBe(true);
   });
 
@@ -357,7 +365,7 @@ describe('InstagramCommentDmService', () => {
     await service.handleComments([EVENT]);
 
     expect(state.rateReserved).toEqual(['rule-1', 'rule-1']);
-    expect(state.rateReleased).toEqual(['rule-1']);
+    expect(state.rateReleased).toEqual(['slot-of-rule-1']);
   });
 
   it('does nothing for an account no credential owns', async () => {

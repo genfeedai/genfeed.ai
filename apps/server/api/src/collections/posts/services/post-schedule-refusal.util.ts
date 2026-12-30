@@ -1,7 +1,9 @@
+import type { BrandLinkScope } from '@api/helpers/utils/brand-link-scope/brand-link-scope.util';
 import { formatPlatformLabel } from '@genfeedai/contracts';
 import type {
   IChannelTarget,
   IChannelTargetError,
+  IHeldRelease,
 } from '@genfeedai/contracts/interfaces';
 import { HttpException, InternalServerErrorException } from '@nestjs/common';
 
@@ -78,6 +80,19 @@ function readHeldScheduleBody(error: Error): HeldScheduleBody | null {
     : null;
 }
 
+/** The Policy rules a hold names, as `rule: detail`. */
+function holdRules(hold: HeldScheduleBody): string[] {
+  return Array.isArray(hold.violations)
+    ? hold.violations
+        .map((violation: { detail?: unknown; rule?: unknown }) =>
+          [violation?.rule, violation?.detail]
+            .filter((part): part is string => typeof part === 'string')
+            .join(': '),
+        )
+        .filter((rule) => rule.length > 0)
+    : [];
+}
+
 /**
  * Why a schedule was refused, for the release history. A publish hold's message
  * says why the post is held but not which hold it was, its error code or the
@@ -87,15 +102,7 @@ export function describeScheduleRefusal(error: unknown): string {
   if (!(error instanceof Error)) return 'unknown error';
   const hold = readHeldScheduleBody(error);
   if (!hold) return error.message;
-  const rules = Array.isArray(hold.violations)
-    ? hold.violations
-        .map((violation: { detail?: unknown; rule?: unknown }) =>
-          [violation?.rule, violation?.detail]
-            .filter((part): part is string => typeof part === 'string')
-            .join(': '),
-        )
-        .filter((rule) => rule.length > 0)
-    : [];
+  const rules = holdRules(hold);
   const detail = typeof hold.detail === 'string' ? hold.detail : error.message;
   const cause =
     typeof hold.code === 'string'
@@ -115,6 +122,8 @@ interface ReleaseApproval {
   release: { id: string; targets?: readonly Destination[] };
   approvedIds: readonly string[];
   mode: 'scheduled' | 'immediate';
+  /** Slugs of the release's own brand and organization, for its web link. */
+  linkScope?: BrandLinkScope;
 }
 
 const outcomeKey = Symbol('releaseApproval');
@@ -128,6 +137,46 @@ export function readReleaseOutcome(error: unknown): ReleaseOutcome | undefined {
   return error instanceof Error
     ? (error as Error & { [outcomeKey]?: ReleaseOutcome })[outcomeKey]
     : undefined;
+}
+
+const heldReleaseKey = Symbol('heldRelease');
+
+/** The existing release behind a refused approval, when there is one. */
+export function readHeldRelease(error: unknown): IHeldRelease | undefined {
+  return error instanceof Error
+    ? (error as Error & { [heldReleaseKey]?: IHeldRelease })[heldReleaseKey]
+    : undefined;
+}
+
+/** The release and its held posts, only as the release itself lists them. */
+function describeHeldRelease(
+  { release, linkScope }: ReleaseApproval,
+  refusals: readonly ScheduleRefusal[],
+): IHeldRelease {
+  const targets = (release.targets ?? []).flatMap((target) => {
+    const refusal = refusals.find(({ targetId }) => targetId === target.id);
+    if (!refusal) return [];
+    const hold =
+      refusal.error instanceof Error
+        ? readHeldScheduleBody(refusal.error)
+        : null;
+    const rules = hold ? holdRules(hold) : [];
+    return [
+      {
+        credentialId: target.credentialId,
+        platform: target.platform,
+        reason: scheduleRefusalError(refusal.error).message,
+        ...(rules.length > 0 ? { rules } : {}),
+        targetId: target.id,
+      },
+    ];
+  });
+  return {
+    brandSlug: linkScope?.brandSlug ?? null,
+    organizationSlug: linkScope?.organizationSlug ?? null,
+    releaseId: release.id,
+    targets,
+  };
 }
 
 function describePartialApproval(
@@ -175,6 +224,9 @@ export function reportScheduleRefusals(
     first instanceof Error ? first : new InternalServerErrorException();
   Object.assign(error, {
     refusedTargets,
+    ...(approval
+      ? { [heldReleaseKey]: describeHeldRelease(approval, refusals) }
+      : {}),
     ...(outcome ? { message: outcome.message, [outcomeKey]: outcome } : {}),
   });
   throw error;

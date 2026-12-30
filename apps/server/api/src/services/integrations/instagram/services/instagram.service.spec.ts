@@ -127,6 +127,21 @@ describe('InstagramService', () => {
     ).resolves.toMatchObject({ comments: 2, likes: 4 });
   });
 
+  it('reads a comment as it is now', async () => {
+    vi.spyOn(service, 'getValidCredential').mockResolvedValue({
+      accessToken: 'tok',
+      externalId: 'acc',
+      id: 'credential-id',
+    });
+    (httpServiceMock.get as Mock).mockReturnValue(
+      of({ data: { hidden: false, id: 'comment', text: 'link' } }),
+    );
+
+    await expect(
+      service.readComment('org', 'brand', 'comment', 'credential-id'),
+    ).resolves.toEqual({ isHidden: false, text: 'link', writtenAt: undefined });
+  });
+
   it('checks that a login still reads its own account', async () => {
     vi.spyOn(service, 'getValidCredential').mockResolvedValue({
       accessToken: 'tok',

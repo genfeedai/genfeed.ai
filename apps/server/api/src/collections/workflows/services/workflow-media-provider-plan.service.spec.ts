@@ -43,16 +43,24 @@ function fixture(prisma?: ReturnType<typeof asPrismaService>) {
     createWorkflowOutputIngredient: vi.fn(),
     createProviderContinuation: vi.fn(),
   };
-  const requireMediaAsset = vi.fn().mockResolvedValue({
-    id: 'identity-1',
-    brandId: 'brand-1',
-    category: IngredientCategory.IMAGE,
-  });
+  const requireMediaAsset = vi.fn(
+    async (id: string): Promise<Record<string, unknown>> => ({
+      id,
+      brandId: 'brand-1',
+      category: IngredientCategory.IMAGE,
+      storageKey: id,
+      storageType: 'images',
+    }),
+  );
   const helper = {
     ...sideEffects,
     requireMediaAsset,
     requireBrandId: (brandId: unknown) => String(brandId),
     hasOrganizationAsset: async () => true,
+    buildIngredientUrl: (id: string, segment: string) =>
+      `https://api.test/${segment}/${id}`,
+    buildStoredVideoUrl: async (id: string) => `https://api.test/videos/${id}`,
+    resolveMediaAssetId: async (id: string) => id,
     extractIngredientId: (value: unknown) =>
       typeof value === 'string'
         ? value.match(/\/(?:videos|images)\/([^/?#]+)/i)?.[1]
@@ -444,6 +452,8 @@ describe('WorkflowMediaProviderPlanService', () => {
       id,
       brandId: 'brand-1',
       category: IngredientCategory.IMAGE,
+      storageKey: id,
+      storageType: 'images',
     }));
     const plan = await f.service.prepareNode(
       node('videoGen', {
@@ -503,6 +513,8 @@ describe('WorkflowMediaProviderPlanService', () => {
       id: 'clip-1',
       brandId: 'brand-1',
       category: IngredientCategory.VIDEO,
+      storageKey: 'clip-1',
+      storageType: 'videos',
     });
     const plan = await f.service.prepareNode(
       node('videoGen', {

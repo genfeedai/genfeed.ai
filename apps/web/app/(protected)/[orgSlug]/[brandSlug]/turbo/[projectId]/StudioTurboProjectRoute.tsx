@@ -1,17 +1,17 @@
 'use client';
 
 import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
-import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
+import ConversationOutputPage from '@/components/side-panel/ConversationOutputPage';
 import TurboProjectPage from '@/features/workflows/pages/turbo/TurboProjectPage';
 import { readRouteParam } from '@/lib/route-params';
 
-/** An open project: the agent on the left, the project on the right. */
+/** An open project: the conversation, with the project in the side panel. */
 export default function StudioTurboProjectRoute() {
   const params = useRouteParams<{ projectId: string }>();
   const projectId = readRouteParam(params.projectId);
   return (
-    <AgentOutputShell>
+    <ConversationOutputPage>
       <TurboProjectPage key={projectId} projectId={projectId} />
-    </AgentOutputShell>
+    </ConversationOutputPage>
   );
 }

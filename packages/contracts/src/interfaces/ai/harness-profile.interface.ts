@@ -50,16 +50,6 @@ export interface IHarnessProfileRules {
   systemDirectives?: string[];
 }
 
-/**
- * The lines the last pack seed wrote, per list. A line in the profile that is
- * listed here came from the seed; every other line was saved in the app. The
- * next seed run changes or removes only the lines listed here.
- */
-export interface IHarnessProfileSeedRules extends IHarnessProfileRules {
-  bannedPhrases?: string[];
-  guardrails?: string[];
-}
-
 /** A rule that applies only to content for the platforms it names. */
 export interface IHarnessPlatformRule {
   platforms: string[];
@@ -106,6 +96,21 @@ export interface IHarnessAvoidFeedbackEntry {
 }
 
 /**
+ * A better brand rule Genfeed suggests after several drafts were refused for
+ * the same reason. Nothing changes until a person accepts it.
+ */
+export interface IHarnessRuleRewrite {
+  /** Names this suggestion, so a decision cannot land on a newer one. */
+  id: string;
+  /** The reason the refused drafts share. */
+  rejectionReason: ReviewRejectionReason;
+  refusalCount: number;
+  /** The saved rule the new one replaces, or null when it only adds one. */
+  replacesRule: string | null;
+  rule: string;
+}
+
+/**
  * Audit trail for positive examples appended from drafts a person approved
  * without editing. Tracked apart from performance winners and from
  * operator-curated `examples.good` so the cap only evicts these.
@@ -140,8 +145,6 @@ export interface IHarnessProfile extends IBaseEntity {
   examples: IHarnessProfileExamples;
   /** Style, system and evaluation lines beyond the voice and thesis fields. */
   rules?: IHarnessProfileRules;
-  /** Origin ledger of the pack seed's lines. Server-written, read-only for clients. */
-  seedRules?: IHarnessProfileSeedRules;
   /** Auto-added anti-example audit trail. See `IHarnessAvoidFeedbackEntry`. */
   avoidFeedback?: IHarnessAvoidFeedbackEntry[];
   /** Approved-draft positive example audit trail. See `IHarnessGoodFeedbackEntry`. */

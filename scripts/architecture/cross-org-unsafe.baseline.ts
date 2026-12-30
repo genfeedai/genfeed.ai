@@ -68,7 +68,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // issuance only and are never returned over HTTP.
     {
       file: 'apps/server/api/src/services/media-urls/authorized-media-url.service.ts',
-      line: 351,
+      line: 342,
     },
     // Platform-admin cross-organization media: the admin Library and Generations
     // list other tenants' assets, so preview grants for ids the organization
@@ -77,7 +77,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // and only a signed preview URL leaves the service.
     {
       file: 'apps/server/api/src/services/media-urls/authorized-media-url.service.ts',
-      line: 937,
+      line: 934,
     },
     // Platform-admin batch refresh of those previews: the batch route verifies
     // the platform-admin role and reads only the ids the client already holds.
@@ -91,11 +91,11 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // only the signed picture URL leaves the service (never the storage key).
     {
       file: 'apps/server/api/src/services/media-urls/authorized-media-url.service.ts',
-      line: 563,
+      line: 554,
     },
     {
       file: 'apps/server/api/src/services/media-urls/authorized-media-url.service.ts',
-      line: 590,
+      line: 581,
     },
     // Access discovery: findActiveForUserAccess lists the caller's own active
     // memberships by canonical users.id (userId in the where) to resolve which
@@ -201,11 +201,6 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
       file: 'apps/server/api/src/collections/trends/services/modules/trend-corpus-freshness.service.ts',
       line: 265,
     },
-    // #6120: superadmin purge of synthetic trend rows.
-    {
-      file: 'apps/server/api/src/collections/trends/services/modules/trend-query.service.ts',
-      line: 117,
-    },
     // #6120: superadmin pricing report over the platform model registry. The
     // OpenRouter token-rate comparison above it moves the hatch.
     {
@@ -228,12 +223,6 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     {
       file: 'apps/server/api/src/skills-pro/services/skill-download.service.ts',
       line: 383,
-    },
-    // #6120: superadmin platform billing-account migration; each write targets
-    // that organization's own rows.
-    {
-      file: 'apps/server/api/src/collections/billing-accounts/services/billing-account-migration.service.ts',
-      line: 28,
     },
     // #6120: detachOrganization sibling-organization lookup on the shared
     // billing account, after the OWNER proof.
@@ -341,7 +330,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // organizations.
     {
       file: 'apps/server/api/src/collections/referrals/services/referrals.service.ts',
-      line: 462,
+      line: 477,
     },
     // #6120: short codes are globally unique; public redirects resolve without
     // an organization.
@@ -425,11 +414,6 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
       file: 'apps/server/api/src/collections/elements/blacklists/controllers/blacklists.controller.ts',
       line: 178,
     },
-    // #6120: superadmin names a foreign organization.
-    {
-      file: 'apps/server/api/src/collections/engagement-rules/controllers/engagement-rules.controller.ts',
-      line: 144,
-    },
     // #6120: superadmin reads any organization's folder.
     {
       file: 'apps/server/api/src/collections/folders/controllers/folders.controller.ts',
@@ -465,7 +449,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // only when grantedAvatarOwners.has(id).
     {
       file: 'apps/server/api/src/collections/images/services/image-generation-admission.service.ts',
-      line: 155,
+      line: 165,
     },
     // #6120: superadmin-only routes read every organization's subscriptions
     // and wallets.

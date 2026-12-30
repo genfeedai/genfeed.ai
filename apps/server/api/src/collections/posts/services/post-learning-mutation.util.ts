@@ -49,6 +49,7 @@ import {
   getTenantContext,
   isCrossOrgUnsafe,
 } from '@libs/prisma/tenant-context';
+import { traced } from '@libs/tracing/traced';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 
 type PostRow = Prisma.PostGetPayload<{
@@ -132,6 +133,23 @@ export type PostLearningPatch = {
   placeholder?: GenerationPlaceholderScope;
   actorUserId?: string | null;
 };
+/** The caller's organization; none for system work and cross-organization admins. */
+function mutationOrganizationId(organizationId?: string): string | undefined {
+  return (
+    organizationId ??
+    (isCrossOrgUnsafe() ? undefined : getTenantContext()?.organizationId)
+  );
+}
+/** Finds the post a patch names, only where the patch itself may find it. */
+export const patchedPostWhere = traced(
+  'patchedPostWhere',
+  ({ draftScope, id, placeholder }: PostLearningPatch) => {
+    const organizationId = mutationOrganizationId(
+      placeholder?.organizationId ?? draftScope?.organizationId,
+    );
+    return { id, ...(organizationId ? { organizationId } : {}) };
+  },
+);
 const accountSelect = {
   id: true,
   organizationId: true,
@@ -227,9 +245,7 @@ async function discoverPostMutation(
   organizationId?: string,
   createScope?: Scope,
 ): Promise<PostPlan | null> {
-  organizationId ??= isCrossOrgUnsafe()
-    ? undefined
-    : getTenantContext()?.organizationId;
+  organizationId = mutationOrganizationId(organizationId);
   // tenant-scope-ignore: no-context system callers retain exact ID discovery; active request tenants are explicitly fenced below.
   const current = await tx.post.findFirst({
     where: {
@@ -561,10 +577,9 @@ async function preparePostMutation(
   draftScope?: GeneratedDraftEditScope,
   organizationId?: string,
 ): Promise<PostPlan | null> {
-  const tenantOrganizationId =
-    organizationId ??
-    draftScope?.organizationId ??
-    (isCrossOrgUnsafe() ? undefined : getTenantContext()?.organizationId);
+  const tenantOrganizationId = mutationOrganizationId(
+    organizationId ?? draftScope?.organizationId,
+  );
   // tenant-scope-ignore: the pre-fence read only resolves the owning organization for its fence; discovery below re-reads under the fence.
   const owner = await tx.post.findFirst({
     where: {

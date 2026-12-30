@@ -139,6 +139,10 @@ for (const [file, content] of [
     JSON.stringify('<script src="https://example.org/run.js"></script>'),
   ],
   ['panel.html', '<script src=//example.org/run.js></script>'],
+  ['inject.js', 's.src="https://example.org/sdk/bundle.min.js"'],
+  ['wasm.js', 'fetch("https://example.org/core.wasm")'],
+  ['worker-import.js', 'importScripts("https://example.org/loader")'],
+  ['lazy.js', 'import(`//example.org/chunk?v=1`)'],
 ]) {
   test(`rejects remote scripts in nested ${file}`, (t) => {
     const root = storeFixture(t);
@@ -149,6 +153,20 @@ for (const [file, content] of [
     );
   });
 }
+
+test('store bundles reject a manifest with the development key or localhost', (t) => {
+  const root = storeFixture(t);
+  const write = (manifest) =>
+    writeFileSync(join(root, 'manifest.json'), JSON.stringify(manifest));
+  write({ key: 'dev-key' });
+  assert.throws(() => auditBrowserStoreBundle(root), /development key/);
+  write({ host_permissions: ['http://genfeed.localhost/*'] });
+  assert.throws(() => auditBrowserStoreBundle(root), /localhost host/);
+  write({ content_scripts: [{ matches: ['http://localhost/*'] }] });
+  assert.throws(() => auditBrowserStoreBundle(root), /localhost host/);
+  write({ host_permissions: ['https://app.genfeed.ai/*'] });
+  assert.doesNotThrow(() => auditBrowserStoreBundle(root));
+});
 
 test('TestFlight rejects unhealthy or incomplete production deployments without generating an image', async () => {
   const { verifyProductionApi } = await import('./mobile-production.mjs');

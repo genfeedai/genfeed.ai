@@ -13,6 +13,7 @@ import type {
   McpOrganizationSwitcher,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import { readComposer, readGeneration } from '@mcp/ui/card-composer-data';
+import { readCardStoryboard } from '@mcp/ui/card-storyboard';
 import { record, safeUrl, text } from '@mcp/ui/card-urls';
 
 /**
@@ -72,6 +73,7 @@ function card(value: unknown): McpCard | undefined {
     avatarUrl: safeUrl(row.avatarUrl),
     account: readAccount(row.account, text(row.platform)),
     composer: readComposer(row.composer),
+    storyboard: readCardStoryboard(row.storyboard),
     generation: readGeneration(row.generation),
     issues: Array.isArray(row.issues)
       ? row.issues.slice(0, 12).flatMap((value) => {

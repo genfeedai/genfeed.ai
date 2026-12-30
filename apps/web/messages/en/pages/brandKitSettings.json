@@ -285,5 +285,13 @@
     "deleteReference": "Delete reference",
     "uploadReference": "Upload reference",
     "noReferenceAssetsYet": "No reference assets yet."
+  },
+  "guidelines": {
+    "label": "Brand guidelines",
+    "helper": "Free text sent with everything Genfeed writes for this brand.",
+    "save": "Save guidelines",
+    "saving": "Saving…",
+    "saved": "Guidelines saved.",
+    "failed": "Could not save the guidelines."
   }
 }

@@ -7,6 +7,7 @@ import { PromptsService } from '@api/collections/prompts/services/prompts.servic
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import { findMediaWithoutKey } from '@api/services/media-urls/stored-media.testing';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
@@ -164,6 +165,7 @@ describe('ImageReframeService', () => {
       sharedService as unknown as SharedService,
       websocketService as unknown as NotificationsPublisherService,
       generationBilling as never,
+      { findStoredMedia: findMediaWithoutKey } as never,
     );
   });
 

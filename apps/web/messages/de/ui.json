@@ -917,11 +917,6 @@
       "extension": "Erweiterung",
       "model": "Modell",
       "style": "Stil",
-      "isRepeat": "Wiederholung",
-      "repeatFrequency": "Wiederholungshäufigkeit",
-      "repeatInterval": "Wiederholungsintervall",
-      "repeatCount": "Anzahl der Wiederholungen",
-      "maxRepeats": "Max. Wiederholungen",
       "createdAt": "Erstellt am",
       "updatedAt": "Aktualisiert am"
     }
@@ -1002,6 +997,7 @@
     "durationUnavailable": "Die Videodauer ist nicht verfügbar. Wählen Sie ein Video mit Dauer-Metadaten.",
     "privacy": "Datenschutz",
     "choosePrivacy": "Datenschutz wählen",
+    "privacyNotAllowed": "TikTok erlaubt „{chosen}“ für dieses Konto nicht. Wählen Sie eine erlaubte Option: {allowed}.",
     "allowComments": "Kommentare erlauben",
     "allowDuet": "Duett erlauben",
     "allowStitch": "Stitch erlauben",
@@ -1830,15 +1826,6 @@
     "top": "Oben",
     "center": "Mitte",
     "bottom": "Unten",
-    "topLeft": "Oben links",
-    "topRight": "Oben rechts",
-    "bottomLeft": "Unten links",
-    "bottomRight": "Unten rechts",
-    "fontSize": "Schriftgröße",
-    "small": "Klein",
-    "medium": "Mittel",
-    "large": "Groß",
-    "extraLarge": "Extragroß",
     "cancel": "Abbrechen",
     "addText": "Text hinzufügen"
   },
@@ -2017,14 +2004,6 @@
     "visibility": "Sichtbarkeit",
     "viewDetails": "Details anzeigen",
     "cancel": "Abbrechen"
-  },
-  "modalAvatar": {
-    "generateVideo": "Video generieren",
-    "avatar": "Avatar",
-    "text": "Text",
-    "enterAText": "Text eingeben",
-    "cancel": "Abbrechen",
-    "video": "Video"
   },
   "modalVoiceClone": {
     "voiceName": "Name der Stimme",

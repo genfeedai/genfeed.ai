@@ -12,6 +12,7 @@ import {
   type PostGroupsWorld as World,
 } from '@api/collections/post-groups/services/post-groups.world.testing';
 import { reapprovalHold } from '@api/collections/posts/services/post-reapproval-hold.util';
+import { readHeldRelease } from '@api/collections/posts/services/post-schedule-refusal.util';
 import { BrandedPublishHoldException } from '@api/services/branded-text-generation/branded-publish-hold.service';
 import type { Row } from '@api/shared/testing/in-memory-tables';
 import {
@@ -24,6 +25,7 @@ import {
   TargetExecutionState,
   TargetValidationState,
 } from '@genfeedai/contracts';
+import { MEMBER_APPROVAL_VIOLATION } from '@genfeedai/contracts/api-types/contracts/brand-publish-policy.contract';
 import { BadRequestException } from '@nestjs/common';
 
 vi.unmock('@genfeedai/prisma');
@@ -414,6 +416,88 @@ describe('PostGroupsService creating a release', () => {
       SCHEDULED,
     ]);
     expect(approvedPosts(world)).toEqual([slow.id]);
+  });
+
+  it.each([
+    [
+      'the Policy check is unavailable',
+      { detail: 'Check unavailable', rule: 'policy_judge_unavailable' },
+      /Policy check is unavailable/,
+      'policy_judge_unavailable: The Policy check is unavailable.',
+    ],
+    [
+      'it breaks the Policy',
+      { detail: 'Names a rival.', rule: 'banned_topic' },
+      /breaks the brand Policy/,
+      'banned_topic: Names a rival.',
+    ],
+    [
+      'a member must approve it',
+      MEMBER_APPROVAL_VIOLATION,
+      /person to approve every post/,
+      `member_approval_required: ${MEMBER_APPROVAL_VIOLATION.detail}`,
+    ],
+  ] as const)(
+    'names the release it left paused when %s (#15179)',
+    async (_name, violation, reason, rule) => {
+      world.world.onPolicyCheck = async ({ description }) => {
+        if (description === 'held')
+          throw new BrandedPublishHoldException({
+            brandId: 'brand-1',
+            reason: 'policy_violation',
+            violations: [violation],
+          });
+      };
+
+      const error = await create(
+        scheduled({
+          targets: [
+            dueTarget({ caption: 'held' }),
+            dueTarget({ caption: 'fine' }),
+          ],
+        }),
+      ).catch((refusal: unknown) => refusal);
+
+      const [release] = world.rows('postGroup');
+      const [held, fine] = world.rows('post');
+      expect(readHeldRelease(error)).toEqual({
+        brandSlug: 'main',
+        organizationSlug: 'acme',
+        releaseId: release.id,
+        targets: [
+          {
+            credentialId: 'cred-x',
+            platform: CredentialPlatform.TWITTER,
+            reason: expect.stringMatching(reason),
+            rules: [rule],
+            targetId: held.id,
+          },
+        ],
+      });
+      // Still held, still unapproved, and still due when it was planned.
+      expect(states([String(held.id), String(fine.id)])).toEqual([
+        PAUSED,
+        SCHEDULED,
+      ]);
+      expect(approvedPosts(world)).toEqual([fine.id]);
+      expect(held.scheduledDate).toEqual(new Date(DUE));
+    },
+  );
+
+  it('still answers the hold itself when the slugs of its link cannot be read', async () => {
+    const unavailable = policyUnavailable();
+    world.world.onPolicyCheck = async () => {
+      vi.spyOn(world.prisma.brand, 'findFirst').mockRejectedValue(
+        new Error('database offline'),
+      );
+      throw unavailable;
+    };
+
+    await expect(create(scheduled())).rejects.toBe(unavailable);
+    expect(readHeldRelease(unavailable)).toMatchObject({
+      brandSlug: null,
+      releaseId: world.rows('postGroup')[0].id,
+    });
   });
 
   it('keeps one paused release after a failed check, then checks it again on resume', async () => {

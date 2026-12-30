@@ -171,51 +171,12 @@ export async function assertNoInFlightBreakoutWork(
   }
 }
 
-/**
- * Execution read scopes and their brand dependencies are append-only
- * authorization records bound to the organization by composite foreign keys.
- * Moving their execution, thread, strategy, workflow version or brand would
- * cascade an update into rows a trigger forbids changing, so a brand that has
- * any (including deleted) stays where it is.
- */
-export async function assertNoWorkflowExecutionReadHistory(
-  client: Prisma.TransactionClient,
-  brandId: string,
-  organizationId: string,
-): Promise<void> {
-  // tenant-scope-ignore: read scopes are append-only authorization history; deleted scopes still bind the original tenant.
-  const scope = await client.workflowExecutionReadScope.findFirst({
-    where: {
-      OR: [
-        { execution: { workflow: { brandId } } },
-        { proactiveThread: { brandId } },
-        { proactiveStrategy: { brandId } },
-        { batchChildVersion: { workflow: { brandId } } },
-      ],
-      organizationId,
-    },
-    select: { executionId: true },
-  });
-  // tenant-scope-ignore: append-only dependency history, exact organization and brand.
-  const dependency =
-    await client.workflowExecutionReadBrandDependency.findFirst({
-      where: { brandId, organizationId },
-      select: { executionId: true },
-    });
-  if (scope || dependency) {
-    throw new ConflictException(
-      'Cannot move a brand with workflow execution authorization history. Execution read scopes and brand dependencies are append-only and must remain in their original organization.',
-    );
-  }
-}
-
-/** Every in-flight and immutable-history guard, in the order they are cheapest to fail. */
+/** Every in-flight guard, in the order they are cheapest to fail. */
 export async function assertNoInFlightBrandWork(
   client: Prisma.TransactionClient,
   brandId: string,
   organizationId: string,
 ): Promise<void> {
-  await assertNoWorkflowExecutionReadHistory(client, brandId, organizationId);
   await assertNoInFlightWorkflowWork(client, brandId, organizationId);
   await assertNoOpenExecutionCreditHolds(client, brandId, organizationId);
   await assertNoUnresolvedPublishReceipts(client, brandId, organizationId);

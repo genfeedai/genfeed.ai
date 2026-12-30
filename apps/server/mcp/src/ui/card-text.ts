@@ -24,6 +24,7 @@ import {
   words,
 } from '@mcp/ui/card-fields';
 import { buildWholeGenericView } from '@mcp/ui/card-generic-view';
+import { storyboardLines } from '@mcp/ui/card-storyboard';
 
 /**
  * The text of a result, for clients that show no card: what the card says,
@@ -197,6 +198,7 @@ function cardLines(
     card.status ? `Status: ${statusText(card.status)}` : '',
     card.progress === undefined ? '' : `Progress: ${card.progress}%`,
     stage ? `Stage: ${stage}` : '',
+    ...(card.storyboard ? storyboardLines(card.storyboard) : []),
     ...postLines(card, restore),
     ...figures(card).map(restore),
     ...issueLines(card),

@@ -1,3 +1,4 @@
+import { articleBodyToHtml } from '@helpers/content/article-body.helper';
 import { describe, expect, it } from 'vitest';
 import { applyAgentTextToPost } from './post-agent.helpers';
 
@@ -39,5 +40,15 @@ describe('applyAgentTextToPost', () => {
     expect(
       applyAgentTextToPost('<p>Old opener and the rest</p>', payload),
     ).toBe(expected);
+  });
+
+  it('reads the text with the given converter', () => {
+    expect(
+      applyAgentTextToPost(
+        '<p>Old</p>',
+        { mode: 'append', text: '## Heading' },
+        articleBodyToHtml,
+      ),
+    ).toContain('<h2>Heading</h2>');
   });
 });

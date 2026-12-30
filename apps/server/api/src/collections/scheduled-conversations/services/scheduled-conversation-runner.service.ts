@@ -11,11 +11,11 @@ import { readModuleAccessDenial } from '@api/common/organization-modules/module-
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { assertScheduledAutomationAccess } from '@api/common/organization-modules/scheduled-module-access.util';
 import { AgentTurnAcceptanceService } from '@api/services/agent-orchestrator/agent-turn-acceptance.service';
-import type { AgentTurnAcknowledgement } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { isCloudDeployment } from '@genfeedai/config';
 import { AgentType } from '@genfeedai/contracts';
+import type { AgentTurnAcknowledgement } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { ForbiddenException, HttpException, Injectable } from '@nestjs/common';

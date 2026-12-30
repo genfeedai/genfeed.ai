@@ -73,7 +73,6 @@ export interface ResolvedAutonomousPostPolicy {
   autonomyMode: AgentAutonomyMode;
   result: AgentPublishPolicyResult;
   strategyId?: string;
-  reviewTimeoutHours: number;
 }
 export interface ScheduledWithinPostCaps<T> {
   policy: ResolvedAutonomousPostPolicy;
@@ -100,6 +99,9 @@ export interface AutonomousReviewTransition {
   autoPublishEnabled: boolean;
   approvalStreak: number;
 }
+/** A week: the longest a draft waits for review, and the default. */
+const MAX_REVIEW_TIMEOUT_HOURS = 7 * 24;
+
 function policyObject(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -163,7 +165,6 @@ function readAutoPublishStance(input: {
       brandConfig.enabled !== false &&
       policyObject(brandConfig.autoPublish).enabled === true &&
       policyObject(brandConfig.autoPublish).isApprovalRequired !== true,
-    reviewTimeoutHours: boundedInteger(policy.reviewTimeoutHours, 24, 168),
   };
 }
 
@@ -200,8 +201,8 @@ export class AutonomousPublishPolicyService {
     return boundedInteger(
       policyObject(policyObject(strategy?.policies).publishPolicy)
         .reviewTimeoutHours,
-      24,
-      168,
+      MAX_REVIEW_TIMEOUT_HOURS,
+      MAX_REVIEW_TIMEOUT_HOURS,
     );
   }
 
@@ -300,21 +301,17 @@ export class AutonomousPublishPolicyService {
             }),
           })
         : null;
-    const { autonomyMode, brandAllowsAutoPublish, reviewTimeoutHours } =
-      readAutoPublishStance({
-        brand,
-        organizationAutonomyDefault:
-          strategy && policyObject(strategy.config).autonomyMode === undefined
-            ? await this.readOrganizationAutonomyDefault(
-                input.organizationId,
-                db,
-              )
-            : undefined,
-        persona,
-        platform: input.platform,
-        strategy,
-        strategyId,
-      });
+    const { autonomyMode, brandAllowsAutoPublish } = readAutoPublishStance({
+      brand,
+      organizationAutonomyDefault:
+        strategy && policyObject(strategy.config).autonomyMode === undefined
+          ? await this.readOrganizationAutonomyDefault(input.organizationId, db)
+          : undefined,
+      persona,
+      platform: input.platform,
+      strategy,
+      strategyId,
+    });
     const mediaAssessment = await this.assessMedia(input);
     const decided = {
       autonomyMode,
@@ -373,7 +370,6 @@ export class AutonomousPublishPolicyService {
       );
     return {
       autonomyMode,
-      reviewTimeoutHours,
       strategyId: strategy?.id,
       result,
     };

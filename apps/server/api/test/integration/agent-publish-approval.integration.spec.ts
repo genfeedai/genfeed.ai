@@ -300,7 +300,6 @@ describe('agent approval for publishing with PostgreSQL', () => {
     threadId,
     brandId,
     contextVersion: 1,
-    isLegacyFallback: false,
     isVersionExplicit: true,
     source: 'explicit' as const,
   });

@@ -3,12 +3,6 @@
     {
       "category": "broad-include",
       "count": 1,
-      "file": "apps/server/api/src/collections/billing-accounts/services/billing-account-migration.service.ts",
-      "target": "-"
-    },
-    {
-      "category": "broad-include",
-      "count": 1,
       "file": "apps/server/api/src/collections/billing-accounts/services/billing-accounts.service.ts",
       "target": "-"
     },
@@ -591,12 +585,6 @@
     {
       "category": "raw-sql-review",
       "count": 2,
-      "file": "apps/server/api/src/collections/subscription-attributions/services/subscription-attributions.service.ts",
-      "target": "-"
-    },
-    {
-      "category": "raw-sql-review",
-      "count": 2,
       "file": "apps/server/api/src/collections/tasks/services/workspace-inbox-read.service.ts",
       "target": "-"
     },
@@ -903,13 +891,6 @@
       "file": "apps/server/api/src/collections/avatar-twins/services/avatar-twins.service.ts",
       "growth": "growing",
       "target": "mediaDeliveryVariant"
-    },
-    {
-      "category": "unbounded-read",
-      "count": 1,
-      "file": "apps/server/api/src/collections/billing-accounts/services/billing-account-migration.service.ts",
-      "growth": "config",
-      "target": "organization"
     },
     {
       "category": "unbounded-read",
@@ -1928,13 +1909,6 @@
     },
     {
       "category": "unbounded-read",
-      "count": 2,
-      "file": "apps/server/api/src/collections/streaks/services/streaks.service.ts",
-      "growth": "config",
-      "target": "streak"
-    },
-    {
-      "category": "unbounded-read",
       "count": 1,
       "file": "apps/server/api/src/collections/subscriptions/services/subscriptions.service.ts",
       "growth": "config",
@@ -1984,7 +1958,7 @@
     },
     {
       "category": "unbounded-read",
-      "count": 2,
+      "count": 1,
       "file": "apps/server/api/src/collections/trends/services/modules/trend-query.service.ts",
       "growth": "growing",
       "target": "trend"

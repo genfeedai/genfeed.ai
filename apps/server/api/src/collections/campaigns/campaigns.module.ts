@@ -7,6 +7,7 @@ import { CampaignPerformanceService } from '@api/collections/campaigns/services/
 import { CampaignPlanningService } from '@api/collections/campaigns/services/campaign-planning.service';
 import { CampaignsService } from '@api/collections/campaigns/services/campaigns.service';
 import { ContentIntelligenceModule } from '@api/collections/content-intelligence/content-intelligence.module';
+import { CredentialsCoreModule } from '@api/collections/credentials/credentials-core.module';
 import { CreditsModule } from '@api/collections/credits/credits.module';
 import { ModelsModule } from '@api/collections/models/models.module';
 import { PlatformSettingsModule } from '@api/collections/platform-settings/platform-settings.module';
@@ -29,6 +30,7 @@ import { Module } from '@nestjs/common';
   controllers: [CampaignsController],
   exports: [CampaignsService],
   imports: [
+    CredentialsCoreModule,
     PlatformSettingsModule,
     CreditsModule,
     ModelsModule,

@@ -1,4 +1,5 @@
 import { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
+import { toClipSourceFailure } from '@api/collections/clipper-projects/services/clip-source-failure.util';
 import {
   buildClipperFactoryFailureWorkflowDefinition,
   buildClipperFactoryWorkflowDefinition,
@@ -19,10 +20,10 @@ import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
-import { toWorkflowFailureReason } from '@api/collections/workflows/utils/workflow-failure-reason.util';
 import {
   type ClipperFactoryWorkflowInput,
   type ClipperSourceContract,
+  type ClipperSourceFailure,
   DEFAULT_CLIP_RESULT_MODE,
   isClipperResultMode,
   isSupportedAvatarVideoProviderName,
@@ -223,17 +224,17 @@ export class ClipperFactoryWorkflowService implements OnModuleInit {
     ) {
       return { projectId: data.projectId, status: 'failed' };
     }
-    const message = toWorkflowFailureReason(workflowError);
+    const failure = toClipSourceFailure(workflowError);
     // The stored source keeps artifacts materialized by earlier nodes.
     const source = await this.failedSource(
       project?.source ?? data.source,
-      message,
+      failure,
       data,
     );
     await this.clipperProjects.patch(
       data.projectId,
       {
-        error: message,
+        error: failure.message,
         ...(source ? { source } : {}),
         status: 'failed',
       },
@@ -295,7 +296,7 @@ export class ClipperFactoryWorkflowService implements OnModuleInit {
    */
   private async failedSource(
     source: ClipperSourceContract | undefined,
-    message: string,
+    failure: ClipperSourceFailure,
     data: ClipperFactoryWorkflowInput,
   ): Promise<ClipperSourceContract | undefined> {
     if (!source) {
@@ -312,11 +313,7 @@ export class ClipperFactoryWorkflowService implements OnModuleInit {
     }
     return {
       ...source,
-      failure: {
-        code: 'clip_source_processing_failed',
-        message,
-        retryable: true,
-      },
+      failure,
       status: 'failed',
       updatedAt: new Date().toISOString(),
     };

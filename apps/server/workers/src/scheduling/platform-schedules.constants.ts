@@ -55,7 +55,6 @@ export const PLATFORM_SCHEDULED_TASKS = {
   CRUN_TASK_RECONCILE: 'crun-task-reconcile',
   CRUN_CONTRACT_SYNC: 'crun-contract-sync',
   EDITOR_RENDER_RECONCILE: 'editor-render-reconcile',
-  ENGAGEMENT_TRIGGERS: 'engagement-triggers',
   FAL_MODEL_DISCOVERY: PROVIDER_PRICE_SYNC_TASKS.fal,
   HIGGSFIELD_MODEL_DISCOVERY: PROVIDER_PRICE_SYNC_TASKS.higgsfield,
   LIFETIME_DEAL_CREDIT_GRANT: 'lifetime-deal-credit-grant',
@@ -215,10 +214,6 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   },
   [PLATFORM_SCHEDULED_TASKS.EDITOR_RENDER_RECONCILE]: {
     pattern: '* * * * *',
-    timezone: 'UTC',
-  },
-  [PLATFORM_SCHEDULED_TASKS.ENGAGEMENT_TRIGGERS]: {
-    pattern: '*/15 * * * *',
     timezone: 'UTC',
   },
   // Daily, so a model a provider launches is listed for review the next

@@ -38,7 +38,7 @@ describe('TikTok publishing consent', () => {
         ['SELF_ONLY'],
       ),
     ).toContain(
-      'This privacy status is not available for this TikTok account.',
+      'TikTok does not allow "Everyone" for this account. It allows: Only me. Choose one of these and try again.',
     );
     expect(
       validateTikTokPublishingSettings({ privacyLevel: 'private' }, [

@@ -13,6 +13,7 @@ import {
   sendFilesRequest,
 } from '@api/services/files-microservice/client/files-request-retry.util';
 import { selfHostedUploadTarget } from '@api/services/files-microservice/client/self-hosted-upload-target.util';
+import { filenameForUpload } from '@api/services/files-microservice/client/upload-filename.util';
 import type {
   OrbitBlockoutParams,
   SplitScreenParams,
@@ -52,6 +53,7 @@ import type {
 import { filesServiceAuthHeaders } from '@libs/auth/files-service-key';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { buildMediaUrl } from '@libs/media/media-url.util';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
@@ -88,34 +90,6 @@ const PERCEPTION_ARTEFACTS_TIMEOUT_MS = 10 * 60 * 1000;
 /** A Buffer can be replayed; anything else is a one-shot stream. */
 function isStreamBody(data: Readable | Buffer): boolean {
   return !Buffer.isBuffer(data);
-}
-
-function filenameForUpload(contentType: string, filename = 'upload'): string {
-  if (path.extname(filename)) {
-    return filename;
-  }
-
-  const mime = contentType.split(';')[0]?.trim().toLowerCase();
-  switch (mime) {
-    case 'application/zip':
-      return `${filename}.zip`;
-    case 'audio/mpeg':
-      return `${filename}.mp3`;
-    case 'image/gif':
-      return `${filename}.gif`;
-    case 'image/jpeg':
-      return `${filename}.jpg`;
-    case 'image/png':
-      return `${filename}.png`;
-    case 'image/webp':
-      return `${filename}.webp`;
-    case 'video/mp4':
-    case 'video/quicktime':
-    case 'video/webm':
-      return `${filename}.mp4`;
-    default:
-      return filename;
-  }
 }
 
 @Traced()
@@ -833,6 +807,14 @@ export class FilesClientService {
   }
 
   /**
+   * Self-hosted installs keep files on local disk, where there is no S3 object
+   * to sign: the files service serves them under the media base URL.
+   */
+  private localDownloadUrl(storageKey: string): string {
+    return buildMediaUrl(storageKey, { cdnUrl: this.configService.cdnUrl });
+  }
+
+  /**
    * Get presigned download URL via files app
    */
   async getPresignedDownloadUrl(
@@ -840,6 +822,10 @@ export class FilesClientService {
     type: string,
     _expiresIn: number = 3600,
   ): Promise<string> {
+    if (isSelfHostedDeployment() && type !== 'skills') {
+      return this.localDownloadUrl(`ingredients/${type}/${key}`);
+    }
+
     try {
       const response = await this.send(
         'getPresignedDownloadUrl',
@@ -863,6 +849,10 @@ export class FilesClientService {
     storageKey: string,
     expiresInSeconds?: number,
   ): Promise<string> {
+    if (isSelfHostedDeployment()) {
+      return this.localDownloadUrl(storageKey);
+    }
+
     const response = await this.send(
       'getPresignedDownloadUrlForObjectKey',
       () =>

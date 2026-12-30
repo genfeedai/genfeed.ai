@@ -15,7 +15,9 @@ import type {
   UpdateChannelTargetInput,
   UpdateReleaseGroupInput,
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { TIKTOK_SETTINGS_REJECTED_CODE } from '@genfeedai/contracts/interfaces';
 import { isPostAwaitingReview } from '@genfeedai/helpers/content/post-review.helper';
+import { isLegacyTikTokPrivacyRefusal } from '@helpers/publisher/publish-recovery.helper';
 import { traced } from '@libs/tracing/traced';
 import { ConflictException } from '@nestjs/common';
 
@@ -246,6 +248,7 @@ const REFUSED_PUBLISH_CODES = new Set([
   'provider_refused',
   'provider_unavailable',
   'rate_limited',
+  TIKTOK_SETTINGS_REJECTED_CODE,
 ]);
 
 // These say why the post stopped, not that it stayed unsent. The publish run
@@ -272,7 +275,8 @@ export const assertFailedRescheduleSafe = traced(
         : undefined;
     const refused =
       typeof code === 'string' &&
-      (REFUSED_PUBLISH_CODES.has(code) ||
+      (isLegacyTikTokPrivacyRefusal(error) ||
+        REFUSED_PUBLISH_CODES.has(code) ||
         (RECEIPT_PROVEN_PUBLISH_CODES.has(code) &&
           (await tx.postProviderPublishReceipt.findFirst({
             where: scopedWhere(organizationId, {

@@ -4,6 +4,7 @@ import { AvatarVideoBillingService } from '@api/collections/videos/services/avat
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { findMediaWithoutKey } from '@api/services/media-urls/stored-media.testing';
 import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
@@ -201,7 +202,10 @@ describe('VideosLipSyncController', () => {
         },
         {
           provide: AuthorizedMediaUrlService,
-          useValue: { issueServerPublish: vi.fn() },
+          useValue: {
+            findStoredMedia: findMediaWithoutKey,
+            issueServerPublish: vi.fn(),
+          },
         },
         { provide: GenerationQuoteGroupService, useValue: {} },
         { provide: AvatarVideoBillingService, useValue: avatarBilling },

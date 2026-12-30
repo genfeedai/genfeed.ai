@@ -10,7 +10,6 @@ import {
 const scope = {
   brandId: 'brand-1',
   contextVersion: 3,
-  isLegacyFallback: false,
   isVersionExplicit: true,
   organizationId: 'org-1',
   source: 'explicit',
@@ -27,10 +26,10 @@ type Workflow = {
 
 /**
  * Persisted thread scopes at a context version, the workflows table, and a
- * scope validator that refuses stale versions, consequential actions on a
- * legacy scope, and resources of another brand. Prepared turns are recorded.
+ * scope validator that refuses stale versions, consequential actions when
+ * told to, and resources of another brand. Prepared turns are recorded.
  */
-function buildService(options: { isLegacyScope?: boolean } = {}) {
+function buildService(options: { isBoundaryRefused?: boolean } = {}) {
   const preparedTurns: unknown[] = [];
   const workflows: Workflow[] = [
     {
@@ -52,13 +51,9 @@ function buildService(options: { isLegacyScope?: boolean } = {}) {
       organizationId: 'org-2',
     },
   ];
-  const threadScope = {
-    ...scope,
-    isLegacyFallback: Boolean(options.isLegacyScope),
-  };
   const agentScope = {
-    assertConsequentialBoundary: async (current: typeof threadScope) => {
-      if (current.isLegacyFallback) {
+    assertConsequentialBoundary: async () => {
+      if (options.isBoundaryRefused) {
         throw new ForbiddenException(
           'Confirm the brand before running workflows',
         );
@@ -77,7 +72,7 @@ function buildService(options: { isLegacyScope?: boolean } = {}) {
       if (turn.expectedContextVersion !== scope.contextVersion) {
         throw new ConflictException('Thread context changed');
       }
-      return { existingScope: threadScope };
+      return { existingScope: scope };
     },
   };
   const prisma = {
@@ -164,7 +159,12 @@ describe('WorkflowExecutionAuthorizationService', () => {
       {},
       BadRequestException,
     ],
-    ['a legacy scope', {}, { isLegacyScope: true }, ForbiddenException],
+    [
+      'a scope the boundary check rejects',
+      {},
+      { isBoundaryRefused: true },
+      ForbiddenException,
+    ],
     [
       'a workflow of another brand',
       { workflowId: 'workflow-other-brand' },

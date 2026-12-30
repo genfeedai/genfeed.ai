@@ -3,7 +3,10 @@
 import type { ICredential, IIngredient } from '@genfeedai/contracts/interfaces';
 import { isVideoIngredient } from '@genfeedai/helpers/media/ingredient-type.helper';
 import { EnvironmentService } from '@services/core/environment.service';
-import { LazyModalTrim } from '@/components/lazy/modal/LazyModal';
+import {
+  LazyModalTextOverlay,
+  LazyModalTrim,
+} from '@/components/lazy/modal/LazyModal';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
 import IngredientDetailImage from '@/features/ingredients/detail-image/IngredientDetailImage';
 import IngredientDetailVideo from '@/features/ingredients/detail-video/IngredientDetailVideo';
@@ -143,6 +146,14 @@ export default function IngredientDetailBody({
           />
         )}
       </div>
+
+      {isVideoIngredient(ingredient) && (
+        <LazyModalTextOverlay
+          key={ingredient.id}
+          video={ingredient}
+          onConfirm={onReload}
+        />
+      )}
 
       {isTrimModalOpen && isVideoIngredient(ingredient) && (
         <LazyModalTrim

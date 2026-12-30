@@ -6,12 +6,14 @@ import {
   type Platform,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { isXArticleTargetSettings } from '@genfeedai/contracts/api-types/contracts';
 import { needsScheduleRecovery } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type {
   IIngredient,
   IPost,
   PostQuickActionKey,
 } from '@genfeedai/contracts/interfaces';
+import { articleBodyToHtml } from '@helpers/content/article-body.helper';
 import { getPostsPlatformLabel } from '@helpers/content/posts.helper';
 import { plainTextToHtml } from '@helpers/security/sanitize-html.helper';
 import type { PostsService } from '@services/content/posts.service';
@@ -232,7 +234,12 @@ export default function PostDetailContent({
       : null;
 
   const applyRewrite = (text: string) => {
-    const html = plainTextToHtml(text);
+    const html = isXArticleTargetSettings(
+      target.platform,
+      target.targetSettings,
+    )
+      ? articleBodyToHtml(text)
+      : plainTextToHtml(text);
     autoSaveRefs.currentDescriptions.current.set(target.id, html);
     if (isTargetParent) {
       setDescriptionDraft(html);

@@ -139,6 +139,19 @@ describe('extractInstagramCommentEvents', () => {
     ]);
   });
 
+  it.each([
+    ['seconds', 1_796_115_600],
+    ['milliseconds', 1_796_115_600_000],
+  ])('reads when Meta sent the notification, in %s', (_unit, time) => {
+    const delivery = comment(VALUE);
+    const [event] = extractInstagramCommentEvents({
+      ...delivery,
+      entry: [{ ...delivery.entry[0], time }],
+    });
+
+    expect(event?.notifiedAt).toEqual(new Date(1_796_115_600_000));
+  });
+
   it('carries the parent id of a reply to a comment', () => {
     const [event] = extractInstagramCommentEvents(
       comment({ ...VALUE, parent_id: 'c0' }),

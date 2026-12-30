@@ -52,6 +52,11 @@ export const MODEL_CALLERS: Readonly<Record<string, ModelCallerEntry>> =
     ),
     ...entries(
       'not-generative',
+      'Suggests one brand writing rule from refused drafts and the current rules; a person accepts it, and it is never published as content.',
+      ['collections/harness-profiles/services/harness-rule-rewrite.service.ts'],
+    ),
+    ...entries(
+      'not-generative',
       'Task planning, quality checks or context compression for the agent; the output is not brand content.',
       [
         'services/agent-threading/services/thread-context-compressor.service.ts',

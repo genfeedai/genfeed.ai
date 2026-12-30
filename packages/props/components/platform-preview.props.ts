@@ -50,11 +50,18 @@ export type PlatformPreviewTarget = {
   id?: string;
   platform: CredentialPlatform | string;
   caption: string;
+  /** The body of a native long-form article, shown formatted instead of `caption`. */
+  articleHtml?: string;
   firstComment?: string;
   title?: string;
   author?: PlatformPreviewAuthor;
   media?: PlatformPreviewMedia[];
   settings?: Record<string, unknown>;
+  /**
+   * The privacy levels TikTok allows this account: null when they are not
+   * known, left out by a preview that cannot know them.
+   */
+  tiktokPrivacyOptions?: string[] | null;
   publishMode?: ChannelPublishMode;
   capability?: ChannelCapability;
   validation?: ChannelTargetValidationResult;

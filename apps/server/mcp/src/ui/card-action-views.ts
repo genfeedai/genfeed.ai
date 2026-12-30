@@ -66,6 +66,7 @@ import {
   text,
   words,
 } from '@mcp/ui/card-fields';
+import { buildCardStoryboard } from '@mcp/ui/card-storyboard';
 
 /**
  * The in-app agent answers with `AgentUiAction` cards; MCP answers with
@@ -104,6 +105,12 @@ const ACTION_CARD_TOOLS: ReadonlySet<string> = new Set([
   'start_storyboard_video',
   'storyboard_long_form',
   'storyboard_slideshow',
+  'storyboard_video',
+]);
+
+/** Tools whose run lists shots with lengths and frames to review. */
+const STORYBOARD_VIDEO_TOOLS: ReadonlySet<string> = new Set([
+  'start_storyboard_video',
   'storyboard_video',
 ]);
 
@@ -874,8 +881,16 @@ export function buildActionCardView(
 ): McpCardView | undefined {
   if (WORKFLOW_RUN_TOOLS.has(name)) return buildWorkflowRunView(data);
   const action = REREAD_ACTIONS[name];
+  const storyboard = STORYBOARD_VIDEO_TOOLS.has(name)
+    ? buildCardStoryboard(data)
+    : undefined;
   const cards = actions
-    .flatMap(cardOf)
+    .flatMap((action) =>
+      // The frames replace the text list of shots the project card draws.
+      storyboard && action.type === 'studio_project_card'
+        ? [{ ...projectCard(action), facts: [], storyboard }]
+        : cardOf(action),
+    )
     .slice(0, 24)
     .map((card) =>
       action && card.posts?.length
@@ -892,7 +907,11 @@ export function buildActionCardView(
     layout: actions.some((action) => action.type === 'versions_card')
       ? 'versions'
       : 'cards',
-    title: hasProject ? 'Project' : (VIEW_TITLES[name] ?? words(name)),
+    title: storyboard
+      ? 'Storyboard'
+      : hasProject
+        ? 'Project'
+        : (VIEW_TITLES[name] ?? words(name)),
     total: cards.length,
   };
 }

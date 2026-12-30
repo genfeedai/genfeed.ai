@@ -209,7 +209,7 @@ laid out so an agent can be productive from a cold clone.
 - **[AGENTS.md](AGENTS.md)** — the only agent instructions: the commands to
   run and the few rules no check can decide. Everything else is a lint, type,
   test or CI check whose failure message says what to fix. A blinded ablation
-  (`scripts/agent-ablation`) found that longer instructions and dev skills did
+  found that longer instructions and dev skills did
   not improve agent work, so the repository keeps none.
 - **[`skills/`](skills/)** — product and content skills the app _ships_, not
   instructions for working on the repository.

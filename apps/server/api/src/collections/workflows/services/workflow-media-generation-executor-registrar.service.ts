@@ -657,7 +657,13 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
     );
     const model = isVideo ? params.modelVideo : params.modelImage;
     const inputKey = isVideo ? 'video' : 'image';
-    const parentIngredientId = this.helper.extractIngredientId(params.mediaUrl);
+    const namedId = this.helper.extractIngredientId(params.mediaUrl);
+    const parentIngredientId =
+      namedId &&
+      (await this.helper.resolveMediaAssetId(
+        namedId,
+        params.context.organizationId,
+      ));
     const brandId = await this.helper.resolveBrandIdFromInputOrFail(
       this.helper.readConfigString(params.node.config, 'brandId'),
       params.mediaUrl,
@@ -667,11 +673,9 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
     // Only the stable Library URL can be signed by the id in it. A signed URL
     // names the stored file instead, and is already fetchable.
     const isStableLibraryUrl =
-      parentIngredientId !== undefined &&
-      this.helper.buildMediaIngredientUrl(
-        parentIngredientId,
-        outputCategory,
-      ) === params.mediaUrl;
+      namedId !== undefined &&
+      this.helper.buildMediaIngredientUrl(namedId, outputCategory) ===
+        params.mediaUrl;
     const unsignedInput = params.buildInput(isVideo, inputKey);
     const input = isStableLibraryUrl
       ? await this.authorizeInput(unsignedInput, params.context, model, brandId)

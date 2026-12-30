@@ -1,5 +1,6 @@
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
+import { MAX_FOR_EACH_ITEMS } from '@api/collections/workflows/system-workflow-for-each.util';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
@@ -14,6 +15,12 @@ import { sweepExpiryMs } from '@workers/scheduling/sweep-expiry.util';
 const MS_PER_HOUR = 60 * 60 * 1000;
 const REVIEW_GATE_SWEEP_INTERVAL_MS = 15 * 60 * 1000;
 const SYSTEM_MAINTENANCE_PRINCIPAL_ID = 'genfeed-public-tools';
+
+type ReviewGateTimeoutSweepRequest = {
+  /** The last run of the page before; absent on the first page. */
+  afterId?: string;
+  requestedAt: string;
+};
 
 type ReviewGateTimeoutRequest = {
   executionId: string;
@@ -33,14 +40,16 @@ export class CronReviewGateTimeoutService implements OnModuleInit {
   onModuleInit(): void {
     this.systemWorkflowRunner.registerAction(
       REVIEW_GATE_TIMEOUT_ACTION_IDS.DISCOVER,
-      async ({ context }) => {
+      async ({ context, input }) => {
         // A maintenance step: only the registered sweep runs it.
         if (context.organizationId !== SYSTEM_MAINTENANCE_PRINCIPAL_ID) {
           throw new Error(
             `${REVIEW_GATE_TIMEOUT_ACTION_IDS.DISCOVER} runs for the maintenance sweep only`,
           );
         }
-        return { items: await this.findTimedOutGates(Date.now()) };
+        return this.discoverPage(
+          input.request as ReviewGateTimeoutSweepRequest,
+        );
       },
     );
     this.systemWorkflowRunner.registerAction(
@@ -100,6 +109,31 @@ export class CronReviewGateTimeoutService implements OnModuleInit {
         expireAfterMs: sweepExpiryMs(REVIEW_GATE_SWEEP_INTERVAL_MS),
       },
     );
+  }
+
+  /**
+   * One page of expired gates, and the request for the page after it when there
+   * is one. Ordered by run id, so gates resolved in between move no page.
+   */
+  private async discoverPage({
+    afterId,
+    requestedAt,
+  }: ReviewGateTimeoutSweepRequest): Promise<{
+    continuations: ReviewGateTimeoutSweepRequest[];
+    items: ReviewGateTimeoutRequest[];
+  }> {
+    const waiting = (await this.findTimedOutGates(Date.now()))
+      .filter((gate) => !afterId || gate.executionId > afterId)
+      .sort((left, right) => (left.executionId < right.executionId ? -1 : 1));
+    const items = waiting.slice(0, MAX_FOR_EACH_ITEMS);
+    const last = items.at(-1);
+    return {
+      continuations:
+        last && waiting.length > items.length
+          ? [{ afterId: last.executionId, requestedAt }]
+          : [],
+      items,
+    };
   }
 
   private async findTimedOutGates(

@@ -9,17 +9,6 @@ import {
 } from 'class-validator';
 
 export class CreateMemberDto {
-  @IsString()
-  @IsOptional()
-  @ApiProperty({
-    description:
-      'legacy auth provider organization membership ID used to synchronize state',
-    nullable: true,
-    required: false,
-    type: String,
-  })
-  readonly authProviderMembershipId?: string | null;
-
   @IsEntityId()
   @ApiProperty({
     description: 'The organization ID this member belongs to',

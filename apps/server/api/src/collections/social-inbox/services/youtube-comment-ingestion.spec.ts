@@ -242,4 +242,39 @@ describe('ingestOwnedYoutubeComments result vs the registered action contract', 
     expect(result.postFailures).toHaveLength(1);
     expect(() => validateOutput(result)).not.toThrow();
   });
+
+  it('counts neither a comment nor a thread that stays with another brand', async () => {
+    const result = await ingestOwnedYoutubeComments(
+      scope,
+      {},
+      createPorts({
+        findExistingExternalIds: vi.fn(async () => ({
+          conversationIds: new Set<string>(),
+          conversationsByExternalId: new Map(),
+          messageIds: new Set<string>(),
+          messagesByExternalId: new Map(),
+        })),
+        findOwnedPosts: vi.fn(async () => [post('p1')]),
+        ingestSyncedMessage: vi
+          .fn()
+          .mockResolvedValueOnce(null)
+          .mockResolvedValue({}),
+        listVideoComments: vi.fn(async () =>
+          ['held', 'free'].map((id) => ({
+            commentId: id,
+            createdAt: new Date(),
+            text: id,
+            threadId: id,
+          })),
+        ),
+      }),
+    );
+
+    expect(result).toMatchObject({
+      commentsSeen: 2,
+      conversationsCreated: 1,
+      messagesCreated: 1,
+      postFailures: [],
+    });
+  });
 });

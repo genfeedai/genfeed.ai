@@ -12,7 +12,7 @@
  * checked, since Vitest does not type-check. Every file is restored afterwards,
  * whatever happens.
  *
- * Replayed from the instruction ablation (scripts/agent-ablation): 3 of 9
+ * Replayed from the instruction ablation: 3 of 9
  * agent fixes for #11752 shipped a test that drove the scan-context helpers by
  * hand and passed with the runner change put back, and 9 of 9 fixes for #12112
  * tested the target operations alone, so the service could stop passing the

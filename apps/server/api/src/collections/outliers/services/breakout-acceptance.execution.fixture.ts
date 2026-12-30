@@ -10,6 +10,7 @@ import { LearningDependencyService } from '@api/collections/content-learning/ser
 import { LearningOperationService } from '@api/collections/content-learning/services/learning-operation.service';
 import { LearningPolicyService } from '@api/collections/content-learning/services/learning-policy.service';
 import { LearningScopeStateService } from '@api/collections/content-learning/services/learning-scope-state.service';
+import { TikTokBookingAudienceService } from '@api/collections/credentials/services/tiktok-booking-audience.service';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
@@ -82,6 +83,7 @@ import { createDefaultBrandPublishPolicy } from '@genfeedai/contracts/api-types/
 import type { BrandIdentitySnapshotV1 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
 import { PrismaClient, toPrismaJson } from '@genfeedai/prisma';
 import type { LoggerService } from '@libs/logger/logger.service';
+import type { ModuleRef } from '@nestjs/core';
 
 /** An OpenRouter text model id the production eligibility check accepts. */
 const ACCEPTANCE_TEXT_MODEL = 'anthropic/claude-sonnet-4.5';
@@ -332,6 +334,9 @@ export function buildExecutionHarness(
     new AutonomousPublishPolicyService(prisma, {} as Stub),
     {} as Stub,
     reviewLocks,
+    new TikTokBookingAudienceService(prisma, logger, {
+      get: () => undefined,
+    } as unknown as ModuleRef),
   );
   const turboRuns = new TurboRunService(
     new TurboRunCreationService(

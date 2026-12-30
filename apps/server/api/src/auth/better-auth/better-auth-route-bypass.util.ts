@@ -2,13 +2,15 @@ const REPEATED_SLASHES_PATTERN = /\/{2,}/g;
 const BACKSLASHES_PATTERN = /\\/g;
 
 const LEGACY_NEST_AUTH_ROUTES: Readonly<Record<string, ReadonlySet<string>>> = {
-  GET: new Set(['/bootstrap', '/bootstrap/overview', '/whoami']),
+  GET: new Set(['/bootstrap', '/bootstrap/overview', '/devices', '/whoami']),
   HEAD: new Set(['/bootstrap', '/bootstrap/overview', '/whoami']),
   POST: new Set([
     '/desktop/authorize',
     '/desktop/exchange',
     '/desktop/sign-out',
     '/desktop/status',
+    '/devices/sign-out',
+    '/devices/sign-out-others',
     '/phone/codes',
     '/phone/codes/cancel',
     '/phone/codes/confirm',

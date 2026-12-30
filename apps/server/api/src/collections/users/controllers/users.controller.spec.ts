@@ -534,8 +534,8 @@ describe('UsersController', () => {
     });
 
     it.each([
-      { isSidebarProgressCollapsed: true, theme: 'light' },
-      { isSidebarProgressCollapsed: false },
+      { isSidebarProgressVisible: true, theme: 'light' },
+      { isSidebarProgressVisible: false },
       { isAdvancedMode: false },
     ])('saves %o for the caller only', async (change) => {
       const response = await saveMine(change);

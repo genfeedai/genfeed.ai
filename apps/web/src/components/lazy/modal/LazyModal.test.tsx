@@ -46,13 +46,6 @@ describe('LazyModal', () => {
     });
   });
 
-  describe('Ingredient Modals', () => {
-    it('should export LazyModalAvatar', () => {
-      expect(LazyModals.LazyModalAvatar).toBeDefined();
-      expect(typeof LazyModals.LazyModalAvatar).toBe('function');
-    });
-  });
-
   describe('Element Modals', () => {
     it('exports the shared element creation modal', () => {
       expect(typeof LazyModals.LazyElementCreateModal).toBe('function');

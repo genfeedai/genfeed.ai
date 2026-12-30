@@ -498,22 +498,6 @@ describe('work in flight (#6689)', () => {
       /unfinished visual work/,
       () => h.seed('visualRevision', { receipts: [], status: 'generating' }),
     ],
-    [
-      'execution read history',
-      /execution authorization history/,
-      () => {
-        addRun('COMPLETED');
-        h.seed('workflowExecutionReadScope', {
-          executionId: 'run',
-          id: 'scope',
-        });
-      },
-    ],
-    [
-      'a read-scope brand dependency',
-      /execution authorization history/,
-      () => h.seed('workflowExecutionReadBrandDependency', { id: 'needs' }),
-    ],
   ])('refuses a brand with %s', async (_case, message, arrange) => {
     h.seed('workflow', {
       id: 'scheduled',

@@ -1,5 +1,6 @@
 import sanitize from 'sanitize-html';
 import { escapeHtmlText } from './escape-html.helper';
+import { containsHtmlTag } from './html-markup.helper';
 
 export { stripHtmlToPlainText } from './strip-html.helper';
 
@@ -220,17 +221,6 @@ export function sanitizeHtml(html: string): string {
  */
 export function createMarkup(html: string): { __html: string } {
   return { __html: sanitizeHtml(html) };
-}
-
-const TAG_OPENING_PATTERN = /<\/?[a-z]/i;
-
-/** A tag name after `<`, with a `>` somewhere after it. */
-function containsHtmlTag(text: string): boolean {
-  const opening = TAG_OPENING_PATTERN.exec(text);
-  return (
-    opening !== null &&
-    text.indexOf('>', opening.index + opening[0].length) !== -1
-  );
 }
 
 function textToParagraphs(text: string): string {

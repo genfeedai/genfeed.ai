@@ -26,7 +26,6 @@ import { VideoCompletionCoreModule } from '@api/services/video-completion/video-
 import {
   PLATFORM_SCHEDULE_QUEUE,
   PUBLISH_SWEEP_QUEUE,
-  WORKFLOW_EXECUTION_QUEUE,
 } from '@genfeedai/contracts/queue';
 import { ConfigModule as LibsConfigModule } from '@libs/config/config.module';
 import { LoggerModule } from '@libs/logger/logger.module';
@@ -39,7 +38,6 @@ import { CronAvatarTwinsModule } from '@workers/crons/avatar-twins/cron.avatar-t
 import { CronBrandedDispatchRecoveryModule } from '@workers/crons/branded-dispatch-recovery/cron.branded-dispatch-recovery.module';
 import { CronCredentialsModule } from '@workers/crons/credentials/cron.credentials.module';
 import { CronCreditsModule } from '@workers/crons/credits/cron.credits.module';
-import { CronEngagementModule } from '@workers/crons/engagement/cron.engagement.module';
 import { CronExternalVoiceCatalogModule } from '@workers/crons/external-voice-catalog/cron.external-voice-catalog.module';
 import { CronFalModelWatcherModule } from '@workers/crons/fal-model-watcher/cron.fal-model-watcher.module';
 import { CronHiggsfieldModelWatcherModule } from '@workers/crons/higgsfield-model-watcher/cron.higgsfield-model-watcher.module';
@@ -129,8 +127,6 @@ import { DailyBriefScheduleService } from './daily-brief-schedule.service';
         },
         name: PUBLISH_SWEEP_QUEUE,
       },
-      // The registry drains platform-sweep jobs queued here before #5162.
-      { name: WORKFLOW_EXECUTION_QUEUE },
     ),
     CronTurboRunModule,
     CronAvatarTwinsModule,
@@ -138,7 +134,6 @@ import { DailyBriefScheduleService } from './daily-brief-schedule.service';
     CredentialsModule,
     GoogleSearchConsoleModule,
     CronCreditsModule,
-    CronEngagementModule,
     CronExternalVoiceCatalogModule,
     CronFalModelWatcherModule,
     CronHiggsfieldModelWatcherModule,

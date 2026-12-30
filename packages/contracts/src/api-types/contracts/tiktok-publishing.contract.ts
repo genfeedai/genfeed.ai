@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { PostVisibility } from '../..';
-import type { ChannelSettingDefinition } from './channel-setting-validation.contract';
+import type {
+  ChannelSettingDefinition,
+  ChannelValidationIssue,
+} from './channel-setting-validation.contract';
 import { tiktokAuthorizedSignalsSnapshotSchema } from './tiktok-authorized-signals.contract';
 
 export const TIKTOK_PRIVACY_OPTIONS = [
@@ -112,9 +115,77 @@ export function readTikTokPublishingCapabilities(
   return result.success ? result.data : null;
 }
 
+/**
+ * How old TikTok's stored answer may be when a post is booked. Booking asks
+ * TikTok again at most every five minutes per account, so this leaves room for
+ * the booking itself and no more.
+ */
+export const TIKTOK_PRIVACY_OPTIONS_MAX_AGE_MS = 10 * 60 * 1000;
+
+/**
+ * The privacy levels TikTok last reported for this account, or null when there
+ * is no recent answer (never asked, TikTok unreachable, permission missing).
+ */
+export function readRecentTikTokPrivacyOptions(
+  credential: { id: string; warmupSignals: unknown },
+  now: number = Date.now(),
+): string[] | null {
+  const parsed = z
+    .object({ tiktokAuthorized: tiktokAuthorizedSignalsSnapshotSchema })
+    .safeParse(credential.warmupSignals);
+  if (!parsed.success) return null;
+  const snapshot = parsed.data.tiktokAuthorized;
+  if (snapshot.credentialId !== credential.id) return null;
+  const evidence = snapshot.evidence.find(
+    (item) => item.key === 'creator-capabilities-snapshot',
+  );
+  if (evidence?.status !== 'available' || !evidence.observedAt) return null;
+  if (now - Date.parse(evidence.observedAt) > TIKTOK_PRIVACY_OPTIONS_MAX_AGE_MS)
+    return null;
+  const options = evidence.value?.privacyLevelOptions;
+  return options?.length ? options : null;
+}
+
+/** Whether the post goes to the creator's TikTok Inbox, which takes no post settings. */
+export function isTikTokAppDelivery(
+  settings: Record<string, unknown> | null | undefined,
+): boolean {
+  return (
+    settings?.[TIKTOK_DELIVERY_MODE_SETTING_KEY] === TIKTOK_DELIVERY_MODE_APP
+  );
+}
+
+function privacyLabel(value: unknown): string {
+  return (
+    TIKTOK_PRIVACY_OPTIONS.find((option) => option.value === value)?.label ??
+    'the chosen privacy status'
+  );
+}
+
+/** Names the chosen level and the allowed ones in the words the form uses. */
+export function describeTikTokPrivacyRefusal(
+  privacyLevel: unknown,
+  privacyOptions: readonly string[],
+): string {
+  const allowed = TIKTOK_PRIVACY_OPTIONS.filter((option) =>
+    privacyOptions.includes(option.providerValue),
+  ).map((option) => option.label);
+  return [
+    `TikTok does not allow "${privacyLabel(privacyLevel)}" for this account.`,
+    allowed.length > 0
+      ? `It allows: ${allowed.join(', ')}. Choose one of these and try again.`
+      : 'It allows none of the privacy settings Genfeed supports.',
+  ].join(' ');
+}
+
+/** The warning for a booking made while TikTok could not say what it allows. */
+export function describeTikTokPrivacyUnchecked(privacyLevel: unknown): string {
+  return `We could not check with TikTok whether this account may post to "${privacyLabel(privacyLevel)}". It is checked again just before posting, and the post is not sent if TikTok refuses it.`;
+}
+
 export function validateTikTokPublishingSettings(
   settings: Record<string, unknown>,
-  privacyOptions?: string[],
+  privacyOptions?: readonly string[],
 ): string[] {
   const issues: string[] = [];
   const selected = TIKTOK_PRIVACY_OPTIONS.find(
@@ -123,7 +194,7 @@ export function validateTikTokPublishingSettings(
   if (!selected) issues.push('Choose a TikTok privacy status.');
   else if (privacyOptions && !privacyOptions.includes(selected.providerValue))
     issues.push(
-      'This privacy status is not available for this TikTok account.',
+      describeTikTokPrivacyRefusal(settings.privacyLevel, privacyOptions),
     );
   if (settings.musicUsageAccepted !== true)
     issues.push('Confirm TikTok’s Music Usage Confirmation before posting.');
@@ -134,4 +205,47 @@ export function validateTikTokPublishingSettings(
       issues.push('Branded content cannot be private.');
   }
   return issues;
+}
+
+/**
+ * TikTok's posting rules for a target that is about to be booked or sent. A
+ * video sent to the TikTok app carries none of these settings: the creator
+ * chooses them there, so they never hold it back.
+ */
+export function validateTikTokTarget(input: {
+  publishMode?: string;
+  settings?: Record<string, unknown>;
+  tiktokPrivacyOptions?: string[] | null;
+}): { errors: ChannelValidationIssue[]; warnings: ChannelValidationIssue[] } {
+  const settings = input.settings ?? {};
+  if (input.publishMode === 'draft' || isTikTokAppDelivery(settings))
+    return { errors: [], warnings: [] };
+  const issues = validateTikTokPublishingSettings(
+    settings,
+    input.tiktokPrivacyOptions ?? undefined,
+  );
+  return {
+    errors:
+      issues.length > 0
+        ? [
+            {
+              code: 'channel_target.tiktok_consent_required',
+              field: 'settings',
+              message: issues.join(' '),
+              severity: 'error',
+            },
+          ]
+        : [],
+    warnings:
+      input.tiktokPrivacyOptions === null && settings.privacyLevel
+        ? [
+            {
+              code: 'channel_target.tiktok_privacy_unchecked',
+              field: 'settings.privacyLevel',
+              message: describeTikTokPrivacyUnchecked(settings.privacyLevel),
+              severity: 'warning',
+            },
+          ]
+        : [],
+  };
 }

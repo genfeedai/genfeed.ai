@@ -68,6 +68,7 @@ describe('WorkflowInputAssetResolverService', () => {
     const findOneSelect = vi.fn(async ({ id }: { id: string }) =>
       id === 'video-1'
         ? {
+            id: 'video-1',
             brandId: 'brand-1',
             category: 'VIDEO',
             // Uploads are stored under a uuid that is not the Library id.

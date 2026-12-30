@@ -35,6 +35,7 @@ import {
   type EventSlug,
   type FilmAddon,
   type FilmTier,
+  filmAddonPrice,
   findEventPack,
   getEventCurrency,
   getEventPackMaxLooks,
@@ -281,7 +282,9 @@ export class EventCheckoutService {
       where: {
         orderId,
         phase: {
-          in: order.paidAt ? ['script', 'scenes', 'review'] : ['preview'],
+          in: order.paidAt
+            ? ['script', 'scenes', 'review', 'ready']
+            : ['preview'],
         },
         OR: [
           { checkoutLock: null },
@@ -410,7 +413,7 @@ export class EventCheckoutService {
               ]),
           ...film.addons.map((key) => ({
             sku: key,
-            cents: config.film.addons[key][input.currency],
+            cents: filmAddonPrice(config.film, input.currency, film.tier, key),
             quantity: key === 'extraPerson' ? film.extras : 1,
           })),
         ]

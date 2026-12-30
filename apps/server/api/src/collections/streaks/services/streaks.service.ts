@@ -3,6 +3,7 @@ import type {
   StreakDocument,
   StreakMilestoneHistoryEntry,
 } from '@api/collections/streaks/schemas/streak.schema';
+import { MAX_FOR_EACH_ITEMS } from '@api/collections/workflows/system-workflow-for-each.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -35,6 +36,8 @@ const QUALIFYING_ACTIVITY_KEYS = new Set<ActivityKey>([
 const BONUS_EXPIRATION_DAYS = 90;
 
 export type StreakMaintenanceRequest = {
+  /** The last streak of the page before; absent on the first page. */
+  afterId?: string;
   organizationId: string;
   referenceDate: string;
 };
@@ -269,9 +272,18 @@ export class StreaksService {
     return this.normalizeStreakRecord(updated as Record<string, unknown>);
   }
 
-  private async listStreaks(organizationId: string): Promise<StreakDocument[]> {
+  /** One page of an organization's streaks, and one more when others follow. */
+  private async listStreaks(
+    organizationId: string,
+    afterId?: string,
+  ): Promise<StreakDocument[]> {
     const streaks = await this.prisma.streak.findMany({
-      where: scopedWhere(organizationId),
+      orderBy: { id: 'asc' },
+      take: MAX_FOR_EACH_ITEMS + 1,
+      where: scopedWhere(
+        organizationId,
+        afterId ? { id: { gt: afterId } } : {},
+      ),
     });
 
     return streaks.map((streak) =>
@@ -280,33 +292,62 @@ export class StreaksService {
   }
 
   /**
-   * Distinct organization ids with live streak records. Used by the streak
-   * maintenance sweep to process (and record provenance) per organization.
+   * One page of the organizations with live streak records, and the last one of
+   * it when more follow. The streak maintenance sweep processes (and records
+   * provenance) per organization.
    */
-  async listStreakOrganizationIds(): Promise<string[]> {
-    const rows = await this.prisma.streak.findMany({
-      distinct: ['organizationId'],
-      select: { organizationId: true },
-      where: { isDeleted: false },
+  async listStreakOrganizationIds(
+    afterId?: string,
+  ): Promise<{ nextAfterId?: string; organizationIds: string[] }> {
+    // tenant-scope-ignore: cross-organization scheduled sweep; each organization is then processed with its own id
+    const rows = await this.prisma.streak.groupBy({
+      by: ['organizationId'],
+      orderBy: { organizationId: 'asc' },
+      take: MAX_FOR_EACH_ITEMS + 1,
+      where: {
+        isDeleted: false,
+        // A deleted organization has no tenant to run as.
+        organization: { isDeleted: false },
+        ...(afterId ? { organizationId: { gt: afterId } } : {}),
+      },
     });
+    const organizationIds = rows
+      .slice(0, MAX_FOR_EACH_ITEMS)
+      .map((row) => row.organizationId);
 
-    return rows
-      .map((row) => row.organizationId)
-      .filter((organizationId): organizationId is string =>
-        Boolean(organizationId),
-      );
+    return {
+      ...(rows.length > organizationIds.length
+        ? { nextAfterId: organizationIds.at(-1) }
+        : {}),
+      organizationIds,
+    };
   }
 
-  async discoverMaintenanceRecords(
-    request: StreakMaintenanceRequest,
-  ): Promise<{ items: StreakRecordMaintenanceRequest[] }> {
-    const streaks = await this.listStreaks(request.organizationId);
+  /**
+   * One page of an organization's streaks, and the request for the page after
+   * it when there is one.
+   */
+  async discoverMaintenanceRecords({
+    afterId,
+    organizationId,
+    referenceDate,
+  }: StreakMaintenanceRequest): Promise<{
+    continuations: StreakMaintenanceRequest[];
+    items: StreakRecordMaintenanceRequest[];
+  }> {
+    const found = await this.listStreaks(organizationId, afterId);
+    const streaks = found.slice(0, MAX_FOR_EACH_ITEMS);
+    const last = streaks.at(-1);
     return {
+      continuations:
+        last && found.length > streaks.length
+          ? [{ afterId: last.id, organizationId, referenceDate }]
+          : [],
       items: streaks.map((streak) => ({
         currentStreak: streak.currentStreak,
         lastActivityDate: serializeDate(streak.lastActivityDate),
-        organizationId: request.organizationId,
-        referenceDate: request.referenceDate,
+        organizationId,
+        referenceDate,
         streakFreezes: streak.streakFreezes,
         streakId: streak.id,
         userId: streak.userId,

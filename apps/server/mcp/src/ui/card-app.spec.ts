@@ -4010,3 +4010,101 @@ describe('cards where a card cannot send a message', () => {
     expect(document.querySelector('button[aria-label="Use Veo 3"]')).toBeNull();
   });
 });
+
+describe('storyboard review', () => {
+  const project: AgentUiAction = {
+    app: 'storyboard',
+    ctas: [],
+    id: 'studio-project-storyboard-r1',
+    openHref: '/storyboard/r1',
+    projectId: 'r1',
+    projectState: 'draft',
+    title: 'Harbour run',
+    type: 'studio_project_card',
+  };
+  const run = {
+    format: '9:16',
+    runId: 'r1',
+    shots: [
+      {
+        action: 'Cast off.',
+        durationSeconds: 5,
+        id: 'a',
+        ordinal: 1,
+        stillAssetId: 'still-a',
+        stillState: 'fresh',
+      },
+      { action: 'Open water.', durationSeconds: 7, id: 'b', ordinal: 2 },
+    ],
+  };
+  const button = (name: string) =>
+    [...document.querySelectorAll('button')].find(
+      (item) =>
+        item.textContent === name || item.getAttribute('aria-label') === name,
+    );
+  const press = (key: string) =>
+    document
+      .querySelector('section[aria-label^="Frame"]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key }));
+
+  async function show() {
+    message('ui/notifications/tool-result', {
+      structuredContent: {
+        genfeedCards: buildCardView('storyboard_video', run, [project]),
+      },
+    });
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  it('lists frames in order, opens one and returns to it', async () => {
+    await show();
+    expect(document.body.textContent).toContain('12s 2 frames');
+    expect(document.body.textContent).toContain('No frame yet');
+
+    button('Frame 1, 00–05s, Cast off')?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.body.textContent).toContain('1 / 2 00–05s');
+    press('ArrowRight');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.body.textContent).toContain('2 / 2 05–12s');
+    expect(document.body.textContent).toContain('Open water.');
+    press('ArrowLeft');
+    await vi.advanceTimersByTimeAsync(0);
+    button('Next')?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    button('All frames')?.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const tile = button('Frame 2, 05–12s, Open water');
+    expect(tile?.getAttribute('aria-current')).toBe('true');
+    expect(document.activeElement).toBe(tile);
+  });
+
+  it('only reads the frame assets and shows their pictures', async () => {
+    await show();
+    const [read] = hostCalls('tools/call');
+    reply(read?.id, {
+      structuredContent: {
+        genfeedCards: buildCardView('get_job_status', {
+          category: 'IMAGE',
+          id: 'still-a',
+          status: 'COMPLETED',
+          url: 'https://cdn.genfeed.ai/still-a.png',
+        }),
+      },
+    });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(
+      document
+        .querySelector('img[alt="Frame 1: Cast off"]')
+        ?.getAttribute('src'),
+    ).toBe('https://cdn.genfeed.ai/still-a.png');
+    expect(hostCalls('tools/call').map((call) => call.params)).toEqual([
+      {
+        name: 'check_job',
+        arguments: { action: 'job', input: { jobId: 'still-a' } },
+      },
+    ]);
+  });
+});

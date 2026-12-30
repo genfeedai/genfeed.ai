@@ -51,7 +51,6 @@ export interface AccountRowStatus {
         | ReadinessCheckName
         | 'blocked'
         | 'checking'
-        | 'ready'
         | 'reconnect'
         | 'setup'
         | 'unavailable'}`;

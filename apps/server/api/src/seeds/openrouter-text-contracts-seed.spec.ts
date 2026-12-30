@@ -1,4 +1,3 @@
-import { findReviewedOpenRouterTextContract } from '@api/collections/models/utils/openrouter-text-contract.util';
 import {
   prepareOpenRouterTextLine,
   validatePreparedOpenRouterTextLine,
@@ -66,68 +65,15 @@ describe('seedOpenRouterTextContracts', () => {
     );
   });
 
-  it('writes a contract the private text reader accepts', async () => {
-    const h = harness({ id: 'model-1', reviewedProviderContractVersion: null });
-    await seedOpenRouterTextContracts(h.service, [entry]);
-    const { create: stored } =
-      h.prisma.modelProviderContract.upsert.mock.calls[0][0];
-    // The reader selects only the descriptor columns; mirror its select.
-    const {
-      discoveredAt: _discovered,
-      lastSeenAt: _seen,
-      reviewedBy: _reviewer,
-      ...create
-    } = stored;
-    const reader = asPrismaService({
-      model: {
-        findFirst: vi.fn().mockResolvedValue({
-          endpoint: GEMINI,
-          id: 'model-1',
-          isActive: true,
-          isDeleted: false,
-          isFree: false,
-          key: GEMINI,
-          provider: 'openrouter',
-          providerContracts: [create],
-          reviewedProviderContractVersion: create.version,
-        }),
-      },
-    });
-    const result = await findReviewedOpenRouterTextContract(reader, GEMINI);
-    expect(result.status).toBe('reviewed');
-  });
-
   it('turns the seeded tariff into a platform quote instead of PRICING_UNAVAILABLE', async () => {
-    const h = harness({ id: 'model-1', reviewedProviderContractVersion: null });
-    await seedOpenRouterTextContracts(h.service, [entry]);
-    const { create: stored } =
-      h.prisma.modelProviderContract.upsert.mock.calls[0][0];
-    const {
-      discoveredAt: _discovered,
-      lastSeenAt: _seen,
-      reviewedBy: _reviewer,
-      ...create
-    } = stored;
-    const reader = asPrismaService({
-      model: {
-        findFirst: vi.fn().mockResolvedValue({
-          endpoint: GEMINI,
-          id: 'model-1',
-          isActive: true,
-          isDeleted: false,
-          isFree: false,
-          key: GEMINI,
-          provider: 'openrouter',
-          providerContracts: [create],
-          reviewedProviderContractVersion: create.version,
-        }),
-      },
-    });
-    const result = await findReviewedOpenRouterTextContract(reader, GEMINI);
-    if (result.status !== 'reviewed') throw new Error('contract not reviewed');
+    const snapshot = buildOpenRouterTextSnapshot(entry, 'model-1');
 
     const prepared = prepareOpenRouterTextLine({
-      contract: result.contract,
+      contract: {
+        reviewedAt: '2026-10-27T00:00:00.000Z',
+        snapshot,
+        version: quoteSnapshotHash(snapshot),
+      },
       maximumOutputTokens: 2048,
       messages: [{ content: 'A synthetic post to enhance', role: 'user' }],
       route: { kind: 'platform' },

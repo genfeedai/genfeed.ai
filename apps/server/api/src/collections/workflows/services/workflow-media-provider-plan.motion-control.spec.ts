@@ -35,12 +35,16 @@ interface Asset {
   category: IngredientCategory;
   id: string;
   objectKey?: string;
+  storageKey?: string;
+  storageType?: string;
 }
 
 const IMAGE: Asset = {
   brandId: 'brand-1',
   category: IngredientCategory.IMAGE,
   id: 'image-1',
+  storageKey: 'image-1',
+  storageType: 'images',
 };
 const VIDEO: Asset = {
   brandId: 'brand-1',
@@ -69,8 +73,11 @@ function fixture(
     return asset;
   });
   const helper = {
+    buildIngredientUrl: (id: string, segment: string) =>
+      `https://api.test/${segment}/${id}`,
     buildMediaIngredientUrl: (id: string) => `https://api.test/images/${id}`,
     buildVideoIngredientUrl: (id: string) => `https://api.test/videos/${id}`,
+    resolveMediaAssetId: async (id: string) => id,
     extractIngredientId: () => undefined,
     requireBrandId: (brandId: unknown) => {
       if (typeof brandId !== 'string' || !brandId)

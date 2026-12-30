@@ -218,7 +218,7 @@ export async function ingestOwnedYoutubeComments(
           );
           const isNewMessage = !existing.messageIds.has(comment.commentId);
 
-          await ports.ingestSyncedMessage(
+          const stored = await ports.ingestSyncedMessage(
             {
               ...ports.accountFields(credential),
               body: comment.text,
@@ -247,6 +247,7 @@ export async function ingestOwnedYoutubeComments(
             existing.messagesByExternalId.get(comment.commentId),
             existing.conversationsByExternalId.get(comment.threadId),
           );
+          if (stored === null) continue;
 
           if (isNewMessage) {
             messagesCreated++;

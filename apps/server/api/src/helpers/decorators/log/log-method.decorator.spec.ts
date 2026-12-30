@@ -1,11 +1,5 @@
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import {
-  LogDebug,
-  LogErrors,
-  LogMethod,
-  LogPerformance,
-  LogVerbose,
-} from '@api/helpers/decorators/log/log-method.decorator';
+import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import {
   BadRequestException,
   Get,
@@ -105,17 +99,6 @@ describe('logging of methods', () => {
       () => LogMethod({ logEnd: false }),
       [started('log')],
     ],
-    ['LogDebug', LogDebug, [started('debug'), completed('debug')]],
-    [
-      'LogVerbose',
-      LogVerbose,
-      [
-        started('verbose', { args: [3, 4] }),
-        completed('verbose', { result: 7 }),
-      ],
-    ],
-    ['LogErrors', LogErrors, []],
-    ['LogPerformance', LogPerformance, [completed('debug')]],
   ])(
     '%s writes its lines and returns the result',
     async (_name, decorator, expected) => {
@@ -172,12 +155,6 @@ describe('logging of methods', () => {
       });
     });
 
-    it('writes the arguments with LogErrors', async () => {
-      const { lines } = await run(LogErrors(), 'stop');
-
-      expect(lines).toEqual([failed('error', 'stop', { args: [3, 4] })]);
-    });
-
     it('writes nothing when failures are switched off', async () => {
       await expect(
         run(LogMethod({ logError: false }), 'stop'),
@@ -204,9 +181,9 @@ describe('logging of methods', () => {
     });
 
     it('still writes what a method asks for', async () => {
-      const { lines } = await run(LogPerformance());
+      const { lines } = await run(LogMethod({ logEnd: true }));
 
-      expect(lines).toEqual([completed('debug')]);
+      expect(lines).toEqual([completed('log')]);
     });
   });
 

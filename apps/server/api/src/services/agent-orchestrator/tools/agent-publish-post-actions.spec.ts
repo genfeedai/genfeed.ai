@@ -46,7 +46,6 @@ function policy(
   return {
     autonomyMode: AgentAutonomyMode.AUTO_PUBLISH,
     result: { decision, reason } as ResolvedAutonomousPostPolicy['result'],
-    reviewTimeoutHours: 24,
   };
 }
 
@@ -255,7 +254,6 @@ describe('createAgentTextDraft', () => {
         validatedScope: {
           brandId: 'brand-1',
           contextVersion: 2,
-          isLegacyFallback: false,
           isVersionExplicit: true,
           organizationId: 'org-1',
           source: 'explicit',
@@ -469,6 +467,63 @@ describe('createAgentTextDraft', () => {
     });
     expect(world.saved).toEqual([]);
   });
+});
+
+describe('createAgentTextDraft with a platform', () => {
+  function networkWorld() {
+    const written: Array<Record<string, unknown>> = [];
+    const write = async (dto: Record<string, unknown>) => {
+      written.push(dto);
+      return { id: 'post-1', label: 'Launch', visibility: 'private' };
+    };
+    const postsService = {
+      create: write,
+      patch: async (_id: string, dto: Record<string, unknown>) => write(dto),
+    } as unknown as PostsService;
+    return { postsService, written };
+  }
+
+  it.each([
+    ['a new draft', { content: 'Launch day.' }],
+    ['a saved draft', { brandId: 'brand-1', postId: 'post-1' }],
+  ])('sets the network of %s with no connected account', async (_, params) => {
+    const world = networkWorld();
+
+    const result = await createAgentTextDraft(
+      world.postsService,
+      { ...params, platform: 'LinkedIn' },
+      context({}),
+      PostVisibility.PRIVATE,
+    );
+
+    expect(result.success).toBe(true);
+    expect(world.written).toEqual([
+      expect.objectContaining({ platform: 'linkedin' }),
+    ]);
+  });
+
+  it.each([
+    ['a new draft', { content: 'Launch day.' }],
+    ['a saved draft', { brandId: 'brand-1', postId: 'post-1' }],
+  ])(
+    'refuses an unknown network on %s and saves nothing',
+    async (_, params) => {
+      const world = networkWorld();
+
+      const result = await createAgentTextDraft(
+        world.postsService,
+        { ...params, platform: 'myspace-ish' },
+        context({}),
+        PostVisibility.PRIVATE,
+      );
+
+      expect(result).toMatchObject({
+        error: expect.stringContaining('Unknown platform'),
+        success: false,
+      });
+      expect(world.written).toEqual([]);
+    },
+  );
 });
 
 describe('createAgentTextDraft with a postId', () => {

@@ -508,13 +508,6 @@
     "comments": "Kommentare",
     "basedOnPlatformAveragesActual": "Basierend auf Plattformdurchschnitten · Tatsächliche Ergebnisse können abweichen"
   },
-  "engagementRules": {
-    "metric": "Kennzahl",
-    "action": "Aktion",
-    "mode": "Modus",
-    "enableRule": "Regel aktivieren",
-    "createRule": "Regel erstellen"
-  },
   "threadPreview": {
     "emptyPost": "Leerer Beitrag",
     "threadPreview": "Thread-Vorschau",

@@ -80,7 +80,7 @@ export class SocialInboxThreadsIngestionService {
         const isNewConversation = !existing.conversationIds.has(reply.threadId);
         const isNewMessage = !existing.messageIds.has(reply.replyId);
 
-        await this.ingestionService.ingestSyncedMessage(
+        const stored = await this.ingestionService.ingestSyncedMessage(
           {
             ...accountFieldsFromCredential(credential, scope.userId),
             body: reply.text,
@@ -105,6 +105,7 @@ export class SocialInboxThreadsIngestionService {
           existing.messagesByExternalId.get(reply.replyId),
           existing.conversationsByExternalId.get(reply.threadId),
         );
+        if (stored === null) continue;
 
         if (isNewMessage) {
           messagesCreated++;

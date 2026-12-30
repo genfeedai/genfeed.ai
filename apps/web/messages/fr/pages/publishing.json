@@ -292,26 +292,6 @@
     "openPost": "Ouvrir la publication",
     "pausedHold": "Cette publication est en pause : le service de publication ne l’enverra pas à l’heure planifiée.",
     "resume": "Reprendre la publication",
-    "engagement": {
-      "approval": "Approbation",
-      "auto": "Auto",
-      "comments": "Commentaires",
-      "createRule": "Créer une règle",
-      "engagementRate": "Taux d’engagement",
-      "followUpComment": "Commentaire de suivi",
-      "likes": "J’aime",
-      "loading": "Chargement des règles…",
-      "notTriggered": "Pas encore déclenchée.",
-      "reconnectAccounts": "Reconnectez les comptes",
-      "repost": "Repartager",
-      "rulesFireOncePrefix": "Les règles se déclenchent au plus une fois par destination.",
-      "rulesFireOnceSuffix": "si une règle n’est pas éligible.",
-      "shares": "Partages",
-      "thresholdSummary": "Seuil {threshold} · {mode}",
-      "title": "Automatisation",
-      "triggerHistory": "Historique des déclenchements",
-      "views": "Vues"
-    },
     "manualPost": {
       "back": "Retour",
       "confirmPosted": "Confirmer la publication",
@@ -467,22 +447,13 @@
   },
   "review": {
     "lineage": {
-      "action": "Action",
-      "copyOnlyOutput": "Sortie à copier uniquement",
-      "ingredient": "Ingrédient",
-      "notRecorded": "Non enregistré",
       "openDraft": "Ouvrir le brouillon",
       "openSourceStory": "Ouvrir l’article d’origine",
       "openWorkflowRun": "Ouvrir l’exécution du workflow",
-      "post": "Publication",
-      "recipe": "Recette",
-      "run": "Exécution",
       "sourceType": "Type de source",
       "title": "Provenance",
       "topic": "Sujet",
-      "variant": "Variante",
-      "workflow": "Workflow",
-      "workflowRun": "Exécution du workflow"
+      "workflow": "Workflow"
     },
     "inbox": {
       "loadFailed": "Impossible de charger les approbations de workflows et MCP",
@@ -529,11 +500,7 @@
     "assignment": {
       "unavailable": "Membre indisponible",
       "unassigned": "Non assigné",
-      "description": "Assignez un collègue responsable. Cela ne change pas la décision de relecture.",
-      "member": "Membre de l’équipe",
-      "assign": "Assigner",
-      "unassign": "Retirer l’assignation",
-      "placeholder": "Choisir un collègue"
+      "member": "Membre de l’équipe"
     },
     "decision": {
       "alreadyApproved": "Cet élément a déjà été approuvé.",
@@ -554,7 +521,9 @@
         "wrong_facts": "Faits erronés",
         "weak_visual": "Mauvais visuel",
         "other": "Autre chose"
-      }
+      },
+      "approveFor": "Approuver pour {date}",
+      "chooseTime": "Choisir une heure"
     },
     "detail": {
       "noCaption": "Aucune légende générée pour cet élément pour l’instant.",
@@ -564,26 +533,14 @@
       "title": "Détails",
       "savedNotes": "Notes enregistrées",
       "created": "Créé",
-      "scheduled": "Planifié",
-      "postDraft": "Brouillon de publication",
       "state": "État de la relecture",
       "notScheduled": "Non planifié",
-      "draftLinked": "Brouillon lié",
-      "noDraftLinked": "Aucun brouillon lié"
+      "draft": "Brouillon"
     },
     "approval": {
       "title": "Approbation de publication",
-      "description": "L’approbation couvre cette version, cette destination, ce moment et cette politique. Un agent connecté peut aussi publier après avoir signalé votre accord, et l’historique ci-dessous l’indique.",
-      "version": "Version",
-      "destination": "Destination",
-      "timing": "Moment",
-      "policy": "Politique",
       "status": "Statut",
-      "pinnedOnApproval": "Figé à l’approbation",
-      "notSelected": "Non sélectionné",
-      "publishNow": "Publier maintenant",
-      "requiresConfirmation": "Confirmation de publication requise",
-      "awaitingTypedApproval": "En attente d’une approbation saisie"
+      "publishNow": "Publier maintenant"
     },
     "approvalMethod": {
       "app": "Approuvé dans Genfeed",
@@ -614,9 +571,7 @@
       "scheduledAt": "Départ"
     },
     "gate": {
-      "title": "Contrôle avant publication",
-      "score": "Score global",
-      "notRecorded": "Non enregistré"
+      "score": "Score global"
     },
     "titles": {
       "draftPost": "Brouillon de publication",
@@ -631,25 +586,19 @@
         "request_changes": "Modifications demandées",
         "unset": "Non relu"
       },
-      "avatarAlt": "Photo de profil de {name}"
+      "avatarAlt": "Photo de profil de {name}",
+      "empty": "Aucune décision pour l’instant"
     },
     "outcome": {
       "title": "Résultat de la publication",
-      "status": "Statut de la publication",
-      "externalId": "ID externe",
       "published": "Publiée",
       "lastAttempt": "Dernière tentative",
       "retryCount": "Nombre de nouvelles tentatives",
-      "performance": "Instantané des performances",
       "views": "Vues",
       "likes": "J’aime",
       "comments": "Commentaires",
       "shares": "Partages",
       "engagement": "Engagement",
-      "notLinked": "Non liée",
-      "notPublished": "Non publiée",
-      "noAttempts": "Aucune tentative enregistrée",
-      "notSynced": "Non synchronisé",
       "openPublished": "Ouvrir l’URL publiée"
     },
     "queue": {
@@ -681,7 +630,8 @@
       "position": "{position} sur {total}",
       "allBatches": "Tous les lots",
       "showAllStatuses": "Afficher tous les statuts",
-      "selectPiece": "Sélectionner {title}"
+      "selectPiece": "Sélectionner {title}",
+      "bulkSkipped": "{count, plural, one {# contenu a besoin d’un compte ou d’une heure. Ouvrez-le pour choisir.} other {# contenus ont besoin d’un compte ou d’une heure. Ouvrez chacun pour choisir.}}"
     },
     "filters": {
       "label": "Statut",
@@ -737,7 +687,7 @@
     "late": {
       "badge": "En retard",
       "newDate": "Son heure est passée. Quand doit-il partir ?",
-      "bulkSkipped": "{count, plural, one {# contenu en retard a besoin d’une nouvelle date. Ouvrez-le pour la choisir.} other {# contenus en retard ont besoin d’une nouvelle date. Ouvrez chacun pour la choisir.}}"
+      "firstDate": "Quand doit-il partir ?"
     },
     "undo": {
       "undo": "Annuler",
@@ -746,6 +696,37 @@
       "approve": "{count, plural, one {Approuvé.} other {# contenus approuvés.}}",
       "reject": "{count, plural, one {Refusé.} other {# contenus refusés.}}",
       "request_changes": "Modifications demandées."
+    },
+    "target": {
+      "title": "Publication",
+      "goesTo": "Part sur {accounts}",
+      "chooseAccount": "Choisir un compte",
+      "accounts": "Comptes",
+      "connect": "Connecter {network}",
+      "connectAny": "Connecter un compte",
+      "notConnected": "Aucun compte {network} n’est encore connecté",
+      "noAccount": "Pas encore de compte",
+      "network": "Réseau",
+      "time": "Départ",
+      "notChosen": "Non choisi"
+    },
+    "ruleRewrite": {
+      "title": "Règle de marque suggérée",
+      "reasons": {
+        "off_voice": "Vous avez refusé {count} brouillons parce qu’ils ne vous ressemblaient pas.",
+        "weak_idea": "Vous avez refusé {count} brouillons parce que l’idée était faible.",
+        "wrong_facts": "Vous avez refusé {count} brouillons parce que les faits étaient faux.",
+        "other": "Vous avez refusé {count} brouillons en expliquant pourquoi dans vos notes."
+      },
+      "now": "Actuelle :",
+      "better": "Meilleure :",
+      "added": "Nouvelle règle :",
+      "accept": "Utiliser la nouvelle règle",
+      "keep": "Garder l’ancienne",
+      "keepAll": "Ne pas changer les règles",
+      "saved": "La nouvelle règle est enregistrée. Les prochains brouillons la suivront.",
+      "changed": "La règle a changé entre-temps, rien n’a donc été remplacé.",
+      "failed": "Impossible d’enregistrer votre choix. Veuillez réessayer."
     }
   },
   "newsletter": {

@@ -292,26 +292,6 @@
     "openPost": "Open post",
     "pausedHold": "This post is paused, so the publisher will not send it at the scheduled time.",
     "resume": "Resume post",
-    "engagement": {
-      "approval": "Approval",
-      "auto": "Auto",
-      "comments": "Comments",
-      "createRule": "Create rule",
-      "engagementRate": "Engagement rate",
-      "followUpComment": "Follow-up comment",
-      "likes": "Likes",
-      "loading": "Loading rules…",
-      "notTriggered": "Not triggered yet.",
-      "reconnectAccounts": "Reconnect accounts",
-      "repost": "Repost",
-      "rulesFireOncePrefix": "Rules fire at most once per target.",
-      "rulesFireOnceSuffix": "if a rule is ineligible.",
-      "shares": "Shares",
-      "thresholdSummary": "Threshold {threshold} · {mode}",
-      "title": "Automation",
-      "triggerHistory": "Trigger history",
-      "views": "Views"
-    },
     "manualPost": {
       "back": "Back",
       "confirmPosted": "Confirm posted",
@@ -467,22 +447,13 @@
   },
   "review": {
     "lineage": {
-      "action": "Action",
-      "copyOnlyOutput": "Copy-only output",
-      "ingredient": "Ingredient",
-      "notRecorded": "Not recorded",
       "openDraft": "Open draft",
       "openSourceStory": "Open source story",
       "openWorkflowRun": "Open workflow run",
-      "post": "Post",
-      "recipe": "Recipe",
-      "run": "Run",
       "sourceType": "Source type",
-      "title": "Lineage",
+      "title": "Where it came from",
       "topic": "Topic",
-      "variant": "Variant",
-      "workflow": "Workflow",
-      "workflowRun": "Workflow run"
+      "workflow": "Workflow"
     },
     "inbox": {
       "loadFailed": "Unable to load workflow and MCP approvals",
@@ -529,11 +500,7 @@
     "assignment": {
       "unavailable": "Unavailable member",
       "unassigned": "Unassigned",
-      "description": "Assign a responsible teammate. This does not change the review decision.",
-      "member": "Team member",
-      "assign": "Assign",
-      "unassign": "Unassign",
-      "placeholder": "Choose a teammate"
+      "member": "Team member"
     },
     "decision": {
       "alreadyApproved": "This item has already been approved.",
@@ -554,7 +521,9 @@
         "wrong_facts": "Wrong facts",
         "weak_visual": "Bad visual",
         "other": "Something else"
-      }
+      },
+      "approveFor": "Approve for {date}",
+      "chooseTime": "Choose a time"
     },
     "detail": {
       "noCaption": "No caption generated for this item yet.",
@@ -564,26 +533,14 @@
       "title": "Details",
       "savedNotes": "Saved notes",
       "created": "Created",
-      "scheduled": "Scheduled",
-      "postDraft": "Post draft",
       "state": "Review state",
       "notScheduled": "Not scheduled",
-      "draftLinked": "Draft linked",
-      "noDraftLinked": "No draft linked"
+      "draft": "Draft"
     },
     "approval": {
       "title": "Publish approval",
-      "description": "Approval covers this version, destination, timing and policy. A connected agent can also publish after reporting your yes, and the record below says so.",
-      "version": "Version",
-      "destination": "Destination",
-      "timing": "Timing",
-      "policy": "Policy",
       "status": "Status",
-      "pinnedOnApproval": "Pinned on approval",
-      "notSelected": "Not selected",
-      "publishNow": "Publish now",
-      "requiresConfirmation": "Requires publish confirmation",
-      "awaitingTypedApproval": "Awaiting typed approval"
+      "publishNow": "Publish now"
     },
     "approvalMethod": {
       "app": "Approved in Genfeed",
@@ -614,9 +571,7 @@
       "scheduledAt": "Goes out"
     },
     "gate": {
-      "title": "Publish gate",
-      "score": "Overall score",
-      "notRecorded": "Not recorded"
+      "score": "Overall score"
     },
     "titles": {
       "draftPost": "Draft post",
@@ -631,25 +586,19 @@
         "request_changes": "Changes requested",
         "unset": "Not reviewed"
       },
-      "avatarAlt": "{name} profile picture"
+      "avatarAlt": "{name} profile picture",
+      "empty": "No decisions yet"
     },
     "outcome": {
       "title": "Publish outcome",
-      "status": "Post status",
-      "externalId": "External ID",
       "published": "Published",
       "lastAttempt": "Last attempt",
       "retryCount": "Retry count",
-      "performance": "Performance snapshot",
       "views": "Views",
       "likes": "Likes",
       "comments": "Comments",
       "shares": "Shares",
       "engagement": "Engagement",
-      "notLinked": "Not linked",
-      "notPublished": "Not published",
-      "noAttempts": "No attempts recorded",
-      "notSynced": "Not synced",
       "openPublished": "Open published URL"
     },
     "queue": {
@@ -681,7 +630,8 @@
       "position": "{position} of {total}",
       "allBatches": "All batches",
       "showAllStatuses": "Show every status",
-      "selectPiece": "Select {title}"
+      "selectPiece": "Select {title}",
+      "bulkSkipped": "{count, plural, one {# piece needs an account or a time. Open it to choose.} other {# pieces need an account or a time. Open each one to choose.}}"
     },
     "filters": {
       "label": "Status",
@@ -737,7 +687,7 @@
     "late": {
       "badge": "Late",
       "newDate": "Its time has passed. When should it go out?",
-      "bulkSkipped": "{count, plural, one {# late piece needs a new date. Open it to pick one.} other {# late pieces need a new date. Open each one to pick it.}}"
+      "firstDate": "When should it go out?"
     },
     "undo": {
       "undo": "Undo",
@@ -746,6 +696,37 @@
       "approve": "{count, plural, one {Approved.} other {Approved # pieces.}}",
       "reject": "{count, plural, one {Refused.} other {Refused # pieces.}}",
       "request_changes": "Changes requested."
+    },
+    "target": {
+      "title": "Publishing",
+      "goesTo": "Goes to {accounts}",
+      "chooseAccount": "Choose an account",
+      "accounts": "Accounts",
+      "connect": "Connect {network}",
+      "connectAny": "Connect an account",
+      "notConnected": "No {network} account is connected yet",
+      "noAccount": "No account yet",
+      "network": "Network",
+      "time": "Goes out",
+      "notChosen": "Not chosen"
+    },
+    "ruleRewrite": {
+      "title": "Suggested brand rule",
+      "reasons": {
+        "off_voice": "You refused {count} drafts because they did not sound like you.",
+        "weak_idea": "You refused {count} drafts because the idea was weak.",
+        "wrong_facts": "You refused {count} drafts because the facts were wrong.",
+        "other": "You refused {count} drafts and said why in your notes."
+      },
+      "now": "Now:",
+      "better": "Better:",
+      "added": "New rule:",
+      "accept": "Use the new rule",
+      "keep": "Keep the old one",
+      "keepAll": "Keep the rules as they are",
+      "saved": "The new rule is saved. New drafts will follow it.",
+      "changed": "The rule changed in the meantime, so nothing was replaced.",
+      "failed": "Could not save your choice. Please try again."
     }
   },
   "newsletter": {

@@ -48,7 +48,7 @@ describe('conversation composer action registry', () => {
         name: 'remix',
         resolved: expect.objectContaining({
           requiredScope: 'brand',
-          route: APP_ROUTES.PUBLISHING.REMIX,
+          route: APP_ROUTES.STUDIO.PLAYGROUND,
         }),
       },
       {

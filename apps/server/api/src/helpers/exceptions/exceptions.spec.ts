@@ -23,14 +23,7 @@ import {
   RateLimitError,
   ResourceConflictError,
 } from '@api/helpers/exceptions/api/api-error.exception';
-import {
-  AIServiceException,
-  ExternalServiceException,
-  PaymentServiceException,
-  SocialMediaException,
-  StorageServiceException,
-} from '@api/helpers/exceptions/external/external-service.exception';
-import { CredentialPlatform } from '@genfeedai/contracts';
+import { ExternalServiceException } from '@api/helpers/exceptions/external/external-service.exception';
 import { HttpException, HttpStatus } from '@nestjs/common';
 
 type ExceptionResponse = {
@@ -369,88 +362,6 @@ describe('Custom Exceptions Test Suite', () => {
     });
   });
 
-  describe('AIServiceException', () => {
-    it('should create AI service exception', () => {
-      const originalError = { message: 'Model unavailable' };
-      const exception = new AIServiceException(
-        'OpenAI',
-        'text generation',
-        originalError,
-      );
-      const response = getResponsePayload(exception);
-
-      expect(response.detail).toBe(
-        'OpenAI: AI operation failed: text generation',
-      );
-      expect(response.code).toBe('AI_SERVICE_ERROR');
-      expect(response.service).toBe('OpenAI');
-      expect(response.meta).toEqual({
-        originalError: 'Model unavailable',
-        statusCode: undefined,
-      });
-    });
-
-    it('should work without original error', () => {
-      const exception = new AIServiceException('Claude', 'image analysis');
-      const response = getResponsePayload(exception);
-
-      expect(response.detail).toBe(
-        'Claude: AI operation failed: image analysis',
-      );
-      expect(response.meta).toBeUndefined();
-    });
-  });
-
-  describe('PaymentServiceException', () => {
-    it('should create payment service exception', () => {
-      const originalError = { code: 'card_declined' };
-      const exception = new PaymentServiceException(
-        'Stripe',
-        'charge',
-        originalError,
-      );
-      const response = getResponsePayload(exception);
-
-      expect(response.detail).toBe('Stripe: Payment operation failed: charge');
-      expect(response.code).toBe('PAYMENT_SERVICE_ERROR');
-      expect(response.service).toBe('Stripe');
-    });
-  });
-
-  describe('StorageServiceException', () => {
-    it('should create storage service exception', () => {
-      const originalError = { message: 'Access denied', statusCode: 403 };
-      const exception = new StorageServiceException('upload', originalError);
-      const response = getResponsePayload(exception);
-
-      expect(response.detail).toBe('AWS S3: Storage operation failed: upload');
-      expect(response.code).toBe('STORAGE_SERVICE_ERROR');
-      expect(response.service).toBe('AWS S3');
-      expect(response.meta).toEqual({
-        originalError: 'Access denied',
-        statusCode: 403,
-      });
-    });
-  });
-
-  describe('SocialMediaException', () => {
-    it('should create social media exception', () => {
-      const originalError = { error: 'rate_limit' };
-      const exception = new SocialMediaException(
-        CredentialPlatform.TWITTER,
-        'post tweet',
-        originalError,
-      );
-      const response = getResponsePayload(exception);
-
-      expect(response.detail).toBe(
-        `${CredentialPlatform.TWITTER}: Social media operation failed: post tweet`,
-      );
-      expect(response.code).toBe('SOCIAL_MEDIA_ERROR');
-      expect(response.service).toBe(CredentialPlatform.TWITTER);
-    });
-  });
-
   describe('NotFoundException', () => {
     it('should create not found exception with identifier', () => {
       const exception = new NotFoundException('User', '123');
@@ -730,10 +641,6 @@ describe('Custom Exceptions Test Suite', () => {
       const insufficientCredits = new InsufficientCreditsException(10, 5);
       expect(insufficientCredits).toBeInstanceOf(BusinessLogicException);
       expect(insufficientCredits).toBeInstanceOf(HttpException);
-
-      const aiError = new AIServiceException('OpenAI', 'generation');
-      expect(aiError).toBeInstanceOf(ExternalServiceException);
-      expect(aiError).toBeInstanceOf(HttpException);
     });
   });
 

@@ -1,8 +1,12 @@
 import { TurboRunItemStatus } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
-import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
+import {
+  mockActiveSubscription,
+  mockSelectedBrand,
+} from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { generateMockBrand } from '../../utils/api-interceptor';
 import { brandPath } from '../../utils/app-chrome';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
@@ -49,9 +53,12 @@ function buildItem(id: string, overrides: Record<string, unknown>) {
   };
 }
 
-async function mockApprovals(page: Page) {
+async function mockApprovals(
+  page: Page,
+  pieces?: ReturnType<typeof buildItem>[],
+) {
   const actions: Record<string, unknown>[] = [];
-  let items = [
+  let items = pieces ?? [
     buildItem('article', {
       caption: ARTICLE,
       format: 'article',
@@ -144,6 +151,57 @@ async function openApprovals(page: Page) {
   await expect(
     page.getByRole('heading', { name: 'Start from what already worked' }),
   ).toBeVisible();
+  return actions;
+}
+
+/** Two drafts with a post behind them: one for no network yet, one for Facebook. */
+async function openDraftsForAccounts(page: Page) {
+  await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
+  await mockSelectedBrand(
+    page,
+    generateMockBrand({
+      credentials: ['twitter', 'linkedin', 'instagram'].map((platform) => ({
+        brandId: 'brand-1',
+        externalHandle: 'northstar',
+        externalId: `${platform}-user-1`,
+        externalName: 'Northstar',
+        id: `account-${platform}`,
+        isConnected: true,
+        isDeleted: false,
+        label: 'Northstar',
+        platform,
+      })),
+    }),
+  );
+  const drafts = [
+    { caption: POSTS[0], id: 'draft', platform: undefined },
+    { caption: POSTS[2], id: 'facebook', platform: 'facebook' },
+  ];
+  const actions = await mockApprovals(
+    page,
+    drafts.map(({ id, ...draft }) =>
+      buildItem(id, { ...draft, postId: `post-of-${id}` }),
+    ),
+  );
+  for (const { caption, id, platform } of drafts) {
+    await page.route(new RegExp(`/v1/posts/post-of-${id}(\\?|$)`), (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            attributes: {
+              description: caption,
+              platform,
+              scheduledDate: daysFromNow(2),
+              status: 'draft',
+            },
+            id: `post-of-${id}`,
+            type: 'post',
+          },
+        },
+      }),
+    );
+  }
+  await page.goto(ROUTE, { waitUntil: 'domcontentloaded' });
   return actions;
 }
 
@@ -259,19 +317,74 @@ test.describe('Publishing: Approvals', () => {
     await assertNoErrorBoundaryFallback(page, ROUTE);
   });
 
+  test('keeps the queue unpicked when a link names a request that is gone', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
+    await mockApprovals(page);
+    await page.goto(`${ROUTE}?approval=mcp_approval%3Aelsewhere`, {
+      waitUntil: 'domcontentloaded',
+    });
+
+    await expect(
+      page.getByText(/already resolved, or it is not visible to you/),
+    ).toBeVisible();
+    await expect(page.getByRole('main').getByRole('checkbox')).toHaveCount(4);
+    // Nothing to approve or refuse until the reviewer picks a piece.
+    await expect(
+      page.getByRole('button', { exact: true, name: 'Refuse' }),
+    ).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath('missing.png') });
+    await assertNoErrorBoundaryFallback(page, ROUTE);
+  });
+
   test('says which earlier decisions shaped a piece', async ({
     authenticatedPage: page,
   }, testInfo) => {
     await openApprovals(page);
     await page.goto(`${ROUTE}/run-1/post-1`, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Details' }).click();
-
     const receipt = page.getByText(
       'Written with 6 approved drafts and 3 refusals from earlier reviews.',
     );
     await receipt.scrollIntoViewIfNeeded();
     await expect(receipt).toBeInViewport();
     await page.screenshot({ path: testInfo.outputPath('learned.png') });
+  });
+
+  test('schedules a draft for each account it was given', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    const actions = await openDraftsForAccounts(page);
+
+    // Readable before anyone says where it goes, but not approvable.
+    await expect(
+      page.getByText('We stopped writing posts from scratch').first(),
+    ).toBeVisible();
+    const choose = page.getByRole('button', { name: 'Choose an account' });
+    await expect(choose).toBeDisabled();
+    await page.screenshot({ path: testInfo.outputPath('no-account.png') });
+
+    const accounts = page.getByRole('group', { name: 'Accounts' });
+    await accounts.getByRole('button', { name: /X$/ }).click();
+    await accounts.getByRole('button', { name: /LinkedIn$/ }).click();
+    await expect(page.getByText('Goes to X, LinkedIn')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('two-accounts.png') });
+
+    await page.getByRole('button', { name: /^Approve for / }).click();
+    // A network the brand has no account on asks for one.
+    await expect(
+      page.getByRole('link', { name: 'Connect Facebook' }),
+    ).toBeVisible();
+    await expect(choose).toBeDisabled();
+    await page.screenshot({ path: testInfo.outputPath('connect.png') });
+
+    await expect.poll(() => actions.length, { timeout: 15_000 }).toBe(1);
+    expect(actions[0]).toMatchObject({
+      action: 'approve',
+      credentialIds: ['account-twitter', 'account-linkedin'],
+      itemIds: ['draft'],
+    });
+    await assertNoErrorBoundaryFallback(page, ROUTE);
   });
 
   test.describe('on a phone', () => {
@@ -313,12 +426,15 @@ test.describe('Publishing: Approvals', () => {
       await page.getByRole('button', { name: 'Cancel' }).click();
       await page.getByRole('button', { exact: true, name: 'Next' }).click();
       await expect(page.getByText('Late', { exact: true })).toBeVisible();
-      await approve.click();
+      await page.getByRole('button', { name: 'Choose a time' }).click();
       await expect(page.getByText(/Its time has passed/)).toBeVisible();
-      await expect(approve).toBeInViewport({ ratio: 1 });
+      const approveNewDate = page.getByRole('button', {
+        name: /^Approve for /,
+      });
+      await expect(approveNewDate).toBeInViewport({ ratio: 1 });
       await page.screenshot({ path: testInfo.outputPath('phone-date.png') });
       await page.clock.runFor(700);
-      await approve.click();
+      await approveNewDate.click();
       const undo = page.getByRole('button', { exact: true, name: 'Undo' });
       await expect(undo).toBeInViewport({ ratio: 1 });
       await expect(page.getByTestId('review-undo-bar')).toContainText(

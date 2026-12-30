@@ -45,7 +45,6 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
-import TargetPreview from '@/components/previews/TargetPreview';
 import RecordFactLine from '@/components/record-detail/RecordFactLine';
 import PostDetailSidebar from '@/features/posts/components/posts/post-detail-sidebar/PostDetailSidebar';
 import PostDetailComments, {
@@ -56,6 +55,7 @@ import PostDetailHeader from '@/features/posts/detail/components/PostDetailHeade
 import PostDetailNeedsYou from '@/features/posts/detail/components/PostDetailNeedsYou';
 import PostDetailPublished from '@/features/posts/detail/components/PostDetailPublished';
 import PostDetailSkeleton from '@/features/posts/detail/components/PostDetailSkeleton';
+import PostDetailTargetPreview from '@/features/posts/detail/components/PostDetailTargetPreview';
 import PostDetailThreadPreview from '@/features/posts/detail/components/PostDetailThreadPreview';
 import PostDetailUnavailable from '@/features/posts/detail/components/PostDetailUnavailable';
 import TikTokDeliveryDialog, {
@@ -234,12 +234,13 @@ export default function PostDetail({
   // Each release action waits for draft writes. Block repeat clicks immediately.
   const isPublishInFlightRef = useRef(false);
   const guardTikTokPublish = useCallback(
-    (action: () => Promise<void>) => {
-      return async () => {
+    (action: () => Promise<void>, needsSettings = true) =>
+      async () => {
         if (isPublishInFlightRef.current) {
           return;
         }
         if (
+          needsSettings &&
           post?.platform === CredentialPlatform.TIKTOK &&
           !isTikTokPublishingReady
         ) {
@@ -254,8 +255,7 @@ export default function PostDetail({
         } finally {
           isPublishInFlightRef.current = false;
         }
-      };
-    },
+      },
     [isTikTokPublishingReady, notificationsService, post?.platform],
   );
   const platformEditCapability = post
@@ -270,8 +270,9 @@ export default function PostDetail({
     () => guardTikTokPublish(handlePublishNow),
     [guardTikTokPublish, handlePublishNow],
   );
+  // The TikTok app asks for privacy and consent itself.
   const publishViaTikTokApp = useMemo(
-    () => guardTikTokPublish(handlePublishViaTikTokApp),
+    () => guardTikTokPublish(handlePublishViaTikTokApp, false),
     [guardTikTokPublish, handlePublishViaTikTokApp],
   );
   const saveSchedule = useMemo(
@@ -626,9 +627,8 @@ export default function PostDetail({
     const preview = isPublished ? undefined : isStandalonePage ? (
       threadPreview
     ) : targetPreview ? (
-      <TargetPreview
+      <PostDetailTargetPreview
         {...targetPreview}
-        hasAccountLinks
         presentation={presentation === 'sidebar' ? 'compact' : 'full'}
       />
     ) : undefined;

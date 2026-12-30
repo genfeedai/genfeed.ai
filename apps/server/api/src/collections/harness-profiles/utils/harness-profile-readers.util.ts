@@ -1,4 +1,3 @@
-import { seedRuleKey } from '@api/services/harness/harness-profile-seed.util';
 import { readRecordOrEmpty as readRecord } from '@api/shared/utils/object/read-record-or-empty.util';
 import { ReviewRejectionReason } from '@genfeedai/contracts';
 import type {
@@ -12,9 +11,15 @@ import type {
   IHarnessGoodFeedbackEntry,
   IHarnessPlatformRule,
   IHarnessProfilePlatformRules,
+  IHarnessProfileRules,
 } from '@genfeedai/contracts/interfaces';
 import { isRuleForPlatform } from '@genfeedai/harness';
 import { readString } from '@genfeedai/utils/data/extract.util';
+
+/** Identity of a rule line: case and spacing do not make a different rule. */
+function ruleKey(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase();
+}
 
 const EXPERT_POSITIONING_DIMENSION_KEYS: readonly ExpertPositioningDimensionKey[] =
   [
@@ -235,8 +240,8 @@ export function withoutLimitedRules(
   lines: readonly string[],
   limited: readonly IHarnessPlatformRule[],
 ): string[] {
-  const limitedKeys = new Set(limited.map((rule) => seedRuleKey(rule.text)));
-  return lines.filter((line) => !limitedKeys.has(seedRuleKey(line)));
+  const limitedKeys = new Set(limited.map((rule) => ruleKey(rule.text)));
+  return lines.filter((line) => !limitedKeys.has(ruleKey(line)));
 }
 
 /** Every saved guardrail, also the ones limited to some platforms. */
@@ -265,4 +270,27 @@ export function readStatus(value: unknown): HarnessProfileStatus {
 
 export function mergeUnique(...lists: (string[] | undefined)[]): string[] {
   return Array.from(new Set(lists.flatMap((list) => list ?? [])));
+}
+
+/** Every rule written in the profile's `rules` record, across its lists. */
+export function profileRuleLines(rules: IHarnessProfileRules = {}): string[] {
+  return [
+    ...(rules.systemDirectives ?? []),
+    ...(rules.styleDirectives ?? []),
+    ...(rules.evaluationCriteria ?? []),
+  ];
+}
+
+/** The `rules` record with every line that is exactly `from` changed to `to`. */
+export function replaceProfileRuleLine(
+  rules: IHarnessProfileRules,
+  from: string,
+  to: string,
+): IHarnessProfileRules {
+  return Object.fromEntries(
+    Object.entries(rules).map(([key, lines]) => [
+      key,
+      (lines ?? []).map((line: string) => (line === from ? to : line)),
+    ]),
+  );
 }

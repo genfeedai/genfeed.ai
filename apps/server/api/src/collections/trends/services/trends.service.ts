@@ -71,8 +71,7 @@ import { Injectable } from '@nestjs/common';
  * source-item subsystem, preview persistence, and read queries to focused
  * module services (issue #752).
  *
- * Prelaunch/bootstrap seed corpus is hard-cut — empty feed when there is no
- * real data.
+ * The feed is empty when there is no real data.
  */
 @Traced()
 @Injectable()
@@ -104,16 +103,6 @@ export class TrendsService {
       this.trendReferenceCorpusService.countGlobalReferences(),
     ]);
     return { activeTrends, referenceRecords };
-  }
-
-  async purgeSyntheticTrendRows(): Promise<{ purged: number }> {
-    const result = await this.trendQueryService.purgeSyntheticTrendRows();
-    // Drop any cached feed payloads that still hold seed cards.
-    await this.trendSourcePreviewService.invalidateContentCache([
-      'trends',
-      'trends:content',
-    ]);
-    return result;
   }
 
   /**

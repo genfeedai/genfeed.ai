@@ -53,7 +53,6 @@ export const createSetting = (partial: Partial<ISetting> = {}): ISetting => ({
   contentPreferences: [],
   isAdvancedMode: false,
   isFirstLogin: false,
-  isMenuCollapsed: false,
   isTrendNotificationsEmail: false,
   isTrendNotificationsInApp: false,
   isTrendNotificationsTelegram: false,

@@ -5,6 +5,7 @@ import { BotsRestreamChatService } from '@api/collections/bots/services/bots-res
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import type { RestreamService } from '@api/services/integrations/restream/services/restream.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 interface CredentialRow {
@@ -37,14 +38,14 @@ describe('BotsRestreamChatService.resolveRestreamAccessToken', () => {
     overrides: Partial<CredentialRow> = {},
   ): CredentialRow {
     return {
-      accessToken: `${id}-access`,
+      accessToken: EncryptionUtil.encrypt(`${id}-access`),
       accessTokenExpiry: new Date(Date.now() + HOUR),
       brandId: 'brand-1',
       id,
       isDeleted: false,
       organizationId: 'org-1',
       platform: 'restream',
-      refreshToken: `${id}-refresh`,
+      refreshToken: EncryptionUtil.encrypt(`${id}-refresh`),
       ...overrides,
     };
   }
@@ -158,13 +159,15 @@ describe('BotsRestreamChatService.resolveRestreamAccessToken', () => {
 
     expect(token).toBe('cred-fresh-access');
     expect(refreshedWith).toEqual([]);
-    expect(credentials[0]?.accessToken).toBe('cred-fresh-access');
+    expect(EncryptionUtil.decrypt(credentials[0]?.accessToken ?? '')).toBe(
+      'cred-fresh-access',
+    );
   });
 
   it('refreshes an expired access token and stores the rotated one', async () => {
     credentials = [
       credential('cred-stale', {
-        accessToken: 'stale-access',
+        accessToken: EncryptionUtil.encrypt('stale-access'),
         accessTokenExpiry: new Date(Date.now() - 60_000),
       }),
     ];

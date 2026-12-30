@@ -8,9 +8,7 @@ export class SettingEntity extends BaseEntity implements Setting {
   declare readonly locale: Setting['locale'];
   declare readonly isVerified: Setting['isVerified'];
   declare readonly isFirstLogin: Setting['isFirstLogin'];
-  declare readonly isMenuCollapsed: Setting['isMenuCollapsed'];
   declare readonly isSidebarProgressVisible: Setting['isSidebarProgressVisible'];
-  declare readonly isSidebarProgressCollapsed: Setting['isSidebarProgressCollapsed'];
   declare readonly isAdvancedMode: Setting['isAdvancedMode'];
   declare readonly isTrendNotificationsInApp: Setting['isTrendNotificationsInApp'];
   declare readonly isTrendNotificationsTelegram: Setting['isTrendNotificationsTelegram'];
@@ -35,7 +33,6 @@ export class SettingEntity extends BaseEntity implements Setting {
   declare readonly defaultVoiceModel: Setting['defaultVoiceModel'];
   declare readonly defaultCopywritingModel: Setting['defaultCopywritingModel'];
   declare readonly defaultRewritingModel: Setting['defaultRewritingModel'];
-  declare readonly isAgentAssetsPanelOpen: Setting['isAgentAssetsPanelOpen'];
   declare readonly generationPriority: Setting['generationPriority'];
   declare readonly dashboardPreferences: Setting['dashboardPreferences'];
   declare readonly agentMode: Setting['agentMode'];

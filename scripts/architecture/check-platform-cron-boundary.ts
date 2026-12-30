@@ -207,13 +207,6 @@ export const PLATFORM_SCHEDULE_HANDLER_ALLOWLIST: CronBoundaryEntry[] = [
     reason: 'Platform schedule handler invoked by PlatformSchedulesProcessor.',
   },
   {
-    file: 'apps/server/workers/src/crons/engagement/cron.engagement-triggers.service.ts',
-    id: 'engagement-triggers',
-    methodName: 'processArmedRules',
-    reason:
-      'Platform schedule discovery handler; every tenant rule runs through engagement-rule-evaluation.',
-  },
-  {
     file: 'apps/server/workers/src/crons/posts/cron.posts.service.ts',
     id: 'posts-prepare',
     methodName: 'prepareUpcomingUploads',

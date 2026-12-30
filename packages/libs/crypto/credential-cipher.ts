@@ -6,7 +6,6 @@ import {
 } from 'node:crypto';
 
 const GCM_ALGORITHM = 'aes-256-gcm';
-const LEGACY_CBC_ALGORITHM = 'aes-256-cbc';
 const IV_BYTES = 16;
 const IV_HEX_LENGTH = IV_BYTES * 2;
 const AUTH_TAG_HEX_LENGTH = 32; // 16-byte GCM tag
@@ -41,24 +40,6 @@ function parseGcmEnvelope(
     encryptedHex !== undefined &&
     [ivHex, encryptedHex, authTagHex].every(isHexBytes)
     ? [ivHex, encryptedHex, authTagHex]
-    : null;
-}
-
-/**
- * The parts of the legacy AES-256-CBC envelope (`ivHex:ciphertextHex`, no auth
- * tag) written by the retired `CryptoService`, or `null`. Only integration bot
- * tokens were ever stored in this format; it is read-only — new writes always
- * use GCM.
- */
-function parseLegacyCbcEnvelope(
-  value: string,
-): [ivHex: string, encryptedHex: string] | null {
-  const [ivHex, encryptedHex, ...rest] = value.split(':', 3);
-  return rest.length === 0 &&
-    ivHex?.length === IV_HEX_LENGTH &&
-    encryptedHex !== undefined &&
-    [ivHex, encryptedHex].every(isHexBytes)
-    ? [ivHex, encryptedHex]
     : null;
 }
 
@@ -110,54 +91,34 @@ export function encryptWithKey(key: Buffer, value: string): string {
 }
 
 /**
- * Decrypt a stored secret.
+ * Decrypt a stored secret. Empty values pass through unchanged.
  *
- * - Canonical GCM envelope: authenticated decryption; wrong key or tampered
- *   ciphertext THROWS so callers are never silently handed back ciphertext.
- * - Legacy CBC envelope (integration bot tokens written before the GCM
- *   migration): best-effort decrypt; on failure the value is returned as-is,
- *   preserving the retired CryptoService's lenient behavior for old rows.
- * - Anything else is treated as legacy plaintext and returned unchanged.
+ * Throws for a value outside the canonical GCM envelope, and for a wrong key or
+ * tampered ciphertext, so callers are never handed back what is stored. The
+ * error never carries the value.
  */
 export function decryptWithKey(key: Buffer, value: string): string {
   if (!value) {
     return value;
   }
 
-  const gcmEnvelope = parseGcmEnvelope(value);
-  if (gcmEnvelope) {
-    const [ivHex, encryptedHex, authTagHex] = gcmEnvelope;
-    const decipher = createDecipheriv(
-      GCM_ALGORITHM,
-      key,
-      Buffer.from(ivHex, 'hex'),
+  const envelope = parseGcmEnvelope(value);
+  if (!envelope) {
+    throw new Error(
+      'Stored secret is not in the supported encrypted format; reconnect the account or save the key again',
     );
-    decipher.setAuthTag(Buffer.from(authTagHex, 'hex'));
-    const decrypted = Buffer.concat([
-      decipher.update(Buffer.from(encryptedHex, 'hex')),
-      decipher.final(),
-    ]);
-    return decrypted.toString('utf8');
   }
 
-  const legacyEnvelope = parseLegacyCbcEnvelope(value);
-  if (legacyEnvelope) {
-    try {
-      const [ivHex, encryptedHex] = legacyEnvelope;
-      const decipher = createDecipheriv(
-        LEGACY_CBC_ALGORITHM,
-        key,
-        Buffer.from(ivHex, 'hex'),
-      );
-      const decrypted = Buffer.concat([
-        decipher.update(Buffer.from(encryptedHex, 'hex')),
-        decipher.final(),
-      ]);
-      return decrypted.toString('utf8');
-    } catch {
-      return value;
-    }
-  }
-
-  return value;
+  const [ivHex, encryptedHex, authTagHex] = envelope;
+  const decipher = createDecipheriv(
+    GCM_ALGORITHM,
+    key,
+    Buffer.from(ivHex, 'hex'),
+  );
+  decipher.setAuthTag(Buffer.from(authTagHex, 'hex'));
+  const decrypted = Buffer.concat([
+    decipher.update(Buffer.from(encryptedHex, 'hex')),
+    decipher.final(),
+  ]);
+  return decrypted.toString('utf8');
 }

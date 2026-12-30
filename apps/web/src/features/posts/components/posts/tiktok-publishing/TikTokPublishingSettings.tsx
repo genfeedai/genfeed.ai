@@ -14,7 +14,6 @@ import {
 import { TIKTOK_AI_GENERATED_SETTING_KEY } from '@genfeedai/contracts/api-types/contracts/tiktok-publishing.contract';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
-import { viewerKeyPart } from '@genfeedai/hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
 import { ReleaseGroupsService } from '@genfeedai/services/content/release-groups.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
@@ -30,7 +29,15 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import AiGeneratedLabelField from '@/features/posts/components/posts/ai-generated-label/AiGeneratedLabelField';
+import { tiktokCapabilitiesQueryKey } from '@/features/posts/components/posts/tiktok-publishing/use-tiktok-privacy-options';
 import type { TikTokPublishingSettingsProps } from '@/features/posts/props/tiktok-publishing.props';
+
+const PRIVACY_LABEL_KEYS = {
+  followers: 'privacyFollowers',
+  friends: 'privacyFriends',
+  private: 'privacyPrivate',
+  public: 'privacyPublic',
+} as const;
 
 export default function TikTokPublishingSettings({
   post,
@@ -71,11 +78,7 @@ export default function TikTokPublishingSettings({
       if (!latest) throw new Error(translate('capabilitiesUnavailable'));
       return latest;
     },
-    queryKey: [
-      'tiktok-publishing-capabilities',
-      credentialId ?? null,
-      viewerKeyPart(userId, orgId),
-    ],
+    queryKey: tiktokCapabilitiesQueryKey(credentialId, userId, orgId),
     refetchOnWindowFocus: false,
     retry: false,
     staleTime: 0,
@@ -99,6 +102,11 @@ export default function TikTokPublishingSettings({
   const isBranded = isCommercial && settings.brandedContent === true;
   const options = TIKTOK_PRIVACY_OPTIONS.filter((option) =>
     capabilities?.privacyLevelOptions.includes(option.providerValue),
+  );
+  // A level saved without consent is not selected again, but still refused.
+  const namedPrivacy = selectedPrivacy || post.targetSettings?.privacyLevel;
+  const refusedPrivacy = TIKTOK_PRIVACY_OPTIONS.find(
+    (option) => option.value === namedPrivacy && !options.includes(option),
   );
   const hasVideo = post.ingredients.length === 1;
   const metadata = post.ingredients[0]?.metadata;
@@ -252,25 +260,35 @@ export default function TikTokPublishingSettings({
               }
             >
               <option value="">{translate('choosePrivacy')}</option>
-              {options.map((option) => (
+              {TIKTOK_PRIVACY_OPTIONS.filter(
+                (option) =>
+                  options.includes(option) || option.value === selectedPrivacy,
+              ).map((option) => (
+                // A refused level stays listed while it is selected: without
+                // its option the field shows the stored value, not its name.
                 <option
                   key={option.value}
                   value={option.value}
-                  disabled={isBranded && option.value === 'private'}
+                  disabled={
+                    !options.includes(option) ||
+                    (isBranded && option.value === 'private')
+                  }
                 >
-                  {translate(
-                    option.value === 'public'
-                      ? 'privacyPublic'
-                      : option.value === 'followers'
-                        ? 'privacyFollowers'
-                        : option.value === 'friends'
-                          ? 'privacyFriends'
-                          : 'privacyPrivate',
-                  )}
+                  {translate(PRIVACY_LABEL_KEYS[option.value])}
                 </option>
               ))}
             </SelectField>
           </FormControl>
+          {refusedPrivacy ? (
+            <InlineMessage tone="error">
+              {translate('privacyNotAllowed', {
+                allowed: options
+                  .map((option) => translate(PRIVACY_LABEL_KEYS[option.value]))
+                  .join(', '),
+                chosen: translate(PRIVACY_LABEL_KEYS[refusedPrivacy.value]),
+              })}
+            </InlineMessage>
+          ) : null}
           {(
             [
               [

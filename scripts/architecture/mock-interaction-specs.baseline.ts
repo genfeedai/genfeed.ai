@@ -88,5 +88,4 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   // keep: Renders nothing; the behaviour is when it subscribes to live balance events and refreshes the balances.
   'apps/web/src/components/topbars/credits-bar/CreditsLiveSync.test.tsx',
   // keep: The helper's output channel is the injected stores and API client; it returns nothing.
-  'packages/workflows/src/ui/stores/execution/helpers/pollPrediction.test.ts',
 ];

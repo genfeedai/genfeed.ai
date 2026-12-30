@@ -6,10 +6,16 @@ import type {
   ClipperProjectSettings,
 } from '@api/collections/clipper-projects/schemas/clipper-project.schema';
 import { ClipperContinuityWorkflowService } from '@api/collections/clipper-projects/services/clipper-continuity-workflow.service';
+import {
+  CLIP_NOT_DISPATCHED,
+  CLIPPER_GENERATE_CLIP_NODE_ID,
+} from '@api/collections/clipper-projects/services/clipper-generation-workflow-definition';
 import { ClipperResultsService } from '@api/collections/clipper-results/clipper-results.service';
+import type { ClipperResultDocument } from '@api/collections/clipper-results/schemas/clipper-result.schema';
 import {
   buildClipperProjectReadiness,
   isTerminalClipperProjectStatus,
+  isTerminalClipStatus,
 } from '@api/collections/clipper-shared/clipper-terminal-contract.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
@@ -18,6 +24,7 @@ import {
   BaseService,
   type PopulateInput,
 } from '@api/shared/services/base/base.service';
+import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import type {
   ClipperProjectDraft,
   ClipperReferenceFrameSet,
@@ -230,9 +237,12 @@ export class ClipperProjectsService extends BaseService<
     }
 
     const canonicalProjectId = this.readString(project.id) ?? projectId;
-    const results = await this.clipperResultsService.findByProject(
-      canonicalProjectId,
-      organizationId,
+    const results = await this.settleNeverDispatchedClips(
+      await this.clipperResultsService.findByProject(
+        canonicalProjectId,
+        organizationId,
+      ),
+      String(project.organizationId),
     );
 
     if (results.length === 0) {
@@ -293,6 +303,58 @@ export class ClipperProjectsService extends BaseService<
       : project;
     await this.clipperContinuityWorkflow.queueIfReady(reconciledProject);
     return reconciledProject;
+  }
+
+  /**
+   * A clip that never reached a provider has nothing left to end it when its
+   * own failure could not be saved. Its generation step still recorded why it
+   * stopped, so the clip is failed here. A raw cut past `pending` is left to
+   * `RawCutClipCompletionService`, which asks the files service for its job.
+   */
+  private async settleNeverDispatchedClips(
+    results: ClipperResultDocument[],
+    organizationId: string,
+  ): Promise<ClipperResultDocument[]> {
+    const openClips = new Map<string, string>();
+    for (const result of results) {
+      const executionId = this.readString(result.generationExecutionId);
+      if (
+        executionId &&
+        !isTerminalClipStatus(result.status) &&
+        (result.mode !== 'raw-cut' || result.status === 'pending')
+      ) {
+        openClips.set(String(result.id), executionId);
+      }
+    }
+    if (openClips.size === 0) return results;
+
+    const stopped = await this.prisma.workflowExecutionNodeResult.findMany({
+      select: { executionId: true },
+      // A run stores one row per step.
+      take: openClips.size,
+      where: {
+        error: { contains: CLIP_NOT_DISPATCHED },
+        executionId: { in: [...new Set(openClips.values())] },
+        nodeId: CLIPPER_GENERATE_CLIP_NODE_ID,
+        organizationId,
+        status: WorkflowExecutionStatus.FAILED,
+      },
+    });
+    const stoppedIds = new Set(stopped.map(({ executionId }) => executionId));
+
+    return Promise.all(
+      results.map((result) => {
+        const executionId = openClips.get(String(result.id));
+        return executionId && stoppedIds.has(executionId)
+          ? this.clipperResultsService.patch(
+              String(result.id),
+              { status: 'failed' },
+              [],
+              organizationId,
+            )
+          : result;
+      }),
+    );
   }
 
   async claimFailedResultRetry(

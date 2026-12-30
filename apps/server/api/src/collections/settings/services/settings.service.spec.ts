@@ -395,13 +395,13 @@ describe('SettingsService favorite workflows', () => {
     it('writes other settings fields in the same locked update', async () => {
       await service.patchWithFavoriteWorkflowIds(
         settingsId,
-        { favoriteWorkflowIds: [ownWorkflowId], isMenuCollapsed: true },
+        { favoriteWorkflowIds: [ownWorkflowId], isAdvancedMode: true },
         organizationId,
       );
 
       expect(settingUpdate).toHaveBeenCalledTimes(1);
       expect(settingUpdate).toHaveBeenCalledWith({
-        data: { favoriteWorkflowIds: [ownWorkflowId], isMenuCollapsed: true },
+        data: { favoriteWorkflowIds: [ownWorkflowId], isAdvancedMode: true },
         where: { id: settingsId },
       });
     });
@@ -554,7 +554,7 @@ describe('SettingsService favorite workflows', () => {
 
       const saveWithoutOrganization = service.patchWithFavoriteWorkflowIds(
         settingsId,
-        { favoriteWorkflowIds: [], isMenuCollapsed: true },
+        { favoriteWorkflowIds: [], isAdvancedMode: true },
         '',
       );
       await flushPendingWork();
@@ -566,7 +566,7 @@ describe('SettingsService favorite workflows', () => {
         secondOwnWorkflowId,
       ]);
       expect(settingUpdate).toHaveBeenCalledWith({
-        data: { isMenuCollapsed: true },
+        data: { isAdvancedMode: true },
         where: { id: settingsId },
       });
     });

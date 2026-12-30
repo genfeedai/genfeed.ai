@@ -5,6 +5,7 @@ import type { CreditDeductionQueueService } from '@api/queues/credit-deduction/c
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import type { TurboRewriteJob } from '@api/services/turbo-run/turbo-rewrite-job.util';
+import { turboRunItemRows } from '@api/services/turbo-run/turbo-run-item-rows.testing';
 import type { TurboRunReviewService } from '@api/services/turbo-run/turbo-run-review.service';
 import { TurboRunRewriteRunnerService } from '@api/services/turbo-run/turbo-run-rewrite-runner.service';
 import {
@@ -79,7 +80,7 @@ function setup(progress: unknown = 0) {
       findFirst: vi.fn().mockResolvedValue({
         id: 'run-1',
         brandId: 'brand-1',
-        items,
+        turboRunItems: turboRunItemRows(items),
         updatedAt,
       }),
     },
@@ -386,7 +387,7 @@ describe('TurboRunRewriteRunnerService', () => {
       return {
         id: 'run-1',
         brandId: 'brand-1',
-        items: [
+        turboRunItems: turboRunItemRows([
           {
             ...items[0],
             reviewEvents: [
@@ -400,7 +401,7 @@ describe('TurboRunRewriteRunnerService', () => {
             ],
           },
           items[1],
-        ],
+        ]),
         updatedAt,
       };
     }

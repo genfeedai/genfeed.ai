@@ -1,10 +1,4 @@
-export const AGENT_SCOPE_SOURCES = [
-  'explicit',
-  'legacy_execution_policy',
-  'legacy_message_history',
-  'legacy_organization_only',
-  'thread_created',
-] as const;
+export const AGENT_SCOPE_SOURCES = ['explicit', 'thread_created'] as const;
 
 export type AgentScopeSource = (typeof AGENT_SCOPE_SOURCES)[number];
 
@@ -39,7 +33,6 @@ export interface ValidatedAgentScope {
   scopes?: string[];
   brandId?: string;
   contextVersion: number;
-  isLegacyFallback: boolean;
   isVersionExplicit: boolean;
   organizationId: string;
   provenanceId?: string;
@@ -57,7 +50,6 @@ export interface ValidatedAgentScope {
 export interface AgentScopeMetadata {
   brandId?: string;
   contextVersion: number;
-  isLegacyFallback: boolean;
   organizationId: string;
   provenanceId?: string;
   source: AgentScopeSource;
@@ -69,7 +61,6 @@ export const toAgentScopeMetadata = (
 ): AgentScopeMetadata => ({
   brandId: scope.brandId,
   contextVersion: scope.contextVersion,
-  isLegacyFallback: scope.isLegacyFallback,
   organizationId: scope.organizationId,
   provenanceId: scope.provenanceId,
   source: scope.source,

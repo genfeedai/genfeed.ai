@@ -16,10 +16,6 @@ import {
 } from '@api/services/integrations/reddit/utils/reddit-app-credentials.util';
 import { throwIfRedditSubmitRejected } from '@api/services/integrations/reddit/utils/reddit-submit-error.util';
 import { CredentialPlatform, OAuthGrantType } from '@genfeedai/contracts';
-import {
-  type ChannelTargetSettings,
-  readChannelSettingString,
-} from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
@@ -28,8 +24,6 @@ import { Inject, Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 
 const SUBMISSION_ID_PATTERN = /^[a-z0-9]+$/i;
-const SUBREDDIT_PREFIX_PATTERN = /^r\//i;
-const SUBREDDIT_NAME_PATTERN = /^[a-z0-9_]{2,21}$/i;
 
 interface RedditAccessTokenResponse {
   access_token?: string;
@@ -94,38 +88,24 @@ export class RedditService {
   }
 
   /**
-   * Read public Reddit listings with application-only OAuth. Global discovery
-   * uses r/all; a connected brand Reddit account narrows discovery to the
-   * credential's configured subreddit and combines its hot and daily top
-   * listings. Without app credentials the native provider is unavailable and
-   * makes no Reddit call, so trend orchestration moves to the Apify fallback.
+   * Read the hot listing of r/all with application-only OAuth. Without app
+   * credentials the native provider is unavailable and makes no Reddit call,
+   * so trend orchestration moves to the Apify fallback.
    */
-  public async getTrends(
-    organizationId?: string,
-    brandId?: string,
-    limit = 20,
-    settings: ChannelTargetSettings = {},
-  ): Promise<RedditTrend[]> {
+  public async getTrends(limit = 20): Promise<RedditTrend[]> {
     if (!this.hasAppCredentials()) {
       recordTrendProviderOutcome('native_empty', 'native_unavailable');
       return [];
     }
 
-    const [accessToken, subreddit] = await Promise.all([
-      this.getAppAccessToken(),
-      this.resolveScopedSubreddit(organizationId, brandId, settings),
-    ]);
     const listingLimit = Math.max(1, Math.min(100, limit));
-
-    const listings = subreddit
-      ? await Promise.all([
-          this.getListing(accessToken, subreddit, 'hot', listingLimit),
-          this.getListing(accessToken, subreddit, 'top', listingLimit, 'day'),
-        ])
-      : [await this.getListing(accessToken, 'all', 'hot', listingLimit)];
+    const listing = await this.getHotListing(
+      await this.getAppAccessToken(),
+      listingLimit,
+    );
 
     const trendsById = new Map<string, RedditTrend>();
-    for (const trend of listings.flat()) {
+    for (const trend of listing) {
       if (!trendsById.has(trend.id)) {
         trendsById.set(trend.id, trend);
       }
@@ -186,46 +166,6 @@ export class RedditService {
     return token.access_token;
   }
 
-  private async resolveScopedSubreddit(
-    organizationId?: string,
-    brandId?: string,
-    settings: ChannelTargetSettings = {},
-  ): Promise<string | null> {
-    if (!organizationId || !brandId) {
-      return null;
-    }
-
-    const configuredSubreddit = this.normalizeSubreddit(
-      readChannelSettingString(settings, 'subreddit'),
-    );
-    if (configuredSubreddit) {
-      return configuredSubreddit;
-    }
-
-    const credential = await this.credentialsService.resolveBrandAccount({
-      brandId,
-      organizationId,
-      platform: CredentialPlatform.REDDIT,
-    });
-
-    // OAuth stores the Reddit account id in externalId. Only the historical
-    // `r/<name>` shape is safe to interpret as the pre-settings subreddit.
-    const legacySubreddit = credential?.externalId?.trim();
-    if (!legacySubreddit || !SUBREDDIT_PREFIX_PATTERN.test(legacySubreddit)) {
-      return null;
-    }
-
-    return this.normalizeSubreddit(legacySubreddit);
-  }
-
-  private normalizeSubreddit(value?: string): string | null {
-    const candidate = value?.trim().replace(SUBREDDIT_PREFIX_PATTERN, '');
-
-    return candidate && SUBREDDIT_NAME_PATTERN.test(candidate)
-      ? candidate
-      : null;
-  }
-
   /** Read public counters with the same application OAuth grant as listings. */
   async getPostAnalytics(
     externalId: string,
@@ -264,15 +204,12 @@ export class RedditService {
     };
   }
 
-  private async getListing(
+  private async getHotListing(
     accessToken: string,
-    subreddit: string,
-    sort: 'hot' | 'top',
     limit: number,
-    timeframe?: 'day',
   ): Promise<RedditTrend[]> {
     const response = await firstValueFrom(
-      this.httpService.get(`${this.apiUrl}/r/${subreddit}/${sort}`, {
+      this.httpService.get(`${this.apiUrl}/r/all/hot`, {
         headers: {
           Authorization: `Bearer ${accessToken}`,
           'User-Agent': this.getUserAgent(),
@@ -280,7 +217,6 @@ export class RedditService {
         params: {
           limit,
           raw_json: 1,
-          ...(timeframe ? { t: timeframe } : {}),
         },
       }),
     );

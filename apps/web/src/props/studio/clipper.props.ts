@@ -203,11 +203,24 @@ export interface ClipperResultCardProps {
 
 export interface ClipperProgressViewProps {
   clipsService: ClipperApiClient;
-  isRetrying: boolean;
+  error: string | null;
+  isSubmitting: boolean;
   onRetryFailedClips: () => void;
   onRetrySource: () => void;
+  onUploadInstead: (file: File) => void;
   project: ProjectState;
   selectedCount: number;
+  uploadProgress: number;
+}
+
+export interface ClipperSourceFailureActionsProps {
+  error: string | null;
+  isSubmitting: boolean;
+  mode: ProjectState['mode'];
+  onRetrySource: () => void;
+  onUploadInstead: (file: File) => void;
+  source: NonNullable<ProjectState['source']>;
+  uploadProgress: number;
 }
 
 export interface HighlightReviewCardProps {

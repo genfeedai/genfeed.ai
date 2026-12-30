@@ -31,6 +31,11 @@ export function approvalFailureNotice(
     return 'These posts changed after this card was shown, so nothing was scheduled. Ask to review them again.';
   if (error.message === 'scheduling_failed')
     return 'Genfeed could not schedule any of these posts, so nothing was scheduled. Ask why to see the reason for each post.';
+  if (
+    error.message === 'publishing_held' ||
+    error.message === 'policy_check_unavailable'
+  )
+    return 'Genfeed created these posts, but some are held for review. Open Genfeed to review them; do not schedule them again.';
   if (action.decision !== 'approve')
     return 'This client could not answer the review. Review it in Genfeed instead.';
   return isScheduleReview

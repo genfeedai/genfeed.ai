@@ -508,13 +508,6 @@
     "comments": "Comments",
     "basedOnPlatformAveragesActual": "Based on platform averages · Actual results may vary"
   },
-  "engagementRules": {
-    "metric": "Metric",
-    "action": "Action",
-    "mode": "Mode",
-    "enableRule": "Enable rule",
-    "createRule": "Create rule"
-  },
   "threadPreview": {
     "emptyPost": "Empty post",
     "threadPreview": "Thread Preview",

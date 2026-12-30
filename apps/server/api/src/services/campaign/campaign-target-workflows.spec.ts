@@ -32,6 +32,7 @@ import {
 } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 
 vi.unmock('@genfeedai/prisma');
 
@@ -132,7 +133,7 @@ function createWorld(
   });
   tables.insert('credential', {
     ...OWNER,
-    accessToken: 'token',
+    accessToken: EncryptionUtil.encrypt('token'),
     externalId: 'account-1',
     id: 'credential-1',
     platform: 'TWITTER',

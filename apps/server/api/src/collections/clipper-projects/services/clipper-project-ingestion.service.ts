@@ -11,6 +11,7 @@ import {
   type PrepareClipperUploadDto,
 } from '@api/collections/clipper-projects/dto/prepare-clipper-upload.dto';
 import type { ClipperProjectDocument } from '@api/collections/clipper-projects/schemas/clipper-project.schema';
+import { assertClipSourceRetryable } from '@api/collections/clipper-projects/services/clip-source-failure.util';
 import { ClipperAnalysisWorkflowQueueService } from '@api/collections/clipper-projects/services/clipper-analysis-workflow-queue.service';
 import { ClipperFactoryWorkflowQueueService } from '@api/collections/clipper-projects/services/clipper-factory-workflow-queue.service';
 import { ClipperGenerationRequestService } from '@api/collections/clipper-projects/services/clipper-generation-request.service';
@@ -569,9 +570,7 @@ export class ClipperProjectIngestionService {
         'Only a failed clip source job can be retried.',
       );
     }
-    if (source.retryCount >= source.maxRetries) {
-      throw new BadRequestException('The clip source retry limit was reached.');
-    }
+    assertClipSourceRetryable(source);
 
     const nextSource: ClipperSourceContract = {
       ...source,

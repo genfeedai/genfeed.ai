@@ -110,7 +110,7 @@ export function filmScore(order: FilmOrder) {
 /**
  * An order paid with a full discount is one of our own tests: only we issue
  * those codes. It runs every step on the cheapest models that can do the work,
- * for one scene: one clip for phones and one for TV.
+ * for one scene.
  */
 export const isTestOrder = (order: FilmOrder) =>
   Boolean(order.paidAt) && order.amountCents === 0;

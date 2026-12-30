@@ -802,7 +802,6 @@ contentLearningOperations ContentLearningOperation[]
   avatarTwins               AvatarTwin[]
   socialConversations       SocialConversation[]
   socialMessages            SocialMessage[]
-  agentWorkflows            AgentWorkflow[]
   workflows                 Workflow[]
   workflowVersions          WorkflowVersion[]
   workflowExecutions        WorkflowExecution[]
@@ -824,7 +823,6 @@ contentLearningOperations ContentLearningOperation[]
   postingSignatures         PostingSignature[]
   rssSources                RssSource[]
   rssFeedItems              RssFeedItem[]
-  engagementRules           EngagementRule[]
   agentPublishAudits        AgentPublishAudit[]
   agentUntrustedContentAudits AgentUntrustedContentAudit[]
   streaks                   Streak[]
@@ -932,7 +930,6 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   accountType               OrganizationCategory?
   onboardingCompleted       Boolean               @default(false)
   isProactiveOnboarding     Boolean               @default(false)
-  proactiveWelcomeDismissed Boolean               @default(false)
   createdAt                 DateTime              @default(now())
   updatedAt                 DateTime              @updatedAt
 
@@ -994,7 +991,6 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   agentThreadEvents             AgentThreadEvent[]
   agentThreadSnapshots          AgentThreadSnapshot[]
   threadContextStates           ThreadContextState[]
-  agentWorkflows                AgentWorkflow[]
   agentStrategyOpportunities    AgentStrategyOpportunity[]
   agentStrategyReports          AgentStrategyReport[]
   workflows                     Workflow[]
@@ -1029,7 +1025,6 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   postingSignatures             PostingSignature[]
   rssSources                    RssSource[]
   rssFeedItems                  RssFeedItem[]
-  engagementRules               EngagementRule[]
   agentPublishAudits            AgentPublishAudit[]
   agentUntrustedContentAudits   AgentUntrustedContentAudit[]
   distributions                 Distribution[]
@@ -1060,9 +1055,6 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   trendRemixLineages            TrendRemixLineage[]
   adBulkUploadJobs              AdBulkUploadJob[]
   adCreativeMappings            AdCreativeMapping[]
-  adOptimizationConfigs         AdOptimizationConfig[]
-  adOptimizationAuditLogs       AdOptimizationAuditLog[]
-  adOptimizationRecommendations AdOptimizationRecommendation[]
   adPerformances                AdPerformance[]
   adWatchedAdvertisers          AdWatchedAdvertiser[]
   researchCollectionJobs        ResearchCollectionJob[]
@@ -1348,7 +1340,6 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   postingSignatures          PostingSignature[]
   rssSources                 RssSource[]
   rssFeedItems               RssFeedItem[]
-  engagementRules            EngagementRule[]
   agentPublishAudits         AgentPublishAudit[]
   agentUntrustedContentAudits AgentUntrustedContentAudit[]
   bookmarks                  Bookmark[]
@@ -1381,7 +1372,6 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   @@index([organizationId, isDeleted, label], map: "brands_org_deleted_label_idx")
   @@index([organizationId, updatedAt, id], map: "brands_org_updated_at_id_idx")
   @@map("brands")
-  executionReadDependencies WorkflowExecutionReadBrandDependency[]
 }
 
 enum BrandInterviewStatus {
@@ -1414,40 +1404,6 @@ enum RssFeedItemStatus {
   FAILED
 
   @@map("rss_feed_item_status")
-}
-
-enum EngagementMetric {
-  LIKES
-  COMMENTS
-  SHARES
-  VIEWS
-  ENGAGEMENT_RATE
-
-  @@map("engagement_metric")
-}
-
-enum EngagementRuleAction {
-  REPOST
-  FOLLOW_UP_COMMENT
-
-  @@map("engagement_rule_action")
-}
-
-enum EngagementRuleMode {
-  APPROVAL
-  AUTO
-
-  @@map("engagement_rule_mode")
-}
-
-enum EngagementRuleState {
-  ARMED
-  TRIGGERED
-  COMPLETED
-  EXPIRED
-  DISABLED
-
-  @@map("engagement_rule_state")
 }
 
 enum AgentPublishDecision {
@@ -1642,7 +1598,6 @@ model SavedAd {
 
 model Member {
   id                       String       @id @default(cuid())
-  authProviderMembershipId String?      @unique
   organizationId           String
   organization             Organization @relation(fields: [organizationId], references: [id])
   userId                   String
@@ -1963,9 +1918,7 @@ model Setting {
   locale                           String                     @default("en")
   isVerified                       Boolean                    @default(false)
   isFirstLogin                     Boolean                    @default(true)
-  isMenuCollapsed                  Boolean                    @default(false)
   isSidebarProgressVisible         Boolean                    @default(true)
-  isSidebarProgressCollapsed       Boolean                    @default(false)
   isAdvancedMode                   Boolean                    @default(false)
   isTrendNotificationsInApp        Boolean                    @default(true)
   isTrendNotificationsTelegram     Boolean                    @default(false)
@@ -2002,7 +1955,6 @@ model Setting {
   defaultVoiceModel                String?
   defaultCopywritingModel          String?
   defaultRewritingModel            String?
-  isAgentAssetsPanelOpen          Boolean                    @default(false)
   generationPriority               GenerationPriority         @default(QUALITY)
   // #4672 saved default agent mode ('auto' | 'manual' | 'plan') applied to
   // new agent threads; see `AgentThreadMode` in @genfeedai/contracts.
@@ -2049,16 +2001,12 @@ model OrganizationSetting {
   organizationId                 String            @unique
   organization                   Organization      @relation(fields: [organizationId], references: [id])
   isFirstLogin                   Boolean           @default(true)
-  isWhitelabelEnabled            Boolean           @default(false)
   isVoiceControlEnabled          Boolean           @default(false)
   isNotificationsDiscordEnabled  Boolean           @default(false)
   isNotificationsTelegramEnabled Boolean           @default(true)
   isNotificationsEmailEnabled    Boolean           @default(true)
   isFleetNsfwVisible             Boolean           @default(false)
   isWatermarkEnabled             Boolean           @default(true)
-  isVerifyScriptEnabled          Boolean           @default(true)
-  isVerifyIngredientEnabled      Boolean           @default(true)
-  isVerifyVideoEnabled           Boolean           @default(true)
   isGenerateVideosEnabled        Boolean           @default(true)
   isGenerateArticlesEnabled      Boolean           @default(false)
   isGenerateImagesEnabled        Boolean           @default(true)
@@ -3844,7 +3792,6 @@ model PostGroup {
   isDeleted          Boolean             @default(false)
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
-  engagementRules    EngagementRule[]
   agentPublishAudits AgentPublishAudit[]
 
   @@unique([organizationId, idempotencyKey])
@@ -5689,11 +5636,6 @@ model AgentThread {
   parentThreadId                 String?
   parentThread                   AgentThread? @relation("agent_thread_parent", fields: [parentThreadId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
   scopeChangeProvenance          Json         @default("[]")
-  isLegacyBrandFallbackEligible  Boolean      @default(false)
-  legacyBrandFallbackCount       Int          @default(0)
-  legacyBrandFallbackLastUsedAt  DateTime?
-  legacyBrandFallbackLastSource  String?
-  legacyBrandFallbackLastBrandId String?
   isDeleted                      Boolean      @default(false)
   createdAt                      DateTime     @default(now())
   updatedAt                      DateTime     @updatedAt
@@ -5717,7 +5659,6 @@ model AgentThread {
   @@index([organizationId, brandId, isDeleted, updatedAt(sort: Desc)], map: "agent_threads_org_brand_deleted_updated_at_idx")
   @@index([organizationId, parentThreadId])
   @@map("agent_threads")
-  executionReadScopes WorkflowExecutionReadScope[]
   @@unique([id, organizationId], map: "agent_threads_id_organizationId_key")
 }
 
@@ -5734,17 +5675,11 @@ model AgentMessage {
   role                               String
   content                            String?
   toolCalls                          Json?
-  toolResults                        Json?
   metadata                           Json?
   artifactReferences                 Json         @default("[]")
   artifactVersionPinIds              String[]     @default([])
   /// Canonical `users.id` of each teammate @-mentioned in the message (#9946).
   mentionedUserIds                   String[]     @default([])
-  isLegacyArtifactReferenceEligible  Boolean      @default(false)
-  artifactReferenceEligibleReadCount Int          @default(0)
-  legacyArtifactReferenceReadCount   Int          @default(0)
-  legacyArtifactReferenceLastUsedAt  DateTime?
-  legacyArtifactReferenceLastSource  String?
   isDeleted                          Boolean      @default(false)
   createdAt                          DateTime     @default(now())
   updatedAt                          DateTime     @updatedAt
@@ -6331,7 +6266,6 @@ model AgentStrategy {
   @@index([organizationId, preferredWorkflowId])
   @@index([organizationId, preferredWorkflowTemplateId])
   @@map("agent_strategies")
-  executionReadScopes WorkflowExecutionReadScope[]
   @@unique([id, organizationId], map: "agent_strategies_id_organizationId_key")
 }
 
@@ -6619,23 +6553,6 @@ model ThreadContextState {
   @@map("thread_context_states")
 }
 
-model AgentWorkflow {
-  id             String       @id @default(cuid())
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  userId         String
-  user           User         @relation(fields: [userId], references: [id])
-  label          String?
-  description    String?
-  config         Json         @default("{}")
-  isDeleted      Boolean      @default(false)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-
-  @@index([organizationId, isDeleted])
-  @@map("agent_workflows")
-}
-
 // ═══════════════════════════════════════════════════════════════
 // WORKFLOWS & AUTOMATION
 // ═══════════════════════════════════════════════════════════════
@@ -6744,7 +6661,6 @@ model WorkflowVersion {
   @@unique([workflowId, version])
   @@index([organizationId, workflowId, version(sort: Desc)])
   @@map("workflow_versions")
-  batchReadScopes WorkflowExecutionReadScope[]
   @@unique([id, organizationId], map: "workflow_versions_id_organizationId_key")
 }
 
@@ -6815,13 +6731,6 @@ model WorkflowExecution {
   /// them in bulk; `kept` and null runs keep their history.
   retentionPolicy      String?
 
-  /// Durable intent to silently cancel this `PENDING` execution, written by the
-  /// deploy drain before it removes the execution's queued job (#5450). The
-  /// stale-`PENDING` reconciler honours it with a silent cancel instead of a
-  /// loud failure, so a DB outage after the removal never counts as a
-  /// strategy failure.
-  cancelRequestedAt DateTime?
-
   posts                    Post[]
   nodeResults              WorkflowExecutionNodeResult[]
   nodeClaims               WorkflowNodeClaim[]
@@ -6868,7 +6777,6 @@ model WorkflowExecution {
   @@index([organizationId, isDeleted, threadId, createdAt(sort: Desc), id(sort: Desc)], map: "workflow_executions_thread_created_idx")
   @@map("workflow_executions")
   @@unique([id, organizationId])
-  readScope WorkflowExecutionReadScope?
 }
 
 /// Per-node execution results, unique on (executionId, nodeId). One upsert
@@ -7970,44 +7878,6 @@ model AdCreativeMapping {
 
   @@index([organizationId, isDeleted])
   @@map("ad_creative_mappings")
-}
-
-model AdOptimizationAuditLog {
-  id             String       @id @default(cuid())
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  data           Json         @default("{}")
-  isDeleted      Boolean      @default(false)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-
-  @@index([organizationId, isDeleted, createdAt(sort: Desc)])
-  @@map("ad_optimization_audit_logs")
-}
-
-model AdOptimizationConfig {
-  id             String       @id @default(cuid())
-  organizationId String       @unique
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  config         Json         @default("{}")
-  isDeleted      Boolean      @default(false)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-
-  @@map("ad_optimization_configs")
-}
-
-model AdOptimizationRecommendation {
-  id             String       @id @default(cuid())
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  data           Json         @default("{}")
-  isDeleted      Boolean      @default(false)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-
-  @@index([organizationId, isDeleted, createdAt(sort: Desc)])
-  @@map("ad_optimization_recommendations")
 }
 
 model AdPerformance {
@@ -9234,7 +9104,6 @@ model TurboRun {
   brand                  Brand?         @relation(fields: [brandId], references: [id])
   agentStrategyId        String?
   agentStrategy          AgentStrategy? @relation(fields: [agentStrategyId], references: [id])
-  items                  Json           @default("[]")
   status                 TurboRunStatus    @default(PENDING)
   config                 Json           @default("{}")
   settlementShortfall    Float?
@@ -9382,38 +9251,6 @@ model Analytic {
   @@map("analytics")
 }
 
-model DesktopThread {
-  id             String           @id
-  userId         String?          @map("user_id")
-  organizationId String?          @map("organization_id")
-  localUserId    String?          @map("local_user_id")
-  title          String           @default("New conversation")
-  status         String           @default("idle")
-  workspaceId    String?
-  createdAt      DateTime
-  updatedAt      DateTime
-  messages       DesktopMessage[]
-
-  @@index([userId, updatedAt(sort: Desc)])
-  @@index([organizationId, updatedAt(sort: Desc)])
-  @@index([organizationId, userId, updatedAt, id], map: "desktop_threads_org_user_updated_at_id_idx")
-  @@map("desktop_threads")
-}
-
-model DesktopMessage {
-  id               String        @id
-  threadId         String
-  role             String
-  content          String
-  createdAt        DateTime
-  draftId          String?
-  generatedContent Json?
-  thread           DesktopThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
-
-  @@index([threadId, createdAt, id])
-  @@map("desktop_messages")
-}
-
 /// Reusable scheduler channel group. Targets stay JSON so a later-deleted
 /// credential degrades validation instead of breaking the row via FK.
 model PostingSet {
@@ -9524,40 +9361,6 @@ model RssFeedItem {
   @@index([organizationId, isDeleted, status, createdAt(sort: Desc)])
   @@index([rssSourceId, isDeleted, status])
   @@map("rss_feed_items")
-}
-
-/// Engagement-triggered automation attached to a published release target.
-model EngagementRule {
-  id                 String               @id @default(cuid())
-  userId             String
-  user               User                 @relation(fields: [userId], references: [id])
-  organizationId     String
-  organization       Organization         @relation(fields: [organizationId], references: [id])
-  brandId            String?
-  brand              Brand?               @relation(fields: [brandId], references: [id])
-  postGroupId        String
-  postGroup          PostGroup            @relation(fields: [postGroupId], references: [id])
-  targetId           String
-  metric             EngagementMetric
-  threshold          Float
-  windowEndsAt       DateTime?
-  actionType         EngagementRuleAction
-  actionPayload      Json                 @default("{}")
-  mode               EngagementRuleMode   @default(APPROVAL)
-  state              EngagementRuleState  @default(ARMED)
-  isEnabled          Boolean              @default(true)
-  triggeredAt        DateTime?
-  metricSnapshot     Json?
-  resultingReleaseId String?
-  lastError          String?
-  isDeleted          Boolean              @default(false)
-  createdAt          DateTime             @default(now())
-  updatedAt          DateTime             @updatedAt
-
-  @@index([organizationId, isDeleted, state, isEnabled])
-  @@index([organizationId, postGroupId, isDeleted])
-  @@index([targetId, isDeleted, state])
-  @@map("engagement_rules")
 }
 
 /// Queryable audit of every agent-initiated publish policy decision.
@@ -9870,8 +9673,6 @@ model KnowledgeSourceConflict {
   excerptB        String?
   judgeModel      String
   judgedAt        DateTime                @default(now())
-  decidedAt       DateTime?
-  decidedByUserId String?
   isDeleted       Boolean                 @default(false)
   createdAt       DateTime                @default(now())
   updatedAt       DateTime                @updatedAt
@@ -11602,42 +11403,6 @@ model BotAccountLink {
   @@map("bot_account_links")
 }
 
-/// A producer certificate, not a grant. Missing/unproven scope cannot authorize restricted history.
-model WorkflowExecutionReadScope {
-  executionId String @id
-  organizationId String
-  execution WorkflowExecution @relation(fields: [executionId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "workflow_execution_read_scopes_execution_fkey")
-  protocolVersion Int @default(1)
-  family String
-  coverage String @default("UNPROVEN")
-  scopeClass String @default("ORG_ONLY")
-  rootContentHash String
-  producer String
-  proactiveStrategyId String?
-  proactiveStrategy AgentStrategy? @relation(fields: [proactiveStrategyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "workflow_execution_read_scopes_strategy_fkey")
-  proactiveThreadId String?
-  proactiveThread AgentThread? @relation(fields: [proactiveThreadId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "workflow_execution_read_scopes_thread_fkey")
-  batchChildVersionId String?
-  batchChildVersion WorkflowVersion? @relation(fields: [batchChildVersionId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "workflow_execution_read_scopes_batch_version_fkey")
-  isDeleted Boolean @default(false)
-  createdAt DateTime @default(now())
-  dependencies WorkflowExecutionReadBrandDependency[]
-  @@unique([executionId, organizationId], map: "workflow_execution_read_scopes_execution_org_key")
-  @@map("workflow_execution_read_scopes")
-}
-
-/// Append-only complete private-brand dependency set, including deleted brands.
-model WorkflowExecutionReadBrandDependency {
-  executionId String
-  organizationId String
-  brandId String
-  scope WorkflowExecutionReadScope @relation(fields: [executionId, organizationId], references: [executionId, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "workflow_execution_read_dependencies_scope_fkey")
-  brand Brand @relation(fields: [brandId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "workflow_execution_read_dependencies_brand_fkey")
-  createdAt DateTime @default(now())
-  @@id([executionId, organizationId, brandId])
-  @@map("workflow_execution_read_brand_dependencies")
-}
-
 /// Durable command receipt. Source ownership never follows the moved brand.
 model BrandRelocation {
   id String @id
@@ -11863,6 +11628,9 @@ model EventFilm {
   approvedAt      DateTime?
   emailPhase      String?
   tier            String
+  /// The format the buyer chose, "portrait" or "landscape"; the "format" add-on films the other one.
+  /// The default covers films created while an older release is still rolling out.
+  format          String          @default("portrait")
   phase           String          @default("poster")
   regenerations   Int             @default(0)
   reviewUntil     DateTime?

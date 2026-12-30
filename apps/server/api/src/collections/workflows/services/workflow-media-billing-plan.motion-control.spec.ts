@@ -95,13 +95,22 @@ function fixture(
   const sheet = reviewedSheet(model);
   const reference = { seconds: options.seconds ?? 8, hash: 'a'.repeat(64) };
   const helper = {
+    buildIngredientUrl: (id: string, segment: string) =>
+      `https://api.test/${segment}/${id}`,
     buildMediaIngredientUrl: (id: string) => `https://api.test/images/${id}`,
     buildVideoIngredientUrl: (id: string) => `https://api.test/videos/${id}`,
+    resolveMediaAssetId: async (id: string) => id,
     extractIngredientId: () => undefined,
     requireBrandId: (brandId: unknown) => String(brandId),
     requireMediaAsset: async (id: string) =>
       id === 'image-1'
-        ? { brandId: 'brand-1', category: IngredientCategory.IMAGE, id }
+        ? {
+            brandId: 'brand-1',
+            category: IngredientCategory.IMAGE,
+            id,
+            storageKey: id,
+            storageType: 'images',
+          }
         : {
             brandId: 'brand-1',
             category: IngredientCategory.VIDEO,

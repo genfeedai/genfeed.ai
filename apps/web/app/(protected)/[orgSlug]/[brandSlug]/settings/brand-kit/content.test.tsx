@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     label: string;
     description: string;
     slug: string;
+    text?: string;
   } | null,
   role: 'owner',
   isDirty: true,
@@ -350,6 +351,34 @@ describe('Brand Kit workspace', () => {
     const budget = screen.getByRole('region', { name: 'Text budget' });
     expect(budget).toHaveTextContent('772 of 6,000 characters');
     expect(budget).toHaveTextContent('Counted from the last saved draft');
+  });
+
+  it.each(['owner', 'admin'])(
+    'lets an %s edit the stored brand guidelines',
+    (role) => {
+      mocks.role = role;
+      mocks.brand = {
+        id: 'brand-1',
+        label: 'Acme',
+        description: 'Acme',
+        slug: 'acme',
+        text: 'Write about paper boats.',
+      };
+      render(<BrandKitPage />);
+
+      expect(
+        screen.getByRole('textbox', { name: 'Brand guidelines' }),
+      ).toHaveValue('Write about paper boats.');
+    },
+  );
+
+  it('offers members no brand guidelines field', () => {
+    mocks.role = 'member';
+    render(<BrandKitPage />);
+
+    expect(
+      screen.queryByRole('textbox', { name: 'Brand guidelines' }),
+    ).not.toBeInTheDocument();
   });
 
   it('keeps one save bar for the revision draft', () => {

@@ -296,6 +296,7 @@ export class StripeCheckoutWebhookHandler {
       session.metadata?.userId ?? subscription.userId,
     );
     await this.referralsService.recordPaygPurchase({
+      currency: session.currency ?? 'usd',
       grossAmountCents,
       netAmountCents,
       organizationId: subscription.organizationId,

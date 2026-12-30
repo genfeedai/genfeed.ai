@@ -2,7 +2,7 @@ import { brandPath } from '@e2e/utils/app-chrome';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { expectOpenProjectLayout } from '../../utils/agent-output-layout';
+import { expectConversationOutputLayout } from '../../utils/agent-output-layout';
 import { skipIfPlaywrightAuthBypassed } from '../../utils/playwright-auth-bypass';
 
 /**
@@ -385,17 +385,17 @@ test.describe('Clip Factory', () => {
     ).toBeVisible();
   });
 
-  test('opens a project with the agent on the left and the source on the right', async ({
+  test('opens a project as a conversation with the source in the side panel', async ({
     authenticatedPage,
   }) => {
     await mockDraftProject(authenticatedPage);
     await authenticatedPage.goto(`${CLIPPER_URL}/${MOCK_PROJECT_ID}`);
 
     await authenticatedPage.setViewportSize({ height: 900, width: 1440 });
-    await expectOpenProjectLayout(authenticatedPage);
+    await expectConversationOutputLayout(authenticatedPage);
     await expect(
       authenticatedPage
-        .getByTestId('agent-output-output-pane')
+        .getByTestId('conversation-output')
         .getByLabel(/youtube url/i),
     ).toBeVisible();
   });
@@ -505,7 +505,7 @@ test.describe('Clip Factory', () => {
     ).toBeVisible();
     await expect(
       authenticatedPage
-        .getByTestId('agent-output-output-pane')
+        .getByTestId('conversation-output')
         .getByRole('textbox')
         .first(),
     ).toHaveValue('The Hook');
@@ -798,7 +798,7 @@ test.describe('Clip Factory', () => {
     ).toBeVisible();
 
     const editedTitleInput = authenticatedPage
-      .getByTestId('agent-output-output-pane')
+      .getByTestId('conversation-output')
       .getByRole('textbox')
       .first();
     await expect(editedTitleInput).toHaveValue('The Hook');

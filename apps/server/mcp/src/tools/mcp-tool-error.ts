@@ -30,10 +30,15 @@ import type {
   McpScheduleReview,
   McpScheduleReviewResult,
 } from '@mcp/shared/interfaces/approval.interface';
+import type { McpHeldRelease } from '@mcp/shared/interfaces/held-release.interface';
 import {
   CONFIRM_THEN_REPEAT,
   changeToConfirm,
 } from '@mcp/tools/confirmation-text';
+import {
+  heldReleaseText,
+  readHeldRelease,
+} from '@mcp/tools/mcp-held-release.util';
 import {
   type McpToolFieldError,
   readFieldErrors,
@@ -121,6 +126,8 @@ export interface McpToolError {
   isPolicyCheckUnavailable?: true;
   /** Posts waiting on the review card before they are scheduled (#13003). */
   scheduleReview?: McpScheduleReviewResult;
+  /** Releases that exist but are paused for review: never create them again. */
+  heldReleases?: McpHeldRelease[];
 }
 
 /** What the first, unconfirmed call learned about the brand Policy. */
@@ -147,6 +154,8 @@ export interface McpToolErrorResult {
 
 export interface McpToolFailureSignals {
   domainCode?: string;
+  /** The existing release this refusal paused, as the API names it. */
+  heldRelease?: McpHeldRelease;
   message?: string;
   retryAfterSeconds?: number;
   status?: number;
@@ -234,6 +243,7 @@ function compactToolError(error: McpToolError): McpToolError {
     ...(error.organizations ? { organizations: error.organizations } : {}),
     ...(error.batch ? { batch: error.batch } : {}),
     ...(error.scheduleReview ? { scheduleReview: error.scheduleReview } : {}),
+    ...(error.heldReleases?.length ? { heldReleases: error.heldReleases } : {}),
     ...(error.invalidReleases?.length
       ? { invalidReleases: error.invalidReleases }
       : {}),
@@ -270,6 +280,7 @@ export function mcpToolErrorResult(error: McpToolError): McpToolErrorResult {
           ...(error.errors ?? [])
             .filter((entry) => entry.message !== error.message)
             .map((entry) => `${entry.field}: ${entry.message}`),
+          heldReleaseText(error.heldReleases ?? []),
           error.retryAfterSeconds
             ? `Try again in ${error.retryAfterSeconds} seconds.`
             : '',
@@ -468,7 +479,7 @@ export function approvalPendingToolResult(
           kind: 'mcp_approval',
         }),
       });
-  const result = mcpToolErrorResult({
+  return mcpToolErrorResult({
     code: 'approval_pending',
     approvalId: approval.id,
     toolName: approval.toolName,
@@ -495,22 +506,10 @@ export function approvalPendingToolResult(
           ? ' You can also approve or decline it here.'
           : '') +
         approvalCostNote(estimate),
-    // A batch is read and approved on its own page, so its text links that page
-    // directly: the general queue would leave the person to find the week.
-    nextStepUrl: approvalsUrl(
-      approval,
-      batch ? reviewPath : createPublishingApprovalsRoute(),
-    ),
+    // Text and structure link this exact approval (#7340): the general queue
+    // would open whichever request comes first (#15179).
+    nextStepUrl: approvalsUrl(approval, reviewPath),
   });
-  // Display text of any other approval stays free of ids; the structured link
-  // opens this exact approval in the Genfeed review inbox (#7340).
-  return {
-    ...result,
-    structuredContent: {
-      ...result.structuredContent,
-      nextStepUrl: approvalsUrl(approval, reviewPath),
-    },
-  };
 }
 
 /**
@@ -554,7 +553,7 @@ export function scheduleReviewPendingToolResult(
   const left = review.batch.invalid.length
     ? ` ${review.batch.invalid.length} invalid ${review.batch.invalid.length === 1 ? 'release was' : 'releases were'} left out; see invalidReleases.`
     : '';
-  const result = mcpToolErrorResult({
+  return mcpToolErrorResult({
     code: 'approval_pending',
     approvalId: approval.id,
     toolName: approval.toolName,
@@ -574,19 +573,8 @@ export function scheduleReviewPendingToolResult(
         : 'This goes to YouTube, so only their Approve on the card or in Genfeed at nextStepUrl schedules it; a yes in this conversation does not.') +
       left +
       policyMessage(policy, true),
-    // As for any approval, the display text of one release stays free of ids.
-    nextStepUrl: approvalsUrl(
-      approval,
-      review.isBatch ? reviewPath : createPublishingApprovalsRoute(),
-    ),
+    nextStepUrl: approvalsUrl(approval, reviewPath),
   });
-  return {
-    ...result,
-    structuredContent: {
-      ...result.structuredContent,
-      nextStepUrl: approvalsUrl(approval, reviewPath),
-    },
-  };
 }
 
 function batchPendingMessage(batch: IScheduledReleaseBatchPending): string {
@@ -670,6 +658,7 @@ function readBodySignals(body: unknown): Partial<McpToolFailureSignals> {
   const meta = [body.meta, first?.meta].find(isRecord);
   return {
     domainCode: domainCode ?? memberCode,
+    heldRelease: readHeldRelease(meta?.heldRelease),
     message: message ?? memberDetail,
     title: title ?? memberTitle,
     upgradeUrl:
@@ -754,6 +743,26 @@ function positiveSeconds(value: number | undefined): number | undefined {
   return Math.ceil(value);
 }
 
+/** A hold with the release it paused, and the page that reviews it. */
+export function heldToolError(
+  held: McpHeldRelease | undefined,
+  error: Pick<McpToolError, 'code' | 'message'>,
+): McpToolError {
+  return compactToolError({
+    ...error,
+    ...(held
+      ? { heldReleases: [held], nextStepUrl: held.targets[0]?.reviewUrl }
+      : {}),
+  });
+}
+
+/** The release a failed call left paused, when the API named one. */
+export function readFailureHeldRelease(
+  error: unknown,
+): McpHeldRelease | undefined {
+  return readMcpToolFailureSignals(error).heldRelease;
+}
+
 export function classifyMcpToolFailure(
   signals: McpToolFailureSignals,
 ): McpToolError | null {
@@ -775,15 +784,21 @@ export function classifyMcpToolFailure(
   }
 
   if (domainCode === 'brand_policy_check_unavailable') {
-    return compactToolError({
+    return heldToolError(signals.heldRelease, {
       code: 'policy_check_unavailable',
       message:
-        'The brand Policy check is unavailable and publishing is held. Resume the existing release to check again; do not create another release. A member can also review it in Genfeed.',
+        'The brand Policy check is unavailable and publishing is held. ' +
+        // A held post names its own reason: a draft too long for the check
+        // stays held however often it is resumed.
+        (signals.heldRelease
+          ? 'Do not'
+          : 'Resume the existing release to check again; do not') +
+        ' create another release. A member can also review it in Genfeed.',
     });
   }
 
   if (domainCode === MEMBER_APPROVAL_REQUIRED_CODE) {
-    return compactToolError({
+    return heldToolError(signals.heldRelease, {
       code: 'publishing_held',
       message:
         'This brand requires a person to approve every post, and a yes reported by an agent does not count. Nothing was published. If this created a release, it is paused: ask the person to open it in Genfeed and approve it there. Do not create another release.',
@@ -794,7 +809,7 @@ export function classifyMcpToolFailure(
     domainCode === 'brand_policy_held' ||
     domainCode === 'branded_receipt_held'
   ) {
-    return compactToolError({
+    return heldToolError(signals.heldRelease, {
       code: 'publishing_held',
       message:
         'Publishing is held by the brand Policy or generation review. A member must review the existing release in Genfeed before it can publish. If the post is paused, its page lists why it was held under Needs you, with an Approve and schedule button. If the post is back to a draft, it has no such button: the member opens the post and schedules it again from there. Do not create another release.',

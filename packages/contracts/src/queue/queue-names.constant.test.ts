@@ -10,6 +10,7 @@ import {
   HEYGEN_POLL_QUEUE,
   HIGGSFIELD_POLL_QUEUE,
   IMAGE_GENERATION_QUEUE,
+  INSTAGRAM_COMMENT_DM_QUEUE,
   MEDIA_MODERATION_QUEUE,
   MEDIA_PERCEPTION_QUEUE,
   NOTIFICATION_DELIVERY_QUEUE,
@@ -52,6 +53,7 @@ describe('queue-names.constant', () => {
     expect(BRAND_VISION_QUEUE).toBe('brand-vision');
     expect(TURBO_REWRITE_QUEUE).toBe('turbo-rewrite');
     expect(VIDEO_COMPLETION_QUEUE).toBe('video-completion');
+    expect(INSTAGRAM_COMMENT_DM_QUEUE).toBe('instagram-comment-dm');
   });
 
   it('preserves the platform schedule queue and price sync task names', () => {

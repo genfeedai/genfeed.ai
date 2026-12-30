@@ -74,6 +74,7 @@ describe('ImageResizeService', () => {
     uploads = new Map();
 
     const config = asConfigService({
+      cdnUrl: 'https://api.example.com',
       get ingredientsEndpoint() {
         return 'https://api.example.com/ingredients';
       },
@@ -125,6 +126,12 @@ describe('ImageResizeService', () => {
       },
     } as unknown as SharedService;
     const authorizedUrls = {
+      findStoredMedia: async (organizationId: string, id: string) => {
+        const row = images.find((image) =>
+          isRowInFilter(image, { id, isDeleted: false, organizationId }),
+        );
+        return row ? { id, objectKey: (row.s3Key as string) ?? null } : null;
+      },
       issueServerPublish: async (organizationId: string, ids: string[]) => {
         if (isGrantDenied) {
           throw new Error('Source denied');

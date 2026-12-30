@@ -44,20 +44,12 @@ output "migrate_task_definition_arn" {
   value = aws_ecs_task_definition.migrate.arn
 }
 
-output "credential_backfill_task_definition_arn" {
-  value = aws_ecs_task_definition.credential_backfill.arn
-}
-
 output "reference_data_sync_task_definition_arn" {
   value = aws_ecs_task_definition.reference_data_sync.arn
 }
 
 output "articles_seed_task_definition_arn" {
   value = aws_ecs_task_definition.articles_seed.arn
-}
-
-output "harness_profile_seed_task_definition_arn" {
-  value = try(aws_ecs_task_definition.harness_profile_seed[0].arn, null)
 }
 
 output "boot_smoke_task_definition_arn" {

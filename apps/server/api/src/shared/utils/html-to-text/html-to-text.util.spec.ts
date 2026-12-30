@@ -110,4 +110,14 @@ describe('htmlToText', () => {
 
     expect(result).toBe('Visible');
   });
+
+  // Publishers send this text to the network, some of them after two passes.
+  it('keeps a placeholder that only looks like a tag', () => {
+    const post = 'Save qa/clip-<shot_id>.png\n\nThen stop.';
+
+    expect(htmlToText(post)).toBe(post);
+    expect(htmlToText(htmlToText('<p>clip-&lt;shot_id&gt;.png</p>'))).toBe(
+      'clip-<shot_id>.png',
+    );
+  });
 });

@@ -89,6 +89,18 @@
     "vocabulary": {
       "helper": "Un mot ou une expression préférés par ligne.",
       "label": "Vocabulaire"
+    },
+    "systemDirectives": {
+      "label": "À toujours respecter",
+      "helper": "Consignes suivies par chaque texte de cette marque. Une par ligne."
+    },
+    "styleDirectives": {
+      "label": "Style",
+      "helper": "Le ton que doit avoir le texte. Une par ligne."
+    },
+    "evaluationCriteria": {
+      "label": "Critères d’un brouillon",
+      "helper": "Ce sur quoi un brouillon est jugé. Un par ligne."
     }
   },
   "learning": {
@@ -175,7 +187,8 @@
     "examples": "Exemples",
     "identity": "Identité",
     "structure": "Structure",
-    "thesis": "Thèse"
+    "thesis": "Thèse",
+    "instructions": "Consignes de rédaction"
   },
   "title": "Règles de contenu"
 }

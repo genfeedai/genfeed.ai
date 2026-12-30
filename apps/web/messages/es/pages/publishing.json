@@ -292,26 +292,6 @@
     "openPost": "Abrir la publicación",
     "pausedHold": "Esta publicación está en pausa, así que el publicador no la enviará a la hora programada.",
     "resume": "Reanudar la publicación",
-    "engagement": {
-      "approval": "Aprobación",
-      "auto": "Auto",
-      "comments": "Comentarios",
-      "createRule": "Crear regla",
-      "engagementRate": "Tasa de interacción",
-      "followUpComment": "Comentario de seguimiento",
-      "likes": "Me gusta",
-      "loading": "Cargando las reglas…",
-      "notTriggered": "Aún no se ha activado.",
-      "reconnectAccounts": "Reconecta las cuentas",
-      "repost": "Republicar",
-      "rulesFireOncePrefix": "Las reglas se activan como máximo una vez por destino.",
-      "rulesFireOnceSuffix": "si una regla no es elegible.",
-      "shares": "Compartidos",
-      "thresholdSummary": "Umbral {threshold} · {mode}",
-      "title": "Automatización",
-      "triggerHistory": "Historial de activaciones",
-      "views": "Visualizaciones"
-    },
     "manualPost": {
       "back": "Atrás",
       "confirmPosted": "Confirmar publicación",
@@ -467,22 +447,13 @@
   },
   "review": {
     "lineage": {
-      "action": "Acción",
-      "copyOnlyOutput": "Salida solo para copiar",
-      "ingredient": "Ingrediente",
-      "notRecorded": "Sin registrar",
       "openDraft": "Abrir el borrador",
       "openSourceStory": "Abrir la noticia de origen",
       "openWorkflowRun": "Abrir la ejecución del flujo de trabajo",
-      "post": "Publicación",
-      "recipe": "Receta",
-      "run": "Ejecución",
       "sourceType": "Tipo de fuente",
       "title": "Procedencia",
       "topic": "Tema",
-      "variant": "Variante",
-      "workflow": "Flujo de trabajo",
-      "workflowRun": "Ejecución del flujo de trabajo"
+      "workflow": "Flujo de trabajo"
     },
     "inbox": {
       "loadFailed": "No se pudieron cargar las aprobaciones de flujos de trabajo y MCP",
@@ -529,11 +500,7 @@
     "assignment": {
       "unavailable": "Miembro no disponible",
       "unassigned": "Sin asignar",
-      "description": "Asigna a un compañero responsable. Esto no cambia la decisión de revisión.",
-      "member": "Miembro del equipo",
-      "assign": "Asignar",
-      "unassign": "Quitar asignación",
-      "placeholder": "Elige a un compañero"
+      "member": "Miembro del equipo"
     },
     "decision": {
       "alreadyApproved": "Este elemento ya está aprobado.",
@@ -554,7 +521,9 @@
         "wrong_facts": "Datos incorrectos",
         "weak_visual": "Mala imagen",
         "other": "Otra cosa"
-      }
+      },
+      "approveFor": "Aprobar para {date}",
+      "chooseTime": "Elige una hora"
     },
     "detail": {
       "noCaption": "Aún no se ha generado texto para este elemento.",
@@ -564,26 +533,14 @@
       "title": "Detalles",
       "savedNotes": "Notas guardadas",
       "created": "Creado",
-      "scheduled": "Programado",
-      "postDraft": "Borrador de publicación",
       "state": "Estado de revisión",
       "notScheduled": "Sin programar",
-      "draftLinked": "Borrador vinculado",
-      "noDraftLinked": "Sin borrador vinculado"
+      "draft": "Borrador"
     },
     "approval": {
       "title": "Aprobación de publicación",
-      "description": "La aprobación cubre esta versión, destino, momento y política. Un agente conectado también puede publicar tras comunicar tu sí, y el registro de abajo lo indica.",
-      "version": "Versión",
-      "destination": "Destino",
-      "timing": "Momento",
-      "policy": "Política",
       "status": "Estado",
-      "pinnedOnApproval": "Fijado en la aprobación",
-      "notSelected": "No seleccionado",
-      "publishNow": "Publicar ahora",
-      "requiresConfirmation": "Requiere confirmación de publicación",
-      "awaitingTypedApproval": "Esperando aprobación escrita"
+      "publishNow": "Publicar ahora"
     },
     "approvalMethod": {
       "app": "Aprobado en Genfeed",
@@ -614,9 +571,7 @@
       "scheduledAt": "Sale"
     },
     "gate": {
-      "title": "Control previo a la publicación",
-      "score": "Puntuación global",
-      "notRecorded": "Sin registrar"
+      "score": "Puntuación global"
     },
     "titles": {
       "draftPost": "Borrador de publicación",
@@ -631,25 +586,19 @@
         "request_changes": "Cambios solicitados",
         "unset": "Sin revisar"
       },
-      "avatarAlt": "Foto de perfil de {name}"
+      "avatarAlt": "Foto de perfil de {name}",
+      "empty": "Aún no hay decisiones"
     },
     "outcome": {
       "title": "Resultado de la publicación",
-      "status": "Estado de la publicación",
-      "externalId": "ID externo",
       "published": "Publicada",
       "lastAttempt": "Último intento",
       "retryCount": "Número de reintentos",
-      "performance": "Instantánea de rendimiento",
       "views": "Visualizaciones",
       "likes": "Me gusta",
       "comments": "Comentarios",
       "shares": "Compartidos",
       "engagement": "Interacción",
-      "notLinked": "Sin vincular",
-      "notPublished": "Sin publicar",
-      "noAttempts": "Sin intentos registrados",
-      "notSynced": "Sin sincronizar",
       "openPublished": "Abrir la URL publicada"
     },
     "queue": {
@@ -681,7 +630,8 @@
       "position": "{position} de {total}",
       "allBatches": "Todos los lotes",
       "showAllStatuses": "Mostrar todos los estados",
-      "selectPiece": "Seleccionar {title}"
+      "selectPiece": "Seleccionar {title}",
+      "bulkSkipped": "{count, plural, one {# pieza necesita una cuenta o una hora. Ábrela para elegir.} other {# piezas necesitan una cuenta o una hora. Abre cada una para elegir.}}"
     },
     "filters": {
       "label": "Estado",
@@ -737,7 +687,7 @@
     "late": {
       "badge": "Atrasado",
       "newDate": "Su hora ya pasó. ¿Cuándo debe salir?",
-      "bulkSkipped": "{count, plural, one {# pieza atrasada necesita una nueva fecha. Ábrela para elegirla.} other {# piezas atrasadas necesitan una nueva fecha. Abre cada una para elegirla.}}"
+      "firstDate": "¿Cuándo debe salir?"
     },
     "undo": {
       "undo": "Deshacer",
@@ -746,6 +696,37 @@
       "approve": "{count, plural, one {Aprobado.} other {# piezas aprobadas.}}",
       "reject": "{count, plural, one {Rechazado.} other {# piezas rechazadas.}}",
       "request_changes": "Cambios solicitados."
+    },
+    "target": {
+      "title": "Publicación",
+      "goesTo": "Va a {accounts}",
+      "chooseAccount": "Elige una cuenta",
+      "accounts": "Cuentas",
+      "connect": "Conectar {network}",
+      "connectAny": "Conectar una cuenta",
+      "notConnected": "Aún no hay ninguna cuenta de {network} conectada",
+      "noAccount": "Aún sin cuenta",
+      "network": "Red",
+      "time": "Sale",
+      "notChosen": "Sin elegir"
+    },
+    "ruleRewrite": {
+      "title": "Regla de marca sugerida",
+      "reasons": {
+        "off_voice": "Rechazaste {count} borradores porque no sonaban como tú.",
+        "weak_idea": "Rechazaste {count} borradores porque la idea era floja.",
+        "wrong_facts": "Rechazaste {count} borradores porque los datos eran incorrectos.",
+        "other": "Rechazaste {count} borradores y explicaste el motivo en tus notas."
+      },
+      "now": "Ahora:",
+      "better": "Mejor:",
+      "added": "Regla nueva:",
+      "accept": "Usar la regla nueva",
+      "keep": "Mantener la anterior",
+      "keepAll": "Dejar las reglas como están",
+      "saved": "La regla nueva se ha guardado. Los próximos borradores la seguirán.",
+      "changed": "La regla cambió mientras tanto, así que no se sustituyó nada.",
+      "failed": "No se pudo guardar tu elección. Inténtalo de nuevo."
     }
   },
   "newsletter": {

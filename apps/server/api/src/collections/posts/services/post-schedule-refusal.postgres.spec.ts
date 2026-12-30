@@ -260,6 +260,10 @@ describe.skipIf(!connectionString)(
         lifecycle,
         approvals as never,
         { enqueue } as never,
+        {
+          refreshForBooking: async () => {},
+          refreshForPosts: async () => {},
+        } as never,
       ).start(organizationId, userId, campaign.id);
 
       const row = await prisma.post.findUniqueOrThrow({

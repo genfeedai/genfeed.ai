@@ -5,6 +5,7 @@ import {
 } from '@api/action-origin/youtube-app-only.testing';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
+import { turboRunItemRows } from '@api/services/turbo-run/turbo-run-item-rows.testing';
 import { TurboRunRewriteService } from '@api/services/turbo-run/turbo-run-rewrite.service';
 import {
   ActivityKey,
@@ -77,7 +78,7 @@ function setup() {
       findFirst: vi.fn().mockResolvedValue({
         id: 'run-1',
         brandId: 'brand-1',
-        items,
+        turboRunItems: turboRunItemRows(items),
         updatedAt,
       }),
     },
@@ -208,7 +209,7 @@ describe('TurboRunRewriteService', () => {
       prisma.turboRun.findFirst.mockResolvedValue({
         id: 'run-1',
         brandId,
-        items,
+        turboRunItems: turboRunItemRows(items),
         updatedAt,
       });
 
@@ -425,7 +426,9 @@ describe('TurboRunRewriteService', () => {
         prisma.turboRun.findFirst.mockResolvedValue({
           brandId: 'brand-1',
           id: 'run-1',
-          items: [{ ...items[1], platform: 'youtube' }],
+          turboRunItems: turboRunItemRows([
+            { ...items[1], platform: 'youtube' },
+          ]),
           updatedAt,
         });
         await expect(

@@ -38,11 +38,17 @@ export interface SidePanelScopeState {
   readonly tabs: readonly SidePanelAppTab[];
 }
 
-/** A creative tool open beside the conversation; it takes the Details tab. */
+/**
+ * What sits beside the conversation: a creative tool opened from it, or the
+ * open project's own output. It takes the Details tab.
+ */
 export interface SidePanelTool {
+  /** The node an open project draws its output into. */
+  readonly body?: HTMLElement;
   readonly key: string;
   readonly label: string;
-  readonly onClose: () => void;
+  /** Absent for a project's own output: its tab stays, closing hides it. */
+  readonly onClose?: () => void;
 }
 
 export interface SidePanelContextValue {
@@ -63,6 +69,7 @@ export interface SidePanelContextValue {
   readonly openTab: (tab: SidePanelTab) => void;
   /** Identifies the organization and brand the tabs belong to. */
   readonly scopeKey: string;
+  readonly setTopbarSlot: (element: HTMLElement | null) => void;
   readonly setTool: (tool: SidePanelTool | null) => void;
   /** The list takes focus when a person asked for it, not after a reload. */
   readonly shouldFocusList: boolean;
@@ -73,6 +80,13 @@ export interface SidePanelContextValue {
   /** The top bar's toggle, where focus goes when the panel closes. */
   readonly toggleRef: RefObject<HTMLButtonElement | null>;
   readonly tool: SidePanelTool | null;
+  /** Where the page's conversation puts its title, after the breadcrumb. */
+  readonly topbarSlot: HTMLElement | null;
+}
+
+export interface ConversationOutputPageProps {
+  /** The open project's output, shown in the side panel. */
+  readonly children: ReactNode;
 }
 
 export interface SidePanelProviderProps {
@@ -106,6 +120,8 @@ export interface SidePanelListProps {
   readonly isError: boolean;
   readonly isLoading: boolean;
   readonly onRetry: () => void;
+  /** Loading placeholder in the shape of the list; rows by default. */
+  readonly skeleton?: ReactNode;
   /** The page with the whole list. */
   readonly viewAll: { readonly href: string; readonly label: string };
 }

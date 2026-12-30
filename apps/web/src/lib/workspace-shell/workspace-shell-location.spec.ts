@@ -149,7 +149,7 @@ describe('workspace shell URL restoration', () => {
   it('restores the no-parameter Library picker over the exact base route', () => {
     expect(
       restoreWorkspaceShellLocation({
-        pathname: '/acme/moonrise/publishing/remix',
+        pathname: '/acme/moonrise/publishing/posts',
         searchParams: new URLSearchParams({
           overlay: 'library-picker',
           thread: 'thread-1',

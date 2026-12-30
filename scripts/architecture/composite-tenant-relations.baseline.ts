@@ -96,8 +96,6 @@ export const COMPOSITE_TENANT_RELATION_BASELINE: readonly string[] = [
   'EmailClick.message',
   'EmailConversion.message',
   'EmailMessage.delivery',
-  'EngagementRule.brand',
-  'EngagementRule.postGroup',
   'Folder.brand',
   'Folder.parent',
   'Folder.tags',

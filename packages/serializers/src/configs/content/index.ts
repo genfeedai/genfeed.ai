@@ -31,7 +31,6 @@ export * from '@serializers/configs/content/context-entry.config';
 export * from '@serializers/configs/content/dashboard-layout.config';
 export * from '@serializers/configs/content/distribution.config';
 export * from '@serializers/configs/content/editor-project.config';
-export * from '@serializers/configs/content/engagement-rule.config';
 export * from '@serializers/configs/content/ingredient.config';
 export * from '@serializers/configs/content/ingredient-generation-cost.config';
 export * from '@serializers/configs/content/insight.config';

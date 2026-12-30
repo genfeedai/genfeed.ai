@@ -8,7 +8,6 @@ import {
 } from '@api/collections/posts/services/post-document-projection.util';
 import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import {
-  resolveTurboRunItems,
   type TurboRunConfig,
   type TurboRunItemFull,
   type TurboRunWithConfig,
@@ -23,10 +22,12 @@ import {
   TurboRunItemStatus,
 } from '@genfeedai/contracts';
 import type {
+  ITurboRunItem,
   ITurboRunReviewEvent,
   ITurboRunReviewEventReviewer,
   ITurboRunSummary,
 } from '@genfeedai/contracts/interfaces';
+import type { Post } from '@genfeedai/prisma';
 import { serializeTurboRunItemAssignee } from '@genfeedai/serializers';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -72,6 +73,25 @@ function isPublished(status: PostStatus | undefined): boolean {
   );
 }
 
+/** The remix hand-off marks a remix that was made for an ad. */
+function isAdDraft(item: TurboRunItemFull): boolean {
+  return Boolean(item.contentRunId) && item.publishIntent === 'campaign';
+}
+
+/** Where the post itself goes and when, as it stands now. */
+function toPostTarget(
+  post: Pick<Post, 'credentialId' | 'platform' | 'scheduledDate'> | undefined,
+): Pick<
+  ITurboRunItem,
+  'postCredentialId' | 'postPlatform' | 'postScheduledDate'
+> {
+  return {
+    postCredentialId: post?.credentialId ?? undefined,
+    postPlatform: post?.platform ?? undefined,
+    postScheduledDate: post?.scheduledDate?.toISOString(),
+  };
+}
+
 @Traced()
 @Injectable()
 export class TurboRunSummaryService {
@@ -91,10 +111,7 @@ export class TurboRunSummaryService {
     turboRuns: TurboRunWithConfig[],
   ): Promise<ITurboRunSummary[]> {
     const turboRunItemsById = new Map(
-      turboRuns.map((turboRun) => [
-        turboRun.id,
-        resolveTurboRunItems(turboRun),
-      ]),
+      turboRuns.map((turboRun) => [turboRun.id, turboRun.items]),
     );
     const { analyticsMap, linkedPostMap, memberIdentityMap } =
       await this.loadSummaryRelations(turboRuns, turboRunItemsById);
@@ -174,6 +191,7 @@ export class TurboRunSummaryService {
             gateOverallScore: item.gateOverallScore,
             gateReasons: item.gateReasons ?? [],
             id: item.id,
+            isAdDraft: isAdDraft(item),
             mediaUrl: item.mediaUrl,
             opportunitySourceType: item.opportunitySourceType,
             opportunitySourceUrl: item.opportunitySourceUrl,
@@ -187,6 +205,7 @@ export class TurboRunSummaryService {
             postPromptUsed: linkedPost?.promptUsed ?? undefined,
             postPublishedAt: receipt?.publishedAt?.toISOString(),
             postRetryCount: linkedPost?.retryCount,
+            ...toPostTarget(linkedPost),
             postStatus: receipt || !isPublished(status) ? status : undefined,
             postTotalComments: analytics?.totalComments,
             postTotalLikes: analytics?.totalLikes,
@@ -249,6 +268,7 @@ export class TurboRunSummaryService {
         ? await this.prisma.post.findMany({
             select: {
               ...POST_STATUS_SELECT,
+              credentialId: true,
               generationId: true,
               id: true,
               lastAttemptAt: true,
@@ -259,6 +279,7 @@ export class TurboRunSummaryService {
               reviewedAt: true,
               reviewFeedback: true,
               reviewVersionPinId: true,
+              scheduledDate: true,
               publishApproval: true,
               url: true,
             },

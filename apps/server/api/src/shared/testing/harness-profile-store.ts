@@ -51,6 +51,8 @@ export function createHarnessProfileStore(
 ) {
   const profiles: StoredHarnessProfile[] = [];
   const revisions: StoredHarnessProfileRevision[] = [];
+  /** `brands.agent_config`, by brand id. */
+  const brandConfigs: Record<string, Record<string, unknown>> = {};
 
   const harnessProfile = {
     create: vi.fn(async ({ data }: { data: Partial<StoredHarnessProfile> }) => {
@@ -141,16 +143,52 @@ export function createHarnessProfileStore(
     ),
   };
 
+  const ownsBrand = (where: Where) =>
+    brandOrganizations[where.id as string] === where.organizationId &&
+    where.isDeleted === false;
+
   const prisma = {
-    $transaction: vi.fn(async (work: (tx: unknown) => Promise<unknown>) =>
-      work(prisma),
-    ),
+    // A thrown error rolls the profiles back, as the database would.
+    $transaction: vi.fn(async (work: (tx: unknown) => Promise<unknown>) => {
+      const before = profiles.map((row) => ({ ...row }));
+      try {
+        return await work(prisma);
+      } catch (error) {
+        for (const [index, row] of before.entries()) {
+          Object.assign(profiles[index], row);
+        }
+        throw error;
+      }
+    }),
     brand: {
       findFirst: vi.fn(async ({ where }: { where: Where }) =>
-        brandOrganizations[where.id as string] === where.organizationId &&
-        where.isDeleted === false
-          ? { id: where.id }
+        ownsBrand(where)
+          ? {
+              agentConfig: structuredClone(
+                brandConfigs[where.id as string] ?? {},
+              ),
+              id: where.id,
+            }
           : null,
+      ),
+      updateMany: vi.fn(
+        async ({
+          data,
+          where,
+        }: {
+          data: { agentConfig: Record<string, unknown> };
+          where: Where & { agentConfig: { equals: unknown } };
+        }) => {
+          const id = where.id as string;
+          const isUnchanged =
+            JSON.stringify(brandConfigs[id] ?? {}) ===
+            JSON.stringify(where.agentConfig.equals);
+          if (!ownsBrand(where) || !isUnchanged) {
+            return { count: 0 };
+          }
+          brandConfigs[id] = data.agentConfig;
+          return { count: 1 };
+        },
       ),
     },
     harnessProfile,
@@ -158,6 +196,7 @@ export function createHarnessProfileStore(
   };
 
   return {
+    brandConfigs,
     prisma: asPrismaService(prisma),
     profiles,
     revisions,

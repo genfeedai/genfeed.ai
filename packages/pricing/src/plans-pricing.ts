@@ -162,6 +162,45 @@ export const PAYG_CREDITS_PER_USD = 100;
 export const PAYG_MIN_PURCHASE_USD = 10;
 export const PAYG_MAX_PURCHASE_USD = 10_000;
 
+/**
+ * What 100 PAYG credits cost, in cents, for each currency Checkout charges
+ * credits in. It mirrors the Stripe credits price: its dollar amount and its
+ * manual euro amount. Every other buyer is charged the dollar amount. Whole
+ * numbers keep the arithmetic exact: one credit costs 0.9 euro cents.
+ */
+export const PAYG_CENTS_PER_100_CREDITS = {
+  eur: 90,
+  usd: 10_000 / PAYG_CREDITS_PER_USD,
+} as const;
+export type PaygCurrency = keyof typeof PAYG_CENTS_PER_100_CREDITS;
+
+export function isPaygCurrency(currency: string): currency is PaygCurrency {
+  return Object.keys(PAYG_CENTS_PER_100_CREDITS).includes(currency);
+}
+
+/**
+ * The most credits whose price is `cents`. Stripe rounds quantity times price
+ * to a whole cent, so 1,006 credits (905.4 euro cents) are sold for 905: the
+ * half cent keeps a buyer from losing a credit to that rounding.
+ */
+export function paygCreditsForCents(
+  cents: number,
+  currency: PaygCurrency,
+): number {
+  return Math.floor((cents * 100 + 50) / PAYG_CENTS_PER_100_CREDITS[currency]);
+}
+
+/** The dollar cents that buy the same credits as `cents` of `currency`. */
+export function paygCentsToUsdCents(
+  cents: number,
+  currency: PaygCurrency,
+): number {
+  return Math.round(
+    (cents * PAYG_CENTS_PER_100_CREDITS.usd) /
+      PAYG_CENTS_PER_100_CREDITS[currency],
+  );
+}
+
 export interface LaunchPromotionProps {
   /** Stripe promotion code Checkout applies for the customer. */
   code: string;

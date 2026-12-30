@@ -46,21 +46,6 @@
       "sourceRoot": "api/src",
       "type": "application"
     },
-    "api-harness-profile-seed": {
-      "compilerOptions": {
-        "builder": {
-          "options": {
-            "configPath": "api/harness-profile-seed.webpack.config.cjs"
-          },
-          "type": "webpack"
-        },
-        "tsConfigPath": "api/tsconfig.app.json"
-      },
-      "entryFile": "seeds/harness-profile-seed.entrypoint",
-      "root": "api",
-      "sourceRoot": "api/src",
-      "type": "application"
-    },
     "api-reference-data-sync": {
       "compilerOptions": {
         "builder": {
@@ -72,21 +57,6 @@
         "tsConfigPath": "api/tsconfig.app.json"
       },
       "entryFile": "seeds/reference-data-sync.entrypoint",
-      "root": "api",
-      "sourceRoot": "api/src",
-      "type": "application"
-    },
-    "api-credential-backfill": {
-      "compilerOptions": {
-        "builder": {
-          "options": {
-            "configPath": "api/credential-backfill.webpack.config.cjs"
-          },
-          "type": "webpack"
-        },
-        "tsConfigPath": "api/tsconfig.app.json"
-      },
-      "entryFile": "scripts/backfill-credential-encryption",
       "root": "api",
       "sourceRoot": "api/src",
       "type": "application"
@@ -200,21 +170,6 @@
         "tsConfigPath": "workers/tsconfig.app.json"
       },
       "entryFile": "main",
-      "root": "workers",
-      "sourceRoot": "workers/src",
-      "type": "application"
-    },
-    "workers-default-queue-drain": {
-      "compilerOptions": {
-        "builder": {
-          "options": {
-            "configPath": "workers/default-queue-drain.webpack.config.cjs"
-          },
-          "type": "webpack"
-        },
-        "tsConfigPath": "workers/tsconfig.app.json"
-      },
-      "entryFile": "maintenance/default-queue-drain.entrypoint",
       "root": "workers",
       "sourceRoot": "workers/src",
       "type": "application"

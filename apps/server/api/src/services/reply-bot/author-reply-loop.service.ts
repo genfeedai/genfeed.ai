@@ -27,6 +27,7 @@ import type {
   AuthorReplyDraftResult,
   AuthorReplyInboxResult,
   AuthorReplySendResult,
+  AuthorResponder,
   EnsureAuthorResponderResult,
   RecordAuthorClosedLoopParams,
 } from '@api/services/reply-bot/author-reply-loop.types';
@@ -333,12 +334,7 @@ export class AuthorReplyLoopService implements OnModuleInit {
           mode: 'skipped',
         };
       }
-      let userAccessToken: string | undefined;
-      try {
-        userAccessToken = EncryptionUtil.decrypt(credential.accessToken);
-      } catch {
-        userAccessToken = credential.accessToken;
-      }
+      const userAccessToken = EncryptionUtil.decrypt(credential.accessToken);
       const result =
         await this.xActivitySubscriptionService.ensureSubscriptionForUser({
           externalUserId: credential.externalId,
@@ -798,14 +794,14 @@ export class AuthorReplyLoopService implements OnModuleInit {
   }
 
   /**
-   * Owner user id for billing/auto-send, from the active comment_responder
-   * config. A bot that is switched off has no owner to send for.
+   * The active comment_responder bot and its owner, who auto-sends are billed
+   * to and sent for. A bot that is switched off has no owner to send for.
    */
-  async findResponderOwnerUserId(
+  async findActiveResponder(
     organizationId: string,
     brandId: string,
     platform: ReplyBotPlatform = ReplyBotPlatform.TWITTER,
-  ): Promise<string | undefined> {
+  ): Promise<AuthorResponder | undefined> {
     const config = await this.findAuthorResponderConfig(
       organizationId,
       brandId,
@@ -816,7 +812,7 @@ export class AuthorReplyLoopService implements OnModuleInit {
     }
     // Scalar FK only — the Document `user` alias is undefined at runtime.
     return typeof config.userId === 'string' && config.userId
-      ? config.userId
+      ? { botConfigId: config.id, userId: config.userId }
       : undefined;
   }
 

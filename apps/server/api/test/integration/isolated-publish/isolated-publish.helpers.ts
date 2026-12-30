@@ -1,4 +1,5 @@
 import { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
+import { TikTokBookingAudienceService } from '@api/collections/credentials/services/tiktok-booking-audience.service';
 import { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import { PostGroupIdempotencyService } from '@api/collections/post-groups/services/post-group-idempotency.service';
 import { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
@@ -343,6 +344,7 @@ export async function createIsolatedPublishHarness(): Promise<IsolatedPublishHar
       PostGroupReadinessService,
       PostGroupsService,
       PostLifecycleService,
+      TikTokBookingAudienceService,
       {
         // The lane under test is the scheduler, not X billing: every post may go.
         provide: XPostingBillingGate,
@@ -460,7 +462,6 @@ export async function createIsolatedPublishHarness(): Promise<IsolatedPublishHar
         provide: PostRepeatSchedulerService,
         useValue: {
           materializeRecurrence: vi.fn().mockResolvedValue(undefined),
-          scheduleNextRepeat: vi.fn().mockResolvedValue(undefined),
         },
       },
       {

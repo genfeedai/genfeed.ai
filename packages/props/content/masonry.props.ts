@@ -133,6 +133,7 @@ export interface MasonryChildrenProps extends MasonryBaseProps {
   renderItem?: never;
   getItemAspectRatio?: never;
   getItemSpan?: never;
+  evenEndMinItems?: never;
   overscanPx?: never;
   pinnedKeys?: never;
   virtualizeThreshold?: never;
@@ -149,6 +150,13 @@ export interface VirtualizedMasonryProps<T = unknown> extends MasonryBaseProps {
   ) => number | string | null | undefined;
   /** Columns an item takes: two for a landscape video, one otherwise. */
   getItemSpan?: (item: T, index: number) => number;
+  /**
+   * For a short, fixed set: every column ends on one line. Shows at least this
+   * many items, and the ones after that only where they close a hole. Items may
+   * change place, and the last tile of a column gets a height of its own, so
+   * `renderItem` must fill its tile (`h-full`).
+   */
+  evenEndMinItems?: number;
   overscanPx?: number;
   pinnedKeys?: ReadonlySet<string>;
   virtualizeThreshold?: number;

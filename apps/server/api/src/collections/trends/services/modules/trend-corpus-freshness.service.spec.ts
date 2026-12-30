@@ -114,12 +114,6 @@ const trendDocs: TrendDoc[] = [
     sourcePreviewCachedAt: '2026-06-01T00:00:00.000Z',
     sourcePreviewState: 'live',
   }),
-  makeTrend('trend_prelaunch', 'linkedin', {
-    prelaunchCorpus: true,
-    source: 'public-reference',
-    sourcePreviewCachedAt: '2026-06-01T00:00:00.000Z',
-    sourcePreviewState: 'fallback',
-  }),
 ];
 
 describe('TrendCorpusFreshnessService', () => {
@@ -174,7 +168,7 @@ describe('TrendCorpusFreshnessService', () => {
 
     expect(result.status).toBe('stale');
     expect(result.summary).toMatchObject({
-      activeTrends: 5,
+      activeTrends: 4,
       failingProviders: 3,
       freshSegments: 2,
       referenceRecords: 2,
@@ -200,11 +194,6 @@ describe('TrendCorpusFreshnessService', () => {
       'stale_source_preview',
       'empty_source_preview',
     ]);
-    expect(
-      result.providerFailures.some(
-        (failure) => failure.provider === 'public-reference',
-      ),
-    ).toBe(false);
   });
 
   it('ignores stale JSON flags when canonical columns mark a trend inactive', async () => {

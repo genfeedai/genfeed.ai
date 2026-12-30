@@ -75,6 +75,13 @@ export interface HarnessThesisSectionProps {
   onListChange: HarnessListChange;
 }
 
+type RulesListChange = (section: 'rules', key: string, value: string) => void;
+
+export interface HarnessInstructionsSectionProps {
+  draft: ICreateHarnessProfilePayload;
+  onListChange: RulesListChange;
+}
+
 export interface HarnessExamplesSectionProps {
   draft: ContentRulesDraft;
   onRuleRowsChange: HarnessRuleRowsChange;

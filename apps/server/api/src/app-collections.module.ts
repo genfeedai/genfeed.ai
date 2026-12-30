@@ -57,7 +57,6 @@ import { ElementsMoodsModule } from '@api/collections/elements/moods/moods.modul
 import { ElementsScenesModule } from '@api/collections/elements/scenes/scenes.module';
 import { ElementsSoundsModule } from '@api/collections/elements/sounds/sounds.module';
 import { ElementsStylesModule } from '@api/collections/elements/styles/styles.module';
-import { EngagementRulesModule } from '@api/collections/engagement-rules/engagement-rules.module';
 import { EvaluationsModule } from '@api/collections/evaluations/evaluations.module';
 import { FoldersModule } from '@api/collections/folders/folders.module';
 import { FontFamiliesModule } from '@api/collections/font-families/font-families.module';
@@ -139,7 +138,6 @@ import { AgentThreadingModule } from '@api/services/agent-threading/agent-thread
 import { StillBrandLayerModule } from '@api/services/still-brand-layer/still-brand-layer.module';
 import { WorkspaceTaskRollupModule } from '@api/services/task-orchestration/workspace-task-rollup.module';
 import { PresignedUploadHttpModule } from '@api/services/uploads/presigned-upload-http.module';
-import { AgentWorkflowsModule } from '@api/workflows/agent-workflows.module';
 import { Module } from '@nestjs/common';
 
 @Module({
@@ -201,7 +199,6 @@ import { Module } from '@nestjs/common';
     ElementsSoundsModule,
     ElementsStylesModule,
     EvaluationsModule,
-    EngagementRulesModule,
     FoldersModule,
     FontFamiliesModule,
     GifsModule,
@@ -281,7 +278,6 @@ import { Module } from '@nestjs/common';
     VotesModule,
     AdWatchedAdvertisersModule,
     WorkflowExecutionsModule,
-    AgentWorkflowsModule,
     PresignedUploadHttpModule,
     WorkspaceTaskRollupModule,
     WorkflowsModule,

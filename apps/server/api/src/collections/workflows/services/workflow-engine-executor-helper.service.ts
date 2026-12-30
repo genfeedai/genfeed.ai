@@ -489,10 +489,10 @@ export class WorkflowEngineExecutorHelperService {
     }
 
     const sourceIngredientId = this.extractIngredientId(source);
-    if (sourceIngredientId && this.ingredientsService) {
-      const sourceIngredient = await this.ingredientsService.findOneSelect(
-        scopedWhere(organizationId, { id: sourceIngredientId }),
-        { brandId: true },
+    if (sourceIngredientId) {
+      const sourceIngredient = await this.findMediaRecord(
+        sourceIngredientId,
+        organizationId,
       );
 
       // Read the scalar FK (`brandId`) — the Mongo-era `brand` alias is
@@ -521,6 +521,64 @@ export class WorkflowEngineExecutorHelperService {
     return id;
   }
 
+  /**
+   * The Library asset a node input names. A media URL names the stored file
+   * (`ingredients/videos/<uuid>`), and for an upload that uuid is not the asset
+   * id, so a long id also matches the asset whose storage key ends with it. An
+   * id match wins; a file name that two assets store is refused.
+   */
+  private async findMediaRecord(id: string, organizationId: string) {
+    if (!this.ingredientsService) {
+      return null;
+    }
+    const exact = await this.ingredientsService.findOneSelect(
+      { id, organizationId, isDeleted: false },
+      { brandId: true, category: true, id: true, s3Key: true, status: true },
+    );
+    if (exact || id.length < STORAGE_KEY_ID_MIN_LENGTH) {
+      return exact;
+    }
+    const stored = await this.ingredientsService.find({
+      organizationId,
+      isDeleted: false,
+      s3Key: { endsWith: `/${escapeLikeWildcards(id)}` },
+    });
+    if (stored.length > 1) {
+      throw new Error(
+        'Media asset is ambiguous: more than one Library asset stores this file',
+      );
+    }
+    return stored[0] ?? null;
+  }
+
+  /**
+   * The Library asset id behind a node input, found by id or stored file. A
+   * name no asset answers to is returned as is, for the caller's own check.
+   */
+  async resolveMediaAssetId(
+    value: unknown,
+    organizationId: string,
+  ): Promise<string> {
+    const id = this.requireMediaAssetId(value);
+    const asset = await this.findMediaRecord(id, organizationId);
+    return asset ? String(asset.id) : id;
+  }
+
+  /**
+   * The unsigned link to the file a video asset stores, for when authorized
+   * delivery is off. An upload's file is not named after its asset id.
+   */
+  async buildStoredVideoUrl(
+    assetId: string,
+    organizationId: string,
+  ): Promise<string> {
+    const asset = await this.findMediaRecord(assetId, organizationId);
+    const stored = asset?.s3Key?.match(INGREDIENT_PATH_PATTERN);
+    return stored
+      ? this.buildIngredientUrl(stored[2], stored[1])
+      : this.buildVideoIngredientUrl(assetId);
+  }
+
   async requireMediaAsset(
     value: unknown,
     organizationId: string,
@@ -539,10 +597,7 @@ export class WorkflowEngineExecutorHelperService {
         'Select a saved Library media asset before running this node',
       );
     }
-    const asset = await this.ingredientsService.findOneSelect(
-      { id, organizationId, isDeleted: false },
-      { brandId: true, category: true, s3Key: true, status: true },
-    );
+    const asset = await this.findMediaRecord(id, organizationId);
     if (
       !asset ||
       !categories.includes(asset.category as IngredientCategory) ||
@@ -589,12 +644,13 @@ export class WorkflowEngineExecutorHelperService {
     ) {
       throw new Error('Media asset has an unsupported storage location');
     }
+    const assetId = String(asset.id);
     return {
-      id,
+      id: assetId,
       brandId: asset.brandId,
       category: asset.category as IngredientCategory,
       ...(stored ? { objectKey: stored[0] } : {}),
-      storageKey: stored?.[2] ?? id,
+      storageKey: stored?.[2] ?? assetId,
       storageType,
     };
   }
@@ -693,20 +749,25 @@ export class WorkflowEngineExecutorHelperService {
     return undefined;
   }
 
+  /** The link saved in a media input node, if it has one. */
+  readSavedMediaUrl(node: ExecutableNode): string | undefined {
+    const linkField =
+      this.readConfigString(node.config, 'source') === 'url'
+        ? 'url'
+        : 'selectedResolvedUrl';
+    return (
+      this.readConfigString(node.config, 'resolvedUrl') ??
+      this.readConfigString(node.config, linkField)
+    );
+  }
+
   resolveConfiguredMediaInput(
     node: ExecutableNode,
     defaultCategory: 'image' | 'video',
   ): string {
     const source = this.readConfigString(node.config, 'source') ?? 'library';
-    const resolvedUrl =
-      this.readConfigString(node.config, 'resolvedUrl') ??
-      (source === 'url'
-        ? this.readConfigString(node.config, 'url')
-        : this.readConfigString(node.config, 'selectedResolvedUrl'));
-
-    if (resolvedUrl) {
-      return resolvedUrl;
-    }
+    const savedUrl = this.readSavedMediaUrl(node);
+    if (savedUrl) return savedUrl;
 
     const itemId = this.readConfigString(node.config, 'itemId');
     if (!itemId) {

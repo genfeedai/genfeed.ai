@@ -917,11 +917,6 @@
       "extension": "Extensión",
       "model": "Modelo",
       "style": "Estilo",
-      "isRepeat": "Repetición",
-      "repeatFrequency": "Frecuencia de repetición",
-      "repeatInterval": "Intervalo de repetición",
-      "repeatCount": "Número de repeticiones",
-      "maxRepeats": "Máx. de repeticiones",
       "createdAt": "Creado el",
       "updatedAt": "Actualizado el"
     }
@@ -1002,6 +997,7 @@
     "durationUnavailable": "La duración del vídeo no está disponible. Elige un vídeo con metadatos de duración.",
     "privacy": "Privacidad",
     "choosePrivacy": "Elige la privacidad",
+    "privacyNotAllowed": "TikTok no permite «{chosen}» en esta cuenta. Elige una opción permitida: {allowed}.",
     "allowComments": "Permitir comentarios",
     "allowDuet": "Permitir dúos",
     "allowStitch": "Permitir stitch",
@@ -1830,15 +1826,6 @@
     "top": "Arriba",
     "center": "Centro",
     "bottom": "Abajo",
-    "topLeft": "Arriba a la izquierda",
-    "topRight": "Arriba a la derecha",
-    "bottomLeft": "Abajo a la izquierda",
-    "bottomRight": "Abajo a la derecha",
-    "fontSize": "Tamaño de fuente",
-    "small": "Pequeño",
-    "medium": "Mediano",
-    "large": "Grande",
-    "extraLarge": "Extragrande",
     "cancel": "Cancelar",
     "addText": "Añadir texto"
   },
@@ -2017,14 +2004,6 @@
     "visibility": "Visibilidad",
     "viewDetails": "Ver detalles",
     "cancel": "Cancelar"
-  },
-  "modalAvatar": {
-    "generateVideo": "Generar vídeo",
-    "avatar": "Avatar",
-    "text": "Texto",
-    "enterAText": "Introduce un texto",
-    "cancel": "Cancelar",
-    "video": "Vídeo"
   },
   "modalVoiceClone": {
     "voiceName": "Nombre de la voz",

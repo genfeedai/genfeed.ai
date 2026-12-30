@@ -30,6 +30,7 @@ import { EmptyState } from '@ui/primitives/empty-state';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import BrandFontsCard from '@/features/brands/components/brand-kit/BrandFontsCard';
+import BrandGuidelinesEditor from '@/features/brands/components/brand-kit/BrandGuidelinesEditor';
 import {
   BrandKitReviewActionsProvider,
   BrandKitReviewApplyBar,
@@ -148,12 +149,22 @@ export default function BrandKitPage() {
               </div>
             }
             voiceEditor={
-              <BrandWritingVoiceEditor
-                brand={brand}
-                brandId={brandId}
-                section="voice"
-                onRefreshBrand={() => handleRefreshBrand()}
-              />
+              <>
+                <BrandWritingVoiceEditor
+                  brand={brand}
+                  brandId={brandId}
+                  section="voice"
+                  onRefreshBrand={() => handleRefreshBrand()}
+                />
+                {canManage ? (
+                  <BrandGuidelinesEditor
+                    key={brandId}
+                    brandId={brandId}
+                    savedText={brand.text ?? ''}
+                    onRefreshBrand={() => handleRefreshBrand()}
+                  />
+                ) : null}
+              </>
             }
             strategyEditor={
               <BrandWritingVoiceEditor

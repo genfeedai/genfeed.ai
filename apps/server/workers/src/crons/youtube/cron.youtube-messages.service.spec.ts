@@ -1,5 +1,9 @@
 import { SOCIAL_INBOX_SYNC_WORKFLOW_IDS } from '@api/collections/social-inbox/services/social-inbox-sync-workflow-definition';
 import { CredentialPlatform as PrismaCredentialPlatform } from '@genfeedai/prisma';
+import {
+  nextPageNodes,
+  runSweepPages,
+} from '@workers/crons/sweep-pages.fixture';
 import { CronYoutubeMessagesService } from '@workers/crons/youtube/cron.youtube-messages.service';
 import {
   buildYoutubeCommentsSweepDefinition,
@@ -60,12 +64,15 @@ describe('CronYoutubeMessagesService.syncYoutubeMessages', () => {
     { brandId: 'brand-2', id: 'cred-2', organizationId: 'org-2' },
     { brandId: 'brand-3', id: 'cred-3', organizationId: 'org-3' },
   ];
+  const requestedAt = '2026-09-10T00:00:00.000Z';
   const discoveryQuery = {
+    orderBy: { id: 'asc' },
     select: { brandId: true, id: true, organizationId: true },
     where: {
       brandId: { not: null },
       isConnected: true,
       isDeleted: false,
+      organization: { is: { isDeleted: false } },
       organizationId: { not: null },
       platform: PrismaCredentialPlatform.YOUTUBE,
     },
@@ -89,7 +96,8 @@ describe('CronYoutubeMessagesService.syncYoutubeMessages', () => {
       ([id]) => id === YOUTUBE_MAINTENANCE_ACTION_IDS.DISCOVER_CREDENTIALS,
     )?.[1];
     if (!discover) throw new Error('Missing registered credential discovery');
-    expect(await discover()).toEqual({
+    expect(await discover({ input: { request: { requestedAt } } })).toEqual({
+      continuations: [],
       items: credentials.map(({ brandId, id, organizationId }) => ({
         brandId,
         credentialId: id,
@@ -101,9 +109,60 @@ describe('CronYoutubeMessagesService.syncYoutubeMessages', () => {
       ...discoveryQuery,
       take: 1,
     });
-    expect(prisma.credential.findMany.mock.calls[1]?.[0]).toEqual(
-      discoveryQuery,
+    expect(prisma.credential.findMany.mock.calls[1]?.[0]).toEqual({
+      ...discoveryQuery,
+      take: 501,
+    });
+  });
+
+  it('discovers every channel in pages the fan-out accepts (#15101)', async () => {
+    const connected = Array.from({ length: 1201 }, (_, index) => ({
+      brandId: 'brand-1',
+      id: `cred-${String(index).padStart(4, '0')}`,
+      organizationId: 'org-1',
+    }));
+    const { service, prisma, workflowRunner } = createService(connected);
+    prisma.credential.findMany.mockImplementation(
+      async ({
+        take,
+        where,
+      }: {
+        take: number;
+        where: { id?: { gt: string } };
+      }) =>
+        connected
+          .filter(({ id }) => !where.id || id > where.id.gt)
+          .slice(0, take),
     );
+    service.onModuleInit();
+    const discover = workflowRunner.registerAction.mock.calls.find(
+      ([id]) => id === YOUTUBE_MAINTENANCE_ACTION_IDS.DISCOVER_CREDENTIALS,
+    )?.[1];
+
+    const pages = await runSweepPages(
+      YOUTUBE_MAINTENANCE_ACTION_IDS.DISCOVER_CREDENTIALS,
+      (request) => discover({ input: { request } }),
+      { requestedAt },
+    );
+
+    expect(pages.map((page) => page.length)).toEqual([500, 500, 201]);
+    expect(
+      pages
+        .flat()
+        .map((item) => (item as { credentialId: string }).credentialId),
+    ).toEqual(connected.map(({ id }) => id));
+  });
+
+  it('queues the next page as a sweep run of its own', () => {
+    expect(nextPageNodes(buildYoutubeCommentsSweepDefinition())).toEqual([
+      expect.objectContaining({
+        actionId: 'workflow.for-each',
+        parameters: expect.objectContaining({
+          childWorkflowId: 'youtube.comments.sweep',
+          mode: 'scheduled',
+        }),
+      }),
+    ]);
   });
 
   it('propagates a failed existence query without enqueueing a sweep', async () => {

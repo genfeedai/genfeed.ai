@@ -12,6 +12,26 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // The brand is looked up in the caller's organization before the
+      // suggestion is read: another organization's brand is not found and no
+      // rule changes.
+      fields: ['DecideRuleRewriteDto.brandId'],
+      spec: 'collections/harness-profiles/services/harness-rule-rewrite.service.spec.ts',
+    },
+    {
+      // The device is looked up among the caller's own live sign-ins: one of
+      // another person is not found and stays signed in.
+      fields: ['SignOutDeviceDto.deviceId'],
+      spec: 'auth/services/auth-devices.postgres.spec.ts',
+    },
+    {
+      // Every account is looked up among the connected ones of the draft's own
+      // brand and organization: any other refuses the approval, and neither
+      // the draft nor a copy of it is scheduled.
+      fields: ['TurboRunActionDto.credentialIds'],
+      spec: 'services/turbo-run/turbo-run.service.spec.ts',
+    },
+    {
       // Every pinned post is looked up as a draft of the prepared brand in the
       // workspace's own organization: a post of another organization is
       // refused and no link is stored.

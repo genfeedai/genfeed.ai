@@ -17,3 +17,8 @@ export const WEB_LINKS = {
   socialAccounts: `${WEB_APP_URL}${getSettingsLandingPath('brand/accounts')}`,
   trends: `${WEB_APP_URL}${DISCOVERY_TOPICS_HREF}`,
 } as const;
+
+/** A thread on the web, for what the app cannot show or do. */
+export function threadWebLink(threadId: string): string {
+  return `${WEB_APP_URL}/agent/${encodeURIComponent(threadId)}`;
+}

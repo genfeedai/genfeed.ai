@@ -1,9 +1,11 @@
 import { ReleaseAttachmentKind } from '@genfeedai/contracts';
+import { isXArticleTargetSettings } from '@genfeedai/contracts/api-types/contracts';
 import type {
   IChannelTarget,
   IReleaseAttachment,
   IReleaseMediaReference,
 } from '@genfeedai/contracts/interfaces';
+import { articleBodyToHtml } from '@genfeedai/helpers/content/article-body.helper';
 import { stripHtmlToPlainText } from '@genfeedai/helpers/security/strip-html.helper';
 import type {
   PlatformPreviewLinkCard,
@@ -25,16 +27,34 @@ const LEADING_AT_PATTERN = /^@/;
  * A target's `settings.caption` is the per-platform text override; falling
  * back to the release's shared `baseContent` when no override is set.
  */
-export function resolveTargetCaption(
+function resolveTargetBody(
   release: TargetPreviewRelease,
   target: IChannelTarget,
 ): string {
   const override = target.settings?.caption;
-  // Release content comes from stored post HTML; previews show plain text.
+  return typeof override === 'string' && override.trim().length > 0
+    ? override
+    : (release.baseContent ?? '');
+}
+
+/** The formatted body of a native X Article; undefined for any other target. */
+function resolveTargetArticleHtml(
+  release: TargetPreviewRelease,
+  target: IChannelTarget,
+): string | undefined {
+  return isXArticleTargetSettings(target.platform, target.settings)
+    ? articleBodyToHtml(resolveTargetBody(release, target)) || undefined
+    : undefined;
+}
+
+export function resolveTargetCaption(
+  release: TargetPreviewRelease,
+  target: IChannelTarget,
+): string {
+  // Release content comes from stored post HTML; captions are plain text.
   return stripHtmlToPlainText(
-    typeof override === 'string' && override.trim().length > 0
-      ? override
-      : release.baseContent,
+    resolveTargetArticleHtml(release, target) ??
+      resolveTargetBody(release, target),
   );
 }
 
@@ -168,6 +188,7 @@ export function buildTargetPreview({
   credential,
   linkPreviews,
   replies = [],
+  tiktokPrivacyOptions,
 }: TargetPreviewProps): PlatformPreviewTarget {
   const caption = resolveTargetCaption(release, target);
   const signature = resolveSignature(release, target);
@@ -176,6 +197,7 @@ export function buildTargetPreview({
   const text = signature ? `${caption}\n\n${signature}` : caption;
   const media = toPreviewMedia(release.media);
   return {
+    articleHtml: resolveTargetArticleHtml(release, target),
     author: {
       avatarUrl: credential.externalAvatar || undefined,
       handle: getAuthorHandle(credential),
@@ -200,6 +222,7 @@ export function buildTargetPreview({
             })),
           ]
         : undefined,
+    tiktokPrivacyOptions,
     title: release.title,
   };
 }

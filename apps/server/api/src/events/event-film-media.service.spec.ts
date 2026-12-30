@@ -30,6 +30,7 @@ async function draw(
   {
     items = stills as object[],
     attempts = 0,
+    format = 'portrait',
     failure = '',
     judge = async (): Promise<object> => ({ isMatch: true, problem: '' }),
     redrawFailure = '',
@@ -84,6 +85,7 @@ async function draw(
       id: 'order',
       film: {
         attempts,
+        format,
         phase,
         sourceKeys,
         tier: 'classic',
@@ -136,11 +138,11 @@ describe('the pictures of a story film', () => {
     });
   });
 
-  it('draws every scene as a square from the poster first, with or without a photo', async () => {
+  it('draws every scene upright from the poster first, with or without a photo', async () => {
     const described = await draw('scenes', 'story-film-scenes', 1, []);
     expect(described.kinds).toEqual(['still']);
     expect(described.input).toMatchObject({
-      aspect_ratio: '1:1',
+      aspect_ratio: '9:16',
       image_input: [`https://signed.test/${POSTER}`],
     });
 
@@ -149,6 +151,14 @@ describe('the pictures of a story film', () => {
       `https://signed.test/${POSTER}`,
       `https://signed.test/${PHOTO}`,
     ]);
+  });
+
+  it('draws the scenes of a wide film wide, and its poster upright', async () => {
+    const wide = { format: 'landscape' };
+    const scene = await draw('scenes', 'story-film-scenes', 1, [], wide);
+    expect(scene.input).toMatchObject({ aspect_ratio: '16:9' });
+    const poster = await draw('poster', 'story-film-poster', 0, [], wide);
+    expect(poster.input).toMatchObject({ aspect_ratio: '9:16' });
   });
 
   it('never replaces a scene of the film itself after a refusal', async () => {
@@ -245,8 +255,16 @@ describe('the pictures of a story film', () => {
 });
 
 describe('the shots of a story film', () => {
-  async function shoot(workflowKey: string, amountCents: number, position = 2) {
-    const generateVideo = vi.fn(async (_job: object) => Buffer.from('shot'));
+  async function shoot(
+    workflowKey: string,
+    amountCents: number,
+    position = 2,
+    { aspectRatio = '9:16', format = 'portrait' } = {},
+  ) {
+    const generateVideo = vi.fn(
+      async (_job: { input: Record<string, unknown>; model: string }) =>
+        Buffer.from('shot'),
+    );
     const kinds: string[] = [];
     const service = new EventFilmMediaService(
       {
@@ -278,6 +296,7 @@ describe('the shots of a story film', () => {
         paidAt: new Date(),
         film: {
           answers: {},
+          format,
           phase: 'render',
           tier: 'classic',
           items: stills,
@@ -286,6 +305,7 @@ describe('the shots of a story film', () => {
       {
         action: 'videoGen',
         input: {
+          aspectRatio,
           duration: 7,
           model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
           prompt: 'Film it',
@@ -327,4 +347,33 @@ describe('the shots of a story film', () => {
       model: MODEL_KEYS.REPLICATE_PRUNAAI_P_VIDEO,
     });
   });
+
+  it.each([
+    ['portrait', '16:9', 'wideClip'],
+    ['landscape', '9:16', 'clip'],
+  ])(
+    'films the other format of a %s film from the same picture, in its own shape',
+    async (format, aspectRatio, kind) => {
+      for (const amountCents of [100, 0]) {
+        const { job, kinds } = await shoot(
+          'story-film-motion',
+          amountCents,
+          2,
+          { aspectRatio, format },
+        );
+        expect(kinds).toEqual([kind]);
+        // The cheap model of a test order cannot film a picture in another shape.
+        expect(job.model).toBe(MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH);
+        expect(job.input).toMatchObject({
+          aspect_ratio: aspectRatio,
+          reference_images: [
+            'https://signed.test/ingredients/images/still-2.jpg',
+          ],
+        });
+        // A first frame would give the shot its own shape.
+        expect(job.input).not.toHaveProperty('start_image');
+        expect(job.input.prompt).toContain('@image_1');
+      }
+    },
+  );
 });

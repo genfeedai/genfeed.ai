@@ -1,5 +1,8 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { AgentArtifactReferenceService } from '@api/agent-artifacts/agent-artifact-reference.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
+import { TikTokBookingAudienceService } from '@api/collections/credentials/services/tiktok-booking-audience.service';
+import { createFakeTikTok } from '@api/collections/credentials/services/tiktok-booking-audience.testing';
 import type { OnboardingCreditGrantsService } from '@api/collections/credits/services/onboarding-credit-grants.service';
 import { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
@@ -198,6 +201,9 @@ export function createTurboRunWorld({
 
   /** The review runs each operation locked, oldest first. */
   const reviewLocks: { organizationId: string; turboRunIds: string[] }[] = [];
+  // One at a time, as the advisory lock is; a nested run already holds it.
+  const holdsLock = new AsyncLocalStorage<true>();
+  let lockQueue: Promise<unknown> = Promise.resolve();
   const locks = {
     assertActive: () => {},
     run: async <T>(
@@ -207,7 +213,10 @@ export function createTurboRunWorld({
     ) => {
       reviewLocks.push({ organizationId, turboRunIds });
       world.onReviewLock();
-      return operation();
+      if (holdsLock.getStore()) return operation();
+      const turn = lockQueue.then(() => holdsLock.run(true, operation));
+      lockQueue = turn.catch(() => undefined);
+      return turn;
     },
   } as unknown as TurboRunReviewLockService;
 
@@ -244,6 +253,12 @@ export function createTurboRunWorld({
     logger,
     new HarnessProfilesService(prisma, logger),
   );
+  const tiktok = createFakeTikTok(tables);
+  const tiktokAudience = new TikTokBookingAudienceService(
+    prisma,
+    logger,
+    tiktok.moduleRef,
+  );
   const review = new TurboRunReviewService(
     prisma,
     logger,
@@ -254,6 +269,7 @@ export function createTurboRunWorld({
     policy,
     recorder,
     locks,
+    tiktokAudience,
     feedback,
   );
   const posts = new PostsService(
@@ -267,6 +283,7 @@ export function createTurboRunWorld({
     approvals,
     undefined,
     lifecycle,
+    tiktokAudience,
   );
   // Brand lookups read one row; its other collaborators stay untouched.
   const brands = new BrandsService(
@@ -392,12 +409,11 @@ export function createTurboRunWorld({
     ...overrides,
   });
 
-  /** A run with its items, both as the JSON column and as typed rows. */
+  /** A run with its items as typed rows. */
   const seedRun = (id: string, items: Row[], overrides: Row = {}) => {
     const run = seed('turboRun', {
       brandId: BRAND,
       id,
-      items: structuredClone(items),
       organizationId: ORG,
       status: TurboRunStatus.COMPLETED.toUpperCase(),
       userId: MEMBER,
@@ -453,6 +469,8 @@ export function createTurboRunWorld({
     statements,
     summary,
     tables,
+    /** What TikTok answers; an account it was given no levels for is unreachable. */
+    tiktok,
     world,
   };
 }

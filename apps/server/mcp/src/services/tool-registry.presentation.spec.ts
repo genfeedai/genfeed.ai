@@ -386,12 +386,19 @@ describe('MCP catalog presentation through the public registry', () => {
       }
       if (result.structuredContent?.code === 'approval_pending') {
         expect(result.structuredContent.approvalId).toBe('approval-private');
-        expect(result.content).toEqual([
-          {
-            type: 'text',
-            text: expect.not.stringContaining('approval-private'),
-          },
-        ]);
+        // The review link names the approval it opens; the prose never does.
+        const pending = result.content[0];
+        expect(result.content).toHaveLength(1);
+        expect(isRecord(pending) && String(pending.text)).toContain(
+          `Continue in Genfeed: ${result.structuredContent.nextStepUrl}`,
+        );
+        expect(
+          isRecord(pending) &&
+            String(pending.text).replace(
+              String(result.structuredContent.nextStepUrl),
+              '',
+            ),
+        ).not.toContain('approval-private');
         result = (await registry.handleToolCall({
           name: 'resolve_approval',
           arguments: { approvalId: 'approval-private', decision: 'approve' },

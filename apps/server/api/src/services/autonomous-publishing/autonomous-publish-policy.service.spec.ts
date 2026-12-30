@@ -597,7 +597,6 @@ describe('AutonomousPublishPolicyService post caps (#7458)', () => {
   ): ResolvedAutonomousPostPolicy => ({
     autonomyMode: AgentAutonomyMode.AUTO_PUBLISH,
     result: { decision, reason } as ResolvedAutonomousPostPolicy['result'],
-    reviewTimeoutHours: 24,
   });
 
   function makeService(isLocked: boolean) {

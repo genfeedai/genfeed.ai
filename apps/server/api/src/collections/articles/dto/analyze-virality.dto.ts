@@ -1,7 +1,3 @@
-export class AnalyzeViralityDto {
-  // No body params - uses article ID from URL
-}
-
 interface ViralityFactor {
   emotionalAppeal: number; // 0-100
   shareability: number; // 0-100

@@ -16,6 +16,7 @@ import { TextTaskModelService } from '@api/services/text-task-model/text-task-mo
 import { TurboRewriteCreditsGuard } from '@api/services/turbo-run/turbo-rewrite-credits.guard';
 import { TurboRunController } from '@api/services/turbo-run/turbo-run.controller';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
+import { turboRunItemRows } from '@api/services/turbo-run/turbo-run-item-rows.testing';
 import { TurboRunRewriteService } from '@api/services/turbo-run/turbo-run-rewrite.service';
 import { TurboRunWorkflowService } from '@api/services/turbo-run/turbo-run-workflow.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -86,7 +87,7 @@ describe('Manual actions HTTP routes', () => {
                 id: 'run-1',
                 brandId: 'brand-1',
                 updatedAt: date,
-                items: [
+                turboRunItems: turboRunItemRows([
                   {
                     id: 'item-1',
                     platform: 'linkedin',
@@ -94,7 +95,7 @@ describe('Manual actions HTTP routes', () => {
                     status: TurboRunItemStatus.COMPLETED,
                     reviewDecision: ReviewDecision.UNSET,
                   },
-                ],
+                ]),
               }
             : null,
       ),

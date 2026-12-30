@@ -549,6 +549,8 @@ applicable `RateLimitService` window). JSON-RPC `error.code` stays numeric.
 | `approval_not_run` | An answer on an approval card could not be read or does not match the approval; nothing ran and the approval still waits in the review inbox | none | |
 | `approval_card_expired` | An approval card's buttons were pressed after the card expired (10 minutes); nothing ran and the approval still waits in the review inbox | none | `approvalId` |
 | `scheduling_failed` | An approved batch scheduled none of its posts | none | `errors[]` of `{ field, message }`, one per refused post |
+| `policy_check_unavailable` | The brand Policy check could not run, so the post stays paused | the held post, or none when its brand is unknown | `heldReleases[]` |
+| `publishing_held` | The brand Policy or a required member approval holds the post, so it stays paused | the held post, or none when its brand is unknown | `heldReleases[]` |
 | `confirmation_required` | A publishing call (dated release, release update, `publish-now`, `resume`, article publication) without `confirmed: true`; nothing ran and no approval was queued | none | `toolName`; for a release, `policyHolds[]` of `{ rule, detail, platform, index?, isClearedByConfirmation }` when the brand Policy would hold it, or `isPolicyCheckUnavailable` when the check could not run |
 | `unavailable_in_connector` | The call reads YouTube data or names a YouTube target. YouTube is available only in the Genfeed app; nothing ran and no approval was queued | `/` on your app origin | |
 | `brand_required` | A generation tool (`generate_media(action=media)`, `generate_text(action=content)`, `generate_text(action=turbo)`, `generate_text(action=enhance)`, `generate_media(action=transform)`) was called without `brandId` | none | `brands[]` of `{ id, label }`, the caller's brands |
@@ -568,6 +570,12 @@ server accepts only with a short-lived proof returned in the result's `_meta`
 for that one approval; never call it yourself. For
 `brand_required`, retry with one of the listed `brands[].id` values; no brand is
 ever picked for you.
+
+`heldReleases[]` names each release that already exists but is paused:
+`{ releaseId, targets[] }`, where a target is `{ targetId, platform, reason,
+rules?, reviewUrl? }`. Do not create the release again. Give the member
+`reviewUrl`; the post keeps its planned time. A batch that scheduled some of its
+posts lists the held ones in `structuredContent.data.heldReleases`.
 
 ## Approvals
 

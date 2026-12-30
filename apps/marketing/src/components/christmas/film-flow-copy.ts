@@ -89,6 +89,27 @@ const PHRASES = {
     'Continuer sans photo',
     'Continuar sin foto',
   ],
+  format: [
+    'Where will you watch the film?',
+    'Wo schaut ihr den Film?',
+    'Où regarderez-vous le film ?',
+    '¿Dónde veréis la película?',
+  ],
+  formatHelp: [
+    'We make it in this format. You can add the other one once your film is ready.',
+    'Wir machen ihn in diesem Format. Das andere kannst du dazunehmen, sobald dein Film fertig ist.',
+    'Nous le créons dans ce format. Vous pourrez ajouter l’autre une fois votre film prêt.',
+    'La hacemos en este formato. Podrás añadir el otro cuando tu película esté lista.',
+  ],
+  portrait: ['On a phone', 'Auf dem Handy', 'Sur un téléphone', 'En el móvil'],
+  portraitNote: ['Upright', 'Hochformat', 'Vertical', 'Vertical'],
+  landscape: [
+    'On a TV or computer',
+    'Am Fernseher oder Computer',
+    'Sur une télé ou un ordinateur',
+    'En la tele o el ordenador',
+  ],
+  landscapeNote: ['Wide', 'Querformat', 'Horizontal', 'Horizontal'],
   looks: [
     'What do they look like?',
     'Wie sehen die Figuren aus?',

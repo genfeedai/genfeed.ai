@@ -1,4 +1,3 @@
-import { SubscriptionAttributionsController } from '@api/collections/subscription-attributions/controllers/subscription-attributions.controller';
 import { SubscriptionAttributionsService } from '@api/collections/subscription-attributions/services/subscription-attributions.service';
 import { SubscriptionsController } from '@api/collections/subscriptions/controllers/subscriptions.controller';
 import { SubscriptionsService } from '@api/collections/subscriptions/services/subscriptions.service';
@@ -78,9 +77,6 @@ describe('billing.providers runtime gate', () => {
 
     it('registers no billing controllers', () => {
       expect(billingControllers([SubscriptionsController])).toEqual([]);
-      expect(billingControllers([SubscriptionAttributionsController])).toEqual(
-        [],
-      );
     });
   });
 
@@ -110,9 +106,6 @@ describe('billing.providers runtime gate', () => {
     it('registers the billing controllers', () => {
       expect(billingControllers([SubscriptionsController])).toEqual([
         SubscriptionsController,
-      ]);
-      expect(billingControllers([SubscriptionAttributionsController])).toEqual([
-        SubscriptionAttributionsController,
       ]);
     });
   });

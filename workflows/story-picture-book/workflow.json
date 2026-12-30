@@ -30,6 +30,19 @@
       "label": "Localized title",
       "type": "text",
       "required": true
+    },
+    {
+      "key": "aspectRatio",
+      "label": "Shape of the scenes",
+      "type": "select",
+      "required": false,
+      "defaultValue": "9:16",
+      "validation": {
+        "options": [
+          "9:16",
+          "16:9"
+        ]
+      }
     }
   ],
   "nodes": [
@@ -66,7 +79,8 @@
         },
         "inputVariableKeys": [
           "locale",
-          "title"
+          "title",
+          "aspectRatio"
         ]
       }
     },

@@ -2,6 +2,7 @@ import {
   buildClipperFactoryWorkflowDefinition,
   buildClipperGenerationChildWorkflowDefinition,
 } from './clipper-factory-workflow-definition';
+import { CLIPPER_GENERATE_CLIP_NODE_ID } from './clipper-generation-workflow-definition';
 
 describe('clip factory workflow definitions', () => {
   it('fans discovered highlights into one registered child workflow', () => {
@@ -49,6 +50,17 @@ describe('clip factory workflow definitions', () => {
         }),
       ]),
     );
+  });
+
+  it('generates the clip in the step whose stored error can end it', () => {
+    const { definition } = buildClipperGenerationChildWorkflowDefinition();
+
+    expect(
+      definition.nodes?.find(
+        (node) =>
+          node.data.config.actionId === 'clipper.generation.generate-one',
+      )?.id,
+    ).toBe(CLIPPER_GENERATE_CLIP_NODE_ID);
   });
 
   it('defines one atomic per-highlight child', () => {

@@ -457,13 +457,6 @@ export interface ModalImageToVideoProps {
   onClose?: () => void;
 }
 
-export interface ModalAvatarProps {
-  avatarId: string;
-  voiceId: string;
-  text: string;
-  onConfirm: (isRefreshing: boolean) => void;
-}
-
 export interface ModalTextOverlayProps {
   video: IVideo;
   onConfirm?: () => void;

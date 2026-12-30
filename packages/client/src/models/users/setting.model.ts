@@ -10,7 +10,6 @@ export class Setting extends BaseEntity implements ISetting {
   declare public theme: ThemePreference;
   declare public isVerified: boolean;
   declare public isFirstLogin: boolean;
-  declare public isMenuCollapsed: boolean;
   declare public isAdvancedMode: boolean;
   declare public isTrendNotificationsInApp: boolean;
   declare public isTrendNotificationsTelegram: boolean;
@@ -33,7 +32,6 @@ export class Setting extends BaseEntity implements ISetting {
   declare public defaultVoiceModel?: string | null;
   declare public defaultCopywritingModel?: string | null;
   declare public defaultRewritingModel?: string | null;
-  declare public isAgentAssetsPanelOpen?: boolean;
   declare public dashboardPreferences?: DashboardPreferences;
 
   constructor(data: Partial<ISetting> = {}) {

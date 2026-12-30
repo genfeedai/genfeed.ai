@@ -29,6 +29,7 @@ import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail'
 import ContentRulesDeliverySection from './content-rules-delivery-section';
 import ContentRulesExamplesSection from './content-rules-examples-section';
 import ContentRulesIdentitySection from './content-rules-identity-section';
+import ContentRulesInstructionsSection from './content-rules-instructions-section';
 import ContentRulesPositioningScorecard from './content-rules-positioning-scorecard';
 import {
   toContentRulesDraft,
@@ -190,6 +191,12 @@ export default function BrandContentRulesPage() {
     [brandId, profiles, savedProfile],
   );
 
+  // Decided by what is saved, so emptying a field does not hide its editor
+  // before the change is saved.
+  const hasStoredInstructions = Object.values(editedProfile?.rules ?? {}).some(
+    (lines) => Boolean(lines?.length),
+  );
+
   const brandLabel = brand?.label;
   const [draft, setDraft] = useState<ContentRulesDraft>(() =>
     createDraft(brandId, brandLabel ?? 'Brand', editedProfile),
@@ -257,7 +264,7 @@ export default function BrandContentRulesPage() {
 
   const updateList = useCallback(
     (
-      section: 'examples' | 'structure' | 'thesis',
+      section: 'examples' | 'rules' | 'structure' | 'thesis',
       key: string,
       value: string,
     ) => {
@@ -424,6 +431,12 @@ export default function BrandContentRulesPage() {
           onDraftChange={updateDraft}
           splitLines={splitLines}
         />
+        {hasStoredInstructions ? (
+          <ContentRulesInstructionsSection
+            draft={draft}
+            onListChange={updateList}
+          />
+        ) : null}
         <ContentRulesStructureSection
           draft={draft}
           onListChange={updateList}

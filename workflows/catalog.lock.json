@@ -170,11 +170,11 @@
     },
     {
       "path": "story-film-illustration/workflow.json",
-      "sha256": "6ab91ba9ede2a47483b99338bdc762b21221c39fa3a83ad369a9420a7f926840"
+      "sha256": "6f2f0bb5cc8e3c37f41837b51272ab5ad4439b6859016e200520386a90a8ab52"
     },
     {
       "path": "story-film-motion/workflow.json",
-      "sha256": "cfa66f4c5466b910feeb3e0207325eb40d591b3f1e368386ac6504c7183b0015"
+      "sha256": "41e189051c44c5b748a7e6c895cea8a0a94ad69212485f4a1828bf920cd18bac"
     },
     {
       "path": "story-film-poster/workflow.json",
@@ -182,7 +182,7 @@
     },
     {
       "path": "story-film-render/workflow.json",
-      "sha256": "3fc2e27d841492c075e4098e334dc5731893c91fa5eb47fdec6dd9c5d94ac27f"
+      "sha256": "1d0182848bd917e3f50a4bf04fce45af3096ec91742c535d544914688651b999"
     },
     {
       "path": "story-film-scenes/workflow.json",
@@ -190,7 +190,7 @@
     },
     {
       "path": "story-film-script/workflow.json",
-      "sha256": "4e1f29b3e71f205ddf21f17740d42255181f81765c4cbafd9c1b77b655b7c869"
+      "sha256": "6028790801ec1b8c2cd17b6cfd76358ead6a7f25581b4e110d3b90abbdf1e10b"
     },
     {
       "path": "story-film-speech/workflow.json",
@@ -198,7 +198,7 @@
     },
     {
       "path": "story-picture-book/workflow.json",
-      "sha256": "a4f22c0a7a97449fd398ef78d5ed15d20d0cf3fd040eab7508f9733fdc819d2c"
+      "sha256": "c8f36a317bf6c600527554c59e2f8ba7f870b0ae56bd96adbd1e6eeffb618709"
     },
     {
       "path": "story-radio-play/workflow.json",
@@ -258,7 +258,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "f8ce09d3709596e56b574d6a2abf1d92282f10f1",
-  "sourceCommittedAt": "2026-12-29T15:35:53.000Z",
+  "sourceCommit": "e517d7d827ba8f5edf39e58d382148d66fbe22e3",
+  "sourceCommittedAt": "2026-12-30T12:33:23.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

@@ -2,6 +2,7 @@ import { API_ENDPOINTS } from '@genfeedai/contracts/constants';
 import type {
   ICreateHarnessProfilePayload,
   IHarnessProfile,
+  IHarnessRuleRewrite,
 } from '@genfeedai/contracts/interfaces';
 import { HarnessProfile } from '@genfeedai/models/ai/harness-profile.model';
 import { BaseService } from '@services/core/base.service';
@@ -90,5 +91,30 @@ export class HarnessProfilesService extends BaseService<HarnessProfile> {
       profileId: string;
     }>('/rules', params);
     return response.data;
+  }
+
+  /** The better rule suggested after repeated refusals, when one is waiting. */
+  public async findRuleRewrite(
+    brandId: string,
+    signal?: AbortSignal,
+  ): Promise<IHarnessRuleRewrite | null> {
+    const response = await this.instance.get<{
+      proposal: IHarnessRuleRewrite | null;
+    }>('/rule-rewrite', { params: { brandId }, signal });
+    return response.data.proposal;
+  }
+
+  public async acceptRuleRewrite(params: {
+    brandId: string;
+    proposalId: string;
+  }): Promise<void> {
+    await this.instance.post('/rule-rewrite/accept', params);
+  }
+
+  public async dismissRuleRewrite(params: {
+    brandId: string;
+    proposalId: string;
+  }): Promise<void> {
+    await this.instance.post('/rule-rewrite/dismiss', params);
   }
 }

@@ -7,7 +7,7 @@ export const REVIEW_GATE_TIMEOUT_ACTION_IDS = {
   RESOLVE: 'review-gate.timeout.resolve',
 } as const;
 
-export const REVIEW_GATE_TIMEOUT_WORKFLOW_IDS = {
+const REVIEW_GATE_TIMEOUT_WORKFLOW_IDS = {
   RESOLVE: 'review-gate.timeout.resolve',
   SWEEP: 'review-gate.timeout.sweep',
 } as const;
@@ -22,6 +22,13 @@ export function buildReviewGateTimeoutSweepDefinition(): SystemWorkflowGraphDefi
           source: 'discover',
           sourceHandle: 'items',
           target: 'resolve',
+          targetHandle: 'items',
+        },
+        {
+          id: 'discover-next-page',
+          source: 'discover',
+          sourceHandle: 'continuations',
+          target: 'sweep-next-page',
           targetHandle: 'items',
         },
       ],
@@ -39,18 +46,24 @@ export function buildReviewGateTimeoutSweepDefinition(): SystemWorkflowGraphDefi
         ]),
         actionNode('workflow.for-each-tenant', 'resolve', 180, [], {
           childWorkflowId: REVIEW_GATE_TIMEOUT_WORKFLOW_IDS.RESOLVE,
+          failureMode: 'collect',
           itemInputKey: 'request',
           maxConcurrency: 5,
           mode: 'await',
         }),
+        actionNode('workflow.for-each', 'sweep-next-page', 360, [], {
+          childWorkflowId: REVIEW_GATE_TIMEOUT_WORKFLOW_IDS.SWEEP,
+          itemInputKey: 'request',
+          mode: 'scheduled',
+        }),
       ],
     },
     description:
-      'Discovers expired review gates and resolves each in a child workflow.',
+      'Discovers a page of expired review gates, resolves each in a child workflow, and queues the next page.',
     label: 'Review Gate Timeout Sweep',
     resultNodeId: 'resolve',
     retention: SystemWorkflowRetention.BACKGROUND,
-    version: 1,
+    version: 2,
   };
 }
 

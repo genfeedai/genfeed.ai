@@ -153,9 +153,9 @@ function execution(
 
 describe('nine independent residual tenant read policies', () => {
   it('keeps nine distinct source routes disjoint from the original route registry', () => {
-    expect(originalRoutes).toHaveLength(234);
+    expect(originalRoutes).toHaveLength(233);
     expect(new Set(originalRoutes.map((entry) => entry.controller)).size).toBe(
-      117,
+      116,
     );
     expect(
       new Set(
@@ -163,7 +163,7 @@ describe('nine independent residual tenant read policies', () => {
           entry.route.split('/').slice(0, 3).join('/'),
         ),
       ).size,
-    ).toBe(71);
+    ).toBe(70);
     expect(residualRoutes).toHaveLength(9);
     expect(new Set(residualRoutes.map((entry) => entry.route)).size).toBe(9);
     expect(
@@ -574,7 +574,7 @@ const callerRoutes = [
 
 describe('fourteen independent remaining caller policies', () => {
   it('keeps the original and residual routes disjoint from fourteen caller routes', () => {
-    expect(originalRoutes).toHaveLength(234);
+    expect(originalRoutes).toHaveLength(233);
     expect(residualRoutes).toHaveLength(9);
     expect(callerRoutes).toHaveLength(14);
     expect(new Set(callerRoutes.map((entry) => entry.route)).size).toBe(14);
@@ -701,7 +701,7 @@ const measuredProducerRoutes = [
 ] as const;
 describe('three independently measured tenant guard callers', () => {
   it('keeps the three producer routes unique and disjoint from all prior policy tables', () => {
-    expect(originalRoutes).toHaveLength(234);
+    expect(originalRoutes).toHaveLength(233);
     expect(residualRoutes).toHaveLength(9);
     expect(callerRoutes).toHaveLength(14);
     expect(measuredProducerRoutes).toHaveLength(3);

@@ -292,26 +292,6 @@
     "openPost": "Beitrag öffnen",
     "pausedHold": "Dieser Beitrag ist pausiert, daher sendet der Publisher ihn nicht zur geplanten Zeit.",
     "resume": "Beitrag fortsetzen",
-    "engagement": {
-      "approval": "Freigabe",
-      "auto": "Auto",
-      "comments": "Kommentare",
-      "createRule": "Regel erstellen",
-      "engagementRate": "Interaktionsrate",
-      "followUpComment": "Folgekommentar",
-      "likes": "Likes",
-      "loading": "Regeln werden geladen…",
-      "notTriggered": "Noch nicht ausgelöst.",
-      "reconnectAccounts": "Konten erneut verbinden",
-      "repost": "Reposten",
-      "rulesFireOncePrefix": "Regeln werden höchstens einmal pro Ziel ausgelöst.",
-      "rulesFireOnceSuffix": "wenn eine Regel nicht berechtigt ist.",
-      "shares": "Shares",
-      "thresholdSummary": "Schwellenwert {threshold} · {mode}",
-      "title": "Automatisierung",
-      "triggerHistory": "Auslöseverlauf",
-      "views": "Aufrufe"
-    },
     "manualPost": {
       "back": "Zurück",
       "confirmPosted": "Veröffentlichung bestätigen",
@@ -467,22 +447,13 @@
   },
   "review": {
     "lineage": {
-      "action": "Aktion",
-      "copyOnlyOutput": "Nur-Kopier-Ausgabe",
-      "ingredient": "Zutat",
-      "notRecorded": "Nicht erfasst",
       "openDraft": "Entwurf öffnen",
       "openSourceStory": "Ursprungsartikel öffnen",
       "openWorkflowRun": "Workflow-Lauf öffnen",
-      "post": "Beitrag",
-      "recipe": "Rezept",
-      "run": "Lauf",
       "sourceType": "Quelltyp",
       "title": "Herkunft",
       "topic": "Thema",
-      "variant": "Variante",
-      "workflow": "Workflow",
-      "workflowRun": "Workflow-Lauf"
+      "workflow": "Workflow"
     },
     "inbox": {
       "loadFailed": "Workflow- und MCP-Genehmigungen konnten nicht geladen werden",
@@ -529,11 +500,7 @@
     "assignment": {
       "unavailable": "Mitglied nicht verfügbar",
       "unassigned": "Nicht zugewiesen",
-      "description": "Weisen Sie ein verantwortliches Teammitglied zu. Das ändert die Prüfentscheidung nicht.",
-      "member": "Teammitglied",
-      "assign": "Zuweisen",
-      "unassign": "Zuweisung aufheben",
-      "placeholder": "Teammitglied auswählen"
+      "member": "Teammitglied"
     },
     "decision": {
       "alreadyApproved": "Dieses Element wurde bereits genehmigt.",
@@ -554,7 +521,9 @@
         "wrong_facts": "Falsche Fakten",
         "weak_visual": "Schlechtes Bild",
         "other": "Etwas anderes"
-      }
+      },
+      "approveFor": "Genehmigen für {date}",
+      "chooseTime": "Zeit auswählen"
     },
     "detail": {
       "noCaption": "Für dieses Element wurde noch keine Beschriftung generiert.",
@@ -564,26 +533,14 @@
       "title": "Details",
       "savedNotes": "Gespeicherte Notizen",
       "created": "Erstellt",
-      "scheduled": "Geplant",
-      "postDraft": "Beitragsentwurf",
       "state": "Prüfstatus",
       "notScheduled": "Nicht geplant",
-      "draftLinked": "Entwurf verknüpft",
-      "noDraftLinked": "Kein Entwurf verknüpft"
+      "draft": "Entwurf"
     },
     "approval": {
       "title": "Veröffentlichungsfreigabe",
-      "description": "Die Freigabe gilt für diese Version, dieses Ziel, diesen Zeitpunkt und diese Richtlinie. Ein verbundener Agent kann auch veröffentlichen, nachdem er deine Zustimmung gemeldet hat; das steht dann unten.",
-      "version": "Version",
-      "destination": "Ziel",
-      "timing": "Zeitpunkt",
-      "policy": "Richtlinie",
       "status": "Status",
-      "pinnedOnApproval": "Bei Freigabe festgelegt",
-      "notSelected": "Nicht ausgewählt",
-      "publishNow": "Jetzt veröffentlichen",
-      "requiresConfirmation": "Veröffentlichungsbestätigung erforderlich",
-      "awaitingTypedApproval": "Wartet auf eingetippte Freigabe"
+      "publishNow": "Jetzt veröffentlichen"
     },
     "approvalMethod": {
       "app": "In Genfeed freigegeben",
@@ -614,9 +571,7 @@
       "scheduledAt": "Geht raus"
     },
     "gate": {
-      "title": "Veröffentlichungs-Gate",
-      "score": "Gesamtscore",
-      "notRecorded": "Nicht erfasst"
+      "score": "Gesamtscore"
     },
     "titles": {
       "draftPost": "Beitragsentwurf",
@@ -631,25 +586,19 @@
         "request_changes": "Änderungen angefordert",
         "unset": "Nicht geprüft"
       },
-      "avatarAlt": "Profilbild von {name}"
+      "avatarAlt": "Profilbild von {name}",
+      "empty": "Noch keine Entscheidungen"
     },
     "outcome": {
       "title": "Veröffentlichungsergebnis",
-      "status": "Beitragsstatus",
-      "externalId": "Externe ID",
       "published": "Veröffentlicht",
       "lastAttempt": "Letzter Versuch",
       "retryCount": "Anzahl Wiederholungen",
-      "performance": "Performance-Snapshot",
       "views": "Aufrufe",
       "likes": "Likes",
       "comments": "Kommentare",
       "shares": "Shares",
       "engagement": "Interaktion",
-      "notLinked": "Nicht verknüpft",
-      "notPublished": "Nicht veröffentlicht",
-      "noAttempts": "Keine Versuche erfasst",
-      "notSynced": "Nicht synchronisiert",
       "openPublished": "Veröffentlichte URL öffnen"
     },
     "queue": {
@@ -681,7 +630,8 @@
       "position": "{position} von {total}",
       "allBatches": "Alle Stapel",
       "showAllStatuses": "Alle Status anzeigen",
-      "selectPiece": "{title} auswählen"
+      "selectPiece": "{title} auswählen",
+      "bulkSkipped": "{count, plural, one {# Beitrag braucht ein Konto oder eine Zeit. Öffnen Sie ihn, um zu wählen.} other {# Beiträge brauchen ein Konto oder eine Zeit. Öffnen Sie jeden, um zu wählen.}}"
     },
     "filters": {
       "label": "Status",
@@ -737,7 +687,7 @@
     "late": {
       "badge": "Verspätet",
       "newDate": "Die geplante Zeit ist vorbei. Wann soll der Beitrag raus?",
-      "bulkSkipped": "{count, plural, one {# verspäteter Beitrag braucht ein neues Datum. Öffnen Sie ihn, um es zu wählen.} other {# verspätete Beiträge brauchen ein neues Datum. Öffnen Sie jeden, um es zu wählen.}}"
+      "firstDate": "Wann soll der Beitrag raus?"
     },
     "undo": {
       "undo": "Rückgängig",
@@ -746,6 +696,37 @@
       "approve": "{count, plural, one {Genehmigt.} other {# Beiträge genehmigt.}}",
       "reject": "{count, plural, one {Abgelehnt.} other {# Beiträge abgelehnt.}}",
       "request_changes": "Änderungen angefordert."
+    },
+    "target": {
+      "title": "Veröffentlichung",
+      "goesTo": "Geht an {accounts}",
+      "chooseAccount": "Konto auswählen",
+      "accounts": "Konten",
+      "connect": "{network} verbinden",
+      "connectAny": "Konto verbinden",
+      "notConnected": "Noch kein Konto für {network} verbunden",
+      "noAccount": "Noch kein Konto",
+      "network": "Netzwerk",
+      "time": "Geht raus",
+      "notChosen": "Nicht ausgewählt"
+    },
+    "ruleRewrite": {
+      "title": "Vorgeschlagene Markenregel",
+      "reasons": {
+        "off_voice": "Du hast {count} Entwürfe abgelehnt, weil sie nicht nach dir klangen.",
+        "weak_idea": "Du hast {count} Entwürfe abgelehnt, weil die Idee schwach war.",
+        "wrong_facts": "Du hast {count} Entwürfe abgelehnt, weil die Fakten falsch waren.",
+        "other": "Du hast {count} Entwürfe abgelehnt und den Grund in deinen Notizen genannt."
+      },
+      "now": "Jetzt:",
+      "better": "Besser:",
+      "added": "Neue Regel:",
+      "accept": "Neue Regel verwenden",
+      "keep": "Alte behalten",
+      "keepAll": "Regeln so lassen",
+      "saved": "Die neue Regel ist gespeichert. Neue Entwürfe folgen ihr.",
+      "changed": "Die Regel wurde inzwischen geändert, deshalb wurde nichts ersetzt.",
+      "failed": "Deine Auswahl konnte nicht gespeichert werden. Bitte versuche es erneut."
     }
   },
   "newsletter": {

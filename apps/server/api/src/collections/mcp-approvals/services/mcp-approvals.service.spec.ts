@@ -1074,9 +1074,17 @@ describe('McpApprovalsService', () => {
   describe('findLinkScope', () => {
     const organization = { findFirst: vi.fn() };
     const brand = { findFirst: vi.fn() };
+    const credential = { findFirst: vi.fn() };
+    const postGroup = { findFirst: vi.fn() };
     const scoped = () =>
       new McpApprovalsService(
-        asPrismaService({ brand, mcpApproval, organization }),
+        asPrismaService({
+          brand,
+          credential,
+          mcpApproval,
+          organization,
+          postGroup,
+        }),
         mockLogger as LoggerService,
         mockNotificationsPublisher as ActivityRecorderService,
       );
@@ -1098,6 +1106,58 @@ describe('McpApprovalsService', () => {
         select: { slug: true },
         where: { id: 'brand-1', isDeleted: false, organizationId: 'org-1' },
       });
+    });
+
+    it.each([
+      [
+        'its one release names',
+        { release: { brandId: 'brand-b', targets: [] } },
+      ],
+      [
+        'the account of its release belongs to',
+        { release: { targets: [{ credentialId: 'cred-b' }] } },
+      ],
+      [
+        'the first account of its batch belongs to',
+        { releases: [{ targets: [{ credentialId: 'cred-b' }] }] },
+      ],
+      [
+        'the release it changes belongs to',
+        { action: 'resume', releaseId: 'release-b' },
+      ],
+    ])('links the brand %s (#15179)', async (_name, args) => {
+      const inOrganization = (
+        table: Record<string, string>,
+        where: { id: string | { in: string[] }; organizationId: string },
+      ) => {
+        const id = typeof where.id === 'string' ? where.id : where.id.in[0];
+        return where.organizationId === 'org-1' && table[id]
+          ? { brandId: table[id] }
+          : null;
+      };
+      organization.findFirst.mockResolvedValue({ slug: 'genfeedai' });
+      credential.findFirst.mockImplementation(async ({ where }) =>
+        inOrganization({ 'cred-b': 'brand-b' }, where),
+      );
+      postGroup.findFirst.mockImplementation(async ({ where }) =>
+        inOrganization({ 'release-b': 'brand-b' }, where),
+      );
+      brand.findFirst.mockImplementation(async ({ where }) =>
+        where.id === 'brand-b' && where.organizationId === 'org-1'
+          ? { slug: 'second-brand' }
+          : null,
+      );
+
+      await expect(
+        scoped().findLinkScope({ arguments: args, organizationId: 'org-1' }),
+      ).resolves.toEqual({
+        brandSlug: 'second-brand',
+        organizationSlug: 'genfeedai',
+      });
+      // Another organization naming the same ids learns nothing about them.
+      await expect(
+        scoped().findLinkScope({ arguments: args, organizationId: 'org-2' }),
+      ).resolves.toMatchObject({ brandSlug: null });
     });
 
     it('leaves the brand slug empty when the call named no brand', async () => {

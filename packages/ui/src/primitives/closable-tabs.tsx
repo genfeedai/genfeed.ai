@@ -84,7 +84,7 @@ export function ClosableTabs({
       return;
     }
     const item = items[index];
-    if (event.key === 'Delete' && item) {
+    if (event.key === 'Delete' && item && item.isClosable !== false) {
       event.preventDefault();
       closeTab(item.id);
     }
@@ -126,14 +126,19 @@ export function ClosableTabs({
               key={item.id}
             >
               <Button
-                aria-keyshortcuts="Delete"
+                aria-keyshortcuts={
+                  item.isClosable === false ? undefined : 'Delete'
+                }
                 aria-selected={isActive}
                 ariaLabel={item.label}
                 className={cn(
                   'flex h-8 min-w-0 items-center gap-1 rounded-md text-xs font-medium [&_svg]:size-4 [&_svg]:shrink-0',
                   FOCUS_CLASS,
                   isActive
-                    ? 'flex-1 pl-2 text-foreground'
+                    ? cn(
+                        'flex-1 pl-2 text-foreground',
+                        item.isClosable === false && 'pr-2',
+                      )
                     : 'w-8 justify-center text-muted-foreground hover:bg-hover hover:text-foreground',
                 )}
                 id={getClosableTabId(idPrefix, item.id)}
@@ -150,7 +155,7 @@ export function ClosableTabs({
                   <span className="min-w-0 truncate">{item.label}</span>
                 ) : null}
               </Button>
-              {isActive ? (
+              {isActive && item.isClosable !== false ? (
                 <Button
                   ariaLabel={closeLabel(item.label)}
                   className={cn(

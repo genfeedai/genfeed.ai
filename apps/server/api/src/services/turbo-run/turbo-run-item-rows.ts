@@ -1,25 +1,31 @@
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { BATCH_ITEM_UPSERT_CHUNK_SIZE } from '@api/services/turbo-run/turbo-run.constants';
-import type { TurboRunItemFull } from '@api/services/turbo-run/turbo-run.types';
+import {
+  type TurboRunItemFull,
+  type TurboRunWithConfig,
+  toTurboRunWithConfig,
+} from '@api/services/turbo-run/turbo-run.types';
 import {
   TurboRunItemStatus,
   toPersistedReviewDecision,
 } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import { toPrismaJson } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 
 export type TurboRunItemRowWriter = {
   turboRunItem: Pick<Prisma.TransactionClient['turboRunItem'], 'upsert'>;
 };
 
-export type TurboRunJsonAndRowWriter = TurboRunItemRowWriter & {
+export type TurboRunItemsWriter = TurboRunItemRowWriter & {
   turboRun: Pick<Prisma.TransactionClient['turboRun'], 'updateMany'>;
 };
 
-export type WriteTurboRunJsonAndItemRowsInput = {
+export type WriteTurboRunItemsInput = {
   turboRunId: string;
   brandId?: string | null;
-  extraTurboRunData?: Omit<Prisma.TurboRunUpdateManyMutationInput, 'items'>;
+  extraTurboRunData?: Prisma.TurboRunUpdateManyMutationInput;
   items: TurboRunItemFull[];
   organizationId: string;
   whereExtra?: Record<string, unknown>;
@@ -51,10 +57,7 @@ export function toTurboRunItemCreatedAt(
   return Number.isNaN(parsed.getTime()) ? fallback : parsed;
 }
 
-/**
- * Include/select args so readers can prefer typed `turbo_run_items` rows.
- * `Turbo run.items` JSON stays as the fallback until a later PR drops it.
- */
+/** Select args for the live items of a run, oldest first. */
 export function turboRunItemRowsReadArgs(organizationId: string) {
   return {
     orderBy: { createdAt: 'asc' as const },
@@ -66,6 +69,26 @@ export function turboRunItemRowsReadArgs(organizationId: string) {
 export function turboRunItemRowsInclude(organizationId: string) {
   return { turboRunItems: turboRunItemRowsReadArgs(organizationId) };
 }
+
+/** One run of the organization with its items, or a not-found error. */
+export const findTurboRunOrThrow = traced(
+  'findTurboRunOrThrow',
+  async (
+    prisma: {
+      turboRun: Pick<Prisma.TransactionClient['turboRun'], 'findFirst'>;
+    },
+    turboRunId: string,
+    organizationId: string,
+    whereExtra: Prisma.TurboRunWhereInput = {},
+  ): Promise<TurboRunWithConfig> => {
+    const turboRun = await prisma.turboRun.findFirst({
+      include: turboRunItemRowsInclude(organizationId),
+      where: scopedWhere(organizationId, { id: turboRunId, ...whereExtra }),
+    });
+    if (!turboRun) throw new NotFoundException('Turbo run', turboRunId);
+    return toTurboRunWithConfig(turboRun);
+  },
+);
 
 export async function withTurboRunWriteTransaction<TClient, T>(
   prisma: TClient,
@@ -81,8 +104,8 @@ export async function withTurboRunWriteTransaction<TClient, T>(
 }
 
 /**
- * Dual-write the JSON `Turbo run.items` payload onto typed `turbo_run_items` rows so
- * review/status scans can groupBy + paginate without loading every run blob.
+ * Write the items of a run as `turbo_run_items` rows, so review and status
+ * scans can group and paginate without loading every run.
  *
  * Upserts run in bounded chunks. Tombstone restore still needs per-row upsert
  * (`isDeleted` omitted from the unique where), so this is not createMany
@@ -115,19 +138,18 @@ export async function persistTurboRunItemRows(
 }
 
 /**
- * One transactional writer for the JSON blob + typed rows. Keep writing
- * `Turbo run.items` here until the reader ratchet is the only consumer and a
- * follow-up PR drops the column.
+ * One transactional writer for a run and its items. `updatedAt` is the run's
+ * lease, so it moves with every write of the items.
  */
-export async function writeTurboRunJsonAndItemRows(
-  prisma: TurboRunJsonAndRowWriter,
-  input: WriteTurboRunJsonAndItemRowsInput,
+export async function writeTurboRunItems(
+  prisma: TurboRunItemsWriter,
+  input: WriteTurboRunItemsInput,
 ): Promise<{ count: number }> {
   return withTurboRunWriteTransaction(prisma, async (tx) => {
     const result = await tx.turboRun.updateMany({
       data: {
         ...input.extraTurboRunData,
-        items: toPrismaJson(input.items),
+        updatedAt: new Date(),
       },
       where: scopedWhere(input.organizationId, {
         id: input.turboRunId,

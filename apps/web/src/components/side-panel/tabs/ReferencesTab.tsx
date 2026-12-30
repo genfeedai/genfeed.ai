@@ -108,16 +108,20 @@ export default function ReferencesTab() {
           />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <ReferenceDetails
-            characterId={
-              openReference.kind === 'CHARACTER' ? openReference.id : undefined
-            }
-            coverIngredientId={openReference.coverIngredientId}
-            description={openReference.description}
-            handle={openReference.handle}
-            label={openReference.label}
-            referenceIngredientIds={openReference.referenceIngredientIds}
-          />
+          <AppLibraryCatalogBoundary>
+            <ReferenceDetails
+              characterId={
+                openReference.kind === 'CHARACTER'
+                  ? openReference.id
+                  : undefined
+              }
+              coverIngredientId={openReference.coverIngredientId}
+              description={openReference.description}
+              handle={openReference.handle}
+              label={openReference.label}
+              referenceIngredientIds={openReference.referenceIngredientIds}
+            />
+          </AppLibraryCatalogBoundary>
         </div>
       </>
     );

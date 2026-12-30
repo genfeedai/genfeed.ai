@@ -89,7 +89,7 @@ export const APP_ROUTES = {
       AGENTS: '/admin/automation/agents',
       BOTS: '/admin/automation/bots',
       LEARNING: '/admin/automation/learning',
-      /** List at `/admin/automation/models` (`?type=` filters); detail at `.../:id`. */
+      /** List at `/admin/automation/models`; detail at `.../:id`. */
       MODELS: '/admin/automation/models',
       ROOT: '/admin/automation',
       TRAININGS: '/admin/automation/trainings',
@@ -188,14 +188,6 @@ export const APP_ROUTES = {
     ROOT: '/discovery',
     /** Caption openings and outliers by default, with public trends under Source. */
     TRENDS: '/discovery/trends',
-  },
-  /**
-   * Prefix of the retired long-form editor aliases (`/edit/article/{id}`,
-   * `/edit/newsletter/{id}`). Long-form editing uses `/publishing/posts/{id}`.
-   * Distinct from STUDIO.EDITOR (`/editor`), the Remotion project canvas.
-   */
-  EDIT: {
-    ROOT: '/edit',
   },
   LIBRARY: {
     /**
@@ -322,12 +314,6 @@ export const APP_ROUTES = {
      *   can share this path once kind resolution is wired)
      */
     POSTS: '/publishing/posts',
-    /**
-     * Remix is a contextual **action** (Discovery/Library button), not a module
-     * page. This path is the deep-link target for that action only — never a
-     * Publishing nav item.
-     */
-    REMIX: '/publishing/remix',
     ROOT: '/publishing',
   },
   /**
@@ -444,7 +430,6 @@ export const APP_ROUTE_PREFIXES = {
   AGENT: APP_ROUTES.AGENT.ROOT,
   AUTOMATION: APP_ROUTES.AUTOMATION.ROOT,
   DISCOVERY: APP_ROUTES.DISCOVERY.ROOT,
-  EDIT: APP_ROUTES.EDIT.ROOT,
   LIBRARY: '/library',
   MESSAGES: APP_ROUTES.MESSAGES.ROOT,
   NEWSLETTER: APP_ROUTES.NEWSLETTER.ROOT,

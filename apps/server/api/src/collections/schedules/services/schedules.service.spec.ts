@@ -4,6 +4,8 @@ import {
   IN_APP_CALLERS,
   OUTSIDE_CALLERS,
 } from '@api/action-origin/youtube-app-only.testing';
+import { TikTokBookingAudienceService } from '@api/collections/credentials/services/tiktok-booking-audience.service';
+import { tikTokWarmupSignals } from '@api/collections/credentials/services/tiktok-booking-audience.testing';
 import { SchedulesService } from '@api/collections/schedules/services/schedules.service';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -30,13 +32,34 @@ vi.mock('openai', () => {
 describe('SchedulesService', () => {
   let service: SchedulesService;
 
+  const accounts: {
+    id: string;
+    organizationId: string;
+    warmupSignals: unknown;
+  }[] = [];
   const mockPrismaService = {
+    credential: {
+      findMany: async ({
+        where,
+      }: {
+        where: { id: { in: string[] }; organizationId: string };
+      }) =>
+        accounts.filter(
+          (account) =>
+            where.id.in.includes(account.id) &&
+            account.organizationId === where.organizationId,
+        ),
+    },
     contentPerformance: {
       findMany: vi.fn().mockResolvedValue([]),
     },
     post: {
       findMany: vi.fn().mockResolvedValue([]),
     },
+  };
+
+  const tiktokAudience = {
+    refreshForBooking: vi.fn(async () => {}),
   };
 
   const mockConfigService = {
@@ -47,6 +70,10 @@ describe('SchedulesService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         SchedulesService,
+        {
+          provide: TikTokBookingAudienceService,
+          useValue: tiktokAudience,
+        },
         {
           provide: PrismaService,
           useValue: mockPrismaService,
@@ -113,12 +140,15 @@ describe('SchedulesService', () => {
       );
     });
 
-    it('should validate channel target settings through the shared contract', () => {
-      const result = service.validateChannelTargetSettings({
-        media: [{ id: 'asset_1', kind: 'video' }],
-        platform: CredentialPlatform.YOUTUBE,
-        settings: {},
-      });
+    it('should validate channel target settings through the shared contract', async () => {
+      const result = await service.validateChannelTargetSettings(
+        {
+          media: [{ id: 'asset_1', kind: 'video' }],
+          platform: CredentialPlatform.YOUTUBE,
+          settings: {},
+        },
+        'org-1',
+      );
 
       expect(result.validationState).toBe(TargetValidationState.INVALID);
       expect(result.errors).toEqual(
@@ -132,27 +162,109 @@ describe('SchedulesService', () => {
     });
   });
 
+  describe('checking a TikTok target, as MCP does before it books', () => {
+    const check = (credentialId: string | undefined, privacyLevel?: string) =>
+      service.validateChannelTargetSettings(
+        {
+          ...(credentialId && { credentialId }),
+          media: [{ id: 'video-1', kind: 'video' }],
+          platform: CredentialPlatform.TIKTOK,
+          publishMode: 'scheduled',
+          settings: {
+            musicUsageAccepted: true,
+            ...(privacyLevel && { privacyLevel }),
+          },
+          // A caller cannot answer for TikTok.
+          tiktokPrivacyOptions: ['PUBLIC_TO_EVERYONE'],
+        },
+        'org-1',
+      );
+    const connect = (id: string, organizationId: string, levels: string[]) =>
+      accounts.push({
+        id,
+        organizationId,
+        warmupSignals: tikTokWarmupSignals(id, levels),
+      });
+
+    beforeEach(() => {
+      accounts.length = 0;
+      connect('private-only', 'org-1', ['SELF_ONLY']);
+      connect('open', 'org-1', ['PUBLIC_TO_EVERYONE', 'SELF_ONLY']);
+      connect('foreign', 'org-2', ['SELF_ONLY']);
+      accounts.push({
+        id: 'silent',
+        organizationId: 'org-1',
+        warmupSignals: {},
+      });
+    });
+
+    it('refuses a level the account may not use and names the allowed ones', async () => {
+      expect(await check('private-only', 'public')).toMatchObject({
+        errors: [
+          {
+            message:
+              'TikTok does not allow "Everyone" for this account. It allows: Only me. Choose one of these and try again.',
+          },
+        ],
+        valid: false,
+        validationState: TargetValidationState.INVALID,
+      });
+    });
+
+    it.each([
+      ['private-only', 'private'],
+      ['open', 'public'],
+    ])('accepts what %s allows', async (account, level) => {
+      expect(await check(account, level)).toMatchObject({
+        validationState: TargetValidationState.VALID,
+      });
+    });
+
+    it('refuses a missing level', async () => {
+      expect(await check('open')).toMatchObject({ valid: false });
+    });
+
+    it.each([
+      ['TikTok gave no answer', 'silent'],
+      ['the account is in another organization', 'foreign'],
+      ['no account is named', undefined],
+    ])('warns instead of calling it valid when %s', async (_name, account) => {
+      const result = await check(account, 'public');
+
+      expect(result).toMatchObject({
+        valid: true,
+        validationState: TargetValidationState.WARNING,
+        warnings: [{ code: 'channel_target.tiktok_privacy_unchecked' }],
+      });
+      expect(JSON.stringify(result.warnings)).not.toContain('Only me');
+    });
+  });
+
   describe('channel capabilities outside the Genfeed app', () => {
     const platforms = () =>
       service.listChannelCapabilities().map(({ platform }) => platform);
 
-    it.each(OUTSIDE_CALLERS)('leave YouTube out for %s', (_name, origin) => {
-      runWithActionOrigin(origin, () => {
-        expect(() => service.getChannelCapability('youtube')).toThrow(
-          YoutubeAppOnlyException,
-        );
-        expect(() =>
-          service.validateChannelTargetSettings({
-            platform: CredentialPlatform.YOUTUBE,
-          }),
-        ).toThrow(YoutubeAppOnlyException);
-        expect(platforms()).not.toContain(CredentialPlatform.YOUTUBE);
-        expect(platforms()).toContain(CredentialPlatform.INSTAGRAM);
-        expect(service.getChannelCapability('instagram').label).toBe(
-          'Instagram',
-        );
-      });
-    });
+    it.each(OUTSIDE_CALLERS)(
+      'leave YouTube out for %s',
+      async (_name, origin) => {
+        await runWithActionOrigin(origin, async () => {
+          expect(() => service.getChannelCapability('youtube')).toThrow(
+            YoutubeAppOnlyException,
+          );
+          await expect(
+            service.validateChannelTargetSettings(
+              { platform: CredentialPlatform.YOUTUBE },
+              'org-1',
+            ),
+          ).rejects.toThrow(YoutubeAppOnlyException);
+          expect(platforms()).not.toContain(CredentialPlatform.YOUTUBE);
+          expect(platforms()).toContain(CredentialPlatform.INSTAGRAM);
+          expect(service.getChannelCapability('instagram').label).toBe(
+            'Instagram',
+          );
+        });
+      },
+    );
 
     it.each(IN_APP_CALLERS)('still describe YouTube to %s', (_name, origin) => {
       runWithActionOrigin(origin, () => {

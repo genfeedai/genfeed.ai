@@ -34,6 +34,7 @@ import { PromptBuilderModule } from '@api/services/prompt-builder/prompt-builder
 import { AuthorReplyLoopService } from '@api/services/reply-bot/author-reply-loop.service';
 import { BotActionExecutorService } from '@api/services/reply-bot/bot-action-executor.service';
 import { InstagramCommentDmService } from '@api/services/reply-bot/instagram-comment-dm.service';
+import { InstagramCommentDmQueueService } from '@api/services/reply-bot/instagram-comment-dm-queue.service';
 import { RateLimitService } from '@api/services/reply-bot/rate-limit.service';
 import { ReplyBotOrchestratorService } from '@api/services/reply-bot/reply-bot-orchestrator.service';
 import { ReplyCandidatePrefilterService } from '@api/services/reply-bot/reply-candidate-prefilter.service';
@@ -49,8 +50,10 @@ import { XMentionAlertService } from '@api/services/reply-bot/x-mention-alert.se
 import { XMentionSubscriptionService } from '@api/services/reply-bot/x-mention-subscription.service';
 import { XMentionUsageService } from '@api/services/reply-bot/x-mention-usage.service';
 import { TypedDecisionsModule } from '@api/services/typed-decisions/typed-decisions.module';
+import { INSTAGRAM_COMMENT_DM_QUEUE } from '@genfeedai/contracts/queue';
 import { ConfigModule } from '@libs/config/config.module';
 import { LoggerModule } from '@libs/logger/logger.module';
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 
 @Module({
@@ -104,6 +107,9 @@ import { Module } from '@nestjs/common';
     // Official X API for Following / timelines when bearer is configured
     TwitterModule,
 
+    // Comments whose DM a cooldown or reply limit held back
+    BullModule.registerQueue({ name: INSTAGRAM_COMMENT_DM_QUEUE }),
+
     // Instagram for comment replies and DMs
     InstagramModule,
     WorkflowsCoreModule,
@@ -114,6 +120,7 @@ import { Module } from '@nestjs/common';
   providers: [
     AuthorReplyLoopService,
     BotActionExecutorService,
+    InstagramCommentDmQueueService,
     InstagramCommentDmService,
     RateLimitService,
     ReplyCandidatePrefilterService,

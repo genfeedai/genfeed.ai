@@ -74,13 +74,54 @@ test.describe('Chat flow interactions', () => {
     await assertHealthy(authenticatedPage);
   });
 
-  test('new chat surface exposes prompt suggestions', async ({
-    authenticatedPage,
+  test('start cards fill a masonry whose columns end on one line', async ({
+    authenticatedPage: page,
   }) => {
-    await assertRouteRenders(authenticatedPage, `${ORG}/agent/new`);
-    await tryClick(authenticatedPage, '[class*="suggestion"] button');
-    await tryClick(authenticatedPage, '[class*="prompt-bar"] button');
-    await assertHealthy(authenticatedPage);
+    for (const width of [1440, 1000, 390]) {
+      await page.setViewportSize({ height: 900, width });
+      await assertRouteRenders(page, `${ORG}/agent/new`);
+      const startHere = page.getByRole('region', { name: 'Start here' });
+      const cards = startHere.getByTestId('agent-start-card');
+      await expect(cards.first()).toBeVisible({ timeout: 30_000 });
+      await expect(
+        startHere.locator('[data-masonry-layout="ordered"]'),
+      ).toHaveCount(1);
+
+      const ratioOf = async (label: string) => {
+        const box = await cards.filter({ hasText: label }).boundingBox();
+        return box ? box.width / box.height : 0;
+      };
+      expect(await ratioOf('wide banner')).toBeCloseTo(16 / 9, 1);
+
+      // Down the middle of every column, tiles run from top to bottom line.
+      const gaps = await startHere
+        .locator('[data-masonry-layout="ordered"]')
+        .evaluate((wall) => {
+          const frame = wall.getBoundingClientRect();
+          const tiles = [
+            ...wall.querySelectorAll('[data-testid="agent-start-card"]'),
+          ].map((tile) => tile.getBoundingClientRect());
+          const narrowest = Math.min(...tiles.map((tile) => tile.width));
+          const found: number[] = [];
+          for (
+            let x = frame.left + narrowest / 2;
+            x < frame.right;
+            x += narrowest + 8
+          ) {
+            let bottom = frame.top - 8;
+            for (const tile of tiles
+              .filter(({ left, right }) => left < x && x < right)
+              .sort((a, b) => a.top - b.top)) {
+              found.push(tile.top - bottom);
+              bottom = tile.bottom;
+            }
+            found.push(frame.bottom - bottom + 8);
+          }
+          return found.map(Math.round);
+        });
+      expect([...new Set(gaps)]).toEqual([8]);
+    }
+    await assertHealthy(page);
   });
 
   test('existing thread view stays interactive with composer', async ({

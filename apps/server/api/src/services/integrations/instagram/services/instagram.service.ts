@@ -797,18 +797,17 @@ export class InstagramService {
   }
 
   /** Likes and replies of a comment, which is how thread children are posted. */
-  public async getCommentAnalytics(
-    organizationId: string,
-    brandId: string,
-    commentId: string,
-    credentialId: string,
+  public getCommentAnalytics(
+    ...comment: Parameters<InstagramAnalyticsService['getCommentAnalytics']>
   ): Promise<InstagramCommentAnalytics> {
-    return this.analyticsService.getCommentAnalytics(
-      organizationId,
-      brandId,
-      commentId,
-      credentialId,
-    );
+    return this.analyticsService.getCommentAnalytics(...comment);
+  }
+
+  /** The comment as it is now, or `null` when it was deleted. */
+  public readComment(
+    ...comment: Parameters<InstagramAnalyticsService['readComment']>
+  ): ReturnType<InstagramAnalyticsService['readComment']> {
+    return this.analyticsService.readComment(...comment);
   }
 
   public async replyToComment(

@@ -70,10 +70,7 @@ const POST_MEDIA = {
     version: true,
   },
 } as const;
-const MAX_LEGACY_REFERENCE_USES = 20;
-const MAX_LEGACY_REFERENCE_CANDIDATES = 20;
-
-type LegacyReferenceSource = 'ui-action-content-id' | 'ui-action-ingredient-id';
+const MAX_METADATA_REFERENCES = 20;
 
 export interface AgentArtifactReferenceTelemetryContext {
   client: string;
@@ -111,10 +108,9 @@ interface CanonicalRecordState {
   recordVersion?: string;
 }
 
-interface LegacyReferenceCandidate {
+interface MetadataReferenceCandidate {
   kind: AgentArtifactRecordKind;
   recordId: string;
-  source: LegacyReferenceSource;
 }
 
 export type AgentArtifactReferenceTransaction = Pick<
@@ -338,9 +334,6 @@ export class AgentArtifactReferenceService {
       select: {
         artifactReferences: true,
         id: true,
-        isLegacyArtifactReferenceEligible: true,
-        legacyArtifactReferenceReadCount: true,
-        metadata: true,
       },
     });
     if (!message) {
@@ -351,12 +344,6 @@ export class AgentArtifactReferenceService {
       message.artifactReferences,
     );
     if (typedReferences.length > 0) {
-      await this.prisma.agentMessage.updateMany({
-        data: { artifactReferenceEligibleReadCount: { increment: 1 } },
-        where: scopedWhere(params.readContext.organizationId, {
-          id: message.id,
-        }),
-      });
       this.recordReferenceTelemetry('canonical', params);
       // A render that failed after its reference was stored drops out of
       // the message's outputs; the message's other outputs still resolve. So
@@ -381,90 +368,15 @@ export class AgentArtifactReferenceService {
       );
     }
 
-    if (!message.isLegacyArtifactReferenceEligible) {
-      await this.prisma.agentMessage.updateMany({
-        data: { artifactReferenceEligibleReadCount: { increment: 1 } },
-        where: scopedWhere(params.readContext.organizationId, {
-          id: message.id,
-        }),
-      });
-      this.recordReferenceTelemetry('none', params);
-      return [];
-    }
-
-    if (message.legacyArtifactReferenceReadCount >= MAX_LEGACY_REFERENCE_USES) {
-      throw new ConflictException({
-        code: 'legacy_agent_artifact_reference_upgrade_required',
-        detail:
-          'This legacy message reference reached its bounded compatibility limit and must be linked to a canonical record.',
-        title: 'Legacy artifact reference upgrade required',
-      });
-    }
-
-    const candidates = this.extractLegacyReferenceCandidates(message.metadata);
-    const claimed = await this.prisma.agentMessage.updateMany({
-      data: {
-        artifactReferenceEligibleReadCount: { increment: 1 },
-        legacyArtifactReferenceLastSource:
-          candidates[0]?.source ?? 'unresolved-presentation-only',
-        legacyArtifactReferenceLastUsedAt: new Date(),
-        legacyArtifactReferenceReadCount: { increment: 1 },
-      },
-      where: scopedWhere(params.readContext.organizationId, {
-        id: message.id,
-        isLegacyArtifactReferenceEligible: true,
-        legacyArtifactReferenceReadCount: { lt: MAX_LEGACY_REFERENCE_USES },
-      }),
-    });
-    if (claimed.count !== 1) {
-      throw new ConflictException({
-        code: 'legacy_agent_artifact_reference_upgrade_required',
-        detail:
-          'This legacy message reference is no longer available through compatibility resolution.',
-        title: 'Legacy artifact reference upgrade required',
-      });
-    }
-
-    this.recordReferenceTelemetry('legacy-message', params, {
-      resolvedCandidateCount: candidates.length,
-    });
-    const resolved: ResolvedAgentArtifactReference[] = [];
-    for (const candidate of candidates) {
-      try {
-        const state = await readContent(() =>
-          this.loadCanonicalRecord(
-            candidate.kind,
-            candidate.recordId,
-            params.readContext.organizationId,
-          ),
-        );
-        const reference = this.buildReference(
-          candidate.kind,
-          candidate.recordId,
-          {
-            brandId: state.brandId,
-            organizationId: params.readContext.organizationId,
-          },
-        );
-        const canonical = await readContent(() =>
-          this.resolveReference(reference, params.readContext),
-        );
-        resolved.push({ ...canonical, source: 'legacy-message' });
-      } catch (error: unknown) {
-        if (!(error instanceof HttpException)) {
-          throw error;
-        }
-      }
-    }
-
-    return resolved;
+    this.recordReferenceTelemetry('none', params);
+    return [];
   }
 
   async resolveReferencesFromMetadata(
     metadata: unknown,
     readContext: AgentArtifactReferenceReadContext,
   ): Promise<AgentArtifactReference[]> {
-    const candidates = this.extractLegacyReferenceCandidates(metadata);
+    const candidates = this.readMetadataReferenceCandidates(metadata);
     const references: AgentArtifactReference[] = [];
 
     for (const candidate of candidates) {
@@ -910,12 +822,12 @@ export class AgentArtifactReferenceService {
     });
   }
 
-  private extractLegacyReferenceCandidates(
+  private readMetadataReferenceCandidates(
     metadata: unknown,
-  ): LegacyReferenceCandidate[] {
+  ): MetadataReferenceCandidate[] {
     const record = readArtifactRecord(metadata);
     const actions = Array.isArray(record.uiActions) ? record.uiActions : [];
-    const candidates: LegacyReferenceCandidate[] = [];
+    const candidates: MetadataReferenceCandidate[] = [];
 
     for (const rawAction of actions) {
       const action = readArtifactRecord(rawAction);
@@ -924,7 +836,6 @@ export class AgentArtifactReferenceService {
         candidates.push({
           kind: 'ingredient',
           recordId: contentId,
-          source: 'ui-action-content-id',
         });
       }
 
@@ -938,21 +849,17 @@ export class AgentArtifactReferenceService {
           candidates.push({
             kind: 'ingredient',
             recordId: ingredientId,
-            source: 'ui-action-ingredient-id',
           });
         }
       }
 
-      if (candidates.length >= MAX_LEGACY_REFERENCE_CANDIDATES) {
+      if (candidates.length >= MAX_METADATA_REFERENCES) {
         break;
       }
     }
 
-    const unique = new Map<string, LegacyReferenceCandidate>();
-    for (const candidate of candidates.slice(
-      0,
-      MAX_LEGACY_REFERENCE_CANDIDATES,
-    )) {
+    const unique = new Map<string, MetadataReferenceCandidate>();
+    for (const candidate of candidates.slice(0, MAX_METADATA_REFERENCES)) {
       unique.set(`${candidate.kind}:${candidate.recordId}`, candidate);
     }
     return [...unique.values()];
@@ -979,9 +886,8 @@ export class AgentArtifactReferenceService {
   }
 
   private recordReferenceTelemetry(
-    resolution: 'canonical' | 'legacy-message' | 'none',
+    resolution: 'canonical' | 'none',
     params: ResolveMessageArtifactReferencesParams,
-    extra: { readonly resolvedCandidateCount?: number } = {},
   ): void {
     this.logger?.log('agent_artifact_reference_read', {
       client: params.telemetry?.client ?? 'unknown',
@@ -991,7 +897,6 @@ export class AgentArtifactReferenceService {
       organizationId: params.readContext.organizationId,
       resolution,
       telemetryQueryVersion: 1,
-      ...extra,
     });
   }
 }

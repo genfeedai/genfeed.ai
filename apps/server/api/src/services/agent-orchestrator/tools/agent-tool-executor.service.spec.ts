@@ -187,7 +187,6 @@ describe('AgentToolExecutorService', () => {
     validatedScope: {
       brandId,
       contextVersion: 3,
-      isLegacyFallback: false,
       isVersionExplicit: true,
       organizationId: testId('org'),
       source: 'explicit',
@@ -2477,6 +2476,25 @@ describe('AgentToolExecutorService', () => {
     expect(calendarWithState.success).toBe(false);
     expect(postsService.findOne).not.toHaveBeenCalled();
     expect(postsService.findAll).not.toHaveBeenCalled();
+  });
+
+  // The API adds `brandId` to a brand-limited key's call that names none.
+  it('opens one post for a get_posts call that carries a brand', async () => {
+    const { postsService, service } = createService();
+    postsService.findOne.mockResolvedValue(null);
+    const brandId = testId('brand');
+
+    const result = await service.executeTool(
+      'get_posts',
+      { brandId, postId: 'post-1' },
+      { organizationId: testId('org'), userId: testId('user') },
+    );
+
+    expect(result.error).toBe('Post post-1 was not found.');
+    expect(postsService.findOne).toHaveBeenCalledWith(
+      expect.objectContaining({ brandId, id: 'post-1' }),
+      expect.anything(),
+    );
   });
 
   it('rejects an empty get_posts postId instead of listing posts', async () => {
@@ -5157,7 +5175,6 @@ describe('AgentToolExecutorService', () => {
         validatedScope: {
           brandId: 'brand-1',
           contextVersion: 1,
-          isLegacyFallback: false,
           isVersionExplicit: true,
           organizationId: testId('org'),
           source: 'explicit',
@@ -6972,7 +6989,6 @@ describe('AgentToolExecutorService', () => {
         validatedScope: {
           brandId: 'brand-1',
           contextVersion: 2,
-          isLegacyFallback: false,
           isVersionExplicit: true,
           organizationId: testId('org2'),
           source: 'explicit',

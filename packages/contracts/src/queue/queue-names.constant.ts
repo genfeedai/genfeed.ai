@@ -117,6 +117,13 @@ export const TURBO_REWRITE_QUEUE = 'turbo-rewrite';
  */
 export const VIDEO_COMPLETION_QUEUE = 'video-completion';
 
+/**
+ * Instagram comments whose private reply was held back by a rule's cooldown or
+ * reply limit (#15258). One delayed job per rule and comment tries again when
+ * the bot may answer that person.
+ */
+export const INSTAGRAM_COMMENT_DM_QUEUE = 'instagram-comment-dm';
+
 export const ALL_QUEUE_NAMES = [
   CONTEXT_EMBEDDING_QUEUE,
   ACCOUNT_GENERATION_QUEUE,
@@ -143,6 +150,7 @@ export const ALL_QUEUE_NAMES = [
   BRAND_VISION_QUEUE,
   TURBO_REWRITE_QUEUE,
   VIDEO_COMPLETION_QUEUE,
+  INSTAGRAM_COMMENT_DM_QUEUE,
 ] as const;
 
 export type QueueName = (typeof ALL_QUEUE_NAMES)[number];

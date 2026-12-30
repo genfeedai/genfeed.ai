@@ -178,51 +178,6 @@ resource "aws_ecs_task_definition" "reference_data_sync" {
   }])
 }
 
-# ── One-off credential-encryption backfill (run AFTER services reach steady ──
-# state with the new image, so new pods — which know how to read ciphertext —
-# are already live before any row is written. Skips rows already encrypted
-# and records durable completion; later deploys skip. Requires TOKEN_ENCRYPTION_KEY in SSM
-# under the prod path — the same mechanism that feeds the running api service.
-resource "aws_cloudwatch_log_group" "credential_backfill" {
-  name              = "/ecs/${local.name_prefix}/credential-backfill"
-  retention_in_days = 7
-}
-
-resource "aws_ecs_task_definition" "credential_backfill" {
-  family                   = "${local.name_prefix}-credential-backfill"
-  network_mode             = "awsvpc"
-  requires_compatibilities = ["FARGATE"]
-
-  runtime_platform {
-    operating_system_family = "LINUX"
-    cpu_architecture        = var.cpu_architecture
-  }
-  cpu                = local.services.api.cpu
-  memory             = local.services.api.mem
-  execution_role_arn = aws_iam_role.execution.arn
-  task_role_arn      = aws_iam_role.task.arn
-
-  container_definitions = jsonencode([{
-    name      = "credential-backfill"
-    image     = local.image
-    essential = true
-    command   = ["bun", "--filter", local.services.api.filter, "migrate:credentials"]
-    secrets   = local.service_task_secrets
-    environment = concat(local.internal_env, [
-      { name = "PORT", value = tostring(local.services.api.port) },
-      { name = "SERVICE_NAME", value = "api" },
-    ])
-    logConfiguration = {
-      logDriver = "awslogs"
-      options = {
-        "awslogs-group"         = aws_cloudwatch_log_group.credential_backfill.name
-        "awslogs-region"        = var.region
-        "awslogs-stream-prefix" = "credential-backfill"
-      }
-    }
-  }])
-}
-
 # ── One-off launch-articles seed ─────────────────────────────────────────────
 # The public application image contains a compiled, idempotent article seed.
 # Keep its default command dry-run and tenant-pinned so an operator cannot write
@@ -273,60 +228,6 @@ resource "aws_ecs_task_definition" "articles_seed" {
         "awslogs-group"         = aws_cloudwatch_log_group.articles_seed.name
         "awslogs-region"        = var.region
         "awslogs-stream-prefix" = "articles-seed"
-      }
-    }
-  }])
-}
-
-# ── One-off harness profile seed ────────────────────────────────────────────
-# Writes private brand harness profiles into the owner's organizations. The
-# seeds come from harness_seed_ssm_path at run time, never from the public
-# image. The default command is a dry run pinned to owner_email; pass --live
-# (and optionally --organizationId=<id>) as a command override to write.
-resource "aws_cloudwatch_log_group" "harness_profile_seed" {
-  count             = var.harness_seed_ssm_path == "" ? 0 : 1
-  name              = "/ecs/${local.name_prefix}/harness-profile-seed"
-  retention_in_days = 7
-}
-
-resource "aws_ecs_task_definition" "harness_profile_seed" {
-  count                    = var.harness_seed_ssm_path == "" ? 0 : 1
-  family                   = "${local.name_prefix}-harness-profile-seed"
-  network_mode             = "awsvpc"
-  requires_compatibilities = ["FARGATE"]
-
-  runtime_platform {
-    operating_system_family = "LINUX"
-    cpu_architecture        = var.cpu_architecture
-  }
-  cpu                = local.services.api.cpu
-  memory             = local.services.api.mem
-  execution_role_arn = aws_iam_role.execution.arn
-  task_role_arn      = aws_iam_role.task.arn
-
-  container_definitions = jsonencode([{
-    name      = "harness-profile-seed"
-    image     = local.image
-    essential = true
-    command = [
-      "node",
-      "-r",
-      "tsconfig-paths/register",
-      "apps/server/dist/apps/api-harness-profile-seed/main",
-      "--env=production",
-      "--ownerEmail=${var.owner_email}",
-    ]
-    secrets = concat(local.service_task_secrets, local.harness_seed_task_secrets)
-    environment = concat(local.internal_env, [
-      { name = "PORT", value = tostring(local.services.api.port) },
-      { name = "SERVICE_NAME", value = "harness-profile-seed" },
-    ])
-    logConfiguration = {
-      logDriver = "awslogs"
-      options = {
-        "awslogs-group"         = aws_cloudwatch_log_group.harness_profile_seed[0].name
-        "awslogs-region"        = var.region
-        "awslogs-stream-prefix" = "harness-profile-seed"
       }
     }
   }])
