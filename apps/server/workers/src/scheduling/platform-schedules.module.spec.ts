@@ -26,7 +26,12 @@ import { CrunTaskFinalizationService } from '@api/services/integrations/crun/cru
 import { MediaVendorCostModule } from '@api/services/media-vendor-cost/media-vendor-cost.module';
 import { VideoCompletionService } from '@api/services/video-completion/video-completion.service';
 import { VideoCompletionCoreModule } from '@api/services/video-completion/video-completion-core.module';
+import {
+  PLATFORM_SCHEDULE_QUEUE,
+  PUBLISH_SWEEP_QUEUE,
+} from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
+import { getQueueToken } from '@nestjs/bullmq';
 import { type DynamicModule, Module, type Provider } from '@nestjs/common';
 import {
   MODULE_METADATA,
@@ -188,7 +193,12 @@ describe('PlatformSchedulesModule', () => {
           typeof token === 'string' && token.startsWith(QUEUE_TOKEN_PREFIX),
       );
 
-    expect(injectedQueues).toContain('BullQueue_workflow-execution');
+    expect(injectedQueues).toEqual(
+      expect.arrayContaining([
+        getQueueToken(PLATFORM_SCHEDULE_QUEUE),
+        getQueueToken(PUBLISH_SWEEP_QUEUE),
+      ]),
+    );
     for (const token of injectedQueues) {
       expect(registeredQueues).toContain(token);
     }
