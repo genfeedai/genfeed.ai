@@ -106,6 +106,8 @@ export interface SidePanelListProps {
   readonly isError: boolean;
   readonly isLoading: boolean;
   readonly onRetry: () => void;
+  /** Loading placeholder in the shape of the list; rows by default. */
+  readonly skeleton?: ReactNode;
   /** The page with the whole list. */
   readonly viewAll: { readonly href: string; readonly label: string };
 }

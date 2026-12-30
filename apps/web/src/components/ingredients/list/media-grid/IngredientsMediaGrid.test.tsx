@@ -7,7 +7,9 @@ import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { resolveIngredientAspectRatio } from '@genfeedai/utils/media/ingredient-aspect-ratio.util';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import IngredientsMediaGrid from '@/components/ingredients/list/media-grid/IngredientsMediaGrid';
+import IngredientsMediaGrid, {
+  SIDE_PANEL_COLUMN_WIDTH,
+} from '@/components/ingredients/list/media-grid/IngredientsMediaGrid';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
@@ -285,6 +287,25 @@ describe('IngredientsMediaGrid', () => {
     expect(masonry).toHaveStyle({ gap: '8px' });
     expect(masonry?.querySelectorAll('[data-masonry-item]')).toHaveLength(12);
     expect(screen.queryByText('No assets found')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { isLoading: false, items },
+    { isLoading: true, items: [] },
+  ])('narrows its columns for a side panel (loading: $isLoading)', (state) => {
+    const { container } = render(
+      <IngredientsMediaGrid
+        {...baseProps}
+        {...state}
+        isTimeGroupingEnabled={false}
+        minColumnWidth={SIDE_PANEL_COLUMN_WIDTH}
+      />,
+    );
+
+    const masonry = container.querySelector<HTMLElement>(
+      '[data-masonry-layout="ordered"]',
+    );
+    expect(masonry?.style.gridTemplateColumns).toContain('160px');
   });
 
   it('reports selection toggles from a tile', () => {

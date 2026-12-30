@@ -16,6 +16,7 @@ export default function SidePanelList({
   isError,
   isLoading,
   onRetry,
+  skeleton = <SkeletonList />,
   viewAll,
 }: SidePanelListProps) {
   const translate = useTranslations('common.sidePanel');
@@ -36,7 +37,7 @@ export default function SidePanelList({
       <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         {isLoading ? (
           <div aria-label={translate('loading')} role="status">
-            <SkeletonList />
+            {skeleton}
           </div>
         ) : isError ? (
           <div role="alert">
