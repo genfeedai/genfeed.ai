@@ -183,6 +183,17 @@ export type SocialInboxProviderErrorReason =
   | 'provider_error'
   | 'rate_limited';
 
+/**
+ * Another brand of the organization holds the comment or its thread, and the
+ * caller's access does not reach that brand. Carries nothing about either.
+ */
+export class HeldByOtherBrandError extends Error {
+  constructor() {
+    super('Another brand of this organization holds this conversation');
+    this.name = 'HeldByOtherBrandError';
+  }
+}
+
 export class SocialInboxProviderError extends Error {
   override readonly cause?: unknown;
   readonly credentialIds: readonly string[];

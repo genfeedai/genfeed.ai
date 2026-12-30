@@ -11,16 +11,18 @@ import {
   normalizePlatform,
   sanitizeBody,
 } from '@api/collections/social-inbox/services/social-inbox.helpers';
-import type {
-  InboundSocialMessageInput,
-  SocialInboxScope,
-  XReplyTargetPost,
+import {
+  HeldByOtherBrandError,
+  type InboundSocialMessageInput,
+  type SocialInboxScope,
+  type XReplyTargetPost,
 } from '@api/collections/social-inbox/services/social-inbox.types';
 import { receivedOrOwnReply } from '@api/collections/social-inbox/services/social-inbox-brand-scope.util';
 import type { SocialInboxRealtimeService } from '@api/collections/social-inbox/services/social-inbox-realtime.service';
 import { scopedWhere } from '@api/index';
 import type { TwitterInboxTweet } from '@api/services/integrations/twitter/services/twitter-inbox.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { uniqueViolationIndex } from '@api/shared/utils/unique-violation.util';
 import {
   Platform,
   SocialConversationType,
@@ -31,6 +33,15 @@ import {
 } from '@genfeedai/contracts';
 import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
+import {
+  getBrandLimit,
+  runAcrossBrands,
+} from '@libs/prisma/brand-limit.context';
+
+/** An organization receives a comment once, whichever brand gets it. */
+const RECEIVED_ONCE_KEY = 'social_messages_inbound_external_key';
+/** The inbox shows a thread once per organization, whichever brand holds it. */
+const SHOWN_ONCE_KEY = 'social_conversations_inbox_external_key';
 
 type ConnectedCredentialAccount = {
   externalHandle?: string | null;
@@ -129,6 +140,10 @@ export type InboundMessageIngestPorts = {
   ) => Promise<void>;
 };
 
+/**
+ * Stores a comment or message someone wrote to the brand, once.
+ * @throws HeldByOtherBrandError when a brand the caller may not see holds it.
+ */
 export async function ingestInboundSocialMessage(
   input: InboundSocialMessageInput,
   ports: InboundMessageIngestPorts,
@@ -184,6 +199,9 @@ export async function ingestInboundSocialMessage(
   // The brand's own reply, read back by a sync: it is already stored, so it
   // neither opens a thread nor starts a workflow.
   if (existing?.direction === SocialMessageDirection.OUTBOUND) return existing;
+  // Asked before a thread is opened, which would show the caller its text.
+  if (!existing && (await isOutOfReach(findStored)))
+    throw new HeldByOtherBrandError();
   const ownReply = existing ? null : await claimOwnReply();
   if (ownReply) return ownReply;
 
@@ -284,9 +302,16 @@ export async function ingestInboundSocialMessage(
         },
         where: scopedWhere(input.organizationId, observed),
       }),
+      RECEIVED_ONCE_KEY,
     );
     const received = await findStored();
     if (!received) {
+      if (
+        (claimed.isTaken ||
+          uniqueViolationIndex(error) === RECEIVED_ONCE_KEY) &&
+        (await isOutOfReach(findStored))
+      )
+        throw new HeldByOtherBrandError();
       throw error;
     }
     if (claimed.count === 0) return returnStored(received);
@@ -362,13 +387,23 @@ export async function ingestInboundSocialMessage(
 /** No rows changed when another brand already holds the organization's one key. */
 async function unlessTaken(
   update: Promise<{ count: number }>,
-): Promise<{ count: number }> {
+  key: string,
+): Promise<{ count: number; isTaken: boolean }> {
   try {
-    return await update;
+    const { count } = await update;
+    return { count, isTaken: false };
   } catch (error) {
-    if ((error as { code?: string })?.code !== 'P2002') throw error;
-    return { count: 0 };
+    if (uniqueViolationIndex(error) !== key) throw error;
+    return { count: 0, isTaken: true };
   }
+}
+
+/**
+ * Whether a row the caller's lookup missed is there under a brand its access
+ * does not reach. Answers yes or no; the row itself never leaves here.
+ */
+async function isOutOfReach(find: () => Promise<unknown>): Promise<boolean> {
+  return Boolean(getBrandLimit()) && Boolean(await runAcrossBrands(find));
 }
 
 async function findOrCreateConversation(
@@ -439,7 +474,7 @@ async function findOrCreateConversation(
 
     // A thread that only held observed comments or the brand's own replies had
     // no one to answer: the first message to the brand fills that in.
-    await unlessTaken(
+    const claimed = await unlessTaken(
       prisma.socialConversation.updateMany({
         data,
         where: scopedWhere(input.organizationId, {
@@ -449,9 +484,15 @@ async function findOrCreateConversation(
           platform: input.platform,
         }),
       }),
+      SHOWN_ONCE_KEY,
     );
     const opened = await findVisible();
     if (!opened) {
+      if (
+        (claimed.isTaken || uniqueViolationIndex(error) === SHOWN_ONCE_KEY) &&
+        (await isOutOfReach(findVisible))
+      )
+        throw new HeldByOtherBrandError();
       throw error;
     }
     return opened;

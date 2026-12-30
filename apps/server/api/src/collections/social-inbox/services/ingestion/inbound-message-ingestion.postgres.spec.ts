@@ -1,12 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { ingestInboundSocialMessage } from '@api/collections/social-inbox/services/ingestion/inbound-message-ingestion';
+import { HeldByOtherBrandError } from '@api/collections/social-inbox/services/social-inbox.types';
 import { SocialInboxQueryService } from '@api/collections/social-inbox/services/social-inbox-query.service';
 import {
   SocialConversationType,
   SocialMessageDirection,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
-import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
+import {
+  runAcrossBrands,
+  runWithBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 import { createBrandLimitExtension } from '@libs/prisma/brand-limit.extension';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -38,13 +42,17 @@ describe.skipIf(!connectionString)('comment ingestion on PostgreSQL', () => {
   const queueCommentTrigger = vi.fn().mockResolvedValue(undefined);
   const inbox = new SocialInboxQueryService(asPrismaService(prisma));
   /** Like production: holds queries to the brands a limited key names. */
-  const limitedInbox = new SocialInboxQueryService(
-    asPrismaService(prisma.$extends(createBrandLimitExtension())),
-  );
+  const limited = prisma.$extends(createBrandLimitExtension());
+  const limitedInbox = new SocialInboxQueryService(asPrismaService(limited));
   let id: string;
   let thread: string;
 
-  const receive = (brandId?: string, accountExternalId?: string) =>
+  const receive = (
+    brandId?: string,
+    accountExternalId?: string,
+    client: object = prisma,
+    externalConversationId = thread,
+  ) =>
     ingestInboundSocialMessage(
       {
         accountExternalId,
@@ -52,7 +60,7 @@ describe.skipIf(!connectionString)('comment ingestion on PostgreSQL', () => {
         brandId,
         conversationType: SocialConversationType.COMMENT,
         createdAt: new Date(),
-        externalConversationId: thread,
+        externalConversationId,
         externalMessageId: id,
         externalParentId: id,
         organizationId,
@@ -64,7 +72,7 @@ describe.skipIf(!connectionString)('comment ingestion on PostgreSQL', () => {
       {
         hasWorkflowQueue: () => true,
         isByOrganizationAccount: async () => false,
-        prisma: asPrismaService(prisma),
+        prisma: asPrismaService(client),
         queueCommentTrigger,
         realtime: { emit: vi.fn() },
       },
@@ -197,6 +205,43 @@ describe.skipIf(!connectionString)('comment ingestion on PostgreSQL', () => {
         threads: 0,
       });
     });
+  });
+
+  it('opens no thread for a comment another brand received elsewhere', async () => {
+    await receive(brandA, account);
+
+    await expect(
+      runWithBrandLimit([brandB], () =>
+        receive(brandB, account, limited, randomUUID()),
+      ),
+    ).rejects.toThrow(HeldByOtherBrandError);
+
+    expect(
+      await prisma.socialConversation.count({
+        where: { brandId: brandB, messages: { none: {} }, organizationId },
+      }),
+    ).toBe(0);
+  });
+
+  it('settles a limited sync that loses the insert to another brand', async () => {
+    // The other brand stores the comment between the lookup and the insert.
+    const racing = limited.$extends({
+      query: {
+        socialMessage: {
+          async create({ args, query }) {
+            await runAcrossBrands(() => receive(brandA, account));
+            return query(args);
+          },
+        },
+      },
+    });
+
+    await expect(
+      runWithBrandLimit([brandB], () => receive(brandB, account, racing)),
+    ).rejects.toThrow(HeldByOtherBrandError);
+    expect(await messages()).toEqual([
+      expect.objectContaining({ brandId: brandA }),
+    ]);
   });
 
   it("receives another brand's reply as a comment of its own", async () => {

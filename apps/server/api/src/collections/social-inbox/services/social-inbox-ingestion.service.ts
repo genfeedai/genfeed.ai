@@ -46,7 +46,10 @@ import type {
   XPostRepliesIngestResult,
   YoutubeCommentIngestResult,
 } from '@api/collections/social-inbox/services/social-inbox.types';
-import { SocialInboxProviderError } from '@api/collections/social-inbox/services/social-inbox.types';
+import {
+  HeldByOtherBrandError,
+  SocialInboxProviderError,
+} from '@api/collections/social-inbox/services/social-inbox.types';
 import {
   type ReceivingAccount,
   receivedOrOwnReply,
@@ -260,7 +263,7 @@ export class SocialInboxIngestionService {
           );
           const isNewMessage = !existing.messageIds.has(comment.commentId);
 
-          await this.ingestSyncedMessage(
+          const stored = await this.ingestSyncedMessage(
             {
               ...accountFieldsFromCredential(credential, scope.userId),
               body: comment.text,
@@ -286,6 +289,7 @@ export class SocialInboxIngestionService {
             existing.messagesByExternalId.get(comment.commentId),
             existing.conversationsByExternalId.get(comment.threadId),
           );
+          if (stored === null) continue;
 
           if (isNewMessage) {
             messagesCreated++;
@@ -392,7 +396,7 @@ export class SocialInboxIngestionService {
           );
           const isNewMessage = !existing.messageIds.has(message.messageId);
 
-          await this.ingestSyncedMessage(
+          const stored = await this.ingestSyncedMessage(
             {
               ...accountFieldsFromCredential(credential, scope.userId),
               body: message.text,
@@ -415,6 +419,7 @@ export class SocialInboxIngestionService {
             existing.messagesByExternalId.get(message.messageId),
             existing.conversationsByExternalId.get(thread.conversationId),
           );
+          if (stored === null) continue;
 
           if (isNewMessage) {
             messagesCreated++;
@@ -830,12 +835,17 @@ export class SocialInboxIngestionService {
    * findOrCreateConversation + findFirst pair (the batched dedup already
    * proved they exist) but still run the workflow trigger claim, which is a
    * deliberate retry path for triggers that previously failed to enqueue.
+   * Null when a brand the caller may not see holds it: it stays with that
+   * brand, is neither new nor failed, and the sync goes on with the next one.
    */
   async ingestSyncedMessage(
     input: InboundSocialMessageInput,
     knownMessage: SocialMessageDocument | undefined,
     knownConversation: SocialConversationDocument | undefined,
-  ): Promise<Pick<SocialMessageDocument, 'conversationId' | 'direction'>> {
+  ): Promise<Pick<
+    SocialMessageDocument,
+    'conversationId' | 'direction'
+  > | null> {
     if (knownMessage?.direction === SocialMessageDirection.OUTBOUND) {
       return knownMessage;
     }
@@ -852,7 +862,12 @@ export class SocialInboxIngestionService {
       return knownMessage;
     }
 
-    return this.ingestInboundMessage(input);
+    try {
+      return await this.ingestInboundMessage(input);
+    } catch (error: unknown) {
+      if (error instanceof HeldByOtherBrandError) return null;
+      throw error;
+    }
   }
 
   private async ingestBatch(
@@ -886,11 +901,13 @@ export class SocialInboxIngestionService {
     for (const item of ordered) {
       const isNewConversation = !existing.conversationIds.has(item.threadId);
 
-      const { conversationId, direction } = await this.ingestSyncedMessage(
+      const stored = await this.ingestSyncedMessage(
         item.input,
         existing.messagesByExternalId.get(item.messageId),
         existing.conversationsByExternalId.get(item.threadId),
       );
+      if (!stored) continue;
+      const { conversationId, direction } = stored;
 
       // The brand's own reply, recognised only now, is not a new comment: a
       // sync that reads on until it finds one must not stop at it.

@@ -127,7 +127,7 @@ export class SocialInboxFacebookIngestionService {
           );
           const isNewMessage = !existing.messageIds.has(message.messageId);
 
-          await this.ingestionService.ingestSyncedMessage(
+          const stored = await this.ingestionService.ingestSyncedMessage(
             {
               ...accountFieldsFromCredential(credential, scope.userId),
               body: message.text,
@@ -147,6 +147,7 @@ export class SocialInboxFacebookIngestionService {
             existing.messagesByExternalId.get(message.messageId),
             existing.conversationsByExternalId.get(thread.conversationId),
           );
+          if (stored === null) continue;
 
           if (isNewMessage) {
             messagesCreated++;
@@ -207,7 +208,7 @@ export class SocialInboxFacebookIngestionService {
           );
           const isNewMessage = !existing.messageIds.has(comment.commentId);
 
-          await this.ingestionService.ingestSyncedMessage(
+          const stored = await this.ingestionService.ingestSyncedMessage(
             {
               ...accountFieldsFromCredential(credential, scope.userId),
               body: comment.text,
@@ -232,6 +233,7 @@ export class SocialInboxFacebookIngestionService {
             existing.messagesByExternalId.get(comment.commentId),
             existing.conversationsByExternalId.get(comment.threadId),
           );
+          if (stored === null) continue;
 
           if (isNewMessage) {
             messagesCreated++;
