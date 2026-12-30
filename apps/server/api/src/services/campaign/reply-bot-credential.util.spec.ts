@@ -3,16 +3,17 @@ import {
   toReplyBotCredentialData,
 } from '@api/services/campaign/reply-bot-credential.util';
 import { ReplyBotPlatform } from '@genfeedai/contracts';
+import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { describe, expect, it } from 'vitest';
 
 describe('toReplyBotCredentialData', () => {
   it('maps full credential data into reply-bot credential data', () => {
     const result = toReplyBotCredentialData({
-      accessToken: 'access-token',
-      accessTokenSecret: 'access-token-secret',
+      accessToken: EncryptionUtil.encrypt('access-token'),
+      accessTokenSecret: EncryptionUtil.encrypt('access-token-secret'),
       externalId: 'external-id',
       platform: 'twitter',
-      refreshToken: 'refresh-token',
+      refreshToken: EncryptionUtil.encrypt('refresh-token'),
       username: 'bot-user',
     });
 
@@ -37,7 +38,7 @@ describe('toReplyBotCredentialData', () => {
   it('preserves optional fields as undefined when they are not strings', () => {
     expect(
       toReplyBotCredentialData({
-        accessToken: 'access-token',
+        accessToken: EncryptionUtil.encrypt('access-token'),
         accessTokenSecret: null,
         externalId: 123,
         platform: null,
@@ -59,7 +60,7 @@ describe('toReplyBotCredentialData', () => {
   it('uses externalHandle when username is missing', () => {
     expect(
       toReplyBotCredentialData({
-        accessToken: 'access-token',
+        accessToken: EncryptionUtil.encrypt('access-token'),
         externalHandle: '@handle',
       })?.username,
     ).toBe('@handle');
@@ -69,7 +70,7 @@ describe('toReplyBotCredentialData', () => {
     expect(
       toReplyBotCredentialData(
         {
-          accessToken: 'access-token',
+          accessToken: EncryptionUtil.encrypt('access-token'),
           platform: 'TWITTER',
         },
         {
@@ -90,7 +91,7 @@ describe('toReplyBotCredentialData', () => {
   it('maps Prisma SCREAMING platform labels to domain lowercase', () => {
     expect(
       toReplyBotCredentialData({
-        accessToken: 'access-token',
+        accessToken: EncryptionUtil.encrypt('access-token'),
         platform: 'YOUTUBE',
       })?.platform,
     ).toBe('youtube');
@@ -99,7 +100,7 @@ describe('toReplyBotCredentialData', () => {
   it('keeps legacy platform string coercion', () => {
     expect(
       toReplyBotCredentialData({
-        accessToken: 'access-token',
+        accessToken: EncryptionUtil.encrypt('access-token'),
         platform: 123,
       })?.platform,
     ).toBe('123');

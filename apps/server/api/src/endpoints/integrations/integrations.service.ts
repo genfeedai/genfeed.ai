@@ -169,11 +169,23 @@ export class IntegrationsService {
       },
     });
 
-    return integrations.map((integration) => ({
-      ...this.toApiIntegration(integration),
-      // Decrypt token for internal use
-      botToken: this.cryptoService.decrypt(integration.encryptedToken),
-    }));
+    // One unreadable token must not keep the other organizations' bots offline.
+    return integrations.flatMap((integration) => {
+      try {
+        return [
+          {
+            ...this.toApiIntegration(integration),
+            botToken: this.cryptoService.decrypt(integration.encryptedToken),
+          },
+        ];
+      } catch (error: unknown) {
+        this.logger.error(
+          `Skipped integration ${integration.id}: its bot token cannot be read`,
+          error instanceof Error ? error.stack : undefined,
+        );
+        return [];
+      }
+    });
   }
 
   async findOneByPlatform(

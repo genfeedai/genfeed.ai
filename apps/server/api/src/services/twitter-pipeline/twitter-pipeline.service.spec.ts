@@ -4,6 +4,7 @@ import { TwitterPipelineService } from '@api/services/twitter-pipeline/twitter-p
 import { TWITTER_PIPELINE_ACTION_IDS } from '@api/services/twitter-pipeline/twitter-pipeline-workflow-definition';
 import { getActionDefinition } from '@genfeedai/actions';
 import { compileActionContract } from '@genfeedai/workflows/engine';
+import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 
 describe('TwitterPipelineService workflow boundary', () => {
   const runner = {
@@ -197,7 +198,7 @@ describe('TwitterPipelineService publish action', () => {
       { postReply } as never,
       {
         resolveBrandAccount: async () => ({
-          accessToken: 'token',
+          accessToken: EncryptionUtil.encrypt('token'),
           id: 'credential-1',
         }),
       } as never,

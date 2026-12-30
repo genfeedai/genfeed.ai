@@ -46,10 +46,10 @@ describe('CredentialCryptoService', () => {
     });
   });
 
-  describe('graceful handling of plaintext (migration)', () => {
-    it('decrypt returns legacy plaintext unchanged', () => {
-      expect(service.decrypt('legacy-plaintext-token')).toBe(
-        'legacy-plaintext-token',
+  describe('values outside the envelope', () => {
+    it('decrypt refuses a value that was never encrypted', () => {
+      expect(() => service.decrypt('plain-token')).toThrow(
+        'not in the supported encrypted format',
       );
     });
 
@@ -125,24 +125,17 @@ describe('CredentialCryptoService', () => {
       // Must throw — never silently return ciphertext (wrong key / tampering).
       expect(() => wrongKeyService.decrypt(encrypted)).toThrow();
     });
-
-    it('returns legacy plaintext unchanged (migration support)', () => {
-      // A value that does NOT match the ciphertext envelope is legacy plaintext.
-      expect(service.decrypt('legacy-plaintext-token')).toBe(
-        'legacy-plaintext-token',
-      );
-    });
   });
 
   describe('interop with EncryptionUtil', () => {
-    it('values it encrypts decrypt via the legacy EncryptionUtil (same key/format)', () => {
+    it('values it encrypts decrypt via EncryptionUtil (same key/format)', () => {
       const encrypted = service.encrypt('cross-decrypt-me');
       expect(EncryptionUtil.decrypt(encrypted)).toBe('cross-decrypt-me');
     });
 
-    it('decrypts values produced by the legacy EncryptionUtil', () => {
-      const encrypted = EncryptionUtil.encrypt('legacy-encrypted');
-      expect(service.decrypt(encrypted)).toBe('legacy-encrypted');
+    it('decrypts values produced by EncryptionUtil', () => {
+      const encrypted = EncryptionUtil.encrypt('facade-encrypted');
+      expect(service.decrypt(encrypted)).toBe('facade-encrypted');
     });
   });
 });

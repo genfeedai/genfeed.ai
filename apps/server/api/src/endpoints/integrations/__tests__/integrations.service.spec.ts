@@ -100,6 +100,22 @@ describe('IntegrationsService', () => {
       });
     });
 
+    it('still returns the other bots when one token cannot be read', async () => {
+      prisma.orgIntegration.findMany.mockResolvedValue([
+        { ...prismaRow, encryptedToken: 'unreadable', id: 'broken' },
+        prismaRow,
+      ]);
+      cryptoService.decrypt.mockImplementationOnce(() => {
+        throw new Error('Stored secret is not in the supported format');
+      });
+
+      const integrations = await buildService().findByPlatform(
+        IntegrationPlatform.DISCORD,
+      );
+
+      expect(integrations.map(({ id }) => id)).toEqual([prismaRow.id]);
+    });
+
     it('never lowercases a status the bots type as a SCREAMING member', async () => {
       prisma.orgIntegration.findMany.mockResolvedValue([
         { ...prismaRow, status: 'ERROR' },

@@ -455,7 +455,6 @@ function readCredentialTokens(credential: Record<string, unknown>): {
     credential.accessTokenExpiry ?? credential.access_token_expiry ?? null;
 
   // CredentialsService encrypts secrets at rest — decrypt for Restream API use.
-  // EncryptionUtil is idempotent for plaintext fixtures used in unit tests.
   const accessToken =
     accessRaw != null && accessRaw !== ''
       ? EncryptionUtil.decrypt(accessRaw)

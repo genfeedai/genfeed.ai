@@ -23,6 +23,7 @@ import { AdsGatewayService } from '@api/services/ads-gateway/ads-gateway.service
 import { AdsGatewayRequestContextService } from '@api/services/ads-gateway/ads-gateway-request-context.service';
 import { AdsGatewayWriteController } from '@api/services/ads-gateway/ads-gateway-write.controller';
 import { LoggerService } from '@libs/logger/logger.service';
+import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { Test, TestingModule } from '@nestjs/testing';
 
 describe('AdsGatewayWriteController paused-only campaign writes', () => {
@@ -70,7 +71,7 @@ describe('AdsGatewayWriteController paused-only campaign writes', () => {
       findOne: async () => {
         touched.push('credential');
         return {
-          accessToken: 'token-abc',
+          accessToken: EncryptionUtil.encrypt('token-abc'),
           grantedScopes: ['ads_management'],
           grantedScopesCapturedAt: new Date(),
         };

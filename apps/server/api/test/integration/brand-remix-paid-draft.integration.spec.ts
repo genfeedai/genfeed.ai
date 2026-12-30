@@ -33,6 +33,7 @@ import {
   brandRemixRunConfigSchema,
 } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
 import { CredentialPlatform, type Prisma } from '@genfeedai/prisma';
+import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { Test, type TestingModule } from '@nestjs/testing';
 
 const describeWithDatabase =
@@ -258,8 +259,8 @@ describeWithDatabase('Brand remix paid draft integration', () => {
       { findAll: vi.fn().mockResolvedValue([]) } as never,
       {
         findOneSelect: vi.fn().mockResolvedValue({
-          accessToken: 'x-access-token',
-          accessTokenSecret: 'x-access-token-secret',
+          accessToken: EncryptionUtil.encrypt('x-access-token'),
+          accessTokenSecret: EncryptionUtil.encrypt('x-access-token-secret'),
         }),
       } as never,
       { getAdapter: vi.fn().mockReturnValue(adapter) } as never,

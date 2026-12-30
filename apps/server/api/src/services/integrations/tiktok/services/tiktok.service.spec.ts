@@ -13,6 +13,7 @@ import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
+import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
 import { Test, TestingModule } from '@nestjs/testing';
 import { of, throwError } from 'rxjs';
@@ -907,6 +908,39 @@ describe('TiktokService', () => {
         isConnected: true,
         platform: 'tiktok',
       });
+    });
+
+    it('uses the token of the verify flow as it is: it was never encrypted', async () => {
+      const refuse = () => {
+        throw new Error('not in the supported encrypted format');
+      };
+      (EncryptionUtil.decrypt as Mock).mockImplementation(refuse);
+      (httpService.get as Mock).mockReturnValue(
+        of({ data: { data: { user: { open_id: 'creator-id' } } } }),
+      );
+
+      try {
+        const profile = await service.getTiktokInfo(
+          'org-id',
+          'brand-id',
+          'access-token',
+          'user.info.basic',
+        );
+
+        expect(profile.userId).toBe('creator-id');
+        expect(httpService.get).toHaveBeenCalledWith(
+          expect.any(String),
+          expect.objectContaining({
+            headers: expect.objectContaining({
+              Authorization: 'Bearer access-token',
+            }),
+          }),
+        );
+      } finally {
+        (EncryptionUtil.decrypt as Mock).mockImplementation(
+          (value: string) => value,
+        );
+      }
     });
 
     it('treats an explicitly empty scope grant as no selectable fields', async () => {

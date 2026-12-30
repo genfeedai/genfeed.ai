@@ -107,6 +107,31 @@ are safe to run again, but Prisma records the migration as failed and refuses ev
    `cd packages/prisma && bun x prisma migrate resolve --rolled-back 20261228090000_organization_telegram_on_by_default`
 3. Run `prisma migrate deploy` again, or start the container again.
 
+## Secrets stored in an old format (after v0.3.43)
+
+After v0.3.43 a stored secret is read only in the current encrypted format. An older value,
+plain text or the retired format without an authentication tag, is refused with
+"Stored secret is not in the supported encrypted format". The upgrade changes no stored value.
+
+An installation that first ran before the encryption of connected accounts re-encrypts them
+on v0.3.43, in the server image, before it upgrades further:
+
+```sh
+cd apps/server/api && bun run migrate:credentials
+```
+
+The command needs `DATABASE_URL` and `TOKEN_ENCRYPTION_KEY`. The self-hosted container sets
+both only for its own process, so a shell opened in it with `docker compose exec` sets them
+first. Use your own database values if you changed the defaults:
+
+```sh
+export TOKEN_ENCRYPTION_KEY="${TOKEN_ENCRYPTION_KEY:-$(cat /data/.encryption-key)}"
+export DATABASE_URL="${DATABASE_URL:-postgresql://${POSTGRES_USER:-genfeed}:${POSTGRES_PASSWORD:-genfeed_local}@${POSTGRES_HOST:-postgres}:5432/${POSTGRES_DB:-genfeed}}"
+```
+
+A bot token or provider key that still gives the error is saved again in the app, and an
+account is reconnected.
+
 ## Replies stored as posts (v0.3.43)
 
 A reply is a comment (#13112). The release after v0.3.43 removes the commands that copied
