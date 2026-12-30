@@ -63,10 +63,6 @@
     "title": "Campañas",
     "body": "Publicaciones agrupadas que comparten un objetivo y un periodo. Crea una para planificar y medir un impulso en varios canales."
   },
-  "publishingRemix": {
-    "title": "Remix",
-    "body": "Convierte publicaciones existentes en formatos o canales nuevos. Elige una publicación de origen y un destino para generar variantes."
-  },
   "analyticsOverview": {
     "title": "Resumen de analíticas",
     "body": "Publicaciones, visualizaciones e interacción del periodo seleccionado, además de tendencias por plataforma cuando lleguen los datos."

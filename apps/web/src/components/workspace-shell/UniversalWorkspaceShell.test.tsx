@@ -233,7 +233,7 @@ vi.mock('@genfeedai/agent', () => ({
               label: 'Remix',
               name: 'remix',
               requiredScope: 'brand',
-              route: '/publishing/remix',
+              route: '/playground',
             },
             arguments: '',
           })
@@ -249,8 +249,7 @@ vi.mock('@genfeedai/agent', () => ({
         label: name === 'publish' ? 'Publish' : 'Remix',
         name,
         requiredScope: 'brand',
-        route:
-          name === 'publish' ? '/publishing/approvals' : '/publishing/remix',
+        route: name === 'publish' ? '/publishing/approvals' : '/playground',
       };
     }
     if (name === 'workflow') {

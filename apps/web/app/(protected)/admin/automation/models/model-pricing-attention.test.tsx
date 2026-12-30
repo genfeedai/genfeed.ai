@@ -354,7 +354,7 @@ describe('fix pricing on a model row', () => {
     });
     render(
       <QueryClientProvider client={client}>
-        <AdminModelsPageContent type="all" />
+        <AdminModelsPageContent />
       </QueryClientProvider>,
     );
   }
@@ -443,7 +443,7 @@ describe('copy fix prompt', () => {
     });
     render(
       <QueryClientProvider client={client}>
-        <AdminModelsPageContent type="all" />
+        <AdminModelsPageContent />
       </QueryClientProvider>,
     );
   }
@@ -553,7 +553,7 @@ describe('usage period control', () => {
     const withClient = (node: ReactNode) => (
       <QueryClientProvider client={client}>{node}</QueryClientProvider>
     );
-    render(withClient(<AdminModelsPageContent type="all" />));
+    render(withClient(<AdminModelsPageContent />));
 
     const header = render(withClient(listProps.current?.dateRange));
     expect(

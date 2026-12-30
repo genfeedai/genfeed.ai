@@ -308,35 +308,6 @@ const ROUTE_CONTEXT_MAP: Record<string, RouteContextConfig> = {
       },
     ],
   },
-  [APP_ROUTES.EDIT.ROOT]: {
-    placeholder: 'Ask the co-pilot to improve this draft...',
-    suggestedActions: [
-      {
-        icon: createElement(SquarePen, {
-          className: 'size-5 text-foreground/50',
-        }),
-        label: 'Improve',
-        prompt: 'Review the current draft and suggest concrete improvements.',
-        thumbnailUrl: starterThumbnail('agent', 'edit'),
-      },
-      {
-        icon: createElement(Sparkles, {
-          className: 'size-5 text-foreground/50',
-        }),
-        label: 'Rewrite',
-        prompt: 'Rewrite this draft in a sharper brand voice.',
-        thumbnailUrl: starterThumbnail('agent', 'write'),
-      },
-      {
-        icon: createElement(ClipboardCheck, {
-          className: 'size-5 text-foreground/50',
-        }),
-        label: 'Ready?',
-        prompt: 'Check whether this draft is ready to publish.',
-        thumbnailUrl: starterThumbnail('agent', 'ready-check'),
-      },
-    ],
-  },
   [APP_ROUTE_PREFIXES.LIBRARY]: {
     placeholder: 'Ask about your library...',
     suggestedActions: [

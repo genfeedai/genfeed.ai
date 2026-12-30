@@ -440,16 +440,6 @@ describe('workspace shell trusted registry', () => {
     expect(resolveWorkspaceShellRoute('/acme/~/studio/editor')).toBeNull();
   });
 
-  it('keeps contextual Remix as an action deep-link (Discovery + Publishing switcher)', () => {
-    expect(
-      resolveWorkspaceShellRoute('/acme/moonrise/publishing/remix'),
-    ).toMatchObject({
-      productClass: 'contextual-action',
-      surfaceKey: 'publishing',
-      switcherItems: ['discovery', 'publishing'],
-    });
-  });
-
   it('preserves visual-data and control-plane families from route retirement', () => {
     expect(
       resolveWorkspaceShellRoute('/acme/moonrise/discovery/ads'),

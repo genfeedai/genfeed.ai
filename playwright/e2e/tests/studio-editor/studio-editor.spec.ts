@@ -359,10 +359,13 @@ test.describe('Studio Editor', () => {
   test.describe('Organization apps', () => {
     test.use({ memberRole: 'admin' });
 
-    test('should reach My apps from the retired Modules address', async ({
+    test('should reach My apps from the Organization tab', async ({
       authenticatedPage,
     }) => {
-      await assertRouteRenders(authenticatedPage, orgPath('/settings/modules'));
+      await assertRouteRenders(
+        authenticatedPage,
+        orgPath(APP_ROUTES.APPS.ORGANIZATION),
+      );
       await expect(authenticatedPage).toHaveURL(/\/~\/apps\/organization$/);
 
       // Studio tools are separate apps (#5502): members install and pin them

@@ -1691,7 +1691,7 @@ describe('AppProtectedLayout', () => {
     ['/org-123/brand-123/library', 'library', 'Library'],
     ['/org-123/brand-123/analytics', 'analytics', 'Analytics'],
     ['/org-123/brand-123/automation/workflows', 'automation', 'Automation'],
-    ['/org-123/brand-123/publishing/remix', 'publishing', 'Publishing'],
+    ['/org-123/brand-123/publishing/posts', 'publishing', 'Publishing'],
   ])(
     'hands the sidebar the own menu of %s',
     (pathname, currentApp, sectionLabel) => {

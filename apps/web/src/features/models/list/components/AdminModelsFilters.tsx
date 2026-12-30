@@ -20,7 +20,6 @@ import {
 const WORD_INITIALS_PATTERN = /\b\w/g;
 
 export default function AdminModelsFilters({
-  category,
   isAttached,
 }: AdminModelsFiltersProps) {
   const translate = useTranslations('pages.models');
@@ -28,12 +27,9 @@ export default function AdminModelsFilters({
   const { replace } = useRouter();
   const filters = resolveAdminModelFilters(
     new URLSearchParams(params.toString()),
-    category,
   );
   function handleChange(name: string, values: string[]) {
     const next = new URLSearchParams(params.toString());
-    // Materialize legacy type links before switching to independent filters.
-    next.delete('type');
     next.delete('category');
     next.delete('provider');
     next.delete('status');

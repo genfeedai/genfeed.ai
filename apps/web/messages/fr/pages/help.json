@@ -63,10 +63,6 @@
     "title": "Campagnes",
     "body": "Des publications regroupées qui partagent un objectif et une période. Créez-en une pour planifier et mesurer une poussée sur plusieurs canaux."
   },
-  "publishingRemix": {
-    "title": "Remix",
-    "body": "Transformez des publications existantes en nouveaux formats ou pour d’autres canaux. Choisissez une publication source et une cible pour générer des variantes."
-  },
   "analyticsOverview": {
     "title": "Vue d’ensemble des analyses",
     "body": "Publications, vues et engagement pour la période sélectionnée, plus les tendances par plateforme dès que les données arrivent."

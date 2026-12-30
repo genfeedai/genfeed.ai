@@ -50,7 +50,6 @@ const EMPTY_MODELS: IModel[] = [];
 export function useModelsList({
   customerOrganizationId,
   type,
-  category,
   scope = PageScope.ORGANIZATION,
   onRefreshRegister,
   onRefresh,
@@ -155,8 +154,8 @@ export function useModelsList({
   );
 
   const adminFilters = useMemo(
-    () => resolveAdminModelFilters(parsedSearchParams, category),
-    [parsedSearchParams, category],
+    () => resolveAdminModelFilters(parsedSearchParams),
+    [parsedSearchParams],
   );
   const categoryFilter = isAdminScope
     ? adminFilters.categories.join(',')
@@ -189,7 +188,7 @@ export function useModelsList({
     providerFilter,
     statusFilter,
     selectedGroupKey,
-    category ?? type ?? 'active',
+    type ?? 'active',
     lifecycleFilter,
     systemUseFilter,
     currentPage,
@@ -309,12 +308,8 @@ export function useModelsList({
   }, [catalogModelsError]);
 
   const catalogOverviewCards = useMemo(
-    () =>
-      buildModelCatalogOverviewCards(
-        catalogModels,
-        category ?? type ?? 'active',
-      ),
-    [catalogModels, category, type],
+    () => buildModelCatalogOverviewCards(catalogModels, type ?? 'active'),
+    [catalogModels, type],
   );
 
   // Models that need an operator lead the first page, whatever page they sit
@@ -465,19 +460,18 @@ export function useModelsList({
   const handleCategorySelect = useCallback(
     (key: ModelCategoryGroupKey | 'all') => {
       const params = new URLSearchParams(searchParamsString);
-      const categoryParam = isAdminScope ? 'type' : MODEL_CATEGORY_PARAM;
       params.delete('page');
       if (key === 'all') {
-        params.delete(categoryParam);
+        params.delete(MODEL_CATEGORY_PARAM);
       } else {
-        params.set(categoryParam, key);
+        params.set(MODEL_CATEGORY_PARAM, key);
       }
       const queryString = params.toString();
       replace(queryString ? `${pathname}?${queryString}` : pathname, {
         scroll: false,
       });
     },
-    [isAdminScope, pathname, replace, searchParamsString],
+    [pathname, replace, searchParamsString],
   );
 
   const handleSearchChange = useCallback(

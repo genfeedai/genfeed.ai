@@ -1179,16 +1179,6 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
   },
   {
     scopes: ['brand'],
-    surfaceKey: 'publishing',
-    mode: 'canvas',
-    productClass: 'contextual-action',
-    telemetryClass: 'product',
-    fallback: '/discovery/feed',
-    switcherItems: ['discovery', 'publishing'],
-    pages: [{ path: '/publishing/remix', help: 'publishingRemix' }],
-  },
-  {
-    scopes: ['brand'],
     surfaceKey: 'analytics',
     mode: 'canvas',
     productClass: 'visual-data',

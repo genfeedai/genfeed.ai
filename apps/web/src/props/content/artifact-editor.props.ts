@@ -3,7 +3,7 @@ import type { NewslettersService } from '@genfeedai/services/content/newsletters
 import type { ReactNode } from 'react';
 
 /**
- * Contracts for the dedicated artifact editor pages at `/edit/{type}/{id}`.
+ * Contracts for the dedicated article and newsletter editors.
  * Refinement belongs to the artifact, so every text artifact shares one shell.
  * Workspace breadcrumbs own navigation; the editor shell only owns artifact
  * identity, actions, and content.
