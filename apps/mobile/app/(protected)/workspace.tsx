@@ -91,8 +91,12 @@ export default function Workspace() {
     setOpeningId(brandId);
     setSwitchError('');
     try {
-      // The app starts again in the new workspace, which closes this screen.
       await switchTo({ brandId, organizationId });
+      // Starts on the thread list: an open thread belongs to the old brand.
+      router.dismissTo({
+        params: { fresh: String(Date.now()), thread: '', title: '' },
+        pathname: '/agent',
+      });
     } catch (cause) {
       setSwitchError(
         cause instanceof Error

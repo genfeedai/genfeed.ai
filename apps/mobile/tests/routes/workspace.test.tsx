@@ -16,6 +16,7 @@ vi.mock('@/services/api/base-http.service', async (importOriginal) => ({
 
 const getToken = async () => 'token';
 const back = vi.fn();
+const dismissTo = vi.fn();
 const started = vi.fn();
 
 /** The account's workspace on the server, shared by every device. */
@@ -85,7 +86,11 @@ beforeEach(() => {
   Object.assign(server, { brandId: 'acme-one', organizationId: 'acme' });
   vi.mocked(apiRequest).mockImplementation(answer as typeof apiRequest);
   vi.mocked(useMobileAuth).mockReturnValue({ ...useMobileAuth(), getToken });
-  vi.mocked(useRouter).mockReturnValue({ ...useRouter(), back });
+  vi.mocked(useRouter).mockReturnValue({
+    ...useRouter(),
+    back,
+    dismissTo,
+  });
 });
 
 it('opens a brand of another organization and starts the screens again', async () => {
@@ -96,6 +101,11 @@ it('opens a brand of another organization and starts the screens again', async (
   expect(await screen.findByText('globex team / globex Two')).toBeTruthy();
   expect(server).toEqual({ brandId: 'globex-two', organizationId: 'globex' });
   expect(started).toHaveBeenCalledTimes(2);
+  // The thread that was open belongs to the old brand.
+  expect(dismissTo).toHaveBeenCalledExactlyOnceWith({
+    params: expect.objectContaining({ thread: '' }),
+    pathname: '/agent',
+  });
   // Requests with the same token must not keep the old workspace.
   expect(await loadRequestScope('token')).toEqual(server);
 });
@@ -118,6 +128,7 @@ it('stays put and says why when the switch is refused', async () => {
   await screen.findByText('acme team / acme One');
   await pick('globex One, globex team');
   expect(await screen.findByText('Refused')).toBeTruthy();
+  expect(dismissTo).not.toHaveBeenCalled();
   expect(screen.getByText('acme team / acme One')).toBeTruthy();
   expect(started).toHaveBeenCalledTimes(1);
 });
