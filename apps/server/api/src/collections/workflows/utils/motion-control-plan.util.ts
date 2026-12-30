@@ -14,6 +14,7 @@ import {
 import {
   readStrings,
   replaceReferenceTokens,
+  workflowLibraryMediaUrl,
 } from '@api/collections/workflows/utils/workflow-media-plan-values.util';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -70,6 +71,7 @@ export interface MotionControlPlanDependencies {
     | 'probeMediaFromUrl'
   >;
   helper: WorkflowEngineExecutorHelperService;
+  isDeliveryAuthorized: boolean;
 }
 
 /** Every option is checked before any asset is read, with the field to fix. */
@@ -131,6 +133,8 @@ function readOptions(
 const PENDING_IMAGE = {
   category: IngredientCategory.IMAGE,
   id: 'pending-image',
+  storageKey: 'pending-image',
+  storageType: 'images',
 } as const;
 
 /** A stored Library asset of this organization and brand, or a field-level refusal. */
@@ -298,7 +302,10 @@ export const planMotionControl = traced(
     const dispatch = replaceReferenceTokens(
       compiled.dispatch,
       new Map([
-        [image.id, helper.buildMediaIngredientUrl(image.id, image.category)],
+        [
+          image.id,
+          workflowLibraryMediaUrl(helper, image, deps.isDeliveryAuthorized),
+        ],
         [video.id, helper.buildVideoIngredientUrl(video.id)],
       ]),
     ) as Record<string, unknown>;

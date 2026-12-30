@@ -43,11 +43,15 @@ function fixture(prisma?: ReturnType<typeof asPrismaService>) {
     createWorkflowOutputIngredient: vi.fn(),
     createProviderContinuation: vi.fn(),
   };
-  const requireMediaAsset = vi.fn().mockResolvedValue({
-    id: 'identity-1',
-    brandId: 'brand-1',
-    category: IngredientCategory.IMAGE,
-  });
+  const requireMediaAsset = vi.fn(
+    async (id: string): Promise<Record<string, unknown>> => ({
+      id,
+      brandId: 'brand-1',
+      category: IngredientCategory.IMAGE,
+      storageKey: id,
+      storageType: 'images',
+    }),
+  );
   const helper = {
     ...sideEffects,
     requireMediaAsset,

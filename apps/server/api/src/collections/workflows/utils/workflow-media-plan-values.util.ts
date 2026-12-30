@@ -22,14 +22,46 @@ export interface WorkflowReferenceScope {
  */
 export function workflowLibraryMediaUrl(
   helper: WorkflowEngineExecutorHelperService,
-  asset: Awaited<
-    ReturnType<WorkflowEngineExecutorHelperService['requireMediaAsset']>
+  asset: Pick<
+    Awaited<
+      ReturnType<WorkflowEngineExecutorHelperService['requireMediaAsset']>
+    >,
+    'category' | 'id' | 'storageKey' | 'storageType'
   >,
   isDeliveryAuthorized: boolean,
 ): string {
   return isDeliveryAuthorized
     ? helper.buildMediaIngredientUrl(asset.id, asset.category)
     : helper.buildIngredientUrl(asset.storageKey, asset.storageType);
+}
+
+const IMAGE_CATEGORIES: readonly IngredientCategory[] = [
+  IngredientCategory.IMAGE,
+  IngredientCategory.AVATAR,
+];
+
+/**
+ * An unsigned Library image link may name an upload by its asset id, where no
+ * file is stored. With authorized delivery off nothing signs it later, so it
+ * becomes the link of the stored file. Any other link, and one whose asset
+ * cannot be used, stays as it is.
+ */
+async function resolveImageLink(
+  helper: WorkflowEngineExecutorHelperService,
+  scope: WorkflowReferenceScope,
+  link: string,
+): Promise<string> {
+  const name = helper.extractIngredientId(link);
+  if (
+    scope.isDeliveryAuthorized ||
+    !name ||
+    link !== helper.buildMediaIngredientUrl(name, IngredientCategory.IMAGE)
+  )
+    return link;
+  const asset = await helper
+    .requireMediaAsset(name, scope.organizationId, IMAGE_CATEGORIES)
+    .catch(() => undefined);
+  return asset ? workflowLibraryMediaUrl(helper, asset, false) : link;
 }
 
 /** Resolve only Library ids. Stable URLs participate in the quote hash,
@@ -44,14 +76,16 @@ export const resolveWorkflowMediaReference = traced(
   ): Promise<string> => {
     const reference = value.trim();
     if (HTTP_REFERENCE.test(reference) && URL.canParse(reference))
-      return reference;
+      return category === IngredientCategory.IMAGE
+        ? resolveImageLink(helper, scope, reference)
+        : reference;
     if (!LIBRARY_ID.test(reference))
       throw new NotFoundException('Reference media');
     const asset = await helper.requireMediaAsset(
       reference,
       scope.organizationId,
       category === IngredientCategory.IMAGE
-        ? [IngredientCategory.IMAGE, IngredientCategory.AVATAR]
+        ? IMAGE_CATEGORIES
         : [IngredientCategory.VIDEO],
     );
     if (
