@@ -31,7 +31,6 @@ const item = () => world.reviewItem('item-1');
 const stored = () =>
   structuredClone({
     approvals: world.rows('publishApproval'),
-    items: world.row('turboRun', 'run-1').items,
     pins: world.rows('contentVersionPin'),
     post: post(),
     row: item(),

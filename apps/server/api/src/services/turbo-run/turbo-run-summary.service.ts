@@ -111,10 +111,7 @@ export class TurboRunSummaryService {
     turboRuns: TurboRunWithConfig[],
   ): Promise<ITurboRunSummary[]> {
     const turboRunItemsById = new Map(
-      turboRuns.map((turboRun) => [
-        turboRun.id,
-        turboRun.items,
-      ]),
+      turboRuns.map((turboRun) => [turboRun.id, turboRun.items]),
     );
     const { analyticsMap, linkedPostMap, memberIdentityMap } =
       await this.loadSummaryRelations(turboRuns, turboRunItemsById);

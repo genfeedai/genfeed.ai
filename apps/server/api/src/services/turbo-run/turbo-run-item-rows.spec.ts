@@ -39,7 +39,7 @@ describe('run item row projection', () => {
     expect(toTurboRunItemCreatedAt(undefined, fallback)).toBe(fallback);
   });
 
-  it('upserts one typed row per JSON item with UNSET stored as null', async () => {
+  it('upserts one typed row per item with UNSET stored as null', async () => {
     const upsert = vi.fn().mockResolvedValue({});
 
     await persistTurboRunItemRows(
@@ -246,10 +246,10 @@ describe('run item row projection', () => {
     expect(maxInFlight).toBeLessThanOrEqual(BATCH_ITEM_UPSERT_CHUNK_SIZE);
   });
 
-  it('writes Turbo run.items JSON and typed rows in one transaction', async () => {
+  it('moves the run lease and writes the item rows in one transaction', async () => {
     const order: string[] = [];
     const updateMany = vi.fn().mockImplementation(async () => {
-      order.push('json');
+      order.push('run');
       return { count: 1 };
     });
     const upsert = vi.fn().mockImplementation(async () => {
@@ -285,13 +285,13 @@ describe('run item row projection', () => {
 
     expect($transaction).toHaveBeenCalledTimes(1);
     expect(result).toEqual({ count: 1 });
-    expect(order).toEqual(['json', 'row']);
+    expect(order).toEqual(['run', 'row']);
     expect(updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({
-          items,
+        data: {
           status: TurboRunStatus.COMPLETED,
-        }),
+          updatedAt: expect.any(Date),
+        },
         where: expect.objectContaining({
           id: 'run-1',
           isDeleted: false,
@@ -302,7 +302,7 @@ describe('run item row projection', () => {
     expect(upsert).toHaveBeenCalledTimes(1);
   });
 
-  it('skips typed-row upserts when the JSON run write matches no row', async () => {
+  it('skips the item rows when the run write matches no row', async () => {
     const upsert = vi.fn();
     const result = await writeTurboRunItems(
       {

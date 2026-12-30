@@ -392,12 +392,11 @@ export function createTurboRunWorld({
     ...overrides,
   });
 
-  /** A run with its items, both as the JSON column and as typed rows. */
+  /** A run with its items as typed rows. */
   const seedRun = (id: string, items: Row[], overrides: Row = {}) => {
     const run = seed('turboRun', {
       brandId: BRAND,
       id,
-      items: structuredClone(items),
       organizationId: ORG,
       status: TurboRunStatus.COMPLETED.toUpperCase(),
       userId: MEMBER,

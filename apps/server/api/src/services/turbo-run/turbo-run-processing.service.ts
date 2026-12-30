@@ -688,14 +688,14 @@ export class TurboRunProcessingService {
   ): Promise<TurboRunWithConfig> {
     return toTurboRunWithConfig(
       await findOrThrow(
-      this.prisma.turboRun,
-      {
-        include: turboRunItemRowsInclude(orgId),
-        where: scopedWhere(orgId, { id: turboRunId }),
-      },
-      'Turbo run',
-      turboRunId,
-    ),
+        this.prisma.turboRun,
+        {
+          include: turboRunItemRowsInclude(orgId),
+          where: scopedWhere(orgId, { id: turboRunId }),
+        },
+        'Turbo run',
+        turboRunId,
+      ),
     );
   }
 

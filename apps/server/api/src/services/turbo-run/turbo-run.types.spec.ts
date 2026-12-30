@@ -1,22 +1,21 @@
 import { ReviewDecision } from '@genfeedai/contracts';
 import { describe, expect, it } from 'vitest';
-import {
-  cloneTurboRunItems,
-  resolveTurboRunItems,
-  toTurboRunWithConfig,
-} from './turbo-run.types';
+import { resolveTurboRunItems, toTurboRunWithConfig } from './turbo-run.types';
+import { turboRunItemRows } from './turbo-run-item-rows.testing';
 
-describe('cloneTurboRunItems review decisions', () => {
-  it('normalizes persisted aliases, missing values, events, and unknown values', () => {
-    const items = cloneTurboRunItems([
-      {
-        id: 'approved',
-        reviewDecision: 'APPROVED',
-        reviewEvents: [{ decision: 'REQUEST_CHANGES' }],
-      },
-      { id: 'missing' },
-      { id: 'unknown', reviewDecision: 'surprise' },
-    ]);
+describe('resolveTurboRunItems', () => {
+  it('normalizes stored decisions, missing values, events, and unknown values', () => {
+    const items = resolveTurboRunItems({
+      turboRunItems: turboRunItemRows([
+        {
+          id: 'approved',
+          reviewDecision: 'APPROVED',
+          reviewEvents: [{ decision: 'REQUEST_CHANGES' }],
+        },
+        { id: 'missing' },
+        { id: 'unknown', reviewDecision: 'surprise' },
+      ]),
+    });
 
     expect(items).toEqual([
       expect.objectContaining({
@@ -40,53 +39,16 @@ describe('cloneTurboRunItems review decisions', () => {
       }),
     ]);
   });
-});
 
-describe('resolveTurboRunItems reader ratchet', () => {
-  it('combines migrated rows with legacy-only items during a partial backfill', () => {
+  it('leaves deleted rows out', () => {
     const items = resolveTurboRunItems({
       turboRunItems: [
-        {
-          data: {
-            id: 'from-row',
-            reviewDecision: 'APPROVED',
-          },
-          isDeleted: false,
-        },
-        {
-          data: { id: 'tombstone' },
-          isDeleted: true,
-        },
-      ],
-      items: [
-        { id: 'from-row', reviewDecision: 'REJECTED' },
-        { id: 'tombstone', reviewDecision: 'APPROVED' },
-        { id: 'from-json', reviewDecision: 'REJECTED' },
+        { data: { id: 'live' }, isDeleted: false },
+        { data: { id: 'deleted' }, isDeleted: true },
       ],
     });
 
-    expect(items).toEqual([
-      expect.objectContaining({
-        id: 'from-row',
-        reviewDecision: ReviewDecision.APPROVED,
-      }),
-      expect.objectContaining({
-        id: 'from-json',
-        reviewDecision: ReviewDecision.REJECTED,
-      }),
-    ]);
-  });
-
-  it('keeps tombstones authoritative when no live typed rows remain', () => {
-    const items = resolveTurboRunItems({
-      turboRunItems: [{ data: { id: 'deleted' }, isDeleted: true }],
-      items: [
-        { id: 'deleted', reviewDecision: 'APPROVED' },
-        { id: 'legacy-only', reviewDecision: 'UNSET' },
-      ],
-    });
-
-    expect(items.map((item) => item.id)).toEqual(['legacy-only']);
+    expect(items.map((item) => item.id)).toEqual(['live']);
   });
 
   it('prefers the typed assigneeId column over JSON identity', () => {
@@ -117,19 +79,6 @@ describe('resolveTurboRunItems reader ratchet', () => {
     ]);
     expect(items[0]).not.toHaveProperty('assignee.email');
   });
-
-  it('falls back to Turbo run.items JSON when typed rows are absent', () => {
-    const items = resolveTurboRunItems({
-      items: [{ id: 'from-json', reviewDecision: 'APPROVED' }],
-    });
-
-    expect(items).toEqual([
-      expect.objectContaining({
-        id: 'from-json',
-        reviewDecision: ReviewDecision.APPROVED,
-      }),
-    ]);
-  });
 });
 
 describe('toTurboRunWithConfig persisted config validation', () => {
@@ -150,7 +99,6 @@ describe('toTurboRunWithConfig persisted config validation', () => {
         source: 'calendar',
         topics: ['launch'],
       },
-      items: [],
     } as never);
 
     expect(turboRun.config).toEqual({
@@ -186,7 +134,6 @@ describe('toTurboRunWithConfig persisted config validation', () => {
         },
         resumeCount: 1,
       },
-      items: [],
     } as never);
 
     expect(turboRun.config).toMatchObject({
