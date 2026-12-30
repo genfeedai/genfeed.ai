@@ -11,8 +11,28 @@ const ASSET = {
   storageType: 'images',
 };
 
+const STORED = {
+  id: 'upload-1',
+  objectKey: 'ingredients/images/stored-file',
+  organizationId: 'org-1',
+};
+
+/** Finds the upload by its id or its stored key, inside its organization. */
+async function findStoredMedia(
+  organizationId: string,
+  ingredientId: string,
+  objectKey?: string,
+) {
+  if (organizationId !== STORED.organizationId) return null;
+  if (ingredientId === 'asset-1') return { id: 'asset-1', objectKey: null };
+  return ingredientId === STORED.id || objectKey === STORED.objectKey
+    ? STORED
+    : null;
+}
+
 function issuer(url?: string) {
   return {
+    findStoredMedia,
     issueServerPublish: vi
       .fn()
       .mockResolvedValue(new Map(url ? [['asset-1', url]] : [])),
@@ -28,6 +48,7 @@ describe('resolveIngredientProcessingUrl', () => {
         {
           authorizedMediaUrls,
           configService: {
+            cdnUrl: 'https://cdn.test',
             ingredientsEndpoint: 'https://cdn.test/ingredients',
             isAuthorizedMediaDeliveryEnabled: false,
           },
@@ -48,6 +69,7 @@ describe('resolveIngredientProcessingUrl', () => {
         {
           authorizedMediaUrls,
           configService: {
+            cdnUrl: 'https://cdn.test',
             ingredientsEndpoint: 'https://cdn.test/ingredients',
             isAuthorizedMediaDeliveryEnabled: true,
           },
@@ -65,6 +87,7 @@ describe('resolveIngredientProcessingUrl', () => {
 
   it('fails when delivery is on but no issuer or URL is available', async () => {
     const configService = {
+      cdnUrl: 'https://cdn.test',
       ingredientsEndpoint: 'https://cdn.test/ingredients',
       isAuthorizedMediaDeliveryEnabled: true,
     };
@@ -88,10 +111,60 @@ describe('resolveIngredientProcessingUrl', () => {
   });
 });
 
+describe('with authorized delivery off, for an upload', () => {
+  const deps = {
+    authorizedMediaUrls: issuer(),
+    configService: {
+      cdnUrl: 'https://cdn.test',
+      ingredientsEndpoint: 'https://cdn.test/ingredients',
+      isAuthorizedMediaDeliveryEnabled: false,
+    },
+  };
+  const storedUrl = 'https://cdn.test/ingredients/images/stored-file';
+
+  it('links the file the asset stores', async () => {
+    await expect(
+      resolveIngredientProcessingUrl(deps, 'org-1', 'upload-1', 'images'),
+    ).resolves.toBe(storedUrl);
+  });
+
+  it("refuses another organization's asset", async () => {
+    await expect(
+      resolveIngredientProcessingUrl(deps, 'org-2', 'upload-1', 'images'),
+    ).rejects.toThrow('not found');
+  });
+
+  it('refuses to guess a link when no lookup is available', async () => {
+    await expect(
+      resolveIngredientProcessingUrl(
+        { configService: deps.configService },
+        'org-1',
+        'upload-1',
+        'images',
+      ),
+    ).rejects.toThrow('Stored media lookup is unavailable');
+  });
+
+  it.each([
+    ['its asset id', 'https://cdn.test/ingredients/images/upload-1', storedUrl],
+    ['its stored file', storedUrl, storedUrl],
+    [
+      'an unknown name',
+      'https://cdn.test/ingredients/images/unknown',
+      'https://cdn.test/ingredients/images/unknown',
+    ],
+  ])('resolves a Library URL naming %s', async (_label, url, expected) => {
+    await expect(resolveLibraryMediaUrl(deps, 'org-1', url)).resolves.toBe(
+      expected,
+    );
+  });
+});
+
 describe('resolveLibraryMediaUrl', () => {
   const deps = {
     authorizedMediaUrls: issuer('https://signed.test/a'),
     configService: {
+      cdnUrl: 'https://cdn.test',
       ingredientsEndpoint: 'https://cdn.test/ingredients',
       isAuthorizedMediaDeliveryEnabled: true,
     },
@@ -119,6 +192,22 @@ describe('resolveLibraryMediaUrl', () => {
     await expect(resolveLibraryMediaUrl(deps, 'org-1', url)).resolves.toBe(url);
   });
 
+  it('signs the asset behind a URL that names its stored file', async () => {
+    const authorizedMediaUrls = {
+      findStoredMedia,
+      issueServerPublish: async (_organizationId: string, ids: string[]) =>
+        new Map(ids.map((id) => [id, `https://signed.test/${id}`])),
+    };
+
+    await expect(
+      resolveLibraryMediaUrl(
+        { ...deps, authorizedMediaUrls: authorizedMediaUrls as never },
+        'org-1',
+        'https://cdn.test/ingredients/images/stored-file',
+      ),
+    ).resolves.toBe('https://signed.test/upload-1');
+  });
+
   it('refuses a Library URL the organization has no grant for', async () => {
     await expect(
       resolveLibraryMediaUrl(
@@ -143,6 +232,7 @@ describe('resolveAssetProcessingUrl', () => {
       resolveAssetProcessingUrl(
         {
           configService: {
+            cdnUrl: '',
             ingredientsEndpoint: '',
             isAuthorizedMediaDeliveryEnabled: false,
           },
@@ -162,6 +252,7 @@ describe('resolveAssetProcessingUrl', () => {
       resolveAssetProcessingUrl(
         {
           configService: {
+            cdnUrl: '',
             ingredientsEndpoint: '',
             isAuthorizedMediaDeliveryEnabled: false,
           },
@@ -183,6 +274,7 @@ describe('resolveAssetProcessingUrl', () => {
         {
           authorizedMediaUrls: issuer('https://signed.test/a'),
           configService: {
+            cdnUrl: '',
             ingredientsEndpoint: '',
             isAuthorizedMediaDeliveryEnabled: true,
           },

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { IngredientStatus } from '@genfeedai/contracts';
 import type {
+  MediaDeliveryGrant,
   MediaDeliveryScope,
   MediaDeliverySource,
 } from '@genfeedai/contracts/interfaces';
@@ -123,4 +124,13 @@ export function protectedPreviewCategory(
   if (['IMAGE', 'IMAGE_EDIT'].includes(source.category)) return 'images';
   if (['VIDEO', 'VIDEO_EDIT'].includes(source.category)) return 'videos';
   return null;
+}
+
+/** A grant without a link: the client shows why instead of the media. */
+export function unavailableGrant(
+  id: string,
+  purpose: MediaDeliveryGrant['purpose'],
+  state: MediaDeliveryGrant['state'],
+): MediaDeliveryGrant {
+  return { expiresAt: null, id, purpose, state, url: null };
 }

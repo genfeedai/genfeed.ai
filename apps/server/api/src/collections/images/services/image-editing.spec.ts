@@ -1,6 +1,7 @@
 import { EditImageDto } from '@api/collections/images/dto/edit-image.dto';
 import { ImageGenerationAdmissionService } from '@api/collections/images/services/image-generation-admission.service';
 import { imageDispatchClaimsFixture } from '@api/collections/images/services/image-generation-dispatch-claim.fixture';
+import { findMediaWithoutKey } from '@api/services/media-urls/stored-media.testing';
 import { buildIdeogramImageEditInput } from '@api/services/prompt-builder/builders/replicate/ideogram-image-edit.builder';
 import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import {
@@ -11,6 +12,7 @@ import {
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
 import {
+  getTenantContext,
   isCrossOrgUnsafe,
   runWithTenantContext,
 } from '@libs/prisma/tenant-context';
@@ -46,6 +48,7 @@ const service = new ImageGenerationAdmissionService(
   {} as never,
   { resolveCharacterReferences } as never,
   imageDispatchClaimsFixture() as never,
+  { findStoredMedia: findMediaWithoutKey } as never,
 );
 const dto = (patch: Partial<EditImageDto> = {}) =>
   Object.assign(new EditImageDto(), {
@@ -550,6 +553,53 @@ describe('FLUX.3 model-specific admission', () => {
         service.resolveFlux3References(organizationId, brandId, [secondary]),
       ),
     ).resolves.toHaveLength(1);
+  });
+});
+
+describe('Image editing source URLs with authorized delivery off', () => {
+  it('links each stored file, a granted avatar inside its own organization', async () => {
+    const grantedOwner = testId('edit', 7);
+    const owners = new Map([
+      [primary, organizationId],
+      [secondary, grantedOwner],
+    ]);
+    const unsigned = new ImageGenerationAdmissionService(
+      generationKindsWithOff(),
+      {} as never,
+      { cdnUrl: 'https://cdn.example.com' } as never,
+      {} as never,
+      { findOne } as never,
+      {} as never,
+      {} as never,
+      { resolveCharacterReferences } as never,
+      imageDispatchClaimsFixture() as never,
+      {
+        findStoredMedia: async (owner: string, id: string) =>
+          owners.get(id) === owner &&
+          (getTenantContext()?.organizationId ?? organizationId) === owner
+            ? { id, objectKey: `ingredients/images/file-of-${id}` }
+            : null,
+      } as never,
+    );
+    resolveCharacterReferences.mockResolvedValue({
+      availableAvatarIds: new Set([secondary]),
+      grantedAvatarOwners: new Map([[secondary, grantedOwner]]),
+      personaId: null,
+    });
+
+    const admitted = await runWithTenantContext({ organizationId }, () =>
+      unsigned.admitImageEdit(
+        primary,
+        dto({ references: [secondary] }),
+        organizationId,
+        brandId,
+      ),
+    );
+
+    expect(admitted.sourceUrls).toEqual([
+      `https://cdn.example.com/ingredients/images/file-of-${primary}`,
+      `https://cdn.example.com/ingredients/images/file-of-${secondary}`,
+    ]);
   });
 });
 

@@ -104,15 +104,21 @@ async function writeStubJpeg(outputPath: string): Promise<void> {
 }
 
 describe('VideoThumbnailService', () => {
-  const config = { isAuthorizedMediaDeliveryEnabled: false };
+  const config = {
+    get: (key: string) =>
+      key === 'GENFEEDAI_CDN_URL' ? 'http://localhost:3012/local' : undefined,
+    isAuthorizedMediaDeliveryEnabled: false,
+  };
   let service: VideoThumbnailService;
   let ffmpegService: Mocked<FFmpegService>;
   let s3Service: Mocked<S3Service>;
   const applyToImage = vi.fn(async (image: Buffer) => image);
+  const storage = { upload: vi.fn(async (_file: Buffer, key: string) => key) };
 
   beforeEach(async () => {
     vi.clearAllMocks();
     config.isAuthorizedMediaDeliveryEnabled = false;
+    vi.stubEnv('GENFEED_CLOUD', 'true');
     safeFetchMock.mockImplementation(async (url: string) =>
       createRangeProbeResponse(url),
     );
@@ -171,6 +177,7 @@ describe('VideoThumbnailService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         { provide: ConfigService, useValue: config },
+        { provide: 'STORAGE_PROVIDER', useValue: storage },
         VideoThumbnailService,
         {
           provide: FFmpegService,
@@ -194,6 +201,51 @@ describe('VideoThumbnailService', () => {
     service = module.get<VideoThumbnailService>(VideoThumbnailService);
     ffmpegService = module.get(FFmpegService);
     s3Service = module.get(S3Service);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('covers a file the self-hosted install serves and stores the cover on its disk', async () => {
+    vi.stubEnv('GENFEED_CLOUD', 'false');
+    const videoUrl = 'http://localhost:3012/local/ingredients/videos/stored';
+    ffmpegService.extractFrame.mockImplementationOnce(
+      async (_input, output) => {
+        await writeStubJpeg(output);
+        return output;
+      },
+    );
+
+    const result = await service.generateThumbnail(
+      videoUrl,
+      'ingredient-id',
+      1,
+      1080,
+      'Ship the studio',
+      true,
+    );
+
+    // Only the install's own origin may be private.
+    expect(safeFetchMock).toHaveBeenCalledTimes(1);
+    expect(safeFetchMock).toHaveBeenCalledWith(videoUrl, expect.anything(), {
+      allowedOrigins: ['http://localhost:3012'],
+      allowPrivateNetwork: true,
+    });
+    const storedKey = storage.upload.mock.calls[0]?.[1];
+    expect(storedKey).toMatch(/^thumbnails\/[a-f0-9-]{36}$/);
+    expect(result).toBe(`https://bucket.s3.amazonaws.com/${storedKey}`);
+    expect(s3Service.uploadBuffer).not.toHaveBeenCalled();
+  });
+
+  it('keeps refusing other private addresses on a self-hosted install', async () => {
+    vi.stubEnv('GENFEED_CLOUD', 'false');
+    safeFetchMock.mockRejectedValue(new DestinationGuardError('refused'));
+
+    await expect(
+      service.generateThumbnail('http://localhost:3010/v1/x', 'ingredient-id'),
+    ).rejects.toThrow('refused');
+    expect(safeFetchMock.mock.calls[0]?.[2]).toBeUndefined();
   });
 
   it('randomizes thumbnail identity and returns the URL of the actual stored object when activated', async () => {

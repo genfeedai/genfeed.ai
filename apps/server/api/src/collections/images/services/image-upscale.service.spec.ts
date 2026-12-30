@@ -12,6 +12,7 @@ import {
 import type { RequestWithSelectedModel } from '@api/helpers/guards/models/request-with-selected-model.interface';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { findMediaWithoutKey } from '@api/services/media-urls/stored-media.testing';
 import type { CrunPromptBuilder } from '@api/services/prompt-builder/builders/crun-prompt.builder';
 import { ReplicatePromptBuilder } from '@api/services/prompt-builder/builders/replicate-prompt.builder';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
@@ -84,7 +85,9 @@ describe('ImageUpscaleService.upscaleImage', () => {
     vi.useRealTimers();
   });
 
-  const service = (authorizedMediaUrls?: unknown) =>
+  const service = (
+    authorizedMediaUrls: unknown = { findStoredMedia: findMediaWithoutKey },
+  ) =>
     new ImageUpscaleService(
       generationKindsWithOff(),
       world.activityRecorder,

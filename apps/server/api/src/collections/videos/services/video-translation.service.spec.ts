@@ -15,6 +15,7 @@ import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen
 import type { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import type { HeyGenVideoToolsService } from '@api/services/integrations/heygen/services/heygen-video-tools.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { findMediaWithoutKey } from '@api/services/media-urls/stored-media.testing';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import type { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
 import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
@@ -90,7 +91,9 @@ function setup(
 
   const service = new VideoTranslationService(
     options.generationKinds ?? generationKindsWithOff(),
-    {} as AuthorizedMediaUrlService,
+    {
+      findStoredMedia: findMediaWithoutKey,
+    } as unknown as AuthorizedMediaUrlService,
     {
       bindRender: async (_request: object, _funding: object, id: string) => {
         holds.set(id, 'bound');

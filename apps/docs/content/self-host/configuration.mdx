@@ -132,7 +132,7 @@ instance on another hostname, override these in `.env`. See
 | `GENFEEDAI_APP_URL`        | `http://localhost:3000`                                                                      |
 | `GENFEEDAI_API_PUBLIC_URL` | Same as `GENFEEDAI_API_URL` (`http://localhost:3010`)                                        |
 | `GENFEEDAI_MCP_PUBLIC_URL` | `http://localhost:3014/mcp`                                                                  |
-| `GENFEEDAI_CDN_URL`        | `http://localhost:3012` (the files service origin, which must be reachable from the browser) |
+| `GENFEEDAI_CDN_URL`        | `http://localhost:3012/local` (where the files service serves local media; must be reachable from the browser) |
 | `TRUST_PROXY`              | Unset (`X-Forwarded-For` is ignored)                                                         |
 
 ## Database and storage

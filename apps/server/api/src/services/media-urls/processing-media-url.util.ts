@@ -1,6 +1,10 @@
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { trustedAssetKey } from '@api/services/media-urls/asset-storage-key.util';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import type { StoredMedia } from '@api/services/media-urls/media-source-read.util';
 import type { ConfigService } from '@libs/config/config.service';
+import { buildMediaUrl } from '@libs/media/media-url.util';
 import { traced } from '@libs/tracing/traced';
 
 /** The stable URL of a Library asset: nothing after the id, so not yet signed. */
@@ -8,10 +12,13 @@ const LIBRARY_MEDIA_PATH_PATTERN =
   /^\/(images|videos|musics|audios|voices|avatars)\/([a-zA-Z0-9_-]+)$/;
 
 interface ProcessingMediaUrlDeps {
-  authorizedMediaUrls?: Pick<AuthorizedMediaUrlService, 'issueServerPublish'>;
+  authorizedMediaUrls?: Pick<
+    AuthorizedMediaUrlService,
+    'findStoredMedia' | 'issueServerPublish'
+  >;
   configService?: Pick<
     ConfigService,
-    'ingredientsEndpoint' | 'isAuthorizedMediaDeliveryEnabled'
+    'cdnUrl' | 'ingredientsEndpoint' | 'isAuthorizedMediaDeliveryEnabled'
   >;
   filesClientService?: Pick<
     FilesClientService,
@@ -42,8 +49,23 @@ async function issueAuthorizedUrl(
 }
 
 /**
+ * The public link to the file an asset stores. An asset without a stored key
+ * keeps the link named after its id.
+ */
+function storedMediaUrl(
+  configService: ProcessingMediaUrlDeps['configService'],
+  media: StoredMedia,
+  category: string,
+): string {
+  const objectKey = trustedAssetKey(media.objectKey);
+  return configService && objectKey
+    ? buildMediaUrl(objectKey, { cdnUrl: configService.cdnUrl })
+    : `${configService?.ingredientsEndpoint}/${category}/${media.id}`;
+}
+
+/**
  * URL a provider fetches an ingredient from: an authorized grant when
- * authorized delivery is on, the public ingredients endpoint otherwise.
+ * authorized delivery is on, the public link to its stored file otherwise.
  */
 export async function resolveIngredientProcessingUrl(
   deps: ProcessingMediaUrlDeps,
@@ -51,8 +73,16 @@ export async function resolveIngredientProcessingUrl(
   ingredientId: string,
   category: string,
 ): Promise<string> {
-  if (!deps.configService?.isAuthorizedMediaDeliveryEnabled)
-    return `${deps.configService?.ingredientsEndpoint}/${category}/${ingredientId}`;
+  if (!deps.configService?.isAuthorizedMediaDeliveryEnabled) {
+    if (!deps.authorizedMediaUrls)
+      throw new Error('Stored media lookup is unavailable');
+    const media = await deps.authorizedMediaUrls.findStoredMedia(
+      organizationId,
+      ingredientId,
+    );
+    if (!media) throw new NotFoundException('Media', ingredientId);
+    return storedMediaUrl(deps.configService, media, category);
+  }
   return issueAuthorizedUrl(
     deps.authorizedMediaUrls,
     organizationId,
@@ -63,7 +93,8 @@ export async function resolveIngredientProcessingUrl(
 /**
  * URL a provider fetches workflow media from. Nodes pass Library media around
  * under its stable URL, which is not downloadable while authorized delivery is
- * on; a URL that is already signed, or is not ours, is returned unchanged.
+ * on. The URL can name the asset or, for an upload, its stored file. A URL that
+ * is already signed, or is not ours, is returned unchanged.
  */
 export const resolveLibraryMediaUrl = traced(
   'resolveLibraryMediaUrl',
@@ -74,21 +105,29 @@ export const resolveLibraryMediaUrl = traced(
   ): Promise<string> => {
     const endpoint = deps.configService?.ingredientsEndpoint;
     if (!endpoint || !mediaUrl.startsWith(endpoint)) return mediaUrl;
-    const [, category, ingredientId] =
+    const [, category, name] =
       LIBRARY_MEDIA_PATH_PATTERN.exec(mediaUrl.slice(endpoint.length)) ?? [];
-    if (!category || !ingredientId) return mediaUrl;
-    return resolveIngredientProcessingUrl(
-      deps,
+    if (!category || !name) return mediaUrl;
+    const media = await deps.authorizedMediaUrls?.findStoredMedia(
       organizationId,
-      ingredientId,
-      category,
+      name,
+      `ingredients/${category}/${name}`,
     );
+    if (deps.configService?.isAuthorizedMediaDeliveryEnabled)
+      return issueAuthorizedUrl(
+        deps.authorizedMediaUrls,
+        organizationId,
+        media?.id ?? name,
+      );
+    return media
+      ? storedMediaUrl(deps.configService, media, category)
+      : mediaUrl;
   },
 );
 
 /**
  * URL a provider fetches a stored asset from: an authorized grant when
- * authorized delivery is on, a presigned storage URL otherwise.
+ * authorized delivery is on, a storage URL from the files client otherwise.
  */
 export async function resolveAssetProcessingUrl(
   deps: ProcessingMediaUrlDeps,
