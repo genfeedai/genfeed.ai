@@ -1,6 +1,7 @@
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
   BRAND,
+  CREDENTIAL,
   createTurboRunWorld,
   LATER,
   MEMBER,
@@ -9,9 +10,11 @@ import {
   type TurboRunWorld,
 } from '@api/services/turbo-run/turbo-run.world.testing';
 import {
+  CredentialPlatform,
   ReviewDecision,
   TargetExecutionState,
   TurboRunItemStatus,
+  toPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -367,5 +370,181 @@ describe('creating a run for an agent strategy', () => {
     expect(world.rows('turboRun')).toEqual([
       expect.objectContaining({ agentStrategyId: 'strategy-1' }),
     ]);
+  });
+});
+
+describe('approving a draft for the accounts the reviewer picks', () => {
+  const LINKEDIN = 'credential-linkedin';
+  const approveFor = (credentialIds: string[], scheduledDate?: string) =>
+    world.runs.approveItems(
+      'run-1',
+      ['item-1'],
+      ORG,
+      MEMBER,
+      scheduledDate,
+      credentialIds,
+    );
+  const copies = () =>
+    world
+      .rows('post')
+      .filter((row) => !row.isDeleted && !row.parentId && row.id !== 'post-1');
+
+  beforeEach(() => {
+    world.seed('credential', {
+      brandId: BRAND,
+      id: LINKEDIN,
+      isConnected: true,
+      organizationId: ORG,
+      platform: toPrismaCredentialPlatform(CredentialPlatform.LINKEDIN),
+    });
+    // What an agent hands over: text and media, no network and no account.
+    seedReview({ platform: undefined });
+    Object.assign(post(), { credentialId: null, platform: null });
+  });
+
+  it('schedules one post per account from a draft without one', async () => {
+    world.seed('post', {
+      brandId: BRAND,
+      category: 'text',
+      description: 'Second part',
+      id: 'reply-1',
+      order: 1,
+      organizationId: ORG,
+      parentId: 'post-1',
+      targetExecutionState: TargetExecutionState.DRAFT,
+      userId: MEMBER,
+    });
+
+    await approveFor([CREDENTIAL, LINKEDIN], LATER);
+
+    expect(post()).toMatchObject({
+      credentialId: CREDENTIAL,
+      platform: CredentialPlatform.TWITTER,
+      scheduledDate: new Date(LATER),
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    });
+    const [copy, ...others] = copies();
+    expect(others).toEqual([]);
+    expect(copy).toMatchObject({
+      credentialId: LINKEDIN,
+      description: 'Caption',
+      organizationId: ORG,
+      platform: CredentialPlatform.LINKEDIN,
+      reviewDecision: 'APPROVED',
+      scheduledDate: new Date(LATER),
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    });
+    expect(
+      world
+        .rows('postIngredient')
+        .filter((row) => row.postId === copy?.id)
+        .map((row) => row.ingredientId),
+    ).toEqual(['image-post-1']);
+    expect(
+      world.rows('post').filter((row) => row.parentId === copy?.id),
+    ).toEqual([
+      expect.objectContaining({
+        credentialId: LINKEDIN,
+        description: 'Second part',
+        targetExecutionState: TargetExecutionState.SCHEDULED,
+      }),
+    ]);
+    expect(
+      world.rows('publishApproval').map((approval) => approval.postId),
+    ).toEqual(['post-1', copy?.id]);
+    expect(item()).toMatchObject({
+      destinationPostIds: [copy?.id],
+      platform: CredentialPlatform.TWITTER,
+      reviewDecision: ReviewDecision.APPROVED,
+    });
+  });
+
+  it('keeps the account of the draft when it is one of the picks', async () => {
+    post().credentialId = LINKEDIN;
+    post().platform = CredentialPlatform.LINKEDIN;
+
+    await approveFor([CREDENTIAL, LINKEDIN], LATER);
+
+    expect(post().credentialId).toBe(LINKEDIN);
+    expect(copies().map((copy) => copy.credentialId)).toEqual([CREDENTIAL]);
+  });
+
+  it('replaces the posts of an earlier approval with the new pick', async () => {
+    await approveFor([CREDENTIAL, LINKEDIN], LATER);
+    const [first] = copies();
+    await world.runs.requestChanges(
+      'run-1',
+      ['item-1'],
+      ORG,
+      'Shorter',
+      MEMBER,
+    );
+
+    await approveFor([CREDENTIAL], LATER);
+
+    expect(copies()).toEqual([]);
+    expect(world.row('post', String(first?.id))).toMatchObject({
+      isDeleted: true,
+      targetExecutionState: TargetExecutionState.CANCELLED,
+    });
+    expect(item().destinationPostIds).toEqual([]);
+  });
+
+  it('never sends a draft twice to an account that already has it', async () => {
+    await approveFor([CREDENTIAL, LINKEDIN], LATER);
+    const [first] = copies();
+    Object.assign(world.row('post', String(first?.id)), {
+      targetExecutionState: TargetExecutionState.PUBLISHED,
+    });
+    await world.runs.requestChanges(
+      'run-1',
+      ['item-1'],
+      ORG,
+      'Shorter',
+      MEMBER,
+    );
+
+    await approveFor([LINKEDIN, CREDENTIAL], LATER);
+
+    expect(post().credentialId).toBe(CREDENTIAL);
+    expect(copies().map((copy) => copy.id)).toEqual([first?.id]);
+  });
+
+  it('undoes everything when one account cannot take the post', async () => {
+    // Fits X, too long for LinkedIn.
+    post().description = 'x'.repeat(10_000);
+    const before = stored();
+
+    await expect(approveFor([CREDENTIAL, LINKEDIN], LATER)).rejects.toThrow(
+      /Invalid Channel Target/,
+    );
+
+    expect(stored()).toEqual(before);
+    expect(copies()).toEqual([]);
+  });
+
+  it.each([
+    ['of another organization', { organizationId: OTHER_ORG }],
+    ['of another brand', { brandId: 'brand-2' }],
+    ['that lost its connection', { isConnected: false }],
+  ])('refuses an account %s', async (_case, overrides) => {
+    Object.assign(world.row('credential', LINKEDIN), overrides);
+    const before = stored();
+
+    await expect(approveFor([CREDENTIAL, LINKEDIN], LATER)).rejects.toThrow(
+      'not connected to this brand',
+    );
+
+    expect(stored()).toEqual(before);
+  });
+
+  it('refuses accounts without a time', async () => {
+    const before = stored();
+
+    await expect(approveFor([CREDENTIAL])).rejects.toThrow(
+      'Pick when the post goes out',
+    );
+
+    expect(stored()).toEqual(before);
   });
 });

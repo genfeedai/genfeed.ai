@@ -1,10 +1,6 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import {
-  DefinitionDetail,
-  DefinitionList,
-  DefinitionTerm,
-} from '@genfeedai/ui';
+import { DefinitionList } from '@genfeedai/ui';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Button } from '@ui/primitives/button';
@@ -12,79 +8,42 @@ import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
 import type { ReviewLineagePanelProps } from '@/features/posts/props/review-lineage-panel.props';
+import { ReviewDetailRow, ReviewDetailSection } from './ReviewDetailSection';
 
+/** The story or workflow behind the draft, and a way into it. */
 export default function ReviewLineagePanel({ item }: ReviewLineagePanelProps) {
   const { href } = useOrgUrl();
   const isAutomationAvailable = useIsAppAvailable('automation');
   const translate = useTranslations('pages.publishing.review.lineage');
-  const notRecorded = translate('notRecorded');
+  const hasRunLink = Boolean(item.workflowExecutionId) && isAutomationAvailable;
+  const workflowName = item.sourceWorkflowName;
+  if (
+    !item.opportunityTopic &&
+    !item.opportunitySourceType &&
+    !item.opportunitySourceUrl &&
+    !workflowName &&
+    !hasRunLink &&
+    !item.postId
+  ) {
+    return null;
+  }
 
   return (
-    <div className="space-y-3 border-b border-border px-4 py-4 last:border-b-0">
-      <h3 className="text-sm font-medium text-foreground">
-        {translate('title')}
-      </h3>
+    <ReviewDetailSection title={translate('title')}>
       <DefinitionList className="text-sm">
-        <div className="flex items-start justify-between gap-4">
-          <DefinitionTerm>{translate('run')}</DefinitionTerm>
-          <DefinitionDetail variant="value">
-            {item.contentRunId ?? notRecorded}
-          </DefinitionDetail>
-        </div>
-        <div className="flex items-start justify-between gap-4">
-          <DefinitionTerm>{translate('recipe')}</DefinitionTerm>
-          <DefinitionDetail variant="value">
-            {item.creativeVersion ?? notRecorded}
-          </DefinitionDetail>
-        </div>
-        <div className="flex items-start justify-between gap-4">
-          <DefinitionTerm>{translate('variant')}</DefinitionTerm>
-          <DefinitionDetail variant="value">
-            {item.variantId ?? notRecorded}
-          </DefinitionDetail>
-        </div>
-        <div className="flex items-start justify-between gap-4">
-          <DefinitionTerm>{translate('ingredient')}</DefinitionTerm>
-          <DefinitionDetail variant="value">
-            {item.ingredientId ?? translate('copyOnlyOutput')}
-          </DefinitionDetail>
-        </div>
-        <div className="flex items-start justify-between gap-4">
-          <DefinitionTerm>{translate('post')}</DefinitionTerm>
-          <DefinitionDetail variant="value">
-            {item.postId ?? notRecorded}
-          </DefinitionDetail>
-        </div>
-        <div className="flex items-start justify-between gap-4">
-          <DefinitionTerm>{translate('topic')}</DefinitionTerm>
-          <DefinitionDetail variant="value">
-            {item.opportunityTopic ?? notRecorded}
-          </DefinitionDetail>
-        </div>
-        <div className="flex items-start justify-between gap-4">
-          <DefinitionTerm>{translate('sourceType')}</DefinitionTerm>
-          <DefinitionDetail variant="value" className="capitalize">
-            {item.opportunitySourceType ?? notRecorded}
-          </DefinitionDetail>
-        </div>
-        <div className="flex items-start justify-between gap-4">
-          <DefinitionTerm>{translate('workflow')}</DefinitionTerm>
-          <DefinitionDetail variant="value">
-            {item.sourceWorkflowName ?? item.sourceWorkflowId ?? notRecorded}
-          </DefinitionDetail>
-        </div>
-        <div className="flex items-start justify-between gap-4">
-          <DefinitionTerm>{translate('workflowRun')}</DefinitionTerm>
-          <DefinitionDetail variant="value">
-            {item.workflowExecutionId ?? notRecorded}
-          </DefinitionDetail>
-        </div>
-        <div className="flex items-start justify-between gap-4">
-          <DefinitionTerm>{translate('action')}</DefinitionTerm>
-          <DefinitionDetail variant="value">
-            {item.sourceActionId ?? notRecorded}
-          </DefinitionDetail>
-        </div>
+        <ReviewDetailRow
+          label={translate('topic')}
+          value={item.opportunityTopic}
+        />
+        <ReviewDetailRow
+          label={translate('sourceType')}
+          value={
+            item.opportunitySourceType ? (
+              <span className="capitalize">{item.opportunitySourceType}</span>
+            ) : undefined
+          }
+        />
+        <ReviewDetailRow label={translate('workflow')} value={workflowName} />
       </DefinitionList>
 
       {item.opportunitySourceUrl ? (
@@ -104,7 +63,7 @@ export default function ReviewLineagePanel({ item }: ReviewLineagePanelProps) {
         </Button>
       ) : null}
 
-      {item.workflowExecutionId && isAutomationAvailable ? (
+      {hasRunLink ? (
         <Button
           asChild
           size={ButtonSize.INLINE}
@@ -133,6 +92,6 @@ export default function ReviewLineagePanel({ item }: ReviewLineagePanelProps) {
           </NextLink>
         </Button>
       ) : null}
-    </div>
+    </ReviewDetailSection>
   );
 }

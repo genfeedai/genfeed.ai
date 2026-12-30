@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import process from 'node:process';
+import { APP_USER_AGENT } from '@genfeedai/contracts/constants';
 import { escapeHtml } from '@genfeedai/helpers/security/escape-html.helper';
 import { password, select } from '@inquirer/prompts';
 import chalk from 'chalk';
@@ -104,7 +105,10 @@ export async function exchangeAuthCode(
         ...(params.sessionOnly ? { sessionOnly: true } : {}),
         state: params.state,
       }),
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': APP_USER_AGENT.CLI,
+      },
       method: 'POST',
       signal: AbortSignal.timeout(EXCHANGE_TIMEOUT_MS),
     });

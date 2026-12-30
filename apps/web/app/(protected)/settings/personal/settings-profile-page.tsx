@@ -37,9 +37,9 @@ import {
 import SettingsChatAppsCard from './settings-chat-apps-card';
 import SettingsComputersCard from './settings-computers-card';
 import SettingsDefaultModelsCard from './settings-default-models-card';
+import SettingsDevicesCard from './settings-devices-card';
 import SettingsHomeAppCard from './settings-home-app-card';
 import SettingsMcpApprovalCard from './settings-mcp-approval-card';
-import SettingsPhoneSignInCard from './settings-phone-sign-in-card';
 import SettingsProfileNameField from './settings-profile-name-field';
 
 type ExtendedSettingPatch = Partial<ISetting>;
@@ -299,7 +299,7 @@ export default function SettingsProfilePage() {
         />
       </SettingsSection>
 
-      <SettingsPhoneSignInCard />
+      <SettingsDevicesCard />
       <SettingsChatAppsCard />
       <SettingsComputersCard />
     </div>

@@ -293,3 +293,55 @@ describe('SeparateToolRegistry', () => {
     expect(client.executeAgentTool).not.toHaveBeenCalled();
   });
 });
+
+describe('the workflow reads of SeparateToolRegistry', () => {
+  const catalog = [
+    template('daily-trends-digest', 'external'),
+    template('daily-trend-loop', 'internal'),
+    template('mystery', 'unknown'),
+  ];
+  const automations = catalog.map(({ id }) => ({
+    canonicalId: id,
+    family: 'product',
+    installable: true,
+    installed: false,
+    label: id,
+  }));
+
+  function buildReads() {
+    const built = build();
+    built.client.listWorkflowTemplates.mockResolvedValue(catalog);
+    Object.assign(built.client, {
+      listSystemWorkflowCatalog: vi.fn().mockResolvedValue(automations),
+    });
+    return built;
+  }
+
+  it.each([
+    ['get_workflow_templates', { query: 'trend' }],
+    ['get_automation_catalog', {}],
+  ])(
+    '%s answers only with workflows that have a run_ tool',
+    async (name, args) => {
+      const { separate } = buildReads();
+      const result = await separate.handleToolCall({ arguments: args, name });
+
+      const answer = JSON.stringify(result);
+      expect(await names(separate)).toContain('run_daily_trend_loop');
+      expect(answer).toContain('daily-trend-loop');
+      expect(answer).not.toContain('daily-trends-digest');
+      expect(answer).not.toContain('mystery');
+    },
+  );
+
+  it('does not show a workflow with no run_ tool to inspect_workflow', async () => {
+    const { client, separate } = buildReads();
+    const result = await separate.handleToolCall({
+      arguments: { workflowId: 'daily-trends-digest' },
+      name: 'inspect_workflow',
+    });
+
+    expect(result.isError).toBe(true);
+    expect(client.inspectWorkflowTemplate).not.toHaveBeenCalled();
+  });
+});

@@ -16,6 +16,7 @@ export * from './api-key-permissions.constant';
 export * from './api-key-presets.constant';
 export * from './api-key-scope-labels.constant';
 export * from './app-display.constant';
+export * from './app-user-agent.constant';
 export * from './article-access.constant';
 export * from './article-reading-time.constant';
 export * from './avatar-video-aspect-ratio.constant';

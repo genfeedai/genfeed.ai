@@ -454,6 +454,7 @@ describe('StripeCheckoutWebhookHandler', () => {
         }),
       ]);
       expect(w.referralPurchases[0]).toEqual({
+        currency: 'usd',
         grossAmountCents: 5900,
         netAmountCents: 5000,
         organizationId: 'org_1',
@@ -464,6 +465,72 @@ describe('StripeCheckoutWebhookHandler', () => {
       expect(logged(w, 'log')).toContain(
         'test PAYG checkout already processed',
       );
+    });
+
+    it('grants a euro pack once and keeps its amounts in euros across replays', async () => {
+      const w = subscribed();
+      const euros = checkout({
+        ...PAYG,
+        amount_subtotal: 900,
+        amount_total: 1062,
+        currency: 'eur',
+        metadata: { credits: '1000', userId: 'user_1' },
+        total_details: { amount_discount: 0, amount_tax: 162 },
+      });
+
+      await w.handler.handleCheckoutCompleted(euros, 'test');
+      await w.handler.handleCheckoutCompleted(euros, 'test');
+
+      expect(w.ledger.map((row) => row.amount)).toEqual([1_000]);
+      expect(activities(w).map(({ value }) => value)).toEqual(['1000']);
+      expect(w.revenue[0]).toMatchObject({ amountMinor: 900, currency: 'eur' });
+      expect(w.referralPurchases[0]).toMatchObject({
+        currency: 'eur',
+        grossAmountCents: 1062,
+        netAmountCents: 900,
+        purchasedCredits: 1_000,
+      });
+    });
+
+    it('grants from the dollar amount when adaptive pricing charged another currency', async () => {
+      const w = subscribed();
+
+      await w.handler.handleCheckoutCompleted(
+        checkout({
+          ...PAYG,
+          amount_subtotal: 1000,
+          amount_total: 1000,
+          currency: 'usd',
+          metadata: { credits: '1000', userId: 'user_1' },
+          presentment_details: {
+            presentment_amount: 1370,
+            presentment_currency: 'cad',
+          },
+          total_details: { amount_discount: 0, amount_tax: 0 },
+        }),
+        'test',
+      );
+
+      expect(w.ledger.map((row) => row.amount)).toEqual([1_000]);
+      expect(w.revenue[0]).toMatchObject({
+        amountMinor: 1000,
+        currency: 'usd',
+      });
+    });
+
+    it('grants and books nothing for a session in a currency credits are not sold in', async () => {
+      const w = subscribed();
+
+      await expect(
+        w.handler.handleCheckoutCompleted(
+          checkout({ ...PAYG, currency: 'gbp' }),
+          'test',
+        ),
+      ).rejects.toMatchObject({ code: 'invalid_payload', isRetryable: false });
+
+      expect(w.ledger).toEqual([]);
+      expect(w.revenue).toEqual([]);
+      expect(w.referralPurchases).toEqual([]);
     });
 
     it.each([

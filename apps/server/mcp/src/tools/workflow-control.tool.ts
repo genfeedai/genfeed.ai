@@ -65,6 +65,7 @@ export function handleWorkflowControlTool(
   client: ClientService,
   name: string,
   args: Record<string, unknown>,
+  runnableWorkflows?: ReadonlySet<string>,
 ) {
   const handlers: Record<
     string,
@@ -110,7 +111,15 @@ export function handleWorkflowControlTool(
         includeNonInstallable: a.includeNonInstallable === true,
         installedOnly: a.installedOnly === true,
       });
-      return textDataResult('System workflow catalog', entries, name);
+      return textDataResult(
+        'System workflow catalog',
+        runnableWorkflows
+          ? entries.filter(({ canonicalId }) =>
+              runnableWorkflows.has(canonicalId),
+            )
+          : entries,
+        name,
+      );
     },
     get_workflow_runs: async (a) => {
       const runs = await client.listWorkflowRuns({

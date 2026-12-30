@@ -2479,6 +2479,25 @@ describe('AgentToolExecutorService', () => {
     expect(postsService.findAll).not.toHaveBeenCalled();
   });
 
+  // The API adds `brandId` to a brand-limited key's call that names none.
+  it('opens one post for a get_posts call that carries a brand', async () => {
+    const { postsService, service } = createService();
+    postsService.findOne.mockResolvedValue(null);
+    const brandId = testId('brand');
+
+    const result = await service.executeTool(
+      'get_posts',
+      { brandId, postId: 'post-1' },
+      { organizationId: testId('org'), userId: testId('user') },
+    );
+
+    expect(result.error).toBe('Post post-1 was not found.');
+    expect(postsService.findOne).toHaveBeenCalledWith(
+      expect.objectContaining({ brandId, id: 'post-1' }),
+      expect.anything(),
+    );
+  });
+
   it('rejects an empty get_posts postId instead of listing posts', async () => {
     const { postsService, service } = createService();
     const result = await service.executeTool(

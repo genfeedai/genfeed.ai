@@ -97,9 +97,42 @@
       "manual": "Manual: el agente pregunta antes de gastar créditos, escribir contexto de marca o ejecutar una acción protegida.",
       "plan": "Plan: el agente redacta un plan con una estimación de créditos y solo lo ejecuta después de tu aprobación."
     },
+    "devices": {
+      "title": "Dispositivos",
+      "description": "Todos los lugares donde tu cuenta de Genfeed tiene la sesión iniciada. Cierra la sesión de los que no reconozcas.",
+      "thisDevice": "Este dispositivo",
+      "kind": {
+        "browser": "Web",
+        "desktop": "App de escritorio",
+        "phone": "App del teléfono",
+        "other": "Otra app"
+      },
+      "unnamed": {
+        "browser": "Navegador web",
+        "desktop": "Genfeed Desktop o línea de comandos",
+        "phone": "Teléfono",
+        "other": "Dispositivo desconocido"
+      },
+      "browserOn": "{browser} en {os}",
+      "signedIn": "Sesión iniciada el {date}",
+      "lastUsed": "último uso el {date}",
+      "signOut": "Cerrar sesión",
+      "signOutLabel": "Cerrar sesión en {name}",
+      "signOutOthers": "Cerrar sesión en los demás dispositivos",
+      "cancel": "Cancelar",
+      "confirmTitle": "¿Cerrar sesión en {name}?",
+      "confirmDescription": "Tendrá que volver a iniciar sesión para usar tu cuenta. Una página que esté abierta allí puede seguir funcionando hasta 15 minutos.",
+      "confirmDesktop": "Tendrá que volver a iniciar sesión para usar tu cuenta o ejecutar agentes locales. Una ventana que esté abierta allí puede seguir funcionando hasta 15 minutos.",
+      "confirmOthersTitle": "¿Cerrar sesión en los demás dispositivos?",
+      "confirmOthersDescription": "Solo este dispositivo conserva la sesión. Las páginas abiertas en otros pueden seguir funcionando hasta 15 minutos.",
+      "error": "No funcionó. Inténtalo de nuevo.",
+      "loadError": "No se pudieron cargar tus dispositivos",
+      "retry": "Intentar de nuevo",
+      "othersError": "No se cerró la sesión en los demás dispositivos. Inténtalo de nuevo."
+    },
     "phoneSignIn": {
-      "title": "App del teléfono",
       "label": "Iniciar sesión en el teléfono",
+      "another": "Conectar otro teléfono",
       "description": "Escanea un código con la app de Genfeed en lugar de escribir tu contraseña.",
       "show": "Mostrar código",
       "newCode": "Otro código",

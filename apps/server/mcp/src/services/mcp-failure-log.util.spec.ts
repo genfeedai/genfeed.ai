@@ -197,10 +197,11 @@ describe('MCP failure logs', () => {
 
   it('groups one fault whatever the input, and keeps two origins apart', async () => {
     for (const [fault, marker] of [
-      // Sentry drops a fault equal to the one before it, so they alternate.
-      ['scheduler', 'first'],
+      // Sentry drops a fault equal to the one before it, so they alternate, and
+      // the first differs from the scheduler fault of the test above.
       ['billing', 'first'],
-      ['scheduler', 'second'],
+      ['scheduler', 'first'],
+      ['billing', 'second'],
     ] as const) {
       await callCrashingTool(buildLogger().logger, fault, marker);
       // Events are prepared side by side, so wait to keep them in order.

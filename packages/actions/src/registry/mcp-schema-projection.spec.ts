@@ -39,7 +39,7 @@ describe('MCP schema projection (#7178)', () => {
     ]) {
       expect(properties).not.toContain(inert);
     }
-    // The one network field: it sets the draft's network.
+    // The network a draft is written for; its account waits for approval.
     expect(properties).toContain('platform');
     expect(tool.description).toContain('never publishes or schedules');
   });

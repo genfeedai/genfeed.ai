@@ -404,6 +404,7 @@ describe('ReferralsService', () => {
   describe('earning a reward', () => {
     const buy = (columns: Row = {}) =>
       service.recordPaygPurchase({
+        currency: 'usd',
         grossAmountCents: 12_000,
         netAmountCents: 10_009,
         organizationId: REFERRED_ORG,
@@ -441,6 +442,22 @@ describe('ReferralsService', () => {
       vi.setSystemTime(later(7 * DAY));
       await service.settleDueRewards();
       expect(app.wallet.balance).toBe(1_100);
+    });
+
+    it('rewards a euro purchase like the same purchase in dollars', async () => {
+      app.seedReferral(app.seedCode());
+      await buy({
+        currency: 'eur',
+        grossAmountCents: 10_800,
+        netAmountCents: 9_000,
+      });
+      expect(app.rows('referralReward')).toEqual([
+        expect.objectContaining({
+          grossAmountCents: 12_000,
+          netAmountCents: 10_000,
+          rewardCredits: 1_000,
+        }),
+      ]);
     });
 
     it('counts a purchase of any organization of the account', async () => {
@@ -910,8 +927,13 @@ describe('ReferralsService', () => {
   });
 
   describe('taking rewards back', () => {
-    const refund = (refundedAmountCents: number, disputed = false) =>
+    const refund = (
+      refundedAmountCents: number,
+      disputed = false,
+      currency = 'usd',
+    ) =>
       service.applyPaymentReversal({
+        currency,
         disputed,
         refundedAmountCents,
         stripePaymentIntentId: 'pi-1',
@@ -984,6 +1006,15 @@ describe('ReferralsService', () => {
         rewardCredits: 1_000,
         status: REVERSED,
       });
+    });
+
+    it('takes back the same share of a payment refunded in euros', async () => {
+      const reward = await payReward();
+      await refund(2_250, false, 'eur');
+      expect(app.wallet.balance).toBe(850);
+      await refund(9_000, false, 'eur');
+      expect(app.wallet.balance).toBe(100);
+      expect(reward).toMatchObject({ status: REVERSED });
     });
 
     it('books what it takes back as a reversal of the reward', async () => {

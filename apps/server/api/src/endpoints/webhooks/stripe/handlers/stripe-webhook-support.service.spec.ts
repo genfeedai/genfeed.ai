@@ -79,6 +79,35 @@ describe('StripeWebhookSupportService', () => {
         }),
         4_000,
       ],
+      [
+        'the same credits for a top-up in euros',
+        paid({ amount_subtotal: 4_500, currency: 'eur' }),
+        5_000,
+      ],
+      [
+        'a euro top-up after a discount',
+        paid({
+          amount_subtotal: 4_500,
+          currency: 'eur',
+          metadata: { credits: '4000' },
+          total_details: { amount_discount: 900 },
+        }),
+        4_000,
+      ],
+      [
+        'a euro top-up whose price Stripe rounded down (1,006 at 0.9 is 905.4)',
+        paid({
+          amount_subtotal: 905,
+          currency: 'eur',
+          metadata: { credits: '1006' },
+        }),
+        1_006,
+      ],
+      [
+        'what the euros buy when metadata states no credits',
+        paid({ amount_subtotal: 450, currency: 'eur', metadata: {} }),
+        500,
+      ],
     ])('grants %s', (_name, session, expected) => {
       const w = world();
 
@@ -100,7 +129,23 @@ describe('StripeWebhookSupportService', () => {
       ],
       ['a missing payment', paid({ amount_subtotal: null })],
       ['a fractional payment', paid({ amount_subtotal: 10.5 })],
-      ['a non-USD payment', paid({ currency: 'eur' })],
+      ['a payment in pounds', paid({ currency: 'gbp' })],
+      [
+        'more credits than the euros buy',
+        paid({
+          amount_subtotal: 4_500,
+          currency: 'eur',
+          metadata: { credits: '5001' },
+        }),
+      ],
+      [
+        'credits above the discounted euro amount',
+        paid({
+          amount_subtotal: 4_500,
+          currency: 'eur',
+          total_details: { amount_discount: 900 },
+        }),
+      ],
       ['zero credits', paid({ metadata: { credits: '0' } })],
       ['non-numeric credits', paid({ metadata: { credits: 'lots' } })],
       ['fractional credits', paid({ metadata: { credits: '1.5' } })],
@@ -132,6 +177,22 @@ describe('StripeWebhookSupportService', () => {
 
     it('grants $10 of credits for $5 on the starter offer', () => {
       expect(world().service.resolvePaidCheckoutCredits(starter())).toBe(1_000);
+    });
+
+    it('grants the same credits when it is paid as €4.50', () => {
+      expect(
+        world().service.resolvePaidCheckoutCredits(
+          starter({ amount_subtotal: 450, currency: 'eur' }),
+        ),
+      ).toBe(1_000);
+    });
+
+    it('refuses the bonus when the euros paid are less than the start costs', () => {
+      expect(() =>
+        world().service.resolvePaidCheckoutCredits(
+          starter({ amount_subtotal: 449, currency: 'eur' }),
+        ),
+      ).toThrow(expect.objectContaining({ code: 'invalid_payload' }));
     });
 
     it('refuses the bonus on a $5 payment without the starter offer', () => {

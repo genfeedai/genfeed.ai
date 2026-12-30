@@ -7,7 +7,10 @@ import {
   type BrandRemixRunView,
 } from '@genfeedai/contracts/api-types/contracts';
 import type { Locator, Page, Route } from '@playwright/test';
-import { mockReviewQueue } from '../../fixtures/api-mocks.fixture';
+import {
+  mockBrandWithAccount,
+  mockReviewQueue,
+} from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 
 const BRAND_BASE = '/test-org/brand-1';
@@ -421,6 +424,7 @@ test.describe('Discovery prefilled remix handoff', () => {
       () => approved,
     );
     await routeTikTokTrend(authenticatedPage);
+    await mockBrandWithAccount(authenticatedPage);
     await mockReviewQueue(authenticatedPage, {
       turboRunId: 'review-batch-1',
       itemAttributes: {
@@ -474,12 +478,11 @@ test.describe('Discovery prefilled remix handoff', () => {
       /\/publishing\/approvals\/review-batch-1$/,
     );
     await reviewLink.click();
-    await authenticatedPage.getByRole('button', { name: 'Details' }).click();
     await expect(
       authenticatedPage.getByText('Brand Remix Review Handoff'),
     ).toBeVisible();
     await authenticatedPage
-      .getByRole('button', { exact: true, name: 'Approve' })
+      .getByRole('button', { name: /^Approve for / })
       .click();
     await expect.poll(() => approved).toBe(true);
 
@@ -1029,6 +1032,7 @@ test.describe('Discovery prefilled remix handoff', () => {
         creativeVersion: 'recipe-1',
         format: 'image',
         ingredientId: 'generated-image-1',
+        isAdDraft: true,
         label: 'Northstar Meta remix',
         platform: 'meta',
         sourceActionId: 'meta-ad-1',
@@ -1106,7 +1110,6 @@ test.describe('Discovery prefilled remix handoff', () => {
     await expect(panel).toBeVisible();
     await panel.getByRole('button', { name: 'Send 1 to Review' }).click();
     await panel.getByRole('link', { name: 'Open Review' }).click();
-    await authenticatedPage.getByRole('button', { name: 'Details' }).click();
     await expect(
       authenticatedPage.getByText('Brand Remix Review Handoff'),
     ).toBeVisible();

@@ -8,6 +8,7 @@ import { IngredientsService } from '@api/collections/ingredients/services/ingred
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { AgentScopeContextService, SERVER_TOKENS } from '@api/index';
+import { resolveDraftNetwork } from '@api/services/agent-orchestrator/tools/agent-draft-network.util';
 import { AgentPostTimeSuggestionService } from '@api/services/agent-orchestrator/tools/agent-post-time-suggestion.service';
 import {
   linkExternalPublicationCredentialAction,
@@ -941,9 +942,18 @@ export class AgentPublishToolHandler {
           writeAgentPublishAudit(this.agentPublishAuditsService, value),
       });
 
+    let draft = params;
+    if (!Object.hasOwn(params, 'postId')) {
+      const network = await resolveDraftNetwork(params, ctx, this.postsService);
+      if ('error' in network) {
+        return { creditsUsed: 0, error: network.error, success: false };
+      }
+      draft = { ...params, platform: network.platform };
+    }
+
     return createAgentTextDraft(
       this.postsService,
-      params,
+      draft,
       ctx,
       visibility,
       this.ingredientsService,

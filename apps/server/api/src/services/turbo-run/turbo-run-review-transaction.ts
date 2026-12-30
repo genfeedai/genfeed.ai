@@ -10,6 +10,12 @@ import type { TurboRunReviewLockService } from '@api/services/turbo-run/turbo-ru
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Prisma } from '@genfeedai/prisma';
 
+/**
+ * An approval writes one post per account, each with its approval, pin and
+ * history, so it can outlast the default five seconds.
+ */
+const REVIEW_TRANSACTION_OPTIONS = { maxWait: 5_000, timeout: 30_000 };
+
 export function runLockedReviewTransaction<T>(
   prisma: PrismaService,
   reviewLocks: TurboRunReviewLockService,
@@ -43,6 +49,6 @@ export function runLockedReviewTransaction<T>(
         );
       reviewLocks.assertActive();
       return operation(transaction, toTurboRunWithConfig(turboRun));
-    }),
+    }, REVIEW_TRANSACTION_OPTIONS),
   );
 }

@@ -87,6 +87,7 @@ describe('StripePaymentWebhookHandler', () => {
 
   const refund = {
     amount_refunded: 2_500,
+    currency: 'eur',
     id: 'ch_1',
     payment_intent: 'pi_1',
   } as StripeCharge;
@@ -106,6 +107,7 @@ describe('StripePaymentWebhookHandler', () => {
     ]);
     expect(reversals).toEqual([
       {
+        currency: 'eur',
         disputed: false,
         refundedAmountCents: 2_500,
         stripePaymentIntentId: 'pi_1',

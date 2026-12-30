@@ -100,7 +100,11 @@ export class AuthDesktopController {
     status: HttpStatus.CREATED,
   })
   @LogMethod({ logEnd: false, logError: true, logStart: true })
-  exchange(@Body() dto: ExchangeDesktopAuthCodeDto) {
-    return this.authDesktopService.exchangeCode(dto);
+  exchange(@Body() dto: ExchangeDesktopAuthCodeDto, @Req() request: Request) {
+    const userAgent = request.headers['user-agent'];
+    return this.authDesktopService.exchangeCode(
+      dto,
+      userAgent ? { ipAddress: request.ip, userAgent } : undefined,
+    );
   }
 }

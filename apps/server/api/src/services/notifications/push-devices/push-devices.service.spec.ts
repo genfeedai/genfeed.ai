@@ -1,10 +1,13 @@
 import { PushDevicesService } from '@api/services/notifications/push-devices/push-devices.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { guardTenant } from '@api/shared/testing/guard-tenant';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { Test, type TestingModule } from '@nestjs/testing';
 
 describe('PushDevicesService', () => {
   let service: PushDevicesService;
   let prisma: {
+    organization: { findMany: ReturnType<typeof vi.fn> };
     notificationDevice: {
       findMany: ReturnType<typeof vi.fn>;
       updateMany: ReturnType<typeof vi.fn>;
@@ -14,6 +17,7 @@ describe('PushDevicesService', () => {
 
   beforeEach(async () => {
     prisma = {
+      organization: { findMany: vi.fn().mockResolvedValue([]) },
       notificationDevice: {
         findMany: vi.fn(),
         updateMany: vi.fn(),
@@ -89,10 +93,13 @@ describe('PushDevicesService', () => {
         userId: 'user_old',
       },
     ];
+    prisma.organization.findMany.mockResolvedValue([{ id: 'org_old' }]);
     prisma.notificationDevice.updateMany.mockImplementation(
       async ({ data, where }) => {
+        guardTenant('notificationDevice.updateMany', { data, where });
         const matches = rows.filter(
           (row) =>
+            row.organizationId === where.organizationId &&
             row.token === where.token &&
             row.isDeleted === where.isDeleted &&
             (typeof where.userId === 'string'
@@ -104,7 +111,9 @@ describe('PushDevicesService', () => {
       },
     );
 
-    await service.register('org_1', 'user_1', { platform: 'ios', token });
+    await runWithTenantContext({ organizationId: 'org_1' }, () =>
+      service.register('org_1', 'user_1', { platform: 'ios', token }),
+    );
 
     expect(rows.map((row) => row.isDeleted)).toEqual([true, false, false]);
   });

@@ -220,7 +220,7 @@ export const OVERLAP_QUERY_TOOLS: SourceTool[] = [
       properties: {
         brandId: {
           description:
-            "Only this brand's posts (list and calendar modes). A brand this connection cannot access is an error.",
+            "Only this brand's posts. A brand this connection cannot access is an error.",
           type: 'string',
         },
         days: {
@@ -260,7 +260,7 @@ export const OVERLAP_QUERY_TOOLS: SourceTool[] = [
         },
         postId: {
           description:
-            'Return this one post. Use an id from get_posts or a scheduling tool. Cannot be combined with the other fields.',
+            'Return this one post. Use an id from get_posts or a scheduling tool. Only brandId can go with it.',
           type: 'string',
         },
         timezone: {

@@ -7,6 +7,7 @@ import {
   resetElectronMockState,
 } from './test-support/electron.mock';
 
+const { describeComputer } = await import('./desktop-device.service');
 const { DesktopSessionService } = await import('./session.service');
 const { ALLOW_PLAINTEXT_STORAGE_ENV } = await import('./secure-storage.util');
 
@@ -699,8 +700,13 @@ describe('DesktopSessionService', () => {
       throw new Error('Expected login URL state');
     }
 
-    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) =>
-      new Response(
+    let userAgent: string | null = null;
+    globalThis.fetch = (async (
+      _input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      userAgent = new Headers(init?.headers).get('User-Agent');
+      return new Response(
         JSON.stringify({
           issuedAt: '2026-08-05T12:00:00.000Z',
           session: VALID_COOKIE,
@@ -713,7 +719,8 @@ describe('DesktopSessionService', () => {
           headers: { 'content-type': 'application/json' },
           status: init?.method === 'POST' ? 200 : 500,
         },
-      )) as typeof fetch;
+      );
+    }) as typeof fetch;
 
     await expect(
       service.handleCallback(
@@ -724,6 +731,8 @@ describe('DesktopSessionService', () => {
       session: createSession(),
     });
     expect(cookieMock.setCalls[0]?.value).toBe('token.signature');
+    // Names this computer in the person's list of devices, never by hostname.
+    expect(userAgent).toBe(`Genfeed Desktop on ${describeComputer()}`);
   });
 
   it('treats a 2xx exchange without a session descriptor as recoverable', async () => {
