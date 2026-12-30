@@ -85,18 +85,21 @@ class WorkspaceStore {
   };
 
   readonly switchTo = async (next: RequestScope): Promise<void> => {
+    const token = await this.getToken();
+    if (!token) throw new Error('Sign in again to continue.');
     try {
-      const token = await this.getToken();
-      if (!token) throw new Error('Sign in again to continue.');
       const shown = this.state.workspaces?.current;
       if (shown?.organizationId !== next.organizationId) {
         await activateOrganization(token, next.organizationId);
       }
       await selectBrand(token, next.brandId);
-    } finally {
-      // Also after a failure: the organization may already have changed.
+    } catch (cause) {
+      // The organization may already have changed.
       await this.refresh();
+      throw cause;
     }
+    // Fails when the new workspace cannot be read, so nobody is told it opened.
+    await this.load();
   };
 
   private async load(): Promise<void> {

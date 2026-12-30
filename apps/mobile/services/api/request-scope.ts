@@ -7,6 +7,8 @@ export interface RequestScope {
 }
 
 let cachedScope: { scope: RequestScope; token: string } | null = null;
+/** Counts the clears, so a read that started before one is not kept. */
+let clears = 0;
 
 function readScope(payload: unknown): RequestScope | null {
   if (!isRecord(payload) || !isRecord(payload.access)) {
@@ -32,6 +34,7 @@ function readScope(payload: unknown): RequestScope | null {
 /** Call after the workspace changes, so the next request reads the new one. */
 export function clearRequestScope(): void {
   cachedScope = null;
+  clears += 1;
 }
 
 export async function loadRequestScope(token: string): Promise<RequestScope> {
@@ -39,7 +42,9 @@ export async function loadRequestScope(token: string): Promise<RequestScope> {
     return cachedScope.scope;
   }
 
+  const startedAt = clears;
   const payload = await apiRequest<unknown>(token, 'auth/bootstrap');
+  if (startedAt !== clears) return loadRequestScope(token);
   const scope = readScope(payload);
   if (!scope) {
     throw new ApiRequestError(

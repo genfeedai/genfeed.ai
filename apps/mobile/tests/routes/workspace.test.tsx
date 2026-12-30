@@ -1,13 +1,16 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
-import { AppState, Text } from 'react-native';
+import { Alert, AppState, Text } from 'react-native';
 import { beforeEach, expect, it, vi } from 'vitest';
 import Workspace from '@/app/(protected)/workspace';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useWorkspace, WorkspaceProvider } from '@/contexts/workspace-context';
 import { apiRequest } from '@/services/api/base-http.service';
-import { loadRequestScope } from '@/services/api/request-scope';
+import {
+  clearRequestScope,
+  loadRequestScope,
+} from '@/services/api/request-scope';
 
 vi.mock('@/services/api/base-http.service', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -127,10 +130,52 @@ it('stays put and says why when the switch is refused', async () => {
   show();
   await screen.findByText('acme team / acme One');
   await pick('globex One, globex team');
-  expect(await screen.findByText('Refused')).toBeTruthy();
+  expect(Alert.alert).toHaveBeenCalledExactlyOnceWith(
+    expect.any(String),
+    'Refused',
+  );
   expect(dismissTo).not.toHaveBeenCalled();
   expect(screen.getByText('acme team / acme One')).toBeTruthy();
   expect(started).toHaveBeenCalledTimes(1);
+});
+
+it('says why when only the organization could be opened', async () => {
+  refused.add('users/me/brands/globex-two');
+  show();
+  await screen.findByText('acme team / acme One');
+  await pick('globex Two, globex team');
+  expect(await screen.findByText('globex team / globex One')).toBeTruthy();
+  expect(Alert.alert).toHaveBeenCalledExactlyOnceWith(
+    expect.any(String),
+    'Refused',
+  );
+});
+
+it('does not claim a switch it could not read back', async () => {
+  show();
+  await screen.findByText('acme team / acme One');
+  refused.add('organizations');
+  await pick('acme Two, acme team');
+  expect(Alert.alert).toHaveBeenCalledOnce();
+  expect(dismissTo).not.toHaveBeenCalled();
+});
+
+it('does not keep a workspace that was read before a switch', async () => {
+  clearRequestScope();
+  let finishRead = (_: unknown) => {};
+  vi.mocked(apiRequest).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finishRead = resolve as typeof finishRead;
+      }) as never,
+  );
+  const reading = loadRequestScope('token');
+  const old = { access: { ...server } };
+  server.brandId = 'acme-two';
+  clearRequestScope();
+  finishRead(old);
+  expect(await reading).toEqual(server);
+  expect(await loadRequestScope('token')).toEqual(server);
 });
 
 it('follows a change made on the computer when the app is opened again', async () => {

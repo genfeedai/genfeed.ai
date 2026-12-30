@@ -226,14 +226,20 @@ export default function Agent() {
   const withConsent = useAIConsent();
   const { colors } = useMobileTheme();
   const router = useRouter();
-  const { refresh } = useWorkspace();
+  const { current, refresh } = useWorkspace();
   // The computer may have opened another workspace meanwhile.
   useRefreshOnFocus(() => void refresh());
-  const { fresh, thread, title } = useLocalSearchParams<{
+  const params = useLocalSearchParams<{
+    brand?: string;
     fresh?: string;
     thread?: string;
     title?: string;
   }>();
+  const { brand, fresh } = params;
+  // The computer may have changed the brand while a thread of the old was open.
+  const isOtherBrand = Boolean(brand && current && brand !== current.brandId);
+  const thread = isOtherBrand ? '' : params.thread;
+  const title = isOtherBrand ? '' : params.title;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bgPrimary }}>
@@ -242,6 +248,7 @@ export default function Agent() {
         // A new `fresh` value loads the thread again, even the same one.
         onOpen={(id, name) =>
           router.setParams({
+            brand: current?.brandId ?? '',
             fresh: String(Date.now()),
             thread: id,
             title: name,

@@ -52,8 +52,10 @@ export function useConversation(initialThreadId: string | null) {
   }, []);
 
   const follow = useCallback(
-    async (id: string, runId: string, known: Set<string>) => {
+    async (id: string, startedRunId: string, known: Set<string>) => {
       const signal = getLifetime();
+      let runId = startedRunId;
+      let hasStarted = false;
       let failures = 0;
       let token: string | null = null;
       setIsWorking(true);
@@ -69,9 +71,14 @@ export function useConversation(initialThreadId: string | null) {
             if (signal.aborted) return;
             failures = 0;
             show(next.data, known);
+            // Replies the server writes without a model do not name their run.
             const hasReply = next.data.some(
-              (m) => !m.mine && m.runId === runId,
+              (m) =>
+                !m.mine && (m.runId ? m.runId === runId : !known.has(m.id)),
             );
+            // Until this run starts, the thread may still show an older one.
+            if (run.runId === runId) hasStarted = true;
+            else if (hasStarted && !hasReply && run.runId) runId = run.runId;
             // Another run may have taken the thread over since.
             const isOver = run.runId === runId ? !run.isWorking : hasReply;
             if (!isOver) continue;
@@ -108,13 +115,13 @@ export function useConversation(initialThreadId: string | null) {
 
   const open = useCallback(
     async (token: string, id: string, signal?: AbortSignal) => {
-      const [history, run] = await Promise.all([
-        fetchThreadMessages(token, id),
-        fetchThreadRun(token, id),
-      ]);
+      // The run is read first: once it is over, its reply is stored.
+      const run = await fetchThreadRun(token, id);
+      const history = await fetchThreadMessages(token, id);
       if (!signal?.aborted) {
         setMessages(history.data);
         setQuestion(run.question);
+        setError(run.error ?? '');
         if (run.isWorking && run.runId) {
           void follow(id, run.runId, new Set(history.data.map((m) => m.id)));
         }

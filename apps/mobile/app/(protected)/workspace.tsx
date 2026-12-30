@@ -5,6 +5,7 @@ import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   Text,
@@ -73,7 +74,6 @@ export default function Workspace() {
   const { current, error, organizations, refresh, switchTo } = useWorkspace();
   const [search, setSearch] = useState('');
   const [openingId, setOpeningId] = useState<string | null>(null);
-  const [switchError, setSwitchError] = useState('');
 
   if (!current) {
     return error ? (
@@ -89,7 +89,6 @@ export default function Workspace() {
       return;
     }
     setOpeningId(brandId);
-    setSwitchError('');
     try {
       await switchTo({ brandId, organizationId });
       // Starts on the thread list: an open thread belongs to the old brand.
@@ -98,12 +97,12 @@ export default function Workspace() {
         pathname: '/agent',
       });
     } catch (cause) {
-      setSwitchError(
-        cause instanceof Error
-          ? cause.message
-          : 'The workspace could not be opened.',
-      );
       setOpeningId(null);
+      // An alert, as a half-done switch already replaced this screen.
+      Alert.alert(
+        'The workspace could not be opened',
+        cause instanceof Error ? cause.message : 'Try again.',
+      );
     }
   }
 

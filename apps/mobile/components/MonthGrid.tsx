@@ -105,7 +105,7 @@ export function MonthGrid({
                 backgroundColor: count ? c.primary : 'transparent',
                 borderRadius: 3,
                 height: 5,
-                marginTop: 3,
+                marginTop: 4,
                 width: 5,
               }}
             />

@@ -4,12 +4,20 @@ import { Alert } from 'react-native';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import Agent from '@/app/(protected)/(tabs)/agent';
 import { useMobileAuth } from '@/contexts/auth-context';
+import { useWorkspace } from '@/contexts/workspace-context';
 import { apiRequest } from '@/services/api/base-http.service';
 
 vi.mock('@/services/api/base-http.service', () => ({ apiRequest: vi.fn() }));
 vi.mock('@/services/api/request-scope', () => ({
   clearRequestScope: vi.fn(),
   loadRequestScope: async () => ({ brandId: 'brand' }),
+}));
+
+vi.mock('@/contexts/workspace-context', () => ({
+  useWorkspace: vi.fn(() => ({
+    current: null,
+    refresh: async () => undefined,
+  })),
 }));
 
 const getToken = async () => 'token';
@@ -102,6 +110,7 @@ beforeEach(() => {
   vi.mocked(apiRequest).mockReset();
   vi.mocked(apiRequest).mockImplementation(answer as typeof apiRequest);
   vi.mocked(useLocalSearchParams).mockReturnValue({});
+  vi.mocked(useWorkspace).mockReturnValue({ ...useWorkspace(), current: null });
   vi.mocked(useMobileAuth).mockReturnValue({ ...useMobileAuth(), getToken });
 });
 
@@ -214,6 +223,84 @@ it('picks up a run that is still going when the thread opens', async () => {
   finish('run-9', 'All done.');
   await nextPoll();
   expect(screen.getByText('All done.')).toBeTruthy();
+});
+
+it('says why the last run failed when the thread opens', async () => {
+  openThread();
+  api.snapshot = {
+    activeRun: {
+      error: 'Not enough credits.',
+      runId: 'run-9',
+      status: 'failed',
+    },
+  };
+  render(<Agent />);
+  expect(await screen.findByText('Not enough credits.')).toBeTruthy();
+});
+
+it('follows the run another device started after this one failed', async () => {
+  render(<Agent />);
+  await say('Plan my week');
+  await nextPoll();
+  api.snapshot = { activeRun: { runId: 'run-b', status: 'running' } };
+  await nextPoll();
+  expect(screen.getByText('Thinking…')).toBeTruthy();
+  finish('run-b', 'Here is the other plan.');
+  await nextPoll();
+  expect(screen.getByText('Here is the other plan.')).toBeTruthy();
+  expect(screen.queryByText('Thinking…')).toBeNull();
+});
+
+it('accepts a reply that does not name its run', async () => {
+  render(<Agent />);
+  await say('Every Monday, plan my week');
+  api.messages.push({
+    attributes: { content: 'I will do that.', role: 'assistant' },
+    id: 'direct',
+  });
+  finish('run-1', null);
+  await nextPoll();
+  expect(screen.getByText('I will do that.')).toBeTruthy();
+  expect(screen.queryByText(/Open the thread on the web/)).toBeNull();
+});
+
+it('shows a reply that arrives while the thread opens', async () => {
+  openThread();
+  api.snapshot = { activeRun: { runId: 'run-9', status: 'running' } };
+  vi.mocked(apiRequest).mockImplementation((async (
+    token: string,
+    endpoint: string,
+  ) => {
+    const result = await answer(token, endpoint);
+    // The run ends right after the first of the two reads.
+    if (!api.messages.some(({ id }) => id === 'reply-run-9')) {
+      finish('run-9', 'All done.');
+    }
+    return result;
+  }) as typeof apiRequest);
+  render(<Agent />);
+  expect(await screen.findByText('All done.')).toBeTruthy();
+});
+
+it('leaves a thread of the old brand when the computer changes the brand', async () => {
+  openThread();
+  vi.mocked(useLocalSearchParams).mockReturnValue({
+    ...useLocalSearchParams(),
+    brand: 'old',
+  });
+  const show = (brandId: string) => {
+    vi.mocked(useWorkspace).mockReturnValue({
+      ...useWorkspace(),
+      current: { brandId, organizationId: 'org' },
+    });
+    return render(<Agent />);
+  };
+  const before = show('old');
+  expect(await screen.findByText('Here it is.')).toBeTruthy();
+  before.unmount();
+  show('new');
+  expect(await screen.findByText('What do you want to make?')).toBeTruthy();
+  expect(screen.queryByText('Here it is.')).toBeNull();
 });
 
 it('keeps the message local if the user declines AI sharing', () => {
