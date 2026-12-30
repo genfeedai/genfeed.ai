@@ -709,6 +709,24 @@
       "network": "Réseau",
       "time": "Départ",
       "notChosen": "Non choisi"
+    },
+    "ruleRewrite": {
+      "title": "Règle de marque suggérée",
+      "reasons": {
+        "off_voice": "Vous avez refusé {count} brouillons parce qu’ils ne vous ressemblaient pas.",
+        "weak_idea": "Vous avez refusé {count} brouillons parce que l’idée était faible.",
+        "wrong_facts": "Vous avez refusé {count} brouillons parce que les faits étaient faux.",
+        "other": "Vous avez refusé {count} brouillons en expliquant pourquoi dans vos notes."
+      },
+      "now": "Actuelle :",
+      "better": "Meilleure :",
+      "added": "Nouvelle règle :",
+      "accept": "Utiliser la nouvelle règle",
+      "keep": "Garder l’ancienne",
+      "keepAll": "Ne pas changer les règles",
+      "saved": "La nouvelle règle est enregistrée. Les prochains brouillons la suivront.",
+      "changed": "La règle a changé entre-temps, rien n’a donc été remplacé.",
+      "failed": "Impossible d’enregistrer votre choix. Veuillez réessayer."
     }
   },
   "newsletter": {

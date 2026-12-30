@@ -96,6 +96,21 @@ export interface IHarnessAvoidFeedbackEntry {
 }
 
 /**
+ * A better brand rule Genfeed suggests after several drafts were refused for
+ * the same reason. Nothing changes until a person accepts it.
+ */
+export interface IHarnessRuleRewrite {
+  /** Names this suggestion, so a decision cannot land on a newer one. */
+  id: string;
+  /** The reason the refused drafts share. */
+  rejectionReason: ReviewRejectionReason;
+  refusalCount: number;
+  /** The saved rule the new one replaces, or null when it only adds one. */
+  replacesRule: string | null;
+  rule: string;
+}
+
+/**
  * Audit trail for positive examples appended from drafts a person approved
  * without editing. Tracked apart from performance winners and from
  * operator-curated `examples.good` so the cap only evicts these.

@@ -2,7 +2,7 @@ import { ReviewRejectionReason } from '@genfeedai/contracts';
 import type { IHarnessAvoidFeedbackEntry } from '@genfeedai/contracts/interfaces';
 
 /** A refusal stops shaping drafts after this long, so an old mood fades. */
-const LESSON_WINDOW_MS = 45 * 24 * 60 * 60 * 1000;
+export const LESSON_WINDOW_MS = 45 * 24 * 60 * 60 * 1000;
 /** One refusal is an opinion on one draft; the same reason twice is a pattern. */
 const MIN_REFUSALS_FOR_PATTERN = 2;
 /** Refused ideas and reviewer notes quoted at most, newest first. */

@@ -709,6 +709,24 @@
       "network": "Network",
       "time": "Goes out",
       "notChosen": "Not chosen"
+    },
+    "ruleRewrite": {
+      "title": "Suggested brand rule",
+      "reasons": {
+        "off_voice": "You refused {count} drafts because they did not sound like you.",
+        "weak_idea": "You refused {count} drafts because the idea was weak.",
+        "wrong_facts": "You refused {count} drafts because the facts were wrong.",
+        "other": "You refused {count} drafts and said why in your notes."
+      },
+      "now": "Now:",
+      "better": "Better:",
+      "added": "New rule:",
+      "accept": "Use the new rule",
+      "keep": "Keep the old one",
+      "keepAll": "Keep the rules as they are",
+      "saved": "The new rule is saved. New drafts will follow it.",
+      "changed": "The rule changed in the meantime, so nothing was replaced.",
+      "failed": "Could not save your choice. Please try again."
     }
   },
   "newsletter": {
