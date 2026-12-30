@@ -112,6 +112,17 @@ describe('x-article-content-state.util', () => {
       expect(draft.content_state.entities).toEqual([]);
     });
 
+    it('keeps a placeholder that only looks like a tag', () => {
+      const draft = convertToXArticleDraft({
+        content: 'Send it to <your-name> today.',
+        title: 'Placeholder',
+      });
+
+      expect(draft.content_state.blocks[0]?.text).toBe(
+        'Send it to <your-name> today.',
+      );
+    });
+
     it('converts code blocks and HTML tables into markdown entities', () => {
       const html = `
         <pre><code class="language-ts">const ok = true;\nconsole.log(ok);</code></pre>

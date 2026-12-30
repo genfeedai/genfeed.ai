@@ -1,8 +1,11 @@
 import { AgentDockProvider } from '@contexts/ui/agent-dock-context';
-import { useAgentChatStore } from '@genfeedai/agent';
+import {
+  AGENT_DRAFT_SUGGESTION_EVENT,
+  useAgentChatStore,
+} from '@genfeedai/agent';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -109,6 +112,29 @@ describe('usePostAgent', () => {
       expect.stringContaining('/starters/agent/review.webp'),
       expect.stringContaining('/starters/agent/reschedule.webp'),
     ]);
+  });
+
+  it('applies Markdown the agent wrote to an X Article as formatted text', () => {
+    const onApplyText = vi.fn();
+    renderPostAgent({
+      onApplyText,
+      post: {
+        ...POST,
+        platform: CredentialPlatform.TWITTER,
+        targetSettings: { postFormat: 'article' },
+      } as IPost,
+    });
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(AGENT_DRAFT_SUGGESTION_EVENT, {
+          cancelable: true,
+          detail: { mode: 'append', text: '## Heading\n\nText' },
+        }),
+      );
+    });
+
+    expect(onApplyText.mock.lastCall?.[0]).toContain('<h2>Heading</h2>');
   });
 
   it('hands the agent nothing when the page is about something else', () => {
