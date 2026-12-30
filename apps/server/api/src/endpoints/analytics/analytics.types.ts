@@ -151,11 +151,6 @@ export interface ExportPostData {
   publishedAt?: Date;
   platform?: string | null;
   credential?: { platform: string } | null;
-  isRepeat?: boolean;
-  repeatFrequency?: string;
-  repeatInterval?: number;
-  repeatCount?: number;
-  maxRepeats?: number;
   createdAt: Date;
   updatedAt: Date;
   metadata?: {
@@ -186,11 +181,6 @@ export interface ProcessedExportData {
   extension: string;
   model: string;
   style: string;
-  isRepeat?: boolean;
-  repeatFrequency: string;
-  repeatInterval: number;
-  repeatCount: number;
-  maxRepeats: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -201,15 +191,10 @@ export const ANALYTICS_EXPORT_FIELDS = new Set<string>([
   'description',
   'extension',
   'id',
-  'isRepeat',
   'likes',
-  'maxRepeats',
   'model',
   'platform',
   'publicationDate',
-  'repeatCount',
-  'repeatFrequency',
-  'repeatInterval',
   'scheduledDate',
   'status',
   'style',

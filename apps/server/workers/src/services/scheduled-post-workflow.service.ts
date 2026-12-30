@@ -298,9 +298,7 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
       return;
     }
     await this.ensurePublishedActivity(post, result);
-    await this.repeatScheduler.scheduleNextRepeat(post, source, {
-      rethrowFailures: true,
-    });
+    await this.repeatScheduler.materializeRecurrence(post);
   }
 
   async processPendingPublishedFinalization(
@@ -347,13 +345,7 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
         });
       }
       if (!finalization.recurrenceCompletedAt) {
-        await this.repeatScheduler.scheduleNextRepeat(
-          post,
-          finalization.source,
-          {
-            rethrowFailures: true,
-          },
-        );
+        await this.repeatScheduler.materializeRecurrence(post);
         await this.prisma.postPublishFinalization.updateMany({
           data: {
             lastError: Prisma.JsonNull,

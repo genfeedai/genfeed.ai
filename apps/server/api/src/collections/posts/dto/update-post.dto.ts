@@ -21,14 +21,6 @@ export class UpdatePostDto extends PartialType(CreatePostDto) {
   })
   readonly retryCount?: number;
 
-  @IsNumber()
-  @IsOptional()
-  @ApiProperty({
-    description: 'Number of times the post has been repeated',
-    required: false,
-  })
-  readonly repeatCount?: number;
-
   @IsDateString()
   @IsOptional()
   @ApiProperty({

@@ -21,10 +21,7 @@ import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { createFailedPublishResult } from '@workers/crons/posts/post-publish-error.util';
 import { PostRepeatSchedulerService } from '@workers/services/post-repeat-scheduler.service';
-import {
-  createApprovals,
-  createPostTables,
-} from '@workers/services/recurring-posts.testing';
+import { createPostTables } from '@workers/services/recurring-posts.testing';
 import { SCHEDULED_POST_UNSETTLED_APPROVAL_MESSAGE } from '@workers/services/scheduled-post.constants';
 import { ScheduledPostDiscoveryService } from '@workers/services/scheduled-post-discovery.service';
 import { ScheduledPostWorkflowService } from '@workers/services/scheduled-post-workflow.service';
@@ -70,9 +67,10 @@ type Action = (request: {
 }) => Promise<unknown>;
 
 /**
- * The publish workflow on a stored post that repeats daily, with its approval.
+ * The publish workflow on a stored post of a recurring release, with its
+ * approval.
  * The provider delivery and the approval service are stand-ins that keep what
- * they are told on the same rows; finding and repeating posts is real.
+ * they are told on the same rows; finding posts is real.
  */
 function createWorld(post: Row = {}, approval: Row | null = {}) {
   const tables = createPostTables();
@@ -84,6 +82,7 @@ function createWorld(post: Row = {}, approval: Row | null = {}) {
     onActivity: (): void => {},
     onCard: (): void => {},
     onPin: (): void => {},
+    onRepeat: (): void => {},
     onQuery: (_statement: string, _args: Row): void => {},
   };
   const prisma = createInMemoryPrisma(tables, {
@@ -92,7 +91,7 @@ function createWorld(post: Row = {}, approval: Row | null = {}) {
   const activities: Row[] = [];
   const cards: Row[] = [];
   const bound: unknown[] = [];
-  const approvals = createApprovals(tables);
+  const repeats: unknown[] = [];
   const logger = createMockLogger();
   const stored = tables.insert('post', {
     brandId: 'brand-1',
@@ -100,17 +99,13 @@ function createWorld(post: Row = {}, approval: Row | null = {}) {
     credentialId: 'credential-1',
     description: '<p>Studio &amp; day</p><p>Second line</p>',
     externalId: null,
+    groupId: 'release-1',
     id: 'post-1',
-    isRepeat: true,
     lastAttemptAt: null,
-    maxRepeats: 5,
     organizationId: ORG,
     parentId: null,
     platform: CredentialPlatform.INSTAGRAM,
     publishApprovalId: approval && 'approval-1',
-    repeatCount: 0,
-    repeatFrequency: 'daily',
-    repeatInterval: 1,
     scheduledDate: new Date('2026-08-31T09:00:00.000Z'),
     targetExecutionState: PUBLISHING,
     timezone: 'UTC',
@@ -146,21 +141,14 @@ function createWorld(post: Row = {}, approval: Row | null = {}) {
       docs: await prisma.post.findMany({ ...query, take: limit }),
     }),
   } as never);
-  const repeats = new PostRepeatSchedulerService(
-    logger,
+  const repeatScheduler = new PostRepeatSchedulerService(
     {
-      create: async (row: Row) => tables.insert('post', row),
-      findOne: async (where: Row) =>
-        (await prisma.post.findMany({ where }))[0] ?? null,
-      patch: async (_id: string, changes: Row) =>
-        Object.assign(stored, changes),
+      runWorkflow: async ({ inputValues }: Row) => {
+        world.onRepeat();
+        repeats.push(inputValues);
+      },
     } as never,
-    {
-      createForCurrentPost: approvals.approve,
-      readApproverId: approvals.readApprover,
-    } as never,
-    {} as never,
-    { shouldMaterialize: async () => false } as never,
+    { shouldMaterialize: async () => true } as never,
   );
   const actions = new Map<string, Action>();
   let failTerminally: SystemWorkflowTerminalFailureHandler | undefined;
@@ -242,7 +230,7 @@ function createWorld(post: Row = {}, approval: Row | null = {}) {
       },
     } as never,
     asPrismaService(prisma),
-    repeats,
+    repeatScheduler,
     {
       registerAction: (id: string, action: Action) => actions.set(id, action),
       registerWorkflow: () => {},
@@ -300,10 +288,8 @@ function createWorld(post: Row = {}, approval: Row | null = {}) {
       service.processPendingPublishedFinalization(
         structuredClone(stored) as never,
       ),
-    repeats: () =>
-      tables
-        .table('post')
-        .filter(({ originalPostId }) => originalPostId === 'post-1'),
+    /** The recurring releases asked for their next occurrence. */
+    repeats,
     tables,
   });
 }
@@ -333,7 +319,7 @@ const addPending = (
 
 describe('ScheduledPostWorkflowService', () => {
   describe('finalize', () => {
-    it('announces a public post, sends its card and stores the next repeat', async () => {
+    it('announces a public post, sends its card and asks for the next occurrence', async () => {
       const world = createWorld();
 
       await world.finalize();
@@ -376,11 +362,12 @@ describe('ScheduledPostWorkflowService', () => {
           topic: 'operator.alerts',
         },
       ]);
-      expect(world.repeats()).toEqual([
-        expect.objectContaining({
-          repeatCount: 1,
-          scheduledDate: new Date('2026-09-01T09:00:00.000Z'),
-        }),
+      expect(world.repeats).toEqual([
+        {
+          groupId: 'release-1',
+          organizationId: ORG,
+          sourcePostId: 'post-1',
+        },
       ]);
     });
 
@@ -395,7 +382,7 @@ describe('ScheduledPostWorkflowService', () => {
       expect(world.approval.status).toBe(PublishApprovalStatus.PUBLISHED);
       expect(world.activities).toEqual([]);
       expect(world.cards).toEqual([]);
-      expect(world.repeats()).toEqual([]);
+      expect(world.repeats).toEqual([]);
     });
 
     it('stores why a delivery failed', async () => {
@@ -413,7 +400,7 @@ describe('ScheduledPostWorkflowService', () => {
       });
       expect(world.activities).toEqual([]);
       expect(world.bound).toEqual([]);
-      expect(world.repeats()).toEqual([]);
+      expect(world.repeats).toEqual([]);
     });
 
     it('binds learning once the approval says published', async () => {
@@ -448,7 +435,7 @@ describe('ScheduledPostWorkflowService', () => {
       await world.finalize();
 
       expect(world.activities).toHaveLength(1);
-      expect(world.repeats()).toHaveLength(1);
+      expect(world.repeats).toHaveLength(1);
     });
   });
 
@@ -541,7 +528,7 @@ describe('ScheduledPostWorkflowService', () => {
       expect(world.activities.map(({ value }) => value)).toEqual([
         'Published to tiktok: https://tiktok.example/post-1',
       ]);
-      expect(world.repeats()).toHaveLength(1);
+      expect(world.repeats).toHaveLength(1);
     });
 
     it('is not announced again by the run that published it', async () => {
@@ -552,16 +539,14 @@ describe('ScheduledPostWorkflowService', () => {
 
       expect(world.approval.status).toBe(PublishApprovalStatus.PUBLISHED);
       expect(world.activities).toEqual([]);
-      expect(world.repeats()).toEqual([]);
+      expect(world.repeats).toEqual([]);
     });
 
     it('goes on where it stopped', async () => {
       const world = createWorld();
       const pending = addPending(world);
-      world.onQuery = (statement) => {
-        // The first thing the repeat scheduler reads.
-        if (statement === 'post.findMany')
-          throw new Error('repeat unavailable');
+      world.onRepeat = () => {
+        throw new Error('repeat unavailable');
       };
 
       await expect(world.processPending()).rejects.toThrow(
@@ -575,47 +560,13 @@ describe('ScheduledPostWorkflowService', () => {
         recurrenceCompletedAt: null,
       });
 
-      world.onQuery = () => {};
+      world.onRepeat = () => {};
       world.onActivity = () => {
         throw new Error('announced twice');
       };
       expect(await world.processPending()).toBe(true);
-      expect(world.repeats()).toHaveLength(1);
+      expect(world.repeats).toHaveLength(1);
     });
-
-    it.each([false, true])(
-      'keeps the stored repeat when saving that step failed (repeat already published: %s)',
-      async (isPublished) => {
-        const world = createWorld();
-        addPending(world);
-        world.onQuery = (statement, { data }) => {
-          if (
-            statement === 'postPublishFinalization.updateMany' &&
-            (data as Row).recurrenceCompletedAt
-          )
-            throw new Error('acknowledgement unavailable');
-        };
-        await expect(world.processPending()).rejects.toThrow(
-          'acknowledgement unavailable',
-        );
-        world.onQuery = () => {};
-        const [repeat] = world.repeats();
-        if (isPublished)
-          Object.assign(repeat, {
-            repeatCount: 2,
-            targetExecutionState: PUBLISHED,
-          });
-
-        expect(await world.processPending()).toBe(true);
-
-        expect(world.repeats()).toEqual([repeat]);
-        expect(repeat).toMatchObject({
-          repeatCount: isPublished ? 2 : 1,
-          scheduledDate: new Date('2026-09-01T09:00:00.000Z'),
-        });
-        expect(world.post.repeatCount).toBe(1);
-      },
-    );
   });
 
   describe('fail', () => {

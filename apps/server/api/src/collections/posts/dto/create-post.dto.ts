@@ -4,7 +4,6 @@ import {
   Platform,
   PostCategory,
   PostFormat,
-  PostFrequency,
   PostVisibility,
   TargetExecutionState,
 } from '@genfeedai/contracts';
@@ -183,62 +182,6 @@ export class CreatePostDto {
   @IsOptional()
   @IsDateString()
   readonly publicationDate?: Date;
-
-  @ApiProperty({
-    description: 'Whether this post should repeat on a schedule',
-    required: false,
-  })
-  @IsBoolean()
-  @IsOptional()
-  readonly isRepeat?: boolean;
-
-  @ApiProperty({
-    default: PostFrequency.NEVER,
-    description: 'How often the post should repeat',
-    enum: PostFrequency,
-    enumName: 'PostFrequency',
-    required: false,
-  })
-  @IsOptional()
-  @IsEnum(PostFrequency)
-  readonly repeatFrequency?: PostFrequency;
-
-  @ApiProperty({
-    default: 1,
-    description: 'The interval between repeats (e.g., every 2 days)',
-    required: false,
-  })
-  @IsOptional()
-  @IsNumber()
-  readonly repeatInterval?: number;
-
-  @ApiProperty({
-    description: 'When to stop repeating the post',
-    required: false,
-  })
-  @IsOptional()
-  @IsDateString()
-  readonly repeatEndDate?: Date;
-
-  @ApiProperty({
-    default: 0,
-    description: 'Maximum number of times to repeat (0 = unlimited)',
-    required: false,
-  })
-  @IsOptional()
-  @IsNumber()
-  readonly maxRepeats?: number;
-
-  @ApiProperty({
-    default: [],
-    description: 'Days of week to repeat (0=Sunday, 6=Saturday)',
-    required: false,
-    type: [Number],
-  })
-  @IsOptional()
-  @IsArray()
-  @IsNumber({}, { each: true })
-  readonly repeatDaysOfWeek?: number[];
 
   @ApiProperty({
     description: 'External platform ID for the published content',

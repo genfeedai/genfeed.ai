@@ -456,7 +456,6 @@ export class ProactiveAgentRuntimeFixture {
       this.prisma as never,
       {
         materializeRecurrence: async () => {},
-        scheduleNextRepeat: async () => {},
       } as never,
       this.runner,
     );

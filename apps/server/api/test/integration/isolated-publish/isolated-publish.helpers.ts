@@ -460,7 +460,6 @@ export async function createIsolatedPublishHarness(): Promise<IsolatedPublishHar
         provide: PostRepeatSchedulerService,
         useValue: {
           materializeRecurrence: vi.fn().mockResolvedValue(undefined),
-          scheduleNextRepeat: vi.fn().mockResolvedValue(undefined),
         },
       },
       {
