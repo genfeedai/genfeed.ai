@@ -111,6 +111,9 @@ const CHANNEL_TARGET = {
   maxWidth: 1920,
 };
 
+/** An error that ends the job at once: the queue never runs it again. */
+const givesUp = (message: string) => ({ message, name: 'UnrecoverableError' });
+
 describe('VideoProcessor', () => {
   let world: MediaWorld;
   let processor: VideoProcessor;
@@ -738,8 +741,10 @@ describe('VideoProcessor', () => {
     it('refuses a YouTube source longer than six hours', async () => {
       world.probes.set('youtube clip', { duration: String(6 * 60 * 60 + 1) });
 
-      await expect(run(createJob({ inputPath: YOUTUBE_URL }))).rejects.toThrow(
-        'Clip sources may be up to 6 hours long.',
+      await expect(
+        run(createJob({ inputPath: YOUTUBE_URL })),
+      ).rejects.toMatchObject(
+        givesUp('Clip sources may be up to 6 hours long.'),
       );
 
       expectNothingStored();
@@ -750,8 +755,8 @@ describe('VideoProcessor', () => {
 
       await expect(
         run(createJob({ inputPath: YOUTUBE_URL, maxDurationSeconds: 60 * 60 })),
-      ).rejects.toThrow(
-        'This video is longer than 60 minutes. Pick a shorter one.',
+      ).rejects.toMatchObject(
+        givesUp('This video is longer than 60 minutes. Pick a shorter one.'),
       );
 
       expectNothingStored();
@@ -767,8 +772,8 @@ describe('VideoProcessor', () => {
 
       await expect(
         run(createJob({ ...SOURCE, maxDurationSeconds: 60 * 60 })),
-      ).rejects.toThrow(
-        'This video is longer than 60 minutes. Pick a shorter one.',
+      ).rejects.toMatchObject(
+        givesUp('This video is longer than 60 minutes. Pick a shorter one.'),
       );
 
       expectNothingStored();
