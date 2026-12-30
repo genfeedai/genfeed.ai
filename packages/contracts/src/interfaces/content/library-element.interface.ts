@@ -37,5 +37,7 @@ export interface CreateLibraryElementInput {
   label: string;
   /** Library assets linked as reference files, in order. The first is the cover. */
   referenceIngredientIds?: string[];
+  /** The image the element is made from. It must be validated. */
+  sourceIngredientId?: string;
   type: LibraryElementType;
 }

@@ -400,6 +400,7 @@
         "invalidHandle": "Handle must be 2–32 characters of lowercase letters, numbers, hyphens, or underscores.",
         "missingName": "Name is required.",
         "removeFailed": "Could not remove the element. Try again.",
+        "sourceNotValidated": "Validate this image first. Only validated images can become an element.",
         "updateFailed": "Could not save the element. Check that the handle is unique in this brand and try again."
       },
       "fields": {

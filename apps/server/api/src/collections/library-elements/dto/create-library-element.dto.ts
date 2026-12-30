@@ -80,6 +80,16 @@ export class CreateLibraryElementDto {
   readonly referenceIngredientIds?: string[];
 
   @IsOmittable()
+  @IsEntityId()
+  @ApiProperty({
+    description:
+      'The Library image the element is made from. It must be validated, and is the only reference file when referenceIngredientIds is omitted.',
+    required: false,
+    type: String,
+  })
+  readonly sourceIngredientId?: string;
+
+  @IsOmittable()
   @IsObject()
   @ValidateNested()
   @Type(() => CharacterAvailabilityDto)

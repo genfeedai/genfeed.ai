@@ -400,6 +400,7 @@
         "invalidHandle": "El identificador debe tener de 2 a 32 caracteres: letras minúsculas, números, guiones o guiones bajos.",
         "missingName": "El nombre es obligatorio.",
         "removeFailed": "No se pudo quitar el elemento. Inténtalo de nuevo.",
+        "sourceNotValidated": "Valida primero esta imagen. Solo las imágenes validadas pueden convertirse en un elemento.",
         "updateFailed": "No se pudo guardar el elemento. Comprueba que el identificador sea único en esta marca e inténtalo de nuevo."
       },
       "fields": {

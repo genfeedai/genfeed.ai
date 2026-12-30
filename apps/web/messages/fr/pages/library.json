@@ -400,6 +400,7 @@
         "invalidHandle": "L’identifiant doit comporter de 2 à 32 caractères : lettres minuscules, chiffres, tirets ou tirets bas.",
         "missingName": "Le nom est obligatoire.",
         "removeFailed": "Impossible de retirer l’élément. Réessayez.",
+        "sourceNotValidated": "Validez d’abord cette image. Seules les images validées peuvent devenir un élément.",
         "updateFailed": "Impossible d’enregistrer l’élément. Vérifiez que l’identifiant est unique dans cette marque et réessayez."
       },
       "fields": {

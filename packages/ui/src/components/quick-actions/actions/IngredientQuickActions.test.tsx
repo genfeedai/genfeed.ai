@@ -361,6 +361,35 @@ describe('IngredientQuickActions', () => {
     );
   });
 
+  it('makes an element from a validated image and says why another cannot be one', () => {
+    mocks.push.mockClear();
+    const chooseCreateElement = (status: IngredientStatus) => {
+      const { unmount } = render(
+        <IngredientQuickActions
+          selectedIngredient={{ ...ingredient, status }}
+          isMasonryCompact
+        />,
+      );
+      fireEvent.pointerDown(screen.getByRole('button', { name: 'More' }), {
+        button: 0,
+        ctrlKey: false,
+      });
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Create element' }));
+      unmount();
+    };
+
+    chooseCreateElement(IngredientStatus.GENERATED);
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(notifyError).toHaveBeenCalledWith(
+      'Validate this image first. Only validated images can become an element.',
+    );
+
+    chooseCreateElement(IngredientStatus.VALIDATED);
+    expect(mocks.push).toHaveBeenCalledWith(
+      '/org/brand/library/references?elementSource=ingredient-1',
+    );
+  });
+
   it('offers Save as character in the image overflow menu', () => {
     render(
       <IngredientQuickActions

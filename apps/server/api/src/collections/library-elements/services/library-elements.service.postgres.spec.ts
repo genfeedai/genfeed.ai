@@ -155,6 +155,37 @@ describe.skipIf(!connectionString)(
       expect(reordered.referenceIngredientIds).toEqual([imageA1[1]]);
     });
 
+    it('makes an element from a validated image and refuses any other', async () => {
+      const make = (handle: string, referenceIngredientIds?: string[]) =>
+        service.create(actor(orgA, brandA1), {
+          handle,
+          label: 'Generated room',
+          referenceIngredientIds,
+          sourceIngredientId: imageA1[0],
+          type: LibraryElementType.LOCATION,
+        });
+      const refusal = async (attempt: Promise<unknown>) => {
+        const failure = await attempt.catch((error: unknown) => error);
+        expect(failure).toBeInstanceOf(ValidationException);
+        return JSON.stringify((failure as ValidationException).getResponse());
+      };
+
+      expect(await refusal(make('early-room'))).toContain(
+        'Validate this image first',
+      );
+
+      await database().ingredient.update({
+        data: { status: IngredientStatus.VALIDATED },
+        where: { id: imageA1[0] },
+      });
+      const created = await make('validated-room');
+      expect(created.referenceIngredientIds).toEqual([imageA1[0]]);
+      expect(created.coverIngredientId).toBe(imageA1[0]);
+      expect(await refusal(make('other-room', [imageA1[1]]))).toContain(
+        'Keep the source image',
+      );
+    });
+
     it('rejects a reference file that belongs to another brand', async () => {
       await expect(
         service.create(actor(orgA, brandA1), {

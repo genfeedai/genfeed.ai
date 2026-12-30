@@ -58,6 +58,8 @@ export interface ElementDialogProps {
   onClose: () => void;
   onCreate: (input: CreateLibraryElementInput) => Promise<boolean>;
   onUpdate: (id: string, input: UpdateLibraryElementInput) => Promise<boolean>;
+  /** A Library image to make the new element from: its cover to begin with. */
+  sourceIngredientId?: string;
 }
 
 /** One opening of the element dialog; every opening gets its own id. */

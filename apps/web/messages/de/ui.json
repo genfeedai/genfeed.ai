@@ -523,6 +523,9 @@
     }
   },
   "quickActions": {
+    "createElement": "Element erstellen",
+    "createElementDescription": "Aus diesem Bild einen wiederverwendbaren Ort, Stil oder ein Requisit machen",
+    "createElementRefused": "Validieren Sie dieses Bild zuerst. Nur validierte Bilder können ein Element werden.",
     "editImage": "Bild bearbeiten",
     "editImageDescription": "Dieses Bild mit einer Anweisung ändern",
     "creationFailed": "Das Storyboard konnte nicht erstellt werden. Versuchen Sie es erneut.",

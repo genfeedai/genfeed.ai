@@ -679,6 +679,11 @@ const UI_TEST_MESSAGES = {
       account: 'Account {count}',
     },
     quickActions: {
+      createElement: 'Create element',
+      createElementDescription:
+        'Make a reusable location, style or prop from this image',
+      createElementRefused:
+        'Validate this image first. Only validated images can become an element.',
       editImage: 'Edit image',
       editImageDescription: 'Change this image with an instruction',
       more: 'More',

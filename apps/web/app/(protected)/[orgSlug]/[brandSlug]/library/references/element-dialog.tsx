@@ -5,6 +5,7 @@ import {
   ButtonSize,
   ButtonVariant,
   IngredientCategory,
+  IngredientStatus,
   isPersonaHandle,
   LibraryElementType,
   normalizePersonaHandle,
@@ -26,6 +27,7 @@ import {
   DialogTitle,
 } from '@ui/primitives/dialog';
 import Field from '@ui/primitives/field';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { Textarea } from '@ui/primitives/textarea';
@@ -52,6 +54,7 @@ export default function ElementDialog({
   onClose,
   onCreate,
   onUpdate,
+  sourceIngredientId,
 }: ElementDialogProps) {
   const translate = useTranslations('pages.library.references.elements');
   const { openGallery } = useGalleryModal();
@@ -64,7 +67,8 @@ export default function ElementDialog({
   const [handle, setHandle] = useState(element?.handle ?? '');
   const [description, setDescription] = useState(element?.description ?? '');
   const [fileIds, setFileIds] = useState<string[]>(
-    element?.referenceIngredientIds ?? [],
+    element?.referenceIngredientIds ??
+      (sourceIngredientId ? [sourceIngredientId] : []),
   );
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -74,6 +78,14 @@ export default function ElementDialog({
   );
   const isHandleValid =
     normalizedHandle !== null && isPersonaHandle(normalizedHandle);
+  // Taken out of the files, the image is no longer what the element is made from.
+  const source =
+    sourceIngredientId && fileIds.includes(sourceIngredientId)
+      ? sourceIngredientId
+      : undefined;
+  const sourceStatus = source ? files.get(source)?.status : undefined;
+  const isSourceRefused =
+    sourceStatus !== undefined && sourceStatus !== IngredientStatus.VALIDATED;
   const isFull = fileIds.length >= MAX_CHARACTER_REFERENCES;
 
   const move = (index: number, direction: -1 | 1) => {
@@ -105,7 +117,12 @@ export default function ElementDialog({
 
   const submit = async () => {
     setIsSubmitted(true);
-    if (!label.trim() || !isHandleValid || normalizedHandle === null) {
+    if (
+      isSourceRefused ||
+      !label.trim() ||
+      !isHandleValid ||
+      normalizedHandle === null
+    ) {
       return;
     }
     const fields = {
@@ -117,7 +134,7 @@ export default function ElementDialog({
     setIsSaving(true);
     const isSaved = element
       ? await onUpdate(element.id, fields)
-      : await onCreate({ ...fields, type });
+      : await onCreate({ ...fields, sourceIngredientId: source, type });
     setIsSaving(false);
     if (isSaved) {
       onClose();
@@ -144,6 +161,11 @@ export default function ElementDialog({
         </DialogHeader>
 
         <DialogBody className="flex flex-col gap-4">
+          {isSourceRefused ? (
+            <InlineMessage tone="error">
+              {translate('errors.sourceNotValidated')}
+            </InlineMessage>
+          ) : null}
           {element ? null : (
             <Field label={translate('fields.type')}>
               <SegmentedControl
@@ -291,7 +313,7 @@ export default function ElementDialog({
             <ImagePlus /> {translate('files.add')}
           </Button>
           <Button
-            isDisabled={isBusy}
+            isDisabled={isBusy || isSourceRefused}
             isLoading={isBusy}
             label={element ? translate('edit.save') : translate('create.save')}
             onClick={() => {
