@@ -198,6 +198,11 @@ interface ToolCallParams {
   approvalAnswer?: McpApprovalAnswer;
   /** What the tool that starts this workflow run says about it. */
   declaredRun?: McpDeclaredRun;
+  /**
+   * The catalog workflows this connection can run. Set, the reads that list
+   * workflows answer with these only.
+   */
+  runnableWorkflows?: ReadonlySet<string>;
 }
 
 interface ResourceReadParams {
@@ -524,7 +529,13 @@ export class ToolRegistryService implements OnModuleInit {
           ? await this.clientService.runConfirmed(() =>
               this.executeTool(name, toolArgs),
             )
-          : await this.executeTool(name, toolArgs);
+          : await this.executeTool(
+              name,
+              toolArgs,
+              undefined,
+              undefined,
+              params.runnableWorkflows,
+            );
         return withOmittedReleases(done, prepared.invalid);
       } catch (error: unknown) {
         return await this.approvals.queueMemberApprovalRefusal(
@@ -605,12 +616,14 @@ export class ToolRegistryService implements OnModuleInit {
     args: Record<string, unknown>,
     approvedApprovalId?: string,
     schedulerOptions?: SchedulerToolOptions,
+    runnableWorkflows?: ReadonlySet<string>,
   ) {
     const result = await this.dispatchTool(
       name,
       args,
       approvedApprovalId,
       schedulerOptions,
+      runnableWorkflows,
     );
     const kind = ToolRegistryService.classify(name);
     const finalized = await finalizeMcpToolResult(
@@ -636,6 +649,7 @@ export class ToolRegistryService implements OnModuleInit {
     args: Record<string, unknown>,
     approvedApprovalId?: string,
     schedulerOptions?: SchedulerToolOptions,
+    runnableWorkflows?: ReadonlySet<string>,
   ) {
     switch (ToolRegistryService.classify(name)) {
       case 'tool-discovery':
@@ -643,7 +657,12 @@ export class ToolRegistryService implements OnModuleInit {
       case 'agent-chat':
         return handleAgentChatTool(this.clientService, name, args);
       case 'workflow-control':
-        return handleWorkflowControlTool(this.clientService, name, args);
+        return handleWorkflowControlTool(
+          this.clientService,
+          name,
+          args,
+          runnableWorkflows,
+        );
       case 'agent-executor': {
         const result = await executeAgentToolCall(
           this.clientService,
@@ -690,7 +709,12 @@ export class ToolRegistryService implements OnModuleInit {
       case 'analytics':
         return handleAnalyticsTool(this.clientService, name, args);
       case 'workflow-status':
-        return handleWorkflowStatusTool(this.clientService, name, args);
+        return handleWorkflowStatusTool(
+          this.clientService,
+          name,
+          args,
+          runnableWorkflows,
+        );
       case 'meta-ads':
         return handleMetaAdsTool(this.clientService, name, args);
       case 'google-ads':

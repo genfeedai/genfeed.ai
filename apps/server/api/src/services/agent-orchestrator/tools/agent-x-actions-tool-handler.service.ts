@@ -155,7 +155,8 @@ export class AgentXActionsToolHandler {
       };
     }
     if (hasPost) {
-      const searchOnly = ['brandId', 'limit', 'sortOrder'].filter(
+      // Not brandId: the API adds it to a brand-limited key's call that names none.
+      const searchOnly = ['limit', 'sortOrder'].filter(
         (key) => params[key] !== undefined && params[key] !== null,
       );
       if (searchOnly.length > 0) {

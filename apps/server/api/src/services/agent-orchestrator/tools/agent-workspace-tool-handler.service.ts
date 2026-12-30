@@ -544,8 +544,10 @@ export class AgentWorkspaceToolHandler {
       return toolFailure('get_posts requires postId.');
     }
 
+    const brandId = readRequiredString(params.brandId);
     const post = await this.postsService.findOne(
       {
+        ...(brandId ? { brandId } : {}),
         id: postId,
         isDeleted: false,
         organizationId: ctx.organizationId,
