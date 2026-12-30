@@ -618,13 +618,13 @@ describe('RawCutClipCompletionService', () => {
 
     it('finishes however long it waited, once the stored file can be read', async () => {
       waiting(180);
-      const inspect = filesClientService.inspectVideoQa.getMockImplementation();
+      const report: unknown = await filesClientService.inspectVideoQa();
       // Private delivery: only a signed address can be downloaded.
       filesClientService.inspectVideoQa.mockImplementation(
         async (input: { videoUrl: string }) => {
           if (!input.videoUrl.includes('signature='))
             throw new Error('Media download failed');
-          return inspect?.(input);
+          return report;
         },
       );
 

@@ -118,16 +118,18 @@ export async function resolveAssetProcessingUrl(
  * while authorized delivery is on, so the exact key is signed; otherwise the
  * public URL is kept, because a self-hosted storage host may not be reachable.
  */
-export async function resolveStoredObjectUrl(
-  configService: Pick<ConfigService, 'isAuthorizedMediaDeliveryEnabled'>,
-  filesClientService: Pick<
-    FilesClientService,
-    'getPresignedDownloadUrlForObjectKey'
-  >,
-  objectKey: string,
-  publicUrl: string,
-): Promise<string> {
-  return configService.isAuthorizedMediaDeliveryEnabled
-    ? filesClientService.getPresignedDownloadUrlForObjectKey(objectKey)
-    : publicUrl;
-}
+export const resolveStoredObjectUrl = traced(
+  'resolveStoredObjectUrl',
+  async (
+    configService: Pick<ConfigService, 'isAuthorizedMediaDeliveryEnabled'>,
+    filesClientService: Pick<
+      FilesClientService,
+      'getPresignedDownloadUrlForObjectKey'
+    >,
+    objectKey: string,
+    publicUrl: string,
+  ): Promise<string> =>
+    configService.isAuthorizedMediaDeliveryEnabled
+      ? filesClientService.getPresignedDownloadUrlForObjectKey(objectKey)
+      : publicUrl,
+);
