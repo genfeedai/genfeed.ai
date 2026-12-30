@@ -94,6 +94,7 @@ export * from './auth/authentication.interface';
 export * from './auth/better-auth.interface';
 export * from './auth/phone-sign-in.interface';
 export * from './auth/role.interface';
+export * from './auth/signed-in-device.interface';
 export * from './automation/calendar-event.interface';
 export * from './automation/clip-chain-identity.interface';
 export * from './automation/content-delivery-workflow.interface';

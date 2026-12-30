@@ -1,3 +1,4 @@
+import { APP_USER_AGENT } from '@genfeedai/contracts/constants';
 import type { IPhoneSignInClaim } from '@genfeedai/contracts/interfaces';
 import * as Apple from 'expo-apple-authentication';
 import { AuthRequest } from 'expo-auth-session';
@@ -12,7 +13,13 @@ const AUTH_BASE_URL = `${API_URL.replace(/\/$/, '').replace(/\/v1$/, '')}/v1/aut
 const SESSION_COOKIE_KEY = 'genfeed.better-auth.session-cookie';
 const USER_KEY = 'genfeed.better-auth.user';
 const COMPUTER_CODE_PATTERN = /^genfeed:\/\/login#([A-Za-z0-9_-]{43})$/;
+const NOT_HEADER_TEXT_PATTERN = /[^\x20-\x7e]/g;
 const COMPUTER_POLL_MS = 2_000;
+/** Names this phone in the person's list of signed-in devices. */
+const USER_AGENT = `${APP_USER_AGENT.PHONE}${Device.modelName ?? ''}`.replace(
+  NOT_HEADER_TEXT_PATTERN,
+  '',
+);
 const COMPUTER_WAIT_MS = 130_000;
 
 export interface MobileAuthUser {
@@ -154,6 +161,7 @@ async function authFetch<T>(
     credentials: 'omit',
     headers: {
       Accept: 'application/json',
+      'User-Agent': USER_AGENT,
       'Content-Type': 'application/json',
       ...(cookieHeader ? { Cookie: cookieHeader } : {}),
       ...(cookieHeader && requestOptions.method === 'POST'

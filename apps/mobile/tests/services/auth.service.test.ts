@@ -62,6 +62,10 @@ describe('mobileAuthService', () => {
       idToken: { token: 'signed-token', nonce },
     });
     expect(mockFetch.mock.calls[0][0]).toMatch(/sign-in\/social$/);
+    // The person finds this phone by name in their list of devices.
+    expect(mockFetch.mock.calls[0][1].headers['User-Agent']).toBe(
+      'Genfeed app on iPhone 17',
+    );
   });
   it.each([
     [
