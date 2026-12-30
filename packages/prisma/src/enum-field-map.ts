@@ -13006,9 +13006,7 @@ export const PRISMA_BRAND_COLUMNS: Readonly<
   AgentStrategy: { brandId: 'optional' },
   AgentStrategyOpportunity: { brandId: 'optional' },
   AgentStrategyReport: { brandId: 'optional' },
-  AgentThread: {
-    brandId: 'optional',
-  },
+  AgentThread: { brandId: 'optional' },
   AgentThreadShare: { targetBrandId: 'optional' },
   AgentTransfer: { sourceBrandId: 'optional', destinationBrandId: 'optional' },
   AgentUntrustedContentAudit: { brandId: 'optional' },
