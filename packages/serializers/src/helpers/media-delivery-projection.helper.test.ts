@@ -610,4 +610,97 @@ describe('Clipper media projection', () => {
       JSON.stringify(deliverDeleted(clip(), [testId('ingredient', 9)])),
     ).not.toContain('isDeletedFromLibrary');
   });
+
+  describe('still pictures of a source', () => {
+    const projectId = testId('clipper-project', 1);
+    const storedUrl = 'https://cdn.example/stored-frame.jpg';
+    const frame = { frameId: 'frame-0-1000', projectId };
+    const signedFrame = { ...frame, url: 'https://cdn.example/signed-frame' };
+    const withFrames = (candidates: unknown[]) =>
+      ClipperProjectSerializer.serialize({
+        id: projectId,
+        name: 'Recap',
+        referenceFrames: { candidates, status: 'ready' },
+      });
+    const available = {
+      id: frame.frameId,
+      status: 'available',
+      url: storedUrl,
+    };
+    const deliverFrames = (response: unknown, isOrganizationView = true) =>
+      projectMediaResponse(
+        response,
+        [],
+        isOrganizationView,
+        [],
+        [],
+        [signedFrame],
+      );
+
+    const expectNoPictureLink = (delivered: unknown) => {
+      const text = JSON.stringify(delivered);
+      expect(text).not.toContain(signedFrame.url);
+      expect(text).not.toContain(storedUrl);
+    };
+
+    it('shows a signed link for each available picture and leaves the others alone', () => {
+      const pending = { id: 'frame-1-2000', status: 'pending', url: null };
+      const response = withFrames([available, pending, 'not a picture']);
+      const snapshot = JSON.stringify(response);
+
+      expect(inspectMediaResponse(response, true)).toMatchObject({
+        clipperFrames: [frame],
+        hasMediaNodes: true,
+      });
+      expect(deliverFrames(response)).toMatchObject({
+        data: {
+          attributes: {
+            name: 'Recap',
+            referenceFrames: {
+              candidates: [
+                { ...available, url: signedFrame.url },
+                pending,
+                'not a picture',
+              ],
+              status: 'ready',
+            },
+          },
+        },
+      });
+      expect(JSON.stringify(response)).toBe(snapshot);
+    });
+
+    it('signs the pictures of a project that is not wrapped in a resource', () => {
+      expect(
+        deliverFrames({
+          id: projectId,
+          referenceFrames: { candidates: [available] },
+        }),
+      ).toMatchObject({
+        id: projectId,
+        referenceFrames: {
+          candidates: [{ ...available, url: signedFrame.url }],
+        },
+      });
+    });
+
+    it('never asks for a picture whose id could name another file', () => {
+      const response = withFrames([{ ...available, id: '../../other/file' }]);
+
+      expect(inspectMediaResponse(response, true).clipperFrames).toEqual([]);
+      expectNoPictureLink(deliverFrames(response));
+    });
+
+    it('does not sign the pictures of another project or of a public response', () => {
+      const other = ClipperProjectSerializer.serialize({
+        id: testId('clipper-project', 2),
+        referenceFrames: { candidates: [available] },
+      });
+      expectNoPictureLink(deliverFrames(other));
+
+      const response = withFrames([available]);
+      expect(inspectMediaResponse(response, false).clipperFrames).toEqual([]);
+      expectNoPictureLink(deliverFrames(response, false));
+    });
+  });
 });
