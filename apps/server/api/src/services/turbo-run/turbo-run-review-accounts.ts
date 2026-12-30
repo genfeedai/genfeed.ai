@@ -19,7 +19,7 @@ import { traced } from '@libs/tracing/traced';
 import { BadRequestException } from '@nestjs/common';
 
 /** An account the reviewer picked, with the network it belongs to. */
-type ReviewAccount = { credentialId: string; platform: string };
+export type ReviewAccount = { credentialId: string; platform: string };
 
 /** Destination posts in these states are closed: sent, or skipped by hand. */
 const DELIVERED_STATES: readonly string[] = [
@@ -105,13 +105,14 @@ async function replaceDestinationDrafts(input: {
 /**
  * Sends each selected draft to the accounts the reviewer picked: the draft
  * itself takes one of them, and the others are returned for
- * {@link scheduleReviewCopies}, by post id.
+ * {@link scheduleReviewCopies}, by post id. Without a pick, each draft keeps
+ * its own account.
  */
 export const assignReviewAccounts = traced(
   'assignReviewAccounts',
   async (input: {
     actorUserId: string;
-    credentialIds: readonly string[];
+    credentialIds?: readonly string[];
     itemIdSet: ReadonlySet<string>;
     organizationId: string;
     postLifecycleService: Pick<PostLifecycleService, 'transition'>;
@@ -119,8 +120,9 @@ export const assignReviewAccounts = traced(
     transaction: Prisma.TransactionClient;
     turboRunItems: TurboRunItemFull[];
   }): Promise<Map<string, ReviewAccount[]>> => {
-    const { organizationId, transaction } = input;
+    const { credentialIds, organizationId, transaction } = input;
     const copiesByPostId = new Map<string, ReviewAccount[]>();
+    if (!credentialIds) return copiesByPostId;
     for (const item of input.turboRunItems) {
       const { postId } = item;
       if (
@@ -140,7 +142,7 @@ export const assignReviewAccounts = traced(
       }
       const accounts = await resolveReviewAccounts({
         brandId: post.brandId,
-        credentialIds: input.credentialIds,
+        credentialIds,
         organizationId,
         transaction,
       });
@@ -247,6 +249,7 @@ export const scheduleReviewCopies = traced(
     if (!source) {
       throw new BadRequestException('Only a current draft can be approved');
     }
+    // sql-risk-audit: ignore unbounded-read -- The replies of one thread; a cut-off read would publish an incomplete copy.
     const replies = await transaction.post.findMany({
       orderBy: { order: 'asc' },
       select: { ...COPIED_FIELDS, ingredientLinks: links },

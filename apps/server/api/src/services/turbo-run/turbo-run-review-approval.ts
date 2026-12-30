@@ -3,6 +3,7 @@ import {
   toChannelTargetError,
 } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { AgentArtifactReferenceService } from '@api/index';
 import { scopedWhere } from '@api/index';
 import type { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
@@ -11,6 +12,10 @@ import type {
   TurboRunItemFull,
   TurboRunWithConfig,
 } from '@api/services/turbo-run/turbo-run.types';
+import {
+  type ReviewAccount,
+  scheduleReviewCopies,
+} from '@api/services/turbo-run/turbo-run-review-accounts';
 import {
   AgentPublishDecision,
   PersistedReviewDecision,
@@ -175,7 +180,7 @@ export async function pinApprovedDrafts(input: {
  * whole run. When the reviewer picked the accounts (`isStrict`), they are still
  * on the page and can fix it, so the failure undoes the approval instead.
  */
-export async function scheduleApprovedReviewPost(input: {
+async function scheduleApprovedReviewPost(input: {
   turboRunId: string;
   createdByUserId: string;
   isStrict: boolean;
@@ -244,5 +249,88 @@ export async function scheduleApprovedReviewPost(input: {
         },
       );
     }
+  }
+}
+
+/** Schedules every dated draft, and its copy for each further account. */
+export async function scheduleApprovedReviewPosts(
+  input: Pick<
+    ApproveTurboRunItemsContext,
+    | 'createdByUserId'
+    | 'credentialIds'
+    | 'orgId'
+    | 'reviewedAt'
+    | 'turboRunId'
+    | 'turboRunItems'
+  > & {
+    copiesByPostId: ReadonlyMap<string, readonly ReviewAccount[]>;
+    logger: Pick<LoggerService, 'error' | 'warn'>;
+    postIds: readonly string[];
+    postLifecycleService: Pick<PostLifecycleService, 'transition'>;
+    publishApprovalsService: Pick<
+      PublishApprovalsService,
+      'createForCurrentPost'
+    >;
+    transaction: Prisma.TransactionClient;
+    versionPinIds: ReadonlyMap<string, string>;
+  },
+): Promise<void> {
+  const { createdByUserId, orgId, reviewedAt, transaction, turboRunId } = input;
+  for (const postId of input.postIds) {
+    await scheduleApprovedReviewPost({
+      turboRunId,
+      createdByUserId,
+      isStrict: Boolean(input.credentialIds),
+      logger: input.logger,
+      orgId,
+      postId,
+      postLifecycleService: input.postLifecycleService,
+      reviewedAt,
+      transaction,
+      versionPinId: input.versionPinIds.get(postId),
+    });
+    const item = input.turboRunItems.find(
+      (candidate) => candidate.postId === postId,
+    );
+    if (!item) continue;
+    await scheduleReviewCopies({
+      accounts: input.copiesByPostId.get(postId) ?? [],
+      actorUserId: createdByUserId,
+      item,
+      organizationId: orgId,
+      postId,
+      postLifecycleService: input.postLifecycleService,
+      publishApprovalsService: input.publishApprovalsService,
+      reviewedAt,
+      transaction,
+      turboRunId,
+    });
+  }
+}
+
+/** Records the approval of drafts without a date, which stay drafts. */
+export async function recordUndatedApprovals(input: {
+  orgId: string;
+  postIds: readonly string[];
+  reviewedAt: string;
+  transaction: Prisma.TransactionClient;
+  versionPinIds: ReadonlyMap<string, string>;
+}): Promise<void> {
+  const updates = await Promise.all(
+    input.postIds.map((postId) =>
+      input.transaction.post.updateMany({
+        data: {
+          reviewDecision: PersistedReviewDecision.APPROVED,
+          reviewVersionPinId: input.versionPinIds.get(postId),
+          reviewedAt: new Date(input.reviewedAt),
+        },
+        where: scopedWhere(input.orgId, { id: postId }),
+      }),
+    ),
+  );
+  if (updates.some((result) => result.count !== 1)) {
+    throw new NotFoundException({
+      message: 'A canonical Post disappeared before approval completed.',
+    });
   }
 }

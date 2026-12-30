@@ -1,3 +1,4 @@
+import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import { ReviewRejectionReason } from '@genfeedai/contracts';
 import {
   ArrayMaxSize,
@@ -56,7 +57,7 @@ export class TurboRunActionDto {
   @ArrayMinSize(1)
   @ArrayMaxSize(MAX_TURBO_RUN_ACTION_ACCOUNTS)
   @ArrayUnique()
-  @IsString({ each: true })
+  @IsEntityId({ each: true })
   credentialIds?: string[];
 
   @IsEnum(TurboRunAction)

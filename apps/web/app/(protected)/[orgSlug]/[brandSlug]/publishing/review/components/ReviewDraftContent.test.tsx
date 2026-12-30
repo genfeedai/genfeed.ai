@@ -35,6 +35,7 @@ describe('ReviewDraftContent', () => {
           } as unknown as ReviewDraftContentProps['piece']
         }
         plan={null}
+        post={null}
       />,
     );
 

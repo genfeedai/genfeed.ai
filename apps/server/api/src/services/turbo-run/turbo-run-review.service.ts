@@ -32,15 +32,13 @@ import {
   turboRunItemRowsInclude,
   writeTurboRunJsonAndItemRows,
 } from '@api/services/turbo-run/turbo-run-item-rows';
-import {
-  assignReviewAccounts,
-  scheduleReviewCopies,
-} from '@api/services/turbo-run/turbo-run-review-accounts';
+import { assignReviewAccounts } from '@api/services/turbo-run/turbo-run-review-accounts';
 import {
   type ApproveTurboRunItemsContext,
   appendApprovedReviewEvent,
   pinApprovedDrafts,
-  scheduleApprovedReviewPost,
+  recordUndatedApprovals,
+  scheduleApprovedReviewPosts,
 } from '@api/services/turbo-run/turbo-run-review-approval';
 import {
   findUneditedApprovals,
@@ -371,18 +369,16 @@ export class TurboRunReviewService {
       credentialIds,
       expectedPostVersions,
     } = params;
-    const copiesByPostId = credentialIds
-      ? await assignReviewAccounts({
-          actorUserId: createdByUserId,
-          credentialIds,
-          itemIdSet,
-          organizationId: orgId,
-          postLifecycleService: this.postLifecycleService,
-          selectedPostIds,
-          transaction,
-          turboRunItems,
-        })
-      : undefined;
+    const copiesByPostId = await assignReviewAccounts({
+      actorUserId: createdByUserId,
+      credentialIds,
+      itemIdSet,
+      organizationId: orgId,
+      postLifecycleService: this.postLifecycleService,
+      selectedPostIds,
+      transaction,
+      turboRunItems,
+    });
     const { publishApprovals, versionPinIds } = await pinApprovedDrafts({
       agentArtifactReferenceService: this.agentArtifactReferenceService,
       assertExpectedPostVersion,
@@ -429,57 +425,23 @@ export class TurboRunReviewService {
       }
     }
 
-    const postIdsToScheduleSet = new Set(postIdsToSchedule);
-    const approvalUpdates = await Promise.all(
-      selectedPostIds
-        .filter((postId) => !postIdsToScheduleSet.has(postId))
-        .map((postId) =>
-          transaction.post.updateMany({
-            data: {
-              reviewDecision: PersistedReviewDecision.APPROVED,
-              reviewVersionPinId: versionPinIds.get(postId),
-              reviewedAt: new Date(reviewedAt),
-            },
-            where: scopedWhere(orgId, { id: postId }),
-          }),
-        ),
-    );
-    if (approvalUpdates.some((result) => result.count !== 1)) {
-      throw new NotFoundException({
-        message: 'A canonical Post disappeared before approval completed.',
-      });
-    }
-
-    for (const postId of postIdsToSchedule) {
-      await scheduleApprovedReviewPost({
-        turboRunId,
-        createdByUserId,
-        isStrict: Boolean(credentialIds),
-        logger: this.logger,
-        orgId,
-        postId,
-        postLifecycleService: this.postLifecycleService,
-        reviewedAt,
-        transaction,
-        versionPinId: versionPinIds.get(postId),
-      });
-      const item = turboRunItems.find(
-        (candidate) => candidate.postId === postId,
-      );
-      if (item)
-        await scheduleReviewCopies({
-          accounts: copiesByPostId?.get(postId) ?? [],
-          actorUserId: createdByUserId,
-          item,
-          organizationId: orgId,
-          postId,
-          postLifecycleService: this.postLifecycleService,
-          publishApprovalsService: this.publishApprovalsService,
-          reviewedAt,
-          transaction,
-          turboRunId,
-        });
-    }
+    await recordUndatedApprovals({
+      orgId,
+      postIds: selectedPostIds.filter((id) => !postIdsToSchedule.includes(id)),
+      reviewedAt,
+      transaction,
+      versionPinIds,
+    });
+    await scheduleApprovedReviewPosts({
+      ...params,
+      copiesByPostId,
+      logger: this.logger,
+      postIds: postIdsToSchedule,
+      postLifecycleService: this.postLifecycleService,
+      publishApprovalsService: this.publishApprovalsService,
+      transaction,
+      versionPinIds,
+    });
 
     const batchUpdate = await writeTurboRunJsonAndItemRows(transaction, {
       turboRunId,

@@ -158,7 +158,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
         },
         platform: {
           description:
-            'Network the post is written for, such as x, linkedin, instagram or facebook. Required to save a new draft, connected or not: the reviewer sees the draft as that network shows it. With postId it changes the network of the draft; left out, the draft keeps it.',
+            'Network of the draft, such as x or linkedin. Required for a new draft.',
           type: 'string',
         },
         platforms: {
