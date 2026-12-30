@@ -307,6 +307,7 @@ describe('raw-cut clip pipeline integration', () => {
       logger,
       {} as never,
       {} as never,
+      { isAuthorizedMediaDeliveryEnabled: false } as never,
     );
   });
 

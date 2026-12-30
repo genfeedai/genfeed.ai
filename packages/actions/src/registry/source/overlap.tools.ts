@@ -57,7 +57,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
     description:
       'Create a post draft from supplied text for review. On MCP this never publishes or schedules: confirmed and existing-content publishing are rejected, and scheduledAt is ignored. Use create_scheduled_release for release drafts or confirmed scheduling. Existing-content publishing is available only in the Genfeed app.',
     mcpDescription:
-      'Save a reviewable draft from text or media. Name the network it is written for in platform; the draft needs no account, the person picks it when they approve. To change a draft you already saved, pass its postId and the same brandId instead of saving again: content and title replace the draft’s text and title, and mediaUrls replaces the ordered media (an empty list removes it). firstComment saves a first comment under the draft (Instagram hashtags go there, not in the caption); with postId it replaces the existing one. What you leave out stays as it is. A missing or foreign postId fails; it never makes a copy. This tool never publishes or schedules.',
+      'Save a reviewable draft from text or media. Name the network it is written for in platform; the draft needs no account, the person picks it when they approve. To change a draft you already saved, pass its postId and the same brandId instead of saving again: content, title and platform replace the draft’s text, title and network, and mediaUrls replaces the ordered media (an empty list removes it). firstComment saves a first comment under the draft (Instagram hashtags go there, not in the caption); with postId it replaces the existing one. What you leave out stays as it is. A missing or foreign postId fails; it never makes a copy. This tool never publishes or schedules.',
     mcpHiddenParameters: [
       'caption',
       'channelCaptions',
@@ -158,7 +158,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
         },
         platform: {
           description:
-            'Network the post is written for, such as x, linkedin, instagram or facebook. Required to save a new draft, connected or not: the reviewer sees the draft as that network shows it. A draft changed with postId keeps its network.',
+            'Network the post is written for, such as x, linkedin, instagram or facebook. Required to save a new draft, connected or not: the reviewer sees the draft as that network shows it. With postId it changes the network of the draft; left out, the draft keeps it.',
           type: 'string',
         },
         platforms: {
@@ -170,7 +170,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
         },
         postId: {
           description:
-            'MCP only. The postId of a draft already saved, as returned when it was saved. Pass the same brandId and the content, title or mediaUrls to change; the draft is updated in place and keeps what you leave out, and its visibility. An unavailable draft fails the call instead of saving a new one.',
+            'MCP only. The postId returned when a draft was saved. Pass the same brandId and the content, title, platform or mediaUrls to change; the draft is updated in place and keeps what you leave out, and its visibility. An unavailable draft fails the call instead of saving a new one.',
           minLength: 1,
           type: 'string',
         },

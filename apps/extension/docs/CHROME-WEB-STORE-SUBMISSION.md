@@ -1,6 +1,6 @@
 # Chrome Web Store Submission
 
-Everything the Developer Dashboard asks for, ready to paste, plus the order to do it in. Version 1.0.0 is public on the [Chrome Web Store](https://chromewebstore.google.com/detail/genfeedai/pelohjljpeloeegeldcdeejlkdogkpnd), last updated November 23, 2026. Version 1.1.0 is the next release and has not been submitted from this repository. Items marked **Owner** need the Genfeed Google account, a payment card or a reviewer account, and cannot be done from CI.
+Everything the Developer Dashboard asks for, ready to paste, plus the order to do it in. Google removed the published [item](https://chromewebstore.google.com/detail/genfeedai/pelohjljpeloeegeldcdeejlkdogkpnd) on December 28, 2026 for remotely hosted code (violation reference Blue Argon: a Sentry CDN URL in the bundle). Version 1.1.0 is the replacement and has not been submitted from this repository. Upload it to the same item, so the extension ID does not change. Items marked **Owner** need the Genfeed Google account, a payment card or a reviewer account, and cannot be done from CI.
 
 ## Order of work
 
@@ -17,7 +17,7 @@ The store item's ID is `pelohjljpeloeegeldcdeejlkdogkpnd`. Use it for `CHROME_EX
 
 The API only allows `chrome-extension://<CHROME_EXTENSION_ID>` as a CORS origin in production (`packages/libs/config/cors.config.ts`); with the variable unset the extension gets no access.
 
-The dashboard rejects an uploaded package whose manifest has a `key` field ("key field is not allowed in manifest"). The key is for development builds only, so the packaging workflow removes it, along with the `*.genfeed.localhost` development hosts, from `chrome-mv3-prod.zip` and fails if either is still there. Keep it in `package.json` for local builds, and never add it to a package you upload by hand.
+The dashboard rejects an uploaded package whose manifest has a `key` field ("key field is not allowed in manifest"). The key is for development builds only, so the packaging workflow removes it, along with the `*.genfeed.localhost` development hosts, from `chrome-mv3-prod.zip` and fails if either is still there, or if any file references a remotely hosted script. Keep it in `package.json` for local builds, and never add it to a package you upload by hand.
 
 ## Listing
 
@@ -79,6 +79,7 @@ Genfeed is an independent product and is not affiliated with or endorsed by any 
 | `tabs` | Reads the active tab's URL and title to save the right source, and watches tab navigation on X and LinkedIn to confirm a post the user published. Also opens Genfeed links. |
 | `downloads` | Saves a generated image or video from the user's library to disk, after the user clicks Download. |
 | `nativeMessaging` | Optional. Talks to the Genfeed local bridge the user installed themselves. Off by default. |
+| Host access: all sites (content script) | Listens for the Genfeed keyboard shortcuts and for requests from the right-click menu and side panel on the page the user is on. Page text is read only when the user asks. |
 | Host access: supported social sites | Adds the Genfeed button beside the reply box on the social sites listed in the manifest and reads the post the user is replying to, remixing or saving. With outlier scores on (the default), also reads the view counts, or like counts when X hides views, shown on X profiles, YouTube Videos tabs, Instagram Reels tabs and TikTok profiles to badge each post. |
 | Host access: `genfeed.ai`, `app.genfeed.ai`, `api.genfeed.ai` | Signs the user in and sends requests to the Genfeed API. |
 

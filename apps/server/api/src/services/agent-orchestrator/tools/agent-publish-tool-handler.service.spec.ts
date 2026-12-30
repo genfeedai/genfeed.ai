@@ -1920,7 +1920,12 @@ describe('create_post mediaUrls through the MCP (#9673)', () => {
     );
     const run = runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
       f.handler.createPost(
-        { content: 'Carousel caption', platform: 'instagram', ...params },
+        {
+          content: 'Carousel caption',
+          // Only a new draft has to name its network.
+          ...('postId' in params ? {} : { platform: 'instagram' }),
+          ...params,
+        },
         scopedContext('brand-1'),
       ),
     );

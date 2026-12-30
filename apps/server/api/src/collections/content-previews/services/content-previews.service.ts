@@ -300,7 +300,7 @@ export class ContentPreviewsService {
         {
           ...toPost(post),
           id: `item-${index + 1}`,
-          platform: post.platform ?? 'generic',
+          platform: post.platform,
           replies: replies.filter((reply) => reply.parentId === id).map(toPost),
         },
       ];
