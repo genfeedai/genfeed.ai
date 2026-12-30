@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { RateLimitService } from '@api/services/reply-bot/rate-limit.service';
 import { PrismaClient } from '@genfeedai/prisma';
 import { asConfigService } from '@libs/config/config.mock';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PrismaService } from '@libs/prisma/prisma.service';
 import { PrismaPg } from '@prisma/adapter-pg';
 
@@ -37,9 +37,11 @@ describe.skipIf(!connectionString)('reply bot limits on PostgreSQL', () => {
     ? new PrismaClient({ adapter: new PrismaPg({ connectionString }) })
     : null;
   const errors: unknown[] = [];
-  const logger = {
-    error: (_message: string, error: unknown) => errors.push(error),
-  } as unknown as LoggerService;
+  const logger = createMockLogger({
+    error: vi.fn((_message: string, error?: unknown) => {
+      errors.push(error);
+    }),
+  });
   const processes = pools.map((prisma) => new RateLimitService(logger, prisma));
 
   const suffix = randomUUID().slice(0, 8);
