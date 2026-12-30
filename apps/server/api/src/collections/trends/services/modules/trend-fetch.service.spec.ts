@@ -539,7 +539,7 @@ describe('TrendFetchService', () => {
         'brand-1',
       );
 
-      expect(world.calls[0].args).toEqual(['org-1', 'brand-1', 20]);
+      expect(world.calls[0].args).toEqual([20]);
       expect(result).toMatchObject([
         {
           growthRate: 96,
