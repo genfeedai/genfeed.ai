@@ -91,7 +91,7 @@ export function useReviewQueueContent(
     TurboRunsService.getInstance(token),
   );
   const { address, changeAddress } = useReviewAddress();
-  const { turboRunId, filters, view } = address;
+  const { turboRunId, filters } = address;
   const [selectedPostId, setSelectedPostId] = useSelectedIdParam();
   const { assignDraft, confirmDiscard, decideDrafts, isActioning } =
     useReviewDraftActions();
@@ -244,6 +244,17 @@ export function useReviewQueueContent(
   ) {
     setPinnedRef(toPieceRef(defaultPiece));
   }
+  // The address follows a moment after a decision; the piece it still names
+  // was just decided, so it is not missing.
+  const isPieceMissing =
+    !isLoading &&
+    address.piece !== null &&
+    linkedPiece === null &&
+    !decidedKeys.has(getPieceKey(address.piece));
+  // A link that names a piece never opens another one in its place: the
+  // reviewer could decide on something they were not asked about (#15179). The
+  // whole queue shows instead, with nothing picked.
+  const view = isPieceMissing ? 'all' : address.view;
   const activePiece = view === 'all' ? null : (linkedPiece ?? defaultPiece);
   const activeRunId = activePiece?.kind === 'draft' ? activePiece.run.id : null;
 
@@ -513,12 +524,8 @@ export function useReviewQueueContent(
     getPlan,
     held,
     isActioning,
-    // The address follows a moment after a decision; the piece it still names
-    // was just decided, so it is not missing.
     isLinkedPieceMissing:
-      (address.piece
-        ? linkedPiece === null && !decidedKeys.has(getPieceKey(address.piece))
-        : turboRunId !== null && !batch) &&
+      (address.piece ? isPieceMissing : turboRunId !== null && !batch) &&
       !isLoading &&
       linkedRunQuery.error === null &&
       approvals.error === null,

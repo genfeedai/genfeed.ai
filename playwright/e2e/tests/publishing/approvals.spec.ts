@@ -317,6 +317,27 @@ test.describe('Publishing: Approvals', () => {
     await assertNoErrorBoundaryFallback(page, ROUTE);
   });
 
+  test('keeps the queue unpicked when a link names a request that is gone', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
+    await mockApprovals(page);
+    await page.goto(`${ROUTE}?approval=mcp_approval%3Aelsewhere`, {
+      waitUntil: 'domcontentloaded',
+    });
+
+    await expect(
+      page.getByText(/already resolved, or it is not visible to you/),
+    ).toBeVisible();
+    await expect(page.getByRole('main').getByRole('checkbox')).toHaveCount(4);
+    // Nothing to approve or refuse until the reviewer picks a piece.
+    await expect(
+      page.getByRole('button', { exact: true, name: 'Refuse' }),
+    ).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath('missing.png') });
+    await assertNoErrorBoundaryFallback(page, ROUTE);
+  });
+
   test('says which earlier decisions shaped a piece', async ({
     authenticatedPage: page,
   }, testInfo) => {

@@ -1195,7 +1195,29 @@ describe('Approvals page', () => {
       expect(
         screen.getByText(/already resolved, or it is not visible/),
       ).toBeVisible();
+      expect(screen.getByText('Caption of b1')).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
       expect(address()).toBe(`${BASE}/run-a/deleted`);
+    });
+
+    it('never offers another request in place of the one a link names', async () => {
+      fixture.inbox.getPendingItems.mockResolvedValue([
+        request({ id: 'mcp_approval:other', actionTitle: 'Other request' }),
+      ]);
+      openPage('?approval=mcp_approval%3Aelsewhere');
+
+      expect(
+        await screen.findByText(/already resolved, or it is not visible/),
+      ).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Refuse' })).toBeNull();
+
+      // The queue stays: the reviewer opens the other request on purpose.
+      await userEvent.click(screen.getByText('Other request'));
+      expect(
+        await screen.findByRole('button', { name: 'Approve' }),
+      ).toBeVisible();
+      expect(address()).toBe(`${BASE}?approval=mcp_approval%3Aother`);
     });
 
     it.each([
