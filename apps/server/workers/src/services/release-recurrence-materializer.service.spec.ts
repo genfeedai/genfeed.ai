@@ -147,6 +147,8 @@ describe('ReleaseRecurrenceMaterializerService', () => {
         message: expect.stringContaining('It allows: Only me.'),
       },
       targetExecutionState: TargetExecutionState.FAILED,
+      targetValidationIssues: [expect.stringContaining('It allows: Only me.')],
+      targetValidationState: 'invalid',
     });
   });
 

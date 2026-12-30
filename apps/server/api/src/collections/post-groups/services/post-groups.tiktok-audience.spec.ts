@@ -337,7 +337,7 @@ describe('booking a TikTok post with a privacy status', () => {
         settings: { musicUsageAccepted: true, privacyLevel: level },
       });
 
-    it.each([
+    const refusals: [string, Row | undefined][] = [
       ['now', undefined],
       [
         'from before this reason had its own code',
@@ -347,35 +347,54 @@ describe('booking a TikTok post with a privacy status', () => {
             'This privacy status is not available for this TikTok account.',
         },
       ],
-    ])('is sent again with another level: %s', async (_name, error) => {
-      const refused = await createRefused(error);
+    ];
 
-      await choose(refused, 'private');
-      await world.service.publishTargetNow(
-        ORG,
-        MEMBER,
-        refused.id,
-        String(refused.post.id),
-      );
+    it.each(refusals)(
+      'is sent again with another level: %s',
+      async (_name, error) => {
+        const refused = await createRefused(error);
 
-      expect(refused.post).toMatchObject({
-        targetExecutionState: SCHEDULED,
-        targetSettings: { privacyLevel: 'private' },
-        targetValidationState: TargetValidationState.VALID,
+        await choose(refused, 'private');
+        await world.service.publishTargetNow(
+          ORG,
+          MEMBER,
+          refused.id,
+          String(refused.post.id),
+        );
+
+        expect(refused.post).toMatchObject({
+          targetExecutionState: SCHEDULED,
+          targetSettings: { privacyLevel: 'private' },
+          targetValidationState: TargetValidationState.VALID,
+        });
+        expect(world.jobs).toMatchObject([{ postId: refused.post.id }]);
+      },
+    );
+
+    it.each(refusals)(
+      'can be given a new date with another level: %s',
+      async (_name, error) => {
+        const refused = await createRefused(error);
+        await choose(refused, 'private');
+
+        await schedule(refused, LATER);
+
+        expect(refused.post).toMatchObject({
+          scheduledDate: new Date(LATER),
+          targetExecutionState: SCHEDULED,
+        });
+      },
+    );
+
+    it('is not given a new date when TikTok rejected the content itself', async () => {
+      const refused = await createRefused({
+        code: 'content_rejected',
+        message: 'TikTok rejected this video.',
       });
-      expect(world.jobs).toMatchObject([{ postId: refused.post.id }]);
-    });
-
-    it('can be given a new date with another level', async () => {
-      const refused = await createRefused();
       await choose(refused, 'private');
 
-      await schedule(refused, LATER);
-
-      expect(refused.post).toMatchObject({
-        scheduledDate: new Date(LATER),
-        targetExecutionState: SCHEDULED,
-      });
+      await expect(schedule(refused, LATER)).rejects.toThrow();
+      expect(refused.post.targetExecutionState).toBe(FAILED);
     });
 
     it('is refused again with the same level, and says which are allowed', async () => {

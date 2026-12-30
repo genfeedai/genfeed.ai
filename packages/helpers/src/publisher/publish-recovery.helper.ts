@@ -5,6 +5,23 @@ const LEGACY_TIKTOK_PRIVACY =
   /privacy status is not available for this TikTok account/i;
 
 /**
+ * Older posts stored a refused TikTok privacy status as rejected content.
+ * Nothing was sent, and booking checks the status again, so the owner may pick
+ * another one and book the post again.
+ */
+export function isLegacyTikTokPrivacyRefusal(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === 'content_rejected' &&
+    'message' in error &&
+    typeof error.message === 'string' &&
+    LEGACY_TIKTOK_PRIVACY.test(error.message)
+  );
+}
+
+/**
  * A provider's automatic retry budget can be exhausted even when a manual
  * attempt is safe. Only known blockers require a fix before resubmission.
  */
@@ -23,16 +40,7 @@ export function publishRecovery(error: unknown) {
     case 'duplicate_content':
       return 'fixDuplicate';
     case 'content_rejected':
-      // Older posts stored a refused TikTok privacy status as rejected content.
-      // Nothing was sent, and booking checks the status again, so the owner
-      // picks another one and retries.
-      if (
-        'message' in error &&
-        typeof error.message === 'string' &&
-        LEGACY_TIKTOK_PRIVACY.test(error.message)
-      )
-        return null;
-      return 'fixContent';
+      return isLegacyTikTokPrivacyRefusal(error) ? null : 'fixContent';
     case 'channel_target_invalid':
     case 'media_rejected':
     case 'x_quoted_post_unavailable':

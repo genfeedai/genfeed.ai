@@ -5,7 +5,10 @@ import {
   toChannelTargetError,
 } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import { createPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
-import { assertBookableChannelTarget } from '@api/collections/posts/services/tiktok-booking-check.util';
+import {
+  assertBookableChannelTarget,
+  tikTokValidationColumns,
+} from '@api/collections/posts/services/tiktok-booking-check.util';
 import type { PublishApprovalsService } from '@api/index';
 import { ReleaseStatus, TargetExecutionState } from '@genfeedai/contracts';
 import {
@@ -433,6 +436,7 @@ export class ReleaseRecurrenceMaterializerService {
       targetExecutionState = TargetExecutionState.FAILED;
       const channelError = toChannelTargetError(error.validation);
       targetError = channelError ? this.toJson(channelError) : Prisma.JsonNull;
+      checkedColumns = tikTokValidationColumns(error.validation);
       this.logger.warn(`${this.logContext} materialized target is invalid`, {
         error: error.message,
         groupId: context.group.id,

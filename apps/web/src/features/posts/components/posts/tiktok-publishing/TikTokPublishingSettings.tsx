@@ -107,8 +107,10 @@ export default function TikTokPublishingSettings({
   const options = TIKTOK_PRIVACY_OPTIONS.filter((option) =>
     capabilities?.privacyLevelOptions.includes(option.providerValue),
   );
+  // A level saved without consent is not selected again, but still refused.
+  const namedPrivacy = selectedPrivacy || post.targetSettings?.privacyLevel;
   const refusedPrivacy = TIKTOK_PRIVACY_OPTIONS.find(
-    (option) => option.value === selectedPrivacy && !options.includes(option),
+    (option) => option.value === namedPrivacy && !options.includes(option),
   );
   const hasVideo = post.ingredients.length === 1;
   const metadata = post.ingredients[0]?.metadata;
