@@ -11,6 +11,7 @@ import type {
   IHarnessGoodFeedbackEntry,
   IHarnessPlatformRule,
   IHarnessProfilePlatformRules,
+  IHarnessProfileRules,
 } from '@genfeedai/contracts/interfaces';
 import { isRuleForPlatform } from '@genfeedai/harness';
 import { readString } from '@genfeedai/utils/data/extract.util';
@@ -269,4 +270,27 @@ export function readStatus(value: unknown): HarnessProfileStatus {
 
 export function mergeUnique(...lists: (string[] | undefined)[]): string[] {
   return Array.from(new Set(lists.flatMap((list) => list ?? [])));
+}
+
+/** Every rule written in the profile's `rules` record, across its lists. */
+export function profileRuleLines(rules: IHarnessProfileRules = {}): string[] {
+  return [
+    ...(rules.systemDirectives ?? []),
+    ...(rules.styleDirectives ?? []),
+    ...(rules.evaluationCriteria ?? []),
+  ];
+}
+
+/** The `rules` record with every line that is exactly `from` changed to `to`. */
+export function replaceProfileRuleLine(
+  rules: IHarnessProfileRules,
+  from: string,
+  to: string,
+): IHarnessProfileRules {
+  return Object.fromEntries(
+    Object.entries(rules).map(([key, lines]) => [
+      key,
+      (lines ?? []).map((line: string) => (line === from ? to : line)),
+    ]),
+  );
 }

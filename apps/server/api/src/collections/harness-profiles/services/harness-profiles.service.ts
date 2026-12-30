@@ -18,6 +18,11 @@ import {
   withoutLimitedRules,
 } from '@api/collections/harness-profiles/utils/harness-profile-readers.util';
 import { resolveRefusalLessons } from '@api/collections/harness-profiles/utils/refusal-lessons.util';
+import {
+  type HarnessRuleRewriteState,
+  RULE_REWRITE_CONTENT_KEY,
+  readRuleRewriteState,
+} from '@api/collections/harness-profiles/utils/rule-rewrite-state.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ExpertHarnessDraft } from '@api/services/expert-path/utils/expert-harness-draft.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -326,7 +331,14 @@ export class HarnessProfilesService {
     }
 
     const snapshot = readRecord(target.snapshot);
-    const content = toPrismaJson(readRecord(snapshot.content));
+    // Which suggestions were decided is not part of the brand's rules, so an
+    // earlier revision must not bring a decided one back.
+    const content = toPrismaJson({
+      ...readRecord(snapshot.content),
+      [RULE_REWRITE_CONTENT_KEY]: readRecord(existing.content)[
+        RULE_REWRITE_CONTENT_KEY
+      ],
+    });
     const isDefault = Boolean(snapshot.isDefault);
     const change: HarnessProfileChange = {
       actorUserId: userId,
@@ -464,6 +476,70 @@ export class HarnessProfilesService {
       profileId: updated.id,
     });
     return { added, profile: updated };
+  }
+
+  /**
+   * Changes the server-only rule suggestion state, and optionally the content
+   * rules with it, as one revision. `write` sees the row as locked by this
+   * transaction, and returns null to change nothing.
+   */
+  async writeRuleRewrite(params: {
+    change: HarnessProfileChange;
+    organizationId: string;
+    profileId: string;
+    write: (current: {
+      guardrails: string[];
+      rules: IHarnessProfileRules;
+      state: HarnessRuleRewriteState;
+    }) => {
+      guardrails?: string[];
+      rules?: IHarnessProfileRules;
+      state: HarnessRuleRewriteState;
+    } | null;
+  }): Promise<void> {
+    const { change, organizationId, profileId } = params;
+    const unchanged = new Error('rule rewrite unchanged');
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const where = scopedWhere(organizationId, { id: profileId });
+        const [locked] = await tx.harnessProfile.updateManyAndReturn({
+          data: { currentVersion: { increment: 1 } },
+          where,
+        });
+        if (!locked) {
+          throw new NotFoundException('Harness profile');
+        }
+        const content = readRecord(locked.content);
+        const next = params.write({
+          guardrails: readStringArray(content.guardrails),
+          rules: readStringArrayRecord(content.rules) as IHarnessProfileRules,
+          state: readRuleRewriteState(content[RULE_REWRITE_CONTENT_KEY]),
+        });
+        if (!next) {
+          // Rolls the version bump back.
+          throw unchanged;
+        }
+        const [updated] = await tx.harnessProfile.updateManyAndReturn({
+          data: {
+            content: toPrismaJson({
+              ...content,
+              ...(next.guardrails ? { guardrails: next.guardrails } : {}),
+              ...(next.rules ? { rules: next.rules } : {}),
+              [RULE_REWRITE_CONTENT_KEY]: next.state,
+            }),
+          },
+          where,
+        });
+        if (!updated) {
+          throw new NotFoundException('Harness profile');
+        }
+        await this.recordRevision(tx, updated, change);
+      });
+    } catch (error) {
+      if (error !== unchanged) {
+        throw error;
+      }
+    }
   }
 
   async remove(
@@ -711,6 +787,7 @@ export class HarnessProfilesService {
       positioning: readPositioning(data.positioning),
       profileType: HARNESS_PROFILE_TYPE,
       rules: readStringArrayRecord(data.rules) as IHarnessProfileRules,
+      ruleRewrite: readRuleRewriteState(data[RULE_REWRITE_CONTENT_KEY]),
       scope: readScope(profile.scope),
       status: readStatus(profile.status),
       structure: readStringArrayRecord(

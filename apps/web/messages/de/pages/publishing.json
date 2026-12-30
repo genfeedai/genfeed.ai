@@ -709,6 +709,24 @@
       "network": "Netzwerk",
       "time": "Geht raus",
       "notChosen": "Nicht ausgewählt"
+    },
+    "ruleRewrite": {
+      "title": "Vorgeschlagene Markenregel",
+      "reasons": {
+        "off_voice": "Du hast {count} Entwürfe abgelehnt, weil sie nicht nach dir klangen.",
+        "weak_idea": "Du hast {count} Entwürfe abgelehnt, weil die Idee schwach war.",
+        "wrong_facts": "Du hast {count} Entwürfe abgelehnt, weil die Fakten falsch waren.",
+        "other": "Du hast {count} Entwürfe abgelehnt und den Grund in deinen Notizen genannt."
+      },
+      "now": "Jetzt:",
+      "better": "Besser:",
+      "added": "Neue Regel:",
+      "accept": "Neue Regel verwenden",
+      "keep": "Alte behalten",
+      "keepAll": "Regeln so lassen",
+      "saved": "Die neue Regel ist gespeichert. Neue Entwürfe folgen ihr.",
+      "changed": "Die Regel wurde inzwischen geändert, deshalb wurde nichts ersetzt.",
+      "failed": "Deine Auswahl konnte nicht gespeichert werden. Bitte versuche es erneut."
     }
   },
   "newsletter": {

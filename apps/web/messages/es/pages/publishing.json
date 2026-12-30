@@ -709,6 +709,24 @@
       "network": "Red",
       "time": "Sale",
       "notChosen": "Sin elegir"
+    },
+    "ruleRewrite": {
+      "title": "Regla de marca sugerida",
+      "reasons": {
+        "off_voice": "Rechazaste {count} borradores porque no sonaban como tú.",
+        "weak_idea": "Rechazaste {count} borradores porque la idea era floja.",
+        "wrong_facts": "Rechazaste {count} borradores porque los datos eran incorrectos.",
+        "other": "Rechazaste {count} borradores y explicaste el motivo en tus notas."
+      },
+      "now": "Ahora:",
+      "better": "Mejor:",
+      "added": "Regla nueva:",
+      "accept": "Usar la regla nueva",
+      "keep": "Mantener la anterior",
+      "keepAll": "Dejar las reglas como están",
+      "saved": "La regla nueva se ha guardado. Los próximos borradores la seguirán.",
+      "changed": "La regla cambió mientras tanto, así que no se sustituyó nada.",
+      "failed": "No se pudo guardar tu elección. Inténtalo de nuevo."
     }
   },
   "newsletter": {

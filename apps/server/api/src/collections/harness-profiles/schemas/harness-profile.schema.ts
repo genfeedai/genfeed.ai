@@ -1,3 +1,4 @@
+import type { HarnessRuleRewriteState } from '@api/collections/harness-profiles/utils/rule-rewrite-state.util';
 import type { IHarnessProfile } from '@genfeedai/contracts/interfaces';
 import type { HarnessProfile as PrismaHarnessProfile } from '@genfeedai/prisma';
 
@@ -25,4 +26,7 @@ export interface HarnessProfileDocument
       | 'scope'
       | 'status'
     >,
-    HarnessProfileData {}
+    HarnessProfileData {
+  /** Server-only; see `HarnessRuleRewriteService`. */
+  ruleRewrite?: HarnessRuleRewriteState;
+}
