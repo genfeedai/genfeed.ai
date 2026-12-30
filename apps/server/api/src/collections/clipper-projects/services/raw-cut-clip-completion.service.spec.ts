@@ -37,6 +37,24 @@ function makeClip(
   } as ClipperResultDocument;
 }
 
+const GOOD_REPORT = {
+  decodeOk: true,
+  detectLog: '',
+  loudnessLog: '-16 LUFS',
+  probeJson: JSON.stringify({
+    format: { duration: '10' },
+    streams: [
+      {
+        codec_name: 'h264',
+        codec_type: 'video',
+        height: 1920,
+        width: 1080,
+      },
+      { codec_name: 'aac', codec_type: 'audio' },
+    ],
+  }),
+};
+
 describe('RawCutClipCompletionService', () => {
   let service: RawCutClipCompletionService;
   let clipperLibraryLinkService: {
@@ -111,23 +129,7 @@ describe('RawCutClipCompletionService', () => {
         async (key: string) => `https://storage.test/${key}?signature=1`,
       ),
       watermarkExport: vi.fn(),
-      inspectVideoQa: vi.fn().mockResolvedValue({
-        decodeOk: true,
-        detectLog: '',
-        loudnessLog: '-16 LUFS',
-        probeJson: JSON.stringify({
-          format: { duration: '10' },
-          streams: [
-            {
-              codec_name: 'h264',
-              codec_type: 'video',
-              height: 1920,
-              width: 1080,
-            },
-            { codec_name: 'aac', codec_type: 'audio' },
-          ],
-        }),
-      }),
+      inspectVideoQa: vi.fn().mockResolvedValue(GOOD_REPORT),
     };
 
     service = new RawCutClipCompletionService(
@@ -618,13 +620,12 @@ describe('RawCutClipCompletionService', () => {
 
     it('finishes however long it waited, once the stored file can be read', async () => {
       waiting(180);
-      const report: unknown = await filesClientService.inspectVideoQa();
       // Private delivery: only a signed address can be downloaded.
       filesClientService.inspectVideoQa.mockImplementation(
         async (input: { videoUrl: string }) => {
           if (!input.videoUrl.includes('signature='))
             throw new Error('Media download failed');
-          return report;
+          return GOOD_REPORT;
         },
       );
 
