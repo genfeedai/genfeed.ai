@@ -10,7 +10,6 @@ import { getAgentTypeConfig } from '@api/services/agent-orchestrator/constants/a
 import type {
   AgentChatContext,
   AgentChatRequest,
-  AgentTurnAcknowledgement,
 } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import { SYSTEM_PROMPT_MANAGER } from '@api/services/agent-spawn/constants/spawn-system-prompt.constant';
 import {
@@ -25,7 +24,10 @@ import {
   type AgentType,
   normalizeAgentAutonomyMode,
 } from '@genfeedai/contracts';
-import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
+import type {
+  AgentToolResult,
+  AgentTurnAcknowledgement,
+} from '@genfeedai/contracts/interfaces';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
