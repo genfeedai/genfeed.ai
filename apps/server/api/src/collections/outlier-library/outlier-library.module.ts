@@ -2,6 +2,7 @@ import { OutlierLibraryController } from '@api/collections/outlier-library/contr
 import { OutlierCreatorReaderService } from '@api/collections/outlier-library/readers/outlier-creator-reader.service';
 import { OutlierAnalysisBudgetService } from '@api/collections/outlier-library/services/outlier-analysis-budget.service';
 import { OutlierBrandNicheService } from '@api/collections/outlier-library/services/outlier-brand-niche.service';
+import { OutlierCreatorAvatarService } from '@api/collections/outlier-library/services/outlier-creator-avatar.service';
 import { OutlierCreatorNicheService } from '@api/collections/outlier-library/services/outlier-creator-niche.service';
 import { OutlierCreatorSeedService } from '@api/collections/outlier-library/services/outlier-creator-seed.service';
 import { OutlierLibraryService } from '@api/collections/outlier-library/services/outlier-library.service';
@@ -34,6 +35,7 @@ import { Module } from '@nestjs/common';
   providers: [
     OutlierAnalysisBudgetService,
     OutlierBrandNicheService,
+    OutlierCreatorAvatarService,
     OutlierCreatorNicheService,
     OutlierCreatorReaderService,
     OutlierCreatorSeedService,

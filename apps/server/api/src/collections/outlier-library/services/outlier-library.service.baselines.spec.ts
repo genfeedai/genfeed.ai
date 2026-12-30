@@ -8,7 +8,7 @@ const READ_AT = new Date('2026-11-28T00:00:00.000Z');
 function serviceWith(rows: unknown[]) {
   const findMany = vi.fn().mockResolvedValue(rows);
   const prisma = asPrismaService({ outlierCreator: { findMany } });
-  return { findMany, service: new OutlierLibraryService(prisma) };
+  return { findMany, service: new OutlierLibraryService(prisma, {} as never) };
 }
 
 describe('OutlierLibraryService.listCreatorBaselines (#11888)', () => {

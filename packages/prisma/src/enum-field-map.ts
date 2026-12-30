@@ -6818,6 +6818,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
   },
   OutlierCreator: {
     allFields: [
+      'avatarStorageKey',
       'avatarUrl',
       'createdAt',
       'displayName',

@@ -3,6 +3,11 @@ import { AgentStreamPublisherService } from '@api/services/agent-orchestrator/ag
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { testId } from '@helpers/testing/test-id.helper';
 
+vi.mock('@libs/media/media-url.util', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  signCdnUrl: (url: string) => `${url}?signed`,
+}));
+
 const CHANNEL = 'agent-chat';
 
 // #2517 default fallbacks — must mirror DEFAULT_COALESCE_WINDOW_MS /
@@ -1294,6 +1299,26 @@ describe('authorized media stream projection', () => {
       'provider.test',
     );
     expect(issuer.projectIngredients).toHaveBeenCalledWith(scope, [id]);
+  });
+
+  it('signs stored profile pictures on a live card that carries no media record', async () => {
+    const avatarUrl =
+      'https://cdn.example/ingredients/social-avatars/outlier-creator-1-abc';
+    const publisher = new AgentStreamPublisherService(
+      { publish: vi.fn() } as never,
+      mockLoggerService as never,
+      undefined,
+      undefined,
+      { isAuthorizedMediaDeliveryEnabled: true, mediaUrlConfig: {} } as never,
+    );
+
+    const projected = await publisher.projectMediaPayload({
+      author: { avatarUrl },
+      threadId: testId('thread'),
+      userId: testId('user'),
+    });
+
+    expect(projected.author.avatarUrl).toBe(`${avatarUrl}?signed`);
   });
 
   it('signs no media for a member whose access to the thread is gone (#9962)', async () => {
