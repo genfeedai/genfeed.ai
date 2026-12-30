@@ -1,3 +1,4 @@
+import { classifyStripeFailure } from '@api/services/integrations/stripe/services/stripe-error.util';
 import {
   type CheckoutOffer,
   creditPackTotalCredits,
@@ -8,6 +9,8 @@ import {
   PAYG_MIN_PURCHASE_USD,
   resolvePaygCreditPack,
 } from '@genfeedai/pricing';
+import type { LoggerService } from '@libs/logger/logger.service';
+import { traced } from '@libs/tracing/traced';
 import { BadRequestException } from '@nestjs/common';
 import type Stripe from 'stripe';
 
@@ -17,7 +20,7 @@ import type Stripe from 'stripe';
  * grants credits by those rates, so a price edited only in Stripe would have
  * payments refused.
  */
-export function matchesPaygRates(
+function matchesPaygRates(
   price: Pick<Stripe.Price, 'currency' | 'currency_options'>,
 ): boolean {
   return (
@@ -32,6 +35,36 @@ export function matchesPaygRates(
     )
   );
 }
+
+/**
+ * Reports a credits price edited in Stripe but not in `@genfeedai/pricing` on
+ * every production start, before a buyer is charged and refused. It only
+ * reports: one drifted currency must not stop the API or the other currencies.
+ */
+export const reportPaygPriceDrift = traced(
+  'reportPaygPriceDrift',
+  async (
+    stripe: Pick<Stripe, 'prices'>,
+    logger: Pick<LoggerService, 'error'>,
+    paygPriceId: string | undefined,
+  ): Promise<void> => {
+    if (!paygPriceId) return;
+    try {
+      const price = await stripe.prices.retrieve(paygPriceId, {
+        expand: ['currency_options'],
+      });
+      if (!matchesPaygRates(price)) {
+        logger.error('Stripe credits price differs from the published rates', {
+          category: 'configuration',
+        });
+      }
+    } catch (error: unknown) {
+      logger.error('Stripe credits price check failed', {
+        category: classifyStripeFailure(error),
+      });
+    }
+  },
+);
 
 /**
  * Guard a PAYG credit top-up quantity against the flat top-up bounds.

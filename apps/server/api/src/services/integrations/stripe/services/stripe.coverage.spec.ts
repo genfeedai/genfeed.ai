@@ -379,7 +379,7 @@ describe('StripeService — coverage spec', () => {
         ).resolves.toBeUndefined();
         expect(
           production.loggerMock.error.mock.calls.map(([message]) => message),
-        ).toEqual(reported.map((text) => `StripeService ${text}`));
+        ).toEqual(reported.map((text) => `Stripe ${text}`));
       },
     );
 
