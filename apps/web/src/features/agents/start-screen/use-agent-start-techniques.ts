@@ -7,6 +7,7 @@ import {
   type WorkflowApiService,
 } from '@/features/workflows/services/workflow-api';
 import { pickTechniques } from './pick-techniques.util';
+import { withPictureShapes } from './picture-shape.util';
 
 const NO_TECHNIQUES: AgentStartTechnique[] = [];
 
@@ -14,7 +15,7 @@ const NO_TECHNIQUES: AgentStartTechnique[] = [];
 export function useAgentStartTechniques() {
   const query = useAuthedQuery<WorkflowApiService, AgentStartTechnique[]>({
     queryFn: async (workflows) =>
-      pickTechniques(await workflows.listTemplates()),
+      withPictureShapes(pickTechniques(await workflows.listTemplates())),
     queryKey: ['agent-start-techniques'],
     service: createWorkflowApiService,
   });

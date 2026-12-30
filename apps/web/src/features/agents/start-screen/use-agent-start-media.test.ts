@@ -31,6 +31,7 @@ describe('pickStartOutputs', () => {
 
     expect(picked).toEqual([
       {
+        aspectRatio: undefined,
         id: 'good',
         pictureUrl: 'https://cdn.test/good.webp',
         prompt: 'Prompt good',
@@ -48,6 +49,16 @@ describe('pickStartOutputs', () => {
     expect(picked.map(({ id }) => id)).toEqual(['a', 'c', 'd', 'e']);
   });
 
+  it('takes the shape from the stored size', () => {
+    const [picked] = pickStartOutputs([
+      output('wide', {
+        metadata: { height: 1080, width: 1920 } as IIngredient['metadata'],
+      }),
+    ]);
+
+    expect(picked.aspectRatio).toBe('1920 / 1080');
+  });
+
   it('prefers the words the person typed over the enhanced prompt', () => {
     const [picked] = pickStartOutputs([
       output('a', {
@@ -61,6 +72,19 @@ describe('pickStartOutputs', () => {
 });
 
 describe('pickStartTrends', () => {
+  it('shows a YouTube picture wide, which cuts its black bars', () => {
+    const metadata = { thumbnailUrl: 'https://cdn.test/hqdefault.jpg' };
+    const picked = pickStartTrends([
+      trend('yt', { metadata, platform: 'youtube' }),
+      trend('tt', { metadata }),
+    ]);
+
+    expect(picked.map(({ aspectRatio }) => aspectRatio)).toEqual([
+      '16 / 9',
+      undefined,
+    ]);
+  });
+
   it('uses the trend’s own preview and drops a trend without one', () => {
     const picked = pickStartTrends([
       trend('none'),
