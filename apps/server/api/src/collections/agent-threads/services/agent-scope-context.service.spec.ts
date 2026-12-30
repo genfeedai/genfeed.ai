@@ -17,10 +17,6 @@ function threadRow(overrides: Record<string, unknown> = {}) {
     contextVersion: 3,
     id: THREAD_ID,
     isDeleted: false,
-    isLegacyBrandFallbackEligible: false,
-    legacyBrandFallbackCount: 0,
-    legacyBrandFallbackLastBrandId: null,
-    legacyBrandFallbackLastSource: null,
     organizationId: ORGANIZATION_ID,
     scopeChangeProvenance: [],
     userId: USER_ID,
@@ -31,7 +27,6 @@ function threadRow(overrides: Record<string, unknown> = {}) {
 describe('AgentScopeContextService', () => {
   let service: AgentScopeContextService;
   let prisma: {
-    agentMessage: { findFirst: ReturnType<typeof vi.fn> };
     agentThread: {
       findFirst: ReturnType<typeof vi.fn>;
       updateMany: ReturnType<typeof vi.fn>;
@@ -43,7 +38,6 @@ describe('AgentScopeContextService', () => {
 
   beforeEach(() => {
     prisma = {
-      agentMessage: { findFirst: vi.fn() },
       agentThread: {
         findFirst: vi.fn(),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -93,15 +87,6 @@ describe('AgentScopeContextService', () => {
           userId: USER_ID,
         },
       }),
-    );
-    expect(logger.log).toHaveBeenCalledWith(
-      'agent_context_compatibility_read',
-      {
-        organizationId: ORGANIZATION_ID,
-        resolution: 'current',
-        source: 'explicit_thread_scope',
-        telemetryQueryVersion: 1,
-      },
     );
   });
 
@@ -154,7 +139,6 @@ describe('AgentScopeContextService', () => {
       data: expect.objectContaining({
         brandId: BRAND_ID,
         contextVersion: { increment: 1 },
-        isLegacyBrandFallbackEligible: false,
         scopeChangeProvenance: [
           expect.objectContaining({
             actorUserId: USER_ID,
@@ -174,35 +158,6 @@ describe('AgentScopeContextService', () => {
         userId: USER_ID,
       },
     });
-  });
-
-  it('canonicalizes an explicitly brandless legacy thread through CAS', async () => {
-    const original = threadRow({
-      brandId: null,
-      isLegacyBrandFallbackEligible: true,
-    });
-    const updated = threadRow({ brandId: null, contextVersion: 4 });
-    prisma.agentThread.findFirst
-      .mockResolvedValueOnce(original)
-      .mockResolvedValueOnce(updated);
-
-    await service.mutateBrandScope({
-      brandId: null,
-      expectedContextVersion: 3,
-      organizationId: ORGANIZATION_ID,
-      threadId: THREAD_ID,
-      userId: USER_ID,
-    });
-
-    expect(prisma.agentThread.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          brandId: null,
-          contextVersion: { increment: 1 },
-          isLegacyBrandFallbackEligible: false,
-        }),
-      }),
-    );
   });
 
   it('rejects a brand outside the authenticated organization before CAS', async () => {
@@ -240,97 +195,12 @@ describe('AgentScopeContextService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it('uses and records the bounded legacy execution-policy fallback', async () => {
-    prisma.agentThread.findFirst.mockResolvedValue(
-      threadRow({
-        brandId: null,
-        isLegacyBrandFallbackEligible: true,
-      }),
-    );
-
-    const prepared = await service.prepareForTurn({
-      organizationId: ORGANIZATION_ID,
-      policyBrandId: BRAND_ID,
-      threadId: THREAD_ID,
-      userId: USER_ID,
-    });
-
-    expect(prepared.existingScope).toEqual(
-      expect.objectContaining({
-        brandId: BRAND_ID,
-        isLegacyFallback: true,
-        source: 'legacy_execution_policy',
-      }),
-    );
-    expect(prisma.agentThread.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          legacyBrandFallbackCount: { increment: 1 },
-          legacyBrandFallbackLastBrandId: BRAND_ID,
-          legacyBrandFallbackLastSource: 'legacy_execution_policy',
-        }),
-      }),
-    );
-  });
-
-  it('expires legacy inference after the bounded compatibility window', async () => {
-    prisma.agentThread.findFirst.mockResolvedValue(
-      threadRow({
-        brandId: null,
-        isLegacyBrandFallbackEligible: true,
-        legacyBrandFallbackCount: 20,
-      }),
-    );
-
-    await expect(
-      service.prepareForTurn({
-        organizationId: ORGANIZATION_ID,
-        policyBrandId: BRAND_ID,
-        threadId: THREAD_ID,
-        userId: USER_ID,
-      }),
-    ).rejects.toMatchObject({
-      response: expect.objectContaining({
-        code: 'legacy_agent_context_upgrade_required',
-      }),
-    });
-    expect(prisma.agentThread.updateMany).not.toHaveBeenCalled();
-  });
-
-  it('emits content-free compatibility telemetry for bounded legacy reads', async () => {
-    prisma.agentThread.findFirst.mockResolvedValue(
-      threadRow({
-        brandId: null,
-        isLegacyBrandFallbackEligible: true,
-        legacyBrandFallbackCount: 0,
-      }),
-    );
-
-    await service.prepareForTurn({
-      organizationId: ORGANIZATION_ID,
-      policyBrandId: BRAND_ID,
-      threadId: THREAD_ID,
-      userId: USER_ID,
-    });
-
-    expect(logger.log).toHaveBeenCalledWith(
-      'agent_context_compatibility_read',
-      {
-        organizationId: ORGANIZATION_ID,
-        resolution: 'legacy',
-        source: 'legacy_execution_policy',
-        telemetryQueryVersion: 1,
-      },
-    );
-  });
-
   it('requires an explicit version before strict consequential execution', async () => {
     await expect(
       service.assertConsequentialBoundary(
         {
           brandId: BRAND_ID,
           contextVersion: 3,
-          isLegacyFallback: false,
           isVersionExplicit: false,
           organizationId: ORGANIZATION_ID,
           source: 'explicit',
@@ -363,7 +233,6 @@ describe('AgentScopeContextService', () => {
         {
           brandId: BRAND_ID,
           contextVersion: 3,
-          isLegacyFallback: false,
           isVersionExplicit: true,
           organizationId: ORGANIZATION_ID,
           source: 'explicit',
@@ -371,33 +240,6 @@ describe('AgentScopeContextService', () => {
           userId: USER_ID,
         },
         'publish',
-      ),
-    ).rejects.toBeInstanceOf(ConflictException);
-  });
-
-  it('rejects a legacy action when a newer fallback scope superseded it', async () => {
-    prisma.agentThread.findFirst.mockResolvedValue(
-      threadRow({
-        brandId: null,
-        isLegacyBrandFallbackEligible: true,
-        legacyBrandFallbackLastBrandId: 'brand-2',
-        legacyBrandFallbackLastSource: 'legacy_message_history',
-      }),
-    );
-
-    await expect(
-      service.assertConsequentialBoundary(
-        {
-          brandId: BRAND_ID,
-          contextVersion: 3,
-          isLegacyFallback: true,
-          isVersionExplicit: false,
-          organizationId: ORGANIZATION_ID,
-          source: 'legacy_execution_policy',
-          threadId: THREAD_ID,
-          userId: USER_ID,
-        },
-        'workflow',
       ),
     ).rejects.toBeInstanceOf(ConflictException);
   });

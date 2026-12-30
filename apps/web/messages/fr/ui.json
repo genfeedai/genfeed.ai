@@ -917,11 +917,6 @@
       "extension": "Extension",
       "model": "Modèle",
       "style": "Style",
-      "isRepeat": "Répétition",
-      "repeatFrequency": "Fréquence de répétition",
-      "repeatInterval": "Intervalle de répétition",
-      "repeatCount": "Nombre de répétitions",
-      "maxRepeats": "Répétitions max.",
       "createdAt": "Créé le",
       "updatedAt": "Mis à jour le"
     }

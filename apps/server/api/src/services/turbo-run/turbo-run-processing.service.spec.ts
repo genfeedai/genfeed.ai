@@ -2,6 +2,10 @@ import { ContentGeneratorService } from '@api/collections/content-intelligence/s
 import { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
+import {
+  turboRunItemRows,
+  writtenTurboRunItems,
+} from '@api/services/turbo-run/turbo-run-item-rows.testing';
 import { TurboRunProcessingService } from '@api/services/turbo-run/turbo-run-processing.service';
 import { TurboRunReviewService } from '@api/services/turbo-run/turbo-run-review.service';
 import { TurboRunSummaryService } from '@api/services/turbo-run/turbo-run-summary.service';
@@ -21,6 +25,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('TurboRunProcessingService post.create credentials', () => {
   let service: TurboRunProcessingService;
+  let upsertItem: ReturnType<typeof vi.fn>;
   let postsService: { create: ReturnType<typeof vi.fn> };
   let contentGeneratorService: { generateContent: ReturnType<typeof vi.fn> };
   let turboRunDelegate: {
@@ -47,7 +52,7 @@ describe('TurboRunProcessingService post.create credentials', () => {
     },
     id: 'run-1',
     isDeleted: false,
-    items: [baseItem],
+    turboRunItems: turboRunItemRows([baseItem]),
     organizationId: 'org-1',
     status: TurboRunStatus.PROCESSING,
     userId: 'user-1',
@@ -64,7 +69,7 @@ describe('TurboRunProcessingService post.create credentials', () => {
       Promise.resolve({
         ...turboRunRecord,
         config: { ...turboRunRecord.config, totalCount: items.length },
-        items: items.map((item) => ({ ...item })),
+        turboRunItems: turboRunItemRows(items),
         status: TurboRunStatus.PROCESSING,
       }),
     );
@@ -73,13 +78,13 @@ describe('TurboRunProcessingService post.create credentials', () => {
   /** Data written by the finalizing `updateMany` at the end of processTurboRun. */
   function finalUpdatePayload(): {
     config?: { completedCount?: number; failedCount?: number };
-    items?: Array<{ error?: string; status?: string }>;
     status?: string;
   } {
     return turboRunDelegate.updateMany.mock.calls.at(-1)?.[0]?.data ?? {};
   }
 
   beforeEach(async () => {
+    upsertItem = vi.fn().mockResolvedValue({});
     postsService = {
       create: vi.fn().mockResolvedValue({ id: 'post-1' }),
     };
@@ -93,7 +98,7 @@ describe('TurboRunProcessingService post.create credentials', () => {
     turboRunDelegate = {
       findFirst: vi.fn().mockResolvedValue({
         ...turboRunRecord,
-        items: [{ ...baseItem }],
+        turboRunItems: turboRunItemRows([baseItem]),
         status: TurboRunStatus.PROCESSING,
       }),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -135,10 +140,10 @@ describe('TurboRunProcessingService post.create credentials', () => {
               fn({
                 $queryRaw: vi.fn(),
                 turboRun: turboRunDelegate,
-                turboRunItem: { upsert: vi.fn().mockResolvedValue({}) },
+                turboRunItem: { upsert: upsertItem },
               }),
             turboRun: turboRunDelegate,
-            turboRunItem: { upsert: vi.fn().mockResolvedValue({}) },
+            turboRunItem: { upsert: upsertItem },
             credential: credentialDelegate,
           },
         },
@@ -171,28 +176,29 @@ describe('TurboRunProcessingService post.create credentials', () => {
     turboRunDelegate.findFirst.mockImplementation(async () => ({
       ...turboRunRecord,
       config: { ...turboRunRecord.config, totalCount: 2 },
-      items: reviewed
-        ? [
-            {
-              ...baseItem,
-              postId: 'post-1',
-              status: TurboRunItemStatus.COMPLETED,
-              reviewDecision: 'approved',
-              versionPinId: 'human-pin',
-              reviewFeedback: 'Human reviewed',
-              publishApproval: { id: 'human-grant' },
-            },
-            pending[1],
-          ]
-        : pending,
+      turboRunItems: turboRunItemRows(
+        reviewed
+          ? [
+              {
+                ...baseItem,
+                postId: 'post-1',
+                status: TurboRunItemStatus.COMPLETED,
+                reviewDecision: 'approved',
+                versionPinId: 'human-pin',
+                reviewFeedback: 'Human reviewed',
+                publishApproval: { id: 'human-grant' },
+              },
+              pending[1],
+            ]
+          : pending,
+      ),
     }));
     contentGeneratorService.generateContent.mockImplementation(async () => {
       reviewed = true;
       return [{ content: 'Caption' }];
     });
     await service.processTurboRun('run-1', 'org-1');
-    const payload = turboRunDelegate.updateMany.mock.calls.at(-1)?.[0]?.data;
-    expect(payload.items[0]).toMatchObject({
+    expect(writtenTurboRunItems(upsertItem)[0]).toMatchObject({
       reviewDecision: 'approved',
       versionPinId: 'human-pin',
       publishApproval: { id: 'human-grant' },
@@ -204,7 +210,10 @@ describe('TurboRunProcessingService post.create credentials', () => {
     turboRunDelegate.findFirst.mockResolvedValue({
       ...turboRunRecord,
       agentStrategyId: 'strategy',
-      items: [{ ...baseItem }, { ...baseItem, id: 'item-2' }],
+      turboRunItems: turboRunItemRows([
+        baseItem,
+        { ...baseItem, id: 'item-2' },
+      ]),
     });
     await service.processTurboRun('run-1', 'org-1');
     expect(postsService.create).toHaveBeenCalledTimes(2);
@@ -275,9 +284,9 @@ describe('TurboRunProcessingService post.create credentials', () => {
     await service.processTurboRun('run-1', 'org-1');
 
     expect(turboRunDelegate.updateMany).toHaveBeenCalled();
-    const lastUpdate = turboRunDelegate.updateMany.mock.calls.at(-1)?.[0];
-    const items = lastUpdate?.data?.items as Array<{ error?: string }>;
-    expect(items?.[0]?.error).toMatch(/missing or invalid "credentialId"/i);
+    expect(writtenTurboRunItems(upsertItem)[0]?.error).toMatch(
+      /missing or invalid "credentialId"/i,
+    );
   });
 
   it('fails the item for an unmappable platform without generating content (#2696)', async () => {
@@ -290,10 +299,10 @@ describe('TurboRunProcessingService post.create credentials', () => {
     expect(contentGeneratorService.generateContent).not.toHaveBeenCalled();
     expect(credentialDelegate.findMany).not.toHaveBeenCalled();
     expect(postsService.create).not.toHaveBeenCalled();
-    expect(finalUpdatePayload().items?.[0]?.status).toBe(
+    expect(writtenTurboRunItems(upsertItem)[0]?.status).toBe(
       TurboRunItemStatus.FAILED,
     );
-    expect(finalUpdatePayload().items?.[0]?.error).toMatch(
+    expect(writtenTurboRunItems(upsertItem)[0]?.error).toMatch(
       /Invalid Turbo run item platform/i,
     );
   });
@@ -322,7 +331,7 @@ describe('TurboRunProcessingService post.create credentials', () => {
           topics: [],
           totalCount: 2,
         },
-        items: [
+        turboRunItems: turboRunItemRows([
           {
             format: ContentFormat.IMAGE,
             id: 'item-1',
@@ -335,7 +344,7 @@ describe('TurboRunProcessingService post.create credentials', () => {
             platform: 'twitter',
             status: TurboRunItemStatus.PENDING,
           },
-        ],
+        ]),
         status: TurboRunStatus.PROCESSING,
       }),
     );
@@ -450,7 +459,7 @@ describe('TurboRunProcessingService post.create credentials', () => {
 
     await service.processTurboRun('run-1', 'org-1');
 
-    const error = finalUpdatePayload().items?.[0]?.error;
+    const error = writtenTurboRunItems(upsertItem)[0]?.error;
     expect(error).toBe('Post creation rejected by validation');
     expect(error).not.toContain('at PostsService.create');
   });
@@ -474,12 +483,11 @@ describe('TurboRunProcessingService post.create credentials', () => {
     expect(payload.config?.failedCount).toBe(1);
 
     // The failure must stay attached to the item that caused it.
-    expect(payload.items?.[0]?.status).toBe(TurboRunItemStatus.COMPLETED);
-    expect(payload.items?.[0]?.error).toBeUndefined();
-    expect(payload.items?.[1]?.status).toBe(TurboRunItemStatus.FAILED);
-    expect(payload.items?.[1]?.error).toMatch(
-      /missing or invalid "credentialId"/i,
-    );
+    const items = writtenTurboRunItems(upsertItem);
+    expect(items[0]?.status).toBe(TurboRunItemStatus.COMPLETED);
+    expect(items[0]?.error).toBeUndefined();
+    expect(items[1]?.status).toBe(TurboRunItemStatus.FAILED);
+    expect(items[1]?.error).toMatch(/missing or invalid "credentialId"/i);
   });
 });
 
@@ -490,6 +498,7 @@ describe('TurboRunProcessingService post.create credentials', () => {
  */
 describe('TurboRunProcessingService resume', () => {
   let service: TurboRunProcessingService;
+  let upsertItem: ReturnType<typeof vi.fn>;
   let postsService: { create: ReturnType<typeof vi.fn> };
   let turboRunDelegate: {
     findFirst: ReturnType<typeof vi.fn>;
@@ -526,13 +535,14 @@ describe('TurboRunProcessingService resume', () => {
     config: { resumeCount: 1, topics: ['launch week'], totalCount: 2 },
     id: 'run-1',
     isDeleted: false,
-    items: strandedItems,
+    turboRunItems: turboRunItemRows(strandedItems),
     organizationId: 'org-1',
     status: TurboRunStatus.PROCESSING,
     userId: 'user-1',
   };
 
   beforeEach(async () => {
+    upsertItem = vi.fn().mockResolvedValue({});
     postsService = { create: vi.fn().mockResolvedValue({ id: 'post-2' }) };
     logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
     harnessProfiles = {
@@ -548,7 +558,6 @@ describe('TurboRunProcessingService resume', () => {
         // `config` is mutated in place on resume, so each test needs its own
         // copy — a shared reference makes resumeCount accumulate across tests.
         config: { ...strandedTurboRun.config },
-        items: strandedItems.map((item) => ({ ...item })),
       }),
       // First claim (PENDING → PROCESSING) misses; the stale-lease reclaim wins.
       updateMany: vi
@@ -579,10 +588,10 @@ describe('TurboRunProcessingService resume', () => {
               fn({
                 $queryRaw: vi.fn(),
                 turboRun: turboRunDelegate,
-                turboRunItem: { upsert: vi.fn().mockResolvedValue({}) },
+                turboRunItem: { upsert: upsertItem },
               }),
             turboRun: turboRunDelegate,
-            turboRunItem: { upsert: vi.fn().mockResolvedValue({}) },
+            turboRunItem: { upsert: upsertItem },
             credential: { findMany: vi.fn().mockResolvedValue([]) },
           },
         },
@@ -644,18 +653,14 @@ describe('TurboRunProcessingService resume', () => {
   it('keeps the finished item and its post id through the resume', async () => {
     await service.processTurboRun('run-1', 'org-1');
 
-    const finalUpdate = turboRunDelegate.updateMany.mock.calls.at(-1)?.[0];
-    const items = finalUpdate?.data?.items as Array<{
-      postId?: string;
-      status: string;
-    }>;
-    expect(items?.[0]).toEqual(
+    const items = writtenTurboRunItems(upsertItem);
+    expect(items[0]).toEqual(
       expect.objectContaining({
         postId: 'post-already-created',
         status: TurboRunItemStatus.COMPLETED,
       }),
     );
-    expect(items?.[1]?.status).toBe(TurboRunItemStatus.COMPLETED);
+    expect(items[1]?.status).toBe(TurboRunItemStatus.COMPLETED);
   });
 
   it('seeds the counters from what was already persisted', async () => {

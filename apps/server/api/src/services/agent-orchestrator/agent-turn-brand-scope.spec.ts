@@ -138,7 +138,6 @@ function buildQueuedTurnHarness(keyState: KeyState) {
   const scope = {
     brandId: 'brand-b',
     contextVersion: 1,
-    isLegacyFallback: false,
     isVersionExplicit: true,
     organizationId: 'org-1',
     source: 'explicit' as const,

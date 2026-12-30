@@ -21,7 +21,6 @@ import {
 } from '@nestjs/common';
 
 const MAX_SCOPE_PROVENANCE_ENTRIES = 50;
-const MAX_LEGACY_BRAND_FALLBACK_USES = 20;
 
 function agentThreadNotFound(threadId: string): HttpException {
   return new HttpException(
@@ -52,10 +51,6 @@ interface AgentThreadScopeRow {
   contextVersion: number;
   id: string;
   isDeleted: boolean;
-  isLegacyBrandFallbackEligible: boolean;
-  legacyBrandFallbackCount: number;
-  legacyBrandFallbackLastBrandId: string | null;
-  legacyBrandFallbackLastSource: string | null;
   organizationId: string;
   scopeChangeProvenance: unknown;
   userId: string;
@@ -92,10 +87,7 @@ export interface MutateAgentScopeParams extends BrandAccessActor {
 
 export class AgentScopeContextService {
   constructor(
-    private readonly prisma: Pick<
-      ServerPrisma,
-      'agentMessage' | 'agentThread' | 'brand'
-    >,
+    private readonly prisma: Pick<ServerPrisma, 'agentThread' | 'brand'>,
     private readonly logger: ServerLogger | undefined,
     private readonly brandAccessService: BrandAccessService,
     private readonly threadAccess?: Pick<
@@ -162,63 +154,12 @@ export class AgentScopeContextService {
       );
     }
 
-    if (thread.brandId) {
-      await this.assertBrandAuthorized(thread.brandId, params);
-      this.recordCompatibilityRead(
-        'current',
-        'explicit_thread_scope',
-        params.organizationId,
-      );
-      return {
-        existingScope: this.toValidatedScope(
-          thread,
-          thread.brandId,
-          'explicit',
-          params.expectedContextVersion !== undefined,
-          false,
-          params,
-        ),
-        initialScopeFields: {},
-      };
-    }
-
-    if (!thread.isLegacyBrandFallbackEligible) {
-      this.recordCompatibilityRead(
-        'current',
-        'explicit_thread_scope',
-        params.organizationId,
-      );
-      return {
-        existingScope: this.toValidatedScope(
-          thread,
-          undefined,
-          'explicit',
-          params.expectedContextVersion !== undefined,
-          false,
-          params,
-        ),
-        initialScopeFields: {},
-      };
-    }
-
-    if (thread.legacyBrandFallbackCount >= MAX_LEGACY_BRAND_FALLBACK_USES) {
-      throw this.legacyFallbackExpired(thread);
-    }
-
-    const fallback = await this.resolveLegacyFallbackBrand(
-      thread,
-      params.policyBrandId,
-      params,
-    );
-    await this.recordLegacyFallback(thread, fallback.brandId, fallback.source);
-
     return {
       existingScope: this.toValidatedScope(
         thread,
-        fallback.brandId,
-        fallback.source,
+        thread.brandId ?? undefined,
+        'explicit',
         params.expectedContextVersion !== undefined,
-        true,
         params,
       ),
       initialScopeFields: {},
@@ -299,7 +240,6 @@ export class AgentScopeContextService {
       params.brandId,
       'thread_created',
       true,
-      false,
       params,
     );
   }
@@ -327,10 +267,7 @@ export class AgentScopeContextService {
       await this.assertBrandAuthorized(nextBrandId, params);
     }
 
-    if (
-      thread.brandId === nextBrandId &&
-      !thread.isLegacyBrandFallbackEligible
-    ) {
+    if (thread.brandId === nextBrandId) {
       const unchanged = await this.prisma.agentThread.findFirst({
         where: scopedWhere(params.organizationId, {
           id: params.threadId,
@@ -364,7 +301,6 @@ export class AgentScopeContextService {
       data: {
         brandId: nextBrandId,
         contextVersion: { increment: 1 },
-        isLegacyBrandFallbackEligible: false,
         scopeChangeProvenance: toPrismaJson(nextProvenance),
       },
       where: scopedWhere(params.organizationId, {
@@ -412,11 +348,7 @@ export class AgentScopeContextService {
     boundary: 'publish' | 'tool' | 'workflow',
   ): Promise<void> {
     try {
-      if (
-        !scope.isVersionExplicit &&
-        !scope.isLegacyFallback &&
-        scope.source !== 'thread_created'
-      ) {
+      if (!scope.isVersionExplicit && scope.source !== 'thread_created') {
         throw new ConflictException({
           code: 'agent_context_version_required',
           contextVersion: scope.contextVersion,
@@ -443,11 +375,7 @@ export class AgentScopeContextService {
         await this.assertBrandAuthorized(current.brandId, scope);
       if (
         current.contextVersion !== scope.contextVersion ||
-        current.brandId !==
-          (scope.isLegacyFallback ? null : (scope.brandId ?? null)) ||
-        (scope.isLegacyFallback &&
-          (current.legacyBrandFallbackLastBrandId !== (scope.brandId ?? null) ||
-            current.legacyBrandFallbackLastSource !== scope.source))
+        current.brandId !== (scope.brandId ?? null)
       ) {
         throw this.contextConflict(current);
       }
@@ -540,86 +468,12 @@ export class AgentScopeContextService {
         contextVersion: true,
         id: true,
         isDeleted: true,
-        isLegacyBrandFallbackEligible: true,
-        legacyBrandFallbackCount: true,
-        legacyBrandFallbackLastBrandId: true,
-        legacyBrandFallbackLastSource: true,
         organizationId: true,
         scopeChangeProvenance: true,
         userId: true,
       },
       where: scopedWhere(organizationId, { id: threadId, userId }),
     })) as AgentThreadScopeRow | null;
-  }
-
-  @Traced()
-  private async resolveLegacyFallbackBrand(
-    thread: AgentThreadScopeRow,
-    policyBrandId: string | undefined,
-    actor: BrandAccessActor,
-  ): Promise<{
-    brandId?: string;
-    source: Extract<AgentScopeSource, `legacy_${string}`>;
-  }> {
-    if (policyBrandId) {
-      await this.assertBrandAuthorized(policyBrandId, actor);
-      return {
-        brandId: policyBrandId,
-        source: 'legacy_execution_policy',
-      };
-    }
-
-    const latestBrandedMessage = await this.prisma.agentMessage.findFirst({
-      orderBy: { createdAt: 'desc' },
-      select: { brandId: true },
-      where: scopedWhere(thread.organizationId, {
-        brandId: { not: null },
-        threadId: thread.id,
-      }),
-    });
-    const messageBrandId = latestBrandedMessage?.brandId ?? undefined;
-
-    if (messageBrandId) {
-      await this.assertBrandAuthorized(messageBrandId, actor);
-      return {
-        brandId: messageBrandId,
-        source: 'legacy_message_history',
-      };
-    }
-
-    return { source: 'legacy_organization_only' };
-  }
-
-  @Traced()
-  private async recordLegacyFallback(
-    thread: AgentThreadScopeRow,
-    brandId: string | undefined,
-    source: Extract<AgentScopeSource, `legacy_${string}`>,
-  ): Promise<void> {
-    const result = await this.prisma.agentThread.updateMany({
-      data: {
-        legacyBrandFallbackCount: { increment: 1 },
-        legacyBrandFallbackLastBrandId: brandId ?? null,
-        legacyBrandFallbackLastSource: source,
-        legacyBrandFallbackLastUsedAt: new Date(),
-      },
-      where: scopedWhere(thread.organizationId, {
-        brandId: null,
-        contextVersion: thread.contextVersion,
-        id: thread.id,
-        isLegacyBrandFallbackEligible: true,
-        legacyBrandFallbackCount: {
-          lt: MAX_LEGACY_BRAND_FALLBACK_USES,
-        },
-        userId: thread.userId,
-      }),
-    });
-
-    if (result.count !== 1) {
-      throw this.legacyFallbackExpired(thread);
-    }
-
-    this.recordCompatibilityRead('legacy', source, thread.organizationId);
   }
 
   private buildInitialScopeFields(
@@ -629,7 +483,6 @@ export class AgentScopeContextService {
     if (!brandId) {
       return {
         contextVersion: 1,
-        isLegacyBrandFallbackEligible: false,
         scopeChangeProvenance: [],
       };
     }
@@ -648,7 +501,6 @@ export class AgentScopeContextService {
     return {
       brandId,
       contextVersion: 1,
-      isLegacyBrandFallbackEligible: false,
       scopeChangeProvenance: [entry],
     };
   }
@@ -658,7 +510,6 @@ export class AgentScopeContextService {
     brandId: string | undefined,
     source: AgentScopeSource,
     isVersionExplicit: boolean,
-    isLegacyFallback = false,
     actor?: BrandAccessActor,
   ): ValidatedAgentScope {
     return {
@@ -667,7 +518,6 @@ export class AgentScopeContextService {
       apiKeyId: actor?.apiKeyId,
       scopes: actor?.scopes,
       contextVersion: thread.contextVersion,
-      isLegacyFallback,
       isVersionExplicit,
       organizationId: thread.organizationId,
       provenanceId: this.readProvenance(thread.scopeChangeProvenance).at(-1)
@@ -729,37 +579,15 @@ export class AgentScopeContextService {
     return new ConflictException({
       code: 'agent_context_version_conflict',
       context: {
-        brandId:
-          thread.brandId ?? thread.legacyBrandFallbackLastBrandId ?? null,
+        brandId: thread.brandId,
         contextVersion: thread.contextVersion,
-        source:
-          thread.brandId !== null
-            ? 'explicit'
-            : thread.legacyBrandFallbackLastSource,
+        source: thread.brandId !== null ? 'explicit' : null,
         organizationId: thread.organizationId,
         threadId: thread.id,
       },
       detail:
         'Agent context is stale or disagrees with the server-authoritative thread scope.',
       title: 'Agent context synchronization required',
-    });
-  }
-
-  private legacyFallbackExpired(
-    thread: AgentThreadScopeRow,
-  ): ConflictException {
-    return new ConflictException({
-      code: 'legacy_agent_context_upgrade_required',
-      context: {
-        brandId:
-          thread.brandId ?? thread.legacyBrandFallbackLastBrandId ?? null,
-        contextVersion: thread.contextVersion,
-        organizationId: thread.organizationId,
-        threadId: thread.id,
-      },
-      detail:
-        'Legacy brand inference has reached its compatibility limit. Set the thread brand explicitly before continuing.',
-      title: 'Agent context upgrade required',
     });
   }
 
@@ -776,24 +604,6 @@ export class AgentScopeContextService {
       organizationId,
       outcome: 'blocked',
       reason,
-      telemetryQueryVersion: 1,
-    });
-  }
-
-  private recordCompatibilityRead(
-    resolution: 'current' | 'legacy',
-    source:
-      | 'explicit_thread_scope'
-      | 'legacy_execution_policy'
-      | 'legacy_message_history'
-      | 'legacy_organization_only'
-      | 'legacy_scope_provenance',
-    organizationId: string,
-  ): void {
-    this.logger?.log('agent_context_compatibility_read', {
-      organizationId,
-      resolution,
-      source,
       telemetryQueryVersion: 1,
     });
   }

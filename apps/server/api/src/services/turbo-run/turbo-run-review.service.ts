@@ -29,8 +29,9 @@ import {
   withdrawDestinationPosts,
 } from '@api/services/turbo-run/turbo-run-destination-posts';
 import {
+  findTurboRunOrThrow,
   turboRunItemRowsInclude,
-  writeTurboRunJsonAndItemRows,
+  writeTurboRunItems,
 } from '@api/services/turbo-run/turbo-run-item-rows';
 import { assignReviewAccounts } from '@api/services/turbo-run/turbo-run-review-accounts';
 import {
@@ -60,7 +61,6 @@ import { runLockedReviewTransaction } from '@api/services/turbo-run/turbo-run-re
 import { toPrismaTurboRunStatus } from '@api/services/turbo-run/turbo-run-status-prisma.mapper';
 import { TurboRunSummaryService } from '@api/services/turbo-run/turbo-run-summary.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { findOrThrow } from '@api/shared/utils/find-or-throw/find-or-throw.util';
 import {
   PersistedReviewDecision,
   ReviewDecision,
@@ -182,19 +182,11 @@ export class TurboRunReviewService {
     orgId: string,
     brandIds?: string[],
   ): Promise<ITurboRunSummary> {
-    const turboRun = toTurboRunWithConfig(
-      await findOrThrow(
-        this.prisma.turboRun,
-        {
-          include: turboRunItemRowsInclude(orgId),
-          where: scopedWhere(orgId, {
-            id: turboRunId,
-            ...(brandIds === undefined ? {} : { brandId: { in: brandIds } }),
-          }),
-        },
-        'Turbo run',
-        turboRunId,
-      ),
+    const turboRun = await findTurboRunOrThrow(
+      this.prisma,
+      turboRunId,
+      orgId,
+      brandIds === undefined ? {} : { brandId: { in: brandIds } },
     );
 
     return this.summaryService.toTurboRunSummary(turboRun);
@@ -278,7 +270,7 @@ export class TurboRunReviewService {
             actorUserId: createdByUserId,
             organizationId: orgId,
           });
-        const turboRunItems = resolveTurboRunItems(turboRunRecord);
+        const turboRunItems = turboRunRecord.items;
         const itemIdSet = new Set(itemIds);
         assertReviewSelection(turboRunItems, itemIds, expectedPostVersions);
         await settleApprovalSchedule({
@@ -342,7 +334,7 @@ export class TurboRunReviewService {
       where: scopedWhere(orgId, { id: turboRunId }),
     });
     if (!turboRun) return;
-    const items = resolveTurboRunItems(toTurboRunWithConfig(turboRun));
+    const items = resolveTurboRunItems(turboRun);
     for (const postId of getSelectedPostIds(items, new Set(itemIds)))
       await this.autonomousPublishPolicy.resolveForPost({
         organizationId: orgId,
@@ -443,7 +435,7 @@ export class TurboRunReviewService {
       versionPinIds,
     });
 
-    const batchUpdate = await writeTurboRunJsonAndItemRows(transaction, {
+    const batchUpdate = await writeTurboRunItems(transaction, {
       turboRunId,
       brandId: turboRunRecord.brandId,
       items: turboRunItems,
@@ -522,7 +514,7 @@ export class TurboRunReviewService {
       turboRunId,
       orgId,
       async (transaction, turboRun) => {
-        const items = resolveTurboRunItems(turboRun);
+        const items = turboRun.items;
         assertReviewSelection(items, itemIds, expectedPostVersions);
         const reviewedAt = new Date().toISOString();
         for (const item of items) {
@@ -590,13 +582,12 @@ export class TurboRunReviewService {
           ];
           changed.push(item);
         }
-        await writeTurboRunJsonAndItemRows(transaction, {
+        await writeTurboRunItems(transaction, {
           turboRunId,
           brandId: turboRun.brandId,
           items,
           organizationId: orgId,
         });
-        Object.assign(turboRun, { items, turboRunItems: undefined });
         return turboRun;
       },
     );
@@ -642,7 +633,7 @@ export class TurboRunReviewService {
       turboRunId,
       orgId,
       async (transaction, turboRun) => {
-        const items = resolveTurboRunItems(turboRun);
+        const items = turboRun.items;
         const expired: string[] = [];
         for (const item of items) {
           if (
@@ -734,7 +725,7 @@ export class TurboRunReviewService {
           expired.push(post.id);
         }
         if (expired.length)
-          await writeTurboRunJsonAndItemRows(transaction, {
+          await writeTurboRunItems(transaction, {
             turboRunId,
             brandId: turboRun.brandId,
             items,
@@ -813,17 +804,13 @@ export class TurboRunReviewService {
     turboRunId: string,
     orgId: string,
   ): Promise<ITurboRunSummary> {
-    const turboRunRecord = await findOrThrow(
-      this.prisma.turboRun,
-      {
-        include: turboRunItemRowsInclude(orgId),
-        where: scopedWhere(orgId, { id: turboRunId }),
-      },
-      'Turbo run',
+    const turboRunRecord = await findTurboRunOrThrow(
+      this.prisma,
       turboRunId,
+      orgId,
     );
 
-    const turboRunItems = resolveTurboRunItems(turboRunRecord).map((item) => ({
+    const turboRunItems = turboRunRecord.items.map((item) => ({
       ...item,
       status:
         item.status === TurboRunItemStatus.PENDING
@@ -831,7 +818,7 @@ export class TurboRunReviewService {
           : item.status,
     }));
 
-    const batchUpdate = await writeTurboRunJsonAndItemRows(this.prisma, {
+    const batchUpdate = await writeTurboRunItems(this.prisma, {
       turboRunId,
       brandId: turboRunRecord.brandId,
       extraTurboRunData: {
@@ -843,16 +830,10 @@ export class TurboRunReviewService {
     if (batchUpdate.count !== 1) {
       throw new NotFoundException('Turbo run', turboRunId);
     }
-    const updatedTurboRun = toTurboRunWithConfig(
-      await findOrThrow(
-        this.prisma.turboRun,
-        {
-          include: turboRunItemRowsInclude(orgId),
-          where: scopedWhere(orgId, { id: turboRunId }),
-        },
-        'Turbo run',
-        turboRunId,
-      ),
+    const updatedTurboRun = await findTurboRunOrThrow(
+      this.prisma,
+      turboRunId,
+      orgId,
     );
 
     this.logger.log(`Turbo run cancelled: ${turboRunId}`, { turboRunId });
@@ -863,7 +844,7 @@ export class TurboRunReviewService {
   /**
    * Update a run by ID. Status transitions to CANCELLED are routed
    * through cancelTurboRun() to preserve its guard (tenant-scoped existence
-   * check via findOrThrow) and cascade (marking pending items as skipped).
+   * check) and cascade (marking pending items as skipped).
    */
   async updateTurboRun(
     turboRunId: string,
@@ -874,14 +855,10 @@ export class TurboRunReviewService {
       return this.cancelTurboRun(turboRunId, orgId);
     }
 
-    const turboRunRecord = await findOrThrow(
-      this.prisma.turboRun,
-      {
-        include: turboRunItemRowsInclude(orgId),
-        where: scopedWhere(orgId, { id: turboRunId }),
-      },
-      'Turbo run',
+    const turboRunRecord = await findTurboRunOrThrow(
+      this.prisma,
       turboRunId,
+      orgId,
     );
 
     const batchUpdate = await this.prisma.turboRun.updateMany({
@@ -893,16 +870,10 @@ export class TurboRunReviewService {
     if (batchUpdate.count !== 1) {
       throw new NotFoundException('Turbo run', turboRunId);
     }
-    const updatedTurboRun = toTurboRunWithConfig(
-      await findOrThrow(
-        this.prisma.turboRun,
-        {
-          include: turboRunItemRowsInclude(orgId),
-          where: scopedWhere(orgId, { id: turboRunId }),
-        },
-        'Turbo run',
-        turboRunId,
-      ),
+    const updatedTurboRun = await findTurboRunOrThrow(
+      this.prisma,
+      turboRunId,
+      orgId,
     );
 
     return this.summaryService.toTurboRunSummary(updatedTurboRun);
@@ -941,17 +912,13 @@ export class TurboRunReviewService {
     orgId: string,
     assigneeId: string | null,
   ): Promise<ITurboRunSummary> {
-    const turboRunRecord = await findOrThrow(
-      this.prisma.turboRun,
-      {
-        include: turboRunItemRowsInclude(orgId),
-        where: scopedWhere(orgId, { id: turboRunId }),
-      },
-      'Turbo run',
+    const turboRunRecord = await findTurboRunOrThrow(
+      this.prisma,
       turboRunId,
+      orgId,
     );
 
-    const turboRunItems = resolveTurboRunItems(turboRunRecord);
+    const turboRunItems = turboRunRecord.items;
     const target = turboRunItems.find((item) => item.id === itemId);
     if (!target) {
       throw new NotFoundException('Turbo run item', itemId);
@@ -960,7 +927,7 @@ export class TurboRunReviewService {
     assertPlatformAvailable(target.platform);
     target.assigneeId = assigneeId;
 
-    const batchUpdate = await writeTurboRunJsonAndItemRows(this.prisma, {
+    const batchUpdate = await writeTurboRunItems(this.prisma, {
       turboRunId,
       brandId: turboRunRecord.brandId,
       items: turboRunItems,
@@ -970,16 +937,10 @@ export class TurboRunReviewService {
       throw new NotFoundException('Turbo run', turboRunId);
     }
 
-    const updatedTurboRun = toTurboRunWithConfig(
-      await findOrThrow(
-        this.prisma.turboRun,
-        {
-          include: turboRunItemRowsInclude(orgId),
-          where: scopedWhere(orgId, { id: turboRunId }),
-        },
-        'Turbo run',
-        turboRunId,
-      ),
+    const updatedTurboRun = await findTurboRunOrThrow(
+      this.prisma,
+      turboRunId,
+      orgId,
     );
 
     this.logger.log(

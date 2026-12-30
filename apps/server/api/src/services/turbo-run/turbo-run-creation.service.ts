@@ -21,7 +21,7 @@ import {
   persistTurboRunItemRows,
   turboRunItemRowsInclude,
   withTurboRunWriteTransaction,
-  writeTurboRunJsonAndItemRows,
+  writeTurboRunItems,
 } from '@api/services/turbo-run/turbo-run-item-rows';
 import { toPrismaTurboRunStatus } from '@api/services/turbo-run/turbo-run-status-prisma.mapper';
 import { TurboRunSummaryService } from '@api/services/turbo-run/turbo-run-summary.service';
@@ -36,7 +36,7 @@ import {
   TurboRunStatus,
 } from '@genfeedai/contracts';
 import type { ITurboRunSummary } from '@genfeedai/contracts/interfaces';
-import { Prisma, toPrismaJson } from '@genfeedai/prisma';
+import { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
@@ -142,25 +142,27 @@ export class TurboRunCreationService {
     const turboRun = await withTurboRunWriteTransaction(
       this.prisma,
       async (tx) => {
-        const created = (await tx.turboRun.create({
+        const created = await tx.turboRun.create({
           data: {
             agentStrategyId: strategyId ?? null,
             brandId: dto.brandId,
             config: config as Prisma.InputJsonValue,
             isDeleted: false,
-            items: toPrismaJson(items),
             organizationId: orgId,
             status: toPrismaTurboRunStatus(TurboRunStatus.PENDING),
             userId,
           },
-        })) as TurboRunWithConfig;
+        });
         await persistTurboRunItemRows(tx, {
           turboRunId: created.id,
           brandId: dto.brandId,
           items,
           organizationId: orgId,
         });
-        return created;
+        return toTurboRunWithConfig({
+          ...created,
+          turboRunItems: items.map((data) => ({ data })),
+        });
       },
     );
 
@@ -244,18 +246,17 @@ export class TurboRunCreationService {
     let createdTurboRunId: string | undefined;
     try {
       turboRun = await withTurboRunWriteTransaction(this.prisma, async (tx) => {
-        const created = (await tx.turboRun.create({
+        const created = await tx.turboRun.create({
           data: {
             agentStrategyId: dto.agentStrategyId,
             brandId: dto.brandId,
             config: config as Prisma.InputJsonValue,
             isDeleted: false,
-            items: toPrismaJson(turboRunItems),
             organizationId: orgId,
             status: toPrismaTurboRunStatus(TurboRunStatus.COMPLETED),
             userId,
           },
-        })) as TurboRunWithConfig;
+        });
         createdTurboRunId = created.id;
         await persistTurboRunItemRows(tx, {
           turboRunId: created.id,
@@ -263,7 +264,10 @@ export class TurboRunCreationService {
           items: turboRunItems,
           organizationId: orgId,
         });
-        return created;
+        return toTurboRunWithConfig({
+          ...created,
+          turboRunItems: turboRunItems.map((data) => ({ data })),
+        });
       });
 
       await this.linkManualReviewPosts(
@@ -368,7 +372,7 @@ export class TurboRunCreationService {
           ),
           totalCount: items.length,
         };
-        const result = await writeTurboRunJsonAndItemRows(tx, {
+        const result = await writeTurboRunItems(tx, {
           turboRunId,
           brandId: dto.brandId,
           extraTurboRunData: { config: config as Prisma.InputJsonValue },

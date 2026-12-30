@@ -142,7 +142,6 @@ export class TurboRunCreditsService {
           turboRunItems: turboRunItemRowsReadArgs(params.organizationId),
           brandId: true,
           config: true,
-          items: true,
           updatedAt: true,
         },
         where: scopedWhere(params.organizationId, { id: params.turboRunId }),

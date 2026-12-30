@@ -141,7 +141,6 @@ export type TurboRunItemTypedRow = {
 };
 
 export type TurboRunWithConfig = TurboRun & {
-  turboRunItems?: TurboRunItemTypedRow[];
   config: TurboRunConfig;
   items: TurboRunItemFull[];
 };
@@ -203,17 +202,15 @@ export interface ReviewInboxSummary {
   rejectedCount: number;
 }
 
-export function cloneTurboRunItems(
-  items: TurboRun['items'] | null | undefined,
-): TurboRunItemFull[] {
-  return ((items ?? []) as unknown as TurboRunItemFull[]).map((item) => ({
+function normalizeTurboRunItem(item: TurboRunItemFull): TurboRunItemFull {
+  return {
     ...item,
     reviewDecision: normalizeReviewDecision(item.reviewDecision),
     reviewEvents: (item.reviewEvents ?? []).map((event) => ({
       ...event,
       decision: normalizeReviewDecision(event.decision),
     })),
-  }));
+  };
 }
 
 function isFiniteNumber(value: unknown): value is number {
@@ -339,52 +336,31 @@ function normalizeTurboRunConfig(value: unknown): TurboRunConfig {
   return config;
 }
 
-export function toTurboRunWithConfig(
-  turboRun: TurboRun & { turboRunItems?: TurboRunItemTypedRow[] | null },
-): TurboRunWithConfig {
+export function toTurboRunWithConfig({
+  turboRunItems,
+  ...turboRun
+}: TurboRun & {
+  turboRunItems: TurboRunItemTypedRow[];
+}): TurboRunWithConfig {
   return {
     ...turboRun,
-    turboRunItems: turboRun.turboRunItems ?? undefined,
     config: normalizeTurboRunConfig(turboRun.config),
-    items: resolveTurboRunItems(turboRun),
+    items: resolveTurboRunItems({ turboRunItems }),
   } as unknown as TurboRunWithConfig;
 }
 
 /**
- * Reader ratchet: typed rows are authoritative for every identity they
- * represent, including tombstones. Legacy JSON contributes only identities
- * that have not migrated yet, so partial backfills neither truncate old items
- * nor resurrect deleted ones.
+ * The items of a run, from its `turbo_run_items` rows. The rows are required,
+ * so a query that forgets to load them does not compile.
  */
 export function resolveTurboRunItems(turboRun: {
-  turboRunItems?: TurboRunItemTypedRow[] | null;
-  items?: TurboRun['items'] | null;
+  turboRunItems: TurboRunItemTypedRow[];
 }): TurboRunItemFull[] {
-  const typedRows = turboRun.turboRunItems ?? [];
-  if (typedRows.length === 0) {
-    return cloneTurboRunItems(turboRun.items);
-  }
-
-  const representedIds = new Set(
-    typedRows
-      .map((row) => readTurboRunItemId(row.data))
-      .filter((id): id is string => id !== undefined),
-  );
-  const liveTypedItems = typedRows
+  return turboRun.turboRunItems
     .filter((row) => row.isDeleted !== true)
-    .map((row) => overlayTypedAssignee(row));
-  const legacyOnlyItems = cloneTurboRunItems(turboRun.items).filter(
-    (item) => !representedIds.has(item.id),
-  );
-
-  return [
-    ...cloneTurboRunItems(liveTypedItems as TurboRun['items']),
-    ...legacyOnlyItems,
-  ];
-}
-
-function readTurboRunItemId(value: unknown): string | undefined {
-  return isRecord(value) && typeof value.id === 'string' ? value.id : undefined;
+    .map((row) =>
+      normalizeTurboRunItem(overlayTypedAssignee(row) as TurboRunItemFull),
+    );
 }
 
 function overlayTypedAssignee(row: TurboRunItemTypedRow): unknown {

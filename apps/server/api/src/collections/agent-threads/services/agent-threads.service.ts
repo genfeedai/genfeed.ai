@@ -512,7 +512,6 @@ export class AgentThreadsService extends BaseService<
         ),
       },
       contextVersion: 1,
-      isLegacyBrandFallbackEligible: false,
       organizationId: parent.organizationId,
       parentThreadId: parent.id,
       source: parent.source,

@@ -482,6 +482,8 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'dateRangeEnd',
     'dateRangeStart',
     'failedCount',
+    // Built from the turbo_run_items rows.
+    'items',
     'platforms',
     'source',
     'style',

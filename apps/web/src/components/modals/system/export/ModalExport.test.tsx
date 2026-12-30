@@ -94,7 +94,7 @@ describe('ModalExport', () => {
 
   it('keeps every export field as a toggle, with the defaults on', () => {
     render(<ModalExport {...defaultProps} />);
-    expect(screen.getByText('Fields · 5 of 23')).toBeInTheDocument();
+    expect(screen.getByText('Fields · 5 of 18')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Video Label' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -109,12 +109,12 @@ describe('ModalExport', () => {
     render(<ModalExport {...defaultProps} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
-    expect(screen.getByText('Fields · 23 of 23')).toBeInTheDocument();
+    expect(screen.getByText('Fields · 18 of 18')).toBeInTheDocument();
 
     const clear = screen.getByRole('button', { name: 'Clear all' });
     expect(clear).toHaveClass('normal-case');
     fireEvent.click(clear);
-    expect(screen.getByText('Fields · 0 of 23')).toBeInTheDocument();
+    expect(screen.getByText('Fields · 0 of 18')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Export CSV' })).toBeDisabled();
   });
 

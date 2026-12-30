@@ -352,7 +352,6 @@ export const TASK_FIXTURES: readonly TaskFixture[] = [
     input: {
       brandId: 'fixture-brand',
       contextVersion: 3,
-      isLegacyFallback: false,
       isVersionExplicit: true,
       organizationId: 'fixture-org',
       source: 'explicit',
@@ -363,7 +362,6 @@ export const TASK_FIXTURES: readonly TaskFixture[] = [
     expected: {
       brandId: 'fixture-brand',
       contextVersion: 3,
-      isLegacyFallback: false,
       organizationId: 'fixture-org',
       source: 'explicit',
       threadId: 'fixture-thread',

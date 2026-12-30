@@ -401,7 +401,6 @@ export function useModalPostBatch(props: ModalPostBatchProps) {
             credentialId: config.credentialId,
             description: resolveChannelDescription(config, globalDesc),
             ingredients: activeIngredients.map((ing: IIngredient) => ing.id),
-            isRepeat: false,
             isShareToFeedSelected: config.isShareToFeedSelected,
             label: resolveChannelLabel(config, globalTitle),
             scheduledDate,

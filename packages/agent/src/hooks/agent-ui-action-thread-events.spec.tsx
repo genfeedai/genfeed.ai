@@ -760,7 +760,6 @@ describe('ui-action results as thread events', () => {
         agentScope: {
           brandId: 'brand-created-1',
           contextVersion: 4,
-          isLegacyFallback: false,
           organizationId: 'org-1',
           source: 'explicit',
           threadId: 'thread-a',

@@ -3,12 +3,11 @@ import type { PublishApprovalsService } from '@api/collections/publish-approvals
 import type { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
 import type { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
 import {
-  resolveTurboRunItems,
   type TurboRunItemFull,
   type TurboRunWithConfig,
 } from '@api/services/turbo-run/turbo-run.types';
 import { withdrawDestinationPosts } from '@api/services/turbo-run/turbo-run-destination-posts';
-import { writeTurboRunJsonAndItemRows } from '@api/services/turbo-run/turbo-run-item-rows';
+import { writeTurboRunItems } from '@api/services/turbo-run/turbo-run-item-rows';
 import {
   ReviewDecision,
   TargetExecutionState,
@@ -17,10 +16,6 @@ import {
 } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import { BadRequestException, ConflictException } from '@nestjs/common';
-
-type RewrittenTurboRun = Omit<TurboRunWithConfig, 'items'> & {
-  items: TurboRunItemFull[];
-};
 
 type RewriteCollaborators = {
   autonomousPublishPolicy: AutonomousPublishPolicyService;
@@ -171,8 +166,8 @@ export async function applyTurboRewrites({
   captions: Map<string, string>;
   /** Recorded on the review event, in the same transaction as the caption. */
   rewriteJobId?: string;
-}): Promise<RewrittenTurboRun> {
-  const items = resolveTurboRunItems(turboRun);
+}): Promise<TurboRunWithConfig> {
+  const items = turboRun.items;
   const reviewedAt = new Date().toISOString();
   for (const item of items) {
     const caption = captions.get(item.id);
@@ -211,11 +206,11 @@ export async function applyTurboRewrites({
       },
     ];
   }
-  await writeTurboRunJsonAndItemRows(transaction, {
+  await writeTurboRunItems(transaction, {
     turboRunId,
     brandId: turboRun.brandId,
     items,
     organizationId,
   });
-  return { ...turboRun, items };
+  return turboRun;
 }

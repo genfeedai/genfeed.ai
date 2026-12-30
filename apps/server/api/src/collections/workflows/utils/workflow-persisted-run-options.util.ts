@@ -69,22 +69,14 @@ export function readPersistedAgentScope(
     !Number.isInteger(scope.contextVersion) ||
     scope.contextVersion < 1 ||
     scope.organizationId !== organizationId ||
-    typeof scope.isLegacyFallback !== 'boolean' ||
     (brandId !== undefined && typeof brandId !== 'string') ||
-    ![
-      'explicit',
-      'thread_created',
-      'legacy_execution_policy',
-      'legacy_message_history',
-      'legacy_organization_only',
-    ].includes(String(source))
+    !['explicit', 'thread_created'].includes(String(source))
   ) {
     throw new Error('Delayed workflow has invalid durable agent scope.');
   }
   return {
     brandId: typeof brandId === 'string' ? brandId : undefined,
     contextVersion: scope.contextVersion,
-    isLegacyFallback: scope.isLegacyFallback,
     isVersionExplicit: true,
     organizationId,
     provenanceId:

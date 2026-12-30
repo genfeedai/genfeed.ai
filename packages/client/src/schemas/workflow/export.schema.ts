@@ -17,11 +17,6 @@ export const exportFields = [
   'extension',
   'model',
   'style',
-  'isRepeat',
-  'repeatFrequency',
-  'repeatInterval',
-  'repeatCount',
-  'maxRepeats',
   'createdAt',
   'updatedAt',
 ] as const;

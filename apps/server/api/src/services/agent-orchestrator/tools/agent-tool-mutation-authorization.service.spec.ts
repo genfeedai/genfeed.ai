@@ -296,7 +296,6 @@ function proactiveAuthorizationFixture() {
       threadId: 'thread',
       brandId: 'brand',
       contextVersion: 1,
-      isLegacyFallback: false,
       isVersionExplicit: true,
       source: 'explicit',
     },

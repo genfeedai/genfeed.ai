@@ -37,11 +37,6 @@ const availableFields: { value: string }[] = [
   { value: 'extension' },
   { value: 'model' },
   { value: 'style' },
-  { value: 'isRepeat' },
-  { value: 'repeatFrequency' },
-  { value: 'repeatInterval' },
-  { value: 'repeatCount' },
-  { value: 'maxRepeats' },
   { value: 'createdAt' },
   { value: 'updatedAt' },
 ];

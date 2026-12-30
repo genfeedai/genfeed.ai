@@ -37,7 +37,6 @@ const input: ScheduleCanonicalPostInput = {
       threadId: 'thread-1',
       contextVersion: 3,
       source: 'explicit',
-      isLegacyFallback: false,
       isVersionExplicit: true,
     },
   },

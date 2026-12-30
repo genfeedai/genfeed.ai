@@ -1,5 +1,6 @@
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { TurboRunCreditsService } from '@api/services/turbo-run/turbo-run-credits.service';
+import { turboRunItemRows } from '@api/services/turbo-run/turbo-run-item-rows.testing';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ContentFormat, TurboRunItemStatus } from '@genfeedai/contracts';
 import { chargeTurboRunCredits } from '@genfeedai/contracts/constants';
@@ -76,7 +77,7 @@ describe('TurboRunCreditsService', () => {
         pricing: PINNED_PRICING,
         totalCount: 2,
       },
-      items: params.items ?? [completedItem],
+      turboRunItems: turboRunItemRows(params.items ?? [completedItem]),
       updatedAt: LEASE,
     };
   }

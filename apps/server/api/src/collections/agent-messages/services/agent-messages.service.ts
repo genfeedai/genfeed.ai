@@ -186,7 +186,6 @@ export class AgentMessagesService extends BaseService<
       ]),
       threadId: room,
       isDeleted: false,
-      isLegacyArtifactReferenceEligible: false,
     } as unknown as Partial<AgentMessageDocument>;
 
     return { activeRunId, messageData, metadata: dto.metadata };
@@ -605,7 +604,6 @@ export class AgentMessagesService extends BaseService<
           content: doc.content,
           createdAt: doc.createdAt,
           isDeleted: doc.isDeleted,
-          isLegacyArtifactReferenceEligible: false,
           metadata: doc.metadata ?? undefined,
           organizationId: doc.organizationId,
           role: doc.role,

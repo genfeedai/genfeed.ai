@@ -112,7 +112,6 @@ describe('AgentTurnAcceptanceService', () => {
         Promise.resolve({
           brandId,
           contextVersion: 1,
-          isLegacyFallback: false,
           isVersionExplicit: true,
           organizationId,
           source: 'thread_created',

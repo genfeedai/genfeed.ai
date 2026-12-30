@@ -45,11 +45,8 @@ function createWorld() {
   const tables = createInMemoryTables({
     defaults: {
       agentMessage: {
-        artifactReferenceEligibleReadCount: 0,
         artifactReferences: [],
         artifactVersionPinIds: [],
-        isLegacyArtifactReferenceEligible: false,
-        legacyArtifactReferenceReadCount: 0,
       },
     },
     relations: {
@@ -233,7 +230,6 @@ describe('AgentMessagesService', () => {
         brandId: BRAND,
         content: 'Hello',
         isDeleted: false,
-        isLegacyArtifactReferenceEligible: false,
         metadata: { runId: 'run-1' },
         organizationId: ORG,
         role: AgentMessageRole.ASSISTANT,
@@ -800,7 +796,6 @@ describe('AgentMessagesService', () => {
           ],
           brandId: BRAND,
           isDeleted: false,
-          isLegacyArtifactReferenceEligible: false,
           organizationId: ORG,
           userId: AUTHOR,
         },
@@ -862,14 +857,12 @@ describe('AgentMessagesService', () => {
 
     it('links the media of an old message that only had cards', async () => {
       world.seedMessage('m-1', {
-        isLegacyArtifactReferenceEligible: true,
         metadata: { uiActions: [{ contentId: 'image-1' }] },
       });
       await copy();
       expect(copied()).toMatchObject([
         {
           artifactReferences: [imageReference('image-1')],
-          isLegacyArtifactReferenceEligible: false,
         },
       ]);
     });

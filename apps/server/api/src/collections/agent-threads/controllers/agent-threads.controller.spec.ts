@@ -113,7 +113,6 @@ describe('AgentThreadsController', () => {
       prepareForTurn: vi.fn().mockResolvedValue({
         initialScopeFields: {
           contextVersion: 1,
-          isLegacyBrandFallbackEligible: false,
           scopeChangeProvenance: [],
         },
       }),

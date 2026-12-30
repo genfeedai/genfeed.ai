@@ -41,7 +41,6 @@ const publishAttributionSchema = {
 export const postSchema = z.object({
   credentialId: z.string().optional(),
   description: z.string().min(1, 'Description is required'),
-  isRepeat: z.boolean().optional(),
   label: z.string().min(1, 'Label is required'),
   scheduledDate: z.string().min(1, 'Schedule date is required'),
   status: postStatusEnum.optional(),

@@ -8,7 +8,6 @@ import {
 } from '@api/collections/posts/services/post-document-projection.util';
 import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import {
-  resolveTurboRunItems,
   type TurboRunConfig,
   type TurboRunItemFull,
   type TurboRunWithConfig,
@@ -112,10 +111,7 @@ export class TurboRunSummaryService {
     turboRuns: TurboRunWithConfig[],
   ): Promise<ITurboRunSummary[]> {
     const turboRunItemsById = new Map(
-      turboRuns.map((turboRun) => [
-        turboRun.id,
-        resolveTurboRunItems(turboRun),
-      ]),
+      turboRuns.map((turboRun) => [turboRun.id, turboRun.items]),
     );
     const { analyticsMap, linkedPostMap, memberIdentityMap } =
       await this.loadSummaryRelations(turboRuns, turboRunItemsById);

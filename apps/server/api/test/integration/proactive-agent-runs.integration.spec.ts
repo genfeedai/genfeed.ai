@@ -10,6 +10,10 @@ import * as dispatchLock from '@api/collections/workflows/services/agent-autopil
 import { AgentAutopilotScheduleService } from '@api/collections/workflows/services/agent-autopilot-schedule.service';
 import { AgentAutopilotWorkflowService } from '@api/collections/workflows/services/agent-autopilot-workflow.service';
 import { TurboRunCreationService } from '@api/services/turbo-run/turbo-run-creation.service';
+import {
+  turboRunItemRows,
+  writtenTurboRunItems,
+} from '@api/services/turbo-run/turbo-run-item-rows.testing';
 import { TurboRunProcessingService } from '@api/services/turbo-run/turbo-run-processing.service';
 import {
   ProactiveAgentRuntimeFixture,
@@ -260,6 +264,7 @@ describe('proactive organization to strategy run and attributed draft integratio
     const organizations: Row[] = [];
     let strategy: Row | null = null;
     let turboRun: Row | null = null;
+    const upsertTurboRunItem = vi.fn().mockResolvedValue({});
     const posts: Row[] = [];
     const executions = new Map<string, Row>();
     const slots = new Set<string>();
@@ -409,13 +414,22 @@ describe('proactive organization to strategy run and attributed draft integratio
           turboRun = { id: 'turboRun', ...data };
           return turboRun;
         }),
-        findFirst: vi.fn(async () => turboRun),
+        findFirst: vi.fn(async () =>
+          turboRun
+            ? {
+                ...turboRun,
+                turboRunItems: turboRunItemRows(
+                  writtenTurboRunItems(upsertTurboRunItem),
+                ),
+              }
+            : null,
+        ),
         updateMany: vi.fn(async ({ data }) => {
           turboRun = { ...turboRun, ...data };
           return { count: 1 };
         }),
       },
-      turboRunItem: { upsert: vi.fn().mockResolvedValue({}) },
+      turboRunItem: { upsert: upsertTurboRunItem },
       credential: { findMany: vi.fn().mockResolvedValue([]) },
       // #5136: buildSyntheticUserMessage looks up the strategy's brand for
       // its agentConfig (voice/strategy defaults) before dispatching.

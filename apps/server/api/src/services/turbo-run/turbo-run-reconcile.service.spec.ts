@@ -3,6 +3,10 @@ import { GenerationBillingService } from '@api/collections/credits/services/gene
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
 import { TURBO_RUN_MAX_RESUME_ATTEMPTS } from '@api/services/turbo-run/turbo-run.constants';
 import { TurboRunCreditsService } from '@api/services/turbo-run/turbo-run-credits.service';
+import {
+  turboRunItemRows,
+  writtenTurboRunItems,
+} from '@api/services/turbo-run/turbo-run-item-rows.testing';
 import { TurboRunReconcileService } from '@api/services/turbo-run/turbo-run-reconcile.service';
 import { TurboRunReviewService } from '@api/services/turbo-run/turbo-run-review.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -28,6 +32,7 @@ type CreditReservationServiceMock = {
 describe('TurboRunReconcileService', () => {
   let service: TurboRunReconcileService;
   let pendingReviewPosts: ReturnType<typeof vi.fn>;
+  let upsertItem: ReturnType<typeof vi.fn>;
   let turboRunDelegate: {
     findFirst: ReturnType<typeof vi.fn>;
     findMany: ReturnType<typeof vi.fn>;
@@ -69,10 +74,11 @@ describe('TurboRunReconcileService', () => {
 
   beforeEach(async () => {
     pendingReviewPosts = vi.fn().mockResolvedValue([]);
+    upsertItem = vi.fn().mockResolvedValue({});
     turboRunDelegate = {
       findFirst: vi.fn().mockResolvedValue({
         config: { resumeCount: TURBO_RUN_MAX_RESUME_ATTEMPTS },
-        items: [completedItem, pendingItem],
+        turboRunItems: turboRunItemRows([completedItem, pendingItem]),
       }),
       findMany: vi.fn().mockResolvedValue([]),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -111,7 +117,7 @@ describe('TurboRunReconcileService', () => {
           useValue: {
             turboRun: turboRunDelegate,
             post: { findMany: pendingReviewPosts },
-            turboRunItem: { upsert: vi.fn().mockResolvedValue({}) },
+            turboRunItem: { upsert: upsertItem },
           },
         },
         {
@@ -313,11 +319,7 @@ describe('TurboRunReconcileService', () => {
       expect.objectContaining({ id: 'run-4', organizationId: 'org-1' }),
     );
 
-    const items = update?.data?.items as Array<{
-      error?: string;
-      postId?: string;
-      status: string;
-    }>;
+    const items = writtenTurboRunItems(upsertItem);
     // The draft that landed keeps its post; only the unfinished one fails.
     expect(items[0]).toEqual(
       expect.objectContaining({
