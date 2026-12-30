@@ -18,6 +18,7 @@ import {
 import type { Prisma } from '@genfeedai/prisma';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { getBrandLimit } from '@libs/prisma/brand-limit.context';
+import { traced } from '@libs/tracing/traced';
 
 /**
  * An organization receives a comment once and the inbox shows a thread once,
@@ -65,76 +66,79 @@ interface ReceivedMessage {
 /** Another writer took the row between the read and the write. */
 class TakenMeanwhileError extends Error {}
 
-export async function readHeldRows(
-  input: InboundSocialMessageInput,
-  db: ReceivedMessageClient,
-): Promise<HeldRows> {
-  const findStored = () =>
-    db.socialMessage.findFirst({
-      // "outbound" before "inbound": the brand's own reply wins.
-      orderBy: { direction: 'desc' },
-      where: scopedWhere(input.organizationId, {
-        ...receivedOrOwnReply({
-          brandId: input.brandId,
-          externalId: input.accountExternalId,
-        }),
-        externalMessageId: input.externalMessageId,
-        platform: input.platform,
-      }),
-    });
-  const observedWhere = scopedWhere(input.organizationId, {
-    brandId: input.brandId ?? null,
-    direction: SocialMessageDirection.OBSERVED,
-    externalMessageId: input.externalMessageId,
-    platform: input.platform,
-  });
-
-  let stored = await findStored();
-  // The brand's own reply, stored before anything proved who wrote it. The
-  // platform names the author here, so it becomes a sent reply, not a new one.
-  if (!stored && isAccountOwnComment(input)) {
-    const claimed = await db.socialMessage.updateMany({
-      data: {
-        credentialId: input.credentialId,
-        direction: SocialMessageDirection.OUTBOUND,
-        isInboxVisible: true,
-        messageType: SocialMessageType.REPLY,
-        status: 'sent',
-      },
-      where: observedWhere,
-    });
-    if (claimed.count > 0) stored = await findStored();
-  }
-  if (stored?.direction === SocialMessageDirection.OUTBOUND)
-    return { observed: null, stored, thread: null };
-
-  const observed = stored
-    ? null
-    : await db.socialMessage.findFirst({
-        select: { id: true, metadata: true },
-        where: observedWhere,
-      });
-  // The inbox shows a thread once per organization, so any brand's will do.
-  const thread = await db.socialConversation.findFirst({
-    where: scopedWhere(input.organizationId, {
-      externalConversationId: input.externalConversationId,
-      isInboxVisible: true,
-      platform: input.platform,
-    }),
-  });
-  const hidden = thread
-    ? null
-    : await db.socialConversation.findFirst({
-        select: { id: true },
+export const readHeldRows = traced(
+  'readHeldRows',
+  async (
+    input: InboundSocialMessageInput,
+    db: ReceivedMessageClient,
+  ): Promise<HeldRows> => {
+    const findStored = () =>
+      db.socialMessage.findFirst({
+        // "outbound" before "inbound": the brand's own reply wins.
+        orderBy: { direction: 'desc' },
         where: scopedWhere(input.organizationId, {
-          brandId: input.brandId ?? null,
-          externalConversationId: input.externalConversationId,
-          isInboxVisible: false,
+          ...receivedOrOwnReply({
+            brandId: input.brandId,
+            externalId: input.accountExternalId,
+          }),
+          externalMessageId: input.externalMessageId,
           platform: input.platform,
         }),
       });
-  return { hiddenThreadId: hidden?.id, observed, stored, thread };
-}
+    const observedWhere = scopedWhere(input.organizationId, {
+      brandId: input.brandId ?? null,
+      direction: SocialMessageDirection.OBSERVED,
+      externalMessageId: input.externalMessageId,
+      platform: input.platform,
+    });
+
+    let stored = await findStored();
+    // The brand's own reply, stored before anything proved who wrote it. The
+    // platform names the author here, so it becomes a sent reply, not a new one.
+    if (!stored && isAccountOwnComment(input)) {
+      const claimed = await db.socialMessage.updateMany({
+        data: {
+          credentialId: input.credentialId,
+          direction: SocialMessageDirection.OUTBOUND,
+          isInboxVisible: true,
+          messageType: SocialMessageType.REPLY,
+          status: 'sent',
+        },
+        where: observedWhere,
+      });
+      if (claimed.count > 0) stored = await findStored();
+    }
+    if (stored?.direction === SocialMessageDirection.OUTBOUND)
+      return { observed: null, stored, thread: null };
+
+    const observed = stored
+      ? null
+      : await db.socialMessage.findFirst({
+          select: { id: true, metadata: true },
+          where: observedWhere,
+        });
+    // The inbox shows a thread once per organization, so any brand's will do.
+    const thread = await db.socialConversation.findFirst({
+      where: scopedWhere(input.organizationId, {
+        externalConversationId: input.externalConversationId,
+        isInboxVisible: true,
+        platform: input.platform,
+      }),
+    });
+    const hidden = thread
+      ? null
+      : await db.socialConversation.findFirst({
+          select: { id: true },
+          where: scopedWhere(input.organizationId, {
+            brandId: input.brandId ?? null,
+            externalConversationId: input.externalConversationId,
+            isInboxVisible: false,
+            platform: input.platform,
+          }),
+        });
+    return { hiddenThreadId: hidden?.id, observed, stored, thread };
+  },
+);
 
 /**
  * Stores a received comment and opens its thread, both or neither: a comment
@@ -142,41 +146,44 @@ export async function readHeldRows(
  * @returns the brand's own reply when the comment turned out to be one.
  * @throws HeldByOtherBrandError when a brand the caller may not see holds it.
  */
-export async function storeReceivedMessage(
-  input: InboundSocialMessageInput,
-  held: HeldRows,
-  rows: ReceivedRows,
-  prisma: ReceivedMessageStore,
-): Promise<ReceivedMessage | { ownReply: SocialMessageDocument }> {
-  let current = held;
-  for (let attempt = 1; ; attempt += 1) {
-    const { stored, thread } = current;
-    if (stored?.direction === SocialMessageDirection.OUTBOUND)
-      return { ownReply: stored };
-    try {
-      return stored || thread
-        ? await writeRows(input.organizationId, current, rows, prisma)
-        : await prisma.$transaction((transaction) =>
-            writeRows(input.organizationId, current, rows, transaction),
-          );
-    } catch (error: unknown) {
-      if (!isRefusal(error) || attempt === MAX_ATTEMPTS) throw error;
-      // A concurrent ingestion won, or the comment was observed meanwhile:
-      // what is stored now decides. If nothing in reach explains the refusal,
-      // a brand out of reach holds the one row the organization may have.
-      const next = await readHeldRows(input, prisma);
-      if (isSameRows(current, next)) {
-        if (
-          getBrandLimit() &&
-          ONCE_PER_ORGANIZATION_KEYS.includes(uniqueViolationIndex(error))
-        )
-          throw new HeldByOtherBrandError();
-        throw error;
+export const storeReceivedMessage = traced(
+  'storeReceivedMessage',
+  async (
+    input: InboundSocialMessageInput,
+    held: HeldRows,
+    rows: ReceivedRows,
+    prisma: ReceivedMessageStore,
+  ): Promise<ReceivedMessage | { ownReply: SocialMessageDocument }> => {
+    let current = held;
+    for (let attempt = 1; ; attempt += 1) {
+      const { stored, thread } = current;
+      if (stored?.direction === SocialMessageDirection.OUTBOUND)
+        return { ownReply: stored };
+      try {
+        return stored || thread
+          ? await writeRows(input.organizationId, current, rows, prisma)
+          : await prisma.$transaction((transaction) =>
+              writeRows(input.organizationId, current, rows, transaction),
+            );
+      } catch (error: unknown) {
+        if (!isRefusal(error) || attempt === MAX_ATTEMPTS) throw error;
+        // A concurrent ingestion won, or the comment was observed meanwhile:
+        // what is stored now decides. If nothing in reach explains the refusal,
+        // a brand out of reach holds the one row the organization may have.
+        const next = await readHeldRows(input, prisma);
+        if (isSameRows(current, next)) {
+          if (
+            getBrandLimit() &&
+            ONCE_PER_ORGANIZATION_KEYS.includes(uniqueViolationIndex(error))
+          )
+            throw new HeldByOtherBrandError();
+          throw error;
+        }
+        current = next;
       }
-      current = next;
     }
-  }
-}
+  },
+);
 
 async function writeRows(
   organizationId: string,
