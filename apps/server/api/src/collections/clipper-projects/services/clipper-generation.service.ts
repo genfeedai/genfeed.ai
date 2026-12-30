@@ -32,6 +32,7 @@ import { ModuleRef } from '@nestjs/core';
 import { generateClipSrt, type TranscriptSegment } from './clip-srt.util';
 import {
   buildClipperGenerationWorkflowDefinition,
+  CLIP_NOT_DISPATCHED,
   CLIPPER_GENERATION_WORKFLOW_ID,
 } from './clipper-generation-workflow-definition';
 import { buildSpokenScript } from './clipper-spoken-script.util';
@@ -96,6 +97,8 @@ export interface ClipperGenerationInput {
   hookApprovalRequired?: boolean;
   /** Original batch position used by the one-highlight action node. */
   resultIndex?: number;
+  /** Workflow run that makes this clip, stored on its row. */
+  generationExecutionId?: string;
 }
 
 export interface ClipperGenerationResult {
@@ -133,6 +136,7 @@ interface ClipDispatchOutcome {
  */
 interface GenerationLoopConfig {
   avatarQuality?: ClipperResultAvatarQuality;
+  generationExecutionId?: string;
   highlights: ClipperHighlight[];
   mode: ClipperGenerationMode;
   orgId: string;
@@ -361,6 +365,7 @@ export class ClipperGenerationService implements OnModuleInit {
       orgId,
       projectId,
       referenceProvenance: input.referenceProvenance,
+      generationExecutionId: input.generationExecutionId,
       resultIndex: input.resultIndex,
       runReferences,
       userId,
@@ -439,6 +444,7 @@ export class ClipperGenerationService implements OnModuleInit {
       orgId,
       projectId,
       referenceProvenance: input.referenceProvenance,
+      generationExecutionId: input.generationExecutionId,
       resultIndex: input.resultIndex,
       runReferences: input.runReferences ?? [],
       userId,
@@ -487,10 +493,12 @@ export class ClipperGenerationService implements OnModuleInit {
         mode,
         runReferences,
         avatarQuality,
+        config.generationExecutionId,
       );
       clipperResultIds.push(clipperResultId);
 
       // 2. Dispatch generation for this highlight via the mode-specific path
+      let liveJobId: string | undefined;
       try {
         await this.clipperResultsService.patch(
           clipperResultId,
@@ -507,6 +515,8 @@ export class ClipperGenerationService implements OnModuleInit {
           highlight,
           index: i,
         });
+        // An inline result is already over; anything else now runs at the provider.
+        if (!terminal) liveJobId = jobId;
 
         if (patch) {
           await this.clipperResultsService.patch(
@@ -539,18 +549,26 @@ export class ClipperGenerationService implements OnModuleInit {
           { clipperResultId, jobId },
         );
       } catch (error: unknown) {
+        // The provider has the job, so its webhook ends the clip. Calling it
+        // failed here would offer a retry that pays for the clip twice.
+        if (liveJobId !== undefined) {
+          this.logger.error(
+            `${this.logContext} ${mode} job started but its clip could not be updated`,
+            error,
+            { clipperResultId, jobId: liveJobId },
+          );
+          providerJobIds.push(liveJobId);
+          queuedClipCount += 1;
+          continue;
+        }
+
         this.logger.error(
           `${this.logContext} ${mode} generation failed for clip ${i + 1}`,
           error,
         );
-
-        await this.clipperResultsService.patch(
+        await this.markNotDispatched(
           clipperResultId,
-          {
-            providerName: failureProviderName,
-            status: 'failed',
-          },
-          [],
+          failureProviderName,
           orgId,
         );
 
@@ -571,6 +589,32 @@ export class ClipperGenerationService implements OnModuleInit {
       providerJobIds,
       queuedClipCount,
     };
+  }
+
+  /**
+   * A failed write must not replace the reason the clip did not start: the
+   * project settles the row from that reason, see
+   * `ClipperProjectsService.reconcileTerminalState`.
+   */
+  private async markNotDispatched(
+    clipperResultId: string,
+    providerName: string,
+    organizationId: string,
+  ): Promise<void> {
+    try {
+      await this.clipperResultsService.patch(
+        clipperResultId,
+        { providerName, status: 'failed' },
+        [],
+        organizationId,
+      );
+    } catch (error: unknown) {
+      this.logger.error(
+        `${this.logContext} clip failure could not be saved`,
+        error,
+        { clipperResultId },
+      );
+    }
   }
 
   private async completeInlineProviderResult(input: {
@@ -620,6 +664,7 @@ export class ClipperGenerationService implements OnModuleInit {
     mode: ClipperGenerationMode,
     runReferences: readonly ClipperGenerationReference[],
     avatarQuality?: ClipperResultAvatarQuality,
+    generationExecutionId?: string,
   ): Promise<string> {
     const generationBrief = videoGenerationBriefSchema.parse({
       constraints: [],
@@ -644,8 +689,10 @@ export class ClipperGenerationService implements OnModuleInit {
     });
     const createDto: CreateClipperResultDto & {
       generationBrief: typeof generationBrief;
+      generationExecutionId?: string;
     } = {
       ...(avatarQuality ? { avatarQuality } : {}),
+      ...(generationExecutionId ? { generationExecutionId } : {}),
       clipType: highlight.clip_type,
       duration: highlight.end_time - highlight.start_time,
       endTime: highlight.end_time,
@@ -718,13 +765,14 @@ export class ClipperGenerationService implements OnModuleInit {
     }
     const result = await this.dispatchClips({
       ...request,
+      generationExecutionId: action.provenance.executionId,
       highlights: [highlight],
       hookApprovalRequired: false,
       resultIndex: originalIndex,
     });
     if (result.queuedClipCount !== 1) {
       throw new Error(
-        `Clip generation action ${originalIndex} failed before dispatch`,
+        `Clip generation action ${originalIndex} ${CLIP_NOT_DISPATCHED}`,
       );
     }
     return result;
