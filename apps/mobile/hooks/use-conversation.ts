@@ -1,6 +1,7 @@
 import { randomUUID } from 'expo-crypto';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useMobileAuth } from '@/contexts/auth-context';
+import { useAsyncItem, useRequestSignal } from '@/hooks/use-async-data';
 import {
   fetchThreadMessages,
   fetchThreadRun,
@@ -13,10 +14,6 @@ const POLL_MS = 1_500;
 /** About ten minutes. Counted in polls, as iOS pauses the app in background. */
 const MAX_POLLS = 400;
 const MAX_FAILED_POLLS = 5;
-
-function errorMessage(cause: unknown, fallback: string): string {
-  return cause instanceof Error ? cause.message : fallback;
-}
 
 /**
  * One thread's messages, and the run that is writing the next one. The API
@@ -31,10 +28,10 @@ export function useConversation(initialThreadId: string | null) {
   const [question, setQuestion] = useState<ThreadQuestion | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const [loadError, setLoadError] = useState('');
   const [isWorking, setIsWorking] = useState(false);
   const threadId = useRef(initialThreadId);
-  const lifetime = useRef<AbortController | null>(null);
+  /** Aborted when the thread closes. */
+  const getLifetime = useRequestSignal('share');
   const failedSend = useRef<{ content: string; id: string } | null>(null);
 
   const requireToken = useCallback(async () => {
@@ -56,20 +53,20 @@ export function useConversation(initialThreadId: string | null) {
 
   const follow = useCallback(
     async (id: string, runId: string, known: Set<string>) => {
-      const signal = lifetime.current?.signal;
+      const signal = getLifetime();
       let failures = 0;
       let token: string | null = null;
       setIsWorking(true);
       try {
         for (let poll = 0; poll < MAX_POLLS; poll += 1) {
           await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-          if (signal?.aborted) return;
+          if (signal.aborted) return;
           try {
             token ??= await requireToken();
             // The run is read first: once it is over, its reply is stored.
             const run = await fetchThreadRun(token, id);
             const next = await fetchThreadMessages(token, id);
-            if (signal?.aborted) return;
+            if (signal.aborted) return;
             failures = 0;
             show(next.data, known);
             const hasReply = next.data.some(
@@ -97,53 +94,44 @@ export function useConversation(initialThreadId: string | null) {
         }
         setNotice('Still working. Open the thread again later for the reply.');
       } catch {
-        if (!signal?.aborted) {
+        if (!signal.aborted) {
           setError(
             'Your message was sent, but the reply could not be loaded. Open the thread again.',
           );
         }
       } finally {
-        if (!signal?.aborted) setIsWorking(false);
+        if (!signal.aborted) setIsWorking(false);
       }
     },
-    [requireToken, show],
+    [getLifetime, requireToken, show],
   );
 
-  const load = useCallback(async () => {
-    const id = threadId.current;
-    if (!id) return;
-    const signal = lifetime.current?.signal;
-    setLoadError('');
-    try {
-      const token = await requireToken();
+  const open = useCallback(
+    async (token: string, id: string, signal?: AbortSignal) => {
       const [history, run] = await Promise.all([
         fetchThreadMessages(token, id),
         fetchThreadRun(token, id),
       ]);
-      if (signal?.aborted) return;
-      setMessages(history.data);
-      setQuestion(run.question);
-      if (run.isWorking && run.runId) {
-        void follow(id, run.runId, new Set(history.data.map((m) => m.id)));
-      }
-    } catch (cause) {
       if (!signal?.aborted) {
-        setLoadError(errorMessage(cause, 'The messages could not be loaded.'));
+        setMessages(history.data);
+        setQuestion(run.question);
+        if (run.isWorking && run.runId) {
+          void follow(id, run.runId, new Set(history.data.map((m) => m.id)));
+        }
       }
-    }
-  }, [follow, requireToken]);
-
-  // use-effect-audit: ignore loads the thread on mount and stops on unmount
-  useEffect(() => {
-    const controller = new AbortController();
-    lifetime.current = controller;
-    void load();
-    return () => controller.abort();
-  }, [load]);
+      return history;
+    },
+    [follow],
+  );
+  const { error: loadError, refetch: load } = useAsyncItem(
+    open,
+    initialThreadId,
+    'messages',
+  );
 
   /** Resolves to false when the message never reached the thread. */
   async function send(content: string): Promise<boolean> {
-    const signal = lifetime.current?.signal;
+    const signal = getLifetime();
     // The same id again if the last try failed: it may have arrived after all.
     const id =
       failedSend.current?.content === content
@@ -164,14 +152,16 @@ export function useConversation(initialThreadId: string | null) {
       );
       failedSend.current = null;
       threadId.current = turn.threadId;
-      if (!signal?.aborted) void follow(turn.threadId, turn.executionId, known);
+      if (!signal.aborted) void follow(turn.threadId, turn.executionId, known);
       return true;
     } catch (cause) {
       failedSend.current = { content, id };
       setSent(null);
       setQuestion(question);
       setIsWorking(false);
-      setError(errorMessage(cause, 'Could not send message.'));
+      setError(
+        cause instanceof Error ? cause.message : 'Could not send message.',
+      );
       return false;
     }
   }
@@ -180,7 +170,7 @@ export function useConversation(initialThreadId: string | null) {
     error,
     isWorking,
     load,
-    loadError,
+    loadError: loadError?.message ?? '',
     messages: messages && (sent ? [...messages, sent] : messages),
     notice,
     question,

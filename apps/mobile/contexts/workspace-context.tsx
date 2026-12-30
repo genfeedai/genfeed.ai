@@ -3,12 +3,9 @@ import {
   createContext,
   Fragment,
   type ReactNode,
-  useCallback,
   useContext,
-  useEffect,
   useMemo,
-  useRef,
-  useState,
+  useSyncExternalStore,
 } from 'react';
 import { AppState } from 'react-native';
 import { useMobileAuth } from '@/contexts/auth-context';
@@ -41,78 +38,101 @@ const WorkspaceContext = createContext<WorkspaceContextValue>({
   switchTo: async () => undefined,
 });
 
+interface WorkspaceState {
+  error: Error | null;
+  /** A new value starts every screen again, so none keeps the old brand's data. */
+  visit: number;
+  workspaces: Workspaces | null;
+}
+
 /**
  * The organization and brand the app works in. The account has one, shared by
  * every device, so opening another on the computer moves the phone too.
  */
+class WorkspaceStore {
+  private latestLoad = 0;
+  private readonly listeners = new Set<() => void>();
+  private state: WorkspaceState = { error: null, visit: 0, workspaces: null };
+
+  constructor(private readonly getToken: () => Promise<string | null>) {}
+
+  readonly getSnapshot = (): WorkspaceState => this.state;
+
+  /** Reads the workspace now and each time the app is opened again. */
+  readonly subscribe = (onChange: () => void): (() => void) => {
+    this.listeners.add(onChange);
+    void this.refresh();
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void this.refresh();
+    });
+    return () => {
+      this.listeners.delete(onChange);
+      appState.remove();
+    };
+  };
+
+  readonly refresh = async (): Promise<void> => {
+    try {
+      await this.load();
+    } catch (cause) {
+      this.set({
+        error:
+          cause instanceof Error
+            ? cause
+            : new Error('Your workspaces could not be loaded.'),
+      });
+    }
+  };
+
+  readonly switchTo = async (next: RequestScope): Promise<void> => {
+    try {
+      const token = await this.getToken();
+      if (!token) throw new Error('Sign in again to continue.');
+      const shown = this.state.workspaces?.current;
+      if (shown?.organizationId !== next.organizationId) {
+        await activateOrganization(token, next.organizationId);
+      }
+      await selectBrand(token, next.brandId);
+    } finally {
+      // Also after a failure: the organization may already have changed.
+      await this.refresh();
+    }
+  };
+
+  private async load(): Promise<void> {
+    const id = ++this.latestLoad;
+    const token = await this.getToken();
+    if (!token) return;
+    const workspaces = await fetchWorkspaces(token);
+    if (this.latestLoad !== id) return;
+
+    const shown = this.state.workspaces?.current;
+    const hasMoved =
+      shown !== undefined &&
+      (shown.brandId !== workspaces.current.brandId ||
+        shown.organizationId !== workspaces.current.organizationId);
+    this.set({
+      error: null,
+      visit: this.state.visit + (hasMoved ? 1 : 0),
+      workspaces,
+    });
+    // The home screen widget shows this brand's posts.
+    if (hasMoved) void fetchUpcoming(token).catch(() => undefined);
+  }
+
+  private set(change: Partial<WorkspaceState>): void {
+    this.state = { ...this.state, ...change };
+    for (const listener of this.listeners) listener();
+  }
+}
+
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { getToken } = useMobileAuth();
-  const [workspaces, setWorkspaces] = useState<Workspaces | null>(null);
-  const [error, setError] = useState<Error | null>(null);
-  // A new value starts every screen again, so none keeps the old brand's data.
-  const [visit, setVisit] = useState(0);
-  const shownRef = useRef<RequestScope | null>(null);
-  const latestLoadRef = useRef(0);
-
-  const load = useCallback(async () => {
-    const id = ++latestLoadRef.current;
-    const token = await getToken();
-    if (!token) return;
-    const next = await fetchWorkspaces(token);
-    if (latestLoadRef.current !== id) return;
-
-    const shown = shownRef.current;
-    shownRef.current = next.current;
-    setWorkspaces(next);
-    setError(null);
-    if (
-      shown &&
-      (shown.brandId !== next.current.brandId ||
-        shown.organizationId !== next.current.organizationId)
-    ) {
-      setVisit((count) => count + 1);
-      // The home screen widget shows this brand's posts.
-      void fetchUpcoming(token).catch(() => undefined);
-    }
-  }, [getToken]);
-
-  const refresh = useCallback(async () => {
-    try {
-      await load();
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause
-          : new Error('Your workspaces could not be loaded.'),
-      );
-    }
-  }, [load]);
-
-  const switchTo = useCallback(
-    async (next: RequestScope) => {
-      try {
-        const token = await getToken();
-        if (!token) throw new Error('Sign in again to continue.');
-        if (shownRef.current?.organizationId !== next.organizationId) {
-          await activateOrganization(token, next.organizationId);
-        }
-        await selectBrand(token, next.brandId);
-      } finally {
-        // Also after a failure: the organization may already have changed.
-        await refresh();
-      }
-    },
-    [getToken, refresh],
+  const store = useMemo(() => new WorkspaceStore(getToken), [getToken]);
+  const { error, visit, workspaces } = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
   );
-
-  // use-effect-audit: ignore loads on mount and each time the app is reopened
-  useEffect(() => {
-    void refresh();
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refresh();
-    });
-    return () => subscription.remove();
-  }, [refresh]);
 
   const value = useMemo<WorkspaceContextValue>(() => {
     const current = workspaces?.current ?? null;
@@ -128,10 +148,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       error,
       organizationLabel: organization?.label ?? null,
       organizations,
-      refresh,
-      switchTo,
+      refresh: store.refresh,
+      switchTo: store.switchTo,
     };
-  }, [error, refresh, switchTo, workspaces]);
+  }, [error, store, workspaces]);
 
   return (
     <WorkspaceContext.Provider value={value}>
