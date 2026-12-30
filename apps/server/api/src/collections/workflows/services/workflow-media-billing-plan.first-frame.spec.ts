@@ -96,6 +96,7 @@ function fixture(endpoint: string, parameters: Record<string, unknown>) {
   });
   const preparation = new WorkflowMediaProviderPlanService(
     {
+      resolveMediaAssetId: async (id: string) => id,
       extractIngredientId: () => undefined,
       hasOrganizationAsset: vi.fn().mockResolvedValue(true),
       requireBrandId: String,

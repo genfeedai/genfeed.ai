@@ -94,6 +94,8 @@ function fixture(
     ...effects,
     requireBrandId: (value: unknown) => String(value),
     hasOrganizationAsset: vi.fn().mockResolvedValue(true),
+    buildStoredVideoUrl: async (id: string) => `https://api.test/videos/${id}`,
+    resolveMediaAssetId: async (id: string) => id,
     extractIngredientId: (value: unknown) =>
       typeof value === 'string'
         ? value.match(/\/(?:videos|images)\/([^/?#]+)/)?.[1]

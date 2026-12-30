@@ -26,6 +26,7 @@ import {
   resolveWorkflowMediaReference,
   type WorkflowReferenceScope,
   workflowImageReferenceFields,
+  workflowLibraryMediaUrl,
 } from '@api/collections/workflows/utils/workflow-media-plan-values.util';
 import {
   authorizeWorkflowProviderInput,
@@ -200,7 +201,8 @@ export class WorkflowMediaProviderPlanService {
    * Admits the characters a node feeds into a generation (#6040, #6037): a
    * revoked character fails the node before any output or provider dispatch
    * exists. Values are the node's raw inputs: bare asset ids, asset records
-   * and Library media URLs. An internal media URL must point at an asset of
+   * and Library media URLs. A URL names the stored file, so each is looked up
+   * as the asset that stores it. An internal media URL must point at an asset of
    * the running organization or at the reference image of a character with an
    * active grant to it; any other internal URL is refused, so a revoked grant
    * cannot be used through a still-public URL. Returns the character to link
@@ -212,12 +214,12 @@ export class WorkflowMediaProviderPlanService {
     values: readonly unknown[];
   }) {
     const hosts = internalMediaHosts(this.internalOrigins());
-    const targets: Array<{ id?: string; isInternalUrl: boolean }> = [];
+    const named: Array<{ id?: string; isInternalUrl: boolean }> = [];
     for (const value of args.values) {
       if (typeof value === 'string') {
         const url = classifyInternalMediaUrl(value, hosts);
         if (url.isInternal) {
-          targets.push({ id: url.assetId, isInternalUrl: true });
+          named.push({ id: url.assetId, isInternalUrl: true });
           continue;
         }
       }
@@ -227,9 +229,17 @@ export class WorkflowMediaProviderPlanService {
           ? value
           : undefined);
       if (id) {
-        targets.push({ id, isInternalUrl: false });
+        named.push({ id, isInternalUrl: false });
       }
     }
+    const targets = await Promise.all(
+      named.map(async ({ id, isInternalUrl }) => ({
+        id:
+          id &&
+          (await this.helper.resolveMediaAssetId(id, args.organizationId)),
+        isInternalUrl,
+      })),
+    );
     const admission = await this.personasService.resolveCharacterReferences({
       brandId: args.brandId,
       ingredientIds: targets.flatMap((target) =>
@@ -280,10 +290,46 @@ export class WorkflowMediaProviderPlanService {
         ]),
       issue:
         hasGrants && issuer
-          ? (ids) => issuer.issueExecutionUrls(scope, ids)
+          ? (names) => this.issueNamedMedia(issuer, scope, names)
           : undefined,
       origins: this.internalOrigins(),
     });
+  }
+
+  /**
+   * Grants for the media the URLs of a provider input name, by asset id or by
+   * stored file. A name no asset of the organization answers to stays as it is,
+   * for the issuer to match against a granted character or refuse.
+   */
+  private async issueNamedMedia(
+    issuer: AuthorizedMediaUrlService,
+    scope: { brandId?: string; organizationId: string; userId: string },
+    names: readonly string[],
+  ): Promise<Map<string, string>> {
+    const assetIds = new Map(
+      await Promise.all(
+        names.map(
+          async (name) =>
+            [
+              name,
+              await this.helper.resolveMediaAssetId(name, scope.organizationId),
+            ] as const,
+        ),
+      ),
+    );
+    const urls = await issuer.issueExecutionUrls(scope, [
+      ...new Set(assetIds.values()),
+    ]);
+    const issued = new Map<string, string>();
+    for (const [name, assetId] of assetIds) {
+      const url = urls.get(assetId);
+      if (url) issued.set(name, url);
+    }
+    return issued;
+  }
+
+  private get isDeliveryAuthorized(): boolean {
+    return Boolean(this.configService?.isAuthorizedMediaDeliveryEnabled);
   }
 
   private internalOrigins(): Array<string | undefined> {
@@ -316,6 +362,7 @@ export class WorkflowMediaProviderPlanService {
       brandId,
       organizationId: context.organizationId,
       availableAvatarIds,
+      isDeliveryAuthorized: this.isDeliveryAuthorized,
     };
     const references = await resolveWorkflowImageReferences(
       this.helper,
@@ -538,6 +585,7 @@ export class WorkflowMediaProviderPlanService {
       brandId,
       organizationId: context.organizationId,
       availableAvatarIds,
+      isDeliveryAuthorized: this.isDeliveryAuthorized,
     });
     const guideSeconds = standInForPendingGuide({
       model,
@@ -822,7 +870,8 @@ export class WorkflowMediaProviderPlanService {
 
   /**
    * Maps the executor's reference inputs (start frame, last frame, reference
-   * videos) to brief asset ids and the provider URL each id resolves to.
+   * videos) to brief asset ids and the provider URL each id resolves to. A
+   * link names the stored file, so its asset is looked up in the organization.
    */
   private async resolveVideoReferenceInputs(
     model: string,
@@ -835,6 +884,12 @@ export class WorkflowMediaProviderPlanService {
     videoReferenceAssetIds: string[];
   }> {
     const { organizationId } = scope;
+    const findAssetId = async (
+      reference: string,
+    ): Promise<string | undefined> => {
+      const name = this.helper.extractIngredientId(reference);
+      return name && this.helper.resolveMediaAssetId(name, organizationId);
+    };
     const references = await resolveWorkflowImageReferences(
       this.helper,
       scope,
@@ -851,16 +906,19 @@ export class WorkflowMediaProviderPlanService {
           )
         : undefined;
     const referenceReplacements = new Map<string, string>();
-    const referenceAssetIds = references?.map((reference, index) => {
-      const assetId =
-        this.helper.extractIngredientId(reference) ??
-        `workflow-image-reference-${index + 1}`;
-      referenceReplacements.set(assetId, reference);
-      return assetId;
-    });
+    const referenceAssetIds =
+      references &&
+      (await Promise.all(
+        references.map(async (reference, index) => {
+          const assetId =
+            (await findAssetId(reference)) ??
+            `workflow-image-reference-${index + 1}`;
+          referenceReplacements.set(assetId, reference);
+          return assetId;
+        }),
+      ));
     const endFrameId = lastFrame
-      ? (this.helper.extractIngredientId(lastFrame) ??
-        'workflow-last-frame-reference')
+      ? ((await findAssetId(lastFrame)) ?? 'workflow-last-frame-reference')
       : undefined;
     if (endFrameId && lastFrame) {
       referenceReplacements.set(endFrameId, lastFrame);
@@ -873,13 +931,10 @@ export class WorkflowMediaProviderPlanService {
           value,
           IngredientCategory.VIDEO,
         );
-        const ingredientId = this.helper.extractIngredientId(reference);
+        const ingredientId = await findAssetId(reference);
         const assetId = ingredientId ?? `workflow-video-reference-${index + 1}`;
         let providerUrl = reference;
-        if (
-          this.configService?.isAuthorizedMediaDeliveryEnabled &&
-          ingredientId
-        ) {
+        if (this.isDeliveryAuthorized && ingredientId) {
           if (!this.mediaIssuer)
             throw new Error('Authorized media delivery is unavailable');
           // Ownership is proven now; the prepared input keeps the stable
@@ -897,8 +952,12 @@ export class WorkflowMediaProviderPlanService {
           // `authorizeProviderInput` names the file at dispatch.
           providerUrl = this.helper.buildVideoIngredientUrl(ingredientId);
         } else if (ingredientId && this.filesClientService) {
-          providerUrl = await this.filesClientService.getPresignedDownloadUrl(
+          const storedUrl = await this.helper.buildStoredVideoUrl(
             ingredientId,
+            organizationId,
+          );
+          providerUrl = await this.filesClientService.getPresignedDownloadUrl(
+            this.helper.extractIngredientId(storedUrl) ?? ingredientId,
             'videos',
           );
         }
@@ -960,7 +1019,7 @@ export class WorkflowMediaProviderPlanService {
       }
       args.referenceReplacements.set(
         reference.assetId,
-        this.helper.buildMediaIngredientUrl(asset.id, asset.category),
+        workflowLibraryMediaUrl(this.helper, asset, this.isDeliveryAuthorized),
       );
     }
 

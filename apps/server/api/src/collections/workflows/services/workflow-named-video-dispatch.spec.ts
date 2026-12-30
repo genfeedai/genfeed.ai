@@ -94,6 +94,10 @@ function fixture(options: { isDeliveryAuthorized: boolean }) {
       await args.runProvider('output-1', 'continuation-1');
       return { ingredientId: 'output-1', metadataId: 'metadata-1' };
     },
+    buildIngredientUrl: (id: string, segment: string) =>
+      `https://api.test/${segment}/${id}`,
+    buildStoredVideoUrl: async (id: string) => `https://api.test/videos/${id}`,
+    resolveMediaAssetId: async (id: string) => id,
     extractIngredientId: (value: unknown) =>
       typeof value === 'string'
         ? /\/(?:images|videos)\/([^/?#]+)/.exec(value)?.[1]
