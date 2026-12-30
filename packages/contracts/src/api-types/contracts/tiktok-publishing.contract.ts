@@ -1,10 +1,9 @@
 import { z } from 'zod';
 import { PostVisibility } from '../..';
 import type {
+  ChannelSettingDefinition,
   ChannelValidationIssue,
-  ValidateChannelTargetSettingsInput,
-} from './channel-capabilities.contract';
-import type { ChannelSettingDefinition } from './channel-setting-validation.contract';
+} from './channel-setting-validation.contract';
 import { tiktokAuthorizedSignalsSnapshotSchema } from './tiktok-authorized-signals.contract';
 
 export const TIKTOK_PRIVACY_OPTIONS = [
@@ -213,12 +212,11 @@ export function validateTikTokPublishingSettings(
  * video sent to the TikTok app carries none of these settings: the creator
  * chooses them there, so they never hold it back.
  */
-export function validateTikTokTarget(
-  input: Pick<
-    ValidateChannelTargetSettingsInput,
-    'publishMode' | 'settings' | 'tiktokPrivacyOptions'
-  >,
-): { errors: ChannelValidationIssue[]; warnings: ChannelValidationIssue[] } {
+export function validateTikTokTarget(input: {
+  publishMode?: string;
+  settings?: Record<string, unknown>;
+  tiktokPrivacyOptions?: string[] | null;
+}): { errors: ChannelValidationIssue[]; warnings: ChannelValidationIssue[] } {
   const settings = input.settings ?? {};
   if (input.publishMode === 'draft' || isTikTokAppDelivery(settings))
     return { errors: [], warnings: [] };

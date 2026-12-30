@@ -234,8 +234,8 @@ export default function PostDetail({
   // Each release action waits for draft writes. Block repeat clicks immediately.
   const isPublishInFlightRef = useRef(false);
   const guardTikTokPublish = useCallback(
-    (action: () => Promise<void>, needsSettings = true) => {
-      return async () => {
+    (action: () => Promise<void>, needsSettings = true) =>
+      async () => {
         if (isPublishInFlightRef.current) {
           return;
         }
@@ -255,8 +255,7 @@ export default function PostDetail({
         } finally {
           isPublishInFlightRef.current = false;
         }
-      };
-    },
+      },
     [isTikTokPublishingReady, notificationsService, post?.platform],
   );
   const platformEditCapability = post
