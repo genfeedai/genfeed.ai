@@ -640,10 +640,11 @@ describe('AuthorReplyLoopService', () => {
     expect(prisma.credential.findMany).not.toHaveBeenCalled();
   });
 
-  describe('findResponderOwnerUserId', () => {
+  describe('findActiveResponder', () => {
     it('returns the scalar userId FK', async () => {
       replyBotConfigsService.find.mockResolvedValue([
         {
+          id: 'bot-1',
           isActive: true,
           platform: 'twitter',
           type: 'comment_responder',
@@ -652,8 +653,8 @@ describe('AuthorReplyLoopService', () => {
       ]);
 
       await expect(
-        service.findResponderOwnerUserId('org-1', 'brand-1'),
-      ).resolves.toBe('user-1');
+        service.findActiveResponder('org-1', 'brand-1'),
+      ).resolves.toEqual({ botConfigId: 'bot-1', userId: 'user-1' });
     });
 
     it('does not fall back to the Document user alias', async () => {
@@ -667,11 +668,12 @@ describe('AuthorReplyLoopService', () => {
       ]);
 
       await expect(
-        service.findResponderOwnerUserId('org-1', 'brand-1'),
+        service.findActiveResponder('org-1', 'brand-1'),
       ).resolves.toBeUndefined();
     });
 
     const responder = (userId: string, isActive: boolean) => ({
+      id: `bot-of-${userId}`,
       isActive,
       platform: 'twitter',
       type: 'comment_responder',
@@ -684,7 +686,7 @@ describe('AuthorReplyLoopService', () => {
       ]);
 
       await expect(
-        service.findResponderOwnerUserId('org-1', 'brand-1'),
+        service.findActiveResponder('org-1', 'brand-1'),
       ).resolves.toBeUndefined();
     });
 
@@ -695,8 +697,8 @@ describe('AuthorReplyLoopService', () => {
       ]);
 
       await expect(
-        service.findResponderOwnerUserId('org-1', 'brand-1'),
-      ).resolves.toBe('user-2');
+        service.findActiveResponder('org-1', 'brand-1'),
+      ).resolves.toEqual({ botConfigId: 'bot-of-user-2', userId: 'user-2' });
     });
   });
 

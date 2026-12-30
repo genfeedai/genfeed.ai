@@ -66,6 +66,8 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
     checkRateLimit: vi.fn(),
     isWithinSchedule: vi.fn(),
     incrementCounter: vi.fn(),
+    releaseCooldown: async () => undefined,
+    reserveCooldown: async () => ({ allowed: true }),
   };
   const botActivitiesService = {
     create: vi.fn(),

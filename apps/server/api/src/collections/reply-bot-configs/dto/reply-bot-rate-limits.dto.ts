@@ -1,3 +1,4 @@
+import { DEFAULT_REPLY_BOT_COOLDOWN_MINUTES } from '@genfeedai/contracts/constants';
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNumber, IsOptional, Max, Min } from 'class-validator';
 
@@ -59,6 +60,13 @@ export class ReplyBotRateLimitsDto {
   @Min(0)
   @Max(60)
   @IsOptional()
-  @ApiProperty({ default: 5, maximum: 60, minimum: 0, required: false })
+  @ApiProperty({
+    default: DEFAULT_REPLY_BOT_COOLDOWN_MINUTES,
+    description:
+      'Least minutes between two automatic replies to the same person; 0 turns it off',
+    maximum: 60,
+    minimum: 0,
+    required: false,
+  })
   cooldownMinutes?: number;
 }

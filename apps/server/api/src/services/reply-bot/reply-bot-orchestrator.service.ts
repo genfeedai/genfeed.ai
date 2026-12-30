@@ -16,6 +16,9 @@ import { BotActionExecutorService } from '@api/services/reply-bot/bot-action-exe
 import { RateLimitService } from '@api/services/reply-bot/rate-limit.service';
 import {
   deserializeCandidate,
+  dmInstructionsFor,
+  dmItemsFor,
+  matchesBotKeywords,
   mergeReplyContext,
   numberValue,
   type ReplyBotContentRequest,
@@ -23,16 +26,19 @@ import {
   type ReplyBotContentState,
   type ReplyBotDmState,
   type ReplyBotRequest,
+  rateLimitedActivity,
   readBotRequest,
   readContentRequest,
   readContentState,
   readDmRequest,
   readDmState,
   readForEachResult,
+  replyRecipient,
   replyStyleFor,
   requiredString,
   type SerializedReplyCandidate,
   serializeCandidate,
+  skippedContentState,
 } from '@api/services/reply-bot/reply-bot-orchestrator-parsing.util';
 import {
   isManualReplyRequired,
@@ -363,13 +369,8 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
     );
     if (!hold) return null;
     return {
-      ...request,
-      dmDelayMs: 0,
-      dmItems: [],
+      ...skippedContentState(request, BotActivitySkipReason.NEEDS_REVIEW),
       ...(hold.intent === undefined ? {} : { intent: hold.intent }),
-      replySent: false,
-      skipReason: BotActivitySkipReason.NEEDS_REVIEW,
-      skipped: true,
     };
   }
 
@@ -378,7 +379,7 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
   ): Promise<ReplyBotContentState> {
     const request = readContentRequest(action.input.request);
     const botConfig = await this.loadBotConfig(request);
-    const ownerUserId = requireBotOwnerUserId(botConfig, request.botConfigId);
+    requireBotOwnerUserId(botConfig, request.botConfigId);
     const held = await this.findIntentReviewHoldState(request, botConfig);
     if (held) return held;
     const rateCheck = await this.rateLimitService.checkRateLimit(
@@ -386,27 +387,64 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
       request.organizationId,
     );
     if (!rateCheck.allowed) {
-      await this.botActivitiesService.create({
-        replyBotConfigId: botConfig.id,
-        botType: botConfig.type,
-        organizationId: request.organizationId,
-        skipReason: BotActivitySkipReason.RATE_LIMITED,
-        status: BotActivityStatus.SKIPPED,
-        triggerTweetAuthorId: request.content.authorId,
-        triggerTweetAuthorUsername: request.content.authorUsername,
-        triggerTweetId: request.content.id,
-        triggerTweetText: request.content.text,
-        userId: ownerUserId,
-      });
-      return {
-        ...request,
-        dmDelayMs: 0,
-        dmItems: [],
-        replySent: false,
-        skipReason: BotActivitySkipReason.RATE_LIMITED,
-        skipped: true,
-      };
+      return this.skipRateLimited(request, botConfig, rateCheck.reason);
     }
+    // A draft waits for a person to post it, so it needs no cooldown.
+    const cooldown = (await this.isManualReply(request, botConfig))
+      ? undefined
+      : await this.rateLimitService.reserveCooldown(
+          request.botConfigId,
+          request.organizationId,
+          replyRecipient(request),
+        );
+    if (cooldown && !cooldown.allowed) {
+      return this.skipRateLimited(request, botConfig, cooldown.reason);
+    }
+    const reserved = {
+      ...request,
+      ...(cooldown?.reservedAt
+        ? { cooldownReservedAt: cooldown.reservedAt }
+        : {}),
+    };
+    try {
+      const state = await this.decideContent(reserved, botConfig);
+      if (state.skipped) await this.releaseCooldown(state);
+      return state;
+    } catch (error: unknown) {
+      await this.releaseCooldown(reserved);
+      throw error;
+    }
+  }
+
+  private releaseCooldown(
+    state: ReplyBotContentRequest & { cooldownReservedAt?: string },
+  ): Promise<void> {
+    return this.rateLimitService.releaseCooldown(
+      state.botConfigId,
+      state.organizationId,
+      replyRecipient(state),
+      state.cooldownReservedAt,
+    );
+  }
+
+  /** Not marked as processed, so the next poll offers the comment again. */
+  private async skipRateLimited(
+    request: ReplyBotContentRequest,
+    botConfig: ReplyBotConfigDocument,
+    reason: string | undefined,
+  ): Promise<ReplyBotContentState> {
+    await this.botActivitiesService.create(
+      rateLimitedActivity(request, botConfig, reason),
+    );
+    return skippedContentState(request, BotActivitySkipReason.RATE_LIMITED);
+  }
+
+  /** Classifies the comment and opens its activity, or says why it is skipped. */
+  private async decideContent(
+    request: ReplyBotContentRequest & { cooldownReservedAt?: string },
+    botConfig: ReplyBotConfigDocument,
+  ): Promise<ReplyBotContentState> {
+    const ownerUserId = requireBotOwnerUserId(botConfig, request.botConfigId);
     // Classified before the activity row is written, so the row carries *why*
     // a comment was skipped and not merely that it was (#4866).
     const classification =
@@ -557,20 +595,9 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
       ) {
         return state;
       }
-      const instructions = [
-        botConfig.dmConfig?.customInstructions,
-        botConfig.dmConfig?.offer
-          ? `The offer: ${botConfig.dmConfig.offer}`
-          : '',
-        botConfig.dmConfig?.ctaLink
-          ? `Include this link: ${botConfig.dmConfig.ctaLink}`
-          : '',
-      ]
-        .filter(Boolean)
-        .join('\n');
       const dmText = await this.replyGenerationService.generateDm({
         context: botConfig.dmConfig?.context,
-        customInstructions: instructions || undefined,
+        customInstructions: dmInstructionsFor(botConfig),
         organizationId: state.organizationId,
         replyText: requiredString(state.replyText, 'replyText'),
         tweetAuthor: state.content.authorUsername,
@@ -628,32 +655,7 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
         return { ...state, error: this.errorMessage(error) };
       }
     }
-    if (next.dmText && next.activityId) {
-      next = {
-        ...next,
-        dmItems: [
-          {
-            activityId: next.activityId,
-            botConfigId: next.botConfigId,
-            credentialId: next.credentialId,
-            dmText: next.dmText,
-            organizationId: next.organizationId,
-            recipientId: next.content.authorId,
-            ...(next.content.parentContentId || next.content.inReplyToId
-              ? { commentId: next.content.id }
-              : {}),
-            ...(next.replyContentId
-              ? { replyContentId: next.replyContentId }
-              : {}),
-            ...(next.replyContentUrl
-              ? { replyContentUrl: next.replyContentUrl }
-              : {}),
-            ...(next.replyText ? { replyText: next.replyText } : {}),
-          },
-        ],
-      };
-    }
-    return next;
+    return { ...next, dmItems: dmItemsFor(next) };
   }
 
   private async finalizeContentAction(
@@ -663,6 +665,9 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
     if (state.skipped)
       return { dmSent: false, replySent: false, skipped: true };
     const activityId = requiredString(state.activityId, 'activityId');
+    if (state.error || state.isAwaitingApproval) {
+      await this.releaseCooldown(state);
+    }
     if (state.error) {
       await this.botActivitiesService.updateStatus(
         activityId,
@@ -981,23 +986,15 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
         organizationId,
         ReplyBotType.COMMENT_RESPONDER,
       );
-    return unprocessed.filter((item) => {
-      const included =
-        !botConfig.filters?.includeKeywords?.length ||
-        botConfig.filters.includeKeywords.some((keyword) =>
-          item.text.toLowerCase().includes(keyword.toLowerCase()),
-        );
-      const excluded = botConfig.filters?.excludeKeywords?.some((keyword) =>
-        item.text.toLowerCase().includes(keyword.toLowerCase()),
-      );
-      return included && !excluded;
-    });
+    return unprocessed.filter((item) =>
+      matchesBotKeywords(item.text, botConfig.filters),
+    );
   }
 
   // The executor routes replies by the credential's platform.
   // Use that same platform to check whether replies must stay drafts.
   private async isManualReply(
-    state: ReplyBotContentState,
+    state: Pick<ReplyBotRequest, 'credentialId' | 'organizationId'>,
     botConfig: ReplyBotConfigDocument,
   ): Promise<boolean> {
     if (botConfig.type !== ReplyBotType.ACCOUNT_MONITOR) return false;

@@ -68,6 +68,8 @@ const CONTENT_STATE_PROPERTIES = {
   activityId: STRING_SCHEMA,
   botConfigId: STRING_SCHEMA,
   content: JSON_DOCUMENT_SCHEMA,
+  // Names the person's cooldown slot this run holds, so only it can free it.
+  cooldownReservedAt: STRING_SCHEMA,
   credentialId: STRING_SCHEMA,
   dmDelayMs: NUMBER_SCHEMA,
   dmItems: arraySchema(DM_REQUEST),
