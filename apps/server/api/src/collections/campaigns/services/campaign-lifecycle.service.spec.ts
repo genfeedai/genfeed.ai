@@ -75,9 +75,11 @@ describe('CampaignLifecycleService', () => {
   const scheduledPostWorkflowQueue = { enqueue: vi.fn() };
   const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
   let service: CampaignLifecycleService;
+  let steps: object[];
 
   beforeEach(() => {
     vi.resetAllMocks();
+    steps = [];
     service = new CampaignLifecycleService(
       prisma,
       logger as never,
@@ -85,8 +87,9 @@ describe('CampaignLifecycleService', () => {
       publishApprovalsService as never,
       scheduledPostWorkflowQueue as never,
       {
-        refreshForBooking: async () => {},
-        refreshForPosts: async () => {},
+        refreshForPosts: async (organizationId: string, where: object) => {
+          steps.push({ asked: { organizationId, ...where } });
+        },
       } as never,
     );
     asMock(prisma.campaign.findFirst).mockResolvedValue(campaignRow());
@@ -145,6 +148,26 @@ describe('CampaignLifecycleService', () => {
         postId: 'cpost00000001',
       }),
     );
+  });
+
+  it('asks what TikTok allows before it schedules the posts of a campaign', async () => {
+    asMock(prisma.post.findMany).mockResolvedValue([postRow()]);
+    asMock(postLifecycleService.transition).mockImplementation(async () => {
+      steps.push({ booked: 'cpost00000001' });
+      return {
+        kind: 'transitioned',
+        target: postRow({
+          targetExecutionState: TargetExecutionState.SCHEDULED,
+        }),
+      };
+    });
+
+    await service.start(ORG_ID, USER_ID, CAMPAIGN_ID);
+
+    expect(steps).toEqual([
+      { asked: { campaignId: CAMPAIGN_ID, organizationId: ORG_ID } },
+      { booked: 'cpost00000001' },
+    ]);
   });
 
   it('leaves a post paused when the person starting the campaign may not approve it', async () => {
