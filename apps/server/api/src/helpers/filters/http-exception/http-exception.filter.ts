@@ -1,4 +1,7 @@
-import { readReleaseOutcome } from '@api/collections/posts/services/post-schedule-refusal.util';
+import {
+  readHeldRelease,
+  readReleaseOutcome,
+} from '@api/collections/posts/services/post-schedule-refusal.util';
 import { PublishingPaymentRequiredException } from '@api/exceptions/business-logic.exception';
 import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
 import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
@@ -180,6 +183,7 @@ export class HttpExceptionFilter extends AllExceptionFilter {
           : undefined,
       code,
       detail: outcome?.message ?? detail,
+      heldRelease: readHeldRelease(exception),
       missingInputs:
         exception instanceof WorkflowMissingInputException
           ? exception.missingInputs

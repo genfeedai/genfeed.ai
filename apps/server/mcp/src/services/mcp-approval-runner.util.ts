@@ -35,9 +35,15 @@ import type {
 } from '@mcp/shared/interfaces/approval.interface';
 import type { McpAppResult } from '@mcp/shared/interfaces/mcp-app.interface';
 import {
+  RECORDED_HOLD_MESSAGE,
+  recordedHeldReleases,
+} from '@mcp/tools/mcp-held-release.util';
+import {
   isMemberApprovalQueueable,
   mcpToolErrorResult,
+  readFailureHeldRelease,
   scheduleReviewPendingToolResult,
+  toMcpToolErrorResult,
 } from '@mcp/tools/mcp-tool-error';
 import {
   CARD_APPROVAL_PROOF_META_KEY,
@@ -49,6 +55,19 @@ import { withApprovalCard } from '@mcp/ui/card-data';
 
 function textResult(text: string) {
   return { content: [{ text, type: 'text' }] };
+}
+
+/** What a repeated call reports when the approved run left posts held. */
+function recordedHoldResult(approval: McpApprovalResource, message: string) {
+  const heldReleases = recordedHeldReleases(approval.result);
+  return heldReleases.length > 0
+    ? mcpToolErrorResult({
+        code: 'publishing_held',
+        heldReleases,
+        message,
+        nextStepUrl: heldReleases[0].targets[0]?.reviewUrl,
+      })
+    : null;
 }
 
 /**
@@ -181,7 +200,12 @@ export class McpApprovalRunner {
     }
     // A failed answer reads as an error, so the card never shows it as done.
     return settled.failure
-      ? mcpToolErrorResult({ code: settled.failure, message: settled.message })
+      ? mcpToolErrorResult({
+          code: settled.failure,
+          heldReleases: settled.heldReleases,
+          message: settled.message,
+          nextStepUrl: settled.heldReleases?.[0]?.targets[0]?.reviewUrl,
+        })
       : textResult(settled.message);
   }
 
@@ -264,8 +288,10 @@ export class McpApprovalRunner {
     } catch (error: unknown) {
       if (!apiOwnsOutcome) {
         // Direct-dispatch tools have no API-side fence, so the failure is
-        // recorded and the approval stays terminal to prevent a double run.
+        // recorded and the approval stays terminal to prevent a double run. A
+        // hold is recorded with the release it paused, so a repeat names it.
         await this.attachResult(approvalId, {
+          ...(readFailureHeldRelease(error) ? toMcpToolErrorResult(error) : {}),
           error: (error as Error)?.message ?? String(error),
         });
       }
@@ -455,7 +481,9 @@ export class McpApprovalRunner {
       return null;
     }
     const settled = settledBatchText(approval);
-    if (settled) return textResult(settled);
+    if (settled) {
+      return recordedHoldResult(approval, settled) ?? textResult(settled);
+    }
     if (approval.status === 'APPROVED' && !approval.result) {
       return await this.runApproved(approval);
     }
@@ -489,7 +517,9 @@ export class McpApprovalRunner {
       );
     }
     const settled = settledBatchText(approval);
-    if (settled) return textResult(settled);
+    if (settled) {
+      return recordedHoldResult(approval, settled) ?? textResult(settled);
+    }
     if (approval.status === 'PENDING') {
       try {
         await this.deps.client.confirmApproval(approval.id, 'decline');
@@ -513,6 +543,8 @@ export class McpApprovalRunner {
     }
     if (approval.status === 'APPROVED') {
       if (approval.result) {
+        const held = recordedHoldResult(approval, RECORDED_HOLD_MESSAGE);
+        if (held) return held;
         return textResult(
           'These posts were already approved and scheduled on the review card; nothing was scheduled again.',
         );

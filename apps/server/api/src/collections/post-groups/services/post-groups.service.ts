@@ -69,6 +69,7 @@ import {
   type ApiKeyPublishingContext,
   assertApiKeyPublishingScope,
 } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
+import { findReleaseLinkScope } from '@api/helpers/utils/brand-link-scope/brand-link-scope.util';
 import {
   canTransitionPostLifecycle,
   PostLifecycleService,
@@ -855,7 +856,14 @@ export class PostGroupsService {
         approvedIds,
       );
     }
-    reportScheduleRefusals(refused, { release, approvedIds, mode });
+    reportScheduleRefusals(refused, {
+      release,
+      approvedIds,
+      mode,
+      ...(refused.length > 0
+        ? { linkScope: await findReleaseLinkScope(this.prisma, release) }
+        : {}),
+    });
   }
 
   async transitionGroupTargets(

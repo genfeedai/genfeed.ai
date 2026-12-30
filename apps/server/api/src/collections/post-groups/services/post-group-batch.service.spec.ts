@@ -474,6 +474,7 @@ describe('PostGroupBatchService.create', () => {
                 },
               ],
             },
+            linkScope: { brandSlug: 'main', organizationSlug: 'acme' },
             mode: 'scheduled',
             approvedIds: ['approved'],
           },
@@ -499,6 +500,19 @@ describe('PostGroupBatchService.create', () => {
     expect(result.created).toEqual([{ index: 0, releaseId: 'release-1' }]);
     expect(result.errors).toEqual([
       {
+        // Only this post's own account, never the approved one beside it.
+        heldRelease: {
+          brandSlug: 'main',
+          organizationSlug: 'acme',
+          releaseId: 'release-1',
+          targets: [
+            expect.objectContaining({
+              credentialId: 'cred-2',
+              reason: 'The video is too long.',
+              targetId: 'held',
+            }),
+          ],
+        },
         index: 1,
         message: expect.stringMatching(/LinkedIn.*too long.*X.*do not send/i),
       },

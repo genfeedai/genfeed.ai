@@ -8,6 +8,7 @@ import type {
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { ClientService } from '@mcp/services/client.service';
 import type { CardApprovalProofs } from '@mcp/services/mcp-card-approval-proof.util';
+import type { McpHeldRelease } from '@mcp/shared/interfaces/held-release.interface';
 import type { McpAppResult } from '@mcp/shared/interfaces/mcp-app.interface';
 import type { CardDirectAnswers } from '@mcp/shared/interfaces/mcp-card-direct-answer.interface';
 import type { SchedulerToolOptions } from '@mcp/shared/interfaces/scheduler-tool.interface';
@@ -81,16 +82,19 @@ export type McpApprovalAnswerOutcome =
       message: string;
       /** Set when the answer failed, so the card does not read it as done. */
       failure?: McpApprovalAnswerFailure;
+      /** Releases the approved run left held, to review and not to repeat. */
+      heldReleases?: McpHeldRelease[];
     };
 
 /**
  * Why an answer ran nothing: it could not be read or matched, the posts
  * changed after the card was shown, the posts it left out were invalid, or
- * the approval already ran and scheduled nothing.
+ * the approval already ran and scheduled nothing or left its posts held.
  */
 type McpApprovalAnswerFailure =
   | 'approval_not_run'
   | 'approval_stale'
+  | 'publishing_held'
   | 'scheduling_failed'
   | 'validation_failed';
 

@@ -606,6 +606,7 @@ export async function updatePostGroupTarget(
     await reapproveEditedTarget(
       {
         postLifecycleService: dependencies.postLifecycleService,
+        prisma: dependencies.prisma,
         publishApprovalsService: dependencies.publishApprovalsService,
       },
       {

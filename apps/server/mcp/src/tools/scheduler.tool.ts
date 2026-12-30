@@ -11,8 +11,14 @@ import type {
 import type { ClientService } from '@mcp/services/client.service';
 import type { SchedulerToolOptions } from '@mcp/shared/interfaces/scheduler-tool.interface';
 import {
+  heldBatchReleases,
+  heldReleaseText,
+} from '@mcp/tools/mcp-held-release.util';
+import {
+  heldToolError,
   McpUpstreamError,
   mcpToolErrorResult,
+  readFailureHeldRelease,
 } from '@mcp/tools/mcp-tool-error';
 import { toolDataText } from '@mcp/ui/card-text';
 
@@ -126,10 +132,12 @@ export function handleSchedulerTool(
           first.meta.approvedTargetIds.length &&
           typeof first.detail === 'string'
         ) {
-          return mcpToolErrorResult({
-            code: 'publishing_held',
-            message: first.detail,
-          });
+          return mcpToolErrorResult(
+            heldToolError(readFailureHeldRelease(error), {
+              code: 'publishing_held',
+              message: first.detail,
+            }),
+          );
         }
         throw error;
       }
@@ -336,23 +344,34 @@ async function createReleaseBatch(
     key,
     excluded.size > 0 ? kept : undefined,
   );
+  const held = heldBatchReleases(result.errors);
   // A batch that scheduled nothing failed, so it never reads as done (#13003).
   if (result.created.length === 0 && kept.length > 0) {
     return mcpToolErrorResult({
-      code: 'scheduling_failed',
+      code: held.length > 0 ? 'publishing_held' : 'scheduling_failed',
       errors: result.errors.map((error) => ({
         field: `releases[${error.index}]`,
         message: error.message,
       })),
-      message: `None of the ${kept.length} ${kept.length === 1 ? 'post' : 'posts'} could be scheduled. Nothing was scheduled.`,
+      ...(held.length > 0
+        ? {
+            heldReleases: held,
+            nextStepUrl: held[0].targets[0]?.reviewUrl,
+          }
+        : {}),
+      message:
+        `None of the ${kept.length} ${kept.length === 1 ? 'post' : 'posts'} could be scheduled. Nothing was scheduled.` +
+        (held.length > 0 ? ` ${HELD_BATCH_GUIDANCE}` : ''),
     });
   }
-  return releaseReceipt(
+  const receipt = await releaseReceipt(
     client,
     `Scheduled ${result.created.length} of ${kept.length} releases` +
       (excluded.size > 0 ? `; ${excluded.size} left out by the reviewer` : ''),
     {
-      ...result,
+      created: result.created,
+      errors: result.errors.map(({ index, message }) => ({ index, message })),
+      ...(held.length > 0 ? { heldReleases: held } : {}),
       ...(excluded.size > 0
         ? { excludedIndexes: [...excluded].sort((a, b) => a - b) }
         : {}),
@@ -361,7 +380,21 @@ async function createReleaseBatch(
     'create_scheduled_release',
     result.created.map((item) => item.releaseId),
   );
+  if (held.length === 0) return receipt;
+  return {
+    ...receipt,
+    content: [
+      ...receipt.content,
+      {
+        text: `${HELD_BATCH_GUIDANCE}\n${heldReleaseText(held)}`,
+        type: 'text' as const,
+      },
+    ],
+  };
 }
+
+const HELD_BATCH_GUIDANCE =
+  'Some posts are held for review in releases that already exist. A member must review them in Genfeed; do not create them again.';
 
 /**
  * The release as Genfeed stored it, read back after creating it, so the
