@@ -5,7 +5,6 @@ import type {
   McpCardView,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import {
-  brandLogoUrl,
   fact,
   formatAmount,
   metric,
@@ -132,6 +131,11 @@ export function buildAccountView(data: Record<string, unknown>): McpCardView {
     title: 'Genfeed account',
     total: cards.length,
   };
+}
+
+/** The brand's logo URL, when the API signed one for this caller. */
+export function brandLogoUrl(row: Record<string, unknown>): string | undefined {
+  return safeCardUrl(text(record(row.logo), 'cdnUrl'));
 }
 
 /** One brand: logo, handle, ACTIVE badge, description and a Select button. */

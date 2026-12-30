@@ -9,9 +9,9 @@ import type {
   McpCardModel,
   McpCardView,
 } from '@mcp/shared/interfaces/mcp-app.interface';
+import { brandLogoUrl } from '@mcp/ui/card-account-views';
 import {
   accountOf,
-  brandLogoUrl,
   channelLabel,
   chips,
   fact,

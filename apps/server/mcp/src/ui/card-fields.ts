@@ -268,11 +268,6 @@ export function rows(value: unknown): Record<string, unknown>[] {
   return (Array.isArray(value) ? value : []).map(record);
 }
 
-/** The brand's logo URL, when the API signed one for this caller. */
-export function brandLogoUrl(row: Record<string, unknown>): string | undefined {
-  return safeCardUrl(text(record(row.logo), 'cdnUrl'));
-}
-
 /**
  * Signed logo URLs belong to the card, not to the model: they are long and
  * expire. The card view is built first, then the logos leave the data.
