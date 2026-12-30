@@ -285,5 +285,13 @@
     "deleteReference": "Supprimer la référence",
     "uploadReference": "Importer une référence",
     "noReferenceAssetsYet": "Aucune référence pour l’instant."
+  },
+  "guidelines": {
+    "label": "Directives de marque",
+    "helper": "Texte libre envoyé avec tout ce que Genfeed rédige pour cette marque.",
+    "save": "Enregistrer les directives",
+    "saving": "Enregistrement…",
+    "saved": "Directives enregistrées.",
+    "failed": "Impossible d’enregistrer les directives."
   }
 }

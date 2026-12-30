@@ -18,6 +18,7 @@ export const harnessProfileAttributes = createEntityAttributes([
   'structure',
   'examples',
   'guardrails',
+  'rules',
   'metadata',
   'positioning',
   'currentVersion',

@@ -453,6 +453,58 @@ describe('BrandContentRulesPage', () => {
     });
   });
 
+  describe('stored writing instructions', () => {
+    const profile = {
+      id: 'profile-1',
+      isDefault: true,
+      label: 'Acme Founder Voice',
+      rules: {
+        styleDirectives: ['Keep sentences short'],
+        systemDirectives: ['Write about paper boats'],
+      },
+      status: 'active',
+    };
+
+    it('shows the stored lines and saves a cleared list as empty', async () => {
+      mocks.findForBrand.mockResolvedValue([profile]);
+      mocks.updateProfile.mockResolvedValue(profile);
+      render(<BrandContentRulesPage />, { wrapper: queryClientWrapper() });
+
+      const section = await screen.findByRole('region', {
+        name: 'Writing instructions',
+      });
+      const editor = within(section).getByDisplayValue(
+        '<p>Write about paper boats</p>',
+      );
+      fireEvent.change(editor, { target: { value: '' } });
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Save content rules' }),
+      );
+
+      await waitFor(() =>
+        expect(mocks.updateProfile).toHaveBeenCalledWith(
+          'profile-1',
+          expect.objectContaining({
+            rules: {
+              styleDirectives: ['Keep sentences short'],
+              systemDirectives: [],
+            },
+          }),
+        ),
+      );
+    });
+
+    it('shows no instruction fields when the profile has none', async () => {
+      mocks.findForBrand.mockResolvedValue([{ ...profile, rules: {} }]);
+      render(<BrandContentRulesPage />, { wrapper: queryClientWrapper() });
+
+      await screen.findByLabelText('Label');
+      expect(
+        screen.queryByRole('region', { name: 'Writing instructions' }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
   describe('cached content rules', () => {
     const acmeProfile = {
       id: 'profile-1',

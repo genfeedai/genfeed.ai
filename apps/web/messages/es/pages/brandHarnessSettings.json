@@ -89,6 +89,18 @@
     "vocabulary": {
       "helper": "Una palabra o expresión preferida por línea.",
       "label": "Vocabulario"
+    },
+    "systemDirectives": {
+      "label": "Seguir siempre",
+      "helper": "Instrucciones que sigue todo texto de esta marca. Una por línea."
+    },
+    "styleDirectives": {
+      "label": "Estilo",
+      "helper": "Cómo debe sonar la redacción. Una por línea."
+    },
+    "evaluationCriteria": {
+      "label": "Comprobaciones del borrador",
+      "helper": "Con qué se evalúa un borrador. Una por línea."
     }
   },
   "learning": {
@@ -175,7 +187,8 @@
     "examples": "Ejemplos",
     "identity": "Identidad",
     "structure": "Estructura",
-    "thesis": "Tesis"
+    "thesis": "Tesis",
+    "instructions": "Instrucciones de redacción"
   },
   "title": "Reglas de contenido"
 }

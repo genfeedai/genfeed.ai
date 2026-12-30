@@ -21,6 +21,7 @@ export class HarnessProfile implements IHarnessProfile {
   public structure: IHarnessProfile['structure'] = {};
   public examples: IHarnessProfile['examples'] = {};
   public guardrails: string[] = [];
+  public rules?: IHarnessProfile['rules'];
   public metadata?: Record<string, unknown>;
   public positioning?: IHarnessProfile['positioning'];
   public currentVersion?: number;

@@ -10,6 +10,7 @@ vi.mock('@genfeedai/prisma', async () => {
 import { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { createHarnessProfileStore } from '@api/shared/testing/harness-profile-store';
+import { HarnessProfileSerializer } from '@genfeedai/serializers';
 import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('HarnessProfilesService brand rules', () => {
@@ -21,6 +22,50 @@ describe('HarnessProfilesService brand rules', () => {
     vi.clearAllMocks();
     store = createHarnessProfileStore({ 'brand-1': 'org-1' });
     service = new HarnessProfilesService(store.prisma, logger);
+  });
+
+  it('clears a stored instruction list when it is saved empty', async () => {
+    const profile = await service.create(
+      {
+        brandId: 'brand-1',
+        label: 'Acme',
+        rules: {
+          styleDirectives: ['Keep sentences short'],
+          systemDirectives: ['Write about paper boats'],
+        },
+        scope: 'brand',
+      },
+      'org-1',
+    );
+
+    await service.update(
+      profile.id,
+      { rules: { systemDirectives: [] } },
+      'org-1',
+    );
+
+    const contribution = await service.buildContributionForBrand(
+      'org-1',
+      'brand-1',
+    );
+    expect(JSON.stringify(contribution)).not.toContain('paper boats');
+    expect(JSON.stringify(contribution)).toContain('Keep sentences short');
+  });
+
+  it('returns the stored instruction lists to the app', async () => {
+    const profile = await service.create(
+      {
+        brandId: 'brand-1',
+        label: 'Acme',
+        rules: { systemDirectives: ['Write about paper boats'] },
+        scope: 'brand',
+      },
+      'org-1',
+    );
+
+    const document = HarnessProfileSerializer.serialize(profile);
+
+    expect(JSON.stringify(document)).toContain('Write about paper boats');
   });
 
   it('creates the brand harness and shows accepted rules in what generation reads', async () => {

@@ -285,5 +285,13 @@
     "deleteReference": "Referenz löschen",
     "uploadReference": "Referenz hochladen",
     "noReferenceAssetsYet": "Noch keine Referenz-Assets."
+  },
+  "guidelines": {
+    "label": "Markenrichtlinien",
+    "helper": "Freitext, der bei allem mitgesendet wird, was Genfeed für diese Marke schreibt.",
+    "save": "Richtlinien speichern",
+    "saving": "Wird gespeichert…",
+    "saved": "Richtlinien gespeichert.",
+    "failed": "Richtlinien konnten nicht gespeichert werden."
   }
 }
