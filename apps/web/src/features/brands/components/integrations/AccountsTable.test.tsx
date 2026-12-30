@@ -177,7 +177,7 @@ describe('AccountsTable', () => {
       });
 
       expect(rowOf('Account').getByText('Reconnect')).toBeVisible();
-      expect(screen.queryByText('Ready')).not.toBeInTheDocument();
+      expect(screen.queryByText('Connected')).not.toBeInTheDocument();
     },
   );
 
@@ -201,7 +201,7 @@ describe('AccountsTable', () => {
       },
     });
 
-    expect(rowOf('Alpha').getByText('Ready')).toBeVisible();
+    expect(rowOf('Alpha').getByText('Connected')).toBeVisible();
     expect(rowOf('Zed').getByText('Check permissions')).toBeVisible();
     expect(screen.getByText('2 accounts, 1 needs attention')).toBeVisible();
   });
@@ -501,7 +501,7 @@ describe('AccountsTable', () => {
     });
     const details = screen.getByRole('button', { name: 'Details for Account' });
 
-    expect(details).toHaveAccessibleDescription('Ready');
+    expect(details).toHaveAccessibleDescription('Connected');
     expect(details).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(details);
     expect(details).toHaveAttribute('aria-expanded', 'true');
