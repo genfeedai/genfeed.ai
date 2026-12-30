@@ -45,6 +45,7 @@ import type {
   INewsletterSettings,
   INewsletterUsage,
   IReferralProgram,
+  ISignedInDevice,
   ISystemNotificationOverview,
   ITrendHashtag,
   ITrendSound,
@@ -2943,6 +2944,27 @@ export async function setupApiMocks(
       contentType: 'application/json',
       status: 200,
     });
+  });
+
+  // Also a bare array: the person's own signed-in devices, this one included.
+  // The fallback's object would crash the devices card on personal settings.
+  await routeApi('/auth/devices', async (r) => {
+    if (r.request().method() !== 'GET') {
+      await r.fallback();
+      return;
+    }
+    const devices: ISignedInDevice[] = [
+      {
+        browser: 'Chrome',
+        id: 'mock-device-current',
+        isCurrent: true,
+        kind: 'browser',
+        lastUsedAt: '2026-12-01T10:00:00.000Z',
+        os: 'macOS',
+        signedInAt: '2026-12-01T10:00:00.000Z',
+      },
+    ];
+    await r.fulfill({ json: devices });
   });
 
   await routeApi('/onboarding/**', async (r) => {
