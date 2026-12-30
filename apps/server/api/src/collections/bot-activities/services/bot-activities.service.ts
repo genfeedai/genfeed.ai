@@ -511,6 +511,40 @@ export class BotActivitiesService extends BaseService<
     );
   }
 
+  /**
+   * Updates the pending activity of one bot and comment, and nothing else: a
+   * finished one is never rewritten, even when it finishes in between. A field
+   * set to `undefined` is removed. Returns whether there was one.
+   */
+  async patchPending(
+    organizationId: string,
+    comment: { replyBotConfigId: string; triggerTweetId: string },
+    patch: Record<string, unknown>,
+  ): Promise<boolean> {
+    const pending = scopedWhere(organizationId, {
+      ...comment,
+      status: BotActivityStatus.PENDING,
+    });
+    const existing = await this.prisma.botActivity.findFirst({
+      select: { data: true, id: true },
+      where: pending,
+    });
+    if (!existing) {
+      return false;
+    }
+
+    const current = this.isActivityObject(existing.data) ? existing.data : {};
+    const updated = await this.prisma.botActivity.updateMany({
+      data: { data: toPrismaJson({ ...current, ...patch }) },
+      where: scopedWhere(organizationId, {
+        ...comment,
+        id: existing.id,
+        status: BotActivityStatus.PENDING,
+      }),
+    });
+    return updated.count > 0;
+  }
+
   private manualReplyWhere(
     organizationId: string,
     brandId: string | null | undefined,

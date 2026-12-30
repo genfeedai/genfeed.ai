@@ -326,3 +326,73 @@ describe('BotActivitiesService', () => {
     });
   });
 });
+
+describe('BotActivitiesService.patchPending', () => {
+  function setup(row: { organizationId: string; status: string }) {
+    const activity = {
+      data: { errorMessage: 'Cooldown', triggerTweetText: 'link' },
+      id: 'activity-1',
+      isDeleted: false,
+      replyBotConfigId: 'rule-1',
+      triggerTweetId: 'c1',
+      ...row,
+    };
+    const isMatch = (where: Record<string, unknown>) =>
+      Object.entries(where).every(
+        ([key, value]) => activity[key as keyof typeof activity] === value,
+      );
+    const service = new BotActivitiesService(
+      asPrismaService({
+        botActivity: {
+          findFirst: async ({ where }: { where: Record<string, unknown> }) =>
+            isMatch(where) ? activity : null,
+          updateMany: async ({
+            data,
+            where,
+          }: {
+            data: Record<string, never>;
+            where: Record<string, unknown>;
+          }) => {
+            if (!isMatch(where)) return { count: 0 };
+            Object.assign(activity, data);
+            return { count: 1 };
+          },
+        },
+      }),
+      createMockLogger(),
+    );
+    const patch = () =>
+      service.patchPending(
+        'org-1',
+        { replyBotConfigId: 'rule-1', triggerTweetId: 'c1' },
+        { errorMessage: undefined, status: 'completed' },
+      );
+    return { activity, patch };
+  }
+
+  it('finishes the waiting activity and removes what no longer applies', async () => {
+    const { activity, patch } = setup({
+      organizationId: 'org-1',
+      status: 'pending',
+    });
+
+    await expect(patch()).resolves.toBe(true);
+    expect(activity.data).toEqual({
+      status: 'completed',
+      triggerTweetText: 'link',
+    });
+  });
+
+  it.each([
+    ['a finished activity', { organizationId: 'org-1', status: 'skipped' }],
+    [
+      'another organization’s activity',
+      { organizationId: 'org-2', status: 'pending' },
+    ],
+  ])('leaves %s alone', async (_label, row) => {
+    const { activity, patch } = setup(row);
+
+    await expect(patch()).resolves.toBe(false);
+    expect(activity.data).toMatchObject({ errorMessage: 'Cooldown' });
+  });
+});

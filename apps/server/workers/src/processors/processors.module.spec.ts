@@ -9,6 +9,7 @@ vi.hoisted(() => {
 import { ContentRunsModule } from '@api/collections/content-runs/content-runs.module';
 import { BrandRemixSceneWorkflowService } from '@api/collections/content-runs/services/brand-remix-scene-workflow.service';
 import { MODULE_METADATA } from '@nestjs/common/constants';
+import { InstagramCommentDmProcessor } from '@workers/processors/api/queues/instagram-comment-dm/instagram-comment-dm.processor';
 import { ProcessorsModule } from '@workers/processors/processors.module';
 
 function unwrap(value: unknown): unknown {
@@ -46,5 +47,13 @@ describe('ProcessorsModule scene registration', () => {
     ).map(typeName);
     expect(imports).toContain(ContentRunsModule.name);
     expect(providers).toContain(BrandRemixSceneWorkflowService.name);
+  });
+});
+
+describe('ProcessorsModule held-back Instagram comments', () => {
+  it('registers the processor that tries them again', () => {
+    expect(
+      Reflect.getMetadata(MODULE_METADATA.PROVIDERS, ProcessorsModule),
+    ).toContain(InstagramCommentDmProcessor);
   });
 });

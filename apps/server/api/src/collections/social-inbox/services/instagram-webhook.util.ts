@@ -91,9 +91,21 @@ export interface InstagramCommentEvent {
   fromId: string;
   fromUsername?: string;
   mediaId: string;
+  /** When Meta sent the notification (`entry.time`); the comment is not newer. */
+  notifiedAt?: Date;
   /** Set when the comment is a reply to another comment. */
   parentId?: string;
   text: string;
+}
+
+/** A timestamp this large is in milliseconds already, not in Unix seconds. */
+const MILLISECONDS_FROM = 1e11;
+
+function readEntryTime(value: unknown): Date | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    return undefined;
+  }
+  return new Date(value >= MILLISECONDS_FROM ? value : value * 1000);
 }
 
 /**
@@ -157,6 +169,7 @@ export function extractInstagramCommentEvents(
         fromUsername:
           typeof from?.username === 'string' ? from.username : undefined,
         mediaId,
+        notifiedAt: readEntryTime(entry.time),
         parentId:
           typeof value?.parent_id === 'string' && value.parent_id.length > 0
             ? value.parent_id

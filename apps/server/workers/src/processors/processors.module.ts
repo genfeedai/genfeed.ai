@@ -96,6 +96,7 @@ import { CreditDeductionProcessor } from '@workers/processors/api/queues/credit-
 import { HeygenPollProcessor } from '@workers/processors/api/queues/heygen-poll/heygen-poll.processor';
 import { HiggsFieldPollProcessor } from '@workers/processors/api/queues/higgsfield-poll/higgsfield-poll.processor';
 import { ImageGenerationProcessor } from '@workers/processors/api/queues/image-generation/image-generation.processor';
+import { InstagramCommentDmProcessor } from '@workers/processors/api/queues/instagram-comment-dm/instagram-comment-dm.processor';
 import { MediaDeliveryProcessor } from '@workers/processors/api/queues/media-delivery.processor';
 import { MediaModerationProcessor } from '@workers/processors/api/queues/media-moderation/media-moderation.processor';
 import { MediaPerceptionProcessor } from '@workers/processors/api/queues/media-perception/media-perception.processor';
@@ -210,6 +211,7 @@ import { SocialIntegrationsModule } from '@workers/services/social-integrations.
     VoyagerPollProcessor,
     VideoProviderPollProcessor,
     ImageGenerationProcessor,
+    InstagramCommentDmProcessor,
     ReplicatePollProcessor,
     ReplicateWebhookProcessor,
     Models3dBuildService,
