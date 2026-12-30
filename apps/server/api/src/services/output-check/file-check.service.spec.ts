@@ -153,8 +153,11 @@ describe('FileCheckService', () => {
   describe('a clip that speaks a script', () => {
     const row = {
       generationHarness: {
-        // As stored on a video that was waiting for the check that ran by itself.
-        adDialogue: { script: 'Try this serum today.', status: 'pending' },
+        adDialogue: {
+          reasonCode: 'not_requested',
+          script: 'Try this serum today.',
+          status: 'not_checked',
+        },
       },
     };
 
