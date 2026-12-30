@@ -2,7 +2,13 @@
 
 import '@testing-library/jest-dom/vitest';
 import { hasPrivatePath } from '@genfeedai/helpers/security/private-path.helper';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -145,7 +151,15 @@ describe('the private link page', () => {
       await getMarkdown(new Request('https://x'), params())
     ).text();
 
-    expect(screen.getByRole('article', { name: 'Post draft' })).toBeVisible();
+    const card = screen.getByRole('article', { name: 'Post draft' });
+    expect(card).toBeVisible();
+    // "@handle on <network>" is only said when there is a network.
+    expect(within(card).queryByText(/^@\S+ on/)).not.toBeInTheDocument();
+    expect(
+      within(
+        screen.getByRole('article', { name: 'Instagram draft' }),
+      ).getByText(/^@\S+ on Instagram$/),
+    ).toBeInTheDocument();
     expect(markdown).toContain('### 3. Post draft');
   });
 
