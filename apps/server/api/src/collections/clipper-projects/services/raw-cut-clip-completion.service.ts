@@ -19,6 +19,7 @@ import { applyBrandVideoCaptionRules } from '@api/collections/workflows/utils/ca
 import { scopedWhere } from '@api/index';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
+import { resolveStoredObjectUrl } from '@api/services/media-urls/processing-media-url.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { JobState, Status } from '@genfeedai/contracts';
 import { brandVideoRulesV1Schema } from '@genfeedai/contracts/api-types/contracts/brand-video-rules.contract';
@@ -27,6 +28,7 @@ import {
   type ICaptionBurnStyle,
   type IJobStatusResponse,
 } from '@genfeedai/contracts/interfaces';
+import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
@@ -60,6 +62,7 @@ export class RawCutClipCompletionService {
     private readonly logger: LoggerService,
     private readonly covers: BrandCoverStyleService,
     private readonly podcastRecap: PodcastRecapService,
+    private readonly configService: ConfigService,
     @Optional() private readonly prisma?: PrismaService,
   ) {}
 
@@ -187,7 +190,7 @@ export class RawCutClipCompletionService {
     const results = await Promise.allSettled(
       activeClips.map(async (clipperResult) => {
         if (clipperResult.status === 'validating') {
-          await this.completeValidation(clipperResult);
+          await this.resumeValidation(clipperResult);
           return;
         }
         const jobId = this.readString(clipperResult.providerJobId);
@@ -470,6 +473,24 @@ export class RawCutClipCompletionService {
     });
   }
 
+  /** Tries the last check again; a clip it can never read ends as failed. */
+  private async resumeValidation(
+    clipperResult: ClipperResultDocument,
+  ): Promise<void> {
+    try {
+      await this.completeValidation(clipperResult);
+    } catch (error: unknown) {
+      if (!this.isStale(clipperResult.updatedAt)) throw error;
+      this.logger.error(`${this.logContext} gave up checking a clip`, error);
+      await this.failClip(
+        this.readId(clipperResult),
+        this.readProjectId(clipperResult),
+        clipperResult.organizationId,
+        'This clip could not be checked. Generate it again.',
+      );
+    }
+  }
+
   private async completeValidation(
     clipperResult: ClipperResultDocument,
   ): Promise<void> {
@@ -488,7 +509,15 @@ export class RawCutClipCompletionService {
       return;
     }
 
-    const validation = await this.validateCaptionedOutput(clipperResult, url);
+    const validation = await this.validateCaptionedOutput(
+      clipperResult,
+      await resolveStoredObjectUrl(
+        this.configService,
+        this.filesClientService,
+        s3Key,
+        url,
+      ),
+    );
     const completed = validation.status === 'passed';
     await this.clipperResultsService.patch(
       clipperResultId,
@@ -865,7 +894,7 @@ export class RawCutClipCompletionService {
 
   private async validateCaptionedOutput(
     clipperResult: ClipperResultDocument,
-    url: string,
+    videoUrl: string,
   ): Promise<ClipRawCutMediaValidationContract> {
     const expectedDurationSeconds =
       this.readNumber(clipperResult.duration) ??
@@ -875,20 +904,13 @@ export class RawCutClipCompletionService {
           (this.readNumber(clipperResult.startTime) ?? 0),
       );
     const issues: string[] = [];
-    let decodeOk = false;
-    let durationSeconds: number | null = null;
-    let hasAudio = false;
-    let height: number | null = null;
-    let videoCodec: string | null = null;
-    let width: number | null = null;
-
     const inspection = await this.filesClientService.inspectVideoQa({
       blackDurationSeconds: 0.5,
       freezeDurationSeconds: 2,
       isContactSheetEnabled: false,
-      videoUrl: url,
+      videoUrl,
     });
-    decodeOk = inspection.decodeOk;
+    const decodeOk = inspection.decodeOk;
     const probe = JSON.parse(inspection.probeJson) as {
       format?: { duration?: string | number };
       streams?: Array<{
@@ -900,12 +922,12 @@ export class RawCutClipCompletionService {
     };
     const streams = Array.isArray(probe.streams) ? probe.streams : [];
     const video = streams.find((stream) => stream.codec_type === 'video');
-    hasAudio = streams.some((stream) => stream.codec_type === 'audio');
-    height = this.readNumber(video?.height) ?? null;
-    width = this.readNumber(video?.width) ?? null;
-    videoCodec = this.readString(video?.codec_name) ?? null;
+    const hasAudio = streams.some((stream) => stream.codec_type === 'audio');
+    const height = this.readNumber(video?.height) ?? null;
+    const width = this.readNumber(video?.width) ?? null;
+    const videoCodec = this.readString(video?.codec_name) ?? null;
     const rawDuration = Number(probe.format?.duration);
-    durationSeconds = Number.isFinite(rawDuration) ? rawDuration : null;
+    const durationSeconds = Number.isFinite(rawDuration) ? rawDuration : null;
 
     if (!decodeOk) issues.push('Rendered video is not decodable.');
     if (width !== 1080 || height !== 1920) {
