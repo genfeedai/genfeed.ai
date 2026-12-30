@@ -304,7 +304,7 @@ const PARAMETER_DOCUMENTATION = new Map([
   ],
   [
     'Return this one post. Use an id from get_posts or a scheduling tool. Only brandId can go with it.',
-    'Post ID from get_posts/scheduling; exclusive with all other fields.',
+    'Post ID from get_posts/scheduling; only brandId goes with it.',
   ],
   [
     'Content calendar mode: number of days ahead to look (for example 7).',

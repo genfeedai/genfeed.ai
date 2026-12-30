@@ -8,6 +8,22 @@ describe('MCP input documentation', () => {
   const original = 'Social conversation id';
   const concise = 'Conversation ID.';
 
+  // A brand-limited key's `postId` call carries `brandId`, so no client may be
+  // told the two exclude each other.
+  it('tells MCP clients that brandId goes with the postId of get_posts', () => {
+    const definition = getToolByName('get_posts');
+    if (!definition) throw new Error('get_posts is not defined');
+    const { brandId, postId } = toMcpTool(definition).inputSchema.properties;
+
+    expect(postId).toMatchObject({
+      description:
+        'Post ID from get_posts/scheduling; only brandId goes with it.',
+    });
+    expect(brandId).toMatchObject({
+      description: 'Only this brand; inaccessible brand errors.',
+    });
+  });
+
   it('preserves unknown parameter wording rather than replacing new guidance', () => {
     const changed = 'Read account profile only after onboarding is complete.';
     const parameters: ToolParameterSchema = {

@@ -10,6 +10,7 @@ import {
 } from '@genfeedai/actions';
 import { formatAgentError } from '@genfeedai/agent/server';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import type { IScheduledReleaseBatchItemError } from '@genfeedai/contracts/interfaces';
 import { type AgentToolResult } from '@genfeedai/contracts/interfaces';
 import { CDN_BASE_URL, serializeMediaArtifact } from '@genfeedai/helpers';
 import {
@@ -202,6 +203,13 @@ interface ToolCallParams {
    * The catalog workflows this connection can run. Set, the reads that list
    * workflows answer with these only.
    */
+  runnableWorkflows?: ReadonlySet<string>;
+}
+
+interface AllowedToolRun {
+  /** Releases of a batch that were refused, named in the answer. */
+  invalid: IScheduledReleaseBatchItemError[];
+  isConversationConfirmed: boolean;
   runnableWorkflows?: ReadonlySet<string>;
 }
 
@@ -521,32 +529,38 @@ export class ToolRegistryService implements OnModuleInit {
         );
       }
 
-      // The API only learns of the person's yes through this proof: it clears
-      // the Policy holds that ask for a review, never a hard rule.
-      const toolArgs = args ?? {};
-      try {
-        const done = isConversationConfirmed
-          ? await this.clientService.runConfirmed(() =>
-              this.executeTool(name, toolArgs),
-            )
-          : await this.executeTool(
-              name,
-              toolArgs,
-              undefined,
-              undefined,
-              params.runnableWorkflows,
-            );
-        return withOmittedReleases(done, prepared.invalid);
-      } catch (error: unknown) {
-        return await this.approvals.queueMemberApprovalRefusal(
-          error,
-          name,
-          toolArgs,
-          prepared.invalid,
-        );
-      }
+      return await this.runAllowedTool(name, args ?? {}, {
+        invalid: prepared.invalid,
+        isConversationConfirmed,
+        runnableWorkflows: params.runnableWorkflows,
+      });
     } catch (error: unknown) {
       return this.failureResult(name, error);
+    }
+  }
+
+  /** Runs a call that needs no further approval. */
+  private async runAllowedTool(
+    name: string,
+    toolArgs: Record<string, unknown>,
+    { invalid, isConversationConfirmed, runnableWorkflows }: AllowedToolRun,
+  ) {
+    // The API only learns of the person's yes through this proof: it clears
+    // the Policy holds that ask for a review, never a hard rule.
+    const run = () =>
+      this.executeTool(name, toolArgs, undefined, undefined, runnableWorkflows);
+    try {
+      const done = isConversationConfirmed
+        ? await this.clientService.runConfirmed(run)
+        : await run();
+      return withOmittedReleases(done, invalid);
+    } catch (error: unknown) {
+      return await this.approvals.queueMemberApprovalRefusal(
+        error,
+        name,
+        toolArgs,
+        invalid,
+      );
     }
   }
 
