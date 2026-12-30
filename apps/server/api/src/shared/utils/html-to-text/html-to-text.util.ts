@@ -1,3 +1,4 @@
+import { escapeNonHtmlTags } from '@genfeedai/helpers/security/html-markup.helper';
 import { Parser } from 'htmlparser2';
 
 const CR_LINE_ENDINGS_PATTERN = /\r\n?/g;
@@ -87,7 +88,7 @@ export function htmlToText(html: string | null | undefined): string {
     { decodeEntities: true },
   );
 
-  parser.write(html);
+  parser.write(escapeNonHtmlTags(html));
   parser.end();
 
   const text = parts

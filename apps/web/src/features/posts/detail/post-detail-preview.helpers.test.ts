@@ -52,6 +52,18 @@ function makePost(overrides: Partial<IPost> = {}): IPost {
 }
 
 describe('buildPostTargetPreview', () => {
+  it('hands an X Article to the preview with its formatting', () => {
+    const body = '<h2>Heading</h2><p>Text</p>';
+    const settings = { postFormat: 'article' };
+    const preview = buildPostTargetPreview(
+      makePost({ description: body, targetSettings: settings }),
+      '',
+      undefined,
+    );
+    expect(preview?.release.baseContent).toBe(body);
+    expect(preview?.target.settings).toEqual(settings);
+  });
+
   it('shows the saved privacy and publishing settings in the platform preview', () => {
     const targetSettings = {
       privacyLevel: 'private',

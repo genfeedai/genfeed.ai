@@ -43,14 +43,6 @@ describe('OrganizationSettingSerializer subscription tier', () => {
     expect(settings).toEqual(before);
   });
 
-  it('leaves out the retired white label setting while its column still exists', () => {
-    const { data } = OrganizationSettingSerializer.serialize({
-      ...settingsFixture,
-      isWhitelabelEnabled: true,
-    });
-    expect(data.attributes).not.toHaveProperty('isWhitelabelEnabled');
-  });
-
   it('does not invent a tier when the source settings have none', () => {
     expect(OrganizationSettingSerializer.serialize(settingsFixture)).toEqual({
       data: {

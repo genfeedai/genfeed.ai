@@ -11,6 +11,7 @@ import type {
   IPost,
   ITurboRunItem,
 } from '@genfeedai/contracts/interfaces';
+import { containsHtmlTag } from '@helpers/security/html-markup.helper';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import HtmlContent from '@ui/display/html-content/HtmlContent';
 import { UNASSIGNED_PREVIEW_PLATFORM } from '@ui/posts/platform-preview/PlatformPreview.data';
@@ -36,7 +37,7 @@ import {
   getReviewFormatLabel,
   getReviewItemBadgeStatus,
 } from './review-item.helpers';
-import { isHtmlText, isReadingFormat } from './review-piece.helpers';
+import { isReadingFormat } from './review-piece.helpers';
 import { formatReviewDate, isLateDraft } from './review-schedule.helpers';
 import { isReadyToReview } from './review-state';
 
@@ -137,7 +138,7 @@ export default function ReviewDraftContent({
         });
         return preview ? [{ ...preview, id: credential?.id ?? 'draft' }] : [];
       });
-  const isHtml = Boolean(text && isHtmlText(text));
+  const isHtml = Boolean(text && containsHtmlTag(text));
   const title = post?.label?.trim();
   const isReady = isReadyToReview(item);
 

@@ -29,14 +29,20 @@ vi.mock(
     useIngredientSidebar: () => ({ openIngredientSidebar: mocks.open }),
   }),
 );
-vi.mock(
-  '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail',
-  () => ({
-    default: ({ ingredient }: { ingredient: IIngredient }) => (
-      <span data-testid="thumbnail">{ingredient.id}</span>
-    ),
-  }),
-);
+// The Library's own tile, whose media needs a signed delivery grant.
+vi.mock('@ui/lazy/masonry/LazyMasonry', () => ({
+  LazyMasonryImage: ({
+    image,
+    onClickIngredient,
+  }: {
+    image: IIngredient;
+    onClickIngredient: (ingredient: IIngredient) => void;
+  }) => (
+    <button onClick={() => onClickIngredient(image)} type="button">
+      {`Open ${image.id}`}
+    </button>
+  ),
+}));
 
 const renderAssets = () =>
   render(<MadeWithAssets characterId="character-1" label="Maya Rivers" />);
@@ -64,11 +70,12 @@ describe('MadeWithAssets', () => {
       '/acme/moonrise/library/assets?characters=character-1',
     );
 
-    // A bare picture still says what it is.
-    expect(screen.getByRole('button', { name: 'Beach still' })).toBeVisible();
-    expect(screen.queryByText('Beach still')).toBeNull();
+    // The Library tile names the asset over the picture, not in a card below.
+    expect(screen.getByTestId('ingredient-tile-caption')).toHaveTextContent(
+      'Beach still',
+    );
 
-    fireEvent.click(screen.getByTestId('thumbnail'));
+    fireEvent.click(screen.getByRole('button', { name: 'Open asset-1' }));
     expect(mocks.open).toHaveBeenCalledWith(asset);
   });
 

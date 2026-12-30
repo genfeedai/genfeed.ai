@@ -1012,6 +1012,60 @@ describe('ToolRegistryService', () => {
     );
   });
 
+  describe('the logo on the website scan card', () => {
+    const scan = {
+      brandId: 'brand-1',
+      sourceUrl: 'https://acme.example',
+      status: 'scanned',
+      summary: { logoUrl: 'https://acme.example/logo.png', name: 'Acme' },
+    };
+    const logo = {
+      cdnUrl: 'https://cdn.genfeed.ai/logos/acme?sig=1',
+      id: 'a1',
+    };
+    const scanWith = async (readBrand: () => Promise<unknown>) => {
+      clientService.executeAgentTool.mockImplementation((name: string) =>
+        name === 'get_brands'
+          ? readBrand()
+          : Promise.resolve({ creditsUsed: 0, data: scan, success: true }),
+      );
+      const result: unknown = await service.handleToolCall({
+        arguments: { action: 'scan_url', url: 'https://acme.example' },
+        name: 'onboard_brand',
+      });
+      return result as {
+        structuredContent: {
+          data: unknown;
+          genfeedCards: { cards: { avatarUrl?: string; title: string }[] };
+        };
+      };
+    };
+
+    it('is the copy saved to the brand, kept out of the data the model reads', async () => {
+      const { structuredContent } = await scanWith(async () => ({
+        creditsUsed: 0,
+        data: { brand: { id: 'brand-1', logo } },
+        success: true,
+      }));
+
+      expect(structuredContent.genfeedCards.cards[0].avatarUrl).toBe(
+        logo.cdnUrl,
+      );
+      expect(structuredContent.data).toEqual(scan);
+    });
+
+    it('stays a letter tile when the brand cannot be read', async () => {
+      const { structuredContent } = await scanWith(() =>
+        Promise.reject(new Error('down')),
+      );
+
+      expect(structuredContent.genfeedCards.cards[0]).toMatchObject({
+        title: 'Acme',
+      });
+      expect(structuredContent.genfeedCards.cards[0].avatarUrl).toBeUndefined();
+    });
+  });
+
   it('handleToolCall onboard_brand rejects an unknown action without calling the API', async () => {
     const result = await service.handleToolCall({
       arguments: { action: 'skip' },

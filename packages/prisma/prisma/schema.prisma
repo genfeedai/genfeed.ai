@@ -2049,16 +2049,12 @@ model OrganizationSetting {
   organizationId                 String            @unique
   organization                   Organization      @relation(fields: [organizationId], references: [id])
   isFirstLogin                   Boolean           @default(true)
-  isWhitelabelEnabled            Boolean           @default(false)
   isVoiceControlEnabled          Boolean           @default(false)
   isNotificationsDiscordEnabled  Boolean           @default(false)
   isNotificationsTelegramEnabled Boolean           @default(true)
   isNotificationsEmailEnabled    Boolean           @default(true)
   isFleetNsfwVisible             Boolean           @default(false)
   isWatermarkEnabled             Boolean           @default(true)
-  isVerifyScriptEnabled          Boolean           @default(true)
-  isVerifyIngredientEnabled      Boolean           @default(true)
-  isVerifyVideoEnabled           Boolean           @default(true)
   isGenerateVideosEnabled        Boolean           @default(true)
   isGenerateArticlesEnabled      Boolean           @default(false)
   isGenerateImagesEnabled        Boolean           @default(true)
@@ -9380,38 +9376,6 @@ model Analytic {
   updatedAt DateTime @updatedAt
 
   @@map("analytics")
-}
-
-model DesktopThread {
-  id             String           @id
-  userId         String?          @map("user_id")
-  organizationId String?          @map("organization_id")
-  localUserId    String?          @map("local_user_id")
-  title          String           @default("New conversation")
-  status         String           @default("idle")
-  workspaceId    String?
-  createdAt      DateTime
-  updatedAt      DateTime
-  messages       DesktopMessage[]
-
-  @@index([userId, updatedAt(sort: Desc)])
-  @@index([organizationId, updatedAt(sort: Desc)])
-  @@index([organizationId, userId, updatedAt, id], map: "desktop_threads_org_user_updated_at_id_idx")
-  @@map("desktop_threads")
-}
-
-model DesktopMessage {
-  id               String        @id
-  threadId         String
-  role             String
-  content          String
-  createdAt        DateTime
-  draftId          String?
-  generatedContent Json?
-  thread           DesktopThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
-
-  @@index([threadId, createdAt, id])
-  @@map("desktop_messages")
 }
 
 /// Reusable scheduler channel group. Targets stay JSON so a later-deleted

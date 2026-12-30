@@ -55,4 +55,27 @@ describe('RichTextEditor', () => {
     expect(editor.state.selection.from).toBe(3);
     expect(editor.state.selection.to).toBe(3);
   });
+
+  it('keeps a table when the body is edited', async () => {
+    captured.editor = null;
+    const onChange = vi.fn();
+    render(
+      <RichTextEditor
+        onChange={onChange}
+        showToolbar={false}
+        value="<p>Intro</p><table><thead><tr><th>Views</th></tr></thead><tbody><tr><td>113,505</td></tr></tbody></table>"
+      />,
+    );
+    await waitFor(() => expect(captured.editor).not.toBeNull());
+
+    act(() => {
+      (captured.editor as Editor).commands.insertContentAt(1, 'New ');
+    });
+
+    const table = document.createElement('div');
+    table.innerHTML = onChange.mock.lastCall?.[0] ?? '';
+    expect(table.querySelector('p')?.textContent).toBe('New Intro');
+    expect(table.querySelector('table th')?.textContent).toBe('Views');
+    expect(table.querySelector('table td')?.textContent).toBe('113,505');
+  });
 });

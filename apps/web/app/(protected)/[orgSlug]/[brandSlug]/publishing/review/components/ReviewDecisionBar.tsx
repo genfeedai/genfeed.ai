@@ -100,7 +100,7 @@ export default function ReviewDecisionBar({
     >
       {notice}
       {step === 'decide' ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <Button
             ariaLabel={translate('queue.previous')}
             className={TOUCH_CLASS}
@@ -115,7 +115,7 @@ export default function ReviewDecisionBar({
           />
           <Button
             ariaLabel={translate('queue.next')}
-            className={TOUCH_CLASS}
+            className={`${TOUCH_CLASS} mr-auto`}
             icon={<ChevronRight className="size-4" />}
             isDisabled={!onNext}
             onClick={onNext}
@@ -129,7 +129,7 @@ export default function ReviewDecisionBar({
             <>
               {hasFeedback ? (
                 <Button
-                  className={`${TOUCH_CLASS} ml-auto`}
+                  className={TOUCH_CLASS}
                   isDisabled={isDisabled}
                   label={translate('decision.requestChanges')}
                   onClick={() => setStep('changes')}
@@ -137,9 +137,7 @@ export default function ReviewDecisionBar({
                   withWrapper={false}
                 />
               ) : null}
-              <div
-                className={`flex w-full gap-2 sm:w-auto ${hasFeedback ? '' : 'sm:ml-auto'}`}
-              >
+              <div className="flex w-full gap-2 sm:w-auto">
                 <Button
                   className={`${TOUCH_CLASS} flex-1 sm:flex-none`}
                   icon={<X className="size-4" />}
@@ -178,7 +176,7 @@ export default function ReviewDecisionBar({
               </div>
             </>
           ) : status ? (
-            <p className="ml-auto text-sm text-muted-foreground">{status}</p>
+            <p className="text-sm text-muted-foreground">{status}</p>
           ) : null}
         </div>
       ) : null}

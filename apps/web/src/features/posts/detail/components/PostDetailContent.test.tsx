@@ -175,6 +175,27 @@ describe('PostDetailContent', () => {
     expect(screen.queryByTestId('ai-actions')).not.toBeInTheDocument();
   });
 
+  it('applies a rewrite of an X Article as formatted text', () => {
+    const setDescriptionDraft = vi.fn();
+    render(
+      <PostDetailContent
+        {...buildProps({
+          post: buildPost({
+            platform: CredentialPlatform.TWITTER,
+            targetSettings: { postFormat: 'article' },
+          }),
+          setDescriptionDraft,
+        })}
+      />,
+    );
+
+    act(() => applyRewrite('## Heading\n\nText'));
+
+    expect(setDescriptionDraft.mock.lastCall?.[0]).toContain(
+      '<h2>Heading</h2>',
+    );
+  });
+
   it('hides the AI actions once the post is published', () => {
     render(
       <PostDetailContent
