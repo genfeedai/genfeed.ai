@@ -863,6 +863,23 @@ describe('TrendFetchService', () => {
       },
     );
 
+    it('records a completed empty refresh for a brand with nothing to search YouTube for', async () => {
+      world.addBrand('org-1', 'brand-1', null, '');
+
+      await refresh(['youtube'], BRAND, false);
+
+      expect(world.calls).toEqual([]);
+      expect(world.receipts).toMatchObject([
+        {
+          lastSuccessfulRefreshAt: NOW.toISOString(),
+          outcome: 'native_empty',
+          platform: 'youtube',
+          reason: 'native_empty',
+          scope: 'scoped',
+        },
+      ]);
+    });
+
     it.each(['reddit', 'youtube'])(
       'records a global %s miss as a native failure, never a fallback',
       async (platform) => {
