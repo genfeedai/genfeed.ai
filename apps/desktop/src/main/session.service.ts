@@ -1,6 +1,8 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { APP_USER_AGENT } from '@genfeedai/contracts/constants';
 import { isObjectLike } from '@genfeedai/contracts/constants/type-guards.constant';
 import type { IDesktopEnvironment } from '@genfeedai/contracts/desktop';
+import { describeComputer } from './desktop-device.service';
 import {
   assertCredentialStorageAvailable,
   decryptCredential,
@@ -680,6 +682,7 @@ export class DesktopSessionService {
           }),
           headers: {
             'Content-Type': 'application/json',
+            'User-Agent': `${APP_USER_AGENT.DESKTOP}${describeComputer()}`,
           },
           method: 'POST',
           signal: AbortSignal.timeout(CODE_EXCHANGE_TIMEOUT_MS),

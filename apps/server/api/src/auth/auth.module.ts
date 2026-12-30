@@ -1,10 +1,12 @@
 import { BetterAuthModule } from '@api/auth/better-auth/better-auth.module';
 import { AuthBootstrapController } from '@api/auth/controllers/auth-bootstrap.controller';
 import { AuthDesktopController } from '@api/auth/controllers/auth-desktop.controller';
+import { AuthDevicesController } from '@api/auth/controllers/auth-devices.controller';
 import { AuthPhoneController } from '@api/auth/controllers/auth-phone.controller';
 import { AuthWhoamiController } from '@api/auth/controllers/auth-whoami.controller';
 import { AuthBootstrapService } from '@api/auth/services/auth-bootstrap.service';
 import { AuthDesktopService } from '@api/auth/services/auth-desktop.service';
+import { AuthDevicesService } from '@api/auth/services/auth-devices.service';
 import { AuthPhoneService } from '@api/auth/services/auth-phone.service';
 import { ApiKeysModule } from '@api/collections/api-keys/api-keys.module';
 import { BrandsModule } from '@api/collections/brands/brands.module';
@@ -21,6 +23,7 @@ import { UsersModule } from '@api/collections/users/users.module';
 import { CommonModule } from '@api/common/common.module';
 import { OrganizationModuleAccessModule } from '@api/common/organization-modules/organization-module-access.module';
 import { LowCreditThresholdModule } from '@api/services/low-credit-threshold/low-credit-threshold.module';
+import { NotificationsModule } from '@api/services/notifications/notifications.module';
 import { RouterModule } from '@api/services/router/router.module';
 import { TurboRunModule } from '@api/services/turbo-run/turbo-run.module';
 import { ConfigModule } from '@libs/config/config.module';
@@ -32,6 +35,7 @@ import { PassportModule } from '@nestjs/passport';
     AuthBootstrapController,
     AuthWhoamiController,
     AuthDesktopController,
+    AuthDevicesController,
     AuthPhoneController,
   ],
   exports: [PassportModule],
@@ -47,6 +51,7 @@ import { PassportModule } from '@nestjs/passport';
     CredentialsCoreModule,
     CreditsModule,
     MembersModule,
+    NotificationsModule,
     OrganizationsModule,
     OrganizationSettingsModule,
     LowCreditThresholdModule,
@@ -57,6 +62,11 @@ import { PassportModule } from '@nestjs/passport';
     UserSetupModule,
     UsersModule,
   ],
-  providers: [AuthBootstrapService, AuthDesktopService, AuthPhoneService],
+  providers: [
+    AuthBootstrapService,
+    AuthDesktopService,
+    AuthDevicesService,
+    AuthPhoneService,
+  ],
 })
 export class AuthModule {}

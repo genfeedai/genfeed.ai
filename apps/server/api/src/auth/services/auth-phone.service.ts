@@ -8,9 +8,15 @@ import type {
   ScanPhoneSignInDto,
 } from '@api/auth/dto/phone-auth.dto';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { cleanDeviceName } from '@api/auth/shared/device-description.util';
+import {
+  isLiveSession,
+  requireLiveSession,
+} from '@api/auth/shared/live-session.util';
 import { hashToken, safeEqual, toBase64Url } from '@api/auth/shared/pkce.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { APP_USER_AGENT } from '@genfeedai/contracts/constants';
 import type {
   IPhoneSignInClaim,
   IPhoneSignInStart,
@@ -37,7 +43,6 @@ const IDENTIFIER_PREFIX = 'phone-sign-in:';
  */
 const QR_URL_PREFIX = 'genfeed://login#';
 const CHOICE_COUNT = 3;
-const UNPRINTABLE_PATTERN = /[\p{C}\p{Zl}\p{Zp}]/gu;
 const FALLBACK_DEVICE_NAME = 'Phone';
 
 const computerSchema = z.object({ sessionId: z.string(), userId: z.string() });
@@ -56,7 +61,6 @@ const stateSchema = z.discriminatedUnion('status', [
   phoneSchema.extend({ status: z.literal('signedIn') }),
 ]);
 
-type Computer = z.infer<typeof computerSchema>;
 type SignInState = z.infer<typeof stateSchema>;
 
 interface SignInRequest {
@@ -111,7 +115,7 @@ export class AuthPhoneService {
   ) {}
 
   async createCode(user: User): Promise<IPhoneSignInStart> {
-    const computer = await this.requireComputer(user);
+    const computer = await requireLiveSession(this.prisma, user);
     const now = Date.now();
     // sql-risk-audit: ignore bulk-write-tenant-review -- Global TTL cleanup is restricted to expired phone sign-in codes; the table has no tenant column.
     await this.prisma.verification.deleteMany({
@@ -196,7 +200,7 @@ export class AuthPhoneService {
       identifier: `${IDENTIFIER_PREFIX}${hashToken(code)}`,
     });
     if (request.state.status !== 'waiting') throw gone();
-    if (!(await this.isLiveComputer(request.state))) throw gone();
+    if (!(await isLiveSession(this.prisma, request.state))) throw gone();
 
     const phoneSecret = createSecret();
     const { choices, number } = drawNumbers();
@@ -205,9 +209,7 @@ export class AuthPhoneService {
       {
         ...request.state,
         choices,
-        deviceName:
-          deviceName.replace(UNPRINTABLE_PATTERN, '').trim().slice(0, 60) ||
-          FALLBACK_DEVICE_NAME,
+        deviceName: cleanDeviceName(deviceName) || FALLBACK_DEVICE_NAME,
         number,
         phoneSecretHash: hashToken(phoneSecret),
         status: 'scanned',
@@ -246,10 +248,10 @@ export class AuthPhoneService {
     let token: string | undefined;
     try {
       // The computer may have been signed out or blocked since it confirmed.
-      if (!(await this.isLiveComputer(state))) throw gone();
+      if (!(await isLiveSession(this.prisma, state))) throw gone();
       const created = await this.betterAuthService.createDesktopSessionCookie(
         state.userId,
-        { ipAddress, userAgent: `Genfeed app on ${state.deviceName}` },
+        { ipAddress, userAgent: `${APP_USER_AGENT.PHONE}${state.deviceName}` },
       );
       if (!created) {
         throw new ServiceUnavailableException('Phone sign-in is unavailable');
@@ -286,52 +288,8 @@ export class AuthPhoneService {
     }
   }
 
-  /**
-   * Only a person's own browser or desktop app session may hand out access. An
-   * API key (also behind MCP and the CLI) carries no session at all.
-   */
-  private async requireComputer(user: User): Promise<Computer> {
-    if (user.isApiKey || !user.sessionId || !user.userId) {
-      throw new ForbiddenException('Sign in on this computer first.');
-    }
-    const computer = { sessionId: user.sessionId, userId: user.userId };
-    if (!(await this.isLiveComputer(computer))) {
-      throw new ForbiddenException('Sign in on this computer first.');
-    }
-    return computer;
-  }
-
-  /**
-   * Reads the session row, because a token outlives a sign-out by some
-   * minutes. An operator viewing as someone else is refused, and so is the
-   * admin CLI: its session names neither a browser nor a desktop key.
-   */
-  private async isLiveComputer({
-    sessionId,
-    userId,
-  }: Computer): Promise<boolean> {
-    const now = new Date();
-    const session = await this.prisma.session.findFirst({
-      select: { id: true },
-      where: {
-        expiresAt: { gt: now },
-        id: sessionId,
-        impersonatedBy: null,
-        OR: [{ desktopApiKeyId: { not: null } }, { userAgent: { not: '' } }],
-        user: {
-          is: {
-            isDeleted: false,
-            OR: [{ banned: false }, { banExpires: { lte: now } }],
-          },
-        },
-        userId,
-      },
-    });
-    return session !== null;
-  }
-
   private async findOwn(user: User, requestId: string): Promise<SignInRequest> {
-    const { sessionId, userId } = await this.requireComputer(user);
+    const { sessionId, userId } = await requireLiveSession(this.prisma, user);
     const request = await this.find({ id: requestId });
     if (
       request.state.userId !== userId ||

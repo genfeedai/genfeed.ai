@@ -8,11 +8,16 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import SettingsRow from '@ui/settings/SettingsRow';
-import SettingsSection from '@ui/settings/SettingsSection';
 import { getErrorStatus } from '@utils/error/json-api-status.util';
 import { useLocale, useTranslations } from 'next-intl';
 import { QRCodeSVG } from 'qrcode.react';
 import { PERSONAL_SETTINGS_ANCHOR } from '@/config/personal-settings-anchor';
+
+interface SettingsPhoneSignInRowProps {
+  /** Another phone is signed in already. */
+  hasPhone: boolean;
+  onSignedIn: () => void;
+}
 
 const STATUS_POLL_MS = 2_000;
 
@@ -21,11 +26,14 @@ const bringIntoView = (code: HTMLDivElement | null) =>
   code?.scrollIntoView?.({ block: 'nearest' });
 
 /**
- * Settings → Personal: sign the phone app in by scanning a one-time code. The
+ * Settings → Personal, under Devices: sign the phone app in by scanning a one-time code. The
  * phone that scans it shows a number, and nothing is signed in until the
  * person picks that number here.
  */
-export default function SettingsPhoneSignInCard() {
+export default function SettingsPhoneSignInRow({
+  hasPhone,
+  onSignedIn,
+}: SettingsPhoneSignInRowProps) {
   const translate = useTranslations('pages.settings.profile.phoneSignIn');
   const locale = useLocale();
   const { userId } = useAuthIdentity();
@@ -41,8 +49,11 @@ export default function SettingsPhoneSignInCard() {
   const status = useQuery({
     enabled: Boolean(requestId),
     gcTime: 0,
-    queryFn: async ({ signal }) =>
-      (await getService()).readStatus(requestId, signal),
+    queryFn: async ({ signal }) => {
+      const report = await (await getService()).readStatus(requestId, signal);
+      if (report.status === 'signedIn') onSignedIn();
+      return report;
+    },
     queryKey: ['phone-sign-in', userId, requestId],
     refetchInterval: ({ state }) =>
       state.data?.status === 'signedIn' || getErrorStatus(state.error) === 404
@@ -105,7 +116,7 @@ export default function SettingsPhoneSignInCard() {
         <SettingsRow
           description={translate('description')}
           error={resolveError()}
-          label={translate('label')}
+          label={translate(hasPhone ? 'another' : 'label')}
         >
           <Button
             isLoading={start.isPending}
@@ -206,9 +217,7 @@ export default function SettingsPhoneSignInCard() {
 
   return (
     <div className="scroll-mt-20" id={PERSONAL_SETTINGS_ANCHOR.PHONE_SIGN_IN}>
-      <SettingsSection title={translate('title')}>
-        {renderRow()}
-      </SettingsSection>
+      {renderRow()}
     </div>
   );
 }

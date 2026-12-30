@@ -111,6 +111,22 @@ const PERSONAL_SECTION_ITEMS: SettingsSearchItem[] = [
     scope: SettingsSurface.PERSONAL,
   },
   {
+    description: 'See where you are signed in and sign devices out',
+    group: 'Account',
+    href: `${APP_ROUTES.SETTINGS.PERSONAL}#${PERSONAL_SETTINGS_ANCHOR.DEVICES}`,
+    id: `personal-section:${PERSONAL_SETTINGS_ANCHOR.DEVICES}`,
+    keywords: [
+      'devices',
+      'sessions',
+      'sign out',
+      'log out',
+      'browser',
+      'security',
+    ],
+    label: 'Devices',
+    scope: SettingsSurface.PERSONAL,
+  },
+  {
     description: 'Scan a code with the Genfeed app to sign in',
     group: 'Account',
     href: `${APP_ROUTES.SETTINGS.PERSONAL}#${PERSONAL_SETTINGS_ANCHOR.PHONE_SIGN_IN}`,

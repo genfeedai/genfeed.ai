@@ -251,6 +251,7 @@ export class AuthDesktopService {
 
   async exchangeCode(
     dto: ExchangeDesktopAuthCodeDto,
+    device?: { ipAddress?: string; userAgent: string },
   ): Promise<DesktopAuthExchangeResult> {
     // tenant-scope-ignore: the one-time code hash is the lookup key; the exchange runs before any tenant is chosen
     const persisted = await this.prisma.desktopAuthCode.findUnique({
@@ -285,8 +286,13 @@ export class AuthDesktopService {
     // Better Auth takes its own pooled connection and cannot join a transaction,
     // so the session is created before one opens: waiting for a second
     // connection while holding the first can exhaust the pool.
+    // The admin CLI session stays unnamed: that is how it is kept from handing
+    // out access (see `isLiveSession`).
     const desktopSession =
-      await this.betterAuthService.createDesktopSessionCookie(record.userId);
+      await this.betterAuthService.createDesktopSessionCookie(
+        record.userId,
+        dto.sessionOnly ? undefined : device,
+      );
     if (!desktopSession) {
       throw new ServiceUnavailableException(
         'Better Auth is required to create a desktop session',
