@@ -18,6 +18,12 @@ import {
 
 const SYSTEM_MAINTENANCE_PRINCIPAL_ID = 'genfeed-public-tools';
 
+type StreakSweepRequest = {
+  /** The last organization of the page before; absent on the first page. */
+  afterId?: string;
+  referenceDate: string;
+};
+
 @Injectable()
 export class CronStreaksService implements OnModuleInit {
   constructor(
@@ -30,15 +36,23 @@ export class CronStreaksService implements OnModuleInit {
     this.systemWorkflowRunner.registerAction(
       STREAK_MAINTENANCE_ACTION_IDS.DISCOVER_ORGANIZATIONS,
       async ({ input }) => {
-        const request = input.request as { referenceDate: string };
-        const organizationIds =
-          await this.streaksService.listStreakOrganizationIds();
+        const { afterId, referenceDate } = input.request as StreakSweepRequest;
+        const { nextAfterId, organizationIds } =
+          await this.streaksService.listStreakOrganizationIds(afterId);
         return {
+          continuations: nextAfterId
+            ? [
+                {
+                  afterId: nextAfterId,
+                  referenceDate,
+                } satisfies StreakSweepRequest,
+              ]
+            : [],
           items: organizationIds.map(
             (organizationId) =>
               ({
                 organizationId,
-                referenceDate: request.referenceDate,
+                referenceDate,
               }) satisfies StreakMaintenanceRequest,
           ),
         };

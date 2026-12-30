@@ -1909,13 +1909,6 @@
     },
     {
       "category": "unbounded-read",
-      "count": 2,
-      "file": "apps/server/api/src/collections/streaks/services/streaks.service.ts",
-      "growth": "config",
-      "target": "streak"
-    },
-    {
-      "category": "unbounded-read",
       "count": 1,
       "file": "apps/server/api/src/collections/subscriptions/services/subscriptions.service.ts",
       "growth": "config",

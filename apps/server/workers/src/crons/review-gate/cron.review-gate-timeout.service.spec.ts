@@ -4,6 +4,10 @@ import {
   buildReviewGateTimeoutResolveDefinition,
   buildReviewGateTimeoutSweepDefinition,
 } from '@workers/crons/review-gate/review-gate-timeout-workflow-definition';
+import {
+  nextPageNodes,
+  runSweepPages,
+} from '@workers/crons/sweep-pages.fixture';
 
 describe('review gate timeout workflows', () => {
   it('discovers timed-out gates and fans into the resolver workflow', () => {
@@ -126,12 +130,63 @@ describe('CronReviewGateTimeoutService actions', () => {
     return { executorService, run };
   }
 
+  const sweepInput = {
+    request: { requestedAt: '2026-09-10T00:00:00.000Z' },
+  };
+
   it('discovers gates for the maintenance sweep', async () => {
     const { run } = registerActions();
 
     await expect(
-      run('review-gate.timeout.discover', 'genfeed-public-tools'),
-    ).resolves.toEqual({ items: [request] });
+      run('review-gate.timeout.discover', 'genfeed-public-tools', sweepInput),
+    ).resolves.toEqual({ continuations: [], items: [request] });
+  });
+
+  it('discovers every expired gate in pages the fan-out accepts (#15101)', async () => {
+    const executionIds = Array.from(
+      { length: 1201 },
+      (_, index) => `execution-${String(index).padStart(4, '0')}`,
+    );
+    const { executorService, run } = registerActions();
+    // Listed newest first, so paging cannot lean on the order of the scan.
+    executorService.findPendingReviewGateExecutions.mockResolvedValue(
+      [...executionIds].reverse().map((executionId) => ({
+        ...request,
+        executionId,
+        requestedAt: new Date(0),
+        timeoutHours: 1,
+      })),
+    );
+
+    const pages = await runSweepPages(
+      'review-gate.timeout.discover',
+      (page) =>
+        run('review-gate.timeout.discover', 'genfeed-public-tools', {
+          request: page,
+        }),
+      sweepInput.request,
+    );
+
+    expect(pages.map((page) => page.length)).toEqual([500, 500, 201]);
+    expect(
+      pages.flat().map((gate) => (gate as { executionId: string }).executionId),
+    ).toEqual(executionIds);
+  });
+
+  it('queues the next page and keeps going past a failed gate', () => {
+    const sweep = buildReviewGateTimeoutSweepDefinition();
+
+    expect(nextPageNodes(sweep)).toEqual([
+      expect.objectContaining({
+        parameters: expect.objectContaining({
+          childWorkflowId: sweep.canonicalId,
+          mode: 'scheduled',
+        }),
+      }),
+    ]);
+    expect(sweep.definition.nodes[1]?.data.config).toMatchObject({
+      parameters: { failureMode: 'collect' },
+    });
   });
 
   it('refuses discovery inside an organization workflow', async () => {
