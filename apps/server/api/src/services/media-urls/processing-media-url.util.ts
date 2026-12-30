@@ -112,3 +112,22 @@ export async function resolveAssetProcessingUrl(
         asset.storageType,
       );
 }
+
+/**
+ * URL our own services read a stored object from. Its public URL answers 403
+ * while authorized delivery is on, so the exact key is signed; otherwise the
+ * public URL is kept, because a self-hosted storage host may not be reachable.
+ */
+export async function resolveStoredObjectUrl(
+  configService: Pick<ConfigService, 'isAuthorizedMediaDeliveryEnabled'>,
+  filesClientService: Pick<
+    FilesClientService,
+    'getPresignedDownloadUrlForObjectKey'
+  >,
+  objectKey: string,
+  publicUrl: string,
+): Promise<string> {
+  return configService.isAuthorizedMediaDeliveryEnabled
+    ? filesClientService.getPresignedDownloadUrlForObjectKey(objectKey)
+    : publicUrl;
+}

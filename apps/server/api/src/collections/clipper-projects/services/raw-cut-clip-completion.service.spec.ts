@@ -63,7 +63,9 @@ describe('RawCutClipCompletionService', () => {
   };
   const covers = { resolveCoverStyle: vi.fn() };
   const recap = { queueIfReady: vi.fn() };
+  const config = { isAuthorizedMediaDeliveryEnabled: true };
   let filesClientService: {
+    getPresignedDownloadUrlForObjectKey: ReturnType<typeof vi.fn>;
     watermarkExport: ReturnType<typeof vi.fn>;
     inspectVideoQa: ReturnType<typeof vi.fn>;
   };
@@ -105,6 +107,9 @@ describe('RawCutClipCompletionService', () => {
       }),
     };
     filesClientService = {
+      getPresignedDownloadUrlForObjectKey: vi.fn(
+        async (key: string) => `https://storage.test/${key}?signature=1`,
+      ),
       watermarkExport: vi.fn(),
       inspectVideoQa: vi.fn().mockResolvedValue({
         decodeOk: true,
@@ -135,6 +140,7 @@ describe('RawCutClipCompletionService', () => {
       createMockLogger(),
       covers as never,
       recap as never,
+      config as never,
     );
   });
 
@@ -586,6 +592,86 @@ describe('RawCutClipCompletionService', () => {
     expect(
       clipperProjectsService.reconcileTerminalState,
     ).not.toHaveBeenCalled();
+  });
+
+  describe('a clip waiting for its last check', () => {
+    const PLAIN_URL = 'https://cdn.genfeed.ai/videos/clip-1.mp4';
+    const waiting = (minutes: number) => {
+      clipperResultsService.countActiveRawCuts.mockResolvedValue(1);
+      clipperResultsService.findActiveRawCuts.mockResolvedValue([
+        makeClip({
+          captionedVideoS3Key: 'videos/clip-1.mp4',
+          captionedVideoUrl: PLAIN_URL,
+          status: 'validating',
+          updatedAt: new Date(Date.now() - minutes * 60_000),
+        }),
+      ]);
+    };
+    const savedStatuses = () =>
+      clipperResultsService.patch.mock.calls.flatMap(
+        ([, changes]) => (changes as { status?: string }).status ?? [],
+      );
+    const refuse = () =>
+      filesClientService.inspectVideoQa.mockRejectedValue(
+        new Error('Media download failed'),
+      );
+
+    it('finishes however long it waited, once the stored file can be read', async () => {
+      waiting(180);
+      const inspect = filesClientService.inspectVideoQa.getMockImplementation();
+      // Private delivery: only a signed address can be downloaded.
+      filesClientService.inspectVideoQa.mockImplementation(
+        async (input: { videoUrl: string }) => {
+          if (!input.videoUrl.includes('signature='))
+            throw new Error('Media download failed');
+          return inspect?.(input);
+        },
+      );
+
+      await service.reconcileActiveClips();
+
+      expect(savedStatuses()).toEqual(['completed']);
+      expect(clipperResultsService.patch).toHaveBeenCalledWith(
+        'clip-1',
+        expect.objectContaining({ captionedVideoUrl: PLAIN_URL }),
+        [],
+        'org-1',
+      );
+    });
+
+    it('reads the public address when media is not private', async () => {
+      waiting(5);
+      config.isAuthorizedMediaDeliveryEnabled = false;
+
+      await service.reconcileActiveClips();
+      config.isAuthorizedMediaDeliveryEnabled = true;
+
+      expect(filesClientService.inspectVideoQa).toHaveBeenCalledWith(
+        expect.objectContaining({ videoUrl: PLAIN_URL }),
+      );
+      expect(savedStatuses()).toEqual(['completed']);
+    });
+
+    it('stays waiting while the check is briefly unavailable', async () => {
+      waiting(5);
+      refuse();
+
+      await service.reconcileActiveClips();
+
+      expect(savedStatuses()).toEqual([]);
+    });
+
+    it('fails with its project after two hours of refused checks', async () => {
+      waiting(121);
+      refuse();
+
+      await service.reconcileActiveClips();
+
+      expect(savedStatuses()).toEqual(['failed']);
+      expect(
+        clipperProjectsService.reconcileTerminalState,
+      ).toHaveBeenCalledWith('project-1', 'org-1');
+    });
   });
 
   it('isolates a failed media job to its clip result', async () => {
