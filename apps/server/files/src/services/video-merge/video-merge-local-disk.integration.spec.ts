@@ -19,6 +19,7 @@ import {
   type MediaWorld,
 } from '@files/shared/testing/media-world.testing';
 import { FILE_JOB_TYPES } from '@genfeedai/contracts/queue';
+import { asConfigService } from '@libs/config/config.mock';
 
 function isOnPath(binary: string): boolean {
   try {
@@ -64,14 +65,12 @@ describeRealFFmpeg('merge on a self-hosted disk (real ffmpeg)', () => {
       GENFEED_STORAGE_PATH: disk,
       GENFEEDAI_CDN_URL: 'http://localhost:3012/local',
     };
-    const config = {
+    const config: ConfigService = asConfigService({
       get: (key: string) => settings[key],
-    } as unknown as ConfigService;
-    const core = new FFmpegCoreService(
-      logger,
-      new BinaryValidationService(logger),
-      config,
-    );
+    });
+    const binaries = new BinaryValidationService(logger);
+    await binaries.validateBinaries();
+    const core = new FFmpegCoreService(logger, binaries, config);
     const ffmpeg = new FFmpegService(
       core,
       new FFmpegTransformService(core),
