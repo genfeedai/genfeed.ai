@@ -128,10 +128,10 @@ export class YoutubeService {
           likeCount: Number(video.statistics?.likeCount ?? 0),
           publishedAt: video.snippet?.publishedAt ?? undefined,
           tags: video.snippet?.tags ?? [],
+          // The other sizes are 4:3 files with black bars baked in.
           thumbnailUrl:
-            video.snippet?.thumbnails?.high?.url ??
+            video.snippet?.thumbnails?.maxres?.url ??
             video.snippet?.thumbnails?.medium?.url ??
-            video.snippet?.thumbnails?.default?.url ??
             undefined,
           title,
           url: `https://www.youtube.com/watch?v=${id}`,

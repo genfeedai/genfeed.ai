@@ -12,6 +12,13 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // The brand is looked up in the caller's organization before the
+      // suggestion is read: another organization's brand is not found and no
+      // rule changes.
+      fields: ['DecideRuleRewriteDto.brandId'],
+      spec: 'collections/harness-profiles/services/harness-rule-rewrite.service.spec.ts',
+    },
+    {
       // The device is looked up among the caller's own live sign-ins: one of
       // another person is not found and stays signed in.
       fields: ['SignOutDeviceDto.deviceId'],

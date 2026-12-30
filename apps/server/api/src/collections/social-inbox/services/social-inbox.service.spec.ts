@@ -774,6 +774,7 @@ function createContext(): TestContext {
       get: vi.fn(() => queueService),
     } as never,
     readStateService,
+    cacheService as never,
     logger as never,
   );
   const actionService = new SocialInboxActionService(
@@ -5418,7 +5419,7 @@ describe('SocialInboxService', () => {
       expect(context.linkedInService.listPostComments).not.toHaveBeenCalled();
     });
 
-    it('keeps the comment start cursor when LinkedIn rate-limits', async () => {
+    it('says which page LinkedIn rate-limited', async () => {
       const context = createContext();
       seedSweep(context);
       const scope = {
@@ -5436,14 +5437,14 @@ describe('SocialInboxService', () => {
       await expect(
         context.service.ingestLinkedInComments(scope, { limit: 50 }),
       ).rejects.toMatchObject({
-        cursor: '2',
+        cursor: '0',
         isRateLimited: true,
       });
       expect(context.linkedInService.listPostComments).toHaveBeenLastCalledWith(
         'org-1',
         'brand-1',
         'urn:li:share:123',
-        { limit: 50, start: 2 },
+        { limit: 50, start: 0 },
         'credential-li',
       );
       expect(context.messages).toHaveLength(2);

@@ -74,13 +74,27 @@ test.describe('Chat flow interactions', () => {
     await assertHealthy(authenticatedPage);
   });
 
-  test('new chat surface exposes prompt suggestions', async ({
-    authenticatedPage,
+  test('start cards share a masonry with wide and tall pictures', async ({
+    authenticatedPage: page,
   }) => {
-    await assertRouteRenders(authenticatedPage, `${ORG}/agent/new`);
-    await tryClick(authenticatedPage, '[class*="suggestion"] button');
-    await tryClick(authenticatedPage, '[class*="prompt-bar"] button');
-    await assertHealthy(authenticatedPage);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ height: 900, width });
+      await assertRouteRenders(page, `${ORG}/agent/new`);
+      const startHere = page.getByRole('region', { name: 'Start here' });
+      const cards = startHere.getByTestId('agent-start-card');
+      await expect(cards.first()).toBeVisible({ timeout: 30_000 });
+      await expect(
+        startHere.locator('[data-masonry-layout="ordered"]'),
+      ).toHaveCount(1);
+
+      const ratioOf = async (label: string) => {
+        const box = await cards.filter({ hasText: label }).boundingBox();
+        return box ? box.width / box.height : 0;
+      };
+      expect(await ratioOf('wide banner')).toBeCloseTo(16 / 9, 1);
+      expect(await ratioOf('dance performance')).toBeCloseTo(4 / 5, 1);
+    }
+    await assertHealthy(page);
   });
 
   test('existing thread view stays interactive with composer', async ({

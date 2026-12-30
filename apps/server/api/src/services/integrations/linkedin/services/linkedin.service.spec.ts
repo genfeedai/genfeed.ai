@@ -1291,6 +1291,34 @@ describe('LinkedInService', () => {
     expect(page.nextStart).toBe(6);
   });
 
+  it.each([
+    ['goes on after a short page while the total reaches further', 9, 6],
+    ['ends at a short page the total does not reach past', 5, undefined],
+  ])('%s', async (_case, total, nextStart) => {
+    vi.spyOn(service, 'refreshToken').mockResolvedValue({
+      accessToken: 'linkedin-access-token',
+      id: 'cred-1',
+    });
+    mockHttpService.get.mockReturnValue(
+      of({
+        data: {
+          elements: [{ id: '1', message: { text: 'first' } }],
+          paging: { total },
+        },
+      }),
+    );
+
+    const page = await service.listPostComments(
+      'org-123',
+      'brand-456',
+      'urn:li:share:123',
+      { limit: 2, start: 4 },
+    );
+
+    expect(page).toMatchObject({ total });
+    expect(page.nextStart).toBe(nextStart);
+  });
+
   describe('comment reply targets', () => {
     it('builds the full comment URN from a numeric id and its activity', async () => {
       vi.spyOn(service, 'refreshToken').mockResolvedValue({

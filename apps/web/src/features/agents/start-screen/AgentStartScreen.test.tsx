@@ -55,14 +55,35 @@ vi.mock('./use-agent-start-media', async (importOriginal) => ({
 
 const { AgentStartScreen } = await import('./AgentStartScreen');
 
-function renderStartScreen() {
-  const onSend = vi.fn();
-  render(
+function StartScreen({ onSend = vi.fn() }: { onSend?: () => void }) {
+  return (
     <TooltipProvider>
       <AgentStartScreen onSend={onSend} />
-    </TooltipProvider>,
+    </TooltipProvider>
   );
+}
+
+function renderStartScreen() {
+  const onSend = vi.fn();
+  render(<StartScreen onSend={onSend} />);
   return onSend;
+}
+
+/** The card a button covers: its picture, title and frame. */
+function cardOf(button: HTMLElement) {
+  return button.closest('[data-testid="agent-start-card"]') as HTMLElement;
+}
+
+/** The shape and width of every tile in a section, loading or not. */
+function tileShapes(name: string) {
+  const section = screen
+    .getByRole('heading', { name })
+    .closest('section') as HTMLElement;
+  return [...section.querySelectorAll('.masonry-item')].map(
+    (tile) =>
+      tile.querySelector<HTMLElement>('[style*="aspect-ratio"]')?.style
+        .aspectRatio,
+  );
 }
 
 function sectionCards(name: string) {
@@ -90,33 +111,43 @@ describe('AgentStartScreen', () => {
     expect(agent).toHaveAttribute('href', '/acme/~/agent/new');
   });
 
-  it('shows every sample prompt under its picture and sends what it says', () => {
+  it('shows every sample prompt on its picture and sends what it says', () => {
     const onSend = renderStartScreen();
 
     const cards = sectionCards('Start here');
     expect(cards).toHaveLength(6);
     for (const card of cards) {
-      expect(card.querySelector('img')).toHaveAttribute('src');
-      expect(card.textContent).not.toContain('{{');
+      expect(cardOf(card).querySelector('img')).toHaveAttribute('src');
+      expect(cardOf(card).textContent).not.toContain('{{');
     }
 
     fireEvent.click(cards[0]);
-    expect(onSend).toHaveBeenCalledWith(cards[0].textContent);
+    expect(onSend).toHaveBeenCalledWith(cardOf(cards[0]).textContent);
   });
 
   it('puts the brand’s outputs and trends before the samples', () => {
     mocks.media.outputs = [
-      { id: 'o1', pictureUrl: 'https://cdn.test/o1.webp', prompt: 'A red car' },
+      {
+        aspectRatio: '1 / 1',
+        id: 'o1',
+        pictureUrl: 'https://cdn.test/o1.webp',
+        prompt: 'A red car',
+      },
     ];
     mocks.media.trends = [
-      { id: 't1', pictureUrl: 'https://cdn.test/t1.webp', topic: 'Slow TV' },
+      {
+        aspectRatio: '4 / 5',
+        id: 't1',
+        pictureUrl: 'https://cdn.test/t1.webp',
+        topic: 'Slow TV',
+      },
     ];
     const onSend = renderStartScreen();
 
     const cards = sectionCards('Start here');
     expect(cards).toHaveLength(8);
-    expect(cards[0]).toHaveTextContent('A red car');
-    expect(cards[0].querySelector('img')).toHaveAttribute(
+    expect(cards[0]).toHaveAccessibleName('A red car');
+    expect(cardOf(cards[0]).querySelector('img')).toHaveAttribute(
       'src',
       'https://cdn.test/o1.webp',
     );
@@ -125,6 +156,60 @@ describe('AgentStartScreen', () => {
     expect(onSend).toHaveBeenCalledWith(
       'Make a post about the trend "Slow TV".',
     );
+  });
+
+  it('keeps every picture in its own shape and puts wide ones first', () => {
+    mocks.media.outputs = [
+      {
+        aspectRatio: '1080 / 1920',
+        id: 'tall',
+        pictureUrl: 'https://cdn.test/tall.webp',
+        prompt: 'Tall',
+      },
+      {
+        aspectRatio: '1024 / 1024',
+        id: 'square',
+        pictureUrl: 'https://cdn.test/square.webp',
+        prompt: 'Square',
+      },
+    ];
+    mocks.media.trends = [
+      {
+        aspectRatio: '16 / 9',
+        id: 'wide',
+        pictureUrl: 'https://cdn.test/wide.webp',
+        topic: 'Wide',
+      },
+    ];
+    renderStartScreen();
+
+    expect(tileShapes('Start here').slice(0, 3)).toEqual([
+      '16 / 9',
+      '1080 / 1920',
+      '1024 / 1024',
+    ]);
+  });
+
+  it('loads in the shape of the result and holds Techniques back until then', () => {
+    mocks.techniques = [
+      {
+        aspectRatio: '4 / 5',
+        pictureUrl: 'https://cdn.test/batch.webp',
+        template: template('weekly-batch'),
+      },
+    ];
+    mocks.media.isLoading = true;
+    const { rerender } = render(<StartScreen />);
+    const loading = tileShapes('Start here');
+    expect(
+      screen.queryByRole('heading', { name: 'Techniques' }),
+    ).not.toBeInTheDocument();
+
+    mocks.media = { ...mocks.media, isLoading: false };
+    rerender(<StartScreen />);
+
+    expect(tileShapes('Start here')).toEqual(loading);
+    expect(screen.getByRole('heading', { name: 'Techniques' })).toBeVisible();
   });
 
   it('holds the cards back until the brand’s pictures are in', () => {
@@ -145,6 +230,7 @@ describe('AgentStartScreen', () => {
   it('shows a Technique as a picture that asks the agent to run it', () => {
     mocks.techniques = [
       {
+        aspectRatio: '1200 / 675',
         pictureUrl: 'https://cdn.test/batch.webp',
         template: template('weekly-batch', { name: 'Weekly batch' }),
       },
@@ -152,7 +238,7 @@ describe('AgentStartScreen', () => {
     const onSend = renderStartScreen();
 
     const [card] = sectionCards('Techniques');
-    expect(card.querySelector('img')).toHaveAttribute(
+    expect(cardOf(card).querySelector('img')).toHaveAttribute(
       'src',
       'https://cdn.test/batch.webp',
     );
@@ -232,7 +318,8 @@ describe('pickCatalogTechniques', () => {
     expect(
       picked.slice(0, showcase.length).map(({ template: { id } }) => id),
     ).toEqual(showcase);
-    for (const { pictureUrl, template: shown } of picked) {
+    for (const { aspectRatio, pictureUrl, template: shown } of picked) {
+      expect(aspectRatio).toMatch(/^\d+ \/ \d+$/);
       expect(pictureUrl).toMatch(/^https:/);
       expect(shown.name).toBeTruthy();
     }

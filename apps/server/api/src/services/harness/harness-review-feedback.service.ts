@@ -2,6 +2,7 @@ import {
   type HarnessProfileChange,
   HarnessProfilesService,
 } from '@api/collections/harness-profiles/services/harness-profiles.service';
+import { HarnessRuleRewriteService } from '@api/collections/harness-profiles/services/harness-rule-rewrite.service';
 import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
 import {
   ReviewDecision,
@@ -104,9 +105,13 @@ export class HarnessReviewFeedbackService {
     params: RecordReviewDecisionParams,
   ): Promise<void> {
     try {
-      await this.runSerializedPerBrand(params, () =>
-        this.applyDecision(params),
-      );
+      let isRefusalRecorded = false;
+      await this.runSerializedPerBrand(params, async () => {
+        isRefusalRecorded = await this.applyDecision(params);
+      });
+      if (isRefusalRecorded) {
+        this.suggestBetterRule(params);
+      }
     } catch (error) {
       this.logger.error(
         `${this.constructorName} failed to record review feedback`,
@@ -119,6 +124,25 @@ export class HarnessReviewFeedbackService {
         },
       );
     }
+  }
+
+  /**
+   * Not awaited: the reviewer's request never waits on the model. Only the
+   * final write joins the brand's queue.
+   */
+  private suggestBetterRule(params: RecordReviewDecisionParams): void {
+    const { brandId, organizationId } = params;
+    if (!brandId) {
+      return;
+    }
+    void resolveOptionalProvider(
+      this.moduleRef,
+      HarnessRuleRewriteService,
+    )?.proposeForBrand({
+      brandId,
+      organizationId,
+      persist: (write) => this.runSerializedPerBrand(params, write),
+    });
   }
 
   private async runSerializedPerBrand(
@@ -145,7 +169,7 @@ export class HarnessReviewFeedbackService {
 
   private async applyDecision(
     params: RecordReviewDecisionParams,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const isApproval = params.decision === ReviewDecision.APPROVED;
     if (
       !isApproval &&
@@ -153,16 +177,16 @@ export class HarnessReviewFeedbackService {
       params.decision !== ReviewDecision.REQUEST_CHANGES
     ) {
       // `unset` no-ops here.
-      return;
+      return false;
     }
 
     if (!params.brandId) {
-      return;
+      return false;
     }
 
     const content = params.content?.trim();
     if (!content) {
-      return;
+      return false;
     }
 
     const harnessProfilesService = this.resolveHarnessProfilesService();
@@ -175,7 +199,7 @@ export class HarnessReviewFeedbackService {
           sourceType: params.sourceType,
         },
       );
-      return;
+      return false;
     }
 
     const profile =
@@ -205,13 +229,13 @@ export class HarnessReviewFeedbackService {
         params,
         content,
       );
-      return;
+      return false;
     }
 
     const existingFeedback = profile.avoidFeedback ?? [];
     if (existingFeedback.some((entry) => entry.source === source)) {
       // Already recorded for this exact review decision — dedupe by source.
-      return;
+      return false;
     }
 
     const entry: IHarnessAvoidFeedbackEntry = {
@@ -252,6 +276,7 @@ export class HarnessReviewFeedbackService {
         source,
       },
     );
+    return true;
   }
 
   private async recordApproval(

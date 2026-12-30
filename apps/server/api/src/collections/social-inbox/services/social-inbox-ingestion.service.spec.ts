@@ -13,6 +13,7 @@ describe('SocialInboxIngestionService.findConnectedCredentials', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
     await service.findConnectedCredentials(
       { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },

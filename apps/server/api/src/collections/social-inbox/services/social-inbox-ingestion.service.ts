@@ -55,6 +55,7 @@ import { ingestOwnedYoutubeComments } from '@api/collections/social-inbox/servic
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
 import { scopedWhere } from '@api/index';
+import { CacheService } from '@api/services/cache/cache.service';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { LinkedInService } from '@api/services/integrations/linkedin/services/linkedin.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
@@ -73,6 +74,9 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 
+/** Longer than any pause between two syncs of a connected account. */
+const LINKEDIN_SWEEP_TTL_SECONDS = 30 * 24 * 60 * 60;
+
 @Traced()
 @Injectable()
 export class SocialInboxIngestionService {
@@ -85,6 +89,7 @@ export class SocialInboxIngestionService {
     private readonly realtimeService: SocialInboxRealtimeService,
     private readonly moduleRef: ModuleRef,
     private readonly readStateService: SocialInboxReadStateService,
+    private readonly cacheService: CacheService,
     @Optional()
     private readonly logger?: LoggerService,
   ) {}
@@ -621,12 +626,9 @@ export class SocialInboxIngestionService {
   }
 
   private linkedInPorts() {
+    const sweepKey = (postId: string) =>
+      this.cacheService.generateKey('social-inbox:linkedin-sweep', postId);
     return {
-      countReceivedMessages: (query: {
-        organizationId: string;
-        platform: string;
-        postId: string;
-      }) => this.countReceivedMessages(query),
       findConnectedCredentials: (
         inboxScope: SocialInboxScope,
         platform: PrismaCredentialPlatform,
@@ -646,6 +648,15 @@ export class SocialInboxIngestionService {
         list: () => Promise<T>,
       ) => this.pollProvider(platform, cursor, list),
       prisma: this.prisma,
+      // Only a hint: when it is lost, the next sync starts a new round.
+      sweepPosition: {
+        read: (postId: string) =>
+          this.cacheService.get<number>(sweepKey(postId)),
+        write: (postId: string, start: number) =>
+          this.cacheService.set(sweepKey(postId), start, {
+            ttl: LINKEDIN_SWEEP_TTL_SECONDS,
+          }),
+      },
       warn: (message: string, context: Record<string, unknown>) => {
         this.logger?.warn(message, context);
       },
@@ -850,21 +861,6 @@ export class SocialInboxIngestionService {
     });
 
     return latest?.externalMessageId ?? undefined;
-  }
-
-  /** A reply the brand wrote says nothing about how far the sync got. */
-  private async countReceivedMessages(query: {
-    organizationId: string;
-    platform: string;
-    postId: string;
-  }): Promise<number> {
-    return this.prisma.socialMessage.count({
-      where: scopedWhere(query.organizationId, {
-        direction: SocialMessageDirection.INBOUND,
-        platform: query.platform,
-        postId: query.postId,
-      }),
-    });
   }
 
   async findConnectedCredentials(

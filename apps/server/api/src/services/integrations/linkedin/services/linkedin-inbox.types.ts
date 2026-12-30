@@ -17,6 +17,8 @@ export type LinkedInInboxCommentPage = {
   comments: LinkedInInboxComment[];
   /** Where the next page starts; absent once LinkedIn has no more comments. */
   nextStart?: number;
+  /** How many comments LinkedIn says the list holds, when it says so. */
+  total?: number;
 };
 
 type LinkedInInboxDmThread = {
@@ -52,4 +54,5 @@ type LinkedInCommentElement = {
 
 export type LinkedInCommentsResponse = {
   elements?: LinkedInCommentElement[];
+  paging?: { total?: unknown };
 };
