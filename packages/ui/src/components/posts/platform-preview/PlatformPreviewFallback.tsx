@@ -71,11 +71,11 @@ export function CompactPreviewRenderer({
     <article className="space-y-3" aria-label={target.platformLabel}>
       <div className="flex items-center justify-between gap-3">
         <AuthorRow target={target} />
-        {showValidation === false ? null : (
+        {showValidation !== false && status ? (
           <Badge variant="outline" className={cn('shrink-0', status.className)}>
             {translate(status.messageKey)}
           </Badge>
-        )}
+        ) : null}
       </div>
       {target.media[0] ? (
         <MediaTile

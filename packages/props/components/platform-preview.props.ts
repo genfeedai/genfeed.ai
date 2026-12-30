@@ -62,6 +62,11 @@ export type PlatformPreviewTarget = {
    * known, left out by a preview that cannot know them.
    */
   tiktokPrivacyOptions?: string[] | null;
+  /**
+   * What the server found when it booked the post. It stands in when the
+   * preview was not given what it needs to check the post itself.
+   */
+  bookingValidation?: ChannelTargetValidationResult;
   publishMode?: ChannelPublishMode;
   capability?: ChannelCapability;
   validation?: ChannelTargetValidationResult;
@@ -132,6 +137,8 @@ export type CaptionPreviewState = {
 export type ResolvedPlatformPreviewTarget = PlatformPreviewTarget & {
   capability?: ChannelCapability;
   validation: ChannelTargetValidationResult;
+  /** Nothing is known about the chosen TikTok privacy level: not "valid". */
+  isPrivacyUnchecked: boolean;
   captionState: CaptionPreviewState;
   platformLabel: string;
   media: PlatformPreviewMedia[];

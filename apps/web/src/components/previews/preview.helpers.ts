@@ -1,5 +1,12 @@
-import { ReleaseAttachmentKind } from '@genfeedai/contracts';
-import { isXArticleTargetSettings } from '@genfeedai/contracts/api-types/contracts';
+import {
+  ReleaseAttachmentKind,
+  TargetExecutionState,
+  TargetValidationState,
+} from '@genfeedai/contracts';
+import {
+  type ChannelTargetValidationResult,
+  isXArticleTargetSettings,
+} from '@genfeedai/contracts/api-types/contracts';
 import type {
   IChannelTarget,
   IReleaseAttachment,
@@ -179,6 +186,36 @@ function resolveLinkPreview(
   return url ? linkPreviews?.[url] : undefined;
 }
 
+/**
+ * The problem a booked post stores from its booking check. A stored "valid" is
+ * left out: posts booked before TikTok's levels were checked store it too. So
+ * is a draft's, which an edit does not renew.
+ */
+function resolveBookingValidation(
+  target: IChannelTarget,
+): ChannelTargetValidationResult | undefined {
+  const isInvalid = target.validationState === TargetValidationState.INVALID;
+  if (
+    target.executionState !== TargetExecutionState.SCHEDULED ||
+    (!isInvalid && target.validationState !== TargetValidationState.WARNING)
+  ) {
+    return undefined;
+  }
+  const issues = target.validationIssues.map((message, index) => ({
+    code: 'channel_target.booking_check',
+    field: `validationIssues.${index}`,
+    message,
+    severity: isInvalid ? ('error' as const) : ('warning' as const),
+  }));
+  return {
+    errors: isInvalid ? issues : [],
+    platform: target.platform,
+    valid: !isInvalid,
+    validationState: target.validationState,
+    warnings: isInvalid ? [] : issues,
+  };
+}
+
 export function buildTargetPreview({
   release,
   target,
@@ -195,6 +232,7 @@ export function buildTargetPreview({
   const media = toPreviewMedia(release.media);
   return {
     articleHtml: resolveTargetArticleHtml(release, target),
+    bookingValidation: resolveBookingValidation(target),
     author: {
       avatarUrl: credential.externalAvatar || undefined,
       handle: getAuthorHandle(credential),

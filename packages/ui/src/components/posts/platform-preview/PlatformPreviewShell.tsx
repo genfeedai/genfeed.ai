@@ -55,14 +55,15 @@ export default function PreviewShell({
                 <Badge aria-hidden="true" isDot variant={statusTone} />
                 {statusLabel}
               </span>
-            ) : showValidation === false && !statusLabel ? null : (
-              <Badge
-                variant="outline"
-                className={statusLabel ? 'status' : status.className}
-              >
-                {statusLabel || translate(status.messageKey)}
+            ) : statusLabel ? (
+              <Badge variant="outline" className="status">
+                {statusLabel}
               </Badge>
-            )}
+            ) : showValidation !== false && status ? (
+              <Badge variant="outline" className={status.className}>
+                {translate(status.messageKey)}
+              </Badge>
+            ) : null}
             {headerAction}
           </div>
         </div>
