@@ -4,7 +4,13 @@ import '@testing-library/jest-dom/vitest';
 import { MediaType } from '@genfeedai/contracts';
 import { SHOWCASE_WORKFLOW_TEMPLATE_IDS } from '@genfeedai/contracts/constants/showcase-workflow-template-ids.constant';
 import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { TooltipProvider } from '@ui/primitives/tooltip';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -219,7 +225,7 @@ describe('AgentStartScreen', () => {
     expect(sectionCards('Start here')).toHaveLength(5);
   });
 
-  it('plays an item’s own video only while the pointer is on it', () => {
+  it('plays an item’s own video only while the pointer is on it', async () => {
     mocks.media.outputs = [
       {
         aspectRatio: '9 / 16',
@@ -236,7 +242,9 @@ describe('AgentStartScreen', () => {
     expect(videoOf(clip)).toBeNull();
 
     fireEvent.mouseEnter(clip);
-    expect(videoOf(clip)).toHaveAttribute('src', 'https://cdn.test/clip.mp4');
+    await waitFor(() =>
+      expect(videoOf(clip)).toHaveAttribute('src', 'https://cdn.test/clip.mp4'),
+    );
     fireEvent.mouseLeave(clip);
     expect(videoOf(clip)).toBeNull();
 
@@ -244,7 +252,7 @@ describe('AgentStartScreen', () => {
     expect(videoOf(picture)).toBeNull();
   });
 
-  it('keeps the picture when its video cannot play', () => {
+  it('keeps the picture when its video cannot play', async () => {
     mocks.media.outputs = [
       {
         aspectRatio: '9 / 16',
@@ -257,7 +265,12 @@ describe('AgentStartScreen', () => {
     renderStartScreen();
     const [card] = sectionCards('Start here');
     fireEvent.mouseEnter(card);
-    fireEvent.error(cardOf(card).querySelector('video') as HTMLVideoElement);
+    const video = await waitFor(() => {
+      const element = cardOf(card).querySelector('video');
+      expect(element).not.toBeNull();
+      return element as HTMLVideoElement;
+    });
+    fireEvent.error(video);
 
     expect(cardOf(card).querySelector('video')).toBeNull();
     expect(cardOf(card).querySelector('img')).toHaveAttribute(

@@ -2,14 +2,20 @@
 
 import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { MASONRY_MEDIA_HOVER_CLASS } from '@ui/masonry/shared/masonry-hover-motion';
 import { Button } from '@ui/primitives/button';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { useState } from 'react';
 import MediaTile from '@/components/media-tile/MediaTile';
 import type { AgentStartTileProps } from '@/features/agents/props/agent-start-screen.props';
+
+// Few tiles have a video, and the signed-out page loads this file first.
+const VideoPlayer = dynamic(
+  () => import('@ui/display/video-player/VideoPlayer'),
+  { ssr: false },
+);
 
 const VIDEO_CONFIG = {
   autoPlay: true,
@@ -34,7 +40,6 @@ export function AgentStartTile({
     aspectRatio,
     description,
     focus,
-    id,
     label,
     pictureUrl,
     prompt,
@@ -67,7 +72,7 @@ export function AgentStartTile({
               className="object-cover"
               fill
               loading="lazy"
-              onError={() => onPictureError(id)}
+              onError={onPictureError}
               sizes="(min-width: 1024px) 34rem, 100vw"
               src={pictureUrl}
               // A shortened tile cuts below, where the title is.

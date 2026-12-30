@@ -55,7 +55,7 @@ export function AgentStartGrid({
     ) : (
       <AgentStartTile
         isPageLoaded={isPageLoaded}
-        onPictureError={(id) => setFailedIds((ids) => [...ids, id])}
+        onPictureError={() => setFailedIds((ids) => [...ids, picture.id])}
         onSend={onSend}
         picture={picture}
       />

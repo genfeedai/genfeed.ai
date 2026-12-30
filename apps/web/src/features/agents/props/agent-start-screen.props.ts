@@ -29,7 +29,7 @@ export interface AgentStartGridProps extends AgentStartScreenProps {
 export interface AgentStartTileProps extends AgentStartScreenProps {
   /** The picture waits for this. */
   isPageLoaded: boolean;
-  onPictureError: (id: string) => void;
+  onPictureError: VoidFunction;
   picture: AgentStartPicture;
 }
 
