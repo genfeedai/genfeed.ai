@@ -7,7 +7,6 @@ import type {
 import type {
   PlatformPreviewLinkCard,
   PlatformPreviewProps,
-  PlatformPreviewTarget,
 } from '@genfeedai/props/components/platform-preview.props';
 
 /**
@@ -51,7 +50,8 @@ export interface TargetPreviewProps {
   /** The card each link in the text shares, keyed by link. */
   linkPreviews?: Readonly<Record<string, PlatformPreviewLinkCard | undefined>>;
   replies?: TargetPreviewReply[];
-  tiktokPrivacyOptions?: PlatformPreviewTarget['tiktokPrivacyOptions'];
+  /** The privacy levels TikTok allows this account; null when not known. */
+  tiktokPrivacyOptions?: string[] | null;
   /** `compact` is the flat card for a narrow side panel: author, media, text. */
   presentation?: PlatformPreviewProps['presentation'];
 }

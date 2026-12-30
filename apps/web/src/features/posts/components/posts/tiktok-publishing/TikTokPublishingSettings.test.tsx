@@ -261,6 +261,8 @@ describe('TikTok publishing settings', () => {
     const videoPost = {
       ...post,
       category: PostCategory.VIDEO,
+      credential: { id: 'credential-1' },
+      credentialId: undefined,
       description: 'A video',
       ingredients: [
         {
