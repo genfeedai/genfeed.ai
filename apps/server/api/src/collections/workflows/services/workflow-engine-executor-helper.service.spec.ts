@@ -20,6 +20,7 @@ describe('WorkflowEngineExecutorHelperService.resolveBrandIdFromInputOrFail', ()
 
   const findOne = vi.fn();
   const ingredientsService = {
+    find: vi.fn(async () => []),
     findOne,
     findOneSelect: delegateFindOneSelect(),
   } as unknown as IngredientsService;

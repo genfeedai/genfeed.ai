@@ -3,6 +3,7 @@ import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/
 import { WorkflowMediaProcessingExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-processing-executor-registrar.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { metadataTableWorld } from '@api-test/fixtures/metadata-row.world';
+import { IngredientCategory } from '@genfeedai/contracts';
 import {
   createExecutableActionNode,
   type INodeExecutor,
@@ -98,7 +99,13 @@ describe('WorkflowMediaProcessingExecutorRegistrarService brandCover', () => {
           if (organizationId !== 'org-1') {
             throw new Error('Library media asset not found');
           }
-          return { category: categories[0], id, storageKey: `key-${id}` };
+          return {
+            category: categories[0],
+            id,
+            storageKey: id,
+            storageType:
+              categories[0] === IngredientCategory.VIDEO ? 'videos' : 'images',
+          };
         },
       ),
       readConfigString: (source: Record<string, unknown>, key: string) =>
@@ -396,6 +403,7 @@ describe('WorkflowMediaProcessingExecutorRegistrarService effect-captions', () =
       buildVideoIngredientUrl: (id: string) => `https://media.test/${id}`,
       completeOutput: async () => undefined,
       extractIngredientId: () => 'video-1',
+      resolveMediaAssetId: async (id: string) => id,
       getRequiredBrandId: () => 'brand-1',
       getRequiredJobOutputPath: (result: { outputPath: string }) =>
         result.outputPath,
