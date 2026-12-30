@@ -1,4 +1,5 @@
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
+import { MAX_FOR_EACH_ITEMS } from '@api/collections/workflows/system-workflow-for-each.util';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
@@ -13,6 +14,12 @@ import { sweepExpiryMs } from '@workers/scheduling/sweep-expiry.util';
 
 const YOUTUBE_MESSAGES_SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 const SYSTEM_MAINTENANCE_PRINCIPAL_ID = 'genfeed-public-tools';
+
+type YoutubeCommentsSweepRequest = {
+  /** The last channel of the page before; absent on the first page. */
+  afterId?: string;
+  requestedAt: string;
+};
 
 type YoutubeCommentSweepRequest = {
   brandId: string;
@@ -31,7 +38,8 @@ export class CronYoutubeMessagesService implements OnModuleInit {
   onModuleInit(): void {
     this.systemWorkflowRunner.registerAction(
       YOUTUBE_MAINTENANCE_ACTION_IDS.DISCOVER_CREDENTIALS,
-      async () => ({ items: await this.findConnectedCredentials() }),
+      ({ input }) =>
+        this.discoverCredentials(input.request as YoutubeCommentsSweepRequest),
     );
     this.systemWorkflowRunner.registerWorkflow(
       buildYoutubeCommentsSweepDefinition(),
@@ -68,18 +76,50 @@ export class CronYoutubeMessagesService implements OnModuleInit {
     );
   }
 
+  /**
+   * One page of channels, and the request for the page after it when there is
+   * one. That page is a sweep run of its own, so no number of channels stops a
+   * sweep.
+   */
+  private async discoverCredentials({
+    afterId,
+    requestedAt,
+  }: YoutubeCommentsSweepRequest): Promise<{
+    continuations: YoutubeCommentsSweepRequest[];
+    items: YoutubeCommentSweepRequest[];
+  }> {
+    const found = await this.findConnectedCredentials(
+      MAX_FOR_EACH_ITEMS + 1,
+      afterId,
+    );
+    const items = found.slice(0, MAX_FOR_EACH_ITEMS);
+    const last = items.at(-1);
+    return {
+      continuations:
+        last && found.length > items.length
+          ? [{ afterId: last.credentialId, requestedAt }]
+          : [],
+      items,
+    };
+  }
+
   private async findConnectedCredentials(
-    take?: number,
+    take: number,
+    afterId?: string,
   ): Promise<YoutubeCommentSweepRequest[]> {
     const credentials = await this.prisma.credential.findMany({
-      ...(take ? { take } : {}),
+      orderBy: { id: 'asc' },
       select: { brandId: true, id: true, organizationId: true },
+      take,
       where: {
         brandId: { not: null },
         isConnected: true,
         isDeleted: false,
+        // A deleted organization has no tenant to run as.
+        organization: { isDeleted: false },
         organizationId: { not: null },
         platform: PrismaCredentialPlatform.YOUTUBE,
+        ...(afterId ? { id: { gt: afterId } } : {}),
       },
     });
     return credentials.flatMap((credential) =>

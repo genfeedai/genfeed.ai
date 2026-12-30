@@ -31,6 +31,13 @@ export function buildStreakSweepWorkflowDefinition(): SystemWorkflowGraphDefinit
           target: 'process-organizations',
           targetHandle: 'items',
         },
+        {
+          id: 'discover-next-page',
+          source: 'discover-organizations',
+          sourceHandle: 'continuations',
+          target: 'sweep-next-page',
+          targetHandle: 'items',
+        },
       ],
       inputVariables: [
         {
@@ -54,19 +61,25 @@ export function buildStreakSweepWorkflowDefinition(): SystemWorkflowGraphDefinit
           [],
           {
             childWorkflowId: STREAK_MAINTENANCE_WORKFLOW_IDS.ORGANIZATION,
+            failureMode: 'collect',
             itemInputKey: 'request',
             maxConcurrency: 3,
             mode: 'await',
           },
         ),
+        actionNode('workflow.for-each', 'sweep-next-page', 360, [], {
+          childWorkflowId: STREAK_MAINTENANCE_WORKFLOW_IDS.SWEEP,
+          itemInputKey: 'request',
+          mode: 'scheduled',
+        }),
       ],
     },
     description:
-      'Discovers organizations with streaks and runs maintenance for each.',
+      'Discovers a page of organizations with streaks, runs maintenance for each, and queues the next page.',
     label: 'Streak Maintenance Sweep',
     resultNodeId: 'process-organizations',
     retention: SystemWorkflowRetention.BACKGROUND,
-    version: 1,
+    version: 2,
   };
 }
 
@@ -80,6 +93,13 @@ export function buildStreakOrganizationWorkflowDefinition(): SystemWorkflowGraph
           source: 'discover-records',
           sourceHandle: 'items',
           target: 'process-records',
+          targetHandle: 'items',
+        },
+        {
+          id: 'discover-next-page',
+          source: 'discover-records',
+          sourceHandle: 'continuations',
+          target: 'process-next-page',
           targetHandle: 'items',
         },
       ],
@@ -100,18 +120,24 @@ export function buildStreakOrganizationWorkflowDefinition(): SystemWorkflowGraph
         ),
         actionNode('workflow.for-each', 'process-records', 180, [], {
           childWorkflowId: STREAK_MAINTENANCE_WORKFLOW_IDS.RECORD,
+          failureMode: 'collect',
           itemInputKey: 'request',
           maxConcurrency: 5,
           mode: 'await',
         }),
+        actionNode('workflow.for-each', 'process-next-page', 360, [], {
+          childWorkflowId: STREAK_MAINTENANCE_WORKFLOW_IDS.ORGANIZATION,
+          itemInputKey: 'request',
+          mode: 'scheduled',
+        }),
       ],
     },
     description:
-      'Discovers live streak records and fans each into atomic maintenance.',
+      'Discovers a page of live streak records, fans each into atomic maintenance, and queues the next page.',
     label: 'Process Organization Streaks',
     resultNodeId: 'process-records',
     retention: SystemWorkflowRetention.BACKGROUND,
-    version: 1,
+    version: 2,
   };
 }
 

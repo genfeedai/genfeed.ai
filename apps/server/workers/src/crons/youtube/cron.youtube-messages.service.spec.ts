@@ -61,6 +61,7 @@ describe('CronYoutubeMessagesService.syncYoutubeMessages', () => {
     { brandId: 'brand-3', id: 'cred-3', organizationId: 'org-3' },
   ];
   const discoveryQuery = {
+    orderBy: { id: 'asc' },
     select: { brandId: true, id: true, organizationId: true },
     where: {
       brandId: { not: null },

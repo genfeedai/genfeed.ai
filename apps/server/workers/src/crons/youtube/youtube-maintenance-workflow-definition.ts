@@ -84,13 +84,39 @@ function child(
   };
 }
 
-export const buildYoutubeCommentsSweepDefinition = () =>
-  sweep(
+export function buildYoutubeCommentsSweepDefinition(): SystemWorkflowGraphDefinition {
+  const base = sweep(
     YOUTUBE_MAINTENANCE_WORKFLOW_IDS.COMMENTS_SWEEP,
     SOCIAL_INBOX_SYNC_WORKFLOW_IDS.YOUTUBE_COMMENTS,
     YOUTUBE_MAINTENANCE_ACTION_IDS.DISCOVER_CREDENTIALS,
     'YouTube Comment Ingestion Sweep',
   );
+  return {
+    ...base,
+    definition: {
+      ...base.definition,
+      edges: [
+        ...base.definition.edges,
+        {
+          id: 'discover-next-page',
+          source: 'discover',
+          sourceHandle: 'continuations',
+          target: 'sweep-next-page',
+          targetHandle: 'items',
+        },
+      ],
+      nodes: [
+        ...base.definition.nodes,
+        node('workflow.for-each', 'sweep-next-page', 360, [], {
+          childWorkflowId: YOUTUBE_MAINTENANCE_WORKFLOW_IDS.COMMENTS_SWEEP,
+          itemInputKey: 'request',
+          mode: 'scheduled',
+        }),
+      ],
+    },
+    version: 2,
+  };
+}
 export const buildYoutubeStatusSweepDefinition = () =>
   sweep(
     YOUTUBE_MAINTENANCE_WORKFLOW_IDS.STATUS_SWEEP,

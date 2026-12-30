@@ -19,6 +19,14 @@ const ITEMS_OUTPUT = closedObjectSchema(
   { items: arraySchema(JSON_DOCUMENT_SCHEMA) },
   ['items'],
 );
+/** One page of items, with the request for the page after it when there is one. */
+const PAGED_ITEMS_OUTPUT = closedObjectSchema(
+  {
+    continuations: arraySchema(JSON_DOCUMENT_SCHEMA),
+    items: arraySchema(JSON_DOCUMENT_SCHEMA),
+  },
+  ['continuations', 'items'],
+);
 const COUNT_OUTPUT = closedObjectSchema({ count: INTEGER_SCHEMA }, ['count']);
 const contract = (
   inputSchema: ActionJsonSchema,
@@ -128,7 +136,7 @@ const RSS_SOURCE = closedObjectSchema(
 );
 
 const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
-  'review-gate.timeout.discover': contract(REQUEST_INPUT, ITEMS_OUTPUT),
+  'review-gate.timeout.discover': contract(REQUEST_INPUT, PAGED_ITEMS_OUTPUT),
   'review-gate.timeout.resolve': contract(
     REQUEST_INPUT,
     nullableSchema(
@@ -183,21 +191,12 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
     ),
     RSS_SOURCE,
   ),
-  'rss.sweep.discover-sources': contract(
-    REQUEST_INPUT,
-    closedObjectSchema(
-      {
-        continuations: arraySchema(JSON_DOCUMENT_SCHEMA),
-        items: arraySchema(JSON_DOCUMENT_SCHEMA),
-      },
-      ['continuations', 'items'],
-    ),
-  ),
-  'streak.organization.discover-records': contract(REQUEST_INPUT, ITEMS_OUTPUT),
+  'rss.sweep.discover-sources': contract(REQUEST_INPUT, PAGED_ITEMS_OUTPUT),
+  'streak.organization.discover-records': contract(REQUEST_INPUT, PAGED_ITEMS_OUTPUT),
   'streak.record.apply-freeze': contract(STREAK_INPUT, STREAK_EVALUATION),
   'streak.record.break': contract(STREAK_INPUT, STREAK_EVALUATION),
   'streak.record.evaluate': contract(REQUEST_INPUT, STREAK_EVALUATION),
-  'streak.sweep.discover-organizations': contract(REQUEST_INPUT, ITEMS_OUTPUT),
+  'streak.sweep.discover-organizations': contract(REQUEST_INPUT, PAGED_ITEMS_OUTPUT),
   'tiktok.status.discover': contract(REQUEST_INPUT, ITEMS_OUTPUT),
   'tiktok.status.reconcile': contract(REQUEST_INPUT, BOOLEAN_SCHEMA),
   'trends.maintenance.discover-scoped': contract(
@@ -279,7 +278,7 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
   ),
   'youtube.comments.discover-credentials': contract(
     REQUEST_INPUT,
-    ITEMS_OUTPUT,
+    PAGED_ITEMS_OUTPUT,
   ),
   'youtube.status.discover-posts': contract(REQUEST_INPUT, ITEMS_OUTPUT),
   'youtube.status.reconcile': contract(REQUEST_INPUT, BOOLEAN_SCHEMA),
