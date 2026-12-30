@@ -215,6 +215,25 @@ export interface McpCardGeneration {
   samples: McpCardMedia[];
 }
 
+/** One moment of a storyboard: a shot, or a timed cut inside one clip. */
+export interface McpCardStoryboardFrame {
+  /** Shot direction, one line each: framing, camera, action, dialogue. */
+  direction: string[];
+  id: string;
+  label: string;
+  /** The Library asset the frame is read from; absent until one is made. */
+  media?: { assetId: string; atSeconds?: number; kind: 'image' | 'video' };
+  /** `05–12s`; empty while a length is missing. */
+  time: string;
+}
+
+/** A video's frames in order, for review before and after it renders. */
+export interface McpCardStoryboard {
+  frames: McpCardStoryboardFrame[];
+  isPortrait: boolean;
+  totalSeconds?: number;
+}
+
 /** Colour of a number that stands out, with the limits the app uses. */
 export type McpCardStatTone = 'info' | 'success';
 
@@ -275,6 +294,8 @@ export interface McpCard {
   actions?: McpCardAction[];
   /** A quoted generation; the card leads with it. */
   generation?: McpCardGeneration;
+  /** A storyboard shown as a frame grid the person reviews. */
+  storyboard?: McpCardStoryboard;
   /** A brief card shown as a prompt bar; its arrow sends the request. */
   composer?: McpCardComposer;
   /** Shows the avatar frame (initials when there is no picture) without an action. */

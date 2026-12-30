@@ -93,6 +93,7 @@ function summarizeVideoRun(run: StoryboardRun) {
       .map((shot) => ({
         id: shot.id,
         ordinal: shot.ordinal,
+        sectionLabel: shot.sectionLabel ?? null,
         action: shot.action,
         dialogue: shot.dialogue ?? null,
         durationSeconds: shot.durationSeconds,
