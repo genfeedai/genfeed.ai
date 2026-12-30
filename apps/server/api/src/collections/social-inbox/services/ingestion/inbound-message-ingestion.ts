@@ -11,6 +11,7 @@ import {
 } from '@api/collections/social-inbox/services/ingestion/received-message-store';
 import {
   clamp,
+  ellipsize,
   getAvailability,
   normalizePlatform,
   sanitizeBody,
@@ -90,7 +91,7 @@ export function toXPostReplyItem(
       platform: Platform.TWITTER,
       ...(post.isNative ? { sourcePostId: post.id } : { postId: post.id }),
       sourceContentId: String(post.externalId),
-      sourceContentTitle: post.label ?? post.description.slice(0, 120),
+      sourceContentTitle: post.label ?? post.description,
       sourceContentType: 'tweet',
       sourceContentUrl: post.url ?? `https://x.com/i/status/${post.externalId}`,
     },
@@ -313,7 +314,7 @@ function toThreadRow(
     platform: input.platform,
     postId: input.postId,
     sourceContentId: clamp(input.sourceContentId, 512),
-    sourceContentTitle: clamp(input.sourceContentTitle, 500),
+    sourceContentTitle: ellipsize(input.sourceContentTitle, 500),
     sourceContentType: clamp(input.sourceContentType, 100),
     sourceContentUrl: clamp(input.sourceContentUrl, 2048),
     sourcePostId: input.sourcePostId,

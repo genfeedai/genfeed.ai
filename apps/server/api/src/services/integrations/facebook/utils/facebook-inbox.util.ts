@@ -5,8 +5,6 @@ import type {
   IFacebookPageComment,
 } from '@genfeedai/contracts/interfaces/integrations/facebook.interface';
 
-const POST_TITLE_LIMIT = 120;
-
 /**
  * Flatten a Page's posts, each with its expanded comments, into inbox
  * comments. A reply belongs to the thread of the top-level comment it hangs
@@ -34,7 +32,7 @@ export function toPageComments(
           createdAt,
           isFromPage: comment.from?.id === pageId,
           postId: post.id,
-          postTitle: post.message?.slice(0, POST_TITLE_LIMIT),
+          postTitle: post.message,
           postUrl: post.permalink_url,
           text,
           threadId: comment.parent?.id ?? comment.id,

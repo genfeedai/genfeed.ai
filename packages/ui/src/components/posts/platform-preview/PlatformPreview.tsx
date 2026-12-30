@@ -9,8 +9,6 @@ import AccountPicker from '@ui/display/connected-account/AccountPicker';
 import { PreviewPresentation } from '@ui/posts/platform-preview/PlatformPreview.context';
 import {
   buildPostTargets,
-  DEFAULT_PLATFORM_PREVIEW_AUTHOR_HANDLE,
-  DEFAULT_PLATFORM_PREVIEW_AUTHOR_NAME,
   getPlatformKey,
   resolvePlatformPreviewTarget,
   resolvePreviewPlatform,
@@ -93,8 +91,6 @@ export default function PlatformPreview({
   post,
   target,
   targets,
-  accountName = DEFAULT_PLATFORM_PREVIEW_AUTHOR_NAME,
-  accountHandle = DEFAULT_PLATFORM_PREVIEW_AUTHOR_HANDLE,
   activePlatform,
   className,
   emptyMessage,
@@ -112,18 +108,13 @@ export default function PlatformPreview({
   const translate = useTranslations('ui.platformPreview');
   const resolvedTargets = useMemo(() => {
     const previewTargets =
-      targets ??
-      (target
-        ? [target]
-        : post
-          ? buildPostTargets(post, accountName, accountHandle)
-          : []);
+      targets ?? (target ? [target] : post ? buildPostTargets(post) : []);
 
     return previewTargets.map((item, index) => ({
       ...resolvePlatformPreviewTarget(item),
       id: item.id ?? `${getPlatformKey(item.platform)}:${index}`,
     }));
-  }, [accountHandle, accountName, post, target, targets]);
+  }, [post, target, targets]);
 
   const [selectedTargetId, setSelectedTargetId] = useState<string>();
 

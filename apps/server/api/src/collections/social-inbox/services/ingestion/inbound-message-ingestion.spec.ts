@@ -48,7 +48,7 @@ describe('inbound message ingestion', () => {
       organizationId: 'org-1',
       participantHandle: 'author',
       platform: 'youtube',
-      sourceContentTitle: 't'.repeat(500),
+      sourceContentTitle: `${'t'.repeat(499)}…`,
       status: 'open',
       unreadCount: 1,
       userId: 'user-1',
@@ -81,6 +81,35 @@ describe('inbound message ingestion', () => {
       { jobs: 1, path: '/social-inbox/org-1', payload },
       { jobs: 1, path: expect.stringContaining(`${conversation.id}`), payload },
     ]);
+  });
+
+  it('cuts a long excerpt without splitting an emoji', async () => {
+    const world = createInboxWorld();
+    await world.receive({
+      sourceContentTitle: `${'t'.repeat(498)}🔥${'t'.repeat(20)}`,
+    });
+
+    expect(world.conversations[0]?.sourceContentTitle).toBe(
+      `${'t'.repeat(498)}🔥…`,
+    );
+  });
+
+  it('drops a flag emoji whole when the cut lands inside it', async () => {
+    const world = createInboxWorld();
+    await world.receive({
+      sourceContentTitle: `${'t'.repeat(498)}🇺🇸${'t'.repeat(20)}`,
+    });
+
+    expect(world.conversations[0]?.sourceContentTitle).toBe(
+      `${'t'.repeat(498)}…`,
+    );
+  });
+
+  it('stores a literal escape sequence in a post as written', async () => {
+    const world = createInboxWorld();
+    await world.receive({ sourceContentTitle: 'Code: \\ud83d' });
+
+    expect(world.conversations[0]?.sourceContentTitle).toBe('Code: \\ud83d');
   });
 
   it('stores a direct message as one', async () => {
@@ -420,7 +449,7 @@ describe('inbound account and X reply mapping', () => {
         organizationId: 'org-1',
         participantName: 'author',
         postId: 'post-1',
-        sourceContentTitle: 'd'.repeat(120),
+        sourceContentTitle: 'd'.repeat(150),
         sourceContentUrl: 'https://x.com/i/status/post-external-1',
         userId: 'scope-user',
       },

@@ -80,6 +80,27 @@ export function clamp(
   return value ? value.slice(0, max) : undefined;
 }
 
+/**
+ * Caps text at `max` code points with an ellipsis, cutting between whole
+ * characters so a flag or other joined emoji is never left in half.
+ */
+export function ellipsize(
+  value: string | null | undefined,
+  max: number,
+): string | undefined {
+  if (!value) return undefined;
+  if (Array.from(value).length <= max) return value;
+
+  let kept = '';
+  let length = 0;
+  for (const { segment } of new Intl.Segmenter().segment(value)) {
+    length += Array.from(segment).length;
+    if (length >= max) break;
+    kept += segment;
+  }
+  return `${kept}…`;
+}
+
 export function boundPage(page = 1): number {
   return Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
 }

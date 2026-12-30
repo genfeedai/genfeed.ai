@@ -3,8 +3,6 @@ import type {
   IThreadsReply,
 } from '@genfeedai/contracts/interfaces/integrations/threads.interface';
 
-const POST_TITLE_LIMIT = 120;
-
 /**
  * Flatten the connected account's posts, each with the replies read from it,
  * into inbox replies. A nested reply belongs to the thread of the reply that
@@ -49,7 +47,7 @@ export function toThreadsReplies(
           parentId: reply.replied_to?.id,
           permalink: reply.permalink,
           postId: post.id,
-          postTitle: post.text?.slice(0, POST_TITLE_LIMIT),
+          postTitle: post.text,
           postUrl: post.permalink,
           replyId: reply.id,
           text,

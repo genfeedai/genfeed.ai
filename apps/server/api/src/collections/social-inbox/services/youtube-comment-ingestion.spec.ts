@@ -81,6 +81,40 @@ describe('ingestOwnedYoutubeComments', () => {
     });
   });
 
+  it('keeps the whole text of an unlabelled video as the excerpt', async () => {
+    const description = 'word '.repeat(60).trim();
+    const ingestSyncedMessage = vi.fn(async () => ({}));
+
+    await ingestOwnedYoutubeComments(
+      scope,
+      {},
+      createPorts({
+        findExistingExternalIds: vi.fn(async () => ({
+          conversationIds: new Set<string>(),
+          conversationsByExternalId: new Map(),
+          messageIds: new Set<string>(),
+          messagesByExternalId: new Map(),
+        })),
+        findOwnedPosts: vi.fn(async () => [{ ...post('p1'), description }]),
+        ingestSyncedMessage,
+        listVideoComments: vi.fn(async () => [
+          {
+            commentId: 'comment-1',
+            createdAt: new Date(),
+            text: 'Nice',
+            threadId: 'comment-1',
+          },
+        ]),
+      }),
+    );
+
+    expect(ingestSyncedMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ sourceContentTitle: description }),
+      undefined,
+      undefined,
+    );
+  });
+
   it('stops a credential after a quota failure instead of retrying every post', async () => {
     const quotaError = Object.assign(new Error('Quota exceeded'), {
       errors: [{ reason: 'quotaExceeded' }],

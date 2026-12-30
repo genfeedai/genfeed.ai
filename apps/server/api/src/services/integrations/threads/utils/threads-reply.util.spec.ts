@@ -99,3 +99,26 @@ describe('toThreadsReplies', () => {
     expect(replies).toHaveLength(2);
   });
 });
+
+describe('toThreadsReplies post title', () => {
+  it('keeps the whole post text rather than cutting it mid-word', () => {
+    const text = 'word '.repeat(60).trim();
+    const [reply] = toThreadsReplies([
+      {
+        ...post,
+        text,
+        replies: [
+          {
+            id: 'r1',
+            replied_to: { id: 'post-1' },
+            text: 'Congrats!',
+            timestamp: '2026-11-20T10:00:00+0000',
+            username: 'ada',
+          },
+        ],
+      },
+    ]);
+
+    expect(reply?.postTitle).toBe(text);
+  });
+});
