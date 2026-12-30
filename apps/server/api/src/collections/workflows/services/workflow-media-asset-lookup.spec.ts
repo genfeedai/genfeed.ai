@@ -4,6 +4,7 @@ import { WorkflowMediaProcessingExecutorRegistrarService } from '@api/collection
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import {
   createExecutableActionNode,
+  type NodeExecutor,
   WorkflowEngine,
 } from '@genfeedai/workflows/engine';
 import { asConfigService } from '@libs/config/config.mock';
