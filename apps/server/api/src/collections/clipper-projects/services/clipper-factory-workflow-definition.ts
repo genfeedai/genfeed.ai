@@ -1,5 +1,6 @@
 import {
   buildClipperHookGate,
+  CLIPPER_GENERATE_CLIP_NODE_ID,
   CLIPPER_GENERATION_CHILD_WORKFLOW_ID,
   CLIPPER_GENERATION_PLAN_ACTION_ID,
 } from '@api/collections/clipper-projects/services/clipper-generation-workflow-definition';
@@ -60,7 +61,7 @@ export function buildClipperGenerationChildWorkflowDefinition(): SystemWorkflowG
       nodes: [
         createGenfeedActionNode({
           actionId: 'clipper.generation.generate-one',
-          id: 'generate-clip',
+          id: CLIPPER_GENERATE_CLIP_NODE_ID,
           inputVariableKeys: ['request', 'originalIndex'],
           position: { x: 0, y: 0 },
         }),
@@ -74,13 +75,13 @@ export function buildClipperGenerationChildWorkflowDefinition(): SystemWorkflowG
       edges: [
         {
           id: 'generation-to-finalization',
-          source: 'generate-clip',
+          source: CLIPPER_GENERATE_CLIP_NODE_ID,
           target: 'finalize-child',
           targetHandle: 'generation',
         },
         {
           id: 'generation-failure-to-finalization',
-          source: 'generate-clip',
+          source: CLIPPER_GENERATE_CLIP_NODE_ID,
           sourceHandle: 'failure',
           target: 'finalize-child',
           targetHandle: 'failure',

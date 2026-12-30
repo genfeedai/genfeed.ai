@@ -9,6 +9,9 @@ import { createGenfeedActionNode } from '@genfeedai/actions';
 
 export const CLIPPER_GENERATION_WORKFLOW_ID = 'clipper.generation';
 export const CLIPPER_GENERATION_CHILD_WORKFLOW_ID = 'clipper.generation.one';
+export const CLIPPER_GENERATE_CLIP_NODE_ID = 'generate-clip';
+/** Part of the stored step error only when no provider job was started. */
+export const CLIP_NOT_DISPATCHED = 'failed before dispatch';
 export const CLIPPER_GENERATION_PLAN_ACTION_ID = 'clipper.generation.plan';
 export const CLIPPER_HOOK_REVIEW_NODE_ID = 'review-hook';
 
