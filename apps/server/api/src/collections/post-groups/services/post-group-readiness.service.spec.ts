@@ -75,6 +75,8 @@ describe('PostGroupReadinessService', () => {
         get: (key: string) =>
           key === 'GENFEEDAI_APP_URL' ? 'https://app.genfeed.ai' : undefined,
       } as never,
+      // No TikTok account is booked here.
+      { refreshForBooking: async () => undefined } as never,
     );
   }
 

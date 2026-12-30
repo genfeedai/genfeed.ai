@@ -125,7 +125,10 @@ describe('SchedulesController', () => {
         mockUser,
       );
 
-      expect(service.validateChannelTargetSettings).toHaveBeenCalledWith(input);
+      expect(service.validateChannelTargetSettings).toHaveBeenCalledWith(
+        input,
+        mockUser.organizationId,
+      );
       expect(result).toEqual(validation);
     });
   });

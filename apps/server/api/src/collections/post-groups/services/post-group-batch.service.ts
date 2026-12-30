@@ -8,6 +8,7 @@ import {
   readHeldRelease,
   readReleaseOutcome,
 } from '@api/collections/posts/services/post-schedule-refusal.util';
+import { readTikTokBookingOptions } from '@api/collections/posts/services/tiktok-booking-check.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ApiKeyPublishingContext } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
@@ -697,11 +698,22 @@ export class PostGroupBatchService {
       organizationId,
       input.targets.map((target) => target.credentialId),
     );
+    if (!isDraft)
+      await this.readinessService.tiktokAudience.refreshForBooking(
+        organizationId,
+        input.targets.map((target) => target.credentialId),
+      );
+    const tiktokOptionsFor = await readTikTokBookingOptions(
+      this.prisma,
+      organizationId,
+      isDraft ? [] : input.targets,
+    );
     for (const target of input.targets) {
       const validation = this.contractService.validateTarget(
         input,
         target,
         isDraft ? 'draft' : 'scheduled',
+        tiktokOptionsFor(target).tiktokPrivacyOptions,
       );
       if (!validation.valid && !isDraft) {
         throw this.contractService.invalidTargetException(target, validation);

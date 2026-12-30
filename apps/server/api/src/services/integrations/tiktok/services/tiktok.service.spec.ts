@@ -592,8 +592,59 @@ describe('TiktokService', () => {
           buildMockPost({ label: 'Test video' }),
           { privacyLevel: 'public', musicUsageAccepted: true },
         ),
-      ).rejects.toThrow('not available');
+      ).rejects.toMatchObject({
+        message:
+          'TikTok does not allow "Everyone" for this account. It allows: Only me. Choose one of these and try again.',
+        providerCode: 'tiktok_settings_rejected',
+      });
       expect(httpService.post).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a video', 'uploadVideo' as const, 'http://video.url'],
+      [
+        'a photo carousel',
+        'uploadImage' as const,
+        ['http://image.url/1', 'http://image.url/2'],
+      ],
+    ])(
+      'leaves a refusal of %s to the one report the publish run makes',
+      async (_name, method, media) => {
+        arrangeUpload({ privacy_level_options: ['SELF_ONLY'] });
+        const settings = { privacyLevel: 'public', musicUsageAccepted: true };
+        const post = buildMockPost({ label: 'Test post' });
+
+        await expect(
+          method === 'uploadVideo'
+            ? service.uploadVideo('org', 'brand', String(media), post, settings)
+            : service.uploadImage(
+                'org',
+                'brand',
+                media as string[],
+                post,
+                false,
+                settings,
+              ),
+        ).rejects.toThrow('does not allow');
+
+        expect(mockLoggerError).not.toHaveBeenCalled();
+      },
+    );
+
+    it('still reports a fault TikTok never explained', async () => {
+      arrangeUpload({ privacy_level_options: [] });
+
+      await expect(
+        service.uploadVideo(
+          'org-id',
+          'account-id',
+          'http://video.url',
+          buildMockPost({ label: 'Test video' }),
+          { privacyLevel: 'public', musicUsageAccepted: true },
+        ),
+      ).rejects.toThrow('no available privacy levels');
+
+      expect(mockLoggerError).toHaveBeenCalled();
     });
 
     it('disables the interactions the composer turned off', async () => {

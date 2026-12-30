@@ -2,6 +2,7 @@ import { resolvePublishRetry } from '@api/collections/posts/services/assert-publ
 import {
   assertValidChannelTargetSchedule,
   correctedCategoryForLinkedMedia,
+  type SchedulableChannelTargetFields,
   toValidationMediaFromIngredients,
 } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import {
@@ -10,6 +11,10 @@ import {
 } from '@api/collections/posts/services/post-ingredient-links.util';
 import { assertPublishIntentAdmission } from '@api/collections/posts/services/post-publishing-payment-admission.util';
 import { isScheduledPublishDueNow } from '@api/collections/posts/services/post-schedule-approval.util';
+import {
+  assertBookableChannelTarget,
+  changesBooking,
+} from '@api/collections/posts/services/tiktok-booking-check.util';
 import { moveChildPosts } from '@api/post-lifecycle/child-posts.util';
 import { recordReleasePause } from '@api/post-lifecycle/release-pause.util';
 import {
@@ -25,7 +30,6 @@ import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   ActivityKey,
   ActivitySource,
-  type PostCategory,
   PostVisibility,
   TargetExecutionState,
 } from '@genfeedai/contracts';
@@ -572,16 +576,13 @@ export class PostLifecycleService {
     if (input.nextState !== TargetExecutionState.SCHEDULED) {
       return input;
     }
-    const correctedCategory = await this.assertScheduleTargetIsValid(
+    const derived = await this.assertScheduleTargetIsValid(
       transaction,
       target,
       input,
     );
-    return correctedCategory
-      ? {
-          ...input,
-          mutation: { ...input.mutation, category: correctedCategory },
-        }
+    return Object.keys(derived).length > 0
+      ? { ...input, mutation: { ...input.mutation, ...derived } }
       : input;
   }
 
@@ -599,14 +600,14 @@ export class PostLifecycleService {
     transaction: PostLifecycleTransaction,
     target: Post,
     input: PostLifecycleTransitionInput,
-  ): Promise<PostCategory | undefined> {
+  ): Promise<PostLifecycleMutation> {
     const mutation = (input.mutation ?? {}) as Record<string, unknown>;
     const platform = this.mergedString(mutation.platform, target.platform);
     if (!platform) {
       // No channel chosen yet: nothing to validate against. Existing
       // credential/platform-presence checks at the caller's own boundary
       // still gate this before it ever reaches SCHEDULED.
-      return undefined;
+      return {};
     }
 
     const ingredientLinks = await transaction.post.findFirst({
@@ -621,7 +622,8 @@ export class PostLifecycleService {
       ? flattenPostIngredients(ingredientLinks)
       : null;
 
-    assertValidChannelTargetSchedule({
+    const fields = {
+      brandId: target.brandId,
       caption: this.mergedString(mutation.description, target.description),
       category: target.category,
       credentialId: this.mergedString(
@@ -645,14 +647,36 @@ export class PostLifecycleService {
         target.targetSettings,
       ),
       visibility: input.visibility ?? target.visibility ?? undefined,
-    });
+    } satisfies SchedulableChannelTargetFields & { brandId: string | null };
+    let booked: PostLifecycleMutation = {};
+    if (this.isBooking(target, mutation)) {
+      booked = await assertBookableChannelTarget(
+        transaction,
+        input.organizationId,
+        fields,
+      );
+    } else {
+      assertValidChannelTargetSchedule(fields);
+    }
 
-    const category = this.mergedString(mutation.category, target.category);
-    return correctedCategoryForLinkedMedia(
-      category,
+    const category = correctedCategoryForLinkedMedia(
+      this.mergedString(mutation.category, target.category),
       (ingredientRow?.ingredients ?? []).map(
         (ingredient) => ingredient.category,
       ),
+    );
+    return { ...booked, ...(category && { category }) };
+  }
+
+  /**
+   * Whether this puts the post in a slot. A delivery the publisher tries again
+   * and a caption or media edit keep the booking the person already has.
+   */
+  private isBooking(target: Post, mutation: Record<string, unknown>): boolean {
+    return (
+      target.targetExecutionState !== TargetExecutionState.PUBLISHING &&
+      (target.targetExecutionState !== TargetExecutionState.SCHEDULED ||
+        changesBooking(mutation))
     );
   }
 

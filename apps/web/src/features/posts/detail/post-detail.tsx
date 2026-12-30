@@ -234,12 +234,13 @@ export default function PostDetail({
   // Each release action waits for draft writes. Block repeat clicks immediately.
   const isPublishInFlightRef = useRef(false);
   const guardTikTokPublish = useCallback(
-    (action: () => Promise<void>) => {
+    (action: () => Promise<void>, needsSettings = true) => {
       return async () => {
         if (isPublishInFlightRef.current) {
           return;
         }
         if (
+          needsSettings &&
           post?.platform === CredentialPlatform.TIKTOK &&
           !isTikTokPublishingReady
         ) {
@@ -270,8 +271,9 @@ export default function PostDetail({
     () => guardTikTokPublish(handlePublishNow),
     [guardTikTokPublish, handlePublishNow],
   );
+  // The TikTok app asks for privacy and consent itself.
   const publishViaTikTokApp = useMemo(
-    () => guardTikTokPublish(handlePublishViaTikTokApp),
+    () => guardTikTokPublish(handlePublishViaTikTokApp, false),
     [guardTikTokPublish, handlePublishViaTikTokApp],
   );
   const saveSchedule = useMemo(

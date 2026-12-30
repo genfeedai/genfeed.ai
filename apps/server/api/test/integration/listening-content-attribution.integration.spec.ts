@@ -293,6 +293,8 @@ describeWithDatabase('Listening content attribution lifecycle (#1798)', () => {
       // Attribution is under test here, not X billing: every post may go.
       { check: async () => null } as never,
       { get: () => 'https://app.genfeed.ai' } as never,
+      // No TikTok account is booked here.
+      { refreshForBooking: async () => undefined } as never,
     );
     const persistenceService = new PostGroupPersistenceService(
       prisma,

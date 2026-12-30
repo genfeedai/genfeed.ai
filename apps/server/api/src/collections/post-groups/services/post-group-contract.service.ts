@@ -162,6 +162,7 @@ export class PostGroupContractService {
     input: Pick<CreateReleaseGroupInput, 'baseContent' | 'media'>,
     target: ChannelTargetInput,
     publishMode: 'draft' | 'publish_now' | 'scheduled',
+    tiktokPrivacyOptions?: string[] | null,
   ): ChannelTargetValidationResult {
     return validateChannelTargetSettings({
       caption: this.readTargetCaption(target.caption, input.baseContent),
@@ -170,6 +171,7 @@ export class PostGroupContractService {
       platform: target.platform,
       publishMode,
       settings: target.settings ?? {},
+      tiktokPrivacyOptions,
       visibility: target.visibility,
     });
   }
@@ -252,6 +254,7 @@ export class PostGroupContractService {
     group: SchedulerPostGroup,
     existing: SchedulerPostTarget,
     input: UpdateChannelTargetInput,
+    tiktokPrivacyOptions?: string[] | null,
   ): ChannelTargetValidationResult | undefined {
     assertTargetScheduleUnlocked(existing, input);
     // Settings/visibility are this endpoint's own validation trigger (an
@@ -262,9 +265,16 @@ export class PostGroupContractService {
     // of whether the target's real content actually fits the channel
     // (#5193). Loading them from the release now closes that gap; the
     // `executionState`-changing path (calendar retry) is additionally
-    // covered by `PostLifecycleService`'s own choke point.
+    // covered by `PostLifecycleService`'s own choke point. A new date on a
+    // booked TikTok post is a new booking, so its privacy status is checked.
+    const isTikTokRebooking =
+      input.scheduledDate !== undefined &&
+      existing.platform === CredentialPlatform.TIKTOK &&
+      existing.targetExecutionState === TargetExecutionState.SCHEDULED;
     const validation =
-      input.settings !== undefined || input.visibility !== undefined
+      input.settings !== undefined ||
+      input.visibility !== undefined ||
+      isTikTokRebooking
         ? validateChannelTargetSettings({
             caption: this.readPostCaption(group, existing),
             credentialId: existing.credentialId,
@@ -277,6 +287,7 @@ export class PostGroupContractService {
                   ? 'scheduled'
                   : undefined,
             settings: input.settings ?? this.asRecord(existing.targetSettings),
+            tiktokPrivacyOptions,
             visibility: input.visibility ?? existing.visibility ?? undefined,
           })
         : undefined;

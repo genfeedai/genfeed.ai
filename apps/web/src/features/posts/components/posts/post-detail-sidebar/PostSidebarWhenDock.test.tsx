@@ -247,6 +247,24 @@ describe('PostSidebarWhenDock', () => {
     );
   });
 
+  it('still offers the TikTok app, which needs no settings, while TikTok is not ready', () => {
+    render(
+      <PostSidebarWhenDock
+        {...baseProps}
+        isTikTokReady={false}
+        onPublishViaTikTokApp={vi.fn()}
+        post={{ ...post, platform: CredentialPlatform.TIKTOK } as IPost}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Publish to TikTok' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'More TikTok publishing options' }),
+    ).toBeEnabled();
+  });
+
   it('renders TikTok direct publish as the primary half of one split action', () => {
     render(
       <PostSidebarWhenDock

@@ -5,6 +5,7 @@ import { CredentialPostingTimesService } from '@api/collections/credentials/serv
 import { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { ProviderAccountPurgeService } from '@api/collections/credentials/services/provider-account-purge.service';
+import { TikTokBookingAudienceService } from '@api/collections/credentials/services/tiktok-booking-audience.service';
 import { PublishingProviderSetupModule } from '@api/collections/publishing-setup/publishing-provider-setup.module';
 import { CommonModule } from '@api/common/common.module';
 import { SERVER_TOKENS } from '@api/index';
@@ -33,6 +34,7 @@ const SERVER_CREDENTIAL_STORE_PROVIDER = {
     CredentialsService,
     PublishingProviderSetupModule,
     SERVER_CREDENTIAL_STORE_PROVIDER,
+    TikTokBookingAudienceService,
   ],
   imports: [CommonModule, FilesClientModule, PublishingProviderSetupModule],
   providers: [
@@ -44,6 +46,7 @@ const SERVER_CREDENTIAL_STORE_PROVIDER = {
     CredentialsService,
     ProviderAccountPurgeService,
     SERVER_CREDENTIAL_STORE_PROVIDER,
+    TikTokBookingAudienceService,
   ],
 })
 export class CredentialsCoreModule {}

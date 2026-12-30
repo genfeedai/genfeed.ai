@@ -1,5 +1,7 @@
 import { AgentArtifactReferenceService } from '@api/agent-artifacts/agent-artifact-reference.service';
 import { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
+import { TikTokBookingAudienceService } from '@api/collections/credentials/services/tiktok-booking-audience.service';
+import { createFakeTikTok } from '@api/collections/credentials/services/tiktok-booking-audience.testing';
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import { PostGroupIdempotencyService } from '@api/collections/post-groups/services/post-group-idempotency.service';
@@ -229,6 +231,7 @@ export function createPostGroupsWorld({
   };
 
   const contract = new PostGroupContractService();
+  const tiktok = createFakeTikTok(tables);
   const readiness = new PostGroupReadinessService(
     new CredentialPublishingReadinessService(
       new PublishingProviderSetupService(config),
@@ -247,6 +250,7 @@ export function createPostGroupsWorld({
       },
     } as unknown as CreditsUtilsService),
     config,
+    new TikTokBookingAudienceService(prisma, logger, tiktok.moduleRef),
   );
   const persistence = new PostGroupPersistenceService(
     prisma,
@@ -337,6 +341,8 @@ export function createPostGroupsWorld({
     rows: (table: string): readonly Row[] => tables.table(table),
     seed: tables.insert,
     service,
+    /** What TikTok answers for each account; an account it lacks is unreachable. */
+    tiktok,
     world,
   };
 }

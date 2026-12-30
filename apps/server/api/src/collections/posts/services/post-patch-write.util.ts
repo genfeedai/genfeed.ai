@@ -18,6 +18,10 @@ import {
   type PostReferenceClient,
 } from '@api/collections/posts/services/post-reference-scope.util';
 import type { PostUpdateInput } from '@api/collections/posts/services/posts.service';
+import {
+  assertBookableChannelTarget,
+  changesBooking,
+} from '@api/collections/posts/services/tiktok-booking-check.util';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { pickDefinedFields } from '@api/shared/utils/object/pick-defined-fields.util';
@@ -237,29 +241,41 @@ export async function preparePostPatchWrite(
   // "editing media or the credential on a scheduled post re-validates it"
   // acceptance criterion, since `patch()` writes directly and never routes
   // through `PostLifecycleService`.
+  let bookedColumns: Record<string, unknown> = {};
   if (
     currentPost &&
     effectiveExecutionState === TargetExecutionState.SCHEDULED
   ) {
-    assertValidChannelTargetSchedule({
+    const fields = {
+      brandId: dto.brandId ?? currentPost.brandId,
       caption: dto.description ?? currentPost.description,
       category: (dto.category as string | undefined) ?? currentPost.category,
       credentialId: dto.credentialId ?? currentPost.credentialId,
       ingredients:
         ingredients === undefined ? currentPost.ingredients : linkedMedia,
       platform: targetPlatform,
-      publishMode: 'scheduled',
+      publishMode: 'scheduled' as const,
       settings:
         (dto.targetSettings as Record<string, unknown> | undefined) ??
         (currentPost.targetSettings as Record<string, unknown> | undefined),
       visibility: requestedVisibility ?? currentPost.visibility,
-    });
+    };
+    if (changesBooking(dto)) {
+      bookedColumns = await assertBookableChannelTarget(
+        context.prisma,
+        context.organizationId,
+        fields,
+      );
+    } else {
+      assertValidChannelTargetSchedule(fields);
+    }
   }
 
   const dtoRecord = dto as unknown as Record<string, unknown>;
 
   const prismaWriteData: Record<string, unknown> = {
     ...pickDefinedFields(dtoRecord, POST_SCALAR_FIELDS),
+    ...bookedColumns,
     ...(resolvedPlatform !== undefined && { platform: resolvedPlatform }),
     ...(ingredients !== undefined && {
       ingredientLinks: replacePostIngredientLinks(ingredients),

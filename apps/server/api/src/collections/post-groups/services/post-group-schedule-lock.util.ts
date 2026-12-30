@@ -15,6 +15,7 @@ import type {
   UpdateChannelTargetInput,
   UpdateReleaseGroupInput,
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { TIKTOK_SETTINGS_REJECTED_CODE } from '@genfeedai/contracts/interfaces';
 import { isPostAwaitingReview } from '@genfeedai/helpers/content/post-review.helper';
 import { traced } from '@libs/tracing/traced';
 import { ConflictException } from '@nestjs/common';
@@ -246,6 +247,7 @@ const REFUSED_PUBLISH_CODES = new Set([
   'provider_refused',
   'provider_unavailable',
   'rate_limited',
+  TIKTOK_SETTINGS_REJECTED_CODE,
 ]);
 
 // These say why the post stopped, not that it stayed unsent. The publish run

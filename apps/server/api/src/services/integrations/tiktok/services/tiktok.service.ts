@@ -18,6 +18,7 @@ import {
   tiktokSettingsRejection,
   toPublishOutcomeUnknown,
 } from '@api/services/integrations/tiktok/utils/tiktok-error.util';
+import { logTikTokStepFailure } from '@api/services/integrations/tiktok/utils/tiktok-failure-log.util';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
 import {
   CredentialPlatform,
@@ -46,7 +47,6 @@ import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
 import { Inject, Injectable } from '@nestjs/common';
-import type { AxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
 import {
   postTikTokInit,
@@ -654,11 +654,7 @@ export class TiktokService {
 
       return creatorInfo;
     } catch (error: unknown) {
-      const axiosError = error as AxiosError;
-      this.loggerService.error(
-        `${url} failed`,
-        axiosError?.response?.data || error,
-      );
+      logTikTokStepFailure(this.loggerService, `${url} failed`, error);
       throw error;
     }
   }
@@ -736,7 +732,7 @@ export class TiktokService {
         'video',
       );
     } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
+      logTikTokStepFailure(this.loggerService, `${url} failed`, error);
       throw error;
     }
   }
@@ -800,7 +796,7 @@ export class TiktokService {
       });
       return response.data as ITikTokPublishResponse;
     } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
+      logTikTokStepFailure(this.loggerService, `${url} failed`, error);
       throw error;
     }
   }
@@ -890,7 +886,7 @@ export class TiktokService {
         'image',
       );
     } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
+      logTikTokStepFailure(this.loggerService, `${url} failed`, error);
       throw error;
     }
   }
@@ -966,7 +962,7 @@ export class TiktokService {
       );
       return lastData;
     } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
+      logTikTokStepFailure(this.loggerService, `${url} failed`, error);
       throw error;
     }
   }

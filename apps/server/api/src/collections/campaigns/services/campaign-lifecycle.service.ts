@@ -4,6 +4,7 @@ import {
   canApplyContentCampaignLifecycle,
   toCampaign,
 } from '@api/collections/campaigns/services/campaign.utils';
+import { TikTokBookingAudienceService } from '@api/collections/credentials/services/tiktok-booking-audience.service';
 import { bindScheduledPublishApprovals } from '@api/collections/posts/services/post-schedule-approval.util';
 import { ScheduledPostWorkflowQueueService } from '@api/collections/posts/services/scheduled-post-workflow-queue.service';
 import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
@@ -45,6 +46,7 @@ export class CampaignLifecycleService {
     private readonly postLifecycleService: PostLifecycleService,
     private readonly publishApprovalsService: PublishApprovalsService,
     private readonly scheduledPostWorkflowQueue: ScheduledPostWorkflowQueueService,
+    private readonly tiktokAudience: TikTokBookingAudienceService,
   ) {}
 
   start(
@@ -108,6 +110,11 @@ export class CampaignLifecycleService {
         parentId: null,
       }),
     });
+
+    if (action === ContentCampaignLifecycleAction.START)
+      await this.tiktokAudience.refreshForPosts(organizationId, {
+        campaignId: campaign.id,
+      });
 
     const items: ICampaignLifecycleItemOutcome[] = [];
     for (const post of posts) {

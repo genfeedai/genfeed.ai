@@ -1,6 +1,7 @@
 import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
 import { BrandsCoreModule } from '@api/collections/brands/brands-core.module';
 import { ContentIntelligenceModule } from '@api/collections/content-intelligence/content-intelligence.module';
+import { CredentialsCoreModule } from '@api/collections/credentials/credentials-core.module';
 import { CreditsModule } from '@api/collections/credits/credits.module';
 import { HarnessProfilesModule } from '@api/collections/harness-profiles/harness-profiles.module';
 import { ModelsModule } from '@api/collections/models/models.module';
@@ -55,6 +56,7 @@ import { Module } from '@nestjs/common';
     TurboRunWorkflowService,
   ],
   imports: [
+    CredentialsCoreModule,
     TextTaskModelModule,
     PlatformSettingsModule,
     ActivityRecordingModule,

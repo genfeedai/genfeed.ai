@@ -42,6 +42,7 @@ import {
   flattenPostIngredients,
   orderedPostIngredientLinks,
 } from '@api/collections/posts/services/post-ingredient-links.util';
+import { readTikTokBookingOptions } from '@api/collections/posts/services/tiktok-booking-check.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { buildPaginatedResult } from '@api/helpers/utils/paginated-result/paginated-result.util';
 import { scopedWhere } from '@api/index';
@@ -146,11 +147,17 @@ export class PostGroupPersistenceService {
         params.organizationId,
         params.input.targets.map((target) => target.credentialId),
       );
+    const tiktokOptionsFor = await readTikTokBookingOptions(
+      tx,
+      params.organizationId,
+      isDraft ? [] : params.input.targets,
+    );
     const validations = params.input.targets.map((target) => {
       const validation = this.contractService.validateTarget(
         params.input,
         target,
         isDraft ? 'draft' : 'scheduled',
+        tiktokOptionsFor(target).tiktokPrivacyOptions,
       );
       if (!validation.valid && !isDraft) {
         throw this.contractService.invalidTargetException(target, validation);

@@ -28,6 +28,7 @@ import {
   assertTargetAttachmentsEditable,
   isFailedReschedule,
 } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
+import { buildTargetMutation } from '@api/collections/post-groups/services/post-group-target-mutation.util';
 import { tikTokDeliverySettings } from '@api/collections/post-groups/services/post-group-tiktok-delivery.util';
 import {
   categoryAfterMediaRewrite,
@@ -37,6 +38,7 @@ import {
 import { replacePostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import type { ScheduledPostWorkflowSource } from '@api/collections/posts/services/scheduled-post-workflow-definition';
 import type { ScheduledPostWorkflowQueueService } from '@api/collections/posts/services/scheduled-post-workflow-queue.service';
+import { readTikTokBookingOptions } from '@api/collections/posts/services/tiktok-booking-check.util';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
@@ -67,10 +69,6 @@ import {
   type UpdateChannelTargetInput,
   type UpdateReleaseGroupInput,
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
-import {
-  normalizeChannelTargetSettings,
-  resolveQuoteTweetId,
-} from '@genfeedai/contracts/api-types/contracts/x-quote-post.contract';
 import type {
   IPublishingProviderReadiness,
   IReleaseGroup,
@@ -147,6 +145,10 @@ type ScheduledTargetResult = {
   release: IReleaseGroup;
 };
 
+function isTikTokTarget(target: SchedulerPostTarget): boolean {
+  return target.platform === CredentialPlatform.TIKTOK;
+}
+
 function changesPublishedTargetState(input: UpdateChannelTargetInput): boolean {
   return (
     input.executionState === TargetExecutionState.PUBLISHED ||
@@ -188,6 +190,12 @@ export async function schedulePostGroupTarget(
     dependencies,
   );
   const resolvedParams = { ...params, groupId };
+  // The app takes no privacy status, so TikTok is not asked for it.
+  if (params.workflowSource !== 'tiktok_app')
+    await dependencies.readinessService.tiktokAudience.refreshForPosts(
+      params.organizationId,
+      { id: { in: [params.targetId] } },
+    );
   const isDueNow = resolvedParams.scheduledDate.getTime() <= Date.now() + 5000;
   const scheduled = await dependencies.prisma.$transaction((tx) =>
     scheduleTargetInTransaction(tx, resolvedParams, dependencies, isDueNow),
@@ -228,14 +236,20 @@ async function transitionScheduledTarget(
     target,
     dependencies.contractService,
   );
+  const savedSettings = dependencies.contractService.asRecord(
+    target.targetSettings,
+  );
+  // Checked with the delivery this action asks for, not the one saved before.
+  const setsTikTokDelivery =
+    platform === CredentialPlatform.TIKTOK &&
+    params.workflowSource !== 'scheduled_sweep';
   const targetInput: ChannelTargetInput = {
     credentialId: target.credentialId,
     platform,
     scheduledDate: params.scheduledDate.toISOString(),
-    settings: {
-      ...dependencies.contractService.asRecord(target.targetSettings),
-      ...youTubeAudience,
-    },
+    settings: setsTikTokDelivery
+      ? tikTokDeliverySettings(savedSettings, params.workflowSource)
+      : { ...savedSettings, ...youTubeAudience },
     timezone: target.timezone,
     visibility: dependencies.contractService.toPostVisibility(
       target.visibility,
@@ -253,6 +267,11 @@ async function transitionScheduledTarget(
     credentials,
   );
 
+  const tiktokOptionsFor = await readTikTokBookingOptions(
+    tx,
+    params.organizationId,
+    [target],
+  );
   const validation = validateChannelTargetSettings({
     caption: dependencies.contractService.readPostCaption(group, target),
     credentialId: targetInput.credentialId,
@@ -260,6 +279,7 @@ async function transitionScheduledTarget(
     platform: targetInput.platform,
     publishMode: isDueNow ? 'publish_now' : 'scheduled',
     settings: targetInput.settings ?? {},
+    ...tiktokOptionsFor(target),
     visibility: targetInput.visibility,
   });
   if (!validation.valid) {
@@ -311,19 +331,12 @@ async function transitionScheduledTarget(
             dependencies.contractService,
           ),
           ...dependencies.contractService.freshAttemptMutation(target),
-          ...(youTubeAudience && {
+          ...((youTubeAudience || setsTikTokDelivery) && {
             targetSettings: dependencies.contractService.toJson(
               targetInput.settings,
             ),
           }),
           ...(params.timezone && { timezone: params.timezone }),
-          ...(platform === CredentialPlatform.TIKTOK &&
-            params.workflowSource !== 'scheduled_sweep' && {
-              targetSettings: tikTokDeliverySettings(
-                dependencies.contractService.asRecord(target.targetSettings),
-                params.workflowSource,
-              ),
-            }),
         },
         nextState: TargetExecutionState.SCHEDULED,
         organizationId: params.organizationId,
@@ -598,6 +611,15 @@ export async function updatePostGroupTarget(
   );
 
   const groupId = await resolveCanonicalReleaseId(params, dependencies);
+  if (
+    input.settings !== undefined ||
+    input.scheduledDate !== undefined ||
+    input.executionState === TargetExecutionState.SCHEDULED
+  )
+    await dependencies.readinessService.tiktokAudience.refreshForPosts(
+      params.organizationId,
+      { id: { in: [params.targetId] } },
+    );
   const result = await dependencies.prisma.$transaction((tx) =>
     updateTargetInTransaction(tx, { ...params, groupId }, input, dependencies),
   );
@@ -667,10 +689,16 @@ async function updateTargetInTransaction(
       ),
     ),
   );
+  const tiktokOptionsFor = await readTikTokBookingOptions(
+    tx,
+    params.organizationId,
+    [existing],
+  );
   const validation = dependencies.contractService.validateTargetUpdate(
     group,
     existing,
     alignedInput,
+    tiktokOptionsFor(existing).tiktokPrivacyOptions,
   );
   const { isManualRetry, manualRetryApproval } = await resolveManualRetry(
     {
@@ -748,72 +776,6 @@ async function updateTargetInTransaction(
       params.organizationId,
       group.id,
     ),
-  };
-}
-
-function buildTargetMutation(
-  input: UpdateChannelTargetInput,
-  platform: string,
-  isManualRetry: boolean,
-  validation: ReturnType<PostGroupContractService['validateTargetUpdate']>,
-  contractService: PostGroupContractService,
-): PostLifecycleMutation {
-  return {
-    ...(isManualRetry && { lastAttemptAt: null, retryCount: 0 }),
-    ...(input.attachments !== undefined && {
-      targetAttachments: contractService.toJson(input.attachments),
-    }),
-    ...(input.externalProviderId !== undefined && {
-      externalId: input.externalProviderId,
-    }),
-    ...(input.externalShortcode !== undefined && {
-      externalShortcode: input.externalShortcode,
-    }),
-    ...(input.idempotencyKey !== undefined && {
-      targetIdempotencyKey: input.idempotencyKey,
-    }),
-    ...(input.lastAttemptAt !== undefined && {
-      lastAttemptAt: contractService.toDate(input.lastAttemptAt),
-    }),
-    ...(input.order !== undefined && { order: input.order }),
-    ...(input.publishedAt !== undefined && {
-      publishedAt: contractService.toDate(input.publishedAt),
-    }),
-    ...(input.readiness !== undefined && {
-      targetReadiness: input.readiness
-        ? contractService.toJson(input.readiness)
-        : Prisma.JsonNull,
-    }),
-    ...(input.retryCount !== undefined && { retryCount: input.retryCount }),
-    ...(input.scheduledDate !== undefined && {
-      scheduledDate: contractService.toDate(input.scheduledDate),
-    }),
-    // Settings are replaced as a whole, so the quoted post follows them: a
-    // write without one clears the quote.
-    ...(input.settings !== undefined && {
-      ...(platform === CredentialPlatform.TWITTER && {
-        quoteTweetId: resolveQuoteTweetId(
-          platform,
-          normalizeChannelTargetSettings(platform, input.settings),
-        ),
-      }),
-      targetSettings: contractService.toJson(
-        normalizeChannelTargetSettings(platform, input.settings),
-      ),
-    }),
-    ...(input.visibility !== undefined && { visibility: input.visibility }),
-    ...(input.timezone !== undefined && { timezone: input.timezone }),
-    ...(input.url !== undefined && { url: input.url }),
-    ...(input.validationIssues !== undefined && {
-      targetValidationIssues: input.validationIssues,
-    }),
-    ...(input.validationState !== undefined && {
-      targetValidationState: input.validationState,
-    }),
-    ...(validation && {
-      targetValidationIssues: contractService.validationIssues(validation),
-      targetValidationState: validation.validationState,
-    }),
   };
 }
 
@@ -921,9 +883,15 @@ export async function applyReleaseTargetUpdates(
     // `PostLifecycleService`, so a media/caption-only edit that leaves
     // `status` untouched would otherwise leave a now-invalid target
     // SCHEDULED. Re-check it directly and fail it with the contract reason.
-    if (mediaOrCaptionChanged) {
+    // A new date is a new booking for a TikTok post: its privacy status is
+    // checked again.
+    const isRebooked = context.input.scheduledDate !== undefined;
+    if (mediaOrCaptionChanged || isRebooked) {
       for (const target of context.currentTargets) {
-        if (target.targetExecutionState !== TargetExecutionState.SCHEDULED) {
+        if (
+          target.targetExecutionState !== TargetExecutionState.SCHEDULED ||
+          (!mediaOrCaptionChanged && !isTikTokTarget(target))
+        ) {
           continue;
         }
         await transitionReleaseTargetOrFail(
@@ -976,6 +944,15 @@ async function transitionReleaseTargetOrFail(
     );
   } catch (error: unknown) {
     if (!(error instanceof InvalidChannelTargetScheduleException)) {
+      throw error;
+    }
+    // Booking a TikTok post its account may not send is refused as a whole, so
+    // the person hears it now and the release stays as it was.
+    if (
+      isTikTokTarget(target) &&
+      (context.input.scheduledDate !== undefined ||
+        context.input.status !== undefined)
+    ) {
       throw error;
     }
     const recoveryState = canTransitionPostLifecycle(

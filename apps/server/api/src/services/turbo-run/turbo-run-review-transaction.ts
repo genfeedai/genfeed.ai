@@ -25,9 +25,12 @@ export function runLockedReviewTransaction<T>(
     transaction: Prisma.TransactionClient,
     turboRun: TurboRunWithConfig,
   ) => Promise<T>,
+  /** Runs under the review lock, before the transaction opens. */
+  prepare: () => Promise<void> = async () => {},
 ): Promise<T> {
-  return reviewLocks.run([turboRunId], orgId, () =>
-    prisma.$transaction(async (transaction) => {
+  return reviewLocks.run([turboRunId], orgId, async () => {
+    await prepare();
+    return prisma.$transaction(async (transaction) => {
       await transaction.$queryRaw(
         Prisma.sql`SELECT "id" FROM "turbo_runs" WHERE "id" = ${turboRunId} AND "organizationId" = ${orgId} AND "isDeleted" = false FOR UPDATE`,
       );
@@ -49,6 +52,6 @@ export function runLockedReviewTransaction<T>(
         );
       reviewLocks.assertActive();
       return operation(transaction, toTurboRunWithConfig(turboRun));
-    }, REVIEW_TRANSACTION_OPTIONS),
-  );
+    }, REVIEW_TRANSACTION_OPTIONS);
+  });
 }

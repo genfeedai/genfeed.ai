@@ -84,6 +84,10 @@ describe('CampaignLifecycleService', () => {
       postLifecycleService as unknown as PostLifecycleService,
       publishApprovalsService as never,
       scheduledPostWorkflowQueue as never,
+      {
+        refreshForBooking: async () => {},
+        refreshForPosts: async () => {},
+      } as never,
     );
     asMock(prisma.campaign.findFirst).mockResolvedValue(campaignRow());
     asMock(prisma.campaign.update).mockResolvedValue(

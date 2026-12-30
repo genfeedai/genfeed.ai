@@ -148,6 +148,22 @@ describe('ScheduledPostFailureService', () => {
       expect(Sentry.captureException).not.toHaveBeenCalled();
     });
 
+    it('tells the owner and reports refused TikTok settings once', async () => {
+      const { service, state } = createHarness();
+
+      await service.notifyTerminalFailure(
+        post(),
+        'tiktok_settings_rejected',
+        'TikTok does not allow "Everyone" for this account. It allows: Only me.',
+      );
+
+      expect(state.activities.map(({ value }) => value)).toEqual([
+        'TikTok does not allow "Everyone" for this account. It allows: Only me.',
+      ]);
+      expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+      expect(state.errors).toEqual([]);
+    });
+
     it('reports an exhausted provider balance once, under one fingerprint', async () => {
       const { service, state } = createHarness();
 

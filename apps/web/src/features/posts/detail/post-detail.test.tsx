@@ -499,16 +499,12 @@ describe('PostDetail', () => {
       expect(handleRetryPublish).toHaveBeenCalledTimes(1);
     });
 
-    it('delivers to the Inbox when that is chosen', async () => {
+    it('delivers to the Inbox when that is chosen, without the settings TikTok asks there', async () => {
       const handlePublishViaTikTokApp = vi.fn();
       mockUsePostDetail.mockReturnValue(
         buildHookData({ handlePublishViaTikTokApp, post: failedTikTok() }),
       );
       render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Report TikTok ready' }),
-      );
-
       await userEvent.click(
         screen.getByRole('button', { name: 'Retry publish' }),
       );

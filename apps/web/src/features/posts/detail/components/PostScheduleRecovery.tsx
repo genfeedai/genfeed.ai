@@ -8,6 +8,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
+import { TIKTOK_SETTINGS_REJECTED_CODE } from '@genfeedai/contracts/interfaces';
 import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
@@ -28,6 +29,7 @@ const posts = (token: string) => PostsService.getInstance(token);
 const RESCHEDULABLE_CODES = new Set([
   'publish_validation_failed',
   'schedule_missed',
+  TIKTOK_SETTINGS_REJECTED_CODE,
 ]);
 const credentials = (token: string) => CredentialsService.getInstance(token);
 

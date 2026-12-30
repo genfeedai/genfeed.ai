@@ -783,6 +783,7 @@ describe('PostLifecycleService', () => {
         });
       return {
         activity: { create: vi.fn().mockResolvedValue({ id: 'audit-1' }) },
+        credential: { findMany: async () => [] },
         organization: paidOrganization,
         post: {
           findFirst,

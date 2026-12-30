@@ -74,7 +74,10 @@ export class SchedulesController {
     @CurrentUser() user: User,
   ) {
     const validation =
-      this.schedulesService.validateChannelTargetSettings(input);
+      await this.schedulesService.validateChannelTargetSettings(
+        input,
+        user.organizationId,
+      );
     if (
       !validation.valid ||
       !input.credentialId ||

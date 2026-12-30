@@ -1,5 +1,6 @@
 import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { withLearningFenceEscalation } from '@api/collections/content-learning/services/learning-dependency.service';
+import { TikTokBookingAudienceService } from '@api/collections/credentials/services/tiktok-booking-audience.service';
 import { OnboardingCreditGrantsService } from '@api/collections/credits/services/onboarding-credit-grants.service';
 import { CreatePostDto } from '@api/collections/posts/dto/create-post.dto';
 import { UpdatePostDto } from '@api/collections/posts/dto/update-post.dto';
@@ -10,7 +11,6 @@ import {
 } from '@api/collections/posts/services/agent-post-limit.util';
 import {
   assertPublishTarget,
-  assertValidChannelTargetSchedule,
   assertVisibilitySupported,
 } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import type { PostGenerationUpdateFields } from '@api/collections/posts/services/post-account-generation.types';
@@ -57,6 +57,7 @@ import {
 } from '@api/collections/posts/services/post-strategy-cadence-admission.util';
 import { queueYoutubePostUpload } from '@api/collections/posts/services/post-youtube-upload.util';
 import { ScheduledPostWorkflowQueueService } from '@api/collections/posts/services/scheduled-post-workflow-queue.service';
+import { assertBookablePostCreate } from '@api/collections/posts/services/tiktok-booking-check.util';
 import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
@@ -146,6 +147,8 @@ export class PostsService extends BaseService<
     @Optional()
     private readonly scheduledPostWorkflowQueue?: ScheduledPostWorkflowQueueService,
     @Optional() private readonly postLifecycleService?: PostLifecycleService,
+    @Optional()
+    private readonly tiktokAudience?: TikTokBookingAudienceService,
   ) {
     super(prisma, 'post', logger, undefined, cacheService);
   }
@@ -196,21 +199,15 @@ export class PostsService extends BaseService<
     await assertPostCampaignMembership(this.prisma, dto);
     await assertPublishingPaymentAdmission(this.prisma, prismaWriteData);
     if (executionState === TargetExecutionState.SCHEDULED) {
-      // Choke point for #5193: every caller of `create()` that schedules a
-      // standalone Post — POST /posts, replies, autopilot auto-publish, the
-      // workflow Publish node, the legacy repeat scheduler — runs the same
-      // channel contract check here instead of each hand-rolling its own
-      // (previously divergent, previously text-only-only) platform rules.
-      assertValidChannelTargetSchedule({
-        caption: dto.description,
-        category: dto.category,
-        credentialId: dto.credentialId,
-        ingredients: linkedMedia,
-        platform: dto.platform,
-        publishMode: 'scheduled',
-        settings: dto.targetSettings as Record<string, unknown> | undefined,
-        visibility,
-      });
+      Object.assign(
+        prismaWriteData,
+        await assertBookablePostCreate(
+          this.prisma,
+          this.tiktokAudience,
+          { ...dto, visibility },
+          linkedMedia,
+        ),
+      );
     }
 
     // Convert scheduledDate from user timezone to UTC if timezone is provided
@@ -408,6 +405,9 @@ export class PostsService extends BaseService<
 
   private async applyPatch(patch: PostLearningPatch): Promise<PostDocument> {
     const context = this.postLearningContext();
+    await this.tiktokAudience?.refreshForPatch(patch.dto, (select) =>
+      this.findOneSelect({ id: patch.id }, select),
+    );
     const result = await withLearningFenceEscalation((fenceScope) =>
       this.prisma.$transaction((tx) =>
         patchPostWithLearning(tx, context, patch, fenceScope),
@@ -596,6 +596,7 @@ export class PostsService extends BaseService<
         scheduledPostWorkflowQueue: this.scheduledPostWorkflowQueue,
         prisma: this.prisma,
         publishApprovalsService: this.publishApprovalsService,
+        tiktokAudience: this.tiktokAudience,
       },
       items,
       organizationId,
