@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import {
   CHRISTMAS_FILM,
   EVENT_PAGES,
-  FILM_ADDONS,
+  FILM_ORDER_ADDONS,
   FILM_TIERS,
   FILM_TYPES,
   filmOffered,
@@ -17,14 +17,29 @@ it('takes Christmas Eve film orders until 24 December, 10:00 CET', () => {
 
 it('quotes the published story lengths and add-ons in local cents', () => {
   expect(FILM_TIERS.map((t) => CHRISTMAS_FILM.tiers[t])).toEqual([
-    { seconds: 90, scenes: 12, prices: { eur: 3990, usd: 3999 } },
-    { seconds: 120, scenes: 16, prices: { eur: 4990, usd: 4999 } },
-    { seconds: 180, scenes: 24, prices: { eur: 5990, usd: 5999 } },
+    {
+      seconds: 90,
+      scenes: 12,
+      prices: { eur: 3990, usd: 3999 },
+      formatPrices: { eur: 1990, usd: 1999 },
+    },
+    {
+      seconds: 120,
+      scenes: 16,
+      prices: { eur: 4990, usd: 4999 },
+      formatPrices: { eur: 2490, usd: 2499 },
+    },
+    {
+      seconds: 180,
+      scenes: 24,
+      prices: { eur: 5990, usd: 5999 },
+      formatPrices: { eur: 3490, usd: 3499 },
+    },
   ]);
   for (const locale of ['de', 'es', 'fr', 'en']) {
     const currency = getEventCurrency(locale);
     expect(
-      FILM_ADDONS.map((key) => CHRISTMAS_FILM.addons[key][currency]),
+      FILM_ORDER_ADDONS.map((key) => CHRISTMAS_FILM.addons[key][currency]),
     ).toEqual(
       locale === 'en'
         ? [499, 999, 1299, 1499, 2399]

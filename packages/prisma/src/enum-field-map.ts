@@ -4139,6 +4139,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'checkoutLock',
       'emailPhase',
       'filmType',
+      'format',
       'letter',
       'nextRunAt',
       'order',

@@ -116,7 +116,8 @@ describe('pinned story workflows', () => {
         imageUrl: `still-${i}`,
       }));
       const scriptJson = JSON.stringify({ scenes });
-      const shots: number[] = [];
+      let aspectRatio = '9:16';
+      let shots: number[] = [];
       const execute: FilmAction = async ({
         action,
         input,
@@ -150,7 +151,7 @@ describe('pinned story workflows', () => {
             expect(input.prompt).toContain(`falling snow ${position}`);
             expect(input.duration).toBe(7);
             expect(input.image).toBe(`still-${position}`);
-            expect(input.aspectRatio).toBe('1:1');
+            expect(input.aspectRatio).toBe(aspectRatio);
             shots.push(position);
             return {
               id: 'movie',
@@ -181,7 +182,8 @@ describe('pinned story workflows', () => {
             expect(input).not.toHaveProperty('scenes');
             expect(input.narration).toHaveLength(13);
             expect(input.musicUrl).toBe('music');
-            return { videoUrl: 'movie', tvVideoUrl: 'tv' };
+            expect(input.aspectRatio).toBe(aspectRatio);
+            return { videoUrl: `movie-${aspectRatio}` };
           case 'story.picture-book':
             expect(input.scenes).toEqual(scenes);
             return { pdfUrl: 'book' };
@@ -200,6 +202,7 @@ describe('pinned story workflows', () => {
           `story-${key}`,
           {
             ...base,
+            aspectRatio,
             scriptJson,
             scenes,
             lines: [...scenes.map((s) => s.narration), 'Dear Mia'],
@@ -222,12 +225,15 @@ describe('pinned story workflows', () => {
           }),
         ]),
       });
-      expect(await run('film-render')).toMatchObject({
-        videoUrl: 'movie',
-        tvVideoUrl: 'tv',
-      });
-      // Both films come from one shot of every scene.
-      expect(shots.sort((a, b) => a - b)).toEqual(scenes.map((_, i) => i));
+      // One workflow makes either format, filming every scene once for it.
+      for (const ratio of ['9:16', '16:9']) {
+        aspectRatio = ratio;
+        shots = [];
+        expect(await run('film-render')).toMatchObject({
+          videoUrl: `movie-${ratio}`,
+        });
+        expect(shots.sort((a, b) => a - b)).toEqual(scenes.map((_, i) => i));
+      }
       expect(await run('picture-book')).toMatchObject({ pdfUrl: 'book' });
       expect(await run('radio-play')).toMatchObject({ audioUrl: 'radio' });
       expect(await run('credits-song')).toMatchObject({ songUrl: 'song' });

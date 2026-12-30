@@ -23,6 +23,7 @@ const draft: FilmDraft = {
   cast: [{ id: 'lead', name: 'Mia', age: '33', role: 'mum', looks: {} }],
   email: '',
   extras: [],
+  format: 'portrait',
   narrator: 'voice',
   pets: [],
   step: 2,

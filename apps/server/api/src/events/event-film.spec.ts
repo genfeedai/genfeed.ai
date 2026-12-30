@@ -16,6 +16,7 @@ describe('story film contracts', () => {
     answers: {},
     filmType: 'couple',
     addons: [],
+    phase: 'preview',
     tier: 'classic',
     letter: 'Thank you!',
   };
@@ -56,6 +57,51 @@ describe('story film contracts', () => {
         false,
       ),
     ).toThrow();
+  });
+  it.each([
+    ['classic', 1990, 1999],
+    ['extended', 2490, 2499],
+    ['keepsake', 3490, 3499],
+  ] as const)(
+    'sells the other format of a finished %s film by its length',
+    (tier, eur, usd) => {
+      const finished = { ...film, tier, phase: 'ready' };
+      const quote = (
+        order: Parameters<typeof filmQuote>[1],
+        currency: 'eur' | 'usd',
+        paidFor: (typeof FILM_TIERS)[number] = tier,
+      ) =>
+        filmQuote(
+          CHRISTMAS_FILM,
+          order,
+          { tier: paidFor, addons: ['format'] },
+          currency,
+          true,
+        );
+      expect(quote(finished, 'eur')).toEqual({
+        amountCents: eur,
+        addons: ['format'],
+      });
+      expect(quote(finished, 'usd').amountCents).toBe(usd);
+      // Not before the buyer has seen the film, not twice, and not at the
+      // price of another length.
+      expect(() => quote({ ...finished, phase: 'review' }, 'eur')).toThrow();
+      expect(() => quote({ ...finished, addons: ['format'] }, 'eur')).toThrow();
+      for (const other of FILM_TIERS.filter((key) => key !== tier))
+        expect(() => quote(finished, 'eur', other)).toThrow();
+    },
+  );
+  it('sells nothing that goes into the film once it is finished', () => {
+    for (const key of ['book', 'song', 'letter'] as const)
+      expect(() =>
+        filmQuote(
+          CHRISTMAS_FILM,
+          { ...film, phase: 'ready' },
+          { tier: 'classic', addons: [key] },
+          'eur',
+          true,
+        ),
+      ).toThrow();
   });
   it('rejects unusable scripts, including wrong scene count and blank narration', () => {
     const scene = {
@@ -104,7 +150,7 @@ describe('story film contracts', () => {
       sceneCount,
       items: [
         ...Array.from({ length: sceneCount }, (_, position) =>
-          ['speech', 'still', 'clip'].map((kind) => ({
+          ['speech', 'still', 'clip', 'wideClip'].map((kind) => ({
             id: `${kind}${position}`,
             position,
             kind,
@@ -134,9 +180,12 @@ describe('story film contracts', () => {
         const { fps, width } = snapshot.settings;
         const [pictures, voices] = snapshot.tracks;
         expect(width).toBe(tv ? 1920 : 1080);
-        // Both films crop the same square shots, and never show a picture.
+        // Each film plays the shots filmed in its own format, never a picture.
         expect(pictures.clips.map(({ id }) => id)).toEqual(
-          Array.from({ length: scenes }, (_, i) => `clip${i}`),
+          Array.from(
+            { length: scenes },
+            (_, i) => `${tv ? 'wideClip' : 'clip'}${i}`,
+          ),
         );
         expect(pictures.clips.every((clip) => clip.placement === 'fill')).toBe(
           true,
@@ -188,7 +237,9 @@ describe('story film contracts', () => {
   });
   it('makes no film when a shot is missing', () => {
     const order = shoot(3);
-    order.items = order.items.filter(({ id }) => id !== 'clip1');
+    order.items = order.items.filter(
+      ({ id }) => id !== 'clip1' && id !== 'wideClip1',
+    );
     for (const tv of [false, true])
       expect(() => filmRender(order, 'A & B', 'https://cdn.test', tv)).toThrow(
         'Missing film shot',

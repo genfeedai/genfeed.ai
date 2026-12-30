@@ -7,7 +7,10 @@ import {
 } from '@api/collections/workflows/utils/story-audio';
 import { pictureBook } from '@api/collections/workflows/utils/story-book';
 import { exportStory } from '@api/collections/workflows/utils/story-export';
-import type { RenderStory } from '@api/events/event-film-render';
+import {
+  FILM_ITEM_KINDS,
+  type RenderStory,
+} from '@api/events/event-film-render';
 import { renderFilmPoster } from '@api/events/event-film-story';
 import type { ByokService } from '@api/services/byok/byok.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -19,6 +22,7 @@ import {
   FileInputType,
   IngredientCategory,
 } from '@genfeedai/contracts';
+import { FILM_ASPECT_RATIOS } from '@genfeedai/contracts/constants';
 import {
   buildActionExecutionInput,
   type WorkflowEngine,
@@ -35,6 +39,11 @@ const shotsSchema = z
   .array(z.object({ result: z.object({ videoUrl: z.string() }) }))
   .min(1)
   .max(24);
+/** Upright unless the workflow asks for a wide film. */
+const isWideSchema = z
+  .enum(FILM_ASPECT_RATIOS)
+  .default(FILM_ASPECT_RATIOS.portrait)
+  .transform((ratio) => ratio === FILM_ASPECT_RATIOS.landscape);
 const titleSchema = z.string().min(1).max(320);
 const image = [IngredientCategory.IMAGE, IngredientCategory.AVATAR];
 const audio = [
@@ -124,6 +133,7 @@ export function registerStoryActions(
             titleSchema.parse(input.title),
             pages,
             Number(input.pageCount ?? 12),
+            isWideSchema.parse(input.aspectRatio),
           );
           return {
             pdfUrl: await save(pdf, 'documents', 'application/pdf', 'pdf'),
@@ -159,6 +169,10 @@ export function registerStoryActions(
         }
         default: {
           const clips = shotsSchema.parse(input.clips);
+          const kinds =
+            FILM_ITEM_KINDS[
+              isWideSchema.parse(input.aspectRatio) ? 'landscape' : 'portrait'
+            ];
           const voices = z
             .array(
               z.object({
@@ -220,7 +234,7 @@ export function registerStoryActions(
             );
           for (const [i, { result }] of clips.entries())
             await add(
-              'clip',
+              kinds.clip,
               i,
               result.videoUrl,
               [IngredientCategory.VIDEO],
@@ -228,24 +242,25 @@ export function registerStoryActions(
             );
           await add('music', 0, input.musicUrl, audio);
           if (input.songUrl) await add('song', 0, input.songUrl, audio, 30000);
-          const render = async (kind: string) => {
-            const result = await exportStory(
-              queue,
-              base,
-              context,
-              story,
-              { kind, id: randomUUID(), attempts: 0, predictionId: null },
-              async () => {},
-              titleSchema.parse(input.title),
-            );
-            return files.getPresignedDownloadUrlForObjectKey(
-              result.storageKey,
-              3600,
-            );
-          };
+          const { storageKey } = await exportStory(
+            queue,
+            base,
+            context,
+            story,
+            {
+              kind: kinds.render,
+              id: randomUUID(),
+              attempts: 0,
+              predictionId: null,
+            },
+            async () => {},
+            titleSchema.parse(input.title),
+          );
           return {
-            videoUrl: await render('render'),
-            tvVideoUrl: await render('tv'),
+            videoUrl: await files.getPresignedDownloadUrlForObjectKey(
+              storageKey,
+              3600,
+            ),
           };
         }
       }

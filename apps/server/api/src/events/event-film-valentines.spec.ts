@@ -23,6 +23,7 @@ const film = {
   answers: {},
   filmType: 'couple',
   addons: [],
+  phase: 'preview',
   tier: 'classic',
   letter: null,
 };

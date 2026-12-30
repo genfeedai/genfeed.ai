@@ -5,6 +5,7 @@ import {
   EVENT_SLUGS,
   type EventSlug,
   FILM_ADDONS,
+  FILM_FORMATS,
   FILM_MAX_PETS,
   FILM_PET_LIMITS,
   FILM_PET_SPECIES,
@@ -12,6 +13,7 @@ import {
   FILM_TIERS,
   FILM_TYPES,
   type FilmAddon,
+  type FilmFormat,
   type FilmPetSpecies,
   type FilmRecipient,
   type FilmTier,
@@ -79,6 +81,10 @@ export class FilmPreviewDto extends UploadEventPhotoDto {
 
   @IsIn(FILM_TIERS)
   readonly tier!: FilmTier;
+
+  /** Upright when absent: questionnaires opened before the choice existed. */
+  @IsIn(FILM_FORMATS)
+  readonly format: FilmFormat = 'portrait';
 
   @IsIn(FILM_TYPES)
   readonly filmType!: FilmType;

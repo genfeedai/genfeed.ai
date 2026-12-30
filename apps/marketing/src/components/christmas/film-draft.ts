@@ -1,7 +1,9 @@
 import {
   type EventSlug,
+  FILM_FORMATS,
   FILM_MAX_PETS,
   FILM_PET_SPECIES,
+  type FilmFormat,
 } from '@genfeedai/contracts/constants';
 import type { FilmPetDraft } from './film-pet-fields';
 
@@ -26,6 +28,7 @@ export interface FilmDraft {
   cast: FilmPerson[];
   email: string;
   extras: FilmPerson[];
+  format: FilmFormat;
   narrator: string;
   pets: FilmPetDraft[];
   /** The step the buyer last saw, from 0. */
@@ -37,7 +40,7 @@ export interface FilmDraft {
  * Facebook's browser, which drops the session when it closes, and a buyer who
  * comes back from the ad a day later should find their answers.
  */
-const VERSION = 2;
+const VERSION = 3;
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_CAST = 2;
 export const MAX_EXTRAS = 6;
@@ -120,6 +123,7 @@ function isDraft(value: unknown): value is FilmDraft {
     value.cast.length > 0 &&
     isList(value.extras, isPerson, MAX_EXTRAS) &&
     isList(value.pets, isPet, FILM_MAX_PETS) &&
+    FILM_FORMATS.some((format) => format === value.format) &&
     isText(value.narrator) &&
     isText(value.email) &&
     Number.isInteger(value.step) &&

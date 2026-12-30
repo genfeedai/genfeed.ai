@@ -1,5 +1,6 @@
 import { filmPets } from '@api/events/event-film-pets';
 import { EditorTrackType, IngredientFormat } from '@genfeedai/contracts';
+import type { FilmFormat } from '@genfeedai/contracts/constants';
 import {
   EDITOR_RENDERER_VERSION,
   type IEditorClip,
@@ -13,6 +14,12 @@ const FPS = 24;
 const TITLE = 3 * FPS;
 const SLATE = 2 * FPS;
 const PAUSE = FPS / 4;
+
+/** Where the shots and the finished film of each format are kept. */
+export const FILM_ITEM_KINDS = {
+  portrait: { clip: 'clip', render: 'render' },
+  landscape: { clip: 'wideClip', render: 'tv' },
+} as const satisfies Record<FilmFormat, { clip: string; render: string }>;
 
 export type FilmWithItems = EventFilm & { items: EventFilmItem[] };
 type StoryAsset = Pick<
@@ -75,13 +82,14 @@ export function filmEdition(addons: readonly string[]) {
 const seconds = (ms: number | null | undefined) => ((ms ?? 0) * FPS) / 1000;
 
 /**
- * The shots play back to back from the first frame, so no picture is ever held.
+ * The shots of one format play back to back from the first frame, so no picture is ever held.
  * The title lies over the opening shot. The narrator speaks over them: a line
  * longer than its shot runs on into the next one, and the line after it waits.
  */
-function filmTimeline(film: RenderStory) {
+function filmTimeline(film: RenderStory, tv: boolean) {
+  const { clip } = FILM_ITEM_KINDS[tv ? 'landscape' : 'portrait'];
   const shots = film.items
-    .filter((i) => i.kind === 'clip')
+    .filter((i) => i.kind === clip)
     .sort((a, b) => a.position - b.position);
   const voices = film.items
     .filter((i) => i.kind === 'speech')
@@ -136,7 +144,10 @@ export function filmRender(
   base: string,
   tv = false,
 ): IEditorRenderJobParams {
-  const { credits, letter, lines, scenes, song, total } = filmTimeline(film);
+  const { credits, letter, lines, scenes, song, total } = filmTimeline(
+    film,
+    tv,
+  );
   const video = track(EditorTrackType.VIDEO, 0);
   const audio = track(EditorTrackType.AUDIO, 100);
   const music = track(EditorTrackType.AUDIO, 16, 'score');
@@ -154,7 +165,7 @@ export function filmRender(
       throw new Error('Missing film media');
     const clip = segment(item.id, start, length);
     clip.ingredientUrl = `${base}/${item.storageKey.replace(INGREDIENTS, '')}`;
-    // A shot is square, with the people in the middle: each film crops it.
+    // A model's frame is a few pixels off the ratio of the film.
     if (layer === video) clip.placement = 'fill';
     layer.clips.push(clip);
     sourceStorageKeys[clip.id] = item.storageKey;

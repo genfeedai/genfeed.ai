@@ -11827,6 +11827,9 @@ model EventFilm {
   approvedAt      DateTime?
   emailPhase      String?
   tier            String
+  /// The format the buyer chose, "portrait" or "landscape"; the "format" add-on films the other one.
+  /// The default covers films created while an older release is still rolling out.
+  format          String          @default("portrait")
   phase           String          @default("poster")
   regenerations   Int             @default(0)
   reviewUntil     DateTime?

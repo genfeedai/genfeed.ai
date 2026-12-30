@@ -136,6 +136,7 @@ describe('film discounts at checkout', () => {
           filmType: CHRISTMAS_FILM.types[0],
           letter: null,
           names: ['Ada'],
+          phase: 'preview',
           tier: 'classic',
         },
         id: 'order-1',

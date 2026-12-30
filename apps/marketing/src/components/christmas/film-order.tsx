@@ -10,11 +10,15 @@ import {
   type EventFilmView,
   type EventSlug,
   FILM_ADDONS,
+  FILM_ASPECT_RATIOS,
   FILM_TIERS,
   type FilmAddon,
   type FilmTier,
   filmAddonAllowed,
+  filmAddonOpen,
+  filmAddonPrice,
   filmPrice,
+  otherFilmFormat,
 } from '@genfeedai/contracts/constants';
 import Card from '@ui/card/Card';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
@@ -47,6 +51,7 @@ import {
 } from './christmas-track';
 import { filmFailure, trackOrderFailure } from './film-analytics';
 import { filmCopy } from './film-copy';
+import { flowCopy } from './film-flow-copy';
 import { FilmProgress, type FilmStage } from './film-progress';
 import { progressCopy } from './film-progress-copy';
 import { sample } from './film-questions';
@@ -96,16 +101,18 @@ function FilmTracked({
   useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   return null;
 }
+/** The film and its extras, or the other format once the film is finished. */
 function Offer({ data, token, locale }: OrderProps) {
   const { t } = filmCopy(locale, data.slug);
   const config = EVENT_PAGES[data.slug].film;
-  const { paid, filmType, hasLetter, currency } = data;
+  const { paid, filmType, hasLetter, currency, phase } = data;
+  const isFinished = phase === 'ready';
   const pets = data.pets ?? [];
   // Pets are billed as the same add-on as each person beyond two.
   const extras = data.extraPeople + pets.length;
   const [tier, setTier] = useState(data.tier);
   const [selected, setSelected] = useState<FilmAddon[]>(
-    !paid && hasLetter ? ['letter'] : [],
+    isFinished ? ['format'] : !paid && hasLetter ? ['letter'] : [],
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -113,12 +120,19 @@ function Offer({ data, token, locale }: OrderProps) {
     (k) =>
       k !== 'extraPerson' &&
       filmAddonAllowed(k, filmType) &&
+      filmAddonOpen(k, phase) &&
       (k !== 'letter' || hasLetter) &&
       !data.addons.includes(k),
   );
   const addons: FilmAddon[] =
     !paid && extras ? [...selected, 'extraPerson'] : selected;
-  const total = filmPrice(config, currency, paid ? null : tier, addons, extras);
+  const total = filmPrice(
+    config,
+    currency,
+    { isPaid: paid, tier },
+    addons,
+    extras,
+  );
   if (paid && !options.length) return null;
   async function pay() {
     setBusy(true);
@@ -198,43 +212,61 @@ function Offer({ data, token, locale }: OrderProps) {
           </figcaption>
         </figure>
       )}
-      <fieldset>
-        <legend className="text-xl font-semibold">{t('extras')}</legend>
-        {!paid && extras > 0 && (
-          <MetaLine
-            as="p"
-            className="my-3"
-            isInline
-            items={[
-              <>
-                {extras}
-                {' × '}
-                {t('extraPerson')}
-              </>,
-              pets.join(', '),
-              formatPrice(config.addons.extraPerson[currency] * extras, locale),
-            ]}
-          />
-        )}
-        <OptionTileGroup<FilmAddon>
-          ariaLabel={t('extras')}
-          columns={1}
-          type="multiple"
-          value={selected}
-          onValueChange={setSelected}
-        >
-          {options.map((k) => (
-            <OptionTile
-              key={k}
-              value={k}
-              title={t(k)}
-              trailing={
-                <span>{formatPrice(config.addons[k][currency], locale)}</span>
-              }
+      {isFinished && (
+        <div className="space-y-2">
+          <h2 className="text-xl font-semibold">
+            {t(data.format === 'portrait' ? 'addLandscape' : 'addPortrait')}
+          </h2>
+          <p className="text-foreground/70">{t('addFormatBody')}</p>
+        </div>
+      )}
+      {!isFinished && (
+        <fieldset>
+          <legend className="text-xl font-semibold">{t('extras')}</legend>
+          {!paid && extras > 0 && (
+            <MetaLine
+              as="p"
+              className="my-3"
+              isInline
+              items={[
+                <>
+                  {extras}
+                  {' × '}
+                  {t('extraPerson')}
+                </>,
+                pets.join(', '),
+                formatPrice(
+                  config.addons.extraPerson[currency] * extras,
+                  locale,
+                ),
+              ]}
             />
-          ))}
-        </OptionTileGroup>
-      </fieldset>
+          )}
+          <OptionTileGroup<FilmAddon>
+            ariaLabel={t('extras')}
+            columns={1}
+            type="multiple"
+            value={selected}
+            onValueChange={setSelected}
+          >
+            {options.map((k) => (
+              <OptionTile
+                key={k}
+                value={k}
+                title={t(k)}
+                trailing={
+                  <span>
+                    {formatPrice(
+                      filmAddonPrice(config, currency, tier, k),
+                      locale,
+                    )}
+                  </span>
+                }
+              />
+            ))}
+          </OptionTileGroup>
+        </fieldset>
+      )}
       {!paid && config.cutoff && Date.now() > Date.parse(config.cutoff) && (
         <InlineMessage tone="muted">{t('notGuaranteed')}</InlineMessage>
       )}
@@ -248,7 +280,9 @@ function Offer({ data, token, locale }: OrderProps) {
         <MetaLine
           isInline
           items={[
-            busy ? t('busy') : t(paid ? 'more' : 'buy'),
+            busy
+              ? t('busy')
+              : t(isFinished ? 'buyFormat' : paid ? 'more' : 'buy'),
             formatPrice(total, locale),
           ]}
         />
@@ -310,8 +344,9 @@ function Review({
             className="rounded-lg"
             src={s.url}
             alt={String(i + 1)}
-            width={320}
-            height={320}
+            {...(data.format === 'landscape'
+              ? { width: 320, height: 180 }
+              : { width: 180, height: 320 })}
           />
           <div className="grid gap-3">
             <Label>
@@ -402,6 +437,10 @@ function filmStage({ paid, phase }: EventFilmView): FilmStage | null {
       return 'script';
   }
 }
+/** Back from paying for the other format, before the payment has reached us. */
+function isConfirmingFormat({ phase, purchase }: EventFilmView) {
+  return phase === 'ready' && !purchase && hasSession();
+}
 function hasSession() {
   return new URLSearchParams(window.location.search).has('session_id');
 }
@@ -419,7 +458,7 @@ export function FilmOrderPage({ token, locale, slug }: Props) {
         maxPolls: 7200,
         isGone: (e) => e instanceof EventApiError && e.status === 404,
         isDone: (d) =>
-          ['ready', 'failed'].includes(d.phase) ||
+          (['ready', 'failed'].includes(d.phase) && !isConfirmingFormat(d)) ||
           (d.phase === 'preview' && !hasSession()),
       }),
     [token],
@@ -437,6 +476,10 @@ export function FilmOrderPage({ token, locale, slug }: Props) {
   const props = { token, locale, slug, data, refresh: store.refresh };
   const { phase, files } = data;
   const stage = filmStage(data);
+  const { videoUrl, otherVideoUrl, format } = data;
+  const isConfirming = isConfirmingFormat(data);
+  const f = flowCopy(locale);
+  const p = progressCopy(locale);
   return (
     <div className="mx-auto max-w-2xl space-y-8 px-5 py-16">
       <h1 className="text-center font-serif text-4xl">{t('title')}</h1>
@@ -447,19 +490,30 @@ export function FilmOrderPage({ token, locale, slug }: Props) {
           locale={locale}
         />
       )}
-      {stage ? (
+      {stage && !videoUrl ? (
         <FilmProgress
           locale={locale}
           posterUrl={data.posterUrl}
           stage={stage}
         />
-      ) : data.videoUrl ? (
-        <VideoPlayer
-          src={data.videoUrl}
-          mediaProps={{ poster: data.posterUrl }}
-          className="mx-auto h-auto max-h-[72vh] rounded-2xl"
-          mediaClassName="h-auto max-h-[calc(72vh-3rem)]"
-        />
+      ) : videoUrl ? (
+        [videoUrl, otherVideoUrl].map(
+          (src) =>
+            src && (
+              <VideoPlayer
+                key={src === videoUrl ? 'film' : 'other'}
+                src={src}
+                mediaProps={
+                  // The poster is upright and would sit between bars in a wide film.
+                  (src === videoUrl) === (format === 'portrait')
+                    ? { poster: data.posterUrl }
+                    : { preload: 'metadata' }
+                }
+                className="mx-auto h-auto max-h-[72vh] rounded-2xl"
+                mediaClassName="h-auto max-h-[calc(72vh-3rem)]"
+              />
+            ),
+        )
       ) : (
         data.posterUrl &&
         phase !== 'review' && (
@@ -482,20 +536,27 @@ export function FilmOrderPage({ token, locale, slug }: Props) {
         <InlineMessage tone="muted">{t('poster')}</InlineMessage>
       )}
       <div className="flex flex-wrap gap-3">
-        {data.videoUrl && (
+        {videoUrl && (
           <FileLink
-            url={data.videoUrl}
-            label={`${t('download')} · MP4`}
+            url={videoUrl}
+            label={`${t('download')} · ${otherVideoUrl ? f(`${format}Note`) : 'MP4'}`}
             name="film.mp4"
           />
         )}
-        {(['tv', 'book', 'radio', 'song', 'print'] as const).map(
+        {otherVideoUrl && (
+          <FileLink
+            url={otherVideoUrl}
+            label={`${t('download')} · ${f(`${otherFilmFormat(format)}Note`)}`}
+            name={`film-${FILM_ASPECT_RATIOS[otherFilmFormat(format)].replace(':', 'x')}.mp4`}
+          />
+        )}
+        {(['book', 'radio', 'song', 'print'] as const).map(
           (k) =>
             files[k] && (
               <FileLink
                 key={k}
-                label={k === 'tv' ? 'TV · MP4' : t(k)}
-                name={`${k}.${{ book: 'pdf', tv: 'mp4', song: 'mp3', radio: 'mp3', print: 'jpg' }[k]}`}
+                label={t(k)}
+                name={`${k}.${{ book: 'pdf', song: 'mp3', radio: 'mp3', print: 'jpg' }[k]}`}
                 url={files[k]}
               />
             ),
@@ -504,12 +565,26 @@ export function FilmOrderPage({ token, locale, slug }: Props) {
       {data.musicCredit && (
         <InlineMessage tone="muted">{data.musicCredit}</InlineMessage>
       )}
+      {videoUrl && stage === 'failed' && (
+        <InlineMessage tone="error">{p('stoppedBody')}</InlineMessage>
+      )}
+      {isConfirming ? (
+        <InlineMessage tone="muted">
+          {p('confirmTitle')}. {p('confirmBody')}
+        </InlineMessage>
+      ) : (
+        videoUrl &&
+        stage === 'render' && (
+          <InlineMessage tone="muted">{t('makingFormat')}</InlineMessage>
+        )
+      )}
       {phase === 'review' && (
         <Review {...props} draft={draft} setDraft={setDraft} />
       )}
       {stage !== 'confirm' &&
-        ['preview', 'script', 'scenes', 'review'].includes(phase) && (
-          <Offer key={String(data.paid)} {...props} />
+        !isConfirming &&
+        ['preview', 'script', 'scenes', 'review', 'ready'].includes(phase) && (
+          <Offer key={`${data.paid}-${phase === 'ready'}`} {...props} />
         )}
       {!data.paid && stage !== 'confirm' && (
         <div id="unsubscribe">

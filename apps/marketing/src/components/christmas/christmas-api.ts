@@ -5,6 +5,7 @@ import {
   type EventPageConfig,
   type EventSlug,
   type FilmAddon,
+  type FilmFormat,
   type FilmRecipient,
   type FilmTier,
   type FilmType,
@@ -235,6 +236,7 @@ export function previewFilm(input: {
   locale: MarketingLocale;
   filmType: FilmType;
   recipient: FilmRecipient;
+  format: FilmFormat;
   tier: FilmTier;
   names: string[];
   answers: string[];

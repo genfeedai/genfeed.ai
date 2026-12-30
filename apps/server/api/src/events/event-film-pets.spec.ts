@@ -79,6 +79,7 @@ describe('film pets', () => {
         answers: { pets },
         addons: [],
         filmType: 'couple',
+        phase: 'preview',
         tier: 'classic',
         letter: null,
       },

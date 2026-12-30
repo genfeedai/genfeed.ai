@@ -8,9 +8,8 @@ import {
   CHRISTMAS_FILM,
   CHRISTMAS_RECIPIENTS,
   type ChristmasRecipient,
-  FILM_ADDONS,
+  FILM_ORDER_ADDONS,
   FILM_TIERS,
-  type FilmAddon,
   type FilmTier,
   getEventCurrency,
 } from '@genfeedai/contracts/constants';
@@ -120,7 +119,8 @@ const INCLUDED: FilmPhrase[] = [
 ];
 
 /** An illustration of each extra, drawn in the film's style. */
-const addonImage = (addon: FilmAddon) => film(`addons/${addon}.webp`);
+const addonImage = (addon: (typeof FILM_ORDER_ADDONS)[number]) =>
+  film(`addons/${addon}.webp`);
 
 const FAQ: { answer: FilmPhrase; question: FilmPhrase }[] = [
   { answer: 'freeA', question: 'freeQ' },
@@ -620,7 +620,7 @@ export function FilmOffer({ locale, recipient }: FilmLandingProps) {
           title={t('extras')}
         />
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {FILM_ADDONS.map((k) => (
+          {FILM_ORDER_ADDONS.map((k) => (
             <Card
               as="li"
               className="flex flex-col overflow-hidden"

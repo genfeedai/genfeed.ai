@@ -2,7 +2,7 @@
   "key": "story-film-render",
   "label": "Story Film Render",
   "category": "generation",
-  "description": "Film every approved storyboard picture once as its own square shot, and never show a still. Crop the same shots upright for phones and wide for TV. The title appears over the opening shot. Lay the narration over the shots, then add a letter if supplied, name credits, an optional song and the Genfeed slate. Export portrait and TV films.",
+  "description": "Film every approved storyboard picture as its own shot in the format of the film, upright for phones or wide for TV, and never show a still. The title appears over the opening shot. Lay the narration over the shots, then add a letter if supplied, name credits, an optional song and the Genfeed slate. Run it again with the other format to film the same story a second time.",
   "icon": "film",
   "inputVariables": [
     {
@@ -61,6 +61,20 @@
       "label": "Purchased closing song",
       "type": "audio",
       "required": false
+    },
+    {
+      "key": "aspectRatio",
+      "label": "Film format",
+      "type": "select",
+      "required": false,
+      "defaultValue": "9:16",
+      "validation": {
+        "options": [
+          "9:16",
+          "16:9"
+        ]
+      },
+      "description": "9:16 for phones or 16:9 for TV."
     }
   ],
   "nodes": [
@@ -113,14 +127,46 @@
       }
     },
     {
-      "id": "animate",
+      "id": "aspectRatio",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Film format",
+        "config": {
+          "inputName": "aspectRatio",
+          "inputType": "select",
+          "required": false,
+          "defaultValue": "9:16"
+        }
+      }
+    },
+    {
+      "id": "shot",
       "type": "genfeedAction",
       "position": {
         "x": 350,
         "y": 0
       },
       "data": {
-        "label": "Film every scene once",
+        "label": "Bind the format to each shot",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {}
+        }
+      }
+    },
+    {
+      "id": "animate",
+      "type": "genfeedAction",
+      "position": {
+        "x": 675,
+        "y": 0
+      },
+      "data": {
+        "label": "Film every scene",
         "config": {
           "actionId": "workflow.for-each",
           "parameters": {
@@ -210,19 +256,11 @@
         "y": 235
       },
       "data": {
-        "label": "Join the shots, crop and mix both films",
+        "label": "Join the shots and mix the film",
         "config": {
           "actionId": "story.compose-film",
           "parameters": {
             "format": "mp4",
-            "portrait": {
-              "width": 1080,
-              "height": 1920
-            },
-            "landscape": {
-              "width": 1920,
-              "height": 1080
-            },
             "endSlate": "Genfeed"
           }
         },
@@ -230,7 +268,8 @@
           "title",
           "names",
           "locale",
-          "songUrl"
+          "songUrl",
+          "aspectRatio"
         ]
       }
     },
@@ -242,7 +281,7 @@
         "y": 235
       },
       "data": {
-        "label": "Collect videoUrl and tvVideoUrl",
+        "label": "Collect videoUrl",
         "config": {
           "actionId": "workflow.collect-output",
           "parameters": {}
@@ -258,8 +297,21 @@
       "targetHandle": "items"
     },
     {
-      "id": "voice-animate-baseInput",
+      "id": "voice-brandId-shot-brandId",
       "source": "voice",
+      "sourceHandle": "brandId",
+      "target": "shot",
+      "targetHandle": "brandId"
+    },
+    {
+      "id": "aspectRatio-shot-aspectRatio",
+      "source": "aspectRatio",
+      "target": "shot",
+      "targetHandle": "aspectRatio"
+    },
+    {
+      "id": "shot-animate-baseInput",
+      "source": "shot",
       "target": "animate",
       "targetHandle": "baseInput"
     },
@@ -314,13 +366,6 @@
       "sourceHandle": "videoUrl",
       "target": "output",
       "targetHandle": "videoUrl"
-    },
-    {
-      "id": "compose-tvVideoUrl-output-tvVideoUrl",
-      "source": "compose",
-      "sourceHandle": "tvVideoUrl",
-      "target": "output",
-      "targetHandle": "tvVideoUrl"
     }
   ]
 }

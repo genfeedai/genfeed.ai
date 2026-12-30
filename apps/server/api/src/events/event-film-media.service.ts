@@ -14,7 +14,11 @@ import {
   orderSceneCount,
 } from '@api/events/event-film-catalog';
 import { filmMotionPrompt } from '@api/events/event-film-pets';
-import { type FilmWithItems, filmEdition } from '@api/events/event-film-render';
+import {
+  FILM_ITEM_KINDS,
+  type FilmWithItems,
+  filmEdition,
+} from '@api/events/event-film-render';
 import {
   embeddedImage,
   pageSvg,
@@ -38,6 +42,9 @@ import { MediaGenerationService } from '@api/services/media-generation/media-gen
 import { FileInputType } from '@genfeedai/contracts';
 import {
   calculateAgentProviderCostUsd,
+  FILM_ASPECT_RATIOS,
+  FILM_FORMATS,
+  filmFormat,
   getAgentChatModel,
   LOWEST_COST_VIDEO_MODEL_KEY,
   MODEL_KEYS,
@@ -64,6 +71,22 @@ const TEST_SHOT_CENTS = 0.5;
 
 /** The title takes the first seconds of the opening shot, so it runs longer. */
 const OPENING_SECONDS = 10;
+
+/**
+ * The model gives a shot the shape of its first frame. The other format is
+ * therefore filmed from the same picture as a reference, in its own shape.
+ */
+const OTHER_FORMAT_RULE =
+  '@image_1 is the supplied picture, drawn for a frame of another shape. Open on the same moment, composed anew for this frame: the same people, faces, poses, clothing, props, place, light and drawn style, with everyone whole and in view. The place continues naturally to every edge, with no blurred, mirrored, plain or empty bands and no picture inside the picture.';
+
+/** The format a workflow step asks for by its aspect ratio. */
+function stepFormat(aspectRatio: unknown) {
+  const format = FILM_FORMATS.find(
+    (key) => FILM_ASPECT_RATIOS[key] === aspectRatio,
+  );
+  if (!format) throw new Error('Unknown film format');
+  return format;
+}
 
 type Submitted = (id: string) => Promise<void>;
 export interface FilmResult {
@@ -237,8 +260,10 @@ export class EventFilmMediaService {
             storageKey: await this.store(
               await this.media.generateImage({
                 input: eventImageInput({
-                  // A scene is square: both films are cropped from its shot.
-                  aspectRatio: scene ? '1:1' : '9:16',
+                  // A scene has the shape of the film, whose shot it opens.
+                  aspectRatio: scene
+                    ? FILM_ASPECT_RATIOS[filmFormat(film.format)]
+                    : '9:16',
                   prompt: text,
                   sourceUrls,
                 }),
@@ -321,37 +346,51 @@ export class EventFilmMediaService {
           input.model !== MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH
         )
           throw new Error('Invalid motion scene');
-        const isTest = isTestOrder(order);
+        const format = stepFormat(input.aspectRatio);
+        const isOwnFormat = format === film.format;
+        // The cheap model cannot film a picture in another shape.
+        const isTest = isOwnFormat && isTestOrder(order);
         const model = isTest ? LOWEST_COST_VIDEO_MODEL_KEY : input.model;
-        const clip = await checkpoint('clip', async (item, onSubmitted) => {
-          const seconds =
-            position === 0
-              ? OPENING_SECONDS
-              : z.number().int().min(1).max(10).parse(input.duration);
-          const data = await this.media.generateVideo({
-            input: {
-              duration: seconds,
-              prompt: filmMotionPrompt(
-                film.answers,
-                z.string().min(1).parse(input.prompt),
+        const clip = await checkpoint(
+          FILM_ITEM_KINDS[format].clip,
+          async (item, onSubmitted) => {
+            const seconds =
+              position === 0
+                ? OPENING_SECONDS
+                : z.number().int().min(1).max(10).parse(input.duration);
+            const prompt = filmMotionPrompt(
+              film.answers,
+              z.string().min(1).parse(input.prompt),
+            );
+            const picture = await this.url(frame);
+            const source = isOwnFormat
+              ? isTest
+                ? { draft: true, image: picture }
+                : { start_image: picture }
+              : {
+                  aspect_ratio: FILM_ASPECT_RATIOS[format],
+                  reference_images: [picture],
+                };
+            const data = await this.media.generateVideo({
+              input: {
+                duration: seconds,
+                prompt: isOwnFormat ? prompt : `${prompt} ${OTHER_FORMAT_RULE}`,
+                ...source,
+              },
+              model,
+              onSubmitted,
+              requestId: order.id,
+              resumeExternalId: item.predictionId,
+            });
+            return {
+              durationMs: seconds * 1000,
+              costCents: Math.ceil(
+                seconds * (isTest ? TEST_SHOT_CENTS : SHOT_CENTS),
               ),
-              ...(isTest
-                ? { draft: true, image: await this.url(frame) }
-                : { start_image: await this.url(frame) }),
-            },
-            model,
-            onSubmitted,
-            requestId: order.id,
-            resumeExternalId: item.predictionId,
-          });
-          return {
-            durationMs: seconds * 1000,
-            costCents: Math.ceil(
-              seconds * (isTest ? TEST_SHOT_CENTS : SHOT_CENTS),
-            ),
-            storageKey: await this.store(data, 'videos', 'video/mp4', 'mp4'),
-          };
-        });
+              storageKey: await this.store(data, 'videos', 'video/mp4', 'mp4'),
+            };
+          },
+        );
         return {
           id: clip.id,
           model,
@@ -419,21 +458,12 @@ export class EventFilmMediaService {
       }
       case 'story.compose-film': {
         const title = z.string().parse(input.title);
-        const edition = filmEdition(film.addons);
-        const portrait = await checkpoint(
-          'render',
+        const movie = await checkpoint(
+          FILM_ITEM_KINDS[stepFormat(input.aspectRatio)].render,
           (item, onSubmitted) => this.render(order, item, onSubmitted, title),
-          edition,
+          filmEdition(film.addons),
         );
-        const landscape = await checkpoint(
-          'tv',
-          (item, onSubmitted) => this.render(order, item, onSubmitted, title),
-          edition,
-        );
-        return {
-          videoUrl: await this.url(portrait),
-          tvVideoUrl: await this.url(landscape),
-        };
+        return { videoUrl: await this.url(movie) };
       }
       default:
         throw new Error(`Unknown story action ${action}`);
@@ -471,6 +501,7 @@ export class EventFilmMediaService {
           z.string().parse(step.input.title),
           pages,
           z.literal(12).parse(step.input.pageCount),
+          film.format === 'landscape',
         );
         return {
           costCents: 0,

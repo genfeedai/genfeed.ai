@@ -73,6 +73,7 @@ export const pictureBook = traced(
     title: string,
     scenes: PageScene[],
     count: number,
+    isWide = false,
   ) => {
     if (!scenes.length || scenes.length > 24 || count !== 12)
       throw new Error('Unsupported picture book size');
@@ -83,18 +84,25 @@ export const pictureBook = traced(
         Math.floor((i * scenes.length) / length),
         Math.floor(((i + 1) * scenes.length) / length),
       );
-      // A scene is square: one fills the page, two stand side by side.
-      const side = section.length === 1 ? 960 : 540;
+      // Upright scenes stand side by side; wide ones lie one above the other.
+      const isAlone = section.length === 1;
+      const width = isWide ? (isAlone ? 1100 : 832) : 540;
+      const height = isWide ? (width * 9) / 16 : 960;
       const art = [];
       for (const [j, scene] of section.entries()) {
-        const image = await storyImage(files, await scene.read(), side, side);
+        const image = await storyImage(
+          files,
+          await scene.read(),
+          width,
+          height,
+        );
         art.push(
           embeddedImage(
             image,
-            section.length === 1 ? 120 : 50 + 560 * j,
-            140 + (960 - side) / 2,
-            side,
-            side,
+            isWide || isAlone ? (1200 - width) / 2 : 50 + 560 * j,
+            isWide ? (isAlone ? 310 : 140 + 490 * j) : 140,
+            width,
+            height,
           ),
         );
       }
