@@ -1029,10 +1029,11 @@ describe('ToolRegistryService', () => {
           ? readBrand()
           : Promise.resolve({ creditsUsed: 0, data: scan, success: true }),
       );
-      return (await service.handleToolCall({
+      const result: unknown = await service.handleToolCall({
         arguments: { action: 'scan_url', url: 'https://acme.example' },
         name: 'onboard_brand',
-      })) as {
+      });
+      return result as {
         structuredContent: {
           data: unknown;
           genfeedCards: { cards: { avatarUrl?: string; title: string }[] };
