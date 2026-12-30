@@ -405,23 +405,6 @@ describe('TrendsService', () => {
     ).toHaveBeenCalledWith({ platform: 'tiktok' });
   });
 
-  describe('purgeSyntheticTrendRows', () => {
-    it('delegates soft-delete of prelaunch seed rows', async () => {
-      // Exercise the real method path with only the delegate mocked.
-      const trendQueryService = (
-        service as unknown as { trendQueryService: TrendQueryService }
-      ).trendQueryService;
-      const queryPurge = vi
-        .spyOn(trendQueryService, 'purgeSyntheticTrendRows')
-        .mockResolvedValue({ purged: 3 });
-
-      await expect(service.purgeSyntheticTrendRows()).resolves.toEqual({
-        purged: 3,
-      });
-      expect(queryPurge).toHaveBeenCalledTimes(1);
-    });
-  });
-
   describe('sanitizeForPrompt', () => {
     it('should remove angle brackets', () => {
       const result = (

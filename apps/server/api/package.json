@@ -143,8 +143,6 @@
     "seed:local-debug:live": "bun run scripts/seeds/local-debug-data.seed.ts --live",
     "seed:workflows": "bun run scripts/seeds/workflows.seed.ts",
     "seed:workflows:dry": "bun run scripts/seeds/workflows.seed.ts --dry-run",
-    "purge:prelaunch-corpus": "bun run scripts/seeds/purge-prelaunch-reference-corpus.ts --live",
-    "purge:prelaunch-corpus:dry": "bun run scripts/seeds/purge-prelaunch-reference-corpus.ts",
     "sentry:inject": "sentry-cli sourcemaps inject --org genfeedai --project api-genfeed-ai ../dist/apps/api",
     "sentry:sourcemaps": "[ -z \"$SENTRY_AUTH_TOKEN\" ] && echo 'Sentry upload skipped (no token)' || (bun run sentry:inject && bun run sentry:upload)",
     "sentry:upload": "sentry-cli sourcemaps upload --org genfeedai --project api-genfeed-ai ../dist/apps/api",

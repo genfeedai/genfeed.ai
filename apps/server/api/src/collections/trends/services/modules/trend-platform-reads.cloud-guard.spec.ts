@@ -136,23 +136,6 @@ describe('trend platform reads under the CLOUD tenant guard', () => {
     );
   });
 
-  it('lets the superadmin purge sweep every organization', async () => {
-    const { inTenant, prisma, trends } = setup();
-    trends.push(
-      trendRow('seed-foreign', OTHER_ORG, {
-        data: { metadata: { prelaunchCorpus: true }, platform: 'tiktok' },
-      }),
-    );
-    const query = new TrendQueryService(prisma);
-
-    const result = await inTenant(() => query.purgeSyntheticTrendRows());
-
-    expect(result.purged).toBe(1);
-    expect(trends.find((row) => row.id === 'seed-foreign')?.isDeleted).toBe(
-      true,
-    );
-  });
-
   it('finds related trends from the platform corpus plus the tenant', async () => {
     const { inTenant, logger, prisma } = setup();
     const filtering = new TrendFilteringService(prisma, logger);
