@@ -78,6 +78,7 @@ import {
   jsonResource,
   markdownResource,
 } from '@mcp/services/mcp-resource-contents.util';
+import { withScannedBrandLogo } from '@mcp/services/mcp-scanned-brand-logo.util';
 import { isScheduleReviewCall } from '@mcp/services/mcp-schedule-review.util';
 import {
   prepareToolBatch,
@@ -678,7 +679,11 @@ export class ToolRegistryService implements OnModuleInit {
           undefined,
           timeoutMs,
         );
-        return this.toMcpResult(result, name, args);
+        return this.toMcpResult(
+          await withScannedBrandLogo(result, this.clientService, this.logger),
+          name,
+          args,
+        );
       }
       case 'content':
         return handleContentTool(this.clientService, name, args);

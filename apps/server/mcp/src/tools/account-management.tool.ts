@@ -87,7 +87,18 @@ async function describeOrganizations(
   const { brandsByOrganization, isSwitchable, organizations } =
     await loadOrganizationChoices(client);
   const active = organizations.find((org) => org.isActive);
-  const brands = await bestEffort(client.listBrands(), []);
+  // The organization list already carries every brand's logo, read in one query.
+  // Only brands this connection can list get one; the card draws it and
+  // `withoutBrandLogos` takes it out of what the model reads.
+  const logoUrls = new Map(
+    organizations.flatMap((org) =>
+      (org.brands ?? []).map((brand) => [brand.id, brand.logoUrl] as const),
+    ),
+  );
+  const brands = (await bestEffort(client.listBrands(), [])).map((brand) => {
+    const logoUrl = logoUrls.get(brand.id);
+    return logoUrl ? { ...brand, logo: { cdnUrl: logoUrl } } : brand;
+  });
   // People read names; ids and slugs for routing stay in structuredContent.
   const readable = organizations.map(({ isActive, isOwner, label }) => ({
     isActive,
