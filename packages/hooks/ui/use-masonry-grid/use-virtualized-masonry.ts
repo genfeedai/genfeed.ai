@@ -21,7 +21,6 @@ import {
 } from './masonry-viewport-store';
 import {
   canInterpolateMasonryLayouts,
-  DEFAULT_ESTIMATED_ASPECT_RATIO,
   interpolateMasonryLayout,
   type MasonryColumnConfig,
   type PackedMasonryLayout,
@@ -35,6 +34,8 @@ import {
 const DEFAULT_GAP = 16;
 const DEFAULT_OVERSCAN_PX = 800;
 const DEFAULT_VIRTUALIZE_THRESHOLD = 24;
+/** An item of an even wall that has no shape of its own. */
+const EVEN_FALLBACK_ASPECT_RATIO = 1;
 
 function subscribeNever(): () => void {
   return () => {};
@@ -319,7 +320,7 @@ export function useVirtualizedMasonry<T>({
           items.map<EvenMasonryItem>((item, index) => ({
             aspectRatio:
               parseAspectRatio(getAspectRatio?.(item, index)) ??
-              DEFAULT_ESTIMATED_ASPECT_RATIO,
+              EVEN_FALLBACK_ASPECT_RATIO,
             id: getItemId(item, index),
             span: getSpan?.(item, index) ?? 1,
           })),

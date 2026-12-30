@@ -1,7 +1,7 @@
 const ASPECT_RATIO_PAIR_PATTERN =
   /^\s*(\d+(?:\.\d+)?)\s*[:/]\s*(\d+(?:\.\d+)?)\s*$/;
 
-export const DEFAULT_ESTIMATED_ASPECT_RATIO = 4 / 5;
+const DEFAULT_ESTIMATED_ASPECT_RATIO = 4 / 5;
 const WIDTH_TOLERANCE_PX = 1.5;
 
 /** Columns a landscape video takes, so it is not the smallest tile on the wall. */
