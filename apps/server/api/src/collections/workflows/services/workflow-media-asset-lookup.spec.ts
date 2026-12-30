@@ -1,0 +1,282 @@
+import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
+import { WorkflowMediaProcessingExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-processing-executor-registrar.service';
+import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
+import {
+  createExecutableActionNode,
+  type NodeExecutor,
+  WorkflowEngine,
+} from '@genfeedai/workflows/engine';
+import { asConfigService } from '@libs/config/config.mock';
+import { describe, expect, it, vi } from 'vitest';
+
+const ORGANIZATION_ID = 'org-1';
+// An upload's storage uuid is not its asset id.
+const STORAGE_ID = '0f8b6c1e-2d4a-4b7e-9c31-5a6d7e8f9012';
+const ASSET_ID = 'ckupload000000000000asset';
+const UPLOAD_URL = `https://cdn.test/ingredients/videos/${STORAGE_ID}?signature=abc`;
+const CDN = 'https://cdn.test/ingredients';
+const DELIVERY_OFF = {
+  ingredientsEndpoint: CDN,
+  isAuthorizedMediaDeliveryEnabled: false,
+};
+const context = {
+  organizationId: ORGANIZATION_ID,
+  runId: 'run-1',
+  userId: 'user-1',
+  workflowId: 'workflow-1',
+  workflowVersionId: 'version-1',
+};
+
+function getActionExecutor(
+  engine: WorkflowEngine,
+  actionId: string,
+): NodeExecutor | undefined {
+  const executor = engine.getExecutor('genfeedAction');
+  return executor
+    ? (node, inputs, context) =>
+        executor(
+          createExecutableActionNode({
+            actionId,
+            id: node.id,
+            label: node.label,
+            parameters: node.config,
+          }),
+          inputs,
+          context,
+        )
+    : undefined;
+}
+
+interface AssetRow {
+  brandId: string;
+  category: IngredientCategory;
+  id: string;
+  isDeleted: boolean;
+  organizationId: string;
+  s3Key: string;
+  status: IngredientStatus;
+}
+
+interface AssetWhere {
+  id?: string;
+  isDeleted?: boolean;
+  organizationId?: string;
+  s3Key?: { endsWith: string };
+}
+
+function upload(overrides: Partial<AssetRow> = {}): AssetRow {
+  return {
+    brandId: 'brand-1',
+    category: IngredientCategory.VIDEO,
+    id: ASSET_ID,
+    isDeleted: false,
+    organizationId: ORGANIZATION_ID,
+    s3Key: `ingredients/videos/${STORAGE_ID}`,
+    status: IngredientStatus.UPLOADED,
+    ...overrides,
+  };
+}
+
+function buildHelper(rows: AssetRow[]): WorkflowEngineExecutorHelperService {
+  const matching = (where: AssetWhere) =>
+    rows.filter(
+      (row) =>
+        (where.id === undefined || row.id === where.id) &&
+        (where.isDeleted === undefined || row.isDeleted === where.isDeleted) &&
+        (where.organizationId === undefined ||
+          row.organizationId === where.organizationId) &&
+        (where.s3Key === undefined || row.s3Key.endsWith(where.s3Key.endsWith)),
+    );
+  return new WorkflowEngineExecutorHelperService(
+    asConfigService(DELIVERY_OFF),
+    undefined,
+    undefined,
+    {
+      find: async (where: AssetWhere) => matching(where),
+      patchAll: async () => ({ modifiedCount: 1 }),
+      findOne: async (where: AssetWhere) => matching(where)[0] ?? null,
+      findOneSelect: async (where: AssetWhere) => matching(where)[0] ?? null,
+    } as unknown as IngredientsService,
+  );
+}
+
+const lookup = (rows: AssetRow[], value: unknown = UPLOAD_URL) =>
+  buildHelper(rows).requireMediaAsset(value, ORGANIZATION_ID, [
+    IngredientCategory.VIDEO,
+  ]);
+
+describe('workflow Library media lookup', () => {
+  it('finds an upload from the URL that names its stored file', async () => {
+    await expect(lookup([upload()])).resolves.toMatchObject({
+      id: ASSET_ID,
+      storageKey: STORAGE_ID,
+      storageType: 'videos',
+    });
+  });
+
+  it('prefers the asset whose id matches over one that only stores that name', async () => {
+    const exact = upload({ id: STORAGE_ID, s3Key: 'ingredients/videos/other' });
+
+    await expect(lookup([upload(), exact])).resolves.toMatchObject({
+      id: STORAGE_ID,
+      storageKey: 'other',
+    });
+  });
+
+  it('refuses a file name that two assets store', async () => {
+    await expect(
+      lookup([upload(), upload({ id: 'ckupload000000000000other' })]),
+    ).rejects.toThrow('more than one Library asset');
+  });
+
+  it("refuses another organization's upload", async () => {
+    await expect(lookup([upload({ organizationId: 'org-2' })])).rejects.toThrow(
+      'Media asset is unavailable',
+    );
+  });
+
+  it('refuses a deleted upload', async () => {
+    await expect(lookup([upload({ isDeleted: true })])).rejects.toThrow(
+      'Media asset is unavailable',
+    );
+  });
+
+  it('takes the brand from an upload named by its stored file', async () => {
+    await expect(
+      buildHelper([upload()]).resolveBrandIdFromInputOrFail(
+        undefined,
+        UPLOAD_URL,
+        'videoStitch',
+        ORGANIZATION_ID,
+      ),
+    ).resolves.toBe('brand-1');
+  });
+});
+
+describe('cover and frame nodes on an uploaded video', () => {
+  function register() {
+    const files = {
+      extractMetadataFromUrl: vi.fn().mockResolvedValue({ duration: 0 }),
+      generateThumbnail: vi
+        .fn()
+        .mockResolvedValue({ thumbnailUrl: 'https://cdn.test/cover.jpg' }),
+      getPresignedDownloadUrl: vi.fn(),
+      getPresignedDownloadUrlForObjectKey: vi
+        .fn()
+        .mockResolvedValue('https://storage.test/signed'),
+    };
+    const engine = new WorkflowEngine();
+    new WorkflowMediaProcessingExecutorRegistrarService(
+      buildHelper([upload()]),
+      asConfigService(DELIVERY_OFF),
+      undefined,
+      undefined,
+      undefined,
+      files as never,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { resolveCoverStyle: vi.fn().mockResolvedValue(undefined) } as never,
+    ).register(engine);
+    const run = (actionId: string) =>
+      engine.getExecutor('genfeedAction')?.(
+        createExecutableActionNode({
+          actionId,
+          id: 'node-1',
+          label: 'Node',
+          parameters: actionId === 'brandCover' ? { brandId: 'brand-1' } : {},
+        }),
+        new Map([['video', UPLOAD_URL]]),
+        context,
+      );
+    return { files, run };
+  }
+
+  it('covers it: reads the stored file and reports the asset id', async () => {
+    const { files, run } = register();
+
+    await expect(run('brandCover')).resolves.toMatchObject({
+      id: ASSET_ID,
+      image: 'https://cdn.test/cover.jpg',
+    });
+    expect(files.getPresignedDownloadUrlForObjectKey).toHaveBeenCalledWith(
+      `ingredients/videos/${STORAGE_ID}`,
+    );
+    expect(files.generateThumbnail.mock.calls[0]?.[0]).toBe(
+      'https://storage.test/signed',
+    );
+    expect(files.generateThumbnail.mock.calls[0]?.[1]).toBe(ASSET_ID);
+  });
+
+  it('reads the stored file when extracting a frame', async () => {
+    const { files, run } = register();
+
+    // A zero duration stops the node right after the source is read.
+    await expect(run('videoFrameExtract')).rejects.toThrow('readable duration');
+    expect(files.extractMetadataFromUrl).toHaveBeenCalledWith(
+      'https://storage.test/signed',
+    );
+    expect(files.getPresignedDownloadUrlForObjectKey).toHaveBeenCalledWith(
+      `ingredients/videos/${STORAGE_ID}`,
+    );
+  });
+});
+
+describe('captions on an uploaded video with authorized delivery off', () => {
+  it.each([
+    ['the stored file URL', UPLOAD_URL],
+    ['the asset id URL', `https://cdn.test/ingredients/videos/${ASSET_ID}`],
+  ])('burns into the stored file, given %s', async (_label, input) => {
+    const processVideo = vi.fn().mockResolvedValue({ jobId: 'job-1' });
+    const createCaption = vi.fn().mockResolvedValue(undefined);
+    const createDocuments = vi.fn().mockResolvedValue({
+      ingredientData: { id: 'output-1' },
+      metadataData: { id: 'metadata-1' },
+    });
+    const engine = new WorkflowEngine();
+    new WorkflowMediaProcessingExecutorRegistrarService(
+      buildHelper([upload()]),
+      asConfigService(DELIVERY_OFF),
+      undefined,
+      { create: createCaption } as never,
+      {
+        processVideo,
+        waitForJob: async () => ({ outputPath: '/output/captioned.mp4' }),
+      } as never,
+      { uploadToS3: async () => ({ s3Key: 'videos/output-1' }) } as never,
+      {} as never,
+      { patch: async () => undefined } as never,
+      undefined,
+      { createMediaDocumentsInternal: createDocuments } as never,
+      { generateCaptions: async () => 'captions' } as never,
+    ).register(engine);
+
+    await getActionExecutor(engine, 'effect-captions')?.(
+      {
+        config: { brandId: 'brand-1' },
+        id: 'node-1',
+        inputs: [],
+        label: 'Captions',
+        type: 'effect-captions',
+      },
+      new Map([['video', input]]),
+      context,
+    );
+
+    expect(processVideo).toHaveBeenCalledWith(
+      expect.objectContaining({
+        params: expect.objectContaining({
+          inputPath: `${CDN}/videos/${STORAGE_ID}`,
+        }),
+      }),
+    );
+    expect(createCaption.mock.calls[0]?.[0].ingredientId).toBe(ASSET_ID);
+    expect(createDocuments.mock.calls[0]?.[0].parentId).toBe(ASSET_ID);
+  });
+});

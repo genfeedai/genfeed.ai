@@ -1302,6 +1302,7 @@ describe('WorkflowEngineAdapterService', () => {
         uploadToS3: vi.fn().mockResolvedValue({ width: 1920 }),
       };
       const ingredientsService = {
+        find: vi.fn().mockResolvedValue([]),
         findOne: vi.fn(async ({ id }: { id: string }) => {
           if (id === captionedId) {
             return {

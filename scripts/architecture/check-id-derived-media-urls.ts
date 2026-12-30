@@ -123,11 +123,6 @@ export const ID_DERIVED_MEDIA_URL_ALLOWANCES: IdDerivedMediaUrlAllowance[] = [
     reason: `${STABLE_INPUT} Reference builders resolve to canonical URLs on purpose.`,
   },
   {
-    count: 1,
-    file: 'apps/server/api/src/collections/workflows/services/workflow-media-processing-executor-registrar.service.ts',
-    reason: FLAG_OFF,
-  },
-  {
     count: 3,
     file: 'apps/server/api/src/endpoints/analytics/analytics-response.projection.ts',
     reason: RESPONSE_ONLY,
