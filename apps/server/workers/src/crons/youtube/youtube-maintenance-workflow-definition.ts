@@ -9,7 +9,7 @@ export const YOUTUBE_MAINTENANCE_ACTION_IDS = {
   RECONCILE_STATUS: 'youtube.status.reconcile',
 } as const;
 
-export const YOUTUBE_MAINTENANCE_WORKFLOW_IDS = {
+const YOUTUBE_MAINTENANCE_WORKFLOW_IDS = {
   COMMENTS_SWEEP: 'youtube.comments.sweep',
   STATUS_RECONCILE: 'youtube.status.reconcile',
   STATUS_SWEEP: 'youtube.status.sweep',
