@@ -13,12 +13,13 @@ import {
   type TurboRunItemFull,
   type TurboRunProcessOptions,
   type TurboRunWithConfig,
+  toTurboRunWithConfig,
 } from '@api/services/turbo-run/turbo-run.types';
 import { TurboRunAlreadyOwnedException } from '@api/services/turbo-run/turbo-run-already-owned.exception';
 import {
   turboRunItemRowsInclude,
-  type WriteTurboRunJsonAndItemRowsInput,
-  writeTurboRunJsonAndItemRows,
+  type WriteTurboRunItemsInput,
+  writeTurboRunItems,
 } from '@api/services/turbo-run/turbo-run-item-rows';
 import { resolveTurboRunLearningSignals } from '@api/services/turbo-run/turbo-run-learning-signals';
 import { TurboRunReviewService } from '@api/services/turbo-run/turbo-run-review.service';
@@ -140,7 +141,7 @@ export class TurboRunProcessingService {
       );
     }
 
-    const turboRunRecord = (await findOrThrow(
+    const storedTurboRun = await findOrThrow(
       this.prisma.turboRun,
       {
         include: turboRunItemRowsInclude(orgId),
@@ -148,15 +149,16 @@ export class TurboRunProcessingService {
       },
       'Turbo run',
       turboRunId,
-    )) as unknown as TurboRunWithConfig;
+    );
+    const turboRunRecord = toTurboRunWithConfig(storedTurboRun);
 
     // Copied, not aliased: the resume path below bumps `resumeCount` in place,
     // and writing that through to the fetched record would leave the caller
     // holding a row that disagrees with what was persisted.
     const turboRunConfig = {
-      ...((turboRunRecord.config ?? {}) as TurboRunConfig),
+      ...((storedTurboRun.config ?? {}) as TurboRunConfig),
     };
-    const turboRunItems = resolveTurboRunItems(turboRunRecord);
+    const turboRunItems = turboRunRecord.items;
 
     if (claim === 'resumed') {
       this.resetInterruptedItems(turboRunId, turboRunItems, turboRunConfig);
@@ -684,7 +686,8 @@ export class TurboRunProcessingService {
     turboRunId: string,
     orgId: string,
   ): Promise<TurboRunWithConfig> {
-    return (await findOrThrow(
+    return toTurboRunWithConfig(
+      await findOrThrow(
       this.prisma.turboRun,
       {
         include: turboRunItemRowsInclude(orgId),
@@ -692,7 +695,8 @@ export class TurboRunProcessingService {
       },
       'Turbo run',
       turboRunId,
-    )) as unknown as TurboRunWithConfig;
+    ),
+    );
   }
 
   /**
@@ -777,7 +781,7 @@ export class TurboRunProcessingService {
   }
 
   private async persistGenerationState(
-    input: WriteTurboRunJsonAndItemRowsInput,
+    input: WriteTurboRunItemsInput,
   ): Promise<{ count: number }> {
     return this.prisma.$transaction(async (transaction) => {
       await transaction.$queryRaw(
@@ -812,7 +816,7 @@ export class TurboRunProcessingService {
             : {}),
         });
       }
-      return writeTurboRunJsonAndItemRows(transaction, input);
+      return writeTurboRunItems(transaction, input);
     });
   }
 

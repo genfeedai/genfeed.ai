@@ -30,7 +30,7 @@ import {
 } from '@api/services/turbo-run/turbo-run-destination-posts';
 import {
   turboRunItemRowsInclude,
-  writeTurboRunJsonAndItemRows,
+  writeTurboRunItems,
 } from '@api/services/turbo-run/turbo-run-item-rows';
 import { assignReviewAccounts } from '@api/services/turbo-run/turbo-run-review-accounts';
 import {
@@ -278,7 +278,7 @@ export class TurboRunReviewService {
             actorUserId: createdByUserId,
             organizationId: orgId,
           });
-        const turboRunItems = resolveTurboRunItems(turboRunRecord);
+        const turboRunItems = turboRunRecord.items;
         const itemIdSet = new Set(itemIds);
         assertReviewSelection(turboRunItems, itemIds, expectedPostVersions);
         await settleApprovalSchedule({
@@ -342,7 +342,7 @@ export class TurboRunReviewService {
       where: scopedWhere(orgId, { id: turboRunId }),
     });
     if (!turboRun) return;
-    const items = resolveTurboRunItems(toTurboRunWithConfig(turboRun));
+    const items = resolveTurboRunItems(turboRun);
     for (const postId of getSelectedPostIds(items, new Set(itemIds)))
       await this.autonomousPublishPolicy.resolveForPost({
         organizationId: orgId,
@@ -443,7 +443,7 @@ export class TurboRunReviewService {
       versionPinIds,
     });
 
-    const batchUpdate = await writeTurboRunJsonAndItemRows(transaction, {
+    const batchUpdate = await writeTurboRunItems(transaction, {
       turboRunId,
       brandId: turboRunRecord.brandId,
       items: turboRunItems,
@@ -522,7 +522,7 @@ export class TurboRunReviewService {
       turboRunId,
       orgId,
       async (transaction, turboRun) => {
-        const items = resolveTurboRunItems(turboRun);
+        const items = turboRun.items;
         assertReviewSelection(items, itemIds, expectedPostVersions);
         const reviewedAt = new Date().toISOString();
         for (const item of items) {
@@ -590,13 +590,12 @@ export class TurboRunReviewService {
           ];
           changed.push(item);
         }
-        await writeTurboRunJsonAndItemRows(transaction, {
+        await writeTurboRunItems(transaction, {
           turboRunId,
           brandId: turboRun.brandId,
           items,
           organizationId: orgId,
         });
-        Object.assign(turboRun, { items, turboRunItems: undefined });
         return turboRun;
       },
     );
@@ -642,7 +641,7 @@ export class TurboRunReviewService {
       turboRunId,
       orgId,
       async (transaction, turboRun) => {
-        const items = resolveTurboRunItems(turboRun);
+        const items = turboRun.items;
         const expired: string[] = [];
         for (const item of items) {
           if (
@@ -734,7 +733,7 @@ export class TurboRunReviewService {
           expired.push(post.id);
         }
         if (expired.length)
-          await writeTurboRunJsonAndItemRows(transaction, {
+          await writeTurboRunItems(transaction, {
             turboRunId,
             brandId: turboRun.brandId,
             items,
@@ -831,7 +830,7 @@ export class TurboRunReviewService {
           : item.status,
     }));
 
-    const batchUpdate = await writeTurboRunJsonAndItemRows(this.prisma, {
+    const batchUpdate = await writeTurboRunItems(this.prisma, {
       turboRunId,
       brandId: turboRunRecord.brandId,
       extraTurboRunData: {
@@ -960,7 +959,7 @@ export class TurboRunReviewService {
     assertPlatformAvailable(target.platform);
     target.assigneeId = assigneeId;
 
-    const batchUpdate = await writeTurboRunJsonAndItemRows(this.prisma, {
+    const batchUpdate = await writeTurboRunItems(this.prisma, {
       turboRunId,
       brandId: turboRunRecord.brandId,
       items: turboRunItems,

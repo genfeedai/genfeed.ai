@@ -9213,7 +9213,6 @@ model TurboRun {
   brand                  Brand?         @relation(fields: [brandId], references: [id])
   agentStrategyId        String?
   agentStrategy          AgentStrategy? @relation(fields: [agentStrategyId], references: [id])
-  items                  Json           @default("[]")
   status                 TurboRunStatus    @default(PENDING)
   config                 Json           @default("{}")
   settlementShortfall    Float?

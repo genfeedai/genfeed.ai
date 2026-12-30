@@ -16,7 +16,7 @@ import {
 import { TurboRunCreditsService } from '@api/services/turbo-run/turbo-run-credits.service';
 import {
   turboRunItemRowsReadArgs,
-  writeTurboRunJsonAndItemRows,
+  writeTurboRunItems,
 } from '@api/services/turbo-run/turbo-run-item-rows';
 import { TurboRunReviewService } from '@api/services/turbo-run/turbo-run-review.service';
 import { toPrismaTurboRunStatus } from '@api/services/turbo-run/turbo-run-status-prisma.mapper';
@@ -362,7 +362,6 @@ export class TurboRunReconcileService {
         turboRunItems: turboRunItemRowsReadArgs(params.organizationId),
         brandId: true,
         config: true,
-        items: true,
       },
       where: scopedWhere(params.organizationId, { id: params.turboRunId }),
     });
@@ -397,7 +396,7 @@ export class TurboRunReconcileService {
       failedCount: items.length - completedCount,
     };
 
-    await writeTurboRunJsonAndItemRows(this.prisma, {
+    await writeTurboRunItems(this.prisma, {
       turboRunId: params.turboRunId,
       brandId: turboRun.brandId,
       extraTurboRunData: {

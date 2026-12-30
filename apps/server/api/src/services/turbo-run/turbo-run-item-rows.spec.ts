@@ -3,7 +3,7 @@ import {
   persistTurboRunItemRows,
   toPrismaTurboRunItemStatus,
   toTurboRunItemCreatedAt,
-  writeTurboRunJsonAndItemRows,
+  writeTurboRunItems,
 } from '@api/services/turbo-run/turbo-run-item-rows';
 import {
   ContentFormat,
@@ -275,7 +275,7 @@ describe('run item row projection', () => {
       },
     ];
 
-    const result = await writeTurboRunJsonAndItemRows(prisma, {
+    const result = await writeTurboRunItems(prisma, {
       turboRunId: 'run-1',
       brandId: 'brand-1',
       extraTurboRunData: { status: TurboRunStatus.COMPLETED },
@@ -304,7 +304,7 @@ describe('run item row projection', () => {
 
   it('skips typed-row upserts when the JSON run write matches no row', async () => {
     const upsert = vi.fn();
-    const result = await writeTurboRunJsonAndItemRows(
+    const result = await writeTurboRunItems(
       {
         turboRun: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
         turboRunItem: { upsert },

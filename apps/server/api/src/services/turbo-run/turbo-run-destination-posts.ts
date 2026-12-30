@@ -4,11 +4,10 @@ import { scopedWhere } from '@api/index';
 import type { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
 import type { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
 import {
-  resolveTurboRunItems,
   type TurboRunItemFull,
   type TurboRunWithConfig,
 } from '@api/services/turbo-run/turbo-run.types';
-import { writeTurboRunJsonAndItemRows } from '@api/services/turbo-run/turbo-run-item-rows';
+import { writeTurboRunItems } from '@api/services/turbo-run/turbo-run-item-rows';
 import {
   PersistedReviewDecision,
   ReviewDecision,
@@ -86,7 +85,7 @@ export async function linkReviewDestinationPosts(
   postIds: string[],
   organizationId: string,
 ): Promise<void> {
-  const items = resolveTurboRunItems(turboRun);
+  const items = turboRun.items;
   const item = items.find((candidate) => candidate.id === itemId);
   if (!item) {
     throw new NotFoundException('Turbo run item', itemId);
@@ -99,7 +98,7 @@ export async function linkReviewDestinationPosts(
     return;
   }
   item.destinationPostIds = [...linked, ...fresh];
-  await writeTurboRunJsonAndItemRows(transaction, {
+  await writeTurboRunItems(transaction, {
     turboRunId: turboRun.id,
     brandId: turboRun.brandId,
     items,

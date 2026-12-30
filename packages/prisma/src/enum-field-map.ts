@@ -9854,7 +9854,6 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'createdAt',
       'id',
       'isDeleted',
-      'items',
       'organization',
       'organizationId',
       'settlementShortfall',
