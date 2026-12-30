@@ -721,6 +721,7 @@ export class WorkflowMediaProviderPlanService {
         admitCharacters: (args) => this.admitCharacters(args),
         files: () => this.requireReferenceFiles(),
         helper: this.helper,
+        isDeliveryAuthorized: this.isDeliveryAuthorized,
       },
       input,
     );

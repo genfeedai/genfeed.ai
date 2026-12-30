@@ -11,6 +11,7 @@ import { workflowFundingFixture } from '@api/helpers/utils/credits/workflow-gene
 import type { ByokService } from '@api/services/byok/byok.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import type { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
@@ -57,6 +58,11 @@ const DELETED_VIDEO = {
   file: '4dcfa052-6b8e-4fb2-9a75-9eab1c2d3456',
   id: 'ckupload00000000000deleted',
 };
+/** Not finished, so no step may pick it from the Library. */
+const DRAFT_PHOTO = {
+  file: '6fe1c274-8da0-41d4-8c97-b0cd3e4f5678',
+  id: 'ckupload0000000000000draft',
+};
 const UNSTORED_FILE = '5ed0b163-7c9f-40c3-8b86-afbc2d3e4567';
 
 const link = (file: string, type = 'videos') => `${CDN}/${type}/${file}`;
@@ -85,6 +91,7 @@ const LIBRARY = [
   upload(VIDEO, 'videos'),
   upload(PHOTO, 'images'),
   upload(LAST_PHOTO, 'images'),
+  upload(DRAFT_PHOTO, 'images', { status: IngredientStatus.PROCESSING }),
   upload(FOREIGN_VIDEO, 'videos', { organizationId: 'org-2' }),
   upload(DELETED_VIDEO, 'videos', { isDeleted: true }),
 ];
@@ -209,6 +216,7 @@ function fixture(isDeliveryAuthorized: boolean) {
       presign(`ingredients/${type}/${id}`),
     getPresignedDownloadUrlForObjectKey: presign,
     probeMediaFromUrl: async () => ({
+      container: 'mov,mp4,m4a,3gp,3g2,mj2',
       durationSeconds: clip.seconds,
       frameRate: 24,
       height: 1280,
@@ -235,7 +243,7 @@ function fixture(isDeliveryAuthorized: boolean) {
     helper,
     createMockLogger(),
     personas,
-    undefined,
+    {} as unknown as PromptBuilderService,
     files,
     config,
     {
@@ -285,17 +293,21 @@ function fixture(isDeliveryAuthorized: boolean) {
     } as unknown as ModelsService),
   );
 
-  const args = (parameters: Row, inputs: Row) => ({
+  const args = (
+    parameters: Row,
+    inputs: Row,
+    actionId: 'imageGen' | 'motionControl' | 'videoGen' = 'videoGen',
+  ) => ({
     context,
     executionId: context.executionId,
     inputs: new Map(Object.entries(inputs)),
     node: createExecutableActionNode({
-      actionId: 'videoGen',
+      actionId,
       id: 'video-1',
       parameters: { brandId: 'brand-1', prompt: 'Walk on', ...parameters },
     }),
   });
-  const priced = (videoReference: string) =>
+  const priced = (videoReference: string, image?: string) =>
     args(
       {
         duration: 10,
@@ -304,7 +316,7 @@ function fixture(isDeliveryAuthorized: boolean) {
         resolution: '720p',
         width: 720,
       },
-      { videoReference },
+      { videoReference, ...(image ? { image } : {}) },
     );
   const send = (prepared: { input: Row; model: string }) =>
     plan.authorizeProviderInput(
@@ -316,12 +328,14 @@ function fixture(isDeliveryAuthorized: boolean) {
     clip,
     personas,
     /** The price shown before the run. */
-    quote: async (videoReference: string) =>
-      (await billing.prepareAllocation(priced(videoReference))).allocation,
+    quote: async (videoReference: string, image?: string) =>
+      (await billing.prepareAllocation(priced(videoReference, image)))
+        .allocation,
     /** The run itself, held at that price: refused when anything billed moved. */
     dispatch: async (
       allocation: WorkflowGenerationNodeAllocation,
       videoReference: string,
+      image?: string,
     ) => {
       const funding = workflowFundingFixture(context.executionId);
       Object.assign(funding.manifest, {
@@ -337,15 +351,19 @@ function fixture(isDeliveryAuthorized: boolean) {
         { operationId: allocation.operationId, phase: 'unclaimed' },
       ];
       const { prepared, quote } = await billing.validateDispatch({
-        ...priced(videoReference),
+        ...priced(videoReference, image),
         funding,
         operationId: allocation.operationId,
       });
       return { credits: quote?.credits, sent: await send(prepared) };
     },
     /** What the provider of an unpriced step receives. */
-    sendStep: async (parameters: Row, inputs: Row) => {
-      const step = args(parameters, inputs);
+    sendStep: async (
+      parameters: Row,
+      inputs: Row,
+      actionId?: 'imageGen' | 'motionControl',
+    ) => {
+      const step = args(parameters, inputs, actionId);
       const prepared = await plan.prepareNode(step.node, step.inputs, context);
       return { prepared, sent: await send(prepared) };
     },
@@ -443,6 +461,10 @@ describe.each([true, false])(
         (asset: typeof PHOTO) => signedLink(asset.file, 'images'),
       ],
       ['asset id', (asset: typeof PHOTO) => asset.id],
+      [
+        'a link that names its asset id',
+        (asset: typeof PHOTO) => link(asset.id, 'images'),
+      ],
     ])('sends the first and last frame given by %s', async (form, name) => {
       const { sent } = await fixture(isDeliveryAuthorized).sendStep(
         {
@@ -462,6 +484,80 @@ describe.each([true, false])(
         first_frame_image: `${link(PHOTO.file, 'images')}${signature}`,
         last_frame_image: `${link(LAST_PHOTO.file, 'images')}${signature}`,
       });
+    });
+
+    it.each([
+      ['its link', link(PHOTO.file, 'images')],
+      ['its asset id', PHOTO.id],
+      ['a link that names its asset id', link(PHOTO.id, 'images')],
+    ])(
+      'sends an uploaded photo given by %s to every step',
+      async (_form, image) => {
+        const f = fixture(isDeliveryAuthorized);
+        const stored = isDeliveryAuthorized
+          ? `${link(PHOTO.file, 'images')}?Signature=grant`
+          : link(PHOTO.file, 'images');
+        const motion = { image, video: VIDEO.id };
+
+        const edit = await f.sendStep(
+          { model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4, qualityMode: 'std' },
+          motion,
+          'motionControl',
+        );
+        const transfer = await f.sendStep(
+          {
+            model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_MOTION_CONTROL,
+            qualityMode: 'std',
+          },
+          motion,
+          'motionControl',
+        );
+        const picture = await f.sendStep(
+          { model: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO },
+          { image },
+          'imageGen',
+        );
+
+        expect({
+          edit: edit.sent.reference_images,
+          picture: picture.sent.image_input,
+          transfer: transfer.sent.image,
+        }).toEqual({ edit: [stored], picture: [stored], transfer: stored });
+      },
+    );
+
+    it('charges what was shown when the photo is linked by its asset id', async () => {
+      const f = fixture(isDeliveryAuthorized);
+      const photo = link(PHOTO.id, 'images');
+      const byFile = await f.quote(VIDEO.id, link(PHOTO.file, 'images'));
+
+      const shown = await f.quote(VIDEO.id, photo);
+      const charged = await f.dispatch(shown, VIDEO.id, photo);
+
+      expect(shown.dispatch).toEqual(byFile.dispatch);
+      expect(shown.quote?.credits).toBe(byFile.quote?.credits);
+      expect(charged.credits).toBe(shown.quote?.credits);
+      expect(charged.sent.image_urls).toEqual([
+        isDeliveryAuthorized
+          ? `${link(PHOTO.file, 'images')}?Signature=grant`
+          : link(PHOTO.file, 'images'),
+      ]);
+    });
+
+    it.each([
+      ['another site', `https://media.example/images/${PHOTO.id}`],
+      ['an unfinished asset', link(DRAFT_PHOTO.id, 'images')],
+    ])('leaves a link to %s as it is', async (_case, image) => {
+      const { prepared } = await fixture(isDeliveryAuthorized).sendStep(
+        {
+          duration: 3,
+          model: MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN,
+          resolution: '720p',
+        },
+        { image },
+      );
+
+      expect(prepared.input.first_frame_image).toBe(image);
     });
 
     it('sends an identity still that is also the first frame', async () => {
@@ -502,6 +598,10 @@ describe.each([true, false])(
     it.each([
       ["another organization's file", link(FOREIGN_VIDEO.file)],
       ["another organization's asset", FOREIGN_VIDEO.id],
+      [
+        "a link that names another organization's asset",
+        link(FOREIGN_VIDEO.id),
+      ],
       ['a deleted file', link(DELETED_VIDEO.file)],
       ['a file no asset stores', link(UNSTORED_FILE)],
     ])('refuses %s', async (_case, videoReference) => {
