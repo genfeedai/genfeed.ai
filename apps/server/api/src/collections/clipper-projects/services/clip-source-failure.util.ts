@@ -2,9 +2,11 @@ import { toWorkflowFailureReason } from '@api/collections/workflows/utils/workfl
 import {
   CLIPPER_SOURCE_DOWNLOAD_FAILED_CODE,
   CLIPPER_SOURCE_TOO_LONG_CODE,
+  type ClipperSourceContract,
   type ClipperSourceFailure,
   YOUTUBE_SOURCE_FAILURES,
 } from '@genfeedai/contracts/interfaces';
+import { BadRequestException } from '@nestjs/common';
 
 const TOO_LONG_PATTERN =
   /This video is longer than \d+ minutes\. Pick a shorter one\.|Clip sources may be up to 6 hours long\./;
@@ -45,4 +47,13 @@ export function toClipSourceFailure(
     message: toWorkflowFailureReason(workflowError),
     retryable: true,
   };
+}
+
+export function assertClipSourceRetryable(source: ClipperSourceContract): void {
+  if (source.failure?.retryable === false) {
+    throw new BadRequestException(source.failure.message);
+  }
+  if (source.retryCount >= source.maxRetries) {
+    throw new BadRequestException('The clip source retry limit was reached.');
+  }
 }

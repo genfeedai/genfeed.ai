@@ -71,12 +71,14 @@ vi.mock('./services/clipper-api.service', () => ({
 
 import {
   CLIPPER_DRAFT_AUTOSAVE_DELAY_MS,
-  resolveAvatarProviderSelection,
   resolveClipperStepFromStatus,
-  resolveQuickAvatarIdentity,
-  resolveStudioClipperIdentityDefaults,
   useStudioClipperPage,
 } from './useStudioClipperPage';
+import {
+  resolveAvatarProviderSelection,
+  resolveQuickAvatarIdentity,
+  resolveStudioClipperIdentityDefaults,
+} from './utils/clipper-identity';
 
 beforeEach(() => {
   vi.clearAllMocks();
