@@ -40,7 +40,9 @@ test.describe('Posts — Content Types', () => {
     await expect(authenticatedPage).toHaveURL(/publishing\/approvals/);
     // The first waiting draft opens in full, with its decision under it.
     await expect(
-      authenticatedPage.getByText('Turn the winning clip into a reviewable'),
+      authenticatedPage
+        .getByTestId('preview-card')
+        .getByText('Turn the winning clip into a reviewable'),
     ).toBeVisible();
     await expect(
       authenticatedPage.getByRole('button', { name: /^Approve for / }),
