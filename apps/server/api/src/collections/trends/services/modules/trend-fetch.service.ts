@@ -394,7 +394,10 @@ export class TrendFetchService {
           where: { brandId, organizationId, isDeleted: false },
         }),
       ]);
-      if (!brand) return [];
+      if (!brand) {
+        recordTrendProviderOutcome('native_empty', 'native_empty');
+        return [];
+      }
       const config = preferences?.config;
       const keywords =
         config &&
@@ -428,7 +431,12 @@ export class TrendFetchService {
       query = keywords.length
         ? keywords.slice(0, 5).join('|')
         : Array.from(new Set(words)).slice(0, 5).join(' ');
-      if (!query) return [];
+      if (!query) {
+        // No keywords and no description: nothing to search for. Without an
+        // outcome the receipt keeps its provider failure default and alerts.
+        recordTrendProviderOutcome('native_empty', 'native_empty');
+        return [];
+      }
     }
     // YouTube trends come only from the Data API (the mostPopular chart, or
     // a scoped search). Apify has no trending source, only a keyword search,
