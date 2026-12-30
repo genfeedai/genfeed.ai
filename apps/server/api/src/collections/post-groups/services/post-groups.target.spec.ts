@@ -15,6 +15,7 @@ import {
   type PostGroupsWorld,
   target,
 } from '@api/collections/post-groups/services/post-groups.world.testing';
+import { readHeldRelease } from '@api/collections/posts/services/post-schedule-refusal.util';
 import type { Row } from '@api/shared/testing/in-memory-tables';
 import {
   CredentialPlatform,
@@ -342,6 +343,31 @@ describe('PostGroupsService reading and editing the posts of a release', () => {
         targetId: created.posts[0].id,
         to: ReleaseStatus.PAUSED,
       });
+    });
+
+    it('names the release it paused and its brand when it is refused (#15179)', async () => {
+      const created = await createScheduled();
+      const { scheduledDate } = structuredClone(created.posts[0]);
+      refuse();
+
+      const error = await makePrivate(created).catch(
+        (refusal: unknown) => refusal,
+      );
+
+      expect(readHeldRelease(error)).toEqual({
+        brandSlug: 'main',
+        organizationSlug: 'acme',
+        releaseId: created.id,
+        targets: [
+          {
+            credentialId: 'cred-youtube',
+            platform: YOUTUBE,
+            reason: 'Needs approval.',
+            targetId: created.posts[0].id,
+          },
+        ],
+      });
+      expect(created.posts[0].scheduledDate).toEqual(scheduledDate);
     });
 
     describe('that is scheduled again without another change', () => {

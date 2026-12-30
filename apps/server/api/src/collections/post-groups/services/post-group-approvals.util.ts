@@ -70,6 +70,27 @@ export const approveScheduledReleaseTargets = traced(
   },
 );
 
+/**
+ * Answers what refused a release that already exists, naming the release and
+ * the brand it belongs to. Does nothing when no target was refused.
+ */
+export const reportHeldRelease = traced(
+  'reportHeldRelease',
+  async (
+    prisma: Pick<PrismaService, 'brand' | 'organization'>,
+    release: IReleaseGroup,
+    refused: ScheduleRefusal[],
+    outcome: {
+      approvedIds: readonly string[];
+      mode: 'immediate' | 'scheduled';
+    },
+  ): Promise<void> => {
+    if (refused.length === 0) return;
+    const linkScope = await findReleaseLinkScope(prisma, release);
+    reportScheduleRefusals(refused, { ...outcome, linkScope, release });
+  },
+);
+
 export const invalidateReleaseApprovals = traced(
   'invalidateReleaseApprovals',
   async (
@@ -211,15 +232,12 @@ export const reapproveEditedTarget = traced(
           // A pause that fails too must not hide what failed first.
         }
       }
-      reportScheduleRefusals([{ targetId: params.targetId, error }], {
-        approvedIds: [],
-        linkScope: await findReleaseLinkScope(
-          dependencies.prisma,
-          params.release,
-        ),
-        mode: 'scheduled',
-        release: params.release,
-      });
+      await reportHeldRelease(
+        dependencies.prisma,
+        params.release,
+        [{ targetId: params.targetId, error }],
+        { approvedIds: [], mode: 'scheduled' },
+      );
     }
   },
 );

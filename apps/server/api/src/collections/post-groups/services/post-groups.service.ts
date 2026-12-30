@@ -6,6 +6,7 @@ import {
   approveScheduledReleaseTargets,
   enqueueReleaseTargets,
   invalidateReleaseApprovals,
+  reportHeldRelease,
 } from '@api/collections/post-groups/services/post-group-approvals.util';
 import { assertReleaseLinksNotRepeated } from '@api/collections/post-groups/services/post-group-attachment-links.util';
 import {
@@ -57,10 +58,7 @@ import {
   flattenPostIngredients,
   orderedPostIngredientLinks,
 } from '@api/collections/posts/services/post-ingredient-links.util';
-import {
-  reportScheduleRefusals,
-  scheduleRefusalError,
-} from '@api/collections/posts/services/post-schedule-refusal.util';
+import { scheduleRefusalError } from '@api/collections/posts/services/post-schedule-refusal.util';
 import type { ScheduledPostWorkflowSource } from '@api/collections/posts/services/scheduled-post-workflow-definition';
 import { ScheduledPostWorkflowQueueService } from '@api/collections/posts/services/scheduled-post-workflow-queue.service';
 import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
@@ -69,7 +67,6 @@ import {
   type ApiKeyPublishingContext,
   assertApiKeyPublishingScope,
 } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
-import { findReleaseLinkScope } from '@api/helpers/utils/brand-link-scope/brand-link-scope.util';
 import {
   canTransitionPostLifecycle,
   PostLifecycleService,
@@ -856,13 +853,9 @@ export class PostGroupsService {
         approvedIds,
       );
     }
-    reportScheduleRefusals(refused, {
-      release,
+    await reportHeldRelease(this.prisma, release, refused, {
       approvedIds,
       mode,
-      ...(refused.length > 0
-        ? { linkScope: await findReleaseLinkScope(this.prisma, release) }
-        : {}),
     });
   }
 

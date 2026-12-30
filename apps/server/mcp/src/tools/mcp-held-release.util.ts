@@ -2,7 +2,10 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
 } from '@genfeedai/contracts/constants';
-import { isRecord } from '@genfeedai/utils/data/extract.util';
+import {
+  isRecord,
+  readNonEmptyString,
+} from '@genfeedai/utils/data/extract.util';
 import { getPublicAppUrl } from '@mcp/mcp/setup-page';
 import type {
   McpHeldRelease,
@@ -13,10 +16,6 @@ import type {
 export const RECORDED_HOLD_MESSAGE =
   'This was already approved and run. The posts below were held for review then; read the release to see its current state, and do not create it again.';
 
-function readString(value: unknown): string | null {
-  return typeof value === 'string' && value ? value : null;
-}
-
 /**
  * The existing release the API names with a refusal, each held post with the
  * page where a member reviews it (#15179). Undefined when none is named. No
@@ -25,21 +24,21 @@ function readString(value: unknown): string | null {
  */
 export function readHeldRelease(value: unknown): McpHeldRelease | undefined {
   if (!isRecord(value) || !Array.isArray(value.targets)) return undefined;
-  const releaseId = readString(value.releaseId);
+  const releaseId = readNonEmptyString(value.releaseId);
   if (!releaseId) return undefined;
-  const organizationSlug = readString(value.organizationSlug);
-  const brandSlug = readString(value.brandSlug);
+  const organizationSlug = readNonEmptyString(value.organizationSlug);
+  const brandSlug = readNonEmptyString(value.brandSlug);
   const targets = value.targets.flatMap((target): McpHeldReleaseTarget[] => {
     if (!isRecord(target)) return [];
-    const targetId = readString(target.targetId);
-    const reason = readString(target.reason);
+    const targetId = readNonEmptyString(target.targetId);
+    const reason = readNonEmptyString(target.reason);
     if (!targetId || !reason) return [];
     const rules = Array.isArray(target.rules)
       ? target.rules.filter((rule): rule is string => typeof rule === 'string')
       : [];
     return [
       {
-        platform: readString(target.platform) ?? '',
+        platform: readNonEmptyString(target.platform) ?? '',
         reason,
         targetId,
         ...(rules.length > 0 ? { rules } : {}),

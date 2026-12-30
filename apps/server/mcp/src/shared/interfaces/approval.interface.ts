@@ -81,7 +81,7 @@ export type McpApprovalAnswerOutcome =
       kind: 'message';
       message: string;
       /** Set when the answer failed, so the card does not read it as done. */
-      failure?: McpApprovalAnswerFailure;
+      failure?: McpApprovalAnswerFailure | 'publishing_held';
       /** Releases the approved run left held, to review and not to repeat. */
       heldReleases?: McpHeldRelease[];
     };
@@ -89,12 +89,11 @@ export type McpApprovalAnswerOutcome =
 /**
  * Why an answer ran nothing: it could not be read or matched, the posts
  * changed after the card was shown, the posts it left out were invalid, or
- * the approval already ran and scheduled nothing or left its posts held.
+ * the approval already ran and scheduled nothing.
  */
 type McpApprovalAnswerFailure =
   | 'approval_not_run'
   | 'approval_stale'
-  | 'publishing_held'
   | 'scheduling_failed'
   | 'validation_failed';
 
