@@ -107,7 +107,7 @@ export function readAssetRows(
 }
 
 /** A cover image is named in the post's settings, not linked to the post. */
-export const readDeletedCoverSources = traced(
+const readDeletedCoverSources = traced(
   'readDeletedCoverSources',
   async (
     prisma: MediaSourceClient,
@@ -135,6 +135,29 @@ export const readDeletedCoverSources = traced(
       ingredientIds.filter((_id, index) => named[index]),
       { storagePurgedAt: null },
     );
+  },
+);
+
+/** Media a post publishes, with the deleted covers its settings still name. */
+export const readPostPublishSources = traced(
+  'readPostPublishSources',
+  async (
+    prisma: MediaSourceClient,
+    organizationId: string,
+    ingredientIds: readonly string[],
+  ): Promise<MediaDeliverySource[]> => {
+    const sources = await readPostMediaSources(
+      prisma,
+      organizationId,
+      ingredientIds,
+    );
+    const found = new Set(sources.map((source) => source.id));
+    const missing = [...new Set(ingredientIds)].filter((id) => !found.has(id));
+    if (missing.length === 0) return sources;
+    return [
+      ...sources,
+      ...(await readDeletedCoverSources(prisma, organizationId, missing)),
+    ];
   },
 );
 

@@ -18,14 +18,15 @@ import {
   mediaSourceIdentity,
   protectedPreviewCategory,
   requireStoredMediaKey,
+  unavailableGrant,
 } from '@api/services/media-urls/media-delivery-policy.util';
 import { createTenantTtlCache } from '@api/services/media-urls/media-signing-cache.util';
 import {
   readAssetRows,
-  readDeletedCoverSources,
   readDeletedSources,
   readLiveSources,
   readPostMediaSources,
+  readPostPublishSources,
   readStoredMedia,
   type StoredMedia,
 } from '@api/services/media-urls/media-source-read.util';
@@ -169,22 +170,10 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
     organizationId: string,
     ingredientIds: readonly string[],
   ): Promise<Map<string, string>> {
-    const sources = await this.readPostMediaSources(
-      organizationId,
+    return this.grantAll(
       ingredientIds,
+      await readPostPublishSources(this.prisma, organizationId, ingredientIds),
     );
-    const found = new Set(sources.map((source) => source.id));
-    const missing = [...new Set(ingredientIds)].filter((id) => !found.has(id));
-    if (missing.length > 0) {
-      sources.push(
-        ...(await readDeletedCoverSources(
-          this.prisma,
-          organizationId,
-          missing,
-        )),
-      );
-    }
-    return this.grantAll(ingredientIds, sources);
   }
 
   private grantAll(
@@ -319,7 +308,7 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
         `public/media/${scope.organizationId}/${purpose}/${mediaSourceIdentity(source)}.`,
       )
     )
-      return this.unavailable(ingredientId, purpose, 'PENDING');
+      return unavailableGrant(ingredientId, purpose, 'PENDING');
     return this.grant(source.id, variant.storageKey, purpose);
   }
 
@@ -480,7 +469,7 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
                 () => variant.storageKey as string,
                 purpose,
               )
-            : this.unavailable(
+            : unavailableGrant(
                 source.id,
                 purpose,
                 !protectedPreviewCategory(source)
@@ -804,7 +793,7 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
       return this.grant(source.id, resolveKey(), purpose);
     } catch (error) {
       this.reportGrantFailure(error, source.id, source.organizationId, purpose);
-      return this.unavailable(source.id, purpose, 'FAILED');
+      return unavailableGrant(source.id, purpose, 'FAILED');
     }
   }
 
@@ -899,23 +888,15 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
    */
   private previewGrant(source: MediaDeliverySource): MediaDeliveryGrant {
     if (source.storageExpiredAt) {
-      return this.unavailable(source.id, 'preview', 'FAILED');
+      return unavailableGrant(source.id, 'preview', 'FAILED');
     }
     if (isPendingMediaSource(source)) {
-      return this.unavailable(source.id, 'preview', 'PENDING');
+      return unavailableGrant(source.id, 'preview', 'PENDING');
     }
     return this.withThumbnailGrant(
       source,
       this.safeGrant(source, () => requireStoredMediaKey(source), 'preview'),
     );
-  }
-
-  private unavailable(
-    id: string,
-    purpose: MediaDeliveryGrant['purpose'],
-    state: MediaDeliveryGrant['state'],
-  ): MediaDeliveryGrant {
-    return { expiresAt: null, id, purpose, state, url: null };
   }
 
   /**
