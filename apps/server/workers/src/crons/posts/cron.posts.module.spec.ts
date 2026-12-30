@@ -9,6 +9,7 @@ vi.hoisted(() => {
   process.env.REDIS_URL = process.env.REDIS_URL ?? 'redis://localhost:6379';
 });
 
+import { TikTokBookingAudienceService } from '@api/collections/credentials/services/tiktok-booking-audience.service';
 import {
   AgentArtifactReferenceService,
   PublishApprovalsService,
@@ -30,10 +31,55 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { PrismaService } from '@libs/prisma/prisma.service';
 import type { FactoryProvider } from '@nestjs/common';
 import { CronPostsModule } from '@workers/crons/posts/cron.posts.module';
+import { ReleaseRecurrenceMaterializerService } from '@workers/services/release-recurrence-materializer.service';
 
 describe('CronPostsModule', () => {
   it('should be defined', () => {
     expect(CronPostsModule).toBeDefined();
+  });
+});
+
+describe('CronPostsModule release repeats', () => {
+  it('asks what TikTok allows before it books the next repeat', async () => {
+    const steps: unknown[] = [];
+    const tokens = new Map<unknown, unknown>([
+      [
+        PrismaService,
+        {
+          $transaction: async () => {
+            steps.push('booked');
+            return { status: 'not_applicable' };
+          },
+        },
+      ],
+      [
+        TikTokBookingAudienceService,
+        {
+          refreshForPosts: async (organizationId: string, where: object) => {
+            steps.push({ organizationId, ...where });
+          },
+        },
+      ],
+    ]);
+    const providers: FactoryProvider<ReleaseRecurrenceMaterializerService>[] =
+      Reflect.getMetadata('providers', CronPostsModule);
+    const provider = providers.find(
+      ({ provide }) => provide === ReleaseRecurrenceMaterializerService,
+    );
+    const service = await provider?.useFactory(
+      ...(provider.inject ?? []).map((token) => tokens.get(token)),
+    );
+
+    await service?.materializeNext({
+      groupId: 'group-1',
+      organizationId: 'org-1',
+      workflowExecutionId: 'execution-1',
+    });
+
+    expect(steps).toEqual([
+      { groupId: 'group-1', organizationId: 'org-1' },
+      'booked',
+    ]);
   });
 });
 
