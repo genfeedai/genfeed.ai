@@ -9,6 +9,7 @@ import type {
   McpCardModel,
   McpCardView,
 } from '@mcp/shared/interfaces/mcp-app.interface';
+import { brandLogoUrl } from '@mcp/ui/card-account-views';
 import {
   accountOf,
   channelLabel,
@@ -521,7 +522,7 @@ function buildOnboardingView(data: Record<string, unknown>): McpCardView {
         ...fact('Tone', text(summary, 'tone').slice(0, 200)),
       ],
       {
-        avatarUrl: safeCardUrl(text(summary, 'logoUrl')),
+        avatarUrl: brandLogoUrl(data),
         description: isFailed
           ? words(text(data, 'reason'))
           : text(summary, 'description').slice(0, 4000),
