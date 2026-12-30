@@ -23,19 +23,16 @@ import {
   readStrings,
   replaceReferenceTokens,
   resolveWorkflowImageReferences,
-  resolveWorkflowMediaReference,
   type WorkflowReferenceScope,
   workflowImageReferenceFields,
   workflowLibraryMediaUrl,
 } from '@api/collections/workflows/utils/workflow-media-plan-values.util';
-import {
-  authorizeWorkflowProviderInput,
-  needsNamedVideoSource,
-} from '@api/collections/workflows/utils/workflow-named-video-source.util';
+import { authorizeWorkflowProviderInput } from '@api/collections/workflows/utils/workflow-named-video-source.util';
 import {
   pendingGuideEvidence,
   standInForPendingGuide,
 } from '@api/collections/workflows/utils/workflow-pending-guide.util';
+import { resolveWorkflowVideoReferenceInputs } from '@api/collections/workflows/utils/workflow-video-reference-inputs.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import {
@@ -868,110 +865,30 @@ export class WorkflowMediaProviderPlanService {
     return this.filesClientService;
   }
 
-  /**
-   * Maps the executor's reference inputs (start frame, last frame, reference
-   * videos) to brief asset ids and the provider URL each id resolves to. A
-   * link names the stored file, so its asset is looked up in the organization.
-   */
-  private async resolveVideoReferenceInputs(
+  private resolveVideoReferenceInputs(
     model: string,
     params: Record<string, unknown>,
     scope: WorkflowReferenceScope,
-  ): Promise<{
-    endFrameId?: string;
-    referenceAssetIds?: string[];
-    referenceReplacements: Map<string, string>;
-    videoReferenceAssetIds: string[];
-  }> {
-    const { organizationId } = scope;
-    const findAssetId = async (
-      reference: string,
-    ): Promise<string | undefined> => {
-      const name = this.helper.extractIngredientId(reference);
-      return name && this.helper.resolveMediaAssetId(name, organizationId);
-    };
-    const references = await resolveWorkflowImageReferences(
-      this.helper,
-      scope,
-      params.references,
-    );
-    const videoReferences = readStrings(params.videoReferences);
-    const lastFrame =
-      typeof params.lastFrame === 'string' && params.lastFrame
-        ? await resolveWorkflowMediaReference(
-            this.helper,
-            scope,
-            params.lastFrame,
-            IngredientCategory.IMAGE,
-          )
-        : undefined;
-    const referenceReplacements = new Map<string, string>();
-    const referenceAssetIds =
-      references &&
-      (await Promise.all(
-        references.map(async (reference, index) => {
-          const assetId =
-            (await findAssetId(reference)) ??
-            `workflow-image-reference-${index + 1}`;
-          referenceReplacements.set(assetId, reference);
-          return assetId;
-        }),
-      ));
-    const endFrameId = lastFrame
-      ? ((await findAssetId(lastFrame)) ?? 'workflow-last-frame-reference')
-      : undefined;
-    if (endFrameId && lastFrame) {
-      referenceReplacements.set(endFrameId, lastFrame);
-    }
-    const videoReferenceAssetIds = await Promise.all(
-      videoReferences.map(async (value, index) => {
-        const reference = await resolveWorkflowMediaReference(
-          this.helper,
-          scope,
-          value,
-          IngredientCategory.VIDEO,
-        );
-        const ingredientId = await findAssetId(reference);
-        const assetId = ingredientId ?? `workflow-video-reference-${index + 1}`;
-        let providerUrl = reference;
-        if (this.isDeliveryAuthorized && ingredientId) {
+  ) {
+    return resolveWorkflowVideoReferenceInputs(
+      {
+        files: this.filesClientService,
+        helper: this.helper,
+        requireVideoGrant: async (assetId) => {
           if (!this.mediaIssuer)
             throw new Error('Authorized media delivery is unavailable');
-          // Ownership is proven now; the prepared input keeps the stable
-          // canonical URL because it is hashed between quote and dispatch.
-          // `authorizeProviderInput` mints the grant at dispatch.
-          const authorizedUrl = (
-            await this.mediaIssuer.issueServerPublish(organizationId, [
-              ingredientId,
-            ])
-          ).get(ingredientId);
-          if (!authorizedUrl)
+          const grants = await this.mediaIssuer.issueServerPublish(
+            scope.organizationId,
+            [assetId],
+          );
+          if (!grants.get(assetId))
             throw new Error('The reference video is unavailable');
-          providerUrl = this.helper.buildVideoIngredientUrl(ingredientId);
-        } else if (ingredientId && needsNamedVideoSource(model)) {
-          // `authorizeProviderInput` names the file at dispatch.
-          providerUrl = this.helper.buildVideoIngredientUrl(ingredientId);
-        } else if (ingredientId && this.filesClientService) {
-          const storedUrl = await this.helper.buildStoredVideoUrl(
-            ingredientId,
-            organizationId,
-          );
-          providerUrl = await this.filesClientService.getPresignedDownloadUrl(
-            this.helper.extractIngredientId(storedUrl) ?? ingredientId,
-            'videos',
-          );
-        }
-        referenceReplacements.set(assetId, providerUrl);
-        return assetId;
-      }),
+        },
+      },
+      model,
+      params,
+      scope,
     );
-
-    return {
-      endFrameId,
-      referenceAssetIds,
-      referenceReplacements,
-      videoReferenceAssetIds,
-    };
   }
 
   /**

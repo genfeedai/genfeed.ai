@@ -1321,7 +1321,12 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
       const { availableAvatarIds } = await admit([image[name]]);
       return await resolveWorkflowMediaReference(
         helper,
-        { availableAvatarIds, brandId: brandB, organizationId: org },
+        {
+          availableAvatarIds,
+          brandId: brandB,
+          isDeliveryAuthorized: true,
+          organizationId: org,
+        },
         image[name],
         IngredientCategory.IMAGE,
       );
