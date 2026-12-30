@@ -1285,7 +1285,7 @@ describe('isolated PostgreSQL/Redis proactive runtime', () => {
       fixture.review.expireAutonomousReviewTurboRun(
         post.reviewTurboRunId,
         fixture.organizationId,
-        new Date(Date.now() + 25 * 3_600_000),
+        new Date(Date.now() + 169 * 3_600_000),
       ),
       fixture.review.approveItems(
         post.reviewTurboRunId,
@@ -1346,7 +1346,7 @@ describe('isolated PostgreSQL/Redis proactive runtime', () => {
       await fixture.review.expireAutonomousReviewTurboRun(
         expired.reviewTurboRunId,
         fixture.organizationId,
-        new Date(Date.now() + 25 * 3_600_000),
+        new Date(Date.now() + 169 * 3_600_000),
       ),
     ).toEqual([expired.id]);
     await assertExpiredRuntimeReview(
