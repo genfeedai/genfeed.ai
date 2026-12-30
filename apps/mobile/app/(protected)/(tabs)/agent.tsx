@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { AgentCards } from '@/components/AgentCards';
 import { InlineNotice } from '@/components/InlineNotice';
 import { PromptComposer } from '@/components/PromptComposer';
 import { ThreadList } from '@/components/ThreadList';
@@ -34,14 +35,17 @@ function Conversation({
 
   const { agentDraft, setAgentDraft } = useGuest();
   const {
+    cardStates,
     error,
     isWorking,
     load,
     loadError,
     messages,
     notice,
+    press,
     question,
     send: sendMessage,
+    threadId: openThreadId,
   } = useConversation(threadId);
   const [draft, setDraft] = useState(threadId ? '' : agentDraft);
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -130,22 +134,40 @@ function Conversation({
             )
           ) : (
             messages.map((m) => (
-              <Text
-                selectable
-                key={m.id}
-                style={{
-                  alignSelf: m.mine ? 'flex-end' : 'flex-start',
-                  maxWidth: m.mine ? '88%' : '100%',
-                  padding: m.mine ? 14 : 4,
-                  borderRadius: 18,
-                  backgroundColor: m.mine ? c.bgSecondary : c.bgPrimary,
-                  color: c.textPrimary,
-                  fontSize: 17,
-                  lineHeight: 25,
-                }}
-              >
-                {m.text}
-              </Text>
+              <View key={m.id} style={{ gap: 10 }}>
+                {m.text ? (
+                  <Text
+                    selectable
+                    style={{
+                      alignSelf: m.mine ? 'flex-end' : 'flex-start',
+                      maxWidth: m.mine ? '88%' : '100%',
+                      padding: m.mine ? 14 : 4,
+                      borderRadius: 18,
+                      backgroundColor: m.mine ? c.bgSecondary : c.bgPrimary,
+                      color: c.textPrimary,
+                      fontSize: 17,
+                      lineHeight: 25,
+                    }}
+                  >
+                    {m.text}
+                  </Text>
+                ) : null}
+                {m.cards?.length && openThreadId ? (
+                  <AgentCards
+                    cards={m.cards}
+                    isBusy={isBlocked}
+                    onPress={(action, payload) =>
+                      // Only this one sends a prompt to an AI provider.
+                      action === 'confirm_generate_media'
+                        ? withConsent(() => press(action, payload))
+                        : void press(action, payload)
+                    }
+                    onSay={(prompt) => withConsent(() => send(prompt))}
+                    states={cardStates}
+                    threadId={openThreadId}
+                  />
+                ) : null}
+              </View>
             ))
           )}
           {isWorking ? (

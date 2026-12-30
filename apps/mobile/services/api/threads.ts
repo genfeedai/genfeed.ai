@@ -5,10 +5,17 @@ import {
   AgentThreadStatus,
   resolveAgentRuntimeState,
 } from '@genfeedai/contracts';
+import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
   AgentTurnAcknowledgement,
   JsonApiCollectionResponse,
   JsonApiSingleResponse,
+} from '@genfeedai/contracts/interfaces';
+import {
+  type AgentThreadUiActionRun,
+  type AgentThreadUiActionState,
+  type AgentUiAction,
+  deriveAgentUiActionStates,
 } from '@genfeedai/contracts/interfaces';
 import { apiRequest } from '@/services/api/base-http.service';
 import { loadRequestScope } from '@/services/api/request-scope';
@@ -32,6 +39,8 @@ export interface AgentThread extends ThreadAttributes {
 }
 
 export interface ThreadMessage {
+  /** What the reply shows besides its text: results, media, approvals. */
+  cards?: AgentUiAction[];
   id: string;
   mine: boolean;
   /** The run that wrote this reply. */
@@ -41,7 +50,7 @@ export interface ThreadMessage {
 
 interface MessageAttributes {
   content?: string | null;
-  metadata?: { runId?: string } | null;
+  metadata?: { runId?: string; uiActions?: unknown } | null;
   role?: string;
 }
 
@@ -53,6 +62,8 @@ export interface ThreadQuestion {
 
 /** Where the thread's latest run stands. */
 export interface ThreadRun {
+  /** What was already pressed on the thread's cards. */
+  cardStates: Record<string, AgentThreadUiActionState>;
   error: string | null;
   isWorking: boolean;
   question: ThreadQuestion | null;
@@ -68,6 +79,7 @@ interface ThreadSnapshot {
     title?: string;
   }[];
   timeline?: { detail?: string; kind: string; runId?: string | null }[];
+  uiActionRuns?: AgentThreadUiActionRun[];
 }
 
 export function threadNeedsInput(thread: AgentThread): boolean {
@@ -153,6 +165,17 @@ export async function fetchAssistantThreadId(token: string): Promise<string> {
   return response.data.id;
 }
 
+/** The cards stored with a reply. Drops anything that is not a card. */
+function readCards(value: unknown): AgentUiAction[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (card): card is AgentUiAction =>
+      isRecord(card) &&
+      typeof card.id === 'string' &&
+      typeof card.type === 'string',
+  );
+}
+
 export async function fetchThreadMessages(
   token: string,
   threadId: string,
@@ -162,19 +185,22 @@ export async function fetchThreadMessages(
   >(token, `agent/threads/${encodeURIComponent(threadId)}/messages`);
 
   return {
-    data: response.data.flatMap(({ attributes, id }) =>
-      attributes?.content &&
-      (attributes.role === 'user' || attributes.role === 'assistant')
-        ? [
-            {
-              id,
-              mine: attributes.role === 'user',
-              runId: attributes.metadata?.runId,
-              text: attributes.content,
-            },
-          ]
-        : [],
-    ),
+    data: response.data.flatMap(({ attributes, id }) => {
+      const role = attributes?.role;
+      if (!attributes || (role !== 'user' && role !== 'assistant')) return [];
+      const cards = readCards(attributes.metadata?.uiActions);
+      const text = attributes.content ?? '';
+      if (!text && cards.length === 0) return [];
+      return [
+        {
+          cards,
+          id,
+          mine: role === 'user',
+          runId: attributes.metadata?.runId,
+          text,
+        },
+      ];
+    }),
   };
 }
 
@@ -182,7 +208,7 @@ export async function fetchThreadRun(
   token: string,
   threadId: string,
 ): Promise<ThreadRun> {
-  const { activeRun, pendingInputRequests, timeline } =
+  const { activeRun, pendingInputRequests, timeline, uiActionRuns } =
     await apiRequest<ThreadSnapshot>(
       token,
       `agent/threads/${encodeURIComponent(threadId)}/snapshot`,
@@ -201,6 +227,7 @@ export async function fetchThreadRun(
   );
 
   return {
+    cardStates: deriveAgentUiActionStates(uiActionRuns ?? []),
     error:
       state === AgentRuntimeState.FAILED
         ? failure?.detail ||
@@ -236,4 +263,18 @@ export async function startTurn(
         body: { ...body, brandId: (await loadRequestScope(token)).brandId },
         method: 'POST',
       });
+}
+
+/** Presses a button of a card. Queued like a message; the result comes later. */
+export async function pressCard(
+  token: string,
+  threadId: string,
+  action: string,
+  payload: Record<string, unknown>,
+): Promise<{ executionId: string }> {
+  return apiRequest(
+    token,
+    `agent/threads/${encodeURIComponent(threadId)}/ui-actions`,
+    { body: { action, payload }, method: 'POST' },
+  );
 }
