@@ -125,7 +125,7 @@ test.describe('Persisted Turbo projects', () => {
     ).toBeVisible();
     await page.getByRole('button', { name: 'Details' }).click();
     await expect(
-      page.getByText('turbo-project-item:item-1', { exact: true }),
+      page.getByText('Saved workflow', { exact: true }),
     ).toBeVisible();
   });
 
