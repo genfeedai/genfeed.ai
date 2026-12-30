@@ -14,7 +14,6 @@ import { InternalWorkflowExecutionsController } from '@api/collections/workflow-
 import { WorkflowExecutionOutputsController } from '@api/collections/workflow-executions/controllers/workflow-execution-outputs.controller';
 import { WorkflowExecutionsController } from '@api/collections/workflow-executions/controllers/workflow-executions.controller';
 import { StalePendingSystemExecutionFinderService } from '@api/collections/workflow-executions/services/stale-pending-system-execution-finder.service';
-import { WorkflowExecutionCancellationIntentService } from '@api/collections/workflow-executions/services/workflow-execution-cancellation-intent.service';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { WorkflowExecutionAuthorizationService } from '@api/collections/workflows/services/workflow-execution-authorization.service';
 import { WorkflowsCoreModule } from '@api/collections/workflows/workflows-core.module';
@@ -32,7 +31,6 @@ import { Module } from '@nestjs/common';
   ],
   exports: [
     WorkflowExecutionsService,
-    WorkflowExecutionCancellationIntentService,
     StalePendingSystemExecutionFinderService,
   ],
   imports: [
@@ -50,7 +48,6 @@ import { Module } from '@nestjs/common';
     AgentStrategySpendService,
     WorkflowExecutionAuthorizationService,
     WorkflowExecutionsService,
-    WorkflowExecutionCancellationIntentService,
     StalePendingSystemExecutionFinderService,
   ],
 })

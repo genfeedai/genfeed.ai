@@ -18,20 +18,21 @@ describe('check-workflow-dispatch-class', () => {
     ).toHaveLength(1);
   });
 
-  it.each(['WORKFLOW_BACKGROUND_QUEUE', 'PLATFORM_SYSTEM_WORKFLOW_QUEUE'])(
-    'rejects %s in the registry boot-drain exception',
-    (token) => {
-      expect(
-        analyzeWorkflowDispatchClassSource(
-          `
+  it.each([
+    'WORKFLOW_BACKGROUND_QUEUE',
+    'PLATFORM_SYSTEM_WORKFLOW_QUEUE',
+    'WORKFLOW_EXECUTION_QUEUE',
+  ])('rejects %s in the schedule registry', (token) => {
+    expect(
+      analyzeWorkflowDispatchClassSource(
+        `
         import { ${token} as QueueToken } from '@genfeedai/contracts/queue';
         class Registry { constructor(@InjectQueue(QueueToken) queue: Queue) {} }
       `,
-          'apps/server/workers/src/scheduling/platform-schedule-registry.service.ts',
-        ),
-      ).toHaveLength(1);
-    },
-  );
+        'apps/server/workers/src/scheduling/platform-schedule-registry.service.ts',
+      ),
+    ).toHaveLength(1);
+  });
 
   it('accepts a queueSystemWorkflow call that declares dispatchClass', () => {
     const source = `
@@ -142,24 +143,6 @@ describe('check-workflow-dispatch-class', () => {
       analyzeWorkflowDispatchClassSource(
         source,
         'apps/server/api/src/collections/workflows/services/workflow-execution-queue.service.ts',
-      ),
-    ).toEqual([]);
-  });
-
-  it('allows the documented #5162 boot-drain @InjectQueue(WORKFLOW_EXECUTION_QUEUE)', () => {
-    const source = `
-      import { WORKFLOW_EXECUTION_QUEUE } from '@genfeedai/contracts/queue';
-      import { InjectQueue } from '@nestjs/bullmq';
-
-      class PlatformScheduleRegistryService {
-        constructor(@InjectQueue(WORKFLOW_EXECUTION_QUEUE) private readonly queue: Queue) {}
-      }
-    `;
-
-    expect(
-      analyzeWorkflowDispatchClassSource(
-        source,
-        'apps/server/workers/src/scheduling/platform-schedule-registry.service.ts',
       ),
     ).toEqual([]);
   });
