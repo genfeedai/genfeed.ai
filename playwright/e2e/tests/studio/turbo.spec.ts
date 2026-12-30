@@ -123,7 +123,7 @@ test.describe('Persisted Turbo projects', () => {
     await expect(
       page.getByText('Saved project output', { exact: true }).first(),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Details' }).click();
+    // The Details tab opens by itself and names where the draft came from.
     await expect(
       page.getByText('Saved workflow', { exact: true }),
     ).toBeVisible();
