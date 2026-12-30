@@ -149,3 +149,71 @@ describe('InstagramAnalyticsService.isAccountReadable', () => {
     expect(get).not.toHaveBeenCalled();
   });
 });
+
+describe('InstagramAnalyticsService.readComment', () => {
+  const MISSING = {
+    response: {
+      data: {
+        error: { code: 100, error_subcode: 33, type: 'GraphMethodException' },
+      },
+      status: 400,
+    },
+  };
+
+  /** Answers for the comment and for the account that owns the post. */
+  function read(comment: Observable<unknown>, account: Observable<unknown>) {
+    const service = new InstagramAnalyticsService(
+      {
+        get: (url: string) => (url.endsWith('/comment') ? comment : account),
+      } as unknown as HttpService,
+      createMockLogger(),
+      'https://graph.facebook.com',
+      'v26.0',
+      async () => ({
+        accessToken: 'token',
+        externalId: 'account',
+        id: 'credential',
+      }),
+    );
+    return service.readComment('org', 'brand', 'comment', 'credential');
+  }
+  const account = of({ data: { id: 'account' } });
+
+  it('reads the comment as it is now', async () => {
+    const comment = of({
+      data: {
+        hidden: true,
+        id: 'comment',
+        text: 'link',
+        timestamp: '2026-12-01T09:00:00+0000',
+      },
+    });
+
+    await expect(read(comment, account)).resolves.toEqual({
+      isHidden: true,
+      text: 'link',
+      writtenAt: new Date('2026-12-01T09:00:00.000Z'),
+    });
+  });
+
+  it('is null for a comment that is gone while the account is readable', async () => {
+    await expect(
+      read(
+        throwError(() => MISSING),
+        account,
+      ),
+    ).resolves.toBeNull();
+  });
+
+  it.each([
+    ['the account cannot be read either', MISSING],
+    ['Instagram is down', new Error('timeout')],
+  ])('throws when %s', async (_label, error) => {
+    await expect(
+      read(
+        throwError(() => error),
+        throwError(() => new Error('refused')),
+      ),
+    ).rejects.toBe(error);
+  });
+});

@@ -7,6 +7,7 @@ export * from './event-purchase-job.interface';
 export * from './heygen-poll-job.interface';
 export * from './higgsfield-poll-job.interface';
 export * from './image-generation-job.interface';
+export * from './instagram-comment-dm-job.interface';
 export * from './llm-cost-settlement-job.interface';
 export * from './media-moderation-job.interface';
 export * from './media-perception-job.interface';

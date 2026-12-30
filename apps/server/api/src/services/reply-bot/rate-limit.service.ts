@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { DEFAULT_REPLY_BOT_COOLDOWN_MINUTES } from '@genfeedai/contracts/constants';
@@ -14,9 +15,20 @@ export interface RateLimitCheck {
   resetTime?: Date;
 }
 
+export interface CapacityReservation {
+  allowed: boolean;
+  reason?: string;
+  /** Names the slot taken, for `releaseCapacity`. */
+  reservationId?: string;
+  /** When to ask again; absent when asking again would not help. */
+  retryAt?: Date;
+}
+
 export interface CooldownReservation {
   allowed: boolean;
   reason?: string;
+  /** When to ask again; absent when asking again would not help. */
+  retryAt?: Date;
   /** Names the slot taken, for `releaseCooldown`; absent when none was needed. */
   reservedAt?: string;
 }
@@ -28,6 +40,17 @@ export interface ReplyBotPerson {
 
 /** Marks cooldown slots apart from the comments a bot has processed. */
 const COOLDOWN_PROCESSED_BY = 'reply_cooldown';
+/** Marks the slots of a reply limit apart from the comments a bot has processed. */
+const CAPACITY_PROCESSED_BY = 'reply_capacity';
+
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+/** How long to wait after a check that failed for a reason of its own. */
+const FAILED_CHECK_RETRY_MS = 5 * MINUTE_MS;
+
+const DEFAULT_MAX_REPLIES_PER_HOUR = 10;
+const DEFAULT_MAX_REPLIES_PER_DAY = 50;
 
 interface RateLimitCounter {
   hourly: number;
@@ -61,6 +84,18 @@ function knownIdentity(value: string | undefined): string | undefined {
   return identity && identity !== 'unknown' ? identity : undefined;
 }
 
+function readReplyLimits(botConfig: ReplyBotConfigData): {
+  maxDaily: number;
+  maxHourly: number;
+} {
+  return {
+    maxDaily:
+      botConfig.rateLimits?.maxRepliesPerDay || DEFAULT_MAX_REPLIES_PER_DAY,
+    maxHourly:
+      botConfig.rateLimits?.maxRepliesPerHour || DEFAULT_MAX_REPLIES_PER_HOUR,
+  };
+}
+
 function cooldownSlot(
   botConfigId: string,
   organizationId: string,
@@ -91,43 +126,126 @@ export class RateLimitService {
   ) {}
 
   /**
-   * Check if a bot is within its rate limits
+   * Take one slot of the bot's hourly and daily reply limit.
+   *
+   * Each slot is a database row, counted and added under one lock per bot, so
+   * the limit holds across every API and worker process. Hand the slot back with
+   * `releaseCapacity` if the action never happened. A slot whose run died frees
+   * itself after a day.
    */
-  checkRateLimit(
+  async reserveCapacity(
     botConfigId: string,
     organizationId: string,
-  ): Promise<RateLimitCheck> {
-    return this.evaluate(botConfigId, organizationId, false);
-  }
+  ): Promise<CapacityReservation> {
+    try {
+      const record = await this.prisma.replyBotConfig.findFirst({
+        select: { config: true, isActive: true },
+        where: scopedWhere(organizationId, { id: botConfigId }),
+      });
+      if (!record) {
+        return { allowed: false, reason: 'Bot configuration not found' };
+      }
+      if (!record.isActive) {
+        return { allowed: false, reason: 'Bot is paused' };
+      }
 
-  /**
-   * Check the limits and, when there is room, take one slot in the same
-   * synchronous step. A read-then-increment pair leaves a gap that two
-   * concurrent deliveries can both pass; callers that must not exceed a limit
-   * reserve first and hand the slot back with `releaseCapacity` if the action
-   * never happened.
-   */
-  reserveCapacity(
-    botConfigId: string,
-    organizationId: string,
-  ): Promise<RateLimitCheck> {
-    return this.evaluate(botConfigId, organizationId, true);
+      const { maxDaily, maxHourly } = readReplyLimits(
+        (record.config ?? {}) as ReplyBotConfigData,
+      );
+      const slots = {
+        organizationId,
+        processedBy: CAPACITY_PROCESSED_BY,
+        replyBotConfigId: botConfigId,
+      };
+
+      return await this.prisma.$transaction(async (tx) => {
+        const lock = `reply-capacity:${botConfigId}`;
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lock}, 0))::text`;
+
+        const now = new Date();
+        await tx.processedTweet.deleteMany({
+          where: {
+            ...slots,
+            processedAt: { lte: new Date(now.getTime() - DAY_MS) },
+          },
+        });
+        // Newest first: a limit is full when its nth slot is still inside the
+        // window, and has room again once that slot leaves it.
+        const taken = await tx.processedTweet.findMany({
+          orderBy: { processedAt: 'desc' },
+          select: { processedAt: true },
+          take: Math.max(maxDaily, maxHourly),
+          where: slots,
+        });
+        const freeAt = (limit: number, windowMs: number): number => {
+          const slot = taken[limit - 1];
+          return slot ? slot.processedAt.getTime() + windowMs : 0;
+        };
+        const hourFreeAt = freeAt(maxHourly, HOUR_MS);
+        const dayFreeAt = freeAt(maxDaily, DAY_MS);
+        const retryAt = Math.max(hourFreeAt, dayFreeAt);
+        if (retryAt > now.getTime()) {
+          return {
+            allowed: false,
+            reason:
+              dayFreeAt > now.getTime()
+                ? 'Daily rate limit exceeded'
+                : 'Hourly rate limit exceeded',
+            retryAt: new Date(retryAt),
+          };
+        }
+
+        const reservationId = `capacity:${botConfigId}:${randomUUID()}`;
+        await tx.processedTweet.create({
+          data: { ...slots, processedAt: now, tweetId: reservationId },
+        });
+        return { allowed: true, reservationId };
+      });
+    } catch (error: unknown) {
+      this.loggerService.error(
+        `${this.constructorName} reserveCapacity failed`,
+        error,
+      );
+      return {
+        allowed: false,
+        reason: 'Rate limit check failed',
+        retryAt: new Date(Date.now() + FAILED_CHECK_RETRY_MS),
+      };
+    }
   }
 
   /** Hand back a slot taken by `reserveCapacity` for an action that did not happen. */
-  releaseCapacity(botConfigId: string): void {
-    const counter = this.counters.get(botConfigId);
-    if (!counter) {
+  async releaseCapacity(
+    organizationId: string,
+    reservationId: string | undefined,
+  ): Promise<void> {
+    if (!reservationId) {
       return;
     }
-    counter.hourly = Math.max(0, counter.hourly - 1);
-    counter.daily = Math.max(0, counter.daily - 1);
+    try {
+      await this.prisma.processedTweet.deleteMany({
+        where: {
+          organizationId,
+          processedBy: CAPACITY_PROCESSED_BY,
+          tweetId: reservationId,
+        },
+      });
+    } catch (error: unknown) {
+      // The slot stays taken until it leaves the window: too few replies, not
+      // too many.
+      this.loggerService.error(
+        `${this.constructorName} releaseCapacity failed`,
+        error,
+      );
+    }
   }
 
-  private async evaluate(
+  /**
+   * Check if a bot is within its rate limits
+   */
+  async checkRateLimit(
     botConfigId: string,
     organizationId: string,
-    reserve: boolean,
   ): Promise<RateLimitCheck> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -165,8 +283,7 @@ export class RateLimitService {
       this.resetCountersIfNeeded(counter);
 
       // Check rate limits
-      const maxHourly = botConfig.rateLimits?.maxRepliesPerHour || 10;
-      const maxDaily = botConfig.rateLimits?.maxRepliesPerDay || 50;
+      const { maxDaily, maxHourly } = readReplyLimits(botConfig);
 
       if (counter.hourly >= maxHourly) {
         const resetTime = new Date(
@@ -194,15 +311,10 @@ export class RateLimitService {
         };
       }
 
-      if (reserve) {
-        counter.hourly++;
-        counter.daily++;
-      }
-
       return {
         allowed: true,
-        remainingDaily: maxDaily - counter.daily - (reserve ? 0 : 1),
-        remainingHourly: maxHourly - counter.hourly - (reserve ? 0 : 1),
+        remainingDaily: maxDaily - counter.daily - 1,
+        remainingHourly: maxHourly - counter.hourly - 1,
       };
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
@@ -275,8 +387,7 @@ export class RateLimitService {
 
       this.resetCountersIfNeeded(counter);
 
-      const maxHourly = botConfig.rateLimits?.maxRepliesPerHour || 10;
-      const maxDaily = botConfig.rateLimits?.maxRepliesPerDay || 50;
+      const { maxDaily, maxHourly } = readReplyLimits(botConfig);
 
       return {
         dailyLimit: maxDaily,
@@ -387,7 +498,7 @@ export class RateLimitService {
         where: {
           organizationId: slot.organizationId,
           processedAt: {
-            lte: new Date(now.getTime() - cooldownMinutes * 60 * 1000),
+            lte: new Date(now.getTime() - cooldownMinutes * MINUTE_MS),
           },
           processedBy: slot.processedBy,
           tweetId: slot.tweetId,
@@ -399,9 +510,22 @@ export class RateLimitService {
           skipDuplicates: true,
         });
         if (created.count === 0) {
+          const taken = await this.prisma.processedTweet.findFirst({
+            select: { processedAt: true },
+            where: {
+              organizationId: slot.organizationId,
+              processedBy: slot.processedBy,
+              tweetId: slot.tweetId,
+            },
+          });
+          // A slot handed back in the meantime is free now.
+          const retryAt = taken
+            ? taken.processedAt.getTime() + cooldownMinutes * MINUTE_MS
+            : now.getTime();
           return {
             allowed: false,
             reason: `Cooldown: already replied to this person in the last ${cooldownMinutes} min`,
+            retryAt: new Date(Math.max(retryAt, now.getTime() + 1000)),
           };
         }
       }
@@ -411,7 +535,11 @@ export class RateLimitService {
         `${this.constructorName} reserveCooldown failed`,
         error,
       );
-      return { allowed: false, reason: 'Cooldown check failed' };
+      return {
+        allowed: false,
+        reason: 'Cooldown check failed',
+        retryAt: new Date(Date.now() + FAILED_CHECK_RETRY_MS),
+      };
     }
   }
 

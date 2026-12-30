@@ -811,6 +811,13 @@ export class InstagramService {
     );
   }
 
+  /** The comment as it is now, or `null` when it was deleted. */
+  public readComment(
+    ...comment: Parameters<InstagramAnalyticsService['readComment']>
+  ): ReturnType<InstagramAnalyticsService['readComment']> {
+    return this.analyticsService.readComment(...comment);
+  }
+
   public async replyToComment(
     organizationId: string,
     brandId: string,

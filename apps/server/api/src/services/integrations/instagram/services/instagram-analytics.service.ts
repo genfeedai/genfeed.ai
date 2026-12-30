@@ -1,3 +1,4 @@
+import { isInstagramMediaMissingError } from '@api/services/integrations/instagram/utils/instagram-error.util';
 import { InstagramMediaType } from '@genfeedai/contracts';
 import {
   captureLearningMetrics,
@@ -28,6 +29,12 @@ export type InstagramCommentAnalytics = Pick<
   InstagramMediaAnalytics,
   'comments' | 'learningMetrics' | 'likes'
 >;
+
+export interface InstagramCommentState {
+  isHidden: boolean;
+  text?: string;
+  writtenAt?: Date;
+}
 
 type ResolveInstagramCredential = (
   organizationId: string,
@@ -163,6 +170,43 @@ export class InstagramAnalyticsService {
       };
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * A comment as Instagram has it now, or `null` when it was deleted. Meta gives
+   * a deleted comment and one the login may not read the same answer, so the
+   * account is read as well before the comment counts as gone. Throws when
+   * neither could be established.
+   */
+  async readComment(
+    organizationId: string,
+    brandId: string,
+    commentId: string,
+    credentialId: string,
+  ): Promise<InstagramCommentState | null> {
+    try {
+      const data = await this.readObject(
+        organizationId,
+        brandId,
+        commentId,
+        credentialId,
+        'id,hidden,text,timestamp',
+      );
+      const writtenAt = new Date(data.timestamp);
+      return {
+        isHidden: data.hidden === true,
+        text: typeof data.text === 'string' ? data.text : undefined,
+        writtenAt: Number.isNaN(writtenAt.getTime()) ? undefined : writtenAt,
+      };
+    } catch (error: unknown) {
+      if (
+        isInstagramMediaMissingError(error) &&
+        (await this.isAccountReadable(organizationId, brandId, credentialId))
+      ) {
+        return null;
+      }
       throw error;
     }
   }

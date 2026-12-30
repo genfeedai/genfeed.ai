@@ -89,6 +89,8 @@ function createDatabase(cooldownMinutes?: number) {
         if (index >= 0) slots.splice(index, 1);
         return { count: index >= 0 ? 1 : 0 };
       },
+      findFirst: async ({ where }: { where: SlotKey }) =>
+        slots.find((slot) => isSameSlot(slot, where)) ?? null,
       updateMany: async ({
         data,
         where,
@@ -524,11 +526,17 @@ describe('Instagram comment to DM', () => {
     const activities: Array<Record<string, unknown>> = [];
     const claims = new Set<string>();
     const sent: string[] = [];
+    const rateLimits = database.createWorker();
+    // The reply limit has its own spec; only the cooldown is under test here.
+    vi.spyOn(rateLimits, 'reserveCapacity').mockResolvedValue({
+      allowed: true,
+    });
     const service = new InstagramCommentDmService(
       {
         create: async (activity: Record<string, unknown>) => {
           activities.push(activity);
         },
+        patchPending: async () => false,
       } as never,
       {
         sendPrivateReply: async (
@@ -549,7 +557,8 @@ describe('Instagram comment to DM', () => {
           return isNew;
         },
       } as never,
-      database.createWorker(),
+      { schedule: async () => undefined } as never,
+      rateLimits,
       {
         findActiveCommentToDmRules: async () => [
           {
@@ -585,7 +594,8 @@ describe('Instagram comment to DM', () => {
     await comment('bob-1', 'bob', 'post-2');
     expect(sent).toEqual(['ada-1', 'bob-1']);
     expect(activities[1]).toMatchObject({
-      skipReason: BotActivitySkipReason.RATE_LIMITED,
+      errorMessage: expect.stringContaining('Cooldown'),
+      status: BotActivityStatus.PENDING,
       triggerTweetId: 'ada-2',
     });
 
