@@ -303,8 +303,8 @@ const PARAMETER_DOCUMENTATION = new Map([
     'Logo URLs; brand cards set this, otherwise omit.',
   ],
   [
-    'Return this one post. Use an id from get_posts or a scheduling tool. Cannot be combined with the other fields.',
-    'Post ID from get_posts/scheduling; exclusive with all other fields.',
+    'Return this one post. Use an id from get_posts or a scheduling tool. Only brandId can go with it.',
+    'Post ID from get_posts/scheduling; only brandId goes with it.',
   ],
   [
     'Content calendar mode: number of days ahead to look (for example 7).',
@@ -319,7 +319,7 @@ const PARAMETER_DOCUMENTATION = new Map([
     'Result limit: list default 10; calendar rows per page, default 50, max 100.',
   ],
   [
-    "Only this brand's posts (list and calendar modes). A brand this connection cannot access is an error.",
+    "Only this brand's posts. A brand this connection cannot access is an error.",
     'Only this brand; inaccessible brand errors.',
   ],
   [

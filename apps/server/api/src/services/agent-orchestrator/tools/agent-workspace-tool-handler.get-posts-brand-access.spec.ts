@@ -92,6 +92,22 @@ describe('get_posts brand access (#10133)', () => {
     });
   });
 
+  it('keeps a post read within the brand the call names', async () => {
+    const handler = createHandler(['brand-a', 'brand-b']);
+
+    const own = await handler.getPost(
+      { brandId: 'brand-b', postId: 'post-b' },
+      ctx,
+    );
+    const other = await handler.getPost(
+      { brandId: 'brand-a', postId: 'post-b' },
+      ctx,
+    );
+
+    expect(own.success).toBe(true);
+    expect(other).toMatchObject({ error: 'Post post-b was not found.' });
+  });
+
   it('reports a post of a brand the connection cannot see as not found', async () => {
     const result = await createHandler(['brand-a']).getPost(
       { postId: 'post-b' },
