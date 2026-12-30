@@ -95,6 +95,8 @@ const STATE = [
   'collections/agent-threads/services/agent-local-turn-cards.service.ts',
   'collections/api-keys/services/api-keys.service.ts',
   'collections/posts/services/posts.service.ts',
+  // Where a sync goes on in LinkedIn's list of one post: a number, never shown.
+  'collections/social-inbox/services/social-inbox-ingestion.service.ts',
   'collections/tracked-links/services/tracked-links.service.ts',
   'collections/trainings/utils/training-create-claim.util.ts',
   'collections/trends/services/modules/trend-brand-read.service.ts',
