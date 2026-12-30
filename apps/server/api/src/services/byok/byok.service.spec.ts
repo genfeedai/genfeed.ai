@@ -966,6 +966,36 @@ describe('ByokService explicit direct-provider credentials', () => {
     },
   );
 
+  it('shows a key it cannot read as missing and still lists the others', async () => {
+    settings.findOne.mockResolvedValue({
+      byokKeys: {
+        [ByokProvider.FLIQ]: {
+          apiKey: 'unreadable',
+          isEnabled: true,
+          provider: ByokProvider.FLIQ,
+        },
+        [ByokProvider.OPENAI]: {
+          apiKey: 'readable',
+          isEnabled: true,
+          provider: ByokProvider.OPENAI,
+        },
+      },
+    });
+    vi.mocked(EncryptionUtil.decrypt).mockImplementation((value) => {
+      if (value === 'unreadable') throw new Error('unsupported format');
+      return `decrypted:${value}`;
+    });
+
+    const statuses = await service.getStatus('org-direct');
+
+    expect(
+      statuses.find(({ provider }) => provider === ByokProvider.FLIQ),
+    ).toMatchObject({ hasKey: false, maskedKey: null });
+    expect(
+      statuses.find(({ provider }) => provider === ByokProvider.OPENAI),
+    ).toMatchObject({ hasKey: true });
+  });
+
   it.each(providers)(
     'removes only $provider from the scoped tenant settings',
     async ({ provider }) => {

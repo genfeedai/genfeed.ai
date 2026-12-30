@@ -471,8 +471,16 @@ export class ByokService {
 
           let maskedKey: string | null = null;
           if (entry?.apiKey) {
-            const decrypted = EncryptionUtil.decrypt(entry.apiKey);
-            maskedKey = this.maskKey(decrypted);
+            // An unreadable key shows as missing, so it can be saved again.
+            try {
+              maskedKey = this.maskKey(EncryptionUtil.decrypt(entry.apiKey));
+            } catch (error: unknown) {
+              this.logger.error('Stored provider key cannot be read', {
+                error,
+                organizationId: orgId,
+                provider,
+              });
+            }
           }
 
           return {

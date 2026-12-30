@@ -12,6 +12,7 @@ import {
 } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { CronTiktokStatusService } from '@workers/crons/tiktok/cron.tiktok-status.service';
 import {
   TIKTOK_STATUS_ACTION_IDS,
@@ -54,7 +55,7 @@ function createWorld(columns: Row = {}, channel: Row = {}) {
     onQueue: (): void => {},
   };
   const credential = tables.insert('credential', {
-    accessToken: 'access-token',
+    accessToken: EncryptionUtil.encrypt('access-token'),
     externalHandle: 'brandhandle',
     id: 'cred-1',
     isConnected: true,
@@ -95,7 +96,9 @@ function createWorld(columns: Row = {}, channel: Row = {}) {
     {
       getPublishStatus: (_token: string, publishId: string) =>
         world.onStatus(publishId),
-      refreshToken: async () => ({ accessToken: 'access-token' }),
+      refreshToken: async () => ({
+        accessToken: EncryptionUtil.encrypt('access-token'),
+      }),
     } as never,
     {
       patch: async (_id: string, data: Row) => Object.assign(credential, data),

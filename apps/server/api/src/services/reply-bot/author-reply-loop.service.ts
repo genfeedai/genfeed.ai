@@ -333,12 +333,7 @@ export class AuthorReplyLoopService implements OnModuleInit {
           mode: 'skipped',
         };
       }
-      let userAccessToken: string | undefined;
-      try {
-        userAccessToken = EncryptionUtil.decrypt(credential.accessToken);
-      } catch {
-        userAccessToken = credential.accessToken;
-      }
+      const userAccessToken = EncryptionUtil.decrypt(credential.accessToken);
       const result =
         await this.xActivitySubscriptionService.ensureSubscriptionForUser({
           externalUserId: credential.externalId,

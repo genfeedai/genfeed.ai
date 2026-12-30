@@ -120,6 +120,15 @@ on v0.3.43, in the server image, before it upgrades further:
 cd apps/server/api && bun run migrate:credentials
 ```
 
+The command needs `DATABASE_URL` and `TOKEN_ENCRYPTION_KEY`. The self-hosted container sets
+both only for its own process, so a shell opened in it with `docker compose exec` sets them
+first. Use your own database values if you changed the defaults:
+
+```sh
+export TOKEN_ENCRYPTION_KEY="${TOKEN_ENCRYPTION_KEY:-$(cat /data/.encryption-key)}"
+export DATABASE_URL="${DATABASE_URL:-postgresql://${POSTGRES_USER:-genfeed}:${POSTGRES_PASSWORD:-genfeed_local}@${POSTGRES_HOST:-postgres}:5432/${POSTGRES_DB:-genfeed}}"
+```
+
 A bot token or provider key that still gives the error is saved again in the app, and an
 account is reconnected.
 

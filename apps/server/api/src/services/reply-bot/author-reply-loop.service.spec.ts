@@ -159,6 +159,34 @@ describe('AuthorReplyLoopService', () => {
     );
   });
 
+  it('never sends a stored X token it cannot decrypt', async () => {
+    replyBotConfigsService.find.mockResolvedValue([]);
+    prisma.credential.findMany.mockResolvedValue([{ id: 'cred-1' }]);
+    replyBotConfigsService.create.mockResolvedValue({
+      id: 'bot-1',
+      isActive: true,
+    });
+    credentialsService.findOne.mockResolvedValue({
+      accessToken: 'plain-token',
+      externalId: 'x-user-1',
+      id: 'cred-1',
+    });
+
+    const result = await service.ensureAuthorResponder({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    });
+
+    expect(result.xActivity).toEqual({
+      message: expect.stringContaining('not in the supported encrypted format'),
+      mode: 'skipped',
+    });
+    expect(
+      xActivitySubscriptionService.ensureSubscriptionForUser,
+    ).not.toHaveBeenCalled();
+  });
+
   it('lists unreplied comments on brand posts', async () => {
     replyBotConfigsService.find.mockResolvedValue([
       {
