@@ -30,7 +30,7 @@ vi.mock('@/services/api/analytics.service', () => ({
 }));
 
 import { useMobileAuth } from '@/contexts/auth-context';
-import { useAnalytics, useTopContent } from '@/hooks/use-analytics';
+import { useAnalytics } from '@/hooks/use-analytics';
 import { analyticsService } from '@/services/api/analytics.service';
 import { loadRequestScope } from '@/services/api/request-scope';
 
@@ -174,57 +174,5 @@ describe('useAnalytics', () => {
     expect(result.current.error?.message).toBe('Not authenticated');
     expect(analyticsService.getOverview).not.toHaveBeenCalled();
     expect(loadRequestScope).not.toHaveBeenCalled();
-  });
-});
-
-describe('useTopContent', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(useMobileAuth).mockReturnValue({
-      getToken: vi.fn().mockResolvedValue('test-token'),
-      isLoaded: true,
-      isSignedIn: true,
-      refreshSession: vi.fn(),
-      signInWithEmail: vi.fn(),
-      signOut: vi.fn(),
-      user: null,
-    } as unknown as ReturnType<typeof useMobileAuth>);
-  });
-
-  it('reads live top-post attributes', async () => {
-    vi.mocked(analyticsService.getTopContent).mockResolvedValue({
-      data: [
-        {
-          attributes: {
-            label: 'Launch',
-            platform: 'x',
-            postId: 'post-1',
-            totalViews: 10,
-          },
-          id: 'post-1',
-          type: 'analytics-top-post',
-        },
-      ],
-    } as never);
-
-    const { result } = renderHook(() => useTopContent({ limit: 3 }));
-
-    await waitFor(() => {
-      expect(result.current.isLoading).toBe(false);
-    });
-
-    expect(result.current.topContent).toEqual([
-      {
-        label: 'Launch',
-        platform: 'x',
-        postId: 'post-1',
-        totalViews: 10,
-      },
-    ]);
-    expect(analyticsService.getTopContent).toHaveBeenCalledWith(
-      'test-token',
-      scope,
-      { limit: 3 },
-    );
   });
 });

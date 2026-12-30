@@ -4,7 +4,6 @@ import {
 } from '@genfeedai/contracts/constants/type-guards.constant';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMobileAuth } from '@/contexts/auth-context';
-import { useAsyncList } from '@/hooks/use-async-data';
 import {
   type AnalyticsQueryOptions,
   analyticsService,
@@ -189,29 +188,5 @@ export function useAnalytics(options?: AnalyticsQueryOptions) {
     error,
     isLoading,
     refetch: fetchAnalytics,
-  };
-}
-
-export function useTopContent(options?: AnalyticsQueryOptions) {
-  const fetchTop = useCallback(
-    async (token: string, opts?: AnalyticsQueryOptions) => {
-      const scope = await loadRequestScope(token);
-      const response = await analyticsService.getTopContent(token, scope, opts);
-      return { data: readTopPosts(response.data ?? []) };
-    },
-    [],
-  );
-
-  const result = useAsyncList<TopPostView, AnalyticsQueryOptions>(
-    fetchTop,
-    'topContent',
-    { options },
-  );
-
-  return {
-    error: result.error,
-    isLoading: result.isLoading,
-    refetch: result.refetch,
-    topContent: result.data,
   };
 }

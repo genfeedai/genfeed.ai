@@ -2018,14 +2018,6 @@
     "viewDetails": "View Details",
     "cancel": "Cancel"
   },
-  "modalAvatar": {
-    "generateVideo": "Generate Video",
-    "avatar": "Avatar",
-    "text": "Text",
-    "enterAText": "Enter a text",
-    "cancel": "Cancel",
-    "video": "Video"
-  },
   "modalVoiceClone": {
     "voiceName": "Voice name",
     "myVoice": "My Voice",

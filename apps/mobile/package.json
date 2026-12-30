@@ -5,7 +5,6 @@
     "@genfeedai/helpers": "workspace:*",
     "@genfeedai/ui": "workspace:*",
     "@react-native-async-storage/async-storage": "3.1.1",
-    "@react-native-community/netinfo": "12.0.1",
     "@sentry/react-native": "8.39.0",
     "expo": "58.1.2",
     "expo-apple-authentication": "58.0.3",

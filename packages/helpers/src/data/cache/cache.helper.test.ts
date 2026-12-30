@@ -2,9 +2,8 @@ import {
   createCacheKey,
   createLocalStorageCache,
   isCacheExpired,
-  MemoryCache,
 } from '@helpers/data/cache/cache.helper';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 function createStorage(): Storage {
   const entries = new Map<string, string>();
@@ -43,83 +42,6 @@ function restoreBrowserStorage(
 
   Reflect.deleteProperty(globalThis, name);
 }
-
-describe('MemoryCache', () => {
-  let cache: MemoryCache<string>;
-
-  beforeEach(() => {
-    vi.useFakeTimers();
-    cache = new MemoryCache<string>(1000, 10); // 1 s TTL, 10 max
-  });
-
-  afterEach(() => {
-    cache.destroy();
-    vi.useRealTimers();
-  });
-
-  it('stores and retrieves a value', () => {
-    cache.set('key', 'value');
-    expect(cache.get('key')).toBe('value');
-  });
-
-  it('returns undefined for a missing key', () => {
-    expect(cache.get('ghost')).toBeUndefined();
-  });
-
-  it('returns undefined after TTL expires', () => {
-    cache.set('k', 'v');
-    vi.advanceTimersByTime(2000);
-    expect(cache.get('k')).toBeUndefined();
-  });
-
-  it('respects custom TTL per entry', () => {
-    cache.set('short', 's', 500);
-    cache.set('long', 'l', 5000);
-    vi.advanceTimersByTime(800);
-    expect(cache.get('short')).toBeUndefined();
-    expect(cache.get('long')).toBe('l');
-  });
-
-  it('reports has() correctly', () => {
-    cache.set('present', 'yes');
-    expect(cache.has('present')).toBe(true);
-    expect(cache.has('absent')).toBe(false);
-  });
-
-  it('deletes a specific key', () => {
-    cache.set('del', 'me');
-    expect(cache.delete('del')).toBe(true);
-    expect(cache.get('del')).toBeUndefined();
-  });
-
-  it('clears all keys', () => {
-    cache.set('a', '1');
-    cache.set('b', '2');
-    cache.clear();
-    expect(cache.get('a')).toBeUndefined();
-    expect(cache.get('b')).toBeUndefined();
-  });
-
-  it('reports current size', () => {
-    expect(cache.size()).toBe(0);
-    cache.set('a', '1');
-    cache.set('b', '2');
-    expect(cache.size()).toBe(2);
-    cache.delete('a');
-    expect(cache.size()).toBe(1);
-  });
-
-  it('evicts oldest entry when maxSize is reached', () => {
-    const small = new MemoryCache<number>(60000, 3);
-    small.set('a', 1);
-    small.set('b', 2);
-    small.set('c', 3);
-    small.set('d', 4); // 'a' should be evicted
-    expect(small.get('a')).toBeUndefined();
-    expect(small.get('d')).toBe(4);
-    small.destroy();
-  });
-});
 
 describe('createCacheKey', () => {
   it('joins primitive parts with ":"', () => {

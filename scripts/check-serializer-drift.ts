@@ -424,18 +424,6 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
   'reply-bot-config:ReplyBotConfig': ['platform', 'schedule', 'templateId'],
   // Derived at read time from the last run's execution and from the cron.
   'scheduled-conversation:ScheduledConversation': ['lastStatus', 'nextRunAt'],
-  'subscription-attribution:SubscriptionAttribution': [
-    'amount',
-    'currency',
-    'email',
-    'expiresAt',
-    'plan',
-    'source',
-    'status',
-    'stripeCustomerId',
-    'subscribedAt',
-    'utm',
-  ],
   'studio-generate-draft:StudioGenerateDraft': ['droppedReferenceIds'],
   'studio-look:StudioLook': [],
   'subscription:Subscription': [],

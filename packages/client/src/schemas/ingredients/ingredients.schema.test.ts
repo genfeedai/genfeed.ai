@@ -1,5 +1,4 @@
 import {
-  ingredientAvatarSchema,
   ingredientCategorySchema,
   ingredientClipSchema,
   ingredientImageToVideoSchema,
@@ -91,30 +90,6 @@ describe('ingredient schemas', () => {
       expect(ingredientClipSchema.safeParse({ url: 'bad' }).success).toBe(
         false,
       );
-    });
-  });
-
-  describe('ingredientAvatarSchema', () => {
-    it('accepts valid', () => {
-      expect(
-        ingredientAvatarSchema.safeParse({
-          avatar: 'a',
-          category: 'video',
-          text: 'Hi',
-          voice: 'v',
-        }).success,
-      ).toBe(true);
-    });
-
-    it('rejects empty voice', () => {
-      expect(
-        ingredientAvatarSchema.safeParse({
-          avatar: 'a',
-          category: 'video',
-          text: 'Hi',
-          voice: '',
-        }).success,
-      ).toBe(false);
     });
   });
 

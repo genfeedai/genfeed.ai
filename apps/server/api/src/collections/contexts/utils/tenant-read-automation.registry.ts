@@ -29,7 +29,6 @@ import { AgentOrchestratorController } from '@api/services/agent-orchestrator/ag
 import { AgentThreadRuntimeController } from '@api/services/agent-threading/controllers/agent-thread-runtime.controller';
 import { GenerationHarnessController } from '@api/services/harness/generation-harness.controller';
 import { TurboRunController } from '@api/services/turbo-run/turbo-run.controller';
-import { AgentWorkflowsController } from '@api/workflows/agent-workflows.controller';
 
 export const TENANT_READ_AUTOMATION_ROUTES = [
   {
@@ -397,12 +396,6 @@ export const TENANT_READ_AUTOMATION_ROUTES = [
     controller: GenerationHarnessController,
     handler: 'get',
     route: '/v1/generation-harness/settings',
-    policy: 'selected',
-  },
-  {
-    controller: AgentWorkflowsController,
-    handler: 'getWorkflow',
-    route: '/v1/agent-workflows/{workflowId}',
     policy: 'selected',
   },
 ] as const;

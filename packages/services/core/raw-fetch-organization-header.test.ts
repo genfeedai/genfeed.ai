@@ -5,7 +5,6 @@ import {
   installMockFetch,
   resourceDocument,
 } from '@services/__mocks__/http.mock';
-import { SubscriptionAttributionService } from '@services/analytics/subscription-attribution.service';
 import { WorkflowExecutionsService } from '@services/automation/workflow-executions.service';
 import {
   clearRequestOrganizationId,
@@ -32,14 +31,6 @@ const rawFetchClients: Array<{
   payload: unknown;
   send: () => Promise<unknown>;
 }> = [
-  {
-    name: 'SubscriptionAttributionService',
-    payload: { subscriptions: 1 },
-    send: () =>
-      SubscriptionAttributionService.getInstance(
-        token,
-      ).getContentSubscriptionStats('content_1'),
-  },
   {
     name: 'WorkflowExecutionsService',
     payload: resourceDocument({ status: 'running' }, { id: 'exec_1' }),

@@ -3,13 +3,6 @@ interface CacheEntry<T> {
   expires: number;
 }
 
-export interface CacheStats {
-  size: number;
-  hits: number;
-  misses: number;
-  hitRate: number;
-}
-
 export interface CacheConfig {
   prefix?: string;
   /**
@@ -23,80 +16,6 @@ export interface CacheConfig {
   onSet?: (key: string, value: unknown) => void;
   onGet?: (key: string, value: unknown) => void;
   onRemove?: (key: string) => void;
-}
-
-export class MemoryCache<T> {
-  private cache = new Map<string, { value: T; expiry: number }>();
-  private cleanupInterval: NodeJS.Timeout | null = null;
-
-  constructor(
-    private readonly ttlMs: number = 5 * 60 * 1000,
-    private readonly maxSize: number = 1000,
-  ) {
-    this.cleanupInterval = setInterval(() => this.cleanup(), 60 * 1000);
-  }
-
-  get(key: string): T | undefined {
-    const entry = this.cache.get(key);
-    if (!entry) {
-      return undefined;
-    }
-
-    if (Date.now() > entry.expiry) {
-      this.cache.delete(key);
-      return undefined;
-    }
-
-    return entry.value;
-  }
-
-  set(key: string, value: T, customTtlMs?: number): void {
-    if (this.cache.size >= this.maxSize) {
-      const firstKey = this.cache.keys().next().value;
-      if (firstKey) {
-        this.cache.delete(firstKey);
-      }
-    }
-
-    const ttl = customTtlMs ?? this.ttlMs;
-    this.cache.set(key, {
-      expiry: Date.now() + ttl,
-      value,
-    });
-  }
-
-  has(key: string): boolean {
-    return this.get(key) !== undefined;
-  }
-
-  delete(key: string): boolean {
-    return this.cache.delete(key);
-  }
-
-  clear(): void {
-    this.cache.clear();
-  }
-
-  size(): number {
-    return this.cache.size;
-  }
-
-  private cleanup(): void {
-    const now = Date.now();
-    for (const [key, entry] of this.cache.entries()) {
-      if (now > entry.expiry) {
-        this.cache.delete(key);
-      }
-    }
-  }
-
-  destroy(): void {
-    if (this.cleanupInterval) {
-      clearInterval(this.cleanupInterval);
-      this.cleanupInterval = null;
-    }
-    this.clear();
-  }
 }
 
 export function createCacheKey(...parts: unknown[]): string {

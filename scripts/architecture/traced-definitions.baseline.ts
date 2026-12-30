@@ -90,7 +90,6 @@ export const TRACED_DEFINITIONS_BASELINE: Readonly<Record<string, number>> = {
   'apps/server/api/src/collections/models/utils/model-provider-offer-quote.util.ts': 1,
   'apps/server/api/src/collections/models/utils/model-reviewed-fal-video-output-contract.util.ts': 1,
   'apps/server/api/src/collections/models/utils/model-reviewed-replicate-output-contract.util.ts': 1,
-  'apps/server/api/src/collections/models/utils/openrouter-text-contract.util.ts': 1,
   'apps/server/api/src/collections/organization-settings/utils/organization-automation-settings.util.ts': 1,
   'apps/server/api/src/collections/outliers/services/breakout-baseline-receipt.util.ts': 1,
   'apps/server/api/src/collections/outliers/services/breakout-capacity-plan.util.ts': 2,

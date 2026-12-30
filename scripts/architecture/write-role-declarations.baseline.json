@@ -155,7 +155,6 @@
   "apps/server/api/src/collections/speech/controllers/speech.controller.ts": 2,
   "apps/server/api/src/collections/studio-generate-drafts/controllers/studio-generate-drafts.controller.ts": 1,
   "apps/server/api/src/collections/studio-looks/controllers/studio-looks.controller.ts": 3,
-  "apps/server/api/src/collections/subscription-attributions/controllers/subscription-attributions.controller.ts": 1,
   "apps/server/api/src/collections/tags/controllers/tags.controller.ts": 2,
   "apps/server/api/src/collections/task-comments/controllers/task-comments.controller.ts": 2,
   "apps/server/api/src/collections/tasks/controllers/ingredient-review-requests.controller.ts": 1,
@@ -300,6 +299,5 @@
   "apps/server/api/src/services/uploads/presigned-upload.controller.ts": 2,
   "apps/server/api/src/shared/controllers/base-crud/base-crud.controller.ts": 3,
   "apps/server/api/src/skills-pro/controllers/skill-checkout.controller.ts": 1,
-  "apps/server/api/src/skills-pro/controllers/skill-download.controller.ts": 2,
-  "apps/server/api/src/workflows/agent-workflows.controller.ts": 2
+  "apps/server/api/src/skills-pro/controllers/skill-download.controller.ts": 2
 }

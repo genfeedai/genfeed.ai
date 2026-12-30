@@ -157,24 +157,3 @@ export interface ILinkOrganizationInput {
   organizationId: string;
   actorUserId: string;
 }
-
-export interface IBillingAccountMigrationClassification {
-  organizationId: string;
-  classification:
-    | 'unambiguous'
-    | 'missing'
-    | 'stale'
-    | 'foreign'
-    | 'duplicate'
-    | 'ambiguous';
-  reason: string;
-}
-
-export interface IBillingAccountMigrationReport {
-  dryRun: boolean;
-  classified: IBillingAccountMigrationClassification[];
-  createdAccounts: number;
-  linkedOrganizations: number;
-  attributedTransactions: number;
-  quarantined: number;
-}
