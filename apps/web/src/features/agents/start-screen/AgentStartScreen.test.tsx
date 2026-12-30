@@ -158,7 +158,7 @@ describe('AgentStartScreen', () => {
     );
   });
 
-  it('keeps every picture in its own shape and puts wide ones first', () => {
+  it('keeps every picture in its own shape', () => {
     mocks.media.outputs = [
       {
         aspectRatio: '1080 / 1920',
@@ -184,10 +184,57 @@ describe('AgentStartScreen', () => {
     renderStartScreen();
 
     expect(tileShapes('Start here').slice(0, 3)).toEqual([
-      '16 / 9',
       '1080 / 1920',
       '1024 / 1024',
+      '16 / 9',
     ]);
+  });
+
+  it('plays an item’s own video only while the pointer is on it', () => {
+    mocks.media.outputs = [
+      {
+        aspectRatio: '9 / 16',
+        id: 'clip',
+        pictureUrl: 'https://cdn.test/clip.webp',
+        prompt: 'A clip',
+        videoUrl: 'https://cdn.test/clip.mp4',
+      },
+    ];
+    renderStartScreen();
+    const [clip, picture] = sectionCards('Start here');
+    const videoOf = (button: HTMLElement) =>
+      cardOf(button).querySelector('video');
+    expect(videoOf(clip)).toBeNull();
+
+    fireEvent.mouseEnter(clip);
+    expect(videoOf(clip)).toHaveAttribute('src', 'https://cdn.test/clip.mp4');
+    fireEvent.mouseLeave(clip);
+    expect(videoOf(clip)).toBeNull();
+
+    fireEvent.mouseEnter(picture);
+    expect(videoOf(picture)).toBeNull();
+  });
+
+  it('keeps the picture when its video cannot play', () => {
+    mocks.media.outputs = [
+      {
+        aspectRatio: '9 / 16',
+        id: 'gone',
+        pictureUrl: 'https://cdn.test/gone.webp',
+        prompt: 'Gone',
+        videoUrl: 'https://cdn.test/gone.mp4',
+      },
+    ];
+    renderStartScreen();
+    const [card] = sectionCards('Start here');
+    fireEvent.mouseEnter(card);
+    fireEvent.error(cardOf(card).querySelector('video') as HTMLVideoElement);
+
+    expect(cardOf(card).querySelector('video')).toBeNull();
+    expect(cardOf(card).querySelector('img')).toHaveAttribute(
+      'src',
+      'https://cdn.test/gone.webp',
+    );
   });
 
   it('loads in the shape of the result and holds Techniques back until then', () => {
@@ -265,14 +312,12 @@ describe('pickTechniques', () => {
     },
   });
 
-  it('puts curated templates first and keeps eight', () => {
+  it('puts curated templates first and keeps twelve', () => {
     const picked = pickTechniques([
       template('a', image('a')),
       template('b', { ...image('b'), featuredRank: 2 }),
       template('c', { ...image('c'), featuredRank: 1 }),
-      ...['d', 'e', 'f', 'g', 'h', 'i', 'j'].map((id) =>
-        template(id, image(id)),
-      ),
+      ...[...'defghijklmn'].map((id) => template(id, image(id))),
     ]);
 
     expect(picked.map((item) => item.template.id)).toEqual([
@@ -284,6 +329,10 @@ describe('pickTechniques', () => {
       'f',
       'g',
       'h',
+      'i',
+      'j',
+      'k',
+      'l',
     ]);
   });
 
@@ -301,8 +350,14 @@ describe('pickTechniques', () => {
         template('no-picture', { featuredRank: 1 }),
         template('no-poster', video()),
         template('poster', video('https://cdn.test/poster.webp')),
-      ]).map(({ pictureUrl, template: { id } }) => [id, pictureUrl]),
-    ).toEqual([['poster', 'https://cdn.test/poster.webp']]);
+      ]).map(({ pictureUrl, template: { id }, videoUrl }) => [
+        id,
+        pictureUrl,
+        videoUrl,
+      ]),
+    ).toEqual([
+      ['poster', 'https://cdn.test/poster.webp', 'https://cdn.test/clip.mp4'],
+    ]);
   });
 });
 
@@ -314,7 +369,7 @@ describe('pickCatalogTechniques', () => {
       catalogKeys.has(id),
     );
 
-    expect(picked).toHaveLength(8);
+    expect(picked).toHaveLength(12);
     expect(
       picked.slice(0, showcase.length).map(({ template: { id } }) => id),
     ).toEqual(showcase);

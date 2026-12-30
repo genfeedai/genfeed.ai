@@ -10,6 +10,7 @@ import {
   getIngredientPreviewUrl,
   isPlaceholderPreviewUrl,
 } from '@genfeedai/utils/media/ingredient-preview.util';
+import { isVideoIngredient } from '@genfeedai/utils/media/ingredient-type.util';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { IngredientsService } from '@services/content/ingredients.service';
 import type {
@@ -32,6 +33,17 @@ const STALE_TIME_MS = 60_000;
 const YOUTUBE_ASPECT_RATIO = '16 / 9';
 const NO_OUTPUTS: AgentStartOutput[] = [];
 const NO_TRENDS: AgentStartTrend[] = [];
+
+/** A video's own file; none once it has expired or while it is not ready. */
+function getVideoUrl(ingredient: IIngredient): string | undefined {
+  const url = ingredient.ingredientUrl;
+  return isVideoIngredient(ingredient) &&
+    !ingredient.storageExpiredAt &&
+    url &&
+    !isPlaceholderPreviewUrl(url)
+    ? url
+    : undefined;
+}
 
 /** The newest outputs that have both a real picture and their own prompt. */
 export function pickStartOutputs(
@@ -57,6 +69,7 @@ export function pickStartOutputs(
         id: ingredient.id,
         pictureUrl,
         prompt,
+        videoUrl: getVideoUrl(ingredient),
       });
     }
   }

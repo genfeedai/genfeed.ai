@@ -35,7 +35,31 @@ describe('pickStartOutputs', () => {
         id: 'good',
         pictureUrl: 'https://cdn.test/good.webp',
         prompt: 'Prompt good',
+        videoUrl: undefined,
       },
+    ]);
+  });
+
+  it('brings a video’s own file along until it expires', () => {
+    const clip = (id: string, overrides: Partial<IIngredient> = {}) =>
+      output(id, {
+        category: IngredientCategory.VIDEO,
+        ingredientUrl: `https://cdn.test/videos/${id}`,
+        thumbnailUrl: `https://cdn.test/${id}.webp`,
+        ...overrides,
+      });
+    const picked = pickStartOutputs([
+      clip('playable'),
+      clip('expired', { storageExpiredAt: '2026-01-01T00:00:00Z' }),
+      clip('rendering', {
+        ingredientUrl: `${EnvironmentService.assetsEndpoint}/placeholders/portrait.jpg`,
+      }),
+    ]);
+
+    expect(picked.map(({ videoUrl }) => videoUrl)).toEqual([
+      'https://cdn.test/videos/playable',
+      undefined,
+      undefined,
     ]);
   });
 
