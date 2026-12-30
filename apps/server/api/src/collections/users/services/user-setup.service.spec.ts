@@ -91,8 +91,6 @@ describe('UserSetupService', () => {
         favoriteModelKeys: [],
         isAdvancedMode: false,
         isFirstLogin: true,
-        isMenuCollapsed: false,
-        isSidebarProgressCollapsed: false,
         isVerified: false,
         theme: 'system',
         userId: ADA,

@@ -174,54 +174,6 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       organization: 'organizationId',
     },
   },
-  AdOptimizationAuditLog: {
-    allFields: [
-      'createdAt',
-      'data',
-      'id',
-      'isDeleted',
-      'organization',
-      'organizationId',
-      'updatedAt',
-    ],
-    listFields: [],
-    enumFields: {},
-    relationIdFields: {
-      organization: 'organizationId',
-    },
-  },
-  AdOptimizationConfig: {
-    allFields: [
-      'config',
-      'createdAt',
-      'id',
-      'isDeleted',
-      'organization',
-      'organizationId',
-      'updatedAt',
-    ],
-    listFields: [],
-    enumFields: {},
-    relationIdFields: {
-      organization: 'organizationId',
-    },
-  },
-  AdOptimizationRecommendation: {
-    allFields: [
-      'createdAt',
-      'data',
-      'id',
-      'isDeleted',
-      'organization',
-      'organizationId',
-      'updatedAt',
-    ],
-    listFields: [],
-    enumFields: {},
-    relationIdFields: {
-      organization: 'organizationId',
-    },
-  },
   AdPerformance: {
     allFields: [
       'adPlatform',
@@ -561,7 +513,6 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'thread',
       'threadId',
       'toolCalls',
-      'toolResults',
       'updatedAt',
       'user',
       'userId',
@@ -691,7 +642,6 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'campaignLeads',
       'campaigns',
       'eventRuns',
-      'executionReadScopes',
       'ingredients',
       'opportunities',
       'platforms',
@@ -793,7 +743,6 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'contextStates',
       'deviceCommands',
       'events',
-      'executionReadScopes',
       'inboundTransfers',
       'memoryEntryIds',
       'messages',
@@ -1652,7 +1601,6 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'dashboardLayouts',
       'distributions',
       'editorProjects',
-      'executionReadDependencies',
       'folders',
       'generationPromptSnapshots',
       'harnessProfileRevisions',
@@ -4729,8 +4677,6 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'contentHashA',
       'contentHashB',
       'createdAt',
-      'decidedAt',
-      'decidedByUserId',
       'excerptA',
       'excerptB',
       'id',
@@ -5653,7 +5599,6 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
   },
   Member: {
     allFields: [
-      'authProviderMembershipId',
       'createdAt',
       'currentBrand',
       'currentBrandId',
@@ -6326,7 +6271,6 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'metadata',
       'onboardingCompleted',
       'prefix',
-      'proactiveWelcomeDismissed',
       'settings',
       'slug',
       'updatedAt',
@@ -6338,9 +6282,6 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'activities',
       'adBulkUploadJobs',
       'adCreativeMappings',
-      'adOptimizationAuditLogs',
-      'adOptimizationConfigs',
-      'adOptimizationRecommendations',
       'adPerformances',
       'adWatchedAdvertisers',
       'agentCampaigns',
@@ -8296,12 +8237,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'homeAppId',
       'id',
       'isAdvancedMode',
-      'isAgentAssetsPanelOpen',
       'isDeleted',
       'isFirstLogin',
       'isMcpApprovalRequired',
-      'isMenuCollapsed',
-      'isSidebarProgressCollapsed',
       'isSidebarProgressVisible',
       'isTrendNotificationsEmail',
       'isTrendNotificationsInApp',
@@ -10372,7 +10310,6 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'progress',
       'purgeAfterHours',
       'purgeAt',
-      'readScope',
       'remainingDurationMs',
       'result',
       'retentionPolicy',
@@ -10441,50 +10378,6 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
     enumFields: {},
     relationIdFields: {
       execution: 'executionId',
-    },
-  },
-  WorkflowExecutionReadBrandDependency: {
-    allFields: [
-      'brand',
-      'brandId',
-      'createdAt',
-      'executionId',
-      'organizationId',
-      'scope',
-    ],
-    listFields: [],
-    enumFields: {},
-    relationIdFields: {
-      brand: 'brandId',
-    },
-  },
-  WorkflowExecutionReadScope: {
-    allFields: [
-      'batchChildVersion',
-      'batchChildVersionId',
-      'coverage',
-      'createdAt',
-      'execution',
-      'executionId',
-      'family',
-      'isDeleted',
-      'organizationId',
-      'proactiveStrategy',
-      'proactiveStrategyId',
-      'proactiveThread',
-      'proactiveThreadId',
-      'producer',
-      'protocolVersion',
-      'rootContentHash',
-      'scopeClass',
-    ],
-    listFields: ['dependencies'],
-    enumFields: {},
-    relationIdFields: {
-      batchChildVersion: 'batchChildVersionId',
-      execution: 'executionId',
-      proactiveStrategy: 'proactiveStrategyId',
-      proactiveThread: 'proactiveThreadId',
     },
   },
   WorkflowNodeClaim: {
@@ -10565,7 +10458,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'workflow',
       'workflowId',
     ],
-    listFields: ['batchReadScopes', 'executions', 'nodeContinuations'],
+    listFields: ['executions', 'nodeContinuations'],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -10635,15 +10528,6 @@ export const PRISMA_RELATION_METADATA: Readonly<
   AdCreativeMapping: {
     organization: ['Organization', 'required', 'organizationId'],
     brand: ['Brand', 'optional', 'brandId'],
-  },
-  AdOptimizationAuditLog: {
-    organization: ['Organization', 'required', 'organizationId'],
-  },
-  AdOptimizationConfig: {
-    organization: ['Organization', 'required', 'organizationId'],
-  },
-  AdOptimizationRecommendation: {
-    organization: ['Organization', 'required', 'organizationId'],
   },
   AdPerformance: {
     organization: ['Organization', 'required', 'organizationId'],
@@ -10732,7 +10616,6 @@ export const PRISMA_RELATION_METADATA: Readonly<
     campaigns: ['AgentCampaign', 'list'],
     campaignLeads: ['AgentCampaign', 'list'],
     turboRuns: ['TurboRun', 'list'],
-    executionReadScopes: ['WorkflowExecutionReadScope', 'list'],
   },
   AgentStrategyOpportunity: {
     strategy: ['AgentStrategy', 'required', 'strategyId'],
@@ -10765,7 +10648,6 @@ export const PRISMA_RELATION_METADATA: Readonly<
     contextStates: ['ThreadContextState', 'list'],
     tasks: ['Task', 'list'],
     scheduledConversations: ['ScheduledConversation', 'list'],
-    executionReadScopes: ['WorkflowExecutionReadScope', 'list'],
   },
   AgentThreadEvent: {
     organization: ['Organization', 'required', 'organizationId'],
@@ -11032,7 +10914,6 @@ export const PRISMA_RELATION_METADATA: Readonly<
     skillResolutions: ['SkillResolution', 'list'],
     generationPromptSnapshots: ['GenerationPromptSnapshot', 'list'],
     referralCodes: ['ReferralCode', 'list'],
-    executionReadDependencies: ['WorkflowExecutionReadBrandDependency', 'list'],
   },
   BrandInterview: {
     organization: ['Organization', 'required', 'organizationId'],
@@ -12001,9 +11882,6 @@ export const PRISMA_RELATION_METADATA: Readonly<
     trendRemixLineages: ['TrendRemixLineage', 'list'],
     adBulkUploadJobs: ['AdBulkUploadJob', 'list'],
     adCreativeMappings: ['AdCreativeMapping', 'list'],
-    adOptimizationConfigs: ['AdOptimizationConfig', 'list'],
-    adOptimizationAuditLogs: ['AdOptimizationAuditLog', 'list'],
-    adOptimizationRecommendations: ['AdOptimizationRecommendation', 'list'],
     adPerformances: ['AdPerformance', 'list'],
     adWatchedAdvertisers: ['AdWatchedAdvertiser', 'list'],
     researchCollectionJobs: ['ResearchCollectionJob', 'list'],
@@ -12859,26 +12737,9 @@ export const PRISMA_RELATION_METADATA: Readonly<
     agentUntrustedContentAudits: ['AgentUntrustedContentAudit', 'list'],
     clipperGenerationProject: ['ClipperProject', 'optional'],
     clipperContinuityProject: ['ClipperProject', 'optional'],
-    readScope: ['WorkflowExecutionReadScope', 'optional'],
   },
   WorkflowExecutionNodeResult: {
     execution: ['WorkflowExecution', 'required', 'executionId'],
-  },
-  WorkflowExecutionReadBrandDependency: {
-    scope: [
-      'WorkflowExecutionReadScope',
-      'required',
-      'executionId',
-      'executionId',
-    ],
-    brand: ['Brand', 'required', 'brandId'],
-  },
-  WorkflowExecutionReadScope: {
-    execution: ['WorkflowExecution', 'required', 'executionId'],
-    proactiveStrategy: ['AgentStrategy', 'optional', 'proactiveStrategyId'],
-    proactiveThread: ['AgentThread', 'optional', 'proactiveThreadId'],
-    batchChildVersion: ['WorkflowVersion', 'optional', 'batchChildVersionId'],
-    dependencies: ['WorkflowExecutionReadBrandDependency', 'list'],
   },
   WorkflowNodeClaim: {
     execution: ['WorkflowExecution', 'required', 'executionId'],
@@ -12896,7 +12757,6 @@ export const PRISMA_RELATION_METADATA: Readonly<
     currentFor: ['Workflow', 'optional'],
     executions: ['WorkflowExecution', 'list'],
     nodeContinuations: ['WorkflowNodeContinuation', 'list'],
-    batchReadScopes: ['WorkflowExecutionReadScope', 'list'],
   },
   WorkspaceInboxRead: {
     organization: ['Organization', 'required', 'organizationId'],
@@ -13069,7 +12929,6 @@ export const PRISMA_BRAND_COLUMNS: Readonly<
   VisualRevision: { brandId: 'required' },
   WarmupAccount: { brandId: 'optional' },
   Workflow: { brandId: 'optional', defaultRecurringBrandId: 'optional' },
-  WorkflowExecutionReadBrandDependency: { brandId: 'required' },
 };
 
 /** Model -> database table, as raw SQL names it. */
@@ -13079,9 +12938,6 @@ export const PRISMA_TABLE_NAMES: Readonly<Record<string, string>> = {
   Activity: 'activities',
   AdBulkUploadJob: 'ad_bulk_upload_jobs',
   AdCreativeMapping: 'ad_creative_mappings',
-  AdOptimizationAuditLog: 'ad_optimization_audit_logs',
-  AdOptimizationConfig: 'ad_optimization_configs',
-  AdOptimizationRecommendation: 'ad_optimization_recommendations',
   AdPerformance: 'ad_performance',
   AdWatchedAdvertiser: 'ad_watched_advertisers',
   AgentAuthRegistration: 'agent_auth_registrations',
@@ -13404,9 +13260,6 @@ export const PRISMA_TABLE_NAMES: Readonly<Record<string, string>> = {
   WorkflowCatalogPin: 'workflow_catalog_pins',
   WorkflowExecution: 'workflow_executions',
   WorkflowExecutionNodeResult: 'workflow_execution_node_results',
-  WorkflowExecutionReadBrandDependency:
-    'workflow_execution_read_brand_dependencies',
-  WorkflowExecutionReadScope: 'workflow_execution_read_scopes',
   WorkflowNodeClaim: 'workflow_node_claims',
   WorkflowNodeContinuation: 'workflow_node_continuations',
   WorkflowVersion: 'workflow_versions',

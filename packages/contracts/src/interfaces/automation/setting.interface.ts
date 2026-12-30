@@ -14,7 +14,6 @@ export interface ISetting extends IBaseEntity {
   locale?: AppLocale;
   isVerified: boolean;
   isFirstLogin: boolean;
-  isMenuCollapsed: boolean;
   isAdvancedMode: boolean;
 
   // Trend notification preferences
@@ -65,10 +64,8 @@ export interface ISetting extends IBaseEntity {
   defaultVoiceModel?: string | null;
   defaultCopywritingModel?: string | null;
   defaultRewritingModel?: string | null;
-  isAgentAssetsPanelOpen?: boolean;
   generationPriority?: GenerationPriority;
   dashboardPreferences?: DashboardPreferences;
-  isSidebarProgressCollapsed?: boolean;
   isSidebarProgressVisible?: boolean;
   /** Saved default agent mode (#4672) applied to new agent threads. */
   agentMode?: AgentThreadMode;
