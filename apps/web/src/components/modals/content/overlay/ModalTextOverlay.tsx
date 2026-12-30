@@ -32,6 +32,9 @@ import { useState } from 'react';
 /** Keeps the video's own font (the one picked in the prompt bar). */
 const DEFAULT_FONT = 'default';
 
+const POSITIONS = ['top', 'center', 'bottom'] as const;
+type Position = (typeof POSITIONS)[number];
+
 export default function ModalTextOverlay({
   video,
   onConfirm,
@@ -46,8 +49,7 @@ export default function ModalTextOverlay({
   );
 
   const [text, setText] = useState('');
-  const [position, setPosition] = useState('center');
-  const [fontSize, setFontSize] = useState('medium');
+  const [position, setPosition] = useState<Position>('center');
   const [fontFamily, setFontFamily] = useState(DEFAULT_FONT);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<ITextOverlayErrors>({});
@@ -74,7 +76,6 @@ export default function ModalTextOverlay({
       const service = (await getVideosService()) as VideosService;
       await service.postTextOverlay(video.id, {
         ...(fontFamily !== DEFAULT_FONT ? { fontFamily } : {}),
-        fontSize,
         position,
         text: text.trim(),
       });
@@ -98,7 +99,6 @@ export default function ModalTextOverlay({
     closeModal(ModalEnum.TEXT_OVERLAY);
     setText('');
     setPosition('center');
-    setFontSize('medium');
     setFontFamily(DEFAULT_FONT);
     setErrors({});
     setError(null); // Clear error when closing modal
@@ -131,22 +131,19 @@ export default function ModalTextOverlay({
         </FormControl>
 
         <FormControl label={translate('position')}>
-          <Select value={position} onValueChange={setPosition}>
-            <SelectTrigger>
+          <Select
+            value={position}
+            onValueChange={(value) => setPosition(value as Position)}
+          >
+            <SelectTrigger aria-label={translate('position')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="top">{translate('top')}</SelectItem>
-              <SelectItem value="center">{translate('center')}</SelectItem>
-              <SelectItem value="bottom">{translate('bottom')}</SelectItem>
-              <SelectItem value="top-left">{translate('topLeft')}</SelectItem>
-              <SelectItem value="top-right">{translate('topRight')}</SelectItem>
-              <SelectItem value="bottom-left">
-                {translate('bottomLeft')}
-              </SelectItem>
-              <SelectItem value="bottom-right">
-                {translate('bottomRight')}
-              </SelectItem>
+              {POSITIONS.map((option) => (
+                <SelectItem key={option} value={option}>
+                  {translate(option)}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </FormControl>
@@ -163,22 +160,6 @@ export default function ModalTextOverlay({
                   {FONT_FAMILY_METADATA[font].label}
                 </SelectItem>
               ))}
-            </SelectContent>
-          </Select>
-        </FormControl>
-
-        <FormControl label={translate('fontSize')}>
-          <Select value={fontSize} onValueChange={setFontSize}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="small">{translate('small')}</SelectItem>
-              <SelectItem value="medium">{translate('medium')}</SelectItem>
-              <SelectItem value="large">{translate('large')}</SelectItem>
-              <SelectItem value="extra-large">
-                {translate('extraLarge')}
-              </SelectItem>
             </SelectContent>
           </Select>
         </FormControl>

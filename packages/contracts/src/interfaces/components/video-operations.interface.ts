@@ -23,20 +23,10 @@ export interface IVideoResizeParams {
   height: number;
 }
 
-export interface IVideoTextOverlayStyle {
-  fontFamily?: string;
-  fontWeight?: string;
-  color?: string;
-  backgroundColor?: string;
-  padding?: string;
-}
-
 export interface IVideoTextOverlayParams {
   text: string;
-  position?: string;
+  position?: 'bottom' | 'center' | 'top';
   fontFamily?: string;
-  fontSize?: string;
-  style?: IVideoTextOverlayStyle;
 }
 
 /** The changes one repost variant applies to a video, in a single new version. */
