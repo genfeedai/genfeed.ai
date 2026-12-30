@@ -1,5 +1,8 @@
 import {
   AgentRuntimeState,
+  type AgentThreadAccessLevel,
+  AgentThreadOwnerFilter,
+  AgentThreadStatus,
   resolveAgentRuntimeState,
 } from '@genfeedai/contracts';
 import type {
@@ -13,6 +16,7 @@ import { loadRequestScope } from '@/services/api/request-scope';
 export const THREADS_PAGE_SIZE = 50;
 
 interface ThreadAttributes {
+  accessLevel?: AgentThreadAccessLevel;
   attentionState?: string | null;
   lastActivityAt?: string | null;
   lastAssistantPreview?: string | null;
@@ -78,27 +82,62 @@ export function threadIsWorking(thread: AgentThread): boolean {
   return thread.runStatus === 'queued' || thread.runStatus === 'running';
 }
 
+export interface ThreadQuery {
+  owner?: AgentThreadOwnerFilter;
+  /** How many pages to read. Stops early at the end of the list. */
+  pages?: number;
+  status?: AgentThreadStatus;
+}
+
+/** The brand's threads, newest first. */
 export async function fetchThreads(
   token: string,
+  {
+    owner = AgentThreadOwnerFilter.ALL,
+    pages = 1,
+    status = AgentThreadStatus.ACTIVE,
+  }: ThreadQuery = {},
+  signal?: AbortSignal,
 ): Promise<{ data: AgentThread[] }> {
   const { brandId } = await loadRequestScope(token);
-  const response = await apiRequest<
-    JsonApiCollectionResponse<ThreadAttributes>
-  >(token, 'agent/threads', {
-    params: {
-      brand: brandId,
-      kind: 'thread',
-      limit: THREADS_PAGE_SIZE,
-      status: 'active',
-    },
-  });
+  const threads = new Map<string, AgentThread>();
+  for (let page = 1; page <= pages && !signal?.aborted; page += 1) {
+    const { data } = await apiRequest<
+      JsonApiCollectionResponse<ThreadAttributes>
+    >(token, 'agent/threads', {
+      params: {
+        brand: brandId,
+        kind: 'thread',
+        limit: THREADS_PAGE_SIZE,
+        owner,
+        page,
+        status,
+      },
+    });
+    // A thread that moved up while reading comes back on the next page.
+    for (const { attributes, id } of data) {
+      threads.set(id, { ...attributes, id });
+    }
+    if (data.length < THREADS_PAGE_SIZE) break;
+  }
 
-  return {
-    data: response.data.map((resource) => ({
-      ...resource.attributes,
-      id: resource.id,
-    })),
-  };
+  return { data: [...threads.values()] };
+}
+
+/** Resolves a thread, or reopens it. */
+export async function setThreadResolved(
+  token: string,
+  threadId: string,
+  isResolved: boolean,
+): Promise<void> {
+  await apiRequest(token, `agent/threads/${encodeURIComponent(threadId)}`, {
+    body: {
+      status: isResolved
+        ? AgentThreadStatus.ARCHIVED
+        : AgentThreadStatus.ACTIVE,
+    },
+    method: 'PATCH',
+  });
 }
 
 /** The organization's one Assistant thread. The API creates it on first use. */
