@@ -368,6 +368,44 @@ describe('ClipperWorkspace chrome stability', () => {
     },
   );
 
+  it('offers the file upload from a review YouTube refused', () => {
+    mocks.useStudioClipperPage.mockReturnValue(
+      baseClipperPageState({
+        editedHighlights: [],
+        project: {
+          clips: [],
+          highlights: [],
+          projectId: 'source-1',
+          source: {
+            failure: {
+              code: 'clip_source_youtube_refused',
+              message: 'stored text',
+              retryable: false,
+            },
+            flow: 'review',
+            kind: 'youtube',
+            maxRetries: 3,
+            retryCount: 0,
+            status: 'failed',
+          },
+          status: 'failed',
+        },
+        step: 'review',
+      }),
+    );
+    render(<ClipperWorkspace projectId="source-1" />);
+
+    expect(
+      screen.getByText(/YouTube refused to let us download this video/),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Upload audio or video' }),
+    ).toBeEnabled();
+    expect(
+      screen.queryByRole('button', { name: 'Retry source processing' }),
+    ).toBeNull();
+  });
+
   it('renders the restored setup form for a draft project', () => {
     mocks.useStudioClipperProjects.mockReturnValue({
       pageTotals: { totalDocs: 61, totalPages: 5 },

@@ -4,12 +4,19 @@ import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { FILES_TMP_ROOT } from '@files/constants/path.constants';
 import { YT_DLP_PROCESS_TIMEOUT_MS } from '@genfeedai/contracts/constants';
+import {
+  YOUTUBE_SOURCE_FAILURES,
+  type YoutubeSourceFailureCode,
+} from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { resolveContainedPath } from '@libs/security';
 import { createBadRequest } from '@libs/utils/error/create-bad-request.util';
 import { Injectable } from '@nestjs/common';
+import { UnrecoverableError } from 'bullmq';
 
 const YTDLP_ERROR_PREFIX_PATTERN = /^ERROR:/i;
+
+const YOUTUBE_ERROR_PATTERN = /^ERROR: \[youtube\b/i;
 
 const YT_DLP_STDERR_TAIL_CHARS = 4000;
 
@@ -35,6 +42,35 @@ function summarizeYtDlpStderr(stderr: string): string {
     .reverse()
     .find((line) => YTDLP_ERROR_PREFIX_PATTERN.test(line));
   return (errorLine ?? lines.at(-1) ?? '').slice(0, 500);
+}
+
+/**
+ * What YouTube says when no retry will help. A block on this server comes
+ * first: YouTube words its rate limit as "Video unavailable" too.
+ */
+const YOUTUBE_FAILURE_PATTERNS: ReadonlyArray<
+  [YoutubeSourceFailureCode, RegExp]
+> = [
+  [
+    'clip_source_youtube_refused',
+    /confirm you.re not a bot|rate-limited by YouTube/i,
+  ],
+  ['clip_source_youtube_private', /private video|video is private/i],
+  [
+    'clip_source_youtube_unavailable',
+    /video unavailable|video has been removed|video is no longer available/i,
+  ],
+];
+
+function readYoutubeFailureMessage(reason: string): string | undefined {
+  if (!YOUTUBE_ERROR_PATTERN.test(reason)) {
+    return undefined;
+  }
+  const code = YOUTUBE_FAILURE_PATTERNS.find(([, pattern]) =>
+    pattern.test(reason),
+  )?.[0];
+  return YOUTUBE_SOURCE_FAILURES.find((failure) => failure.code === code)
+    ?.message;
 }
 
 // Download audio from a YouTube video
@@ -125,7 +161,9 @@ export class YtDlpService {
         error instanceof Error &&
         error.message.includes('without creating an output file')
       ) {
-        throw new Error(YtDlpService.sourceTooLongMessage(maxDurationSeconds));
+        throw new UnrecoverableError(
+          YtDlpService.sourceTooLongMessage(maxDurationSeconds),
+        );
       }
       throw error;
     });
@@ -268,13 +306,17 @@ export class YtDlpService {
         } else {
           this.cleanupPartialOutput(outputPath);
           const reason = summarizeYtDlpStderr(stderr);
+          this.logger.warn('yt-dlp media acquisition failed', { code, reason });
+          const youtubeFailure = readYoutubeFailureMessage(reason);
           settle(() =>
             reject(
-              new Error(
-                reason
-                  ? `yt-dlp exited with code ${code}: ${reason}`
-                  : `yt-dlp exited with code ${code}`,
-              ),
+              youtubeFailure
+                ? new UnrecoverableError(youtubeFailure)
+                : new Error(
+                    reason
+                      ? `yt-dlp exited with code ${code}: ${reason}`
+                      : `yt-dlp exited with code ${code}`,
+                  ),
             ),
           );
         }

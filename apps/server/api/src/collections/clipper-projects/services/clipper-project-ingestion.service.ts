@@ -569,6 +569,9 @@ export class ClipperProjectIngestionService {
         'Only a failed clip source job can be retried.',
       );
     }
+    if (source.failure?.retryable === false) {
+      throw new BadRequestException(source.failure.message);
+    }
     if (source.retryCount >= source.maxRetries) {
       throw new BadRequestException('The clip source retry limit was reached.');
     }

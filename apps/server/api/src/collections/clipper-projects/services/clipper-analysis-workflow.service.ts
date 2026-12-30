@@ -14,6 +14,7 @@ import { assertClipperWorkflowActor } from '@api/collections/clipper-projects/se
 import { randomUUID } from 'node:crypto';
 import { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
 import type { IHighlight } from '@api/collections/clipper-projects/schemas/clipper-project.schema';
+import { toClipSourceFailure } from '@api/collections/clipper-projects/services/clip-source-failure.util';
 import {
   type ClipperAnalysisTranscription,
   readSavedClipTranscription,
@@ -34,7 +35,6 @@ import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
-import { toWorkflowFailureReason } from '@api/collections/workflows/utils/workflow-failure-reason.util';
 import { scopedWhere } from '@api/index';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import {
@@ -56,6 +56,7 @@ import {
   type ClipperAnalysisWorkflowResult,
   type ClipperReferenceFrameSet,
   type ClipperSourceArtifact,
+  type ClipperSourceFailure,
 } from '@genfeedai/contracts/interfaces';
 import {
   normalizeClipperReferenceFrameSet,
@@ -541,13 +542,13 @@ export class ClipperAnalysisWorkflowService implements OnModuleInit {
       // materialized by earlier nodes instead of restoring that old snapshot.
       data.source = project?.source ?? data.source;
     }
-    const failureMessage = toWorkflowFailureReason(errorMessage);
+    const failure = toClipSourceFailure(errorMessage);
     await this.updateProject(
       data.projectId,
-      { error: failureMessage, status: 'failed' },
+      { error: failure.message, status: 'failed' },
       data.orgId,
     );
-    await this.updateSource(data, 'failed', failureMessage);
+    await this.updateSource(data, 'failed', failure);
     return { status: 'failed' };
   }
 
@@ -881,7 +882,7 @@ export class ClipperAnalysisWorkflowService implements OnModuleInit {
   private async updateSource(
     data: ClipperAnalysisWorkflowInput,
     status: NonNullable<ClipperAnalysisWorkflowInput['source']>['status'],
-    errorMessage?: string,
+    failure: ClipperSourceFailure | null = null,
   ): Promise<void> {
     if (!data.source) {
       return;
@@ -889,13 +890,7 @@ export class ClipperAnalysisWorkflowService implements OnModuleInit {
 
     const source = {
       ...data.source,
-      failure: errorMessage
-        ? {
-            code: 'clip_source_processing_failed',
-            message: errorMessage,
-            retryable: true,
-          }
-        : null,
+      failure,
       status,
       updatedAt: new Date().toISOString(),
     };

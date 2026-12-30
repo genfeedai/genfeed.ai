@@ -7,6 +7,7 @@ import { YT_DLP_PROCESS_TIMEOUT_MS } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { BadRequestException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
+import { UnrecoverableError } from 'bullmq';
 import type { Mock, Mocked, MockedFunction } from 'vitest';
 
 vi.mock('node:child_process', () => ({
@@ -207,13 +208,63 @@ describe('YtDlpService', () => {
 
       writeStderr(
         mockProcess,
-        '[youtube] test: Downloading webpage\nERROR: [youtube] test: Video unavailable\n',
+        '[youtube] test: Downloading webpage\nERROR: [youtube] test: Unable to download webpage\n',
       );
       closeProcess(mockProcess, 1);
 
       await expect(promise).rejects.toThrow(
-        'yt-dlp exited with code 1: ERROR: [youtube] test: Video unavailable',
+        'yt-dlp exited with code 1: ERROR: [youtube] test: Unable to download webpage',
       );
+    });
+
+    it.each([
+      [
+        'Sign in to confirm you’re not a bot. Use --cookies-from-browser',
+        'YouTube refused to let us download this video. Upload the video file instead.',
+      ],
+      [
+        "Video unavailable. This content isn't available, try again later. The current session has been rate-limited by YouTube for up to an hour",
+        'YouTube refused to let us download this video. Upload the video file instead.',
+      ],
+      [
+        "Private video. Sign in if you've been granted access to this video",
+        'This YouTube video is private. Upload the video file instead.',
+      ],
+      [
+        'Video unavailable. This video has been removed by the uploader',
+        'This YouTube video is not available. Upload the video file instead.',
+      ],
+    ])('gives up in plain words when YouTube says "%s"', async (said, told) => {
+      const mockProcess = useMockProcess(spawnMock);
+      fsMock.existsSync.mockReturnValue(true);
+
+      const promise = service.downloadVideo('https://youtube.com/watch?v=test');
+      writeStderr(mockProcess, `ERROR: [youtube] test: ${said}\n`);
+      closeProcess(mockProcess, 1);
+
+      const error = await promise.catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(UnrecoverableError);
+      expect((error as Error).message).toBe(told);
+      expect(loggerMock.warn).toHaveBeenCalledWith(
+        'yt-dlp media acquisition failed',
+        { code: 1, reason: `ERROR: [youtube] test: ${said}` },
+      );
+    });
+
+    it.each([
+      '[youtube] test: Unable to download webpage: HTTP Error 503',
+      '[TikTok] 7: Video unavailable',
+    ])('lets the job try again after "%s"', async (said) => {
+      const mockProcess = useMockProcess(spawnMock);
+      fsMock.existsSync.mockReturnValue(true);
+
+      const promise = service.downloadVideo('https://youtube.com/watch?v=test');
+      writeStderr(mockProcess, `ERROR: ${said}\n`);
+      closeProcess(mockProcess, 1);
+
+      const error = await promise.catch((caught: unknown) => caught);
+      expect(error).not.toBeInstanceOf(UnrecoverableError);
+      expect((error as Error).message).toContain(said);
     });
 
     it('keeps a multibyte character that is split across stderr chunks', async () => {
@@ -241,12 +292,12 @@ describe('YtDlpService', () => {
 
       writeStderr(
         mockProcess,
-        'ERROR: [youtube] test: Sign in to confirm\nWARNING: cleaning up\n[download] done\n',
+        'ERROR: [youtube] test: Requested format is not available\nWARNING: cleaning up\n[download] done\n',
       );
       closeProcess(mockProcess, 1);
 
       await expect(promise).rejects.toThrow(
-        'yt-dlp exited with code 1: ERROR: [youtube] test: Sign in to confirm',
+        'yt-dlp exited with code 1: ERROR: [youtube] test: Requested format is not available',
       );
     });
 

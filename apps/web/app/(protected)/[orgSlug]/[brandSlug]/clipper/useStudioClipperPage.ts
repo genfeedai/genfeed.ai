@@ -409,6 +409,8 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
         setEditedHighlights(highlights);
         setSelectedIds(new Set(highlights.map((highlight) => highlight.id)));
         setGenerationMode(mode);
+        setMaxClips(data.settings?.maxClips ?? 10);
+        setMinViralityScore(data.settings?.minViralityScore ?? 50);
         setStep(resolveClipperStepFromStatus(status));
         setError(null);
       })
@@ -544,11 +546,7 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
   );
 
   const startUploadedSource = useCallback(
-    async (flow: ClipProcessingFlow) => {
-      if (!sourceFile) {
-        throw new Error('Choose an audio or video file.');
-      }
-
+    async (flow: ClipProcessingFlow, file: File) => {
       const { avatarId: quickAvatarId, voiceId: quickVoiceId } =
         resolveQuickAvatarIdentity({
           avatarId,
@@ -576,21 +574,21 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
             }
           : {}),
         brandId: selectedBrand?.id,
-        contentType: sourceFile.type || 'video/mp4',
+        contentType: file.type || 'video/mp4',
         draftProjectId,
-        filename: sourceFile.name,
+        filename: file.name,
         flow,
         language: 'en',
         maxClips,
         minViralityScore,
         mode: generationMode,
-        sizeBytes: sourceFile.size,
+        sizeBytes: file.size,
       });
 
       try {
         await clipsService.uploadSource(
           prepared.uploadUrl,
-          sourceFile,
+          file,
           setUploadProgress,
         );
       } catch (uploadError: unknown) {
@@ -658,7 +656,6 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
       projectIdFromRoute,
       selectedBrand?.id,
       showStartedProject,
-      sourceFile,
       voiceId,
     ],
   );
@@ -678,8 +675,8 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
     setError(null);
 
     try {
-      if (sourceKind === 'upload') {
-        await startUploadedSource('review');
+      if (sourceKind === 'upload' && sourceFile) {
+        await startUploadedSource('review', sourceFile);
         return;
       }
       const data = await clipsService.analyzeVideo({
@@ -757,8 +754,8 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
     });
 
     try {
-      if (sourceKind === 'upload') {
-        await startUploadedSource('quick');
+      if (sourceKind === 'upload' && sourceFile) {
+        await startUploadedSource('quick', sourceFile);
         return;
       }
       const data = await clipsService.createFromYoutube({
@@ -1056,6 +1053,28 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
     }
   }, [clipsService, project?.projectId, project?.source?.flow]);
 
+  /** Starts a new project from a file, with the failed project's settings. */
+  const handleUploadInstead = useCallback(
+    async (file: File) => {
+      setIsSubmitting(true);
+      setError(null);
+      setUploadProgress(0);
+      try {
+        await startUploadedSource(project?.source?.flow ?? 'quick', file);
+      } catch (uploadError: unknown) {
+        setError(
+          getJsonApiErrorMessage(
+            uploadError,
+            'The file could not be uploaded.',
+          ),
+        );
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [project?.source?.flow, startUploadedSource],
+  );
+
   const handleRetryFailedClips = useCallback(async () => {
     if (!project?.projectId) {
       return;
@@ -1324,6 +1343,7 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
     handleRetrySource,
     handleSelectReferenceFrame,
     handleStartFromYoutube,
+    handleUploadInstead,
     identityDefaults,
     isHydrating,
     isSubmitting,

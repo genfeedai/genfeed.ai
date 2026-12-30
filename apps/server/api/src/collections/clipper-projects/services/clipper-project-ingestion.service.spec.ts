@@ -382,6 +382,28 @@ describe('ClipperProjectIngestionService', () => {
       ]);
     });
 
+    it('refuses when another attempt cannot help', async () => {
+      const world = createClipperIngestionWorld();
+      const message = 'YouTube refused to let us download this video.';
+      world.failedSource({
+        failure: {
+          code: 'clip_source_youtube_refused',
+          message,
+          retryable: false,
+        },
+      });
+
+      await expect(
+        world.service.retrySource(ingestionUser(), 'project-1'),
+      ).rejects.toThrow(message);
+
+      expect(world.jobs()).toEqual([]);
+      expect(world.sourceOf()).toMatchObject({
+        retryCount: 0,
+        status: 'failed',
+      });
+    });
+
     it('queues generation again for a one-step upload', async () => {
       const world = createClipperIngestionWorld();
       world.failedSource(

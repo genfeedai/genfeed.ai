@@ -330,6 +330,50 @@ describe('uploaded source', () => {
   });
 });
 
+describe('uploading the file after YouTube refused the link', () => {
+  it('starts a new project with the same flow and settings', async () => {
+    mockGetProject.mockResolvedValue({
+      settings: { maxClips: 4, minViralityScore: 70, mode: 'raw-cut' },
+      source: { flow: 'review', kind: 'youtube', status: 'failed' },
+      status: 'failed',
+    });
+    mockGetHookApproval.mockResolvedValue(null);
+    mockPrepareUpload.mockResolvedValue({
+      ingredientId: 'ingredient-1',
+      projectId: 'uploaded-project-1',
+      uploadUrl: 'https://uploads.test/ingredient-1',
+    });
+    mockUploadSource.mockResolvedValue(undefined);
+    mockFinalizeUpload.mockResolvedValue({ status: 'pending' });
+    const { result } = renderHook(() =>
+      useStudioClipperPage({ projectId: 'refused-project' }),
+    );
+    await waitFor(() => expect(result.current.isHydrating).toBe(false));
+    const file = new File(['clip'], 'talk.mp4', { type: 'video/mp4' });
+
+    await act(async () => {
+      await result.current.handleUploadInstead(file);
+    });
+
+    expect(mockPrepareUpload).toHaveBeenCalledWith(
+      expect.objectContaining({
+        draftProjectId: undefined,
+        filename: 'talk.mp4',
+        flow: 'review',
+        maxClips: 4,
+        minViralityScore: 70,
+        mode: 'raw-cut',
+      }),
+    );
+    expect(mockUploadSource.mock.calls[0]?.[1]).toBe(file);
+    expect(mockFinalizeUpload).toHaveBeenCalledWith(
+      'uploaded-project-1',
+      'ingredient-1',
+    );
+    expect(result.current.error).toBeNull();
+  });
+});
+
 describe('failed projects', () => {
   it('keeps the failure reason when a failed project is reopened', async () => {
     mockGetProject.mockResolvedValue({
