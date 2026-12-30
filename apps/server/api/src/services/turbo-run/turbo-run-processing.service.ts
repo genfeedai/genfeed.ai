@@ -17,6 +17,7 @@ import {
 } from '@api/services/turbo-run/turbo-run.types';
 import { TurboRunAlreadyOwnedException } from '@api/services/turbo-run/turbo-run-already-owned.exception';
 import {
+  findTurboRunOrThrow,
   turboRunItemRowsInclude,
   type WriteTurboRunItemsInput,
   writeTurboRunItems,
@@ -33,7 +34,6 @@ import {
   expandTurboRunTopics,
 } from '@api/services/turbo-run/turbo-run-topic-angles.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { findOrThrow } from '@api/shared/utils/find-or-throw/find-or-throw.util';
 import {
   AgentPublishDecision,
   ContentIntelligencePlatform,
@@ -141,15 +141,11 @@ export class TurboRunProcessingService {
       );
     }
 
-    const storedTurboRun = await findOrThrow(
-      this.prisma.turboRun,
-      {
-        include: turboRunItemRowsInclude(orgId),
-        where: scopedWhere(orgId, { id: turboRunId }),
-      },
-      'Turbo run',
-      turboRunId,
-    );
+    const storedTurboRun = await this.prisma.turboRun.findFirst({
+      include: turboRunItemRowsInclude(orgId),
+      where: scopedWhere(orgId, { id: turboRunId }),
+    });
+    if (!storedTurboRun) throw new NotFoundException('Turbo run', turboRunId);
     const turboRunRecord = toTurboRunWithConfig(storedTurboRun);
 
     // Copied, not aliased: the resume path below bumps `resumeCount` in place,
@@ -189,7 +185,8 @@ export class TurboRunProcessingService {
     );
 
     if (cancelled) {
-      const cancelledTurboRun = await this.findScopedTurboRun(
+      const cancelledTurboRun = await findTurboRunOrThrow(
+        this.prisma,
         turboRunId,
         orgId,
       );
@@ -228,7 +225,11 @@ export class TurboRunProcessingService {
     });
 
     if (finalized.count !== 1) {
-      const currentTurboRun = await this.findScopedTurboRun(turboRunId, orgId);
+      const currentTurboRun = await findTurboRunOrThrow(
+        this.prisma,
+        turboRunId,
+        orgId,
+      );
       if (
         fromPrismaTurboRunStatus(String(currentTurboRun.status)) ===
         TurboRunStatus.CANCELLED
@@ -248,7 +249,11 @@ export class TurboRunProcessingService {
         turboRunItems,
       );
     }
-    const updatedTurboRun = await this.findScopedTurboRun(turboRunId, orgId);
+    const updatedTurboRun = await findTurboRunOrThrow(
+      this.prisma,
+      turboRunId,
+      orgId,
+    );
     await this.notifyPendingDraftsIfAny(updatedTurboRun, orgId);
     await this.reportTurboRunComplete({
       turboRunId,
@@ -680,23 +685,6 @@ export class TurboRunProcessingService {
     } as PostCreateInput);
 
     return String((post as Record<string, unknown>).id ?? post.id);
-  }
-
-  private async findScopedTurboRun(
-    turboRunId: string,
-    orgId: string,
-  ): Promise<TurboRunWithConfig> {
-    return toTurboRunWithConfig(
-      await findOrThrow(
-        this.prisma.turboRun,
-        {
-          include: turboRunItemRowsInclude(orgId),
-          where: scopedWhere(orgId, { id: turboRunId }),
-        },
-        'Turbo run',
-        turboRunId,
-      ),
-    );
   }
 
   /**

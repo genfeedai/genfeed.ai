@@ -1,6 +1,11 @@
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { BATCH_ITEM_UPSERT_CHUNK_SIZE } from '@api/services/turbo-run/turbo-run.constants';
-import type { TurboRunItemFull } from '@api/services/turbo-run/turbo-run.types';
+import {
+  type TurboRunItemFull,
+  type TurboRunWithConfig,
+  toTurboRunWithConfig,
+} from '@api/services/turbo-run/turbo-run.types';
 import {
   TurboRunItemStatus,
   toPersistedReviewDecision,
@@ -62,6 +67,21 @@ export function turboRunItemRowsReadArgs(organizationId: string) {
 
 export function turboRunItemRowsInclude(organizationId: string) {
   return { turboRunItems: turboRunItemRowsReadArgs(organizationId) };
+}
+
+/** One run of the organization with its items, or a not-found error. */
+export async function findTurboRunOrThrow(
+  prisma: { turboRun: Pick<Prisma.TransactionClient['turboRun'], 'findFirst'> },
+  turboRunId: string,
+  organizationId: string,
+  whereExtra: Prisma.TurboRunWhereInput = {},
+): Promise<TurboRunWithConfig> {
+  const turboRun = await prisma.turboRun.findFirst({
+    include: turboRunItemRowsInclude(organizationId),
+    where: scopedWhere(organizationId, { id: turboRunId, ...whereExtra }),
+  });
+  if (!turboRun) throw new NotFoundException('Turbo run', turboRunId);
+  return toTurboRunWithConfig(turboRun);
 }
 
 export async function withTurboRunWriteTransaction<TClient, T>(
