@@ -7,7 +7,7 @@ export const REVIEW_GATE_TIMEOUT_ACTION_IDS = {
   RESOLVE: 'review-gate.timeout.resolve',
 } as const;
 
-export const REVIEW_GATE_TIMEOUT_WORKFLOW_IDS = {
+const REVIEW_GATE_TIMEOUT_WORKFLOW_IDS = {
   RESOLVE: 'review-gate.timeout.resolve',
   SWEEP: 'review-gate.timeout.sweep',
 } as const;

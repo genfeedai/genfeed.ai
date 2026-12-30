@@ -396,7 +396,7 @@ jobs:
             -backend-config="key=${TF_STATE_KEY}" \
             -backend-config="region=${AWS_REGION}"
 
-      - name: Register migration, backfill, and boot-smoke task definitions
+      - name: Register migration and boot-smoke task definitions
         if: ${{ !inputs.dry_run }}
         working-directory: ops/${{ env.TF_DIR }}
         env:
@@ -415,8 +415,6 @@ jobs:
             -target=aws_ecs_task_definition.boot_smoke \
             -target=aws_cloudwatch_log_group.worker_boot_smoke \
             -target=aws_ecs_task_definition.worker_boot_smoke \
-            -target=aws_cloudwatch_log_group.credential_backfill \
-            -target=aws_ecs_task_definition.credential_backfill \
             -target=aws_cloudwatch_log_group.articles_seed \
             -target=aws_ecs_task_definition.articles_seed
 
@@ -700,34 +698,6 @@ jobs:
               --since 30m --format short | tail -n 160 || true
             echo "::endgroup::"
           done
-
-      - name: Run credential-encryption backfill (post-rollout, gated after services stable)
-        if: ${{ !inputs.dry_run }}
-        # BLOCKING: encrypts legacy plaintext credential secrets at rest via the compiled
-        # `migrate:credentials` target (dist/apps/api-credential-backfill/main), which now
-        # ships in the production image. A real failure here
-        # (missing TOKEN_ENCRYPTION_KEY, crypto error, DB error) SHOULD fail the deploy:
-        # the encrypt-on-write boundary already protects NEW writes, but a silently-failing
-        # backfill would leave legacy secrets plaintext at rest indefinitely.
-        # ORDERING: runs AFTER services are stable — only the new app code can read the
-        # ciphertext it writes. Idempotent: rows already in ciphertext are skipped.
-        working-directory: ops/${{ env.TF_DIR }}
-        run: |
-          set -euo pipefail
-          CLUSTER=$(tofu output -raw cluster_name)
-          TASK_DEFINITION=$(tofu output -raw credential_backfill_task_definition_arn)
-          SUBNETS=$(tofu output -json task_subnets | jq -r 'join(",")')
-          SG=$(tofu output -raw task_security_group)
-          # 20m window (was 1200s here). --stop-on-timeout reclaims the task on
-          # timeout, matching the old inline loop.
-          bun "${GITHUB_WORKSPACE}/ops/scripts/deploy/hosted-saas/ecs-run-task-and-wait.ts" \
-            --phase credential-backfill \
-            --cluster "$CLUSTER" \
-            --task-definition "$TASK_DEFINITION" \
-            --subnets "$SUBNETS" \
-            --security-groups "$SG" \
-            --timeout-seconds 1200 \
-            --stop-on-timeout
 
   # Frontend-only targets skip the ECS job, so nothing they need from the server
   # is deployed with them. Compare the commit with the server images that are

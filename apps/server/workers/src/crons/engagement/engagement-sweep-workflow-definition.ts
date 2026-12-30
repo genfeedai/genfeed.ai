@@ -17,7 +17,7 @@ export const ENGAGEMENT_SWEEP_ACTION_IDS = {
   PUBLISH: 'engagement.sweep.publish',
 } as const;
 
-export const ENGAGEMENT_SWEEP_WORKFLOW_IDS = {
+const ENGAGEMENT_SWEEP_WORKFLOW_IDS = {
   PROCESS_RULE: 'engagement.rule.process',
   SWEEP: 'engagement.sweep',
 } as const;

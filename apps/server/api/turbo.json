@@ -24,7 +24,6 @@
       ],
       "outputs": [
         "$TURBO_ROOT$/apps/server/dist/apps/api/**",
-        "$TURBO_ROOT$/apps/server/dist/apps/api-credential-backfill/**",
         "$TURBO_ROOT$/apps/server/dist/apps/api-articles-seed/**",
         "$TURBO_ROOT$/apps/server/dist/apps/api-reference-data-sync/**",
         "$TURBO_ROOT$/apps/server/dist/server/api/**"
