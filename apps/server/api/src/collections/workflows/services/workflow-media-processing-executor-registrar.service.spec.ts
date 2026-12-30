@@ -1056,6 +1056,8 @@ describe('workflow direct media input grants', () => {
       resolveConfiguredMediaInput: (node: {
         config?: Record<string, unknown>;
       }) => node.config?.url ?? node.config?.resolvedUrl,
+      readSavedMediaUrl: (node: { config?: Record<string, unknown> }) =>
+        node.config?.resolvedUrl,
     };
     const issuer = {
       issueServerPublish: vi.fn(
