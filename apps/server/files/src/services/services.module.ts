@@ -13,7 +13,7 @@ import { PerceptionModule } from '@files/services/perception/perception.module';
 import { RemotionRenderCancellationService } from '@files/services/remotion/remotion-render-cancellation.service';
 import { RemotionRenderJobService } from '@files/services/remotion/remotion-render-job.service';
 import { RemotionRendererService } from '@files/services/remotion/remotion-renderer.service';
-import { S3Service } from '@files/services/s3/s3.service';
+import { S3Module } from '@files/services/s3/s3.module';
 import { ThumbnailsModule } from '@files/services/thumbnails/thumbnails.module';
 import { TrendPlaybackModule } from '@files/services/trend-playback/trend-playback.module';
 import { UploadModule } from '@files/services/upload/upload.module';
@@ -45,7 +45,7 @@ import { Module } from '@nestjs/common';
     RemotionRenderCancellationService,
     RemotionRenderJobService,
     RemotionRendererService,
-    S3Service,
+    S3Module,
     ThumbnailsModule,
     TrendPlaybackModule,
     UploadModule,
@@ -62,6 +62,7 @@ import { Module } from '@nestjs/common';
     HookRemixModule,
     LabelLockModule,
     PerceptionModule,
+    S3Module,
     ThumbnailsModule,
     TrendPlaybackModule,
     UploadModule,
@@ -80,7 +81,6 @@ import { Module } from '@nestjs/common';
     OrbitBlockoutService,
     VideoComposeService,
     SpeechAssemblyService,
-    S3Service,
     VideoCompletionPublisherService,
     VideoMergeJobService,
     WebSocketService,
