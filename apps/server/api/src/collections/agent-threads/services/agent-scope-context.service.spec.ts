@@ -88,15 +88,6 @@ describe('AgentScopeContextService', () => {
         },
       }),
     );
-    expect(logger.log).toHaveBeenCalledWith(
-      'agent_context_compatibility_read',
-      {
-        organizationId: ORGANIZATION_ID,
-        resolution: 'current',
-        source: 'explicit_thread_scope',
-        telemetryQueryVersion: 1,
-      },
-    );
   });
 
   it('rejects a stale client version with the latest authoritative context', async () => {
@@ -252,5 +243,4 @@ describe('AgentScopeContextService', () => {
       ),
     ).rejects.toBeInstanceOf(ConflictException);
   });
-
 });

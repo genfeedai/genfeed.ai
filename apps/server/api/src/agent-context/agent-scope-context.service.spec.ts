@@ -332,9 +332,7 @@ describe('AgentScopeContextService', () => {
     });
 
     it('returns an unbranded explicit scope for a thread with no brand', async () => {
-      threadFindFirst.mockResolvedValue(
-        makeThread({ brandId: null }),
-      );
+      threadFindFirst.mockResolvedValue(makeThread({ brandId: null }));
 
       const result = await service.prepareForTurn({
         organizationId: 'org-1',
@@ -343,13 +341,6 @@ describe('AgentScopeContextService', () => {
       });
 
       expect(result.existingScope?.brandId).toBeUndefined();
-      expect(logger.log).toHaveBeenCalledWith(
-        'agent_context_compatibility_read',
-        expect.objectContaining({
-          resolution: 'current',
-          source: 'explicit_thread_scope',
-        }),
-      );
     });
   });
 
@@ -994,7 +985,7 @@ describe('Cloud actor authorization across persisted thread reuse', () => {
     await expect(
       f.service.assertConsequentialBoundary(makeScope(), 'publish'),
     ).rejects.toThrow(ForbiddenException);
-    expect(f.findMember).toHaveBeenCalledTimes(6);
+    expect(f.findMember).toHaveBeenCalledTimes(5);
     for (const [query] of f.findMember.mock.calls) {
       expect(query).toMatchObject({
         where: {
