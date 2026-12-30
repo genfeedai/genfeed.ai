@@ -38,6 +38,7 @@ import type {
 import { ClipperApiService } from './services/clipper-api.service';
 import { buildGenerateClipsPayload } from './utils/build-generate-clips-payload';
 import {
+  readReplacedProject,
   resolveAvatarProviderSelection,
   resolveQuickAvatarIdentity,
   resolveStudioClipperIdentityDefaults,
@@ -419,14 +420,18 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
   );
 
   const startUploadedSource = useCallback(
-    async (flow: ClipProcessingFlow, file: File) => {
+    async (
+      flow: ClipProcessingFlow,
+      file: File,
+      replaced?: ReturnType<typeof readReplacedProject>,
+    ) => {
+      const chosen = replaced?.identity ?? {
+        avatarId,
+        avatarProvider,
+        voiceId,
+      };
       const { avatarId: quickAvatarId, voiceId: quickVoiceId } =
-        resolveQuickAvatarIdentity({
-          avatarId,
-          avatarProvider,
-          identityDefaults,
-          voiceId,
-        });
+        resolveQuickAvatarIdentity({ ...chosen, identityDefaults });
 
       if (
         flow === 'quick' &&
@@ -442,7 +447,7 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
         ...(generationMode === 'avatar'
           ? {
               avatarId: quickAvatarId,
-              avatarProvider,
+              avatarProvider: chosen.avatarProvider,
               voiceId: quickVoiceId,
             }
           : {}),
@@ -455,6 +460,7 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
         maxClips,
         minViralityScore,
         mode: generationMode,
+        name: replaced?.name,
         sizeBytes: file.size,
       });
 
@@ -929,11 +935,19 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
   /** Starts a new project from a file, with the failed project's settings. */
   const handleUploadInstead = useCallback(
     async (file: File) => {
+      if (!project?.projectId) {
+        return;
+      }
       setIsSubmitting(true);
       setError(null);
       setUploadProgress(0);
       try {
-        await startUploadedSource(project?.source?.flow ?? 'quick', file);
+        const failed = await clipsService.getProject(project.projectId);
+        await startUploadedSource(
+          project.source?.flow ?? 'quick',
+          file,
+          readReplacedProject(failed),
+        );
       } catch (uploadError: unknown) {
         setError(
           getJsonApiErrorMessage(
@@ -945,7 +959,12 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
         setIsSubmitting(false);
       }
     },
-    [project?.source?.flow, startUploadedSource],
+    [
+      clipsService,
+      project?.projectId,
+      project?.source?.flow,
+      startUploadedSource,
+    ],
   );
 
   const handleRetryFailedClips = useCallback(async () => {

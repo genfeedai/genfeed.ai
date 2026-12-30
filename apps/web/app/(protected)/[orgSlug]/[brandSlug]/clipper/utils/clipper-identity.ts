@@ -1,8 +1,10 @@
 import type {
+  ClipperProjectReadResponse,
   IBrand,
   IOrganizationSetting,
 } from '@genfeedai/contracts/interfaces';
 import { readString } from '@genfeedai/utils/data/extract.util';
+import { podcastSettings } from '@genfeedai/workflows/contracts';
 import type {
   AvatarProvider,
   StudioClipperIdentityContext,
@@ -99,7 +101,7 @@ export function resolveQuickAvatarIdentity({
   voiceId,
 }: {
   avatarId: string;
-  avatarProvider: AvatarProvider;
+  avatarProvider: string;
   identityDefaults: StudioClipperIdentityDefaults;
   voiceId: string;
 }): { avatarId?: string; voiceId?: string } {
@@ -112,6 +114,32 @@ export function resolveQuickAvatarIdentity({
       (usesIdentityDefaults ? identityDefaults.avatarId : undefined),
     voiceId:
       voiceId || (usesIdentityDefaults ? identityDefaults.voiceId : undefined),
+  };
+}
+
+/**
+ * What a replacement for a failed project takes from it: the avatar and voice
+ * it was started with, and the name tag the API reads the podcast preset from.
+ */
+export function readReplacedProject({
+  name,
+  settings,
+}: ClipperProjectReadResponse) {
+  const isPodcast = settings?.preset === 'podcast';
+  return {
+    identity:
+      settings?.avatarId || settings?.voiceId
+        ? {
+            avatarId: settings.avatarId ?? '',
+            avatarProvider: settings.avatarProvider ?? 'heygen',
+            voiceId: settings.voiceId ?? '',
+          }
+        : undefined,
+    name: isPodcast
+      ? podcastSettings(name).preset
+        ? name
+        : `[podcast] ${name ?? ''}`.trim().slice(0, 160)
+      : undefined,
   };
 }
 

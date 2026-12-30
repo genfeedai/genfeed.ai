@@ -216,6 +216,7 @@ export interface ClipperProgressViewProps {
 export interface ClipperSourceFailureActionsProps {
   error: string | null;
   isSubmitting: boolean;
+  mode: ProjectState['mode'];
   onRetrySource: () => void;
   onUploadInstead: (file: File) => void;
   source: NonNullable<ProjectState['source']>;

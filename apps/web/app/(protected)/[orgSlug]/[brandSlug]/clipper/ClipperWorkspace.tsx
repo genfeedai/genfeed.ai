@@ -334,6 +334,7 @@ function ClipperProjectControls({
               <ClipperSourceFailureActions
                 error={error}
                 isSubmitting={isSubmitting}
+                mode={project.mode}
                 onRetrySource={handleRetrySource}
                 onUploadInstead={handleUploadInstead}
                 source={project.source}

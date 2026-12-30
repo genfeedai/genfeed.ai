@@ -121,6 +121,7 @@ export interface PrepareUploadPayload {
   maxClips: number;
   minViralityScore: number;
   mode: ClipperResultMode;
+  name?: string;
   sizeBytes: number;
   voiceId?: string;
 }

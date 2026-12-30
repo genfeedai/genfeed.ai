@@ -192,6 +192,7 @@ export default function ClipperProgressView({
           <ClipperSourceFailureActions
             error={error}
             isSubmitting={isSubmitting}
+            mode={project.mode}
             onRetrySource={onRetrySource}
             onUploadInstead={onUploadInstead}
             source={project.source}

@@ -17,6 +17,7 @@ import type { ClipperSourceFailureActionsProps } from '@/props/studio/clipper.pr
 export default function ClipperSourceFailureActions({
   error,
   isSubmitting,
+  mode,
   onRetrySource,
   onUploadInstead,
   source,
@@ -30,6 +31,8 @@ export default function ClipperSourceFailureActions({
   const canUploadInstead =
     source.kind === 'youtube' &&
     source.failure?.code !== CLIPPER_SOURCE_TOO_LONG_CODE;
+  // Raw cuts are cut from the picture, so the API refuses audio for them.
+  const isVideoOnly = mode === 'raw-cut';
 
   return (
     <div className="flex flex-col gap-3">
@@ -38,7 +41,7 @@ export default function ClipperSourceFailureActions({
           <>
             <Input
               ref={fileInputRef}
-              accept="audio/*,video/*"
+              accept={isVideoOnly ? 'video/*' : 'audio/*,video/*'}
               aria-hidden="true"
               className="sr-only"
               data-testid="clipper-upload-instead"
@@ -60,7 +63,7 @@ export default function ClipperSourceFailureActions({
               }
               withWrapper={false}
             >
-              {t('uploadAudioOrVideo')}
+              {t(isVideoOnly ? 'uploadVideo' : 'uploadAudioOrVideo')}
             </Button>
           </>
         ) : null}

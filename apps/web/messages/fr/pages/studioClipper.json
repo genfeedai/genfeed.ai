@@ -77,6 +77,7 @@
   "startClipperFactory": "Démarrer la Clip Factory",
   "starting": "Démarrage…",
   "uploadAudioOrVideo": "Importer un audio ou une vidéo",
+  "uploadVideo": "Importer une vidéo",
   "uploadProgressAria": "Import terminé à {progress} %",
   "uploadingSource": "Import de la source… {progress} %",
   "youtubeUrl": "URL YouTube",

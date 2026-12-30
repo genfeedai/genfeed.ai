@@ -14,6 +14,7 @@ function renderFailure(
   values: {
     error?: string;
     isSubmitting?: boolean;
+    mode?: 'avatar' | 'raw-cut';
     uploadProgress?: number;
   } = {},
 ) {
@@ -29,7 +30,7 @@ function renderFailure(
       project={{
         clips: [],
         highlights: [],
-        mode: 'raw-cut',
+        mode: values.mode ?? 'avatar',
         projectId: 'project-1',
         source: {
           fingerprint: 'sha256:source',
@@ -82,6 +83,25 @@ describe('a source that failed', () => {
     const file = new File(['clip'], 'talk.mp4', { type: 'video/mp4' });
     fireEvent.change(input, { target: { files: [file] } });
     expect(onUploadInstead).toHaveBeenCalledWith(file);
+  });
+
+  it('takes only a video for raw cuts, which need the picture', () => {
+    renderFailure(refused, { mode: 'raw-cut' });
+
+    expect(screen.getByRole('button', { name: 'Upload video' })).toBeEnabled();
+    expect(screen.getByTestId('clipper-upload-instead')).toHaveAttribute(
+      'accept',
+      'video/*',
+    );
+  });
+
+  it('takes audio too for avatar clips', () => {
+    renderFailure(refused, { mode: 'avatar' });
+
+    expect(screen.getByTestId('clipper-upload-instead')).toHaveAttribute(
+      'accept',
+      'audio/*,video/*',
+    );
   });
 
   it('offers both ways on when a download may work next time', () => {
