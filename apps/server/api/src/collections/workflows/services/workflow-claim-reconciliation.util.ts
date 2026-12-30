@@ -148,7 +148,6 @@ export const reconcileAvatarClaimAbort = traced(
         error: run.error,
         updatedAt: run.updatedAt,
         isDeleted: false,
-        cancelRequestedAt: null,
         AND: evidence,
         nodeResults: {
           every: {

@@ -2,9 +2,9 @@
 /**
  * ECS one-off task runner + waiter for the production deploy pipeline.
  *
- * Replaces the four hand-rolled `aws ecs describe-tasks` polling loops that used
+ * Replaces the hand-rolled `aws ecs describe-tasks` polling loops that used
  * to live inline in the private hosted-SaaS deploy workflow (migrate, workflow
- * backfill, boot-smoke, credential backfill). Each of those sites ran a one-off
+ * backfill, boot-smoke). Each of those sites ran a one-off
  * FARGATE task and polled describe-tasks on a ~6s cadence until STOPPED, then
  * read containers[0].exitCode. This module does the same thing with the AWS
  * SDK's native `waitUntilTasksStopped` waiter (configurable max-wait with a
