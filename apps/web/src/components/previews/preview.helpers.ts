@@ -35,7 +35,7 @@ function resolveTargetBody(
 }
 
 /** The formatted body of a native X Article; undefined for any other target. */
-export function resolveTargetArticleHtml(
+function resolveTargetArticleHtml(
   release: TargetPreviewRelease,
   target: IChannelTarget,
 ): string | undefined {
