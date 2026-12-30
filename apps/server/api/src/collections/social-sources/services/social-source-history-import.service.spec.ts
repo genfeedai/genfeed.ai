@@ -125,6 +125,23 @@ describe('scheduling a history import', () => {
     expect(world.table('socialSource')[0].handle).toBe('othername');
   });
 
+  it('moves a followed account to its new login without an import', async () => {
+    const world = createSocialSourcesWorld();
+    world.store('credential', { id: 'deleted-login', isDeleted: true });
+    const stored = { ...OWN_SOURCE, credentialId: 'deleted-login' };
+    const source = world.store('socialSource', stored);
+    const other = world.store('socialSource', { ...stored, handle: 'other' });
+    world.credential.isHistoryImportRequested = false;
+
+    expect(await world.imports.scheduleForCredential(REQUEST)).toEqual({
+      skipReason: 'not_requested',
+      status: 'skipped',
+    });
+    expect(source.credentialId).toBe('credential-1');
+    expect(other.credentialId).toBe('deleted-login');
+    expect(world.jobs.size).toBe(0);
+  });
+
   it.each([
     [
       'declined at connect',

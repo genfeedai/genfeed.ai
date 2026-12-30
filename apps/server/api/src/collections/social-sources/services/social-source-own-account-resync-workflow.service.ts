@@ -147,6 +147,7 @@ export class SocialSourceOwnAccountResyncWorkflowService
       },
       take: SOCIAL_OWN_ACCOUNT_RESYNC_MAX_SOURCES_PER_RUN,
       where: {
+        brand: { is: { isDeleted: false } },
         isActive: true,
         isDeleted: false,
         OR: [
@@ -160,7 +161,9 @@ export class SocialSourceOwnAccountResyncWorkflowService
             ],
           },
           {
-            credentialId: { not: null },
+            // Deleting a login keeps its source. Reading it would spend the
+            // app's own quota on posts that can no longer be saved.
+            credential: { is: { isDeleted: false } },
             sourceType: SocialSourceType.OWN_ACCOUNT,
             OR: [
               { lastSyncedAt: null },
