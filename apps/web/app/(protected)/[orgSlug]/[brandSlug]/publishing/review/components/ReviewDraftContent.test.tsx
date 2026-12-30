@@ -11,14 +11,8 @@ vi.mock('next-intl', async () => {
 });
 
 vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
-  useBrand: () => ({ brands: [], credentials: [] }),
+  useBrand: () => ({ brands: [] }),
 }));
-
-vi.mock('../useReviewDraftPost', () => ({
-  useReviewDraftPost: () => undefined,
-}));
-
-vi.mock('./ReviewDraftDetails', () => ({ default: () => null }));
 
 describe('ReviewDraftContent', () => {
   it('keeps the lines and placeholders of a plain text article', () => {
@@ -27,8 +21,7 @@ describe('ReviewDraftContent', () => {
       <ReviewDraftContent
         isActioning={false}
         isRewriting={false}
-        onAssign={vi.fn()}
-        onUnassign={vi.fn()}
+        onPlanChange={vi.fn()}
         piece={
           {
             item: {
@@ -41,6 +34,8 @@ describe('ReviewDraftContent', () => {
             run: { id: 'run-1' },
           } as unknown as ReviewDraftContentProps['piece']
         }
+        plan={null}
+        post={null}
       />,
     );
 

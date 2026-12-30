@@ -365,6 +365,9 @@ export class ReviewInboxService {
         caption: readCaption(readString(pending.inputCaption)),
         mediaUrl: readHttpUrl(pending.inputMedia),
       };
+      // Nothing to look at means nothing to decide here. The step stays open
+      // where its output is: on the workflow, or in the clip project.
+      if (!preview.caption && !preview.mediaUrl) return [];
 
       return [
         {

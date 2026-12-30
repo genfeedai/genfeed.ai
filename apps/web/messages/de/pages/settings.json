@@ -97,9 +97,42 @@
       "manual": "Manuell: Der Agent fragt nach, bevor er Credits ausgibt, Markenkontext schreibt oder eine geschützte Aktion ausführt.",
       "plan": "Plan: Der Agent entwirft einen Plan mit Credit-Schätzung und führt ihn erst nach Ihrer Freigabe aus."
     },
+    "devices": {
+      "title": "Geräte",
+      "description": "Überall dort ist dein Genfeed-Konto angemeldet. Melde Geräte ab, die du nicht kennst.",
+      "thisDevice": "Dieses Gerät",
+      "kind": {
+        "browser": "Web",
+        "desktop": "Desktop-App",
+        "phone": "Handy-App",
+        "other": "Andere App"
+      },
+      "unnamed": {
+        "browser": "Webbrowser",
+        "desktop": "Genfeed Desktop oder Kommandozeile",
+        "phone": "Handy",
+        "other": "Unbekanntes Gerät"
+      },
+      "browserOn": "{browser} auf {os}",
+      "signedIn": "Angemeldet am {date}",
+      "lastUsed": "zuletzt verwendet am {date}",
+      "signOut": "Abmelden",
+      "signOutLabel": "{name} abmelden",
+      "signOutOthers": "Alle anderen Geräte abmelden",
+      "cancel": "Abbrechen",
+      "confirmTitle": "{name} abmelden?",
+      "confirmDescription": "Es muss sich neu anmelden, um dein Konto zu nutzen. Eine dort geöffnete Seite kann noch bis zu 15 Minuten funktionieren.",
+      "confirmDesktop": "Es muss sich neu anmelden, um dein Konto zu nutzen oder lokale Agenten auszuführen. Ein dort geöffnetes Fenster kann noch bis zu 15 Minuten funktionieren.",
+      "confirmOthersTitle": "Alle anderen Geräte abmelden?",
+      "confirmOthersDescription": "Nur dieses Gerät bleibt angemeldet. Anderswo geöffnete Seiten können noch bis zu 15 Minuten funktionieren.",
+      "error": "Das hat nicht funktioniert. Versuche es erneut.",
+      "loadError": "Deine Geräte konnten nicht geladen werden",
+      "retry": "Erneut versuchen",
+      "othersError": "Die anderen Geräte wurden nicht abgemeldet. Versuche es erneut."
+    },
     "phoneSignIn": {
-      "title": "Handy-App",
       "label": "Auf dem Handy anmelden",
+      "another": "Weiteres Handy verbinden",
       "description": "Scanne einen Code mit der Genfeed-App, statt dein Passwort einzugeben.",
       "show": "Code anzeigen",
       "newCode": "Neuer Code",

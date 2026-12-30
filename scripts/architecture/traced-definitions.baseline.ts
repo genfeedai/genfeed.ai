@@ -272,7 +272,7 @@ export const TRACED_DEFINITIONS_BASELINE: Readonly<Record<string, number>> = {
   'apps/server/api/src/services/turbo-run/turbo-run-destination-posts.ts': 3,
   'apps/server/api/src/services/turbo-run/turbo-run-item-rows.ts': 3,
   'apps/server/api/src/services/turbo-run/turbo-run-learning-signals.ts': 1,
-  'apps/server/api/src/services/turbo-run/turbo-run-review-approval.ts': 2,
+  'apps/server/api/src/services/turbo-run/turbo-run-review-approval.ts': 1,
   'apps/server/api/src/services/turbo-run/turbo-run-review-media-assessment.util.ts': 1,
   'apps/server/api/src/services/turbo-run/turbo-run-review-rewrite.ts': 1,
   'apps/server/api/src/services/video-stitch/video-stitch-end-card.util.ts': 1,

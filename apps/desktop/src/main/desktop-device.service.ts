@@ -10,6 +10,11 @@ const DEVICE_NAMES: Partial<Record<NodeJS.Platform, string>> = {
   win32: 'Windows PC',
 };
 
+/** The kind of computer: the hostname often holds a person's name. */
+export const describeComputer = (
+  platform: NodeJS.Platform = process.platform,
+): string => DEVICE_NAMES[platform] ?? 'Linux computer';
+
 export type DesktopDevice = Pick<
   IAgentLocalTurnStartInput,
   'deviceName' | 'installKey'
@@ -56,7 +61,7 @@ export class DesktopDeviceService {
       await this.store.setValue(INSTALL_KEY, installKey);
     }
     return {
-      deviceName: DEVICE_NAMES[this.platform] ?? 'Linux computer',
+      deviceName: describeComputer(this.platform),
       installKey,
     };
   }

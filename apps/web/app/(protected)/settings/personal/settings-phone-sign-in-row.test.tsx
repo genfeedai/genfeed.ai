@@ -5,7 +5,7 @@ import type { IPhoneSignInStatus } from '@genfeedai/contracts/interfaces';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import SettingsPhoneSignInCard from './settings-phone-sign-in-card';
+import SettingsPhoneSignInRow from './settings-phone-sign-in-row';
 
 const service = vi.hoisted(() => ({
   cancel: vi.fn(),
@@ -27,6 +27,7 @@ vi.mock('next-intl', async () => {
   return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
+const onSignedIn = vi.fn();
 const expiresAt = new Date(Date.now() + 120_000).toISOString();
 const report = (status: Partial<IPhoneSignInStatus>) =>
   service.readStatus.mockResolvedValue({
@@ -41,17 +42,18 @@ const button = (name: string) => screen.findByRole('button', { name });
 async function showCode() {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <SettingsPhoneSignInCard />
+      <SettingsPhoneSignInRow hasPhone={false} onSignedIn={onSignedIn} />
     </QueryClientProvider>,
   );
   fireEvent.click(await button('Show code'));
 }
 
-describe('SettingsPhoneSignInCard', () => {
+describe('SettingsPhoneSignInRow', () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     for (const method of Object.values(service))
       method.mockReset().mockResolvedValue(undefined);
+    onSignedIn.mockReset();
     service.start.mockResolvedValue({
       expiresAt,
       requestId: 'request-1',
@@ -96,6 +98,7 @@ describe('SettingsPhoneSignInCard', () => {
     report({ status: 'signedIn' });
     fireEvent.click(await button('47'));
     expect(await screen.findByText('iPhone 17 is signed in.')).toBeVisible();
+    expect(onSignedIn).toHaveBeenCalled();
     expect(service.confirm).toHaveBeenCalledWith('request-1', 47);
   });
 

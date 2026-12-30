@@ -16,7 +16,7 @@ import type { ReviewDecisionBarProps } from '@/props/publishing/review-queue.pro
 import { useReviewKeys } from '../useReviewKeys';
 import ReviewKeyHint from './ReviewKeyHint';
 import ReviewNewDate from './ReviewNewDate';
-import { isPastDate } from './review-schedule.helpers';
+import { formatReviewDate, isPastDate } from './review-schedule.helpers';
 
 /** A thumb needs 44px on a phone; a pointer does not. */
 const TOUCH_CLASS = 'h-11 sm:h-9';
@@ -30,7 +30,9 @@ export default function ReviewDecisionBar({
   approveLink,
   canDecide,
   hasFeedback,
+  isAccountMissing = false,
   isBusy,
+  isScheduling = false,
   notice,
   onApprove,
   onNext,
@@ -52,18 +54,26 @@ export default function ReviewDecisionBar({
   const isWriting = step === 'note' || step === 'changes';
   const trimmedNote = note.trim();
   const canPress = canDecide && !isDisabled;
+  const canApprove = canPress && !isAccountMissing && !approveBlockedReason;
+  const needsDate = isPastDate(plannedDate) || (isScheduling && !plannedDate);
+  const approveLabel = isAccountMissing
+    ? translate('target.chooseAccount')
+    : needsDate
+      ? translate('decision.chooseTime')
+      : isScheduling && plannedDate
+        ? translate('decision.approveFor', {
+            date: formatReviewDate(plannedDate),
+          })
+        : translate('decision.approve');
   const refuse = () => (hasFeedback ? setStep('why') : onRefuse({}));
   // Read when it is pressed: a piece can come due while it is being read.
   const approve = () =>
-    isPastDate(plannedDate) ? setStep('date') : onApprove();
+    needsDate || isPastDate(plannedDate) ? setStep('date') : onApprove();
 
   const keysRef = useReviewKeys(
     step === 'decide'
       ? {
-          a:
-            canPress && !approveLink && !approveBlockedReason
-              ? approve
-              : undefined,
+          a: canApprove && !approveLink ? approve : undefined,
           j: onNext,
           k: onPrevious,
           r: canPress ? refuse : undefined,
@@ -90,7 +100,7 @@ export default function ReviewDecisionBar({
     >
       {notice}
       {step === 'decide' ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <Button
             ariaLabel={translate('queue.previous')}
             className={TOUCH_CLASS}
@@ -105,7 +115,7 @@ export default function ReviewDecisionBar({
           />
           <Button
             ariaLabel={translate('queue.next')}
-            className={TOUCH_CLASS}
+            className={`${TOUCH_CLASS} mr-auto`}
             icon={<ChevronRight className="size-4" />}
             isDisabled={!onNext}
             onClick={onNext}
@@ -119,7 +129,7 @@ export default function ReviewDecisionBar({
             <>
               {hasFeedback ? (
                 <Button
-                  className={`${TOUCH_CLASS} ml-auto`}
+                  className={TOUCH_CLASS}
                   isDisabled={isDisabled}
                   label={translate('decision.requestChanges')}
                   onClick={() => setStep('changes')}
@@ -127,9 +137,7 @@ export default function ReviewDecisionBar({
                   withWrapper={false}
                 />
               ) : null}
-              <div
-                className={`flex w-full gap-2 sm:w-auto ${hasFeedback ? '' : 'sm:ml-auto'}`}
-              >
+              <div className="flex w-full gap-2 sm:w-auto">
                 <Button
                   className={`${TOUCH_CLASS} flex-1 sm:flex-none`}
                   icon={<X className="size-4" />}
@@ -157,18 +165,18 @@ export default function ReviewDecisionBar({
                     action="publishing.review-approve"
                     className={`${TOUCH_CLASS} flex-1 sm:flex-none`}
                     icon={<Check className="size-4" />}
-                    isDisabled={isDisabled || Boolean(approveBlockedReason)}
+                    isDisabled={!canApprove}
                     onClick={approve}
                     withWrapper={false}
                   >
-                    {translate('decision.approve')}
+                    {approveLabel}
                     <ReviewKeyHint keyName="A" />
                   </Button>
                 )}
               </div>
             </>
           ) : status ? (
-            <p className="ml-auto text-sm text-muted-foreground">{status}</p>
+            <p className="text-sm text-muted-foreground">{status}</p>
           ) : null}
         </div>
       ) : null}
@@ -181,7 +189,7 @@ export default function ReviewDecisionBar({
         </InlineMessage>
       ) : null}
 
-      {step === 'date' && plannedDate ? (
+      {step === 'date' ? (
         <ReviewNewDate
           buttonClassName={TOUCH_CLASS}
           isApproveBlocked={Boolean(approveBlockedReason)}

@@ -57,7 +57,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
     description:
       'Create a post draft from supplied text for review. On MCP this never publishes or schedules: confirmed and existing-content publishing are rejected, and scheduledAt is ignored. Use create_scheduled_release for release drafts or confirmed scheduling. Existing-content publishing is available only in the Genfeed app.',
     mcpDescription:
-      'Save a reviewable draft from text or media. To change a draft you already saved, pass its postId and the same brandId instead of saving again: content, title and platform replace the draft’s text, title and network, and mediaUrls replaces the ordered media (an empty list removes it). platform needs no connected account. firstComment saves a first comment under the draft (Instagram hashtags go there, not in the caption); with postId it replaces the existing one. What you leave out stays as it is. A missing or foreign postId fails; it never makes a copy. This tool never publishes or schedules.',
+      'Save a reviewable draft from text or media. Name the network it is written for in platform; the draft needs no account, the person picks it when they approve. To change a draft you already saved, pass its postId and the same brandId instead of saving again: content, title and platform replace the draft’s text, title and network, and mediaUrls replaces the ordered media (an empty list removes it). firstComment saves a first comment under the draft (Instagram hashtags go there, not in the caption); with postId it replaces the existing one. What you leave out stays as it is. A missing or foreign postId fails; it never makes a copy. This tool never publishes or schedules.',
     mcpHiddenParameters: [
       'caption',
       'channelCaptions',
@@ -157,7 +157,8 @@ export const OVERLAP_TOOLS: SourceTool[] = [
           type: 'array',
         },
         platform: {
-          description: 'Network the draft is for, such as linkedin.',
+          description:
+            'Network of the draft, such as x or linkedin. Required for a new draft.',
           type: 'string',
         },
         platforms: {
