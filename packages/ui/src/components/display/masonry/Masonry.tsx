@@ -224,10 +224,12 @@ function VirtualizedMasonry<T>({
   renderItem,
   getItemAspectRatio,
   getItemSpan,
+  evenEndMinItems,
   overscanPx,
   pinnedKeys,
   virtualizeThreshold,
 }: VirtualizedMasonryProps<T>): React.ReactElement {
+  const isEven = evenEndMinItems !== undefined;
   const containerNodeRef = useRef<HTMLDivElement | null>(null);
   const [focusProbe, setFocusProbe] = useState<FocusProbeState | null>(null);
 
@@ -260,6 +262,7 @@ function VirtualizedMasonry<T>({
     visibleItems,
   } = useVirtualizedMasonry({
     columns,
+    evenEndMinItems,
     gap,
     getAspectRatio: getItemAspectRatio,
     getSpan: getItemSpan,
@@ -328,7 +331,7 @@ function VirtualizedMasonry<T>({
         {visibleItems.map(({ id, index, item, position }) => (
           <div
             key={id}
-            ref={position ? getTileMeasureRef(id) : undefined}
+            ref={position && !isEven ? getTileMeasureRef(id) : undefined}
             className="masonry-item min-w-0"
             data-masonry-index={index}
             data-masonry-item={id}
@@ -340,6 +343,7 @@ function VirtualizedMasonry<T>({
             style={
               position
                 ? {
+                    height: isEven ? position.height : undefined,
                     left: 0,
                     position: 'absolute',
                     top: 0,

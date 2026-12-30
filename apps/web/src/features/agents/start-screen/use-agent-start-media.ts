@@ -10,6 +10,7 @@ import {
   getIngredientPreviewUrl,
   isPlaceholderPreviewUrl,
 } from '@genfeedai/utils/media/ingredient-preview.util';
+import { isVideoIngredient } from '@genfeedai/utils/media/ingredient-type.util';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { IngredientsService } from '@services/content/ingredients.service';
 import type {
@@ -27,11 +28,22 @@ const OUTPUT_CATEGORIES = [IngredientCategory.IMAGE, IngredientCategory.VIDEO];
 const STALE_TIME_MS = 60_000;
 /**
  * YouTube's 4:3 files are the wide picture between black bars, and this shape
- * cuts exactly the bars.
+ * from the middle cuts exactly the bars.
  */
-const YOUTUBE_ASPECT_RATIO = '16 / 9';
+const YOUTUBE_SHAPE = { aspectRatio: '16 / 9', focus: 'center' };
 const NO_OUTPUTS: AgentStartOutput[] = [];
 const NO_TRENDS: AgentStartTrend[] = [];
+
+/** A video's own file; none once it has expired or while it is not ready. */
+function getVideoUrl(ingredient: IIngredient): string | undefined {
+  const url = ingredient.ingredientUrl;
+  return isVideoIngredient(ingredient) &&
+    !ingredient.storageExpiredAt &&
+    url &&
+    !isPlaceholderPreviewUrl(url)
+    ? url
+    : undefined;
+}
 
 /** The newest outputs that have both a real picture and their own prompt. */
 export function pickStartOutputs(
@@ -57,6 +69,7 @@ export function pickStartOutputs(
         id: ingredient.id,
         pictureUrl,
         prompt,
+        videoUrl: getVideoUrl(ingredient),
       });
     }
   }
@@ -72,11 +85,8 @@ export function pickStartTrends(
       const pictureUrl =
         metadata?.thumbnailUrl ||
         sourcePreview?.find((source) => source.thumbnailUrl)?.thumbnailUrl;
-      const aspectRatio =
-        platform === 'youtube' ? YOUTUBE_ASPECT_RATIO : undefined;
-      return pictureUrl && topic
-        ? [{ aspectRatio, id, pictureUrl, topic }]
-        : [];
+      const shape = platform === 'youtube' ? YOUTUBE_SHAPE : undefined;
+      return pictureUrl && topic ? [{ ...shape, id, pictureUrl, topic }] : [];
     })
     .slice(0, ROW_LIMIT);
 }

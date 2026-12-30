@@ -16,12 +16,21 @@ export interface AgentStartPicture {
   label: string;
   pictureUrl: string;
   prompt: string;
+  /** The item's own video, played over the picture on hover. */
+  videoUrl?: string;
 }
 
 export interface AgentStartGridProps extends AgentStartScreenProps {
   /** Holds each picture's place without showing it. */
   isLoading?: boolean;
   pictures: readonly AgentStartPicture[];
+}
+
+export interface AgentStartTileProps extends AgentStartScreenProps {
+  /** The picture waits for this. */
+  isPageLoaded: boolean;
+  onPictureError: VoidFunction;
+  picture: AgentStartPicture;
 }
 
 export interface AgentStartScreenViewProps extends AgentStartScreenProps {
@@ -37,6 +46,7 @@ export interface AgentStartTechnique {
   aspectRatio: string;
   pictureUrl: string;
   template: Pick<WorkflowTemplate, 'description' | 'id' | 'name'>;
+  videoUrl?: string;
 }
 
 /** Something the brand already made, with the prompt that made it. */
@@ -45,11 +55,13 @@ export interface AgentStartOutput {
   id: string;
   pictureUrl: string;
   prompt: string;
+  videoUrl?: string;
 }
 
 /** A current trend with its own preview. */
 export interface AgentStartTrend {
   aspectRatio: string;
+  focus?: string;
   id: string;
   pictureUrl: string;
   topic: string;

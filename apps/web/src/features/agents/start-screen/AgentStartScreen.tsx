@@ -21,17 +21,19 @@ export function AgentStartScreen({ onSend }: AgentStartScreenProps) {
   return (
     <AgentStartScreenView
       brandPictures={[
-        ...outputs.map(({ aspectRatio, id, pictureUrl, prompt }) => ({
+        ...outputs.map(({ aspectRatio, id, pictureUrl, prompt, videoUrl }) => ({
           aspectRatio,
           id: `output-${id}`,
           label: prompt,
           pictureUrl,
           prompt,
+          videoUrl,
         })),
-        ...trends.map(({ aspectRatio, id, pictureUrl, topic }) => {
+        ...trends.map(({ aspectRatio, focus, id, pictureUrl, topic }) => {
           const prompt = translate('trendPrompt', { topic });
           return {
             aspectRatio,
+            focus,
             id: `trend-${id}`,
             label: prompt,
             pictureUrl,

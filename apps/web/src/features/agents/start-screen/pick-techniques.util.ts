@@ -9,17 +9,19 @@ import { templateIllustration } from '@/features/workflows/pages/templates/workf
 import type { WorkflowTemplate } from '@/features/workflows/services/workflow-api.types';
 import { hasShape } from './picture-shape.util';
 
-const TECHNIQUE_LIMIT = 8;
+/** More than are shown at first: the wall takes the ones that fill it. */
+const TECHNIQUE_LIMIT = 12;
 
 /** A real example output first, then the workflow's own illustration. */
 function techniquePicture(
   template: WorkflowTemplate,
-): Pick<Unshaped<AgentStartTechnique>, 'aspectRatio' | 'pictureUrl'> | null {
+): Omit<Unshaped<AgentStartTechnique>, 'template'> | null {
   const example = template.exampleOutput;
-  const examplePicture =
-    example?.mediaType === MediaType.IMAGE ? example.url : example?.posterUrl;
-  if (examplePicture) {
-    return { pictureUrl: examplePicture };
+  if (example?.mediaType === MediaType.IMAGE) {
+    return { pictureUrl: example.url };
+  }
+  if (example?.posterUrl) {
+    return { pictureUrl: example.posterUrl, videoUrl: example.url };
   }
   const illustration = templateIllustration(template.id);
   return illustration

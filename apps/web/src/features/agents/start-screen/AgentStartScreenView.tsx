@@ -8,9 +8,10 @@ import type {
   AgentStartPicture,
   AgentStartScreenViewProps,
 } from '@/features/agents/props/agent-start-screen.props';
-import { AgentStartGrid, isWidePicture } from './AgentStartGrid';
+import { AgentStartGrid } from './AgentStartGrid';
 
-const START_HERE_LIMIT = 8;
+/** More than are shown at first: the wall takes the ones that fill it. */
+const START_HERE_LIMIT = 12;
 /**
  * Catalog prompts that work as a plain first message: the ad prompts need a
  * script and the photo edits need an attached photo. Every catalog cover is a
@@ -53,21 +54,19 @@ export function AgentStartScreenView({
   const translate = useTranslations('common.agentWorkspace.start');
   const pathname = usePathname();
   // Until the brand's pictures are in, the samples' shapes hold the place.
-  // Two-column pictures go first: after a tall one they leave a hole.
   const startHere = [
-    ...(isLoading ? NO_PICTURES : brandPictures).toSorted(
-      (a, b) => Number(isWidePicture(b)) - Number(isWidePicture(a)),
-    ),
+    ...(isLoading ? NO_PICTURES : brandPictures),
     ...SAMPLE_PICTURES,
   ].slice(0, START_HERE_LIMIT);
   const techniquePictures = techniques.map(
-    ({ aspectRatio, pictureUrl, template }) => ({
+    ({ aspectRatio, pictureUrl, template, videoUrl }) => ({
       aspectRatio,
       description: template.description,
       id: template.id,
       label: template.name,
       pictureUrl,
       prompt: translate('runTechnique', { name: template.name }),
+      videoUrl,
     }),
   );
 

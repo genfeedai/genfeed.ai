@@ -74,10 +74,10 @@ test.describe('Chat flow interactions', () => {
     await assertHealthy(authenticatedPage);
   });
 
-  test('start cards share a masonry with wide and tall pictures', async ({
+  test('start cards fill a masonry whose columns end on one line', async ({
     authenticatedPage: page,
   }) => {
-    for (const width of [1440, 390]) {
+    for (const width of [1440, 1000, 390]) {
       await page.setViewportSize({ height: 900, width });
       await assertRouteRenders(page, `${ORG}/agent/new`);
       const startHere = page.getByRole('region', { name: 'Start here' });
@@ -92,7 +92,34 @@ test.describe('Chat flow interactions', () => {
         return box ? box.width / box.height : 0;
       };
       expect(await ratioOf('wide banner')).toBeCloseTo(16 / 9, 1);
-      expect(await ratioOf('dance performance')).toBeCloseTo(4 / 5, 1);
+
+      // Down the middle of every column, tiles run from top to bottom line.
+      const gaps = await startHere
+        .locator('[data-masonry-layout="ordered"]')
+        .evaluate((wall) => {
+          const frame = wall.getBoundingClientRect();
+          const tiles = [
+            ...wall.querySelectorAll('[data-testid="agent-start-card"]'),
+          ].map((tile) => tile.getBoundingClientRect());
+          const narrowest = Math.min(...tiles.map((tile) => tile.width));
+          const found: number[] = [];
+          for (
+            let x = frame.left + narrowest / 2;
+            x < frame.right;
+            x += narrowest + 8
+          ) {
+            let bottom = frame.top - 8;
+            for (const tile of tiles
+              .filter(({ left, right }) => left < x && x < right)
+              .sort((a, b) => a.top - b.top)) {
+              found.push(tile.top - bottom);
+              bottom = tile.bottom;
+            }
+            found.push(frame.bottom - bottom + 8);
+          }
+          return found.map(Math.round);
+        });
+      expect([...new Set(gaps)]).toEqual([8]);
     }
     await assertHealthy(page);
   });

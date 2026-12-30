@@ -1,6 +1,10 @@
 'use client';
 
-import type { IMasonryGridOptions } from '@genfeedai/contracts/interfaces/components/masonry-grid.interface';
+import type {
+  EvenMasonryArrangement,
+  EvenMasonryItem,
+  IMasonryGridOptions,
+} from '@genfeedai/contracts/interfaces/components/masonry-grid.interface';
 import {
   useCallback,
   useLayoutEffect,
@@ -9,6 +13,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { arrangeEvenMasonry, layoutEvenMasonry } from './even-masonry.util';
 import {
   createMasonryViewportStore,
   type MasonryTileRefCallback,
@@ -21,6 +26,7 @@ import {
   type PackedMasonryLayout,
   type PositionedMasonryItem,
   packMasonryItems,
+  parseAspectRatio,
   resolveMasonryColumnCount,
   selectVisibleMasonryItems,
 } from './masonry-windowing.util';
@@ -28,6 +34,8 @@ import {
 const DEFAULT_GAP = 16;
 const DEFAULT_OVERSCAN_PX = 800;
 const DEFAULT_VIRTUALIZE_THRESHOLD = 24;
+/** An item of an even wall that has no shape of its own. */
+const EVEN_FALLBACK_ASPECT_RATIO = 1;
 
 function subscribeNever(): () => void {
   return () => {};
@@ -50,6 +58,8 @@ const useCommitEffect =
 
 interface UseVirtualizedMasonryOptions<T> extends IMasonryGridOptions {
   defaultAspectRatio?: number;
+  /** Ends every column on one line; see `VirtualizedMasonryProps`. */
+  evenEndMinItems?: number;
   getAspectRatio?: (
     item: T,
     index: number,
@@ -81,9 +91,12 @@ interface UseVirtualizedMasonryResult<T> {
   visibleItems: VirtualizedMasonryEntry<T>[];
 }
 
+type EvenPacker = (width: number, columnCount: number) => PackedMasonryLayout;
+
 interface PackConfig<T> {
   columns: MasonryColumnConfig;
   defaultAspectRatio?: number;
+  evenPacker: EvenPacker | null;
   gap: number;
   getAspectRatio?: (
     item: T,
@@ -108,6 +121,9 @@ function packAtWidth<T>(
     config.minColumnWidth,
     config.viewportWidth,
   );
+  if (config.evenPacker) {
+    return config.evenPacker(width, columnCount);
+  }
   return packMasonryItems({
     columnCount,
     containerWidth: width,
@@ -119,6 +135,23 @@ function packAtWidth<T>(
     items: config.items,
     measuredHeights: config.measuredHeights,
   });
+}
+
+/** Arranges once per column count, then only scales with the width. */
+function createEvenPacker(
+  items: readonly EvenMasonryItem[],
+  gap: number,
+  minItems: number,
+): EvenPacker {
+  const arrangements = new Map<number, EvenMasonryArrangement>();
+  return (width, columnCount) => {
+    let arrangement = arrangements.get(columnCount);
+    if (!arrangement) {
+      arrangement = arrangeEvenMasonry(items, columnCount, gap, minItems);
+      arrangements.set(columnCount, arrangement);
+    }
+    return layoutEvenMasonry(items, arrangement, width, gap);
+  };
 }
 
 function collectPinnedIds(
@@ -212,6 +245,7 @@ function buildVisibleEntries<T>(
 export function useVirtualizedMasonry<T>({
   columns,
   defaultAspectRatio,
+  evenEndMinItems,
   gap = DEFAULT_GAP,
   getAspectRatio,
   getItemId,
@@ -278,10 +312,32 @@ export function useVirtualizedMasonry<T>({
   const transitionSettledWidth = snapshot.transition?.settledWidth ?? null;
   const canPack = isClient && snapshot.containerWidth > 0 && items.length > 0;
 
+  // Keyed by content: a caller may build its short list on every render.
+  const evenItemsKey =
+    evenEndMinItems === undefined
+      ? null
+      : JSON.stringify(
+          items.map<EvenMasonryItem>((item, index) => ({
+            aspectRatio:
+              parseAspectRatio(getAspectRatio?.(item, index)) ??
+              EVEN_FALLBACK_ASPECT_RATIO,
+            id: getItemId(item, index),
+            span: getSpan?.(item, index) ?? 1,
+          })),
+        );
+  const evenPacker = useMemo(
+    () =>
+      evenItemsKey === null || evenEndMinItems === undefined
+        ? null
+        : createEvenPacker(JSON.parse(evenItemsKey), gap, evenEndMinItems),
+    [evenEndMinItems, evenItemsKey, gap],
+  );
+
   const packConfig = useMemo<PackConfig<T>>(
     () => ({
       columns: columnConfig,
       defaultAspectRatio,
+      evenPacker,
       gap,
       getAspectRatio,
       getItemId,
@@ -294,6 +350,7 @@ export function useVirtualizedMasonry<T>({
     [
       columnConfig,
       defaultAspectRatio,
+      evenPacker,
       gap,
       getAspectRatio,
       getItemId,
@@ -334,13 +391,15 @@ export function useVirtualizedMasonry<T>({
     return packAtWidth(snapshot.containerWidth, packConfig);
   }, [canPack, packConfig, snapshot.containerWidth, transitionBounds]);
 
-  const isVirtualized = layout !== null && items.length > virtualizeThreshold;
+  const isVirtualized =
+    layout !== null && !evenPacker && items.length > virtualizeThreshold;
   const storePinnedKeys = store.getPinnedKeys(snapshot.pinnedVersion);
 
   const visibleItems = useMemo(
     () =>
       buildVisibleEntries(
-        items,
+        // Before the layout is known, the spare items stay out.
+        layout ? items : items.slice(0, evenEndMinItems),
         getItemId,
         layout,
         isVirtualized,
@@ -352,6 +411,7 @@ export function useVirtualizedMasonry<T>({
         pinnedKeys,
       ),
     [
+      evenEndMinItems,
       getItemId,
       isVirtualized,
       items,

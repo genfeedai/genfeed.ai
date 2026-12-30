@@ -150,6 +150,46 @@ describe('Masonry', () => {
       vi.unstubAllGlobals();
     });
 
+    it('ends every column on one line when asked to, and only then', () => {
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+        configurable: true,
+        value: 1000,
+      });
+      const ratios = [4 / 5, 9 / 16, 1, 4 / 5, 1, 9 / 16, 4 / 5, 4 / 5];
+      const wall = (evenEndMinItems?: number) => (
+        <Masonry
+          evenEndMinItems={evenEndMinItems}
+          getItemAspectRatio={(ratio) => ratio}
+          getItemKey={(_, index) => String(index)}
+          items={ratios}
+          renderItem={(_, index) => <button type="button">{index}</button>}
+        />
+      );
+      const columnBottoms = (container: HTMLElement) => {
+        const bottoms = new Map<string, number>();
+        for (const tile of container.querySelectorAll<HTMLElement>(
+          '.masonry-item',
+        )) {
+          const [, x, y] =
+            /translate3d\(([\d.]+)px, ([\d.]+)px/.exec(tile.style.transform) ??
+            [];
+          const height = Number(
+            tile.style.height.replace('px', '') ||
+              tile.dataset.masonryPackedHeight,
+          );
+          bottoms.set(x, Math.max(bottoms.get(x) ?? 0, Number(y) + height));
+        }
+        return [...bottoms.values()].map(Math.round);
+      };
+
+      const { container, rerender } = render(wall());
+      expect(new Set(columnBottoms(container)).size).toBeGreaterThan(1);
+
+      rerender(wall(8));
+      expect(columnBottoms(container).length).toBeGreaterThan(1);
+      expect(new Set(columnBottoms(container)).size).toBe(1);
+    });
+
     it('mounts only visible plus overscan tiles for 200 items and swaps tiles on scroll', () => {
       let scrollY = 0;
       Object.defineProperty(window, 'innerWidth', {
