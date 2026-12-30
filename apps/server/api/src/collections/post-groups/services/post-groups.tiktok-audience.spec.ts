@@ -137,6 +137,17 @@ describe('booking a TikTok post with a privacy status', () => {
       expect(world.jobs).toEqual([]);
     });
 
+    it('is named before a person is asked to confirm the release of an agent', async () => {
+      const check = (privacyLevel: string) =>
+        world.batch.validateRelease(
+          ORG,
+          scheduled(body({ ...tiktok(privacyLevel), scheduledDate: DUE })),
+        );
+
+      expect(await check('public')).toContain(REFUSAL);
+      expect(await check('private')).toBeNull();
+    });
+
     it('can still be saved on a draft without asking TikTok', async () => {
       const { post } = await createDraft();
 
