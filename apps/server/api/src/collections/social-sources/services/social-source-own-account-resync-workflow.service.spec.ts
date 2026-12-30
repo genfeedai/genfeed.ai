@@ -12,6 +12,10 @@ import {
 import { SOCIAL_SOURCE_OWN_ACCOUNT_RESYNC_ACTION_IDS } from '@api/collections/social-sources/services/social-source-own-account-resync-workflow-definition';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { SourceCollectionFailedException } from '@api/services/source-collector/source-collection-failed.exception';
+import {
+  createInMemoryPrisma,
+  createInMemoryTables,
+} from '@api/shared/testing/in-memory-tables';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -71,13 +75,63 @@ describe('SocialSourceOwnAccountResyncWorkflowService', () => {
                 ],
               }),
               expect.objectContaining({
-                credentialId: { not: null },
+                credential: { isDeleted: false },
                 sourceType: 'own-account',
               }),
             ],
           }),
         }),
       );
+    });
+
+    it('leaves out sources whose login or brand is deleted, until the account is connected again', async () => {
+      const tables = createInMemoryTables({
+        relations: {
+          socialSource: {
+            brand: { from: 'brandId', table: 'brand', to: 'id' },
+            credential: { from: 'credentialId', table: 'credential', to: 'id' },
+          },
+        },
+      });
+      const scope = { organizationId: 'org-1', userId: 'user-1' };
+      tables.insert('brand', { ...scope, id: 'live-brand' });
+      tables.insert('brand', { ...scope, id: 'gone-brand', isDeleted: true });
+      tables.insert('credential', { ...scope, id: 'live-login' });
+      tables.insert('credential', {
+        ...scope,
+        id: 'gone-login',
+        isDeleted: true,
+      });
+      const addSource = (id: string, brandId: string, credentialId: string) =>
+        tables.insert('socialSource', {
+          ...scope,
+          brandId,
+          credentialId,
+          id,
+          isActive: true,
+          lastSyncedAt: null,
+          platform: 'twitter',
+          sourceType: 'own-account',
+        });
+      addSource('connected', 'live-brand', 'live-login');
+      const disconnected = addSource('login-gone', 'live-brand', 'gone-login');
+      addSource('brand-gone', 'gone-brand', 'live-login');
+      const sweep = new SocialSourceOwnAccountResyncWorkflowService(
+        asPrismaService(createInMemoryPrisma(tables) as object),
+        socialSourcesService as never,
+        queue as never,
+        runner as never,
+        logger,
+      );
+      const dueIds = async () =>
+        (await sweep.discoverDueSources()).items
+          .map(({ sourceId }) => sourceId)
+          .sort();
+
+      expect(await dueIds()).toEqual(['connected']);
+
+      disconnected.credentialId = 'live-login';
+      expect(await dueIds()).toEqual(['connected', 'login-gone']);
     });
 
     it('maps discovered rows into resync items', async () => {
