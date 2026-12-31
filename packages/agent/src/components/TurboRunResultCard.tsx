@@ -103,7 +103,7 @@ function resolveRunView(
     platforms: run.platforms?.length ? run.platforms : (action.platforms ?? []),
     remainingCount: Math.max(drafts.length - MAX_LIVE_PREVIEWS, 0),
     status: run.status.toLowerCase(),
-    totalPosts: run.totalCount ?? run.totalItems ?? action.turboRunCount ?? 0,
+    totalPosts: run.totalCount ?? action.turboRunCount ?? 0,
   };
 }
 

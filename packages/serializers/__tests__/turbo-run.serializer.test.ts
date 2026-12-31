@@ -10,15 +10,8 @@ import { describe, expect, it } from 'vitest';
 describe('TurboRunSerializer', () => {
   // Approvals finds a draft's accounts through the brand of its run, so a
   // dropped field leaves every social draft without an account to approve.
-  it('sends the brand, the drafts and the counts of a review run', () => {
-    const summary: Omit<
-      Required<ITurboRunSummary>,
-      | 'completedItems'
-      | 'id'
-      | 'learningSignals'
-      | 'pendingCount'
-      | 'totalItems'
-    > = {
+  it('sends every field of a review run', () => {
+    const summary: Omit<Required<ITurboRunSummary>, 'id'> = {
       brandId: 'brand-1',
       completedAt: '2026-12-30T12:30:00.000Z',
       completedCount: 1,
@@ -46,6 +39,8 @@ describe('TurboRunSerializer', () => {
           turboRunId: 'run-1',
         },
       ],
+      learningSignals: { approvalCount: 4, refusalCount: 2 },
+      pendingCount: 0,
       platforms: ['twitter'],
       status: TurboRunStatus.COMPLETED,
       totalCount: 1,

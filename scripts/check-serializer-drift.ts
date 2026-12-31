@@ -474,6 +474,10 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'failedCount',
     // Built from the turbo_run_items rows.
     'items',
+    // Read from the run's config: the approvals and refusals behind its drafts.
+    'learningSignals',
+    // Counted from the turbo_run_items rows.
+    'pendingCount',
     'platforms',
     'source',
     'style',

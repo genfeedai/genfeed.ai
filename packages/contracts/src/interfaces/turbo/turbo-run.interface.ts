@@ -156,9 +156,7 @@ export interface ITurboRunSummary {
   id: string;
   status: TurboRunStatus;
   totalCount: number;
-  totalItems?: number;
   completedCount: number;
-  completedItems?: number;
   failedCount: number;
   pendingCount: number;
   brandId: string;
