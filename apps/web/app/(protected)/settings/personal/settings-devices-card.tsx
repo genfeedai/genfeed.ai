@@ -1,6 +1,5 @@
 'use client';
 
-import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import { ButtonVariant } from '@genfeedai/contracts';
 import type { ISignedInDevice } from '@genfeedai/contracts/interfaces';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
@@ -21,10 +20,12 @@ import {
   SquareTerminal,
 } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
+import { type ReactNode, useState } from 'react';
 import { PERSONAL_SETTINGS_ANCHOR } from '@/config/personal-settings-anchor';
 import SettingsPhoneSignInRow from './settings-phone-sign-in-row';
 
 const QUERY_KEY = ['signed-in-devices'];
+const OTHERS = 'others';
 const createService = (token: string) =>
   SignedInDevicesService.getInstance(token);
 
@@ -38,12 +39,14 @@ const ICONS: Record<ISignedInDevice['kind'], LucideIcon> = {
 /**
  * Settings → Personal: everywhere this account is signed in, on the web, on a
  * computer or on a phone. Any other device can be signed out from here, and a
- * phone can be added.
+ * phone can be added. Signing out is confirmed where it was asked, because
+ * settings already open in a modal.
  */
 export default function SettingsDevicesCard() {
   const translate = useTranslations('pages.settings.profile.devices');
   const format = useFormatter();
-  const { openConfirm } = useConfirmModal();
+  /** The device id, or `OTHERS`, that is waiting for a yes. */
+  const [asking, setAsking] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const getService = useAuthedService(createService);
   const devices = useAuthedQuery({
@@ -52,6 +55,10 @@ export default function SettingsDevicesCard() {
     service: createService,
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+  const finish = () => {
+    setAsking(null);
+    return refresh();
+  };
   const signOut = useMutation({
     mutationFn: async (id: string) => {
       try {
@@ -61,11 +68,11 @@ export default function SettingsDevicesCard() {
         if (getErrorStatus(error) !== 404) throw error;
       }
     },
-    onSettled: refresh,
+    onSettled: finish,
   });
   const signOutOthers = useMutation({
     mutationFn: async () => (await getService()).signOutOthers(),
-    onSettled: refresh,
+    onSettled: finish,
   });
   const isChanging = signOut.isPending || signOutOthers.isPending;
   const list = devices.data ?? [];
@@ -92,27 +99,60 @@ export default function SettingsDevicesCard() {
         )}.`;
   };
 
-  const askSignOut = (device: ISignedInDevice, name: string) =>
-    openConfirm({
-      cancelLabel: translate('cancel'),
-      confirmLabel: translate('signOut'),
-      isError: true,
-      label: translate('confirmTitle', { name }),
-      message: translate(
-        device.kind === 'desktop' ? 'confirmDesktop' : 'confirmDescription',
-      ),
-      onConfirm: () => signOut.mutate(device.id),
-    });
+  /**
+   * The button that asks becomes Cancel in place, so it keeps the focus. The
+   * second half of a double click never confirms, wherever it lands.
+   */
+  const renderSignOut = ({
+    ariaLabel,
+    label,
+    onConfirm,
+    target,
+    variant,
+  }: {
+    ariaLabel: string;
+    label: string;
+    onConfirm: () => void;
+    target: string;
+    variant: ButtonVariant;
+  }) => {
+    const isAsking = asking === target;
+    return (
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        {isAsking ? (
+          <Button
+            ariaLabel={ariaLabel}
+            isDisabled={isChanging}
+            isLoading={isChanging}
+            key="confirm"
+            label={translate('signOut')}
+            onClick={(event) => {
+              if (event.detail < 2) onConfirm();
+            }}
+            variant={ButtonVariant.DESTRUCTIVE}
+          />
+        ) : null}
+        <Button
+          ariaLabel={isAsking ? undefined : ariaLabel}
+          isDisabled={isChanging}
+          key="ask"
+          label={isAsking ? translate('cancel') : label}
+          onClick={() => setAsking(isAsking ? null : target)}
+          variant={isAsking ? ButtonVariant.SECONDARY : variant}
+        />
+      </div>
+    );
+  };
 
-  const askSignOutOthers = () =>
-    openConfirm({
-      cancelLabel: translate('cancel'),
-      confirmLabel: translate('signOut'),
-      isError: true,
-      label: translate('confirmOthersTitle'),
-      message: translate('confirmOthersDescription'),
-      onConfirm: () => signOutOthers.mutate(),
-    });
+  const renderMessage = (target: string, question: string, text: ReactNode) => (
+    <span aria-live="polite">
+      {asking === target ? (
+        <span className="text-foreground">{question}</span>
+      ) : (
+        text
+      )}
+    </span>
+  );
 
   const renderDevice = (device: ISignedInDevice) => {
     const Icon = ICONS[device.kind];
@@ -123,26 +163,31 @@ export default function SettingsDevicesCard() {
         badge={
           device.isCurrent ? <Badge>{translate('thisDevice')}</Badge> : null
         }
-        description={describe(device)}
+        description={renderMessage(
+          device.id,
+          translate(
+            device.kind === 'desktop' ? 'confirmDesktop' : 'confirmDescription',
+          ),
+          describe(device),
+        )}
         error={signOut.isError && isTarget ? translate('error') : undefined}
         key={device.id}
         label={
           <span className="flex items-center gap-2">
             <Icon aria-hidden className="size-4 shrink-0" />
-            {name}
+            {asking === device.id ? translate('confirmTitle', { name }) : name}
           </span>
         }
       >
-        {device.isCurrent ? null : (
-          <Button
-            ariaLabel={translate('signOutLabel', { name })}
-            isDisabled={isChanging}
-            isLoading={signOut.isPending && isTarget}
-            label={translate('signOut')}
-            onClick={() => askSignOut(device, name)}
-            variant={ButtonVariant.SECONDARY}
-          />
-        )}
+        {device.isCurrent
+          ? null
+          : renderSignOut({
+              ariaLabel: translate('signOutLabel', { name }),
+              label: translate('signOut'),
+              onConfirm: () => signOut.mutate(device.id),
+              target: device.id,
+              variant: ButtonVariant.SECONDARY,
+            })}
       </SettingsRow>
     );
   };
@@ -150,17 +195,21 @@ export default function SettingsDevicesCard() {
   return (
     <SettingsSection
       action={
-        others.length > 1 ? (
-          <Button
-            isDisabled={isChanging}
-            isLoading={signOutOthers.isPending}
-            label={translate('signOutOthers')}
-            onClick={askSignOutOthers}
-            variant={ButtonVariant.SECONDARY}
-          />
-        ) : null
+        others.length > 1
+          ? renderSignOut({
+              ariaLabel: translate('signOutOthers'),
+              label: translate('signOutOthers'),
+              onConfirm: () => signOutOthers.mutate(),
+              target: OTHERS,
+              variant: ButtonVariant.DESTRUCTIVE,
+            })
+          : null
       }
-      description={translate('description')}
+      description={renderMessage(
+        OTHERS,
+        `${translate('confirmOthersTitle')} ${translate('confirmOthersDescription')}`,
+        translate('description'),
+      )}
       id={PERSONAL_SETTINGS_ANCHOR.DEVICES}
       title={translate('title')}
     >
