@@ -1,4 +1,4 @@
-import { readOptionalNumber } from '@api/collections/workflow-executions/services/workflow-execution-runtime.util';
+import { logWorkflowExecutionEtaComparison } from '@api/collections/workflow-executions/services/workflow-execution-eta-log.util';
 import type { AgentFailureReason } from '@genfeedai/contracts';
 import { redactSensitiveString } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 
@@ -33,15 +33,11 @@ export function logWorkflowExecutionCompletion(
     });
   }
 
-  const estimatedDurationMs = readOptionalNumber(
+  logWorkflowExecutionEtaComparison(
+    logger,
+    executionId,
+    workflowId,
+    durationMs,
     completion.estimatedDurationMs,
   );
-  if (estimatedDurationMs === undefined) return;
-  logger?.log('Workflow execution eta comparison', {
-    durationDeltaMs: durationMs - estimatedDurationMs,
-    estimatedDurationMs,
-    executionId,
-    observedDurationMs: durationMs,
-    workflowId,
-  });
 }
