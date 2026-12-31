@@ -831,14 +831,21 @@ export async function createCatalogRunWorld() {
       return result.nodeResults.get(resultNodeId)?.output;
     };
     const registerInnerStart = (actionId: string) =>
-      engine.registerExecutor(actionId, async (node, inputs) => {
+      engine.registerExecutor(actionId, async (node, inputs, context) => {
         const input = buildActionExecutionInput(node.config, inputs);
-        const violation = findTenantActionViolation({
-          actionId,
-          config: node.config,
-          input,
-          organizationId: RUN_ORG,
-        });
+        // A registered workflow may run its own steps; the customer's workflow
+        // is held to the tenant rules, as `createSystemActionAdmission` does.
+        const isRegisteredStep = options.inner
+          ?.get(context.workflowId)
+          ?.definition.nodes.some(({ id }) => id === node.id);
+        const violation = isRegisteredStep
+          ? undefined
+          : findTenantActionViolation({
+              actionId,
+              config: node.config,
+              input,
+              organizationId: RUN_ORG,
+            });
         if (violation) throw new Error(violation);
         if (actionId === WORKFLOW_RUN_CHILD_ACTION_ID) {
           const { childWorkflowId, ...values } = input;
