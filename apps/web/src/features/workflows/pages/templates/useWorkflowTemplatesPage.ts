@@ -124,6 +124,10 @@ export function useWorkflowTemplatesPage({
     : undefined;
   const templateIdRef = useRef(templateId);
   templateIdRef.current = templateId;
+  const templateNameRef = useRef<string | undefined>(undefined);
+  templateNameRef.current = state.templates.find(
+    (template) => template.id === templateId,
+  )?.name;
   const catalogScopeRef = useRef<string | null>(null);
   const [detailsItem, setDetailsItem] = useState<CatalogItem | null>(null);
 
@@ -330,7 +334,7 @@ export function useWorkflowTemplatesPage({
                 sourceTemplateId: templateId,
                 sourceType: 'seeded-template',
               },
-              label: cameraTemplate?.name ?? 'Untitled Workflow',
+              label: templateNameRef.current ?? 'Untitled Workflow',
               nodes: [],
               templateId,
             });

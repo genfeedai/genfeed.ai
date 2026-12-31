@@ -1270,6 +1270,22 @@ describe('WorkflowTemplatesPage', () => {
       ).not.toBeInTheDocument();
     });
 
+    it('names the new workflow after its template', async () => {
+      mocks.searchParams = new URLSearchParams('template=story-film');
+      mocks.listTemplates.mockResolvedValue([
+        { ...POST_HARD_CUT_TEMPLATE, id: 'story-film', name: 'Story Film' },
+      ]);
+      render(<WorkflowTemplatesPage />);
+      await waitFor(() =>
+        expect(mocks.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            label: 'Story Film',
+            templateId: 'story-film',
+          }),
+        ),
+      );
+    });
+
     it('shows the plain message for a transient failure and keeps retry available', async () => {
       mocks.create.mockRejectedValueOnce({
         errors: [{ status: '503', detail: 'Please try later.' }],

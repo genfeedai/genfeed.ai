@@ -175,7 +175,7 @@
     "reasons": {
       "contentPolicy": "Bloqueado por el filtro de contenido del proveedor",
       "copyright": "Bloqueado por el proveedor: posible contenido con derechos de autor",
-      "credits": "La cuenta del proveedor se quedó sin créditos",
+      "credits": "Este modelo no está disponible ahora. Prueba con otro modelo",
       "generic": "Falló la generación",
       "rateLimit": "El proveedor está limitando las solicitudes. Inténtalo de nuevo en breve.",
       "timeout": "El proveedor agotó el tiempo de espera. Inténtalo de nuevo.",

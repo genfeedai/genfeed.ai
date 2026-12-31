@@ -2429,7 +2429,7 @@ describe('VideoGenerationExecutionService', () => {
         expect.objectContaining({ id: 'ingredient-1', status: 'PROCESSING' }),
         expect.objectContaining({
           generationError:
-            'Provider throttled: Replicate is throttling this account, usually because its credit balance is low. No credits were charged. Try again shortly.',
+            'Provider throttled: Replicate is limiting requests right now. No credits were charged. Try again shortly.',
           isGenerationFailureConfirmed: true,
           status: 'FAILED',
         }),

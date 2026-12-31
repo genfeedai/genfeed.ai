@@ -44,7 +44,7 @@ describe('handleImageProviderFailure', () => {
       isHeld: false,
       stored: {
         generationError:
-          'Provider out of credit: fal reported insufficient credit for this request.',
+          'Provider out of credit: fal reported insufficient credit for this request. This is not about your Genfeed credits. Try another model.',
         isGenerationFailureConfirmed: true,
       },
     });

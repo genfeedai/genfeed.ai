@@ -42,10 +42,10 @@ export function classifyMediaFailure(title: string, message: string) {
     return {
       code: 'provider_out_of_credit' as const,
       message: [
-        'The generation provider is out of credit. Adding Genfeed credits will not resolve this.',
+        'The provider is not accepting this model right now. Adding Genfeed credits will not resolve this.',
         job
           ? `Check job ${job} with check_job before retrying to avoid a second charge.`
-          : 'Contact support before submitting again.',
+          : 'Try another model.',
       ].join(' '),
     };
   }
