@@ -2122,5 +2122,9 @@
       "PUBLIC": "Jeder",
       "USER": "Nur ich"
     }
+  },
+  "noticeQueue": {
+    "next": "Nächster Hinweis",
+    "position": "{current} von {total}"
   }
 }

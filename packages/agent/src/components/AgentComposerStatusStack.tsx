@@ -8,18 +8,10 @@ import type {
 import { AgentWorkEventStatus } from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentSocketConnectionState } from '@genfeedai/agent/stores/agent-chat.store';
 import { isGenericRunLifecycleEvent } from '@genfeedai/agent/utils/derive-timeline';
-import { formatAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import type { PendingInputDraftAnswer } from '@genfeedai/agent/utils/pending-input-request.util';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { readAgentTaskList } from '@genfeedai/contracts/constants';
 import { cn } from '@helpers/formatting/cn/cn.util';
-import { CopyButton } from '@ui/buttons/CopyButton';
-import {
-  Alert,
-  AlertActions,
-  AlertDescription,
-  AlertTitle,
-} from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Progress } from '@ui/primitives/progress';
 import { MetaLine } from '@ui/typography/meta-line';
@@ -29,12 +21,14 @@ import {
   ChevronUp,
   Circle,
   ListChecks,
-  SignalZero,
   TriangleAlert,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
-import { buildAgentRunFailureCopyText } from './AgentRunFailureCard';
+import {
+  type AgentComposerNotice,
+  AgentComposerNotices,
+} from './AgentComposerNotices';
 import { COMPOSER_DRAWER_SECTIONS } from './ComposerDrawer';
 
 const TASK_LABEL_SEPARATOR_PATTERN = /[_-]/;
@@ -52,6 +46,8 @@ interface AgentComposerStatusStackProps {
   /** The active turn went quiet; show the keep-waiting / stop-and-retry notice. */
   isTurnStalled?: boolean;
   latestProposedPlan: AgentProposedPlan | null;
+  /** What the thread's runtime has to say; joins the one notice queue. */
+  notices?: readonly AgentComposerNotice[];
   onAdvanceInputQuestion?: () => void;
   onClearError: () => void;
   onDismissInputRequest?: (inputRequestId: string) => void;
@@ -147,21 +143,6 @@ function getWorkTaskLabel(event: AgentWorkEvent): string | null {
   }
 
   return label;
-}
-
-function splitComposerError(error: string): {
-  detail: string | null;
-  recovery: string | null;
-  summary: string;
-  title: string;
-} {
-  const formatted = formatAgentError(error);
-  return {
-    detail: formatted.detail,
-    recovery: formatted.recovery,
-    summary: formatted.summary,
-    title: formatted.title,
-  };
 }
 
 function getDeterminateProgress(event: AgentWorkEvent): number | null {
@@ -406,6 +387,7 @@ export function AgentComposerStatusStack({
   isSubmittingInputRequest,
   isTurnStalled = false,
   latestProposedPlan,
+  notices = [],
   onAdvanceInputQuestion,
   onClearError,
   onDismissInputRequest,
@@ -418,12 +400,8 @@ export function AgentComposerStatusStack({
   workEvents,
 }: AgentComposerStatusStackProps): ReactElement | null {
   const translate = useTranslations('agent.workObjects');
-  const translateStalled = useTranslations('agent.stalledTurn');
-  const translateError = useTranslations('agent.composerError');
   const hasStalledNotice =
     isTurnStalled && isRunActive && Boolean(onKeepWaiting && onStopAndRetry);
-  const composerError = error ? splitComposerError(error) : null;
-  const isApprovalExpired = composerError?.title === 'Approval expired';
   const [isProgressExpanded, setIsProgressExpanded] = useState(true);
   // Lifecycle bookends ("Agent started") are not useful sticky status — only
   // real tool/progress work belongs above the composer.
@@ -466,6 +444,7 @@ export function AgentComposerStatusStack({
     !error &&
     !hasConnectionWarning &&
     !hasStalledNotice &&
+    notices.length === 0 &&
     !pendingInputRequest
   ) {
     return null;
@@ -473,14 +452,15 @@ export function AgentComposerStatusStack({
 
   const hasOtherNotices =
     visibleTasks.length > 0 ||
-    Boolean(composerError) ||
+    Boolean(error) ||
     hasConnectionWarning ||
-    hasStalledNotice;
+    hasStalledNotice ||
+    notices.length > 0;
 
   return (
     <div
       aria-label="Conversation status and pending input"
-      // Each notice, the task list and the question are sections of the one
+      // The notice, the task list and the question are sections of the one
       // composer drawer: a hairline between them, no frame of their own. With
       // a question pending, only the notices scroll so its actions stay put.
       className={cn(
@@ -498,87 +478,15 @@ export function AgentComposerStatusStack({
               'max-h-[min(24dvh,12rem)] overflow-x-hidden overflow-y-auto overscroll-contain',
           )}
         >
-          {composerError ? (
-            <Alert
-              closeLabel="Dismiss composer error"
-              icon={<TriangleAlert aria-hidden className="size-4" />}
-              onClose={onClearError}
-              placement="drawer"
-              size="sm"
-              variant={isApprovalExpired ? 'warning' : 'destructive'}
-            >
-              <AlertTitle>{composerError.title}</AlertTitle>
-              <AlertDescription>{composerError.summary}</AlertDescription>
-              {composerError.detail ? (
-                <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap break-words font-mono text-2xs leading-5 text-muted-foreground">
-                  {composerError.detail}
-                </p>
-              ) : null}
-              {composerError.recovery ? (
-                <p className="mt-1 text-2xs leading-5 text-muted-foreground">
-                  {composerError.recovery}
-                </p>
-              ) : null}
-              <AlertActions>
-                <CopyButton
-                  ariaLabel={translateError('copyError')}
-                  copiedLabel={translateError('errorCopied')}
-                  key={composerError.summary}
-                  label={translateError('copyErrorForAgent')}
-                  value={() => buildAgentRunFailureCopyText(error)}
-                  withWrapper={false}
-                />
-              </AlertActions>
-            </Alert>
-          ) : null}
-
-          {hasStalledNotice ? (
-            <Alert
-              icon={<TriangleAlert aria-hidden className="size-4" />}
-              placement="drawer"
-              size="sm"
-              variant="warning"
-            >
-              <AlertTitle>{translateStalled('title')}</AlertTitle>
-              <AlertDescription>
-                {translateStalled('description')}
-              </AlertDescription>
-              <AlertActions>
-                <Button
-                  label={translateStalled('keepWaiting')}
-                  onClick={onKeepWaiting}
-                  size={ButtonSize.SM}
-                  variant={ButtonVariant.SECONDARY}
-                  withWrapper={false}
-                />
-                <Button
-                  label={translateStalled('stopAndRetry')}
-                  onClick={() => {
-                    void onStopAndRetry?.();
-                  }}
-                  size={ButtonSize.SM}
-                  variant={ButtonVariant.DEFAULT}
-                  withWrapper={false}
-                />
-              </AlertActions>
-            </Alert>
-          ) : null}
-
-          {hasConnectionWarning ? (
-            <Alert
-              icon={<SignalZero aria-hidden className="size-4" />}
-              placement="drawer"
-              role="status"
-              size="sm"
-              variant="warning"
-            >
-              {socketConnectionState === 'offline'
-                ? 'Offline. Your draft is safe; sending is paused.'
-                : socketConnectionState === 'connecting'
-                  ? 'Connecting. Your draft is safe; sending starts when connected.'
-                  : 'Reconnecting. Your draft is safe; sending resumes when connected.'}
-            </Alert>
-          ) : null}
+          <AgentComposerNotices
+            error={error}
+            notices={notices}
+            onClearError={onClearError}
+            onKeepWaiting={onKeepWaiting}
+            onStopAndRetry={onStopAndRetry}
+            isTurnStalled={hasStalledNotice}
+            socketConnectionState={socketConnectionState}
+          />
 
           {visibleTasks.length > 0 ? (
             <div

@@ -88,14 +88,6 @@ vi.mock('@hooks/utils/use-socket-manager/use-socket-manager', () => ({
   }),
 }));
 
-vi.mock('@ui/primitives/alert', () => ({
-  Alert: function MockAlert(props: { children?: ReactNode; variant?: string }) {
-    const isAssertive =
-      props.variant === 'destructive' || props.variant === 'warning';
-    return <div role={isAssertive ? 'alert' : 'status'}>{props.children}</div>;
-  },
-}));
-
 vi.mock('@ui/layout/prompt-bar-container/PromptBarContainer', () => ({
   default: function MockPromptBarContainer(props: {
     children?: ReactNode;
@@ -1235,6 +1227,30 @@ describe('AgentChatContainer', () => {
       resetDesktopLocalToolsCache();
       storeState.threads = [{ id: 'thread-1', runtimeKey: 'local/claude-cli' }];
       storeState.pendingInputRequest = null;
+    });
+
+    it('shows one notice, not two, once a blocked send adds its error', () => {
+      storeState.error = 'webBlocked';
+      try {
+        render(
+          <AgentChatContainer
+            apiService={createApiService() as never}
+            isStreaming
+          />,
+        );
+        const queue = screen.getByTestId('notice-queue');
+        const shown = Array.from(
+          queue.querySelectorAll<HTMLElement>('[data-notice]'),
+        ).filter((notice) => !notice.hidden);
+        expect(shown.map((notice) => notice.dataset.notice)).toEqual([
+          'runtime-blocked',
+        ]);
+        expect(
+          queue.querySelector('[data-notice="error"]'),
+        ).toBeInTheDocument();
+      } finally {
+        storeState.error = null;
+      }
     });
 
     it('blocks the send, keeps the draft and never reaches the hosted stream', () => {

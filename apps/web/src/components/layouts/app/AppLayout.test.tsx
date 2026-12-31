@@ -154,6 +154,36 @@ describe('AppLayout', () => {
     expect(mainContent.firstElementChild).toBe(bannerShell);
   });
 
+  it('shows only the first shell banner that has something to say', () => {
+    render(
+      <AppLayout
+        bannerComponent={
+          <>
+            <div data-testid="quiet-banner" />
+            <div data-testid="first-banner">Viewing as someone</div>
+            <div data-testid="second-banner">Production data</div>
+          </>
+        }
+      >
+        <div>Content</div>
+      </AppLayout>,
+    );
+
+    // jsdom has no Tailwind build: apply the shell's own variant as CSS.
+    const bannerShell = screen.getByTestId('app-banner-shell');
+    const variant = bannerShell.className.match(/\[(&[^\]]+)\]:hidden/)?.[1];
+    const style = document.createElement('style');
+    style.textContent = `${(variant ?? 'none').replace(
+      '&',
+      '[data-testid="app-banner-shell"]',
+    )} { display: none; }`;
+    document.head.append(style);
+
+    expect(screen.getByTestId('first-banner')).toBeVisible();
+    expect(screen.getByTestId('second-banner')).not.toBeVisible();
+    style.remove();
+  });
+
   it('uses document scrolling instead of trapping vertical overflow in the center shell', () => {
     render(
       <AppLayout>

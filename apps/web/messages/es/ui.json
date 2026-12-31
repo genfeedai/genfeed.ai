@@ -2122,5 +2122,9 @@
       "PUBLIC": "Cualquiera",
       "USER": "Solo yo"
     }
+  },
+  "noticeQueue": {
+    "next": "Aviso siguiente",
+    "position": "{current} de {total}"
   }
 }
