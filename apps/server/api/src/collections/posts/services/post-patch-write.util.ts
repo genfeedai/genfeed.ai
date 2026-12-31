@@ -33,6 +33,7 @@ import {
 import { resolvePostVisibility } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { Prisma } from '@genfeedai/prisma';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { traced } from '@libs/tracing/traced';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 
 export const POST_SCALAR_FIELDS = POST_WRITABLE_FIELDS;
@@ -68,21 +69,24 @@ function isDeliveryRecord(dto: PostUpdateInput): boolean {
 }
 
 /** Refuses a patch of a post, or its replies, while a delivery is sending it. */
-export async function assertPatchedPostsMutable(
-  approvals: Pick<PublishApprovalsService, 'assertPostMutable'> | undefined,
-  plan: {
-    organizationId: string;
-    rows: readonly { id: string; publishApprovalId: string | null }[];
+export const assertPatchedPostsMutable = traced(
+  'assertPatchedPostsMutable',
+  async (
+    approvals: Pick<PublishApprovalsService, 'assertPostMutable'> | undefined,
+    plan: {
+      organizationId: string;
+      rows: readonly { id: string; publishApprovalId: string | null }[];
+    },
+    patchedIds: readonly string[],
+    dto: PostUpdateInput,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> => {
+    if (!approvals || isDeliveryRecord(dto)) return;
+    for (const row of plan.rows)
+      if (row.publishApprovalId && patchedIds.includes(row.id))
+        await approvals.assertPostMutable(plan.organizationId, row.id, tx);
   },
-  patchedIds: readonly string[],
-  dto: PostUpdateInput,
-  tx: Prisma.TransactionClient,
-): Promise<void> {
-  if (!approvals || isDeliveryRecord(dto)) return;
-  for (const row of plan.rows)
-    if (row.publishApprovalId && patchedIds.includes(row.id))
-      await approvals.assertPostMutable(plan.organizationId, row.id, tx);
-}
+);
 
 /**
  * The `PostsService` collaborators `preparePostPatchWrite` needs. Passed
