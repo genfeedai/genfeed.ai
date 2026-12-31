@@ -530,6 +530,7 @@
     "connections": "Verbindungen"
   },
   "appSidebar": {
+    "assistant": "Assistent",
     "navigation": "Hauptnavigation",
     "calendar": "Kalender",
     "more": "Mehr",
@@ -1476,8 +1477,6 @@
     "unsnooze": "Jetzt anzeigen",
     "waitForGeneration": "Auf Generierung warten",
     "untitled": "Ohne Titel",
-    "assistant": "Assistent",
-    "assistantHint": "Steuert alle deine Threads",
     "title": "Threads"
   },
   "contextSidebar": {
