@@ -12,6 +12,8 @@
   "createdBy": "Créé par",
   "someMetadataValuesAreMissing": "Certaines valeurs de métadonnées sont manquantes ou nulles. Actualisez les données pour mettre à jour les métadonnées.",
   "refreshMetadata": "Actualiser les métadonnées",
+  "addCaptions": "Ajouter des sous-titres",
+  "addCaptionsDescription": "Créez une copie de cette vidéo avec les paroles affichées à l’image. L’original ne change pas.",
   "generateCaption": "Générer une légende",
   "language": "Langue",
   "selectLanguage": "Sélectionner la langue",

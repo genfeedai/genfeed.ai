@@ -232,8 +232,13 @@ export interface ExtendedIngredientTabsChildrenProps
 }
 
 export interface IngredientTabsCaptionsProps {
-  ingredient: IVideo;
+  ingredient: IIngredient;
   onReload?: () => void;
+}
+
+export interface VideoCaptionsDialogProps {
+  onClose: () => void;
+  video: IIngredient;
 }
 
 /**

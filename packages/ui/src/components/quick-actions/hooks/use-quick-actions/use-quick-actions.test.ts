@@ -9,6 +9,7 @@ import { useQuickActions } from '@ui/quick-actions/hooks/use-quick-actions/use-q
 import { describe, expect, it, vi } from 'vitest';
 
 const mockHandlers = {
+  onAddCaptions: vi.fn(),
   onAddTextOverlay: vi.fn(),
   onClone: vi.fn(),
   onConvertToGif: vi.fn(),
@@ -67,6 +68,7 @@ const mockLoadingStates = {
 };
 
 const quickActionCopy = {
+  addCaptions: { label: 'Add captions', tooltip: 'Draw the words' },
   multiply: { label: 'Multiply', tooltip: 'Make versions' },
   openInEditor: { label: 'Open Editor', tooltip: 'Open in the editor' },
   rename: 'Rename',
@@ -395,7 +397,7 @@ describe('useQuickActions', () => {
     ).toBe(true);
   });
 
-  it.each(['repost-variant', 'translate', 'multiply'])(
+  it.each(['repost-variant', 'translate', 'add-captions', 'multiply'])(
     'offers %s on videos only, inside the Transform menu',
     (id) => {
       const image = renderHook(() =>
