@@ -5,6 +5,7 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { PromptBarSuggestionItem } from '@genfeedai/props/prompt-bars/prompt-bar-suggestion-item.props';
 import { Button } from '@ui/primitives/button';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { SELECTED_SURFACE_CLASS } from '@ui/styles/card-surface';
 import Image from 'next/image';
 import { Fragment, memo, type ReactElement, useState } from 'react';
 
@@ -125,7 +126,7 @@ const PromptBarSuggestions = memo(function PromptBarSuggestions({
                   )
                 : // Pills sit on the same plane as the prompt bar below them.
                   'inline-flex max-w-[min(100%,18rem)] items-center rounded-full border border-border bg-accent px-3.5 py-2 text-xs hover:bg-hover',
-              activeId === suggestion.id && 'ring-2 ring-primary',
+              activeId === suggestion.id && SELECTED_SURFACE_CLASS,
               isDisabled && 'pointer-events-none opacity-50',
             )}
             isDisabled={isDisabled}

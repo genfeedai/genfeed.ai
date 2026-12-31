@@ -4,7 +4,10 @@ import { ResearchCollectionRunner } from '@api/services/research-access/research
  */
 
 import type { ApifyLinkedInPost } from '@api/services/integrations/apify/interfaces/apify.interfaces';
-import { ApifyBaseService } from '@api/services/integrations/apify/services/modules/apify-base.service';
+import {
+  APIFY_ACTOR_IDS,
+  ApifyBaseService,
+} from '@api/services/integrations/apify/services/modules/apify-base.service';
 import { ApifyLinkedInService } from '@api/services/integrations/apify/services/modules/apify-linkedin.service';
 import { Test, TestingModule } from '@nestjs/testing';
 
@@ -14,13 +17,12 @@ describe('ApifyLinkedInService', () => {
   let baseService: vi.Mocked<ApifyBaseService>;
 
   const mockRawPost: ApifyLinkedInPost = {
-    commentsCount: 5,
-    id: 'post-001',
-    likesCount: 40,
-    postedAt: new Date().toISOString(),
-    postUrl: 'https://www.linkedin.com/feed/update/urn:li:activity:post-001',
-    text: 'Great news for our customers',
-  } as unknown as ApifyLinkedInPost;
+    content: 'Great news for our customers',
+    engagement: { comments: 5, likes: 40, shares: 2 },
+    id: '7541548233819357184',
+    linkedinUrl: 'https://www.linkedin.com/posts/testprofile_activity-1',
+    postedAt: { date: '2026-12-23T17:00:14.133Z' },
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -30,10 +32,7 @@ describe('ApifyLinkedInService', () => {
         {
           provide: ApifyBaseService,
           useValue: {
-            ACTORS: {
-              LINKEDIN_PROFILE_SCRAPER:
-                'curious_coder/linkedin-profile-scraper',
-            },
+            ACTORS: APIFY_ACTOR_IDS,
             getApiToken: vi.fn().mockReturnValue('test-token'),
             logFailure: vi.fn(),
             loggerService: {
@@ -60,8 +59,11 @@ describe('ApifyLinkedInService', () => {
   });
 
   describe('getLinkedInProfilePosts', () => {
-    it('should return raw profile posts', async () => {
-      baseService.runActor.mockResolvedValue([mockRawPost]);
+    it('returns the posts of the profile and drops rows without an id', async () => {
+      baseService.runActor.mockResolvedValue([
+        mockRawPost,
+        { error: 'no_items' },
+      ]);
 
       const result = await service.getLinkedInProfilePosts(
         'https://www.linkedin.com/in/testprofile',
@@ -70,11 +72,12 @@ describe('ApifyLinkedInService', () => {
 
       expect(result).toEqual([mockRawPost]);
       expect(baseService.runActor).toHaveBeenCalledWith(
-        baseService.ACTORS.LINKEDIN_PROFILE_SCRAPER,
-        expect.objectContaining({
+        'harvestapi/linkedin-profile-posts',
+        {
+          includeReposts: false,
           maxPosts: 10,
-          profileUrls: ['https://www.linkedin.com/in/testprofile'],
-        }),
+          targetUrls: ['https://www.linkedin.com/in/testprofile'],
+        },
       );
     });
 
@@ -110,8 +113,12 @@ describe('ApifyLinkedInService', () => {
     ).resolves.toEqual([]);
     expect(researchRunner.run).toHaveBeenCalledWith(
       'org-1',
-      baseService.ACTORS.LINKEDIN_PROFILE_SCRAPER,
-      { profileUrls: ['https://linkedin.com/in/creator'], maxPosts: 7 },
+      'harvestapi/linkedin-profile-posts',
+      {
+        includeReposts: false,
+        maxPosts: 7,
+        targetUrls: ['https://linkedin.com/in/creator'],
+      },
       { tokenMode: 'hosted-only', requestScope: 'social-source-hosted' },
     );
     expect(baseService.runActor).not.toHaveBeenCalled();

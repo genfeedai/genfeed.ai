@@ -148,6 +148,13 @@ export class ApifyService {
     );
   }
 
+  getInstagramMentions(
+    username: string,
+    options?: { limit?: number },
+  ): Promise<ApifyInstagramPost[]> {
+    return this.instagramService.getInstagramMentions(username, options);
+  }
+
   searchInstagramByHashtag(
     hashtag: string,
     options?: { limit?: number },

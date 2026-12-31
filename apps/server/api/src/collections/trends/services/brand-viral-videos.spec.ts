@@ -31,6 +31,15 @@ function setup(description: string) {
       },
     ]),
   };
+  const claims = new Set<string>();
+  const brandRead = {
+    claimNicheRefresh: async (organizationId: string, brandId: string) => {
+      const key = `${organizationId}/${brandId}`;
+      if (claims.has(key)) return false;
+      claims.add(key);
+      return true;
+    },
+  };
   const filtering = new TrendFilteringService({} as never, {} as never);
   const service = new TrendsService(
     {} as never,
@@ -47,7 +56,7 @@ function setup(description: string) {
     {} as never,
     niche as never,
     {} as never,
-    {} as never,
+    brandRead as never,
   );
   return { service, brands, videos, preferences, niche };
 }
@@ -194,6 +203,34 @@ describe('Brand viral videos', () => {
     await expect(
       service.fetchAndCacheBrandNicheVideos('org-1', 'foreign-brand'),
     ).rejects.toThrow('Brand not found');
+  });
+
+  it('buys no niche search for a brand that only has a description', async () => {
+    const { service, niche } = setup('Genfeed content studio for everything');
+
+    await service.fetchAndCacheBrandNicheVideos('org-1', 'brand-1');
+
+    expect(niche.fetchAndCache).toHaveBeenCalledWith('org-1', 'brand-1', []);
+  });
+
+  it('leaves the search window open for a brand that has not set its terms yet', async () => {
+    const { service, preferences } = setup('AI tools');
+    await expect(
+      service.claimBrandNicheRefresh('org-1', 'brand-1'),
+    ).resolves.toBe(false);
+
+    preferences.getPreferences.mockResolvedValue({
+      keywords: ['ai video'],
+      categories: [],
+      hashtags: [],
+      platforms: [],
+    });
+    await expect(
+      service.claimBrandNicheRefresh('org-1', 'brand-1'),
+    ).resolves.toBe(true);
+    await expect(
+      service.claimBrandNicheRefresh('org-1', 'brand-1'),
+    ).resolves.toBe(false);
   });
 
   it('does not expose videos when brand lookup fails', async () => {

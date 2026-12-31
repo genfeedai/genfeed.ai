@@ -12,6 +12,8 @@
   "createdBy": "Creado por",
   "someMetadataValuesAreMissing": "Faltan algunos valores de metadatos o son cero. Actualiza los datos para actualizar la información de metadatos.",
   "refreshMetadata": "Actualizar metadatos",
+  "addCaptions": "Añadir subtítulos",
+  "addCaptionsDescription": "Crea una copia de este vídeo con las palabras habladas sobre la imagen. El original no cambia.",
   "generateCaption": "Generar subtítulo",
   "language": "Idioma",
   "selectLanguage": "Seleccionar idioma",

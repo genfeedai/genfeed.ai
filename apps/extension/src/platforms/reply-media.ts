@@ -7,6 +7,10 @@ import type { PlatformConfig } from '~platforms/config';
 import { attachMediaToComposer } from '~platforms/media-attach';
 import { extractReplyContext } from '~platforms/post-context';
 import { showToast } from '~platforms/ui/toast';
+import {
+  GENERATED_MEDIA_EVENT,
+  type GeneratedMedia,
+} from '~services/generated-media-message';
 import type { MenuItemControls } from '~types/genfeed-menu';
 import { logger } from '~utils/logger.util';
 
@@ -52,9 +56,16 @@ const PLANS: Record<ReplyMediaKind, ReplyMediaPlan> = {
   },
 };
 
-async function openInNewTab(dataUrl: string): Promise<void> {
-  const blob = await fetch(dataUrl).then((response) => response.blob());
-  window.open(URL.createObjectURL(blob), '_blank');
+/** Resolves to what the user now has, or null when the browser refused it. */
+async function handOver(
+  media: GeneratedMedia,
+): Promise<'was downloaded' | 'opened in a new tab' | null> {
+  const result = (await chrome.runtime.sendMessage({
+    event: GENERATED_MEDIA_EVENT,
+    media,
+  })) as { success?: boolean } | undefined;
+  if (!result?.success) return null;
+  return 'url' in media ? 'opened in a new tab' : 'was downloaded';
 }
 
 interface ReplyMediaResponse {
@@ -112,7 +123,7 @@ export async function runReplyWithMedia(
   if (!response.mediaDataUrl) {
     if (!inserted.success) {
       if (response.videoUrl) {
-        window.open(response.videoUrl, '_blank');
+        await handOver({ url: response.videoUrl });
       }
       showToast(
         `${inserted.error ?? 'Could not find the reply box.'} Generated reply: ${response.reply}`,
@@ -122,9 +133,12 @@ export async function runReplyWithMedia(
       return;
     }
     if (response.videoUrl) {
-      window.open(response.videoUrl, '_blank');
+      const outcome = await handOver({ url: response.videoUrl });
       showToast(
-        'Reply ready! Video opened in new tab - download and attach manually.',
+        outcome
+          ? 'Reply ready! Video opened in new tab - download and attach manually.'
+          : 'Reply ready! The video is in your Genfeed Library.',
+        !outcome,
       );
     } else {
       showToast(`Reply generated! ${response.error || ''}`.trim());
@@ -147,14 +161,16 @@ export async function runReplyWithMedia(
   }
 
   // The page took the text but not the file, or neither.
-  if (response.videoUrl && kind === 'video') {
-    window.open(response.videoUrl, '_blank');
-  } else {
-    await openInNewTab(response.mediaDataUrl);
-  }
+  const handedOver = await handOver(
+    response.videoUrl && kind === 'video'
+      ? { url: response.videoUrl }
+      : { dataUrl: response.mediaDataUrl, filename: plan.filename },
+  );
   showToast(
     inserted.success
-      ? `Reply ready! The ${plan.noun} opened in a new tab - attach it manually.`
+      ? handedOver
+        ? `Reply ready! The ${plan.noun} ${handedOver} - attach it manually.`
+        : `Reply ready! The ${plan.noun} is in your Genfeed Library.`
       : (inserted.error ?? 'Could not find the reply box.'),
     true,
   );

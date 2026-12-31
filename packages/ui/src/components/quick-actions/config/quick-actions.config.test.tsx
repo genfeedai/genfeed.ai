@@ -178,10 +178,15 @@ describe('QuickActionsConfig', () => {
             [IngredientFormat.PORTRAIT]: 'Resize to Portrait',
             [IngredientFormat.SQUARE]: 'Resize to Square',
           },
+          addCaptions: { label: 'Add captions', tooltip: 'Draw the words' },
           multiply: { label: 'Multiply', tooltip: 'Make versions' },
           translate: { label: 'Translate', tooltip: 'Dub the video' },
         },
-        handlers: { onMultiply: vi.fn(), onTranslate: vi.fn() },
+        handlers: {
+          onAddCaptions: vi.fn(),
+          onMultiply: vi.fn(),
+          onTranslate: vi.fn(),
+        },
         ingredient: {
           category: IngredientCategory.VIDEO,
           id: 'video-1',
@@ -193,6 +198,7 @@ describe('QuickActionsConfig', () => {
 
       expect(actions.some(({ id }) => id === 'translate')).toBe(isOffered);
       expect(actions.some(({ id }) => id === 'multiply')).toBe(isOffered);
+      expect(actions.some(({ id }) => id === 'add-captions')).toBe(isOffered);
     },
   );
 

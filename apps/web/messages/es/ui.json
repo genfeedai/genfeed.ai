@@ -283,7 +283,8 @@
     },
     "platformDistribution": {
       "emptyDescription": "Las visualizaciones se reparten por plataforma cuando una cuenta conectada las informa para este intervalo.",
-      "emptyTitle": "Aún no hay distribución por plataforma"
+      "emptyTitle": "Aún no hay distribución por plataforma",
+      "viewsCount": "{count, plural, one {# visualización} other {# visualizaciones}}"
     },
     "platformTrends": {
       "noPlatformsDescription": "Conecta una cuenta social para ver cómo evoluciona cada plataforma con el tiempo.",
@@ -540,6 +541,8 @@
     "repostVariantTooltip": "Crear una versión nueva para republicar",
     "translate": "Traducir",
     "translateTooltip": "Doblar este vídeo a otros idiomas",
+    "addCaptions": "Añadir subtítulos",
+    "addCaptionsTooltip": "Crear una copia con las palabras habladas sobre la imagen",
     "multiply": "Multiplicar",
     "multiplyTooltip": "Crear versiones con otros avatares e idiomas y compararlas",
     "resizeFormats": {

@@ -5,6 +5,7 @@ import { ProcessedTweetsService } from '@api/collections/processed-tweets/servic
 import { ReplyBotConfigsService } from '@api/collections/reply-bot-configs/services/reply-bot-configs.service';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import { toReplyBotCredentialData } from '@api/services/campaign/reply-bot-credential.util';
 import { AuthorReplyLoopService } from '@api/services/reply-bot/author-reply-loop.service';
 import { BotActionExecutorService } from '@api/services/reply-bot/bot-action-executor.service';
 import { RateLimitService } from '@api/services/reply-bot/rate-limit.service';
@@ -18,6 +19,7 @@ import { getActionDefinition } from '@genfeedai/actions';
 import {
   BotActivitySkipReason,
   BotActivityStatus,
+  type ReplyBotPlatform,
   ReplyBotType,
 } from '@genfeedai/contracts';
 import type { IReplyIntentClassification } from '@genfeedai/contracts/interfaces';
@@ -79,7 +81,9 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
   const credentialsService = { findOne: vi.fn() };
   const socialMonitorService = {
     filterUnprocessedContent: vi.fn(async (content: unknown) => content),
+    getContentComments: vi.fn(),
     getUserMentions: vi.fn(),
+    getUserTimeline: vi.fn(),
   };
   const credential = { findMany: vi.fn() };
   const replyIntentClassifierService = { classify: vi.fn() };
@@ -235,6 +239,50 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
       credential.findMany.mockResolvedValue([{ externalHandle: '@Sister' }]);
       expect(await fetchCandidates()).toEqual({ answered: ['customer'] });
     });
+  });
+
+  it.each([
+    ['instagram', 'https://www.instagram.com/p/abc/'],
+    ['tiktok', 'https://www.tiktok.com/@brand/video/1'],
+    ['twitter', 'post-1'],
+  ])('reads comments on %s from %s', async (platform, target) => {
+    replyBotConfigsService.findOneById.mockResolvedValue({
+      id: 'bot-1',
+      type: ReplyBotType.COMMENT_RESPONDER,
+      userId: 'user-1',
+    });
+    rateLimitService.isWithinSchedule.mockReturnValue(true);
+    credentialsService.findOne.mockResolvedValue({ id: 'credential-1' });
+    vi.mocked(toReplyBotCredentialData).mockReturnValueOnce({
+      accessToken: 'token',
+      platform: platform as ReplyBotPlatform,
+      username: 'brand',
+    });
+    socialMonitorService.getUserTimeline.mockResolvedValue([
+      { contentUrl: target, id: 'post-1' },
+    ]);
+    socialMonitorService.getContentComments.mockResolvedValue([]);
+    service.onModuleInit();
+    const fetch = workflowRunner.registerAction.mock.calls.find(
+      ([id]) => id === REPLY_BOT_ACTION_IDS.FETCH_CANDIDATES,
+    )?.[1] as (request: unknown) => Promise<unknown>;
+
+    await fetch({
+      context: { organizationId: 'org-1' },
+      input: {
+        request: {
+          botConfigId: 'bot-1',
+          credentialId: 'credential-1',
+          organizationId: 'org-1',
+        },
+      },
+    });
+
+    expect(socialMonitorService.getContentComments).toHaveBeenCalledWith(
+      platform,
+      target,
+      expect.anything(),
+    );
   });
 
   describe('X replies to accounts that never contacted the brand', () => {

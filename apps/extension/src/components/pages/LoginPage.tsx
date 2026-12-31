@@ -11,9 +11,7 @@ export default function LoginPage() {
   const signUpUrl = `${appDomain}/sign-up?source=browser-extension`;
 
   const handleSignIn = () => {
-    chrome.tabs
-      .create({ url: signInUrl })
-      .catch(() => window.open(signInUrl, '_blank', 'noopener,noreferrer'));
+    void chrome.tabs.create({ url: signInUrl });
   };
 
   return (

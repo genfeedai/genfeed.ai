@@ -84,6 +84,11 @@
     "description": "Deine Kampagnen, Budgets und Ergebnisse erscheinen hier, sobald eine Werbeplattform verbunden ist.",
     "action": "Werbekonto verbinden"
   },
+  "connectMeta": {
+    "title": "Verbinde Facebook, um diese Seite zu nutzen",
+    "description": "Neue Anzeigen und Empfehlungen gibt es für Facebook- und Instagram-Anzeigen. Anzeigen deiner anderen Verbindungen findest du unter Übersicht und Kampagnen.",
+    "action": "Facebook verbinden"
+  },
   "permission": {
     "title": "Facebook ist verbunden, aber ohne Zugriff auf Anzeigen",
     "description": "Verbinde dich erneut und erlaube den Zugriff auf Anzeigen, um deine Kampagnen hier zu sehen.",

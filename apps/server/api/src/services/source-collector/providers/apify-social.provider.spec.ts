@@ -76,18 +76,55 @@ describe('ApifySocialProvider', () => {
     expect(posts[1].thumbnailUrl).toBeUndefined();
   });
 
+  it('keeps the views and cover of an Instagram post', async () => {
+    apifyService.getInstagramUserPosts.mockResolvedValue([
+      {
+        displayUrl: 'https://cdn.test/cover.jpeg',
+        id: '1',
+        shortCode: 'abc',
+        videoPlayCount: 4200,
+        videoUrl: 'https://cdn.test/reel.mp4',
+      },
+    ]);
+
+    const { posts } = await provider.collectTimeline(
+      SocialSourcePlatform.INSTAGRAM,
+      'creator',
+      {},
+    );
+
+    expect(posts[0]).toMatchObject({
+      mediaUrls: ['https://cdn.test/reel.mp4', 'https://cdn.test/cover.jpeg'],
+      metrics: { views: 4200 },
+      thumbnailUrl: 'https://cdn.test/cover.jpeg',
+    });
+  });
+
   describe('LinkedIn', () => {
     it('maps profile posts by handle into collected posts', async () => {
       apifyService.getLinkedInProfilePosts.mockResolvedValue([
         {
-          authorName: 'Acme Inc',
-          commentsCount: 2,
+          article: { image: { url: 'https://img/article.jpg' } },
+          author: { avatar: { url: 'https://img/a.jpg' }, name: 'Acme Inc' },
+          content: 'We shipped a thing',
+          engagement: { comments: 2, likes: 30, shares: 4 },
           id: 'p1',
-          imageUrl: 'https://img/p1.jpg',
-          likesCount: 30,
-          postedAt: '2026-08-02T00:00:00Z',
-          postUrl: 'https://linkedin.com/feed/update/p1',
-          text: 'We shipped a thing',
+          linkedinUrl: 'https://www.linkedin.com/posts/acme_p1',
+          postedAt: { date: '2026-08-02T00:00:00Z' },
+          postImages: [],
+        },
+        {
+          content: null,
+          id: 'p2',
+          postImages: [],
+          postVideo: {
+            thumbnailUrl: 'https://img/p2.jpg',
+            videoUrl: 'https://video/p2',
+          },
+        },
+        {
+          document: { coverPages: [{ imageUrls: ['https://img/p3.jpg'] }] },
+          id: 'p3',
         },
       ]);
 
@@ -103,58 +140,31 @@ describe('ApifySocialProvider', () => {
         undefined,
       );
       expect(result.provider).toBe('apify');
-      expect(result.posts).toEqual([
-        {
-          authorDisplayName: 'Acme Inc',
-          authorUsername: 'acme',
-          contentType: 'post',
-          contentUrl: 'https://linkedin.com/feed/update/p1',
-          createdAt: new Date('2026-08-02T00:00:00Z'),
-          id: 'p1',
-          isPinned: null,
-          isPromoted: null,
-          mediaUrls: ['https://img/p1.jpg'],
-          metrics: { comments: 2, likes: 30, shares: undefined },
-          platform: SocialSourcePlatform.LINKEDIN,
-          text: 'We shipped a thing',
-          thumbnailUrl: 'https://img/p1.jpg',
-        },
-      ]);
-    });
-
-    it('falls back to numLikes/numComments field names defensively', async () => {
-      apifyService.getLinkedInProfilePosts.mockResolvedValue([
-        {
-          numComments: 1,
-          numLikes: 2,
-          urn: 'urn:li:activity:p2',
-        },
-      ]);
-
-      const result = await provider.collectTimeline(
-        SocialSourcePlatform.LINKEDIN,
-        'acme',
-        {},
-      );
-
-      expect(result.posts[0]).toMatchObject({
-        id: 'urn:li:activity:p2',
-        metrics: { comments: 1, likes: 2 },
+      expect(result.posts[0]).toEqual({
+        authorAvatarUrl: 'https://img/a.jpg',
+        authorDisplayName: 'Acme Inc',
+        authorUsername: 'acme',
+        contentType: 'post',
+        contentUrl: 'https://www.linkedin.com/posts/acme_p1',
+        createdAt: new Date('2026-08-02T00:00:00Z'),
+        id: 'p1',
+        isPinned: null,
+        isPromoted: null,
+        mediaUrls: ['https://img/article.jpg'],
+        metrics: { comments: 2, likes: 30, shares: 4 },
+        platform: SocialSourcePlatform.LINKEDIN,
+        text: 'We shipped a thing',
+        thumbnailUrl: 'https://img/article.jpg',
       });
-    });
-
-    it('drops posts without an id or urn', async () => {
-      apifyService.getLinkedInProfilePosts.mockResolvedValue([
-        { text: 'no identity' },
-      ]);
-
-      const result = await provider.collectTimeline(
-        SocialSourcePlatform.LINKEDIN,
-        'acme',
-        {},
-      );
-
-      expect(result.posts).toEqual([]);
+      expect(result.posts[1]).toMatchObject({
+        contentType: 'video',
+        mediaUrls: ['https://video/p2', 'https://img/p2.jpg'],
+        text: '',
+      });
+      expect(result.posts[2]).toMatchObject({
+        contentType: 'post',
+        thumbnailUrl: 'https://img/p3.jpg',
+      });
     });
   });
   it.each([

@@ -120,6 +120,15 @@ function extractFallbackTokens(input: BrandNicheInput): string[] {
 }
 
 /**
+ * What a paid search may ask for: only what the brand set itself. Words cut
+ * from a description ("genfeed content studio everything") find unrelated
+ * videos at the same price.
+ */
+export function buildBrandNichePaidQueries(input: BrandNicheInput): string[] {
+  return extractExplicitTerms(input).slice(0, BRAND_NICHE_MAX_QUERIES);
+}
+
+/**
  * Search queries that describe a brand's niche, strongest signal first:
  * explicit keywords, then hashtags, then categories. A brand that has not set
  * any of those falls back to the leading words of its description (and brand
@@ -127,14 +136,14 @@ function extractFallbackTokens(input: BrandNicheInput): string[] {
  * results instead of a generic viral feed.
  */
 export function buildBrandNicheQueries(input: BrandNicheInput): string[] {
-  const queries = extractExplicitTerms(input);
+  const queries = buildBrandNichePaidQueries(input);
   if (queries.length === 0) {
     const words = extractFallbackTokens(input).slice(0, 4);
     if (words.length > 0) {
       queries.push(words.join(' '));
     }
   }
-  return queries.slice(0, BRAND_NICHE_MAX_QUERIES);
+  return queries;
 }
 
 /**

@@ -17,6 +17,7 @@ import {
   Archive,
   ArchiveRestore,
   ArrowLeftRight,
+  Captions,
   CircleCheck,
   Clapperboard,
   Clipboard,
@@ -82,6 +83,7 @@ export const ACTION_SECTION_BY_ID: Partial<Record<string, QuickActionSection>> =
     'mark-rejected': 'Review',
     'mark-validated': 'Review',
     mirror: 'Transform',
+    'add-captions': 'Transform',
     multiply: 'Transform',
     'open-in-editor': 'Library',
     portrait: 'Transform',
@@ -719,6 +721,16 @@ export function buildGeneratedQuickActions({
           id: 'translate',
           label: copy.translate.label,
           tooltip: copy.translate.tooltip,
+        })
+      : null,
+    isVideo &&
+      copy?.addCaptions &&
+      INGREDIENT_READY_STATUSES.includes(ingredient.status)
+      ? createStandardAction(ingredient, handlers.onAddCaptions, {
+          icon: renderIcon(Captions),
+          id: 'add-captions',
+          label: copy.addCaptions.label,
+          tooltip: copy.addCaptions.tooltip,
         })
       : null,
     isVideo &&

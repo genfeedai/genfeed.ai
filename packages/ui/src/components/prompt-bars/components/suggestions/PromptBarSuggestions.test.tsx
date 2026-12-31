@@ -245,11 +245,11 @@ describe('PromptBarSuggestions', () => {
       'false',
     );
     expect(screen.getByRole('button', { name: 'Use plan mode' })).toHaveClass(
-      'ring-2',
-      'ring-primary',
+      'border-gray-700',
+      'bg-gray-300',
     );
     expect(screen.getByRole('button', { name: 'Review' })).not.toHaveClass(
-      'ring-primary',
+      'bg-gray-300',
     );
   });
 

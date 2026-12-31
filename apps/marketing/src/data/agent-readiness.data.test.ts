@@ -60,10 +60,10 @@ describe('agent readiness metadata', () => {
       'https://genfeed.ai/tools/ai-model-selector',
     );
     expect(HOMEPAGE_AGENT_MARKDOWN).toContain(
-      'https://genfeed.ai/tools/youtube-clipper',
+      'https://genfeed.ai/tools/video-clipper',
     );
     expect(HOMEPAGE_AGENT_MARKDOWN).toContain(
-      'https://genfeed.ai/tools/youtube-long-form',
+      'https://genfeed.ai/tools/video-to-article',
     );
     expect(
       HOMEPAGE_AGENT_MARKDOWN.includes(

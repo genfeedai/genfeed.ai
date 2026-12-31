@@ -22,6 +22,7 @@ import {
 } from '~services/environment.service';
 import { initializeErrorTracking } from '~services/error-tracking.service';
 import { waitForGeneratedImage } from '~services/generated-image-polling';
+import { handleGeneratedMediaMessage } from '~services/generated-media-message';
 import {
   handleImportedSourceMessage,
   IMPORTED_SOURCE_EVENTS,
@@ -420,6 +421,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     handlePageRequestMessage(request, sendResponse, fetchBlobAsDataUrl);
     return true;
   }
+  if (handleGeneratedMediaMessage(request, sendResponse)) return true;
   switch (request.event) {
     case 'checkAuth':
       checkAuthentication(sendResponse);

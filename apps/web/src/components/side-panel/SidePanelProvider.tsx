@@ -166,6 +166,7 @@ export default function SidePanelProvider({
 
   const collapseDetails = contextSidebar?.collapse;
   const closeDetails = contextSidebar?.close;
+  const hideDetails = contextSidebar?.hide;
   const revealDetails = contextSidebar?.reveal;
   const toolKey = tool?.key ?? null;
   const closeTool = tool?.onClose;
@@ -271,15 +272,16 @@ export default function SidePanelProvider({
       setHiddenToolKey(toolKey);
       return;
     }
-    // The page deselects, so picking the same record opens it again.
+    // An asset stays selected and comes back with the panel. Any other page
+    // deselects, so picking the same record opens it again.
     if (closeTool) {
       closeTool();
     } else {
-      closeDetails?.();
+      hideDetails?.();
     }
   }, [
-    closeDetails,
     closeTool,
+    hideDetails,
     isDetailsInFront,
     isPageOutput,
     toolKey,

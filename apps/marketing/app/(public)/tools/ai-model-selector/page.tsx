@@ -75,13 +75,13 @@ export default async function AiModelSelectorPage(): Promise<React.ReactElement>
           </Link>
           <Link
             className="underline underline-offset-4"
-            href="/tools/youtube-long-form"
+            href="/tools/video-to-article"
           >
             Video to article
           </Link>
           <Link
             className="underline underline-offset-4"
-            href="/tools/youtube-clipper"
+            href="/tools/video-clipper"
           >
             Video to clips
           </Link>

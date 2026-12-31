@@ -243,6 +243,22 @@ function buildHarness() {
 
   const prisma = asPrismaService({
     $transaction: vi.fn(runTransaction),
+    apiKey: {
+      findMany: vi.fn(
+        async ({
+          where: { metadata, ...columns },
+        }: {
+          where: Record<string, unknown> & {
+            metadata: { equals: string; path: [string] };
+          };
+        }) =>
+          Array.from(apiKeys.values()).filter(
+            (row) =>
+              matches(row, columns) &&
+              row.metadata[metadata.path[0]] === metadata.equals,
+          ),
+      ),
+    },
     mcpOAuthRefreshToken: {
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
         if (hooks.failNextCreate) {
@@ -1313,5 +1329,37 @@ describe('Settings scopes on refresh', () => {
     expect((await refreshOn(`${resource}/admin`, 'admin')).scope).toBe(
       'posts:draft',
     );
+  });
+});
+
+describe('OAuthRefreshTokenService revokeGrant', () => {
+  it('ends the rotated session of the grant and leaves other sessions alone', async () => {
+    const harness = buildHarness();
+    harness.seedApiKey({ metadata: { grantId: 'grant-1', resource } });
+    harness.seedRefreshToken('first');
+    const other = harness.seedApiKey({
+      metadata: { grantId: 'grant-2', resource },
+    });
+    harness.seedRefreshToken('other', { apiKeyId: other.id });
+    const rotated = await harness.service.refresh(refreshGrant('first'));
+
+    await harness.service.revokeGrant({
+      clientId,
+      grantId: 'grant-1',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    });
+
+    expect(
+      Array.from(harness.apiKeys.values())
+        .filter((key) => !key.isRevoked)
+        .map((key) => key.id),
+    ).toEqual([other.id]);
+    await expect(
+      harness.service.refresh(refreshGrant(rotated.refresh_token)),
+    ).rejects.toThrow();
+    await expect(
+      harness.service.refresh(refreshGrant('other')),
+    ).resolves.toMatchObject({ token_type: 'Bearer' });
   });
 });

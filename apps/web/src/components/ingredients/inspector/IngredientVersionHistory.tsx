@@ -25,6 +25,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { SELECTED_SURFACE_CLASS } from '@ui/styles/card-surface';
 import { Film, History, ImageOff, RotateCcw } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -91,8 +92,8 @@ function VersionRow({
   return (
     <li
       className={cn(
-        'flex flex-col gap-2 rounded-lg border p-2',
-        isActive ? 'border-primary' : 'border-border',
+        'flex flex-col gap-2 rounded-lg border border-border p-2',
+        isActive && SELECTED_SURFACE_CLASS,
       )}
     >
       <div className="flex items-start gap-3">

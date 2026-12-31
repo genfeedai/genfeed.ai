@@ -19,6 +19,7 @@ import type {
   AdMultiplierChangeKind,
   AdMultiplierPerson,
   AdMultiplierPicks,
+  AdMultiplierPricePart,
   AdMultiplierSupplier,
   AdMultiplierVideoCheck,
   AdMultiplierVoice,
@@ -157,21 +158,27 @@ export function getMissingVoiceSuppliers(
   ];
 }
 
-/** The new people of a quote and what one costs, when all cost the same. */
-export function getNewAvatarPrice(
-  quote: AdMultiplierQuote,
-): { count: number; credits: number } | null {
-  const edits = quote.versions.filter(
-    ({ billingMode, kind }) => kind === 'edit' && billingMode === 'platform',
-  );
-  const [first] = edits;
-  const isUniform = edits.every(
-    ({ credits, lookId }) =>
-      credits === first?.credits && !isOriginalLook(lookId),
-  );
-  return first && isUniform
-    ? { count: edits.length, credits: first.credits }
-    : null;
+/**
+ * The sum behind a quote's total: how many versions of each sort run on credits
+ * and what one of them costs. Versions on a customer's own account are left out.
+ */
+export function getPriceBreakdown({
+  versions,
+}: AdMultiplierQuote): AdMultiplierPricePart[] {
+  const parts = new Map<string, AdMultiplierPricePart>();
+  for (const { billingMode, credits, kind, lookId } of versions) {
+    if (billingMode !== 'platform' || credits === 0) continue;
+    const sort =
+      kind === 'translation'
+        ? 'languages'
+        : isOriginalLook(lookId)
+          ? 'originalEdits'
+          : 'newAvatars';
+    const key = `${sort}:${credits}`;
+    const count = (parts.get(key)?.count ?? 0) + 1;
+    parts.set(key, { count, credits, sort });
+  }
+  return [...parts.values()];
 }
 
 export function toAdMultiplierSelection(

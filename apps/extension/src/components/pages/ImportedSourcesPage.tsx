@@ -47,9 +47,7 @@ function isActiveBrand(brandId: string): boolean {
 }
 
 function openUrl(url: string): void {
-  Promise.resolve(chrome.tabs.create({ url })).catch(() =>
-    window.open(url, '_blank', 'noopener,noreferrer'),
-  );
+  void chrome.tabs.create({ url });
 }
 
 export function ImportedSourcesPage({

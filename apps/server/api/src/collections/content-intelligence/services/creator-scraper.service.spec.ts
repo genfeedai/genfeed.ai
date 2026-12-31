@@ -13,6 +13,7 @@ import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockApifyService = {
+  getLinkedInProfilePosts: vi.fn(),
   runActor: vi.fn(),
 };
 
@@ -408,40 +409,40 @@ describe('CreatorScraperService.scrapeCreator', () => {
       undefined,
     );
 
-    mockApifyService.runActor.mockResolvedValue([
+    mockApifyService.getLinkedInProfilePosts.mockResolvedValue([
       {
-        connectionsCount: 1000,
-        followersCount: 5000,
-        fullName: 'John Doe',
-        headline: 'Engineer',
-        posts: [
-          {
-            commentCount: 20,
-            impressionCount: 2000,
-            postedAt: '2024-01-15T10:00:00Z',
-            postUrl: 'https://linkedin.com/post/1',
-            reactionCount: 100,
-            shareCount: 10,
-            text: 'Hello LinkedIn #tech',
-          },
-        ],
-        profilePicture: 'https://img.com/pic.jpg',
+        author: {
+          avatar: { url: 'https://img.com/pic.jpg' },
+          info: 'Engineer',
+          name: 'John Doe',
+        },
+        content: 'Hello LinkedIn #tech',
+        engagement: { comments: 20, likes: 100, shares: 10 },
+        id: 'post-1',
+        linkedinUrl: 'https://www.linkedin.com/posts/testuser_1',
+        postedAt: { date: '2024-01-15T10:00:00Z' },
       },
     ]);
 
     const result = await service.scrapeCreator(creatorId, organizationId);
     expect(result).not.toBeNull();
-    expect(result?.profile.displayName).toBe('John Doe');
-    expect(result?.profile.followerCount).toBe(5000);
+    expect(result?.profile).toEqual({
+      avatarUrl: 'https://img.com/pic.jpg',
+      bio: 'Engineer',
+      displayName: 'John Doe',
+      handle: 'testuser',
+    });
     expect(result?.posts).toHaveLength(1);
     expect(result?.posts[0].text).toBe('Hello LinkedIn #tech');
     expect(result?.posts[0].hashtags).toEqual(['tech']);
     expect(result?.posts[0].likes).toBe(100);
-    expect(result?.posts[0].engagementRate).toBeGreaterThan(0);
+    // No impressions: views = likes * 20, so (100+20+10)/2000 = 6.5%.
+    expect(result?.posts[0].views).toBe(2000);
+    expect(result?.posts[0].engagementRate).toBe(6.5);
 
-    expect(mockApifyService.runActor).toHaveBeenCalledWith(
-      'curious_coder/linkedin-profile-scraper',
-      expect.objectContaining({ maxPosts: 50 }),
+    expect(mockApifyService.getLinkedInProfilePosts).toHaveBeenCalledWith(
+      'https://www.linkedin.com/in/testuser',
+      { limit: 50 },
     );
     expect(mockContentIntelligenceService.updateStatus).toHaveBeenCalledWith(
       creatorId,
@@ -508,66 +509,30 @@ describe('CreatorScraperService.scrapeCreator', () => {
     );
   });
 
-  it('computes LinkedIn engagement rate from impressions', async () => {
-    mockContentIntelligenceService.findOne.mockResolvedValue(
-      makeCreator(ContentIntelligencePlatform.LINKEDIN),
-    );
-    mockContentIntelligenceService.updateStatus.mockResolvedValue(undefined);
-    mockContentIntelligenceService.updateCreatorProfile.mockResolvedValue(
-      undefined,
-    );
-
-    mockApifyService.runActor.mockResolvedValue([
-      {
-        followersCount: 1000,
-        fullName: 'Jane',
-        posts: [
-          {
-            commentCount: 10,
-            impressionCount: 1000,
-            postUrl: 'url',
-            reactionCount: 50,
-            shareCount: 5,
-            text: 'post',
-          },
-        ],
-      },
-    ]);
-
-    const result = await service.scrapeCreator(creatorId, organizationId);
-    // (50+10+5)/1000 * 100 = 6.5
-    expect(result?.posts[0].engagementRate).toBe(6.5);
-  });
-
-  it('falls back to likes*20 when impressionCount missing for LinkedIn', async () => {
-    mockContentIntelligenceService.findOne.mockResolvedValue(
-      makeCreator(ContentIntelligencePlatform.LINKEDIN),
-    );
-    mockContentIntelligenceService.updateStatus.mockResolvedValue(undefined);
-    mockContentIntelligenceService.updateCreatorProfile.mockResolvedValue(
-      undefined,
+  it('reads the Instagram profile and its posts, without error rows or hidden likes', async () => {
+    mockApifyService.runActor.mockImplementation(
+      async (_actor: string, input: { resultsType: string }) =>
+        input.resultsType === 'details'
+          ? [{ biography: 'Bio', followersCount: 900, followsCount: 12 }]
+          : [
+              { id: 'p1', likesCount: -1, videoPlayCount: 400 },
+              { error: 'no_items' },
+            ],
     );
 
-    mockApifyService.runActor.mockResolvedValue([
-      {
-        followersCount: 1000,
-        fullName: 'Jane',
-        posts: [
-          {
-            postUrl: 'url',
-            reactionCount: 100,
-            text: 'post',
-            // no impressionCount
-          },
-        ],
-      },
-    ]);
+    const { posts, profile } = await service.scrapeByPlatform(
+      ContentIntelligencePlatform.INSTAGRAM,
+      'creator',
+      5,
+    );
 
-    const result = await service.scrapeCreator(creatorId, organizationId);
-    const post = result?.posts[0];
-    // views = likes * 20 = 2000; engagement = 100/2000 * 100 = 5
-    expect(post?.views).toBe(2000);
-    expect(post?.engagementRate).toBe(5);
+    expect(profile).toMatchObject({
+      bio: 'Bio',
+      followerCount: 900,
+      followingCount: 12,
+    });
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({ id: 'p1', likes: 0, views: 400 });
   });
 });
 
@@ -590,18 +555,8 @@ describe('CreatorScraperService hashtag extraction', () => {
       undefined,
     );
 
-    mockApifyService.runActor.mockResolvedValue([
-      {
-        fullName: 'User',
-        posts: [
-          {
-            impressionCount: 100,
-            postUrl: 'url',
-            reactionCount: 10,
-            text: 'Check out #AI and #MachineLearning trends',
-          },
-        ],
-      },
+    mockApifyService.getLinkedInProfilePosts.mockResolvedValue([
+      { content: 'Check out #AI and #MachineLearning trends', id: 'post-1' },
     ]);
 
     return service.scrapeCreator(creatorId, organizationId).then((result) => {
@@ -618,18 +573,8 @@ describe('CreatorScraperService hashtag extraction', () => {
       undefined,
     );
 
-    mockApifyService.runActor.mockResolvedValue([
-      {
-        fullName: 'User',
-        posts: [
-          {
-            impressionCount: 100,
-            postUrl: 'url',
-            reactionCount: 10,
-            text: 'Just a normal post without hashtags',
-          },
-        ],
-      },
+    mockApifyService.getLinkedInProfilePosts.mockResolvedValue([
+      { content: 'Just a normal post without hashtags', id: 'post-1' },
     ]);
 
     return service.scrapeCreator(creatorId, organizationId).then((result) => {

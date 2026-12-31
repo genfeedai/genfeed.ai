@@ -290,6 +290,8 @@ export default function AnalyticsOrganizationOverview({
 
   const brandChartData: BrandPerformanceData[] = brandsData.map((brand) => ({
     engagement: brand.totalEngagement,
+    id: brand.id,
+    logo: brand.logo,
     name: brand.name,
     posts: brand.totalPosts,
     views: brand.totalViews,

@@ -175,12 +175,13 @@ describe('TrendSourceItemsService', () => {
         {
           caption: 'first',
           id: 'ig-1',
-          imageUrl: 'https://img/1.jpg',
+          displayUrl: 'https://img/1.jpg',
           likesCount: 10,
           ownerUsername: 'creator',
           shortCode: 'abc',
+          videoPlayCount: 900,
         },
-        // no shortCode / videoUrl / imageUrl -> mapper returns null -> filtered
+        // no shortCode / videoUrl / displayUrl -> mapper returns null -> filtered
         { caption: 'second', id: 'ig-2' },
       ]);
 
@@ -193,7 +194,10 @@ describe('TrendSourceItemsService', () => {
       expect(result[0]).toMatchObject({
         contentType: 'image',
         id: 'ig-1',
+        mediaUrl: 'https://img/1.jpg',
+        metrics: { likes: 10, views: 900 },
         platform: 'instagram',
+        thumbnailUrl: 'https://img/1.jpg',
         sourceClassification: expect.objectContaining({
           intendedUse: 'organic_trend_discovery',
           platform: 'instagram',
@@ -208,11 +212,11 @@ describe('TrendSourceItemsService', () => {
 
     it('drops a provider row that has no id instead of crashing the preview state', async () => {
       apify.searchInstagramByHashtag.mockResolvedValue([
-        { caption: 'no id', imageUrl: 'https://img/0.jpg', shortCode: 'zzz' },
+        { caption: 'no id', displayUrl: 'https://img/0.jpg', shortCode: 'zzz' },
         {
           caption: 'has id',
           id: 'ig-1',
-          imageUrl: 'https://img/1.jpg',
+          displayUrl: 'https://img/1.jpg',
           shortCode: 'abc',
         },
       ]);

@@ -393,6 +393,51 @@ test.describe('Library video — Multiply', () => {
     await expectNoErrorOverlay(page);
   });
 
+  test('shows the sum behind avatars and languages paid in credits', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    await mockMultiplier(page);
+    await page.route('**/ad-multiplier-runs/quote', (route) =>
+      route.fulfill({
+        json: {
+          inputHash: 'a'.repeat(64),
+          model: MODEL,
+          total: 400,
+          versions: [
+            {
+              billingMode: 'platform',
+              credits: NEW_AVATAR_CREDITS,
+              kind: 'edit',
+              language: null,
+              lookId: MAYA_IMAGE_ID,
+            },
+            ...['original', MAYA_IMAGE_ID].map((lookId) => ({
+              billingMode: 'platform',
+              credits: 58,
+              kind: 'translation',
+              language: 'es',
+              lookId,
+            })),
+          ],
+        },
+      }),
+    );
+    const dialog = await openMultiply(page);
+    await dialog.getByRole('button', { exact: true, name: 'Maya' }).click();
+    await dialog.getByRole('checkbox', { name: 'Spanish' }).click();
+
+    await expect(
+      dialog.getByText('3 versions, 400 credits at most'),
+    ).toBeVisible();
+    await expect(
+      dialog.getByText('1 new avatar × 284 + 2 language versions × 58.'),
+    ).toBeVisible();
+    await testInfo.attach('multiply-price-sum', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('offers new avatars, and a way to connect, without an account', async ({
     authenticatedPage: page,
   }) => {

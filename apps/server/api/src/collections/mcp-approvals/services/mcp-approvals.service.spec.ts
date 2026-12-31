@@ -16,7 +16,7 @@ import { type McpApproval, Prisma } from '@genfeedai/prisma';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 describe('McpApprovalsService', () => {
   const mcpApproval = {
@@ -27,6 +27,34 @@ describe('McpApprovalsService', () => {
     update: vi.fn(),
     updateMany: vi.fn(),
   };
+
+  /** Runs transactions one at a time once they take the advisory lock. */
+  function buildPrisma(models: { credential?: { findMany: Mock } } = {}) {
+    let queue: Promise<unknown> = Promise.resolve();
+    return asPrismaService({
+      $transaction: async (
+        work: (transaction: unknown) => Promise<unknown>,
+      ) => {
+        let release = () => {};
+        try {
+          return await work({
+            $executeRaw: async () => {
+              const turn = queue;
+              queue = new Promise<void>((resolve) => {
+                release = resolve;
+              });
+              await turn;
+            },
+            mcpApproval,
+          });
+        } finally {
+          release();
+        }
+      },
+      mcpApproval,
+      ...models,
+    });
+  }
 
   const mockLogger: Partial<LoggerService> = {
     debug: vi.fn(),
@@ -68,7 +96,7 @@ describe('McpApprovalsService', () => {
     mcpApproval.updateMany.mockResolvedValue({ count: 1 });
 
     service = new McpApprovalsService(
-      asPrismaService({ mcpApproval }),
+      buildPrisma(),
       mockLogger as LoggerService,
       mockNotificationsPublisher as ActivityRecorderService,
       brandAccess as unknown as BrandAccessService,
@@ -100,7 +128,7 @@ describe('McpApprovalsService', () => {
   describe('findStatusForActor', () => {
     it('fails closed when brand authorization is unavailable', async () => {
       const unavailable = new McpApprovalsService(
-        asPrismaService({ mcpApproval }),
+        buildPrisma(),
         mockLogger as LoggerService,
         mockNotificationsPublisher as ActivityRecorderService,
       );
@@ -255,7 +283,7 @@ describe('McpApprovalsService', () => {
       const quote = testMcpApprovalPricing();
       const prepare = vi.fn().mockResolvedValue(quote);
       const priced = new McpApprovalsService(
-        asPrismaService({ mcpApproval }),
+        buildPrisma(),
         mockLogger as LoggerService,
         mockNotificationsPublisher as ActivityRecorderService,
         brandAccess as unknown as BrandAccessService,
@@ -351,7 +379,7 @@ describe('McpApprovalsService', () => {
       mcpApproval.create.mockResolvedValue({ id: 'approval-yt' });
       credential.findMany.mockResolvedValue([]);
       withCredentials = new McpApprovalsService(
-        asPrismaService({ credential, mcpApproval }),
+        buildPrisma({ credential }),
         mockLogger as LoggerService,
         mockNotificationsPublisher as ActivityRecorderService,
         brandAccess as unknown as BrandAccessService,
@@ -732,6 +760,27 @@ describe('McpApprovalsService', () => {
         },
       });
       expect(mcpApproval.create).not.toHaveBeenCalled();
+    });
+
+    it('lets only one of two requests that arrive together take the last place', async () => {
+      let pending = 99;
+      mcpApproval.findFirst.mockResolvedValue(null);
+      mcpApproval.count.mockImplementation(async () => pending);
+      mcpApproval.create.mockImplementation(async ({ data }) => {
+        pending += 1;
+        return { ...data, id: `approval-${pending}` };
+      });
+
+      const results = await Promise.allSettled([
+        service.createPending('org-1', 'user-1', 'delete_file', { path: 'a' }),
+        service.createPending('org-1', 'user-1', 'delete_file', { path: 'b' }),
+      ]);
+
+      expect(results.map(({ status }) => status).sort()).toEqual([
+        'fulfilled',
+        'rejected',
+      ]);
+      expect(pending).toBe(100);
     });
 
     it('does NOT throw if recording the request fails (swallows error)', async () => {

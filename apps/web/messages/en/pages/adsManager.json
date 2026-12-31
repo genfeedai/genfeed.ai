@@ -84,6 +84,11 @@
     "description": "Your campaigns, budgets and results show up here once an ad platform is connected.",
     "action": "Connect an ad account"
   },
+  "connectMeta": {
+    "title": "Connect Facebook to use this page",
+    "description": "New ads and recommendations work with Facebook and Instagram ads. Ads from your other connections are under Overview and Campaigns.",
+    "action": "Connect Facebook"
+  },
   "permission": {
     "title": "Facebook is connected, but without ads access",
     "description": "Reconnect and allow ads access to see your campaigns here.",

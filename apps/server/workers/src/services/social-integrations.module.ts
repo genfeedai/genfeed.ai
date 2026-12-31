@@ -1,5 +1,6 @@
 import { ActivitiesModule } from '@api/collections/activities/activities.module';
 import { CredentialsModule } from '@api/collections/credentials/credentials.module';
+import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import {
   SERVER_TOKENS,
   type ServerLinkedInTrend,
@@ -65,7 +66,7 @@ const SOCIAL_SERVICES = [
     ActivitiesModule,
     ConfigModule,
     CredentialsModule,
-    HttpModule,
+    HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS }),
     LoggerModule,
   ],
   providers: [

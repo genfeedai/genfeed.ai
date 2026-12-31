@@ -307,9 +307,7 @@ function SidePanelContent() {
             type="button"
             variant={ButtonVariant.SECONDARY}
             onClick={() => {
-              void chrome.tabs.create({ url: appDomain }).catch(() => {
-                window.open(appDomain, '_blank', 'noopener,noreferrer');
-              });
+              void chrome.tabs.create({ url: appDomain });
             }}
           >
             Open Genfeed

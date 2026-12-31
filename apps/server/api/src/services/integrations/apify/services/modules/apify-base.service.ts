@@ -62,7 +62,7 @@ export const APIFY_ACTOR_IDS = {
   INSTAGRAM_SCRAPER: 'apify/instagram-scraper',
 
   // LinkedIn scrapers
-  LINKEDIN_PROFILE_SCRAPER: 'curious_coder/linkedin-profile-scraper',
+  LINKEDIN_PROFILE_POSTS: 'harvestapi/linkedin-profile-posts',
 
   // TikTok scrapers
   TIKTOK_COMMENT_SCRAPER: 'clockworks/tiktok-comments-scraper',
@@ -119,7 +119,7 @@ const APIFY_ACTOR_REGISTRY: Readonly<Record<string, ApifyActorRegistration>> = {
     capability: 'tiktok.public-and-scoped-social-read',
     mode: 'temporarily_apify_primary',
   },
-  'curious_coder/linkedin-profile-scraper': {
+  'harvestapi/linkedin-profile-posts': {
     capability: 'linkedin.public-creator-ingestion',
     mode: 'temporarily_apify_primary',
   },

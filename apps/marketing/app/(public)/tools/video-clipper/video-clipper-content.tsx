@@ -122,7 +122,7 @@ function RecommendationCard({
   );
 }
 
-export default function YoutubeClipperContent(): React.ReactElement {
+export default function VideoClipperContent(): React.ReactElement {
   const [file, setFile] = useState<File | null>(null);
   const [uploadPercent, setUploadPercent] = useState<number | null>(null);
   const [session, setSession] =

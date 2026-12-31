@@ -16,12 +16,12 @@ const originalFiles = Object.getOwnPropertyDescriptor(
   HTMLInputElement.prototype,
   'files',
 );
-const originalCreateObjectURL = URL.createObjectURL;
 const originalSendMessage = chrome.runtime.sendMessage;
 
 /** Everything the page asked the background for, in order. */
 let sent: Array<Record<string, unknown>>;
-let openedTabs: string[];
+let handedOver: unknown[];
+let isHandOverAllowed: boolean;
 let answer: Record<string, unknown>;
 
 function attachedFile(): File | undefined {
@@ -60,13 +60,18 @@ async function run(
 describe('runReplyWithMedia', () => {
   beforeEach(() => {
     sent = [];
-    openedTabs = [];
+    handedOver = [];
+    isHandOverAllowed = true;
     answer = {
       mediaDataUrl: DATA_URL,
       reply: 'Great launch!',
       success: true,
     };
     chrome.runtime.sendMessage = (async (message: Record<string, unknown>) => {
+      if (message.event === 'openGeneratedMedia') {
+        handedOver.push(message.media);
+        return { success: isHandOverAllowed };
+      }
       sent.push(message);
       return message.event ? answer : undefined;
     }) as typeof chrome.runtime.sendMessage;
@@ -92,17 +97,11 @@ describe('runReplyWithMedia', () => {
         chosen.set(this, value);
       },
     });
-    URL.createObjectURL = () => 'blob:genfeed';
-    vi.spyOn(window, 'open').mockImplementation((url) => {
-      openedTabs.push(String(url));
-      return null;
-    });
   });
 
   afterEach(() => {
     document.body.innerHTML = '';
     chrome.runtime.sendMessage = originalSendMessage;
-    URL.createObjectURL = originalCreateObjectURL;
     if (originalFiles) {
       Object.defineProperty(HTMLInputElement.prototype, 'files', originalFiles);
     }
@@ -129,7 +128,7 @@ describe('runReplyWithMedia', () => {
     ]);
     expect(status).toEqual(['done', 'Ready!']);
     expect(currentToastText()).toBe('Reply and image ready! Review and post.');
-    expect(openedTabs).toEqual([]);
+    expect(handedOver).toEqual([]);
   });
 
   it('asks for a five second video and attaches an mp4', async () => {
@@ -169,7 +168,7 @@ describe('runReplyWithMedia', () => {
     expect(currentToastText()).toBe('No credits left');
   });
 
-  it('opens a collapsed reply box, and opens the file in a tab when the page cannot take it', async () => {
+  it('opens a collapsed reply box, and downloads the file when the page cannot take it', async () => {
     document.body.innerHTML = '<div id="simplebox-placeholder"></div>';
     document
       .querySelector('#simplebox-placeholder')
@@ -185,21 +184,25 @@ describe('runReplyWithMedia', () => {
     expect(document.querySelector('#contenteditable-root')?.textContent).toBe(
       'Great launch!',
     );
-    expect(openedTabs).toEqual(['blob:genfeed']);
+    expect(handedOver).toEqual([
+      { dataUrl: DATA_URL, filename: 'genfeed-image.png' },
+    ]);
     expect(currentToastText()).toBe(
-      'Reply ready! The image opened in a new tab - attach it manually.',
+      'Reply ready! The image was downloaded - attach it manually.',
     );
     expect(status).toEqual(['done', 'Reply ready']);
   });
 
-  it('opens the generated file, not an upload, when the reply box is missing', async () => {
+  it('downloads the generated file, not an upload, when the reply box is missing', async () => {
     document.body.innerHTML = '<input type="file" accept="image/*">';
 
     await run('image', 'reddit');
 
     expect(textInserted()).toEqual([]);
     expect(attachedFile()).toBeUndefined();
-    expect(openedTabs).toEqual(['blob:genfeed']);
+    expect(handedOver).toEqual([
+      { dataUrl: DATA_URL, filename: 'genfeed-image.png' },
+    ]);
     expect(currentToastText()).toContain('Compose box not found');
   });
 
@@ -213,7 +216,7 @@ describe('runReplyWithMedia', () => {
 
     const status = await run('video', 'twitter');
 
-    expect(openedTabs).toEqual(['https://cdn.example/v.mp4']);
+    expect(handedOver).toEqual([{ url: 'https://cdn.example/v.mp4' }]);
     expect(currentToastText()).toContain('Compose box not found');
     expect(currentToastText()).toContain('Generated reply: Great launch!');
     expect(
@@ -236,7 +239,18 @@ describe('runReplyWithMedia', () => {
 
     expect(document.querySelector('textarea')?.value).toBe('Great launch!');
     expect(attachedFile()).toBeUndefined();
-    expect(openedTabs).toEqual(['https://cdn.example/v.mp4']);
+    expect(handedOver).toEqual([{ url: 'https://cdn.example/v.mp4' }]);
     expect(status).toEqual(['done', 'Reply ready']);
+  });
+
+  it('says where the file is when the browser refuses to hand it over', async () => {
+    document.body.innerHTML = POST + X_REPLY_BOX;
+    isHandOverAllowed = false;
+
+    await run('image', 'twitter');
+
+    expect(currentToastText()).toBe(
+      'Reply ready! The image is in your Genfeed Library.',
+    );
   });
 });

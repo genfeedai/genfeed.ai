@@ -94,6 +94,7 @@ describe('PlatformSchedulesProcessor', () => {
   const avatarTwins = { trackWaitingTwins: handler() };
   const youtubeMessages = { syncYoutubeMessages: handler() };
   const youtubeStatus = { checkScheduledYoutubeVideos: handler() };
+  const youtubeRetention = { runDaily: handler() };
   const workflowSchedules = {
     sweep: handler(),
     reconcileContinuations: handler(),
@@ -361,6 +362,10 @@ describe('PlatformSchedulesProcessor', () => {
         PLATFORM_SCHEDULED_TASKS.YOUTUBE_STATUS,
         youtubeStatus.checkScheduledYoutubeVideos,
       ],
+      [
+        PLATFORM_SCHEDULED_TASKS.YOUTUBE_DATA_RETENTION,
+        youtubeRetention.runDaily,
+      ],
     ];
 
   let processor: PlatformSchedulesProcessor;
@@ -426,6 +431,7 @@ describe('PlatformSchedulesProcessor', () => {
         tiktok as never,
         youtubeMessages as never,
         youtubeStatus as never,
+        youtubeRetention as never,
         xReplyWatch as never,
         rss as never,
         socialSourceResync as never,

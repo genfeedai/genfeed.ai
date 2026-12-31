@@ -60,7 +60,7 @@ export default function ToolsContent(): React.ReactElement {
             </div>
             <Link
               className="text-sm font-semibold text-primary hover:underline"
-              href="/tools/youtube-long-form"
+              href="/tools/video-to-article"
             >
               Try the free tool &rarr;
             </Link>
@@ -84,7 +84,7 @@ export default function ToolsContent(): React.ReactElement {
             </div>
             <Link
               className="text-sm font-semibold text-primary hover:underline"
-              href="/tools/youtube-clipper"
+              href="/tools/video-clipper"
             >
               Try the free tool &rarr;
             </Link>

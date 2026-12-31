@@ -114,15 +114,15 @@ export class CronTrendsService implements OnModuleInit {
   }
 
   /**
-   * The platform schedule fires at 00:15 UTC every day and the brand niche
-   * search runs on each of them (#13149). The shared corpus, the native trends
-   * and their health check run only on every third UTC day (#11564), counted
-   * from the Unix epoch, so the gap is exactly 3 days across month and year
-   * ends. No health window closes on the other days, so no incident is raised
-   * for a day without a scheduled run.
+   * The platform schedule fires at 00:15 UTC every day, but every refresh runs
+   * only on every third UTC day (#11564), counted from the Unix epoch, so the
+   * gap is exactly 3 days across month and year ends. No health window closes
+   * on the other days, so no incident is raised for a day without a scheduled
+   * run.
    */
   async refreshGlobalTrends(now = new Date()): Promise<void> {
     if (!this.configService.isDevSchedulersEnabled) return;
+    if (!isTrendRefreshDay(now)) return;
     const requestedAt = now.toISOString();
     await this.enqueue(
       buildNicheTrendsRefreshWorkflowDefinition(),
@@ -130,7 +130,6 @@ export class CronTrendsService implements OnModuleInit {
       nicheRefreshJobId(now),
       NICHE_REFRESH_START_DELAY_MS,
     );
-    if (!isTrendRefreshDay(now)) return;
     try {
       await this.ingestionHealth.checkMissedWindows(now);
     } catch (error: unknown) {

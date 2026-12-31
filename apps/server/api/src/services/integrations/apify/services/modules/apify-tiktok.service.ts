@@ -14,6 +14,7 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 const LEADING_HASH_PATTERN = /^#/;
+const VIDEO_ID_PATTERN = /\/(?:video|photo)\/(\d+)/;
 /** Three tags at eight each: the 24 videos the sounds are read from. */
 const TIKTOK_RESULTS_PER_TAG = 8;
 /** Drop multi-year evergreen clips from global trending video refreshes. */
@@ -144,7 +145,7 @@ export class ApifyTikTokService {
   ): Promise<ApifyNormalizedTikTokComment[]> {
     try {
       const input = {
-        maxComments: options?.limit || 50,
+        commentsPerPost: options?.limit || 50,
         postURLs: [videoUrl],
       };
 
@@ -355,7 +356,7 @@ export class ApifyTikTokService {
       return {
         commentCount,
         creatorHandle:
-          video.authorMeta?.name || video.authorMeta?.nickname || 'unknown',
+          video.authorMeta?.name || video.authorMeta?.nickName || 'unknown',
         creatorId: video.authorMeta?.id,
         description: normalizeProviderText(video.text),
         duration: video.videoMeta?.duration,
@@ -389,22 +390,22 @@ export class ApifyTikTokService {
   private normalizeTikTokComments(
     comments: ApifyTikTokComment[],
   ): ApifyNormalizedTikTokComment[] {
-    return comments.map((comment) => ({
-      authorAvatarUrl: comment.user?.avatarThumb,
-      authorDisplayName: comment.user?.nickname,
-      authorId: comment.user?.id || '',
-      authorUsername: comment.user?.uniqueId || '',
-      createdAt: comment.createTime
-        ? new Date(comment.createTime * 1000)
-        : new Date(),
-      id: comment.id || comment.cid || '',
-      isVerified: comment.user?.verified,
-      metrics: {
-        likes: comment.diggCount || 0,
-        replies: comment.replyCommentTotal || 0,
-      },
-      text: comment.text,
-      videoId: comment.videoId || '',
-    }));
+    return comments
+      .filter((comment) => Boolean(comment.cid))
+      .map((comment) => ({
+        authorAvatarUrl: comment.avatarThumbnail,
+        authorId: comment.uid || '',
+        authorUsername: comment.uniqueId || '',
+        createdAt: comment.createTimeISO
+          ? new Date(comment.createTimeISO)
+          : new Date(),
+        id: comment.cid,
+        metrics: {
+          likes: comment.diggCount || 0,
+          replies: comment.replyCommentTotal || 0,
+        },
+        text: comment.text,
+        videoId: comment.videoWebUrl?.match(VIDEO_ID_PATTERN)?.[1],
+      }));
   }
 }

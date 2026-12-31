@@ -171,6 +171,8 @@ export interface AdsReconnectButtonProps {
 export interface AdsLoginGateProps {
   children: ReactNode;
   logins: AdsLogins;
+  /** The one platform the page works with; absent when it takes any. */
+  only?: AdsPlatform;
 }
 
 /** The brand's ad logins, and the ad account an ads page is about. */
@@ -178,6 +180,8 @@ export interface AdsAccountSelection extends AdsLogins {
   account?: UnifiedAdAccount;
   accounts: ScopedQueryResult<UnifiedAdAccount[]>;
   login?: ICredential;
+  /** The one platform the page works with; absent when it takes any. */
+  only?: AdsPlatform;
   platform?: AdsPlatform;
   scope?: AdsAccountScope;
 }

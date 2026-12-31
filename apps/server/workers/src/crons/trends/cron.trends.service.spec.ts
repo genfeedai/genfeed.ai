@@ -139,33 +139,38 @@ describe('CronTrendsService', () => {
     expect(trends.fetchAndCacheTrends).not.toHaveBeenCalled();
   });
 
-  it('queues only the brand niche refresh on the two days between refreshes', async () => {
-    await service.refreshGlobalTrends(new Date('2026-08-30T00:15:00.000Z'));
-    await service.refreshGlobalTrends(new Date('2026-08-31T00:15:00.000Z'));
-    expect(queue.queueSystemWorkflow.mock.calls).toEqual(
-      ['2026-08-30', '2026-08-31'].map((day) => [
-        expect.objectContaining({
-          canonicalId: TRENDS_MAINTENANCE_WORKFLOW_IDS.NICHE_REFRESH,
-          trigger: WorkflowExecutionTrigger.SCHEDULED,
-        }),
-        `trends-niche-refresh-${day}`,
-        {
-          attempts: 3,
-          delayMs: NICHE_REFRESH_START_DELAY_MS,
-          dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-        },
-      ]),
+  it('starts the brand niche refresh on a refresh day, apart from the others', async () => {
+    await service.refreshGlobalTrends(new Date('2026-08-29T00:15:00.000Z'));
+    expect(queue.queueSystemWorkflow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        canonicalId: TRENDS_MAINTENANCE_WORKFLOW_IDS.NICHE_REFRESH,
+        trigger: WorkflowExecutionTrigger.SCHEDULED,
+      }),
+      'trends-niche-refresh-2026-08-29',
+      {
+        attempts: 3,
+        delayMs: NICHE_REFRESH_START_DELAY_MS,
+        dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
+      },
     );
   });
 
-  it('keeps one niche refresh job per UTC day when the schedule fires twice', async () => {
+  it('queues nothing on the two days between refreshes', async () => {
     await service.refreshGlobalTrends(new Date('2026-08-30T00:15:00.000Z'));
-    await service.refreshGlobalTrends(new Date('2026-08-30T23:59:00.000Z'));
+    await service.refreshGlobalTrends(new Date('2026-08-31T00:15:00.000Z'));
+    expect(queue.queueSystemWorkflow).not.toHaveBeenCalled();
+  });
+
+  it('keeps one niche refresh job per UTC day when the schedule fires twice', async () => {
+    await service.refreshGlobalTrends(new Date('2026-08-29T00:15:00.000Z'));
+    await service.refreshGlobalTrends(new Date('2026-08-29T23:59:00.000Z'));
     expect(
       new Set(
-        queue.queueSystemWorkflow.mock.calls.map((call: unknown[]) => call[1]),
+        queue.queueSystemWorkflow.mock.calls
+          .map((call: unknown[]) => String(call[1]))
+          .filter((jobId: string) => jobId.startsWith('trends-niche-')),
       ),
-    ).toEqual(new Set(['trends-niche-refresh-2026-08-30']));
+    ).toEqual(new Set(['trends-niche-refresh-2026-08-29']));
   });
 
   it('runs again exactly three days later across a month end', async () => {

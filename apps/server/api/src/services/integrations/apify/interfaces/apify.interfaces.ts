@@ -94,7 +94,7 @@ export interface ApifyTikTokVideo {
   authorMeta?: {
     id?: string;
     name?: string;
-    nickname?: string;
+    nickName?: string;
     avatar?: string;
     verified?: boolean;
     signature?: string;
@@ -152,8 +152,8 @@ export interface ApifyInstagramPost {
   caption?: string;
   likesCount?: number;
   commentsCount?: number;
-  videoViewCount?: number;
-  imageUrl?: string;
+  videoPlayCount?: number;
+  displayUrl?: string;
   videoUrl?: string;
   ownerUsername?: string;
   timestamp?: string;
@@ -161,35 +161,24 @@ export interface ApifyInstagramPost {
   url?: string;
 }
 
-/**
- * LinkedIn profile post from Apify's `curious_coder/linkedin-profile-scraper`.
- *
- * The actor's exact output schema has not been confirmed against a live run
- * from this repo, so every field is optional and the caller (ApifySocialProvider)
- * reads through defensive helpers rather than trusting any single field name.
- */
+/** A post from Apify's `harvestapi/linkedin-profile-posts`. */
 export interface ApifyLinkedInPost {
-  id?: string;
-  urn?: string;
-  url?: string;
-  postUrl?: string;
-  text?: string;
-  commentary?: string;
-  postedAt?: string;
-  date?: string;
-  publishedAt?: string;
-  likesCount?: number;
-  numLikes?: number;
-  commentsCount?: number;
-  numComments?: number;
-  sharesCount?: number;
-  numShares?: number;
-  authorName?: string;
-  authorFullName?: string;
-  authorUrl?: string;
-  imageUrl?: string;
-  images?: string[];
-  videoUrl?: string;
+  id: string;
+  linkedinUrl?: string;
+  content?: string | null;
+  author?: {
+    name?: string;
+    /** The profile headline. */
+    info?: string;
+    avatar?: { url?: string } | null;
+  };
+  /** `date` is an ISO string. */
+  postedAt?: { date?: string };
+  postImages?: Array<{ url?: string }>;
+  postVideo?: { thumbnailUrl?: string; videoUrl?: string };
+  article?: { image?: { url?: string } | null };
+  document?: { coverPages?: Array<{ imageUrls?: string[] }> };
+  engagement?: { likes?: number; comments?: number; shares?: number };
 }
 
 /**
@@ -265,13 +254,11 @@ export interface ApifyInstagramComment {
   id: string;
   text: string;
   ownerUsername?: string;
-  ownerId?: string;
+  owner?: { id?: string };
   ownerProfilePicUrl?: string;
   timestamp?: string;
   likesCount?: number;
   repliesCount?: number;
-  postId?: string;
-  postShortCode?: string;
 }
 
 /**
@@ -284,8 +271,6 @@ export interface ApifyNormalizedInstagramComment {
   authorUsername: string;
   authorAvatarUrl?: string;
   createdAt: Date;
-  postId: string;
-  postShortCode?: string;
   metrics?: {
     likes: number;
     replies: number;
@@ -296,20 +281,15 @@ export interface ApifyNormalizedInstagramComment {
  * Raw TikTok comment data from Apify scraper
  */
 export interface ApifyTikTokComment {
-  id?: string;
-  cid?: string;
+  cid: string;
   text: string;
-  createTime?: number;
-  user?: {
-    id?: string;
-    uniqueId?: string;
-    nickname?: string;
-    avatarThumb?: string;
-    verified?: boolean;
-  };
+  createTimeISO?: string;
+  uid?: string;
+  uniqueId?: string;
+  avatarThumbnail?: string;
   diggCount?: number;
   replyCommentTotal?: number;
-  videoId?: string;
+  videoWebUrl?: string;
 }
 
 /**
@@ -320,11 +300,9 @@ export interface ApifyNormalizedTikTokComment {
   text: string;
   authorId: string;
   authorUsername: string;
-  authorDisplayName?: string;
   authorAvatarUrl?: string;
-  isVerified?: boolean;
   createdAt: Date;
-  videoId: string;
+  videoId?: string;
   metrics?: {
     likes: number;
     replies: number;

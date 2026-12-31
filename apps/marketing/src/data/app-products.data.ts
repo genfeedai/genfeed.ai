@@ -302,7 +302,7 @@ export const appProducts: AppProduct[] = [
       },
       {
         answer:
-          'Clipper is added from Apps in your organization settings. Its generation uses credits.',
+          'Add Clipper from Apps in your organization settings. Finding highlights and making raw cuts does not use generation credits. Avatar clips are billed by length.',
         question: 'How do I turn Clipper on?',
       },
     ],
@@ -313,7 +313,7 @@ export const appProducts: AppProduct[] = [
       'Export clips ready to publish',
     ],
     learnMore: {
-      href: '/tools/youtube-clipper',
+      href: '/tools/video-clipper',
       label: 'Try the free video clipper',
     },
     name: 'Clipper',

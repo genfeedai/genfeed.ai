@@ -28,6 +28,9 @@ import {
 import { Bot, type Context, InlineKeyboard } from 'grammy';
 import { firstValueFrom } from 'rxjs';
 
+/** The API downloads the file from Telegram and stores it before it answers. */
+const MEDIA_MIRROR_TIMEOUT_MS = 5 * 60_000;
+
 interface TelegramBotInstance {
   id: string;
   orgId: string;
@@ -540,6 +543,7 @@ export class TelegramBotManager
           { fileUrl: transportUrl, organizationId },
           {
             headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined,
+            timeout: MEDIA_MIRROR_TIMEOUT_MS,
           },
         ),
       );

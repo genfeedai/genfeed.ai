@@ -59,13 +59,19 @@ export function ContextSidebarProvider({
   children,
   isHoldingAutomaticSelections = false,
 }: ContextSidebarProviderProps) {
-  const [active, setActive] = useState<ActiveRegistration | null>(null);
+  // The last one registered is in front; the others wait behind it, so an asset
+  // that stays selected across pages returns when a page's own record goes.
+  const [registrations, setRegistrations] = useState<
+    readonly ActiveRegistration[]
+  >([]);
+  const active = registrations.at(-1) ?? null;
   const [isOpen, setIsOpen] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [desktopTarget, setDesktopTarget] = useState<HTMLElement | null>(null);
   const [mobileTarget, setMobileTarget] = useState<HTMLElement | null>(null);
   const [views, setViews] = useState<ContextSidebarViews | null>(null);
   const activeRef = useRef<ActiveRegistration | null>(null);
+  const shownRef = useRef(new WeakSet<ContextSidebarRegistration>());
   const isAutomaticHeldRef = useRef(isHoldingAutomaticSelections);
   const openedRef = useRef<{
     readonly key: string | null;
@@ -76,7 +82,8 @@ export function ContextSidebarProvider({
     activeRef.current = active;
   }, [active]);
 
-  const selection = active?.registration.selection ?? null;
+  const registration = active?.registration ?? null;
+  const selection = registration?.selection ?? null;
   const activeKey = selectionKey(selection);
   const isOpenByDefault = selection?.isOpenByDefault !== false;
   const origin = selection?.origin ?? null;
@@ -84,10 +91,12 @@ export function ContextSidebarProvider({
   const registerSelection = useCallback(
     (registration: ContextSidebarRegistration) => {
       const token = Symbol(selectionKey(registration.selection) ?? 'selection');
-      setActive({ registration, token });
+      setRegistrations((current) => [...current, { registration, token }]);
 
       return () => {
-        setActive((current) => (current?.token === token ? null : current));
+        setRegistrations((current) =>
+          current.filter((item) => item.token !== token),
+        );
       };
     },
     [],
@@ -109,7 +118,13 @@ export function ContextSidebarProvider({
       return;
     }
 
-    const isNewSelection = previous.key !== activeKey;
+    // One that waited behind another page's record comes back as the panel is.
+    const isReturning =
+      registration !== null && shownRef.current.has(registration);
+    if (registration) {
+      shownRef.current.add(registration);
+    }
+    const isNewSelection = previous.key !== activeKey && !isReturning;
     const isTapOnAutomaticSelection =
       !isNewSelection && previous.origin === 'automatic' && origin === 'user';
     if (!isNewSelection && !isTapOnAutomaticSelection) {
@@ -134,12 +149,19 @@ export function ContextSidebarProvider({
           (origin === 'user' &&
             (isOpenByDefault || isTapOnAutomaticSelection))),
     );
-  }, [activeKey, isOpenByDefault, origin]);
+  }, [activeKey, isOpenByDefault, origin, registration]);
 
   const close = useCallback(() => {
     setIsOpen(false);
     setIsMobileOpen(false);
     activeRef.current?.registration.onClose();
+  }, []);
+
+  const hide = useCallback(() => {
+    setIsOpen(false);
+    setIsMobileOpen(false);
+    const current = activeRef.current?.registration;
+    (current?.onHide ?? current?.onClose)?.();
   }, []);
 
   const reveal = useCallback(() => {
@@ -173,6 +195,7 @@ export function ContextSidebarProvider({
     () => ({
       close,
       collapse,
+      hide,
       holdAutomaticSelections,
       isMobileOpen,
       isOpen,
@@ -189,6 +212,7 @@ export function ContextSidebarProvider({
     [
       close,
       collapse,
+      hide,
       holdAutomaticSelections,
       isMobileOpen,
       isOpen,
@@ -219,16 +243,20 @@ export function useContextSidebar(): ContextSidebarContextValue | null {
 export function ContextSidebarPanel({
   children,
   onClose,
+  onHide,
   selection,
 }: ContextSidebarPanelProps): ReactPortal | null {
   const contextSidebar = use(ContextSidebarContext);
   const registerSelection = contextSidebar?.registerSelection;
   const onCloseRef = useRef(onClose);
+  const onHideRef = useRef(onHide);
 
   useLayoutEffect(() => {
     onCloseRef.current = onClose;
-  }, [onClose]);
+    onHideRef.current = onHide;
+  }, [onClose, onHide]);
 
+  const canHide = onHide !== undefined;
   const id = selection?.id;
   const isOpenByDefault = selection?.isOpenByDefault;
   const kind = selection?.kind;
@@ -243,6 +271,7 @@ export function ContextSidebarPanel({
 
     return registerSelection({
       onClose: () => onCloseRef.current?.(),
+      ...(canHide ? { onHide: () => onHideRef.current?.() } : {}),
       selection: {
         id,
         isOpenByDefault,
@@ -252,9 +281,23 @@ export function ContextSidebarPanel({
         title,
       },
     });
-  }, [id, isOpenByDefault, kind, origin, registerSelection, subtitle, title]);
+  }, [
+    canHide,
+    id,
+    isOpenByDefault,
+    kind,
+    origin,
+    registerSelection,
+    subtitle,
+    title,
+  ]);
 
-  if (!selection || !contextSidebar?.portalTarget) {
+  // One Details tab: a record waiting behind another page's is not drawn.
+  if (
+    !selection ||
+    !contextSidebar?.portalTarget ||
+    selectionKey(contextSidebar.selection) !== selectionKey(selection)
+  ) {
     return null;
   }
 

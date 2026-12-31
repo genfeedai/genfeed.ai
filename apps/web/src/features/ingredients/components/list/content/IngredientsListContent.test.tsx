@@ -511,6 +511,17 @@ describe('IngredientsListContent', () => {
     );
   });
 
+  it('leaves the inspected asset selected when the list goes', () => {
+    const { unmount } = renderContent({
+      filteredIngredients: [videoIngredient],
+    });
+    setSelectedAsset.mockClear();
+
+    unmount();
+
+    expect(setSelectedAsset).not.toHaveBeenCalled();
+  });
+
   it('honors the Library list control for visual assets', () => {
     renderContent({
       filteredIngredients: [videoIngredient],
@@ -1392,17 +1403,6 @@ describe('IngredientsListContent inspector handoff', () => {
     renderContent({ selectedIngredientIds: [baseIngredient.id, 'other-id'] });
 
     expect(setSelectedAsset).not.toHaveBeenCalled();
-  });
-
-  it('clears the published asset when the library unmounts', () => {
-    const { unmount } = renderContent({
-      selectedIngredientIds: [baseIngredient.id],
-    });
-
-    setSelectedAsset.mockClear();
-    unmount();
-
-    expect(setSelectedAsset).toHaveBeenCalledWith(null);
   });
 
   it('renders no inspector of its own', () => {

@@ -1,8 +1,8 @@
 import { cva } from 'class-variance-authority';
 
 /**
- * A selectable bordered tile. The selected tile takes the primary border and
- * tint; callers pick `size`, `layout` and `columns` and never restyle it.
+ * A selectable bordered tile. The selected tile takes the selected fill
+ * and a mid-grey edge; callers pick `size`, `layout` and `columns` and never restyle it.
  */
 export const optionTileGroupVariants = cva('', {
   defaultVariants: { columns: 'auto' },
@@ -20,7 +20,7 @@ export const optionTileGroupVariants = cva('', {
 });
 
 export const optionTileVariants = cva(
-  'min-w-0 rounded-lg border border-border bg-transparent text-left transition-colors duration-200 hover:bg-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 data-[state=on]:border-primary data-[state=on]:bg-primary/10',
+  'min-w-0 rounded-lg border border-border bg-transparent text-left transition-colors duration-200 hover:bg-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 data-[state=on]:border-gray-700 data-[state=on]:bg-gray-300',
   {
     compoundVariants: [
       { class: 'items-start', layout: 'row', rowAlign: 'start' },

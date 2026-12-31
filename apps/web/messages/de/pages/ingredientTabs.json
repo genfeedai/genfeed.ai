@@ -12,6 +12,8 @@
   "createdBy": "Erstellt von",
   "someMetadataValuesAreMissing": "Einige Metadatenwerte fehlen oder sind null. Aktualisieren Sie die Daten, um die Metadaten zu aktualisieren.",
   "refreshMetadata": "Metadaten aktualisieren",
+  "addCaptions": "Untertitel hinzufügen",
+  "addCaptionsDescription": "Erstelle eine Kopie dieses Videos mit den gesprochenen Worten im Bild. Das Original bleibt unverändert.",
   "generateCaption": "Untertitel erzeugen",
   "language": "Sprache",
   "selectLanguage": "Sprache auswählen",

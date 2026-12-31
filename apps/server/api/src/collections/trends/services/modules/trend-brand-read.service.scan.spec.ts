@@ -46,10 +46,15 @@ function setup(
     } as never,
   );
   const read = async () => {
-    await service.noteRead(ORG, BRAND, async (org, brand) => {
-      searches.push(`${org}/${brand}`);
-      return 3;
-    });
+    await service.noteRead(
+      ORG,
+      BRAND,
+      async () => true,
+      async (org, brand) => {
+        searches.push(`${org}/${brand}`);
+        return 3;
+      },
+    );
     await new Promise((resolve) => setImmediate(resolve));
   };
   return { read, scans, searches, warnings };

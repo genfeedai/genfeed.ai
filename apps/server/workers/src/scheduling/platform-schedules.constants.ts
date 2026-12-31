@@ -14,6 +14,7 @@ import { OUTLIER_WEEKLY_READ_SCHEDULE } from '@workers/crons/outlier-library/out
 import { TRANSCRIPT_PURGE_SCHEDULE } from '@workers/crons/transcript-purge/transcript-purge.constants';
 import { VIDEO_RETENTION_SCHEDULE } from '@workers/crons/video-retention/video-retention.constants';
 import { X_REPLY_WATCH_SCHEDULE } from '@workers/crons/x-replies/x-reply-watch.constants';
+import { YOUTUBE_DATA_RETENTION_SCHEDULE } from '@workers/crons/youtube-data/youtube-data-retention.constants';
 import type { Job } from 'bullmq';
 
 /**
@@ -97,6 +98,7 @@ export const PLATFORM_SCHEDULED_TASKS = {
   WORKFLOW_EXECUTION_PURGE: 'workflow-execution-purge',
   WORKFLOW_CONTINUATION_RECONCILE: 'workflow-continuation-reconcile',
   WORKSPACE_TASK_ROLLUP_RECOVERY: 'workspace-task-rollup-recovery',
+  YOUTUBE_DATA_RETENTION: 'youtube-data-retention',
   AGENT_TRANSFER_RECOVERY: 'agent-transfer-recovery',
   AGENT_EVENT_WAITS: 'agent-event-waits',
   WORKFLOW_DELAY_RECOVERY: 'workflow-delay-recovery',
@@ -418,6 +420,10 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   },
   [PLATFORM_SCHEDULED_TASKS.TRANSCRIPT_PURGE]: {
     pattern: TRANSCRIPT_PURGE_SCHEDULE,
+    timezone: 'UTC',
+  },
+  [PLATFORM_SCHEDULED_TASKS.YOUTUBE_DATA_RETENTION]: {
+    pattern: YOUTUBE_DATA_RETENTION_SCHEDULE,
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.VIDEO_RETENTION]: {

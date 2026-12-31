@@ -283,7 +283,8 @@
     },
     "platformDistribution": {
       "emptyDescription": "Views split by platform once a connected account reports them for this date range.",
-      "emptyTitle": "No platform distribution yet"
+      "emptyTitle": "No platform distribution yet",
+      "viewsCount": "{count, plural, one {# view} other {# views}}"
     },
     "platformTrends": {
       "noPlatformsDescription": "Connect a social account to see how each platform trends over time.",
@@ -540,6 +541,8 @@
     "repostVariantTooltip": "Make a new version to repost",
     "translate": "Translate",
     "translateTooltip": "Dub this video into other languages",
+    "addCaptions": "Add captions",
+    "addCaptionsTooltip": "Make a copy with the spoken words on the picture",
     "multiply": "Multiply",
     "multiplyTooltip": "Make versions with other avatars and languages, and compare them",
     "resizeFormats": {

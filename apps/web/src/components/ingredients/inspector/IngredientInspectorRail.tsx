@@ -94,6 +94,12 @@ import { requestLibraryAssetRename } from './library-asset-metadata-event';
 const AdMultiplierDialog = dynamic(
   () => import('@/features/ad-multiplier/AdMultiplierDialog'),
 );
+const VideoCaptionsDialog = dynamic(
+  () =>
+    import(
+      '@/features/ingredients/components/tabs/captions/VideoCaptionsDialog'
+    ),
+);
 
 const TYPE_ICONS: Record<LibraryTypeKey, LucideIcon> = {
   audio: Music,
@@ -243,6 +249,10 @@ export default function IngredientInspectorRail({
   const handleMultiply = useCallback((video: IIngredient) => {
     setMultipliedId(video.id);
   }, []);
+  const [captionedId, setCaptionedId] = useState<string | null>(null);
+  const handleAddCaptions = useCallback((video: IIngredient) => {
+    setCaptionedId(video.id);
+  }, []);
   const handleUsePrompt = useCallback(
     (source: IIngredient) => {
       if (source.promptText) {
@@ -382,6 +392,8 @@ export default function IngredientInspectorRail({
               ? handleCreateVariation
               : undefined
           }
+          // The admin page of an asset has its own captions tab.
+          onAddCaptions={detailHref ? undefined : handleAddCaptions}
           onMultiply={
             isPlaygroundAvailable && brandId ? handleMultiply : undefined
           }
@@ -503,6 +515,12 @@ export default function IngredientInspectorRail({
         direction={IngredientLineageDirection.USED_IN}
         ingredientId={ingredient.id}
       />
+      {captionedId === ingredient.id ? (
+        <VideoCaptionsDialog
+          onClose={() => setCaptionedId(null)}
+          video={ingredient}
+        />
+      ) : null}
       {brandId && multipliedId === ingredient.id ? (
         <AdMultiplierDialog
           brandId={brandId}

@@ -91,13 +91,13 @@ export const FREE_PUBLIC_TOOLS = [
   {
     description:
       'Upload one video and turn it into a standard article, LinkedIn article, X article, or newsletter.',
-    path: '/tools/youtube-long-form',
+    path: '/tools/video-to-article',
     title: 'Video to article and newsletter',
   },
   {
     description:
       'Upload a video, get a timestamped transcript, find three short-form clip opportunities, and render one preview free.',
-    path: '/tools/youtube-clipper',
+    path: '/tools/video-clipper',
     title: 'Video to transcript and clips',
   },
   ...(IS_YOUTUBE_OUTLIERS_PAUSED

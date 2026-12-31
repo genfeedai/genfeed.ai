@@ -487,6 +487,38 @@ describe('publish package release planning', () => {
       ]);
     });
 
+    it('does not ask for an approval when only the tarball could not be downloaded', () => {
+      const { run, statuses } = publishWith({
+        waitForRegistryContentFn: (spec: string, digest: string) => {
+          if (!spec.includes('contracts')) return;
+          waitForRegistryContent(spec, digest, {
+            attempts: 1,
+            npmViewFn: () => ({ version: '0.3.0' }),
+            packRegistryVersionFn: () => {
+              throw new Error('npm error code ENOENT');
+            },
+          });
+        },
+      });
+
+      let message = '';
+      try {
+        run();
+      } catch (error) {
+        message = (error as Error).message;
+      }
+
+      expect(message).toContain(
+        'content could not be checked: @genfeedai/contracts@0.3.0 (tarball-unverified)',
+      );
+      expect(message).not.toContain("maintainer's approval");
+      expect(statuses.map(({ status }) => status)).toEqual([
+        'tarball-unverified',
+        'published',
+        'published',
+      ]);
+    });
+
     it('stops at once when a published tarball does not match the plan', () => {
       const { published, run } = publishWith({
         waitForRegistryContentFn: () => {
