@@ -2,6 +2,12 @@ import type { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 
 /**
+ * Longest a chat bot waits for the chat provider or the API. A bot that
+ * mirrors a file sets a longer `timeout` on that call.
+ */
+export const BOT_HTTP_TIMEOUT_MS = 30_000;
+
+/**
  * Present NestJS `HttpService` as the promise-based, body-returning adapter the
  * framework-agnostic `@genfeedai/integrations` bot clients expect.
  */
