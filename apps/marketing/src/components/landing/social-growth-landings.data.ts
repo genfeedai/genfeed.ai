@@ -569,7 +569,7 @@ export const socialGrowthLandingConfigs: ServiceLandingConfig[] = [
       },
       {
         answer:
-          'In the Genfeed app. Connect your YouTube channel there, then use it for topic research, Shorts clipping, titles and descriptions, scheduling, and analytics. YouTube is available only in the Genfeed app, not to outside agents.',
+          'In the Genfeed app. Connect your YouTube channel there, then use it for topic research, titles and descriptions, scheduling, and analytics. Shorts clipping works from files you upload or keep in your Library. YouTube is available only in the Genfeed app, not to outside agents.',
         question: 'Where do I work on my channel?',
       },
       {
