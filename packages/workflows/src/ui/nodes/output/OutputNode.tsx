@@ -49,6 +49,7 @@ function DownloadNodeComponent(props: NodeProps) {
   const edges = useWorkflowStore((state) => state.edges);
   const isRunning = useExecutionStore((state) => state.isRunning);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [failedMedia, setFailedMedia] = useState<string | null>(null);
   const isConnected = edges.some((edge) => edge.target === id);
 
   // Determine active input (image or video, whichever is connected)
@@ -74,6 +75,7 @@ function DownloadNodeComponent(props: NodeProps) {
     if (!activeMedia || isDownloading) return;
 
     setIsDownloading(true);
+    setFailedMedia(null);
     try {
       // Fetch the file as a blob to bypass cross-origin restrictions
       const response = await fetch(activeMedia);
@@ -90,8 +92,8 @@ function DownloadNodeComponent(props: NodeProps) {
       // Clean up the blob URL
       URL.revokeObjectURL(blobUrl);
     } catch (_error) {
-      // Fallback: open in new tab if fetch fails
-      window.open(activeMedia, '_blank');
+      // A tab opened after the fetch is blocked, so offer the file as a link.
+      setFailedMedia(activeMedia);
     } finally {
       setIsDownloading(false);
     }
@@ -181,6 +183,19 @@ function DownloadNodeComponent(props: NodeProps) {
               )}
               {isDownloading ? 'Downloading…' : 'Download'}
             </Button>
+            {failedMedia === activeMedia && (
+              <p className="text-xs text-muted-foreground" role="alert">
+                The download failed.{' '}
+                <a
+                  className="underline"
+                  href={activeMedia}
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  Open the file
+                </a>
+              </p>
+            )}
           </>
         ) : isConnected && isRunning ? (
           <div
