@@ -205,16 +205,38 @@ describe('OrgRootAppSurface', () => {
     },
   );
 
-  it.each([['playground'], ['storyboard'], ['turbo'], ['motion'], ['clipper']])(
-    'serves no child routes under the org %s entry',
+  it.each(['clipper', 'motion', 'storyboard', 'turbo'])(
+    'asks for a brand on an org %s project link',
     async (orgRootApp) => {
-      await expect(
-        OrgRootAppPage({
+      render(
+        await OrgRootAppPage({
           params: Promise.resolve({
             orgRootApp,
             orgSlug: 'acme',
-            segments: ['extra'],
+            segments: ['project-1'],
           }),
+        }),
+      );
+
+      expect(screen.getByText('Select a brand')).toBeInTheDocument();
+      expect(
+        screen.getByRole('link', { name: 'Manage brands' }),
+      ).toHaveAttribute('href', '/acme/~/agent?settings=organization%2Fbrands');
+    },
+  );
+
+  it.each([
+    ['playground', ['extra']],
+    ['clipper', ['project-1', 'extra']],
+    ['motion', ['project-1', 'extra']],
+    ['storyboard', ['run-1', 'extra']],
+    ['turbo', ['project-1', 'extra']],
+  ])(
+    'returns not found for org %s path %j, which no brand has either',
+    async (orgRootApp, segments) => {
+      await expect(
+        OrgRootAppPage({
+          params: Promise.resolve({ orgRootApp, orgSlug: 'acme', segments }),
         }),
       ).rejects.toThrow('NEXT_NOT_FOUND');
       expect(redirectMock).not.toHaveBeenCalled();
