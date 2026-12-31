@@ -18,7 +18,11 @@ export default function AdsAccountGate({
   const { accounts, login, platform } = selection;
 
   if (!login || !platform)
-    return <AdsLoginGate logins={selection}>{null}</AdsLoginGate>;
+    return (
+      <AdsLoginGate logins={selection} only={selection.only}>
+        {null}
+      </AdsLoginGate>
+    );
   const platformName = translate(`platforms.${platform}`);
   if (platform === AdsPlatform.META && login.adsCapability === 'reconnect')
     return <AdsConnectionNotice credential={login} kind="permission" />;

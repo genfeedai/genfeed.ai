@@ -1,5 +1,6 @@
 'use client';
 
+import { AdsPlatform } from '@genfeedai/contracts/interfaces';
 import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -12,6 +13,7 @@ import type { AdsLoginGateProps } from '@/features/ads/props/ads-manager.props';
 export default function AdsLoginGate({
   children,
   logins: { areLoginsReady, hasCredentialsError, logins, refreshBrands },
+  only,
 }: AdsLoginGateProps) {
   const translate = useTranslations('pages.adsManager');
   const router = useRouter();
@@ -31,18 +33,21 @@ export default function AdsLoginGate({
     );
   if (!areLoginsReady)
     return <InlineMessage tone="muted">{translate('loading')}</InlineMessage>;
-  if (logins.length === 0)
+  if (logins.length === 0) {
+    // A connected Google Ads account does not open a page about Meta ads.
+    const copy = only === AdsPlatform.META ? 'connectMeta' : 'connect';
     return (
       <EmptyState
         action={{
-          label: translate('connect.action'),
+          label: translate(`${copy}.action`),
           onClick: () => router.push(settingsModalHref('brand/accounts')),
         }}
-        description={translate('connect.description')}
+        description={translate(`${copy}.description`)}
         icon={Megaphone}
         surface="card"
-        title={translate('connect.title')}
+        title={translate(`${copy}.title`)}
       />
     );
+  }
   return children;
 }

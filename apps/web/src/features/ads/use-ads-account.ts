@@ -69,5 +69,14 @@ export function useAdsAccount(
         }
       : undefined;
 
-  return { ...adsLogins, logins, account, accounts, login, platform, scope };
+  return {
+    ...adsLogins,
+    logins,
+    account,
+    accounts,
+    login,
+    only,
+    platform,
+    scope,
+  };
 }

@@ -171,6 +171,33 @@ beforeEach(() => {
 });
 
 describe('AdsCreatePage', () => {
+  it('says it works with Facebook ads when only Google Ads is connected', async () => {
+    state.brand = {
+      ...state.brand,
+      selectedBrand: {
+        credentials: [
+          {
+            adsCapability: 'ok',
+            adsEditCapability: 'ok',
+            id: 'google-login',
+            isConnected: true,
+            isDeleted: false,
+            platform: 'google_ads',
+          },
+        ],
+      },
+    };
+    show();
+
+    expect(
+      await screen.findByText('Connect Facebook to use this page'),
+    ).toBeVisible();
+    expect(
+      screen.queryByText('Connect an ad platform to see your ads'),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Review ad' })).toBeNull();
+  });
+
   it('sends nothing until the reviewed ad is confirmed, and shows it is paused', async () => {
     state.gateway.createMetaDraft.mockResolvedValue(complete);
     show();
