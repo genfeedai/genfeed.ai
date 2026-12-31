@@ -31,9 +31,10 @@ export function getAuthorName(target: PlatformPreviewTarget): string {
   );
 }
 
+/** Null when nothing is known to be wrong, but a check is missing. */
 export function getPreviewStatus(
   target: ResolvedPlatformPreviewTarget,
-): PlatformPreviewStatus {
+): PlatformPreviewStatus | null {
   if (
     target.validation.validationState === TargetValidationState.INVALID ||
     target.validation.errors.length > 0
@@ -52,6 +53,10 @@ export function getPreviewStatus(
       className: 'border-warning/20 bg-warning/10 text-warning',
       messageKey: 'warnings',
     };
+  }
+
+  if (target.isPrivacyUnchecked) {
+    return null;
   }
 
   return {

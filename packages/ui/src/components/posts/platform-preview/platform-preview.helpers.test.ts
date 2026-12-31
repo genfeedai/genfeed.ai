@@ -52,7 +52,7 @@ describe('platform preview presentation helpers', () => {
         warnings: [],
       },
     };
-    expect(getPreviewStatus(base).messageKey).toBe('valid');
+    expect(getPreviewStatus(base)?.messageKey).toBe('valid');
     expect(
       getPreviewStatus({
         ...base,
@@ -60,7 +60,7 @@ describe('platform preview presentation helpers', () => {
           ...base.validation,
           validationState: TargetValidationState.WARNING,
         },
-      }).messageKey,
+      })?.messageKey,
     ).toBe('warnings');
     expect(
       getPreviewStatus({
@@ -69,7 +69,7 @@ describe('platform preview presentation helpers', () => {
           ...base.validation,
           validationState: TargetValidationState.INVALID,
         },
-      }).messageKey,
+      })?.messageKey,
     ).toBe('blocked');
     expect(
       getPreviewStatus({
@@ -87,7 +87,22 @@ describe('platform preview presentation helpers', () => {
             { code: 'fixture-error', message: 'Error', severity: 'error' },
           ],
         },
-      }).messageKey,
+      })?.messageKey,
     ).toBe('blocked');
+  });
+  it('calls a TikTok post valid only when its privacy level was checked', () => {
+    const status = (tiktokPrivacyOptions?: string[]) =>
+      getPreviewStatus(
+        resolvePlatformPreviewTarget({
+          caption: 'A video',
+          media: [{ id: 'clip', kind: 'video' }],
+          platform: 'tiktok',
+          settings: { musicUsageAccepted: true, privacyLevel: 'public' },
+          tiktokPrivacyOptions,
+        }),
+      );
+    expect(status()).toBeNull();
+    expect(status(['PUBLIC_TO_EVERYONE'])?.messageKey).toBe('valid');
+    expect(status(['SELF_ONLY'])?.messageKey).toBe('blocked');
   });
 });

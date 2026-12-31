@@ -1,5 +1,5 @@
 import {
-  type CredentialPlatform,
+  CredentialPlatform,
   formatPlatformLabel,
   IngredientCategory,
   parsePlatform,
@@ -14,6 +14,7 @@ import {
   measurePlatformText,
   validateChannelTargetSettings,
 } from '@genfeedai/contracts/api-types/contracts';
+import { validateTikTokTarget } from '@genfeedai/contracts/api-types/contracts/tiktok-publishing.contract';
 import type { IIngredient, IPost } from '@genfeedai/contracts/interfaces';
 import { formatMinutesSeconds } from '@genfeedai/helpers/formatting/duration/duration.helper';
 import { stripHtmlToPlainText } from '@genfeedai/helpers/security/strip-html.helper';
@@ -112,11 +113,18 @@ export function resolvePlatformPreviewTarget(
   // A draft with no channel previews on the generic layout. There is nothing
   // to validate yet: the channel validator would refuse the placeholder
   // platform as unsupported and show a blocker the creator cannot act on.
-  const validation =
+  const previewValidation =
     target.validation ??
     (target.platform === UNASSIGNED_PREVIEW_PLATFORM
       ? buildNeutralValidation(target.platform)
       : validatePreviewTarget(target, capability, media));
+  const isPrivacyUnchecked =
+    !target.validation &&
+    previewValidation.errors.length === 0 &&
+    isTikTokPrivacyUnchecked(target, resolvedPlatform);
+  const validation =
+    (isPrivacyUnchecked ? target.bookingValidation : undefined) ??
+    previewValidation;
   const threadSegments =
     target.threadSegments && target.threadSegments.length > 0
       ? target.threadSegments
@@ -138,6 +146,7 @@ export function resolvePlatformPreviewTarget(
       ),
       isThreadPost: threadSegments.length > 1,
     },
+    isPrivacyUnchecked,
     media,
     platformLabel:
       capability?.label ??
@@ -184,6 +193,26 @@ function buildNeutralValidation(
     validationState: TargetValidationState.VALID,
     warnings: [],
   };
+}
+
+/**
+ * The preview was not given the account's TikTok privacy levels, and the post
+ * depends on them. Null is an answer: the caller asked, and the validation
+ * already warns.
+ */
+function isTikTokPrivacyUnchecked(
+  target: PlatformPreviewTarget,
+  platform: CredentialPlatform | undefined,
+): boolean {
+  return (
+    platform === CredentialPlatform.TIKTOK &&
+    target.tiktokPrivacyOptions === undefined &&
+    validateTikTokTarget({
+      publishMode: target.publishMode,
+      settings: target.settings,
+      tiktokPrivacyOptions: null,
+    }).warnings.length > 0
+  );
 }
 
 function validatePreviewTarget(
@@ -320,6 +349,7 @@ export function buildPostTargets(post: IPost): PlatformPreviewTarget[] {
     caption: stripHtmlToPlainText(post.description),
     media,
     platform,
+    settings: post.targetSettings ?? undefined,
     threadSegments:
       children.length > 0
         ? [
