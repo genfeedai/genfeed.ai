@@ -67,7 +67,7 @@ function captureLongFormEvent<E extends LongFormEvent>(
 /** The API calls load on submit, keeping the auth and API clients off first load. */
 const loadRequests = () => import('./long-form-requests');
 
-export default function YoutubeLongFormContent(): React.ReactElement {
+export default function VideoToArticleContent(): React.ReactElement {
   const [file, setFile] = useState<File | null>(null);
   const [uploadPercent, setUploadPercent] = useState<number | null>(null);
   const uploadedRef = useRef<{ file: File; uploadToken: string } | null>(null);

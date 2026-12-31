@@ -80,7 +80,7 @@ Genfeed is an independent product and is not affiliated with or endorsed by any 
 | `downloads` | Saves a generated image or video from the user's library to disk, after the user clicks Download. |
 | `nativeMessaging` | Optional. Talks to the Genfeed local bridge the user installed themselves. Off by default. |
 | Host access: all sites (content script) | Listens for the Genfeed keyboard shortcuts and for requests from the right-click menu and side panel on the page the user is on. Page text is read only when the user asks. |
-| Host access: supported social sites | Adds the Genfeed button beside the reply box on the social sites listed in the manifest and reads the post the user is replying to, remixing or saving. With outlier scores on (the default), also reads the view counts, or like counts when X hides views, shown on X profiles, YouTube Videos tabs, Instagram Reels tabs and TikTok profiles to badge each post. |
+| Host access: supported social sites | Adds the Genfeed button beside the reply box on the social sites listed in the manifest and reads the post the user is replying to, remixing or saving. With outlier scores on (the default), also reads the view counts, or like counts when X hides views, shown on X profiles, Instagram Reels tabs and TikTok profiles to badge each post. |
 | Host access: `genfeed.ai`, `app.genfeed.ai`, `api.genfeed.ai` | Signs the user in and sends requests to the Genfeed API. |
 
 **Remote code**: No. All code ships in the package.

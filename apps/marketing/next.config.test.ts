@@ -198,6 +198,25 @@ describe('website next.config', () => {
     });
   });
 
+  it('sends the old tool addresses to the renamed pages', async () => {
+    const redirects = await config.redirects?.();
+
+    expect(redirects).toEqual(
+      expect.arrayContaining([
+        {
+          destination: '/tools/video-clipper',
+          permanent: true,
+          source: '/tools/youtube-clipper',
+        },
+        {
+          destination: '/tools/video-to-article',
+          permanent: true,
+          source: '/tools/youtube-long-form',
+        },
+      ]),
+    );
+  });
+
   it('sends the internal language folder to the public address', async () => {
     const redirects = await config.redirects?.();
 

@@ -313,7 +313,7 @@ export const appProducts: AppProduct[] = [
       'Export clips ready to publish',
     ],
     learnMore: {
-      href: '/tools/youtube-clipper',
+      href: '/tools/video-clipper',
       label: 'Try the free video clipper',
     },
     name: 'Clipper',

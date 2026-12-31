@@ -140,6 +140,17 @@ const config = createAppNextConfig({
     ...LOCALE_REDIRECTS,
     // The launch page moved to the shorter address.
     { destination: '/launch', permanent: true, source: '/launch-content' },
+    // Tool pages must not carry another company's name in their address.
+    {
+      destination: '/tools/video-clipper',
+      permanent: true,
+      source: '/tools/youtube-clipper',
+    },
+    {
+      destination: '/tools/video-to-article',
+      permanent: true,
+      source: '/tools/youtube-long-form',
+    },
     // Agents cannot publish to these channels, so their pages were removed.
     {
       destination: '/:client',

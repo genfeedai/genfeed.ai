@@ -10,7 +10,7 @@ Next to the reply box on X, LinkedIn, Reddit, Threads, Facebook, Instagram, TikT
 
 ## What we collect and when
 
-The extension reads a page when you use a feature. The one exception is the optional outlier score (Settings or the toolbar popup, on by default): while you are on an X profile, a YouTube channel's Videos tab, an Instagram profile's Reels tab or a TikTok profile, it reads the view counts on that page to show a badge on each post. When X hides views, it reads the like counts. It does not record the sites you visit.
+The extension reads a page when you use a feature. The one exception is the optional outlier score (Settings or the toolbar popup, on by default): while you are on an X profile, an Instagram profile's Reels tab or a TikTok profile, it reads the view counts on that page to show a badge on each post. When X hides views, it reads the like counts. It does not record the sites you visit.
 
 | When you | We read and send to Genfeed |
 | --- | --- |
@@ -20,7 +20,7 @@ The extension reads a page when you use a feature. The one exception is the opti
 | Generate an image | The post text and URL and your brand voice |
 | Remix, save a source or add to Knowledge | The page or post URL and title, plus the selection, link or media URL you chose. For a social post, also its text, author and media links |
 | Publish a post or reply on X or LinkedIn | Its text, link, author handle and date, so Genfeed can show analytics for it |
-| Open an Instagram profile's Reels tab or a TikTok profile with the outlier score on | The creator's handle and the platform, to look up that creator's typical views. Nothing else from the page leaves your browser, and nothing is sent for X or YouTube |
+| Open an Instagram profile's Reels tab or a TikTok profile with the outlier score on | The creator's handle and the platform, to look up that creator's typical views. Nothing else from the page leaves your browser, and nothing is sent for X |
 | Sign in | Your session token, and your name, email and organization from your Genfeed account |
 
 Everything above goes to the Genfeed API at `api.genfeed.ai` over HTTPS. If you turn on the optional local fallback, the draft or post and your brand voice go to the Genfeed local bridge on your own computer instead, and never to Genfeed.

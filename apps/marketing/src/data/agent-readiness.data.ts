@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { renderPublicSurfaceIndex } from '@data/llms-text.data';
 import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
+import { HOME_COPY_EN } from '@website-src/i18n/copy/home.en';
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const FRONTMATTER_DESCRIPTION_PATTERN = /^description:\s*(.+)$/m;
@@ -178,6 +179,10 @@ ${renderPublicSurfaceIndex()}
 - [Documentation](https://docs.genfeed.ai)
 - [Developer guide](${WEBSITE_ORIGIN}/developers)
 - [Agent Skills](${WEBSITE_ORIGIN}/skills)
+
+## YouTube
+
+${HOME_COPY_EN.agents.appOnlyNote} Genfeed does not download YouTube video from links.
 
 ## Developer interfaces
 

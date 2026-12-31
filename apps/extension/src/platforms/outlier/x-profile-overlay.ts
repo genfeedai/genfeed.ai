@@ -3,6 +3,7 @@ import {
   extractXPublicationCandidate,
   extractXPublicationIdentity,
 } from '../x-publication-dom';
+import { parseCompactViews } from './compact-views';
 import {
   closeOutlierCard,
   createOutlierBadge,
@@ -10,7 +11,6 @@ import {
 } from './outlier-badge';
 import { isOutlierShown } from './outlier-settings';
 import { watchOutlierSettings } from './outlier-settings-watch';
-import { parseCompactViews } from './youtube-channel-scan';
 
 const PROFILE = /^\/([a-z0-9_]{1,15})\/?$/i;
 const RESERVED = new Set([

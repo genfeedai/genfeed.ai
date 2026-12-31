@@ -142,8 +142,8 @@ describe('related links reach every page of a family from its siblings', () => {
     const tools = [
       '/tools/ai-model-selector',
       ...(IS_YOUTUBE_OUTLIERS_PAUSED ? [] : ['/tools/youtube-outliers']),
-      '/tools/youtube-clipper',
-      '/tools/youtube-long-form',
+      '/tools/video-clipper',
+      '/tools/video-to-article',
     ];
     for (const tool of tools) {
       expect(

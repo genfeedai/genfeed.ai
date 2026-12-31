@@ -248,20 +248,20 @@ export const EDITORIAL_OG_ARTWORKS = {
     headline: ['Choose your', 'content OS'],
     route: '/vs',
   },
-  'youtube-clipper': {
+  'video-clipper': {
     artwork: 'camera',
     headline: ['Long video', 'Great clips'],
-    route: '/tools/youtube-clipper',
+    route: '/tools/video-clipper',
   },
   'youtube-outliers': {
     artwork: 'binoculars',
     headline: ['Find the', 'breakout videos'],
     route: '/tools/youtube-outliers',
   },
-  'youtube-long-form': {
+  'video-to-article': {
     artwork: 'camera',
     headline: ['Video to', 'written content'],
-    route: '/tools/youtube-long-form',
+    route: '/tools/video-to-article',
   },
   'audience-ai-influencers': {
     artwork: 'camera',
