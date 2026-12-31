@@ -19,7 +19,7 @@ const MARK_SOURCES = Object.fromEntries(
   ]),
 ) as Record<ConnectClientMarkId, string>;
 
-/** The application marks of a client, the same tiles the MCP setup page shows on its tabs. */
+/** The application marks of a client, as tiles that span a row's title and description. */
 export default function ConnectClientMarks({
   className,
   marks,
@@ -29,20 +29,23 @@ export default function ConnectClientMarks({
   }
 
   return (
-    <span aria-hidden="true" className={cn('inline-flex gap-1', className)}>
+    <span
+      aria-hidden="true"
+      className={cn('inline-flex shrink-0 gap-1', className)}
+    >
       {marks.map((mark) => (
         <span
-          className="inline-grid size-5 place-items-center rounded-[5px]"
+          className="inline-grid size-8 place-items-center rounded-md outline-media"
           key={mark}
           style={{ backgroundColor: BACKINGS[mark], colorScheme: 'light' }}
         >
           <Image
             unoptimized
             alt=""
-            className="size-3.5"
-            height={14}
+            className="size-5"
+            height={20}
             src={MARK_SOURCES[mark]}
-            width={14}
+            width={20}
           />
         </span>
       ))}

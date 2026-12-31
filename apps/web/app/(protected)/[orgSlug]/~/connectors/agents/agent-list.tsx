@@ -5,6 +5,7 @@ import {
   type ConnectClientTabId,
 } from '@genfeedai/helpers/integrations/connect-genfeed-clients.helper';
 import type { ConnectorsAgentListProps } from '@genfeedai/props/pages/connectors-agent-list.props';
+import CardIcon from '@ui/card/icon/CardIcon';
 import ConnectClientMarks from '@ui/feedback/connect-client-marks/ConnectClientMarks';
 import { ListRow, ListRowFrame } from '@ui/lists/list-row/ListRow';
 import { Bot, SquareTerminal } from 'lucide-react';
@@ -30,7 +31,13 @@ function ConnectorsAgentMark({
     return <ConnectClientMarks marks={client.marks} />;
   }
   return Fallback ? (
-    <Fallback aria-hidden="true" className="size-5 text-muted-foreground" />
+    <CardIcon
+      as="span"
+      icon={Fallback}
+      iconClassName="size-5"
+      size="sm"
+      tone="neutral"
+    />
   ) : null;
 }
 
@@ -51,11 +58,7 @@ export default function ConnectorsAgentList({
           density="compact"
           description={client.summary}
           key={client.id}
-          leading={
-            <span className="mt-0.5">
-              <ConnectorsAgentMark id={client.id} />
-            </span>
-          }
+          leading={<ConnectorsAgentMark id={client.id} />}
           onClick={() => onSelect(client.id)}
           title={client.label}
         />

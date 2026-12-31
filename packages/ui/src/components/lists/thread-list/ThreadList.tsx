@@ -327,7 +327,10 @@ export function ThreadListRow({
     <>
       {hasPicture ? (
         <span
-          className={cn('shrink-0 transition-opacity', checkboxYieldClassName)}
+          className={cn(
+            'shrink-0 self-center transition-opacity',
+            checkboxYieldClassName,
+          )}
         >
           {leading}
         </span>

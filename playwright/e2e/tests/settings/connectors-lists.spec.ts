@@ -41,6 +41,27 @@ test.describe('Connection lists', () => {
     await expect(list).toBeVisible();
     await expect(settingsPage.modalPage.getByRole('table')).toHaveCount(0);
 
+    // Every logo is the same size and centered on its title and description.
+    const rows = await list.getByRole('button').evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const [logo, text] = [...(button.firstElementChild?.children ?? [])];
+        const logoBox = logo.getBoundingClientRect();
+        const textBox = text.getBoundingClientRect();
+        return {
+          height: logoBox.height,
+          offset: Math.abs(
+            logoBox.y + logoBox.height / 2 - (textBox.y + textBox.height / 2),
+          ),
+          width: logoBox.width,
+        };
+      }),
+    );
+    expect(rows).toHaveLength(6);
+    for (const row of rows) {
+      expect(row.offset).toBeLessThanOrEqual(1);
+      expect([row.width, row.height]).toEqual([32, 32]);
+    }
+
     await list.getByRole('button', { name: 'Codex' }).click();
 
     await expect(authenticatedPage).toHaveURL(/client=codex/);

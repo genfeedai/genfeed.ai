@@ -113,7 +113,7 @@ export default function ClipperProjectList({
               width={48}
               height={27}
               unoptimized
-              className="mt-0.5 shrink-0 rounded object-cover"
+              className="shrink-0 rounded object-cover"
             />
           ) : undefined
         }
