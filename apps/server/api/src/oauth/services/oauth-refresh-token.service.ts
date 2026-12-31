@@ -476,6 +476,7 @@ export class OAuthRefreshTokenService {
     userId: string;
   }): Promise<void> {
     this.logger.warn('MCP OAuth authorization code presented again', grant);
+    // sql-risk-audit: ignore unbounded-read -- only the live keys of one session; each rotation revokes the key it replaces
     const keys = await this.prisma.apiKey.findMany({
       select: { id: true },
       where: {
