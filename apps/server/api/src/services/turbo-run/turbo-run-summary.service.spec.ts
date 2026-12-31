@@ -172,7 +172,7 @@ describe('TurboRunSummaryService item projection', () => {
     expect(summary.items[0]?.reviewDecision).toBe(ReviewDecision.APPROVED);
   });
 
-  it('preserves content-run and variant lineage in returned Turbo run items', async () => {
+  it('preserves content-run, variant and workflow run lineage in returned Turbo run items', async () => {
     const summary = await service.toTurboRunSummary({
       brandId: 'brand-1',
       config: {},
@@ -186,6 +186,7 @@ describe('TurboRunSummaryService item projection', () => {
           reviewDecision: ReviewDecision.UNSET,
           status: TurboRunItemStatus.COMPLETED,
           variantId: 'variant-1',
+          workflowExecutionId: 'execution-1',
         },
       ],
       organizationId: 'org-1',
@@ -195,6 +196,7 @@ describe('TurboRunSummaryService item projection', () => {
     expect(summary.items[0]).toMatchObject({
       contentRunId: 'run-1',
       variantId: 'variant-1',
+      workflowExecutionId: 'execution-1',
     });
   });
 
