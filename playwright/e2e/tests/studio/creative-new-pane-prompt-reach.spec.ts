@@ -12,7 +12,7 @@ const UPLOAD_ERROR =
  * A creative app with no project open shows a hero with starter cards and the
  * prompt bar under it. The bar is capped at 70% of the pane and scrolls
  * inside that, so a tall bar on a short window still reaches its input and
- * send button. Clipper's upload source makes the tallest bar: the file
+ * send button. Clipper with a chosen file makes the tallest bar: the file
  * status, the source limits, the import note and an upload error together.
  */
 const VIEWPORTS = [
@@ -45,7 +45,6 @@ async function openClipper(page: Page) {
 
 async function openTallClipperBar(page: Page) {
   const bar = await openClipper(page);
-  await page.getByRole('radio', { name: /upload audio or video/i }).click();
   await page.getByLabel(/audio or video file/i).setInputFiles({
     buffer: Buffer.from('fixture-video'),
     mimeType: 'video/mp4',
