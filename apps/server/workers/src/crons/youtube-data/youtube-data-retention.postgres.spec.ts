@@ -520,7 +520,10 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
   it('revokes and deletes the channels of a deleted brand only', async () => {
     await seedCredential('credential-1');
     await seedChannelData('credential-1');
-    await seedCredential('credential-2', { brandId: 'brand-2' });
+    await seedCredential('credential-2', {
+      brandId: 'brand-2',
+      externalId: 'channel-2',
+    });
 
     await scheduleYoutubeDataDeletion(
       prisma as never,
