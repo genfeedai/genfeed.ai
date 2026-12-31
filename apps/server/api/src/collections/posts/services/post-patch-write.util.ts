@@ -57,6 +57,33 @@ const SCHEDULE_REVALIDATION_FIELDS = new Set<string>([
 // `POST_FIELD_RULES`, the one place a post column is classified.
 const PUBLISH_APPROVAL_MATERIAL_FIELDS = POST_PUBLISH_GUARDED_KEYS;
 
+/** What a running delivery records on its own post; nobody approves these. */
+const DELIVERY_RECORD_KEYS: ReadonlySet<string> = new Set([
+  'externalShortcode',
+]);
+
+function isDeliveryRecord(dto: PostUpdateInput): boolean {
+  const keys = Object.keys(dto);
+  return keys.length > 0 && keys.every((key) => DELIVERY_RECORD_KEYS.has(key));
+}
+
+/** Refuses a patch of a post, or its replies, while a delivery is sending it. */
+export async function assertPatchedPostsMutable(
+  approvals: Pick<PublishApprovalsService, 'assertPostMutable'> | undefined,
+  plan: {
+    organizationId: string;
+    rows: readonly { id: string; publishApprovalId: string | null }[];
+  },
+  patchedIds: readonly string[],
+  dto: PostUpdateInput,
+  tx: Prisma.TransactionClient,
+): Promise<void> {
+  if (!approvals || isDeliveryRecord(dto)) return;
+  for (const row of plan.rows)
+    if (row.publishApprovalId && patchedIds.includes(row.id))
+      await approvals.assertPostMutable(plan.organizationId, row.id, tx);
+}
+
 /**
  * The `PostsService` collaborators `preparePostPatchWrite` needs. Passed
  * explicitly rather than reached through `this` so the patch-time validation

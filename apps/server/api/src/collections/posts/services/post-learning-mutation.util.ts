@@ -20,7 +20,10 @@ import {
   generationPlaceholderWhere,
 } from '@api/collections/posts/services/post-generation-placeholder.util';
 import { readPostGenerationReceipts } from '@api/collections/posts/services/post-generation-receipts.read';
-import { preparePostPatchWrite } from '@api/collections/posts/services/post-patch-write.util';
+import {
+  assertPatchedPostsMutable,
+  preparePostPatchWrite,
+} from '@api/collections/posts/services/post-patch-write.util';
 import { withPublishedAtFromPublicationDate } from '@api/collections/posts/services/post-published-at.util';
 import { assertPublishingPaymentAdmission } from '@api/collections/posts/services/post-publishing-payment-admission.util';
 import {
@@ -624,16 +627,6 @@ function approvalScope({ material, row }: PostSnapshot) {
   };
 }
 
-/** What a running delivery records on its own post; nobody approves these. */
-const DELIVERY_RECORD_KEYS: ReadonlySet<string> = new Set([
-  'externalShortcode',
-]);
-
-function isDeliveryRecord(dto: PostUpdateInput): boolean {
-  const keys = Object.keys(dto);
-  return keys.length > 0 && keys.every((key) => DELIVERY_RECORD_KEYS.has(key));
-}
-
 export async function patchPostWithLearning(
   tx: Prisma.TransactionClient,
   context: PostLearningMutationContext,
@@ -695,18 +688,13 @@ export async function patchPostWithLearning(
     logs: PostLearningPatchResult['logs'] = [],
     afterCommit: (() => void)[] = [];
   const currentSource = plan.rows.find((row) => row.id === id);
-  for (const row of plan.rows)
-    if (
-      !isDeliveryRecord(dto) &&
-      (row.id === id || plan.childIds.includes(row.id)) &&
-      row.publishApprovalId &&
-      context.publishApprovalsService
-    )
-      await context.publishApprovalsService.assertPostMutable(
-        plan.organizationId,
-        row.id,
-        tx,
-      );
+  await assertPatchedPostsMutable(
+    context.publishApprovalsService,
+    plan,
+    [id, ...plan.childIds],
+    dto,
+    tx,
+  );
   const prepared = await preparePostPatchWrite(
     {
       prisma: tx,
