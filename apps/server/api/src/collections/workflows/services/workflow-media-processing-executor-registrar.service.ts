@@ -209,9 +209,8 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
     extension: MetadataExtension,
     dimensions?: { height: number; width: number },
   ) {
-    const brandId = source.brandId;
     const pending = await this.helper.createWorkflowOutputIngredient({
-      brandId,
+      brandId: source.brandId,
       category: IngredientCategory.IMAGE,
       extension,
       organizationId: context.organizationId,
@@ -807,7 +806,6 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
     }
 
     engine.registerExecutor('brandCover', async (node, inputs, context) => {
-      const brandId = this.helper.getRequiredBrandId(node);
       const isVideo = inputs.has('video');
       const source = inputs.get(isVideo ? 'video' : 'image');
       const ingredientId = this.helper.extractIngredientId(source);
@@ -840,7 +838,7 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
         this.helper.getOptionalStringInput(inputs, 'title') ??
         this.helper.readConfigString(node.config, 'title');
       const coverStyle = await brandCoverStyleService.resolveCoverStyle(
-        brandId,
+        this.helper.getRequiredBrandId(node),
         context.organizationId,
         variant === 'light' || variant === 'live' ? variant : 'default',
       );
@@ -868,8 +866,7 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
         styled,
       );
 
-      // The thumbnail link expires in minutes, so the cover becomes its own
-      // Library image instead of pointing back at the plain source.
+      // The thumbnail link expires in minutes, so the cover is saved.
       return this.saveWorkflowImage(
         filesClientService,
         context,
