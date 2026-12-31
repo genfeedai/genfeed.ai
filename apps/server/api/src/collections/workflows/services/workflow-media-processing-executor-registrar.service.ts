@@ -868,11 +868,15 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
         styled,
       );
 
-      return {
-        id: asset.id,
-        image: result.thumbnailUrl,
-        status: 'generated',
-      };
+      // The thumbnail link expires in minutes, so the cover becomes its own
+      // Library image instead of pointing back at the plain source.
+      return this.saveWorkflowImage(
+        filesClientService,
+        context,
+        asset,
+        { type: FileInputType.URL, url: result.thumbnailUrl },
+        MetadataExtension.JPG,
+      );
     });
   }
 

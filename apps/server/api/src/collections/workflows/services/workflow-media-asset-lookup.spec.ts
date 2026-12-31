@@ -109,6 +109,22 @@ function buildHelper(rows: AssetRow[]): WorkflowEngineExecutorHelperService {
   );
 }
 
+/** The helper with the saved cover recorded instead of written to a database. */
+function buildCoverHelper(
+  rows: AssetRow[],
+): WorkflowEngineExecutorHelperService {
+  const helper = buildHelper(rows);
+  vi.spyOn(helper, 'createWorkflowOutputIngredient').mockImplementation(
+    async ({ parentIngredientId }) => ({
+      ingredientId: `cover-of-${parentIngredientId}`,
+      metadataId: 'metadata-1',
+    }),
+  );
+  vi.spyOn(helper, 'patchMetadata').mockResolvedValue(undefined);
+  vi.spyOn(helper, 'completeOutput').mockResolvedValue(undefined);
+  return helper;
+}
+
 /** The real media lookup over one stored row. */
 function buildMediaUrls(row: AssetRow): AuthorizedMediaUrlService {
   const config = asConfigService(DELIVERY_OFF);
@@ -202,10 +218,11 @@ describe('cover and frame nodes on an uploaded video', () => {
       getPresignedDownloadUrlForObjectKey: vi
         .fn()
         .mockResolvedValue('https://storage.test/signed'),
+      uploadToS3: vi.fn().mockResolvedValue({ s3Key: 'stored-cover' }),
     };
     const engine = new WorkflowEngine();
     new WorkflowMediaProcessingExecutorRegistrarService(
-      buildHelper([upload()]),
+      buildCoverHelper([upload()]),
       asConfigService(DELIVERY_OFF),
       undefined,
       undefined,
@@ -235,12 +252,12 @@ describe('cover and frame nodes on an uploaded video', () => {
     return { files, run };
   }
 
-  it('covers it: reads the stored file and reports the asset id', async () => {
+  it('covers it: reads the stored file and reports the saved cover', async () => {
     const { files, run } = register();
 
     await expect(run('brandCover')).resolves.toMatchObject({
-      id: ASSET_ID,
-      image: 'https://cdn.test/cover.jpg',
+      id: `cover-of-${ASSET_ID}`,
+      image: `${CDN}/images/cover-of-${ASSET_ID}`,
     });
     expect(files.getPresignedDownloadUrlForObjectKey).toHaveBeenCalledWith(
       `ingredients/videos/${STORAGE_ID}`,
@@ -283,6 +300,9 @@ describe('uploaded media on an install that keeps files on local disk', () => {
     const generateThumbnail = vi
       .spyOn(files, 'generateThumbnail')
       .mockResolvedValue({ thumbnailUrl: 'https://cdn.test/cover.jpg' });
+    vi.spyOn(files, 'uploadToS3').mockResolvedValue({
+      s3Key: 'stored-cover',
+    } as never);
     return { files, generateThumbnail };
   }
 
@@ -291,7 +311,7 @@ describe('uploaded media on an install that keeps files on local disk', () => {
     const { files, generateThumbnail } = buildFiles();
     const engine = new WorkflowEngine();
     new WorkflowMediaProcessingExecutorRegistrarService(
-      buildHelper([upload()]),
+      buildCoverHelper([upload()]),
       asConfigService(DELIVERY_OFF),
       undefined,
       undefined,
