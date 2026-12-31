@@ -33,6 +33,7 @@ export class CredentialEntity extends BaseEntity implements Credential {
   declare readonly minimumPostGapMinutes: Credential['minimumPostGapMinutes'];
   declare readonly isHistoryImportRequested: Credential['isHistoryImportRequested'];
   declare readonly isVideoAutoConvertEnabled: Credential['isVideoAutoConvertEnabled'];
+  declare readonly dataDeletionDueAt: Credential['dataDeletionDueAt'];
 
   declare readonly warmupState: Credential['warmupState'];
   declare readonly warmupScore: Credential['warmupScore'];

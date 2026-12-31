@@ -59,7 +59,10 @@ describe('CredentialsService', () => {
   };
   let logger: Record<string, ReturnType<typeof vi.fn>>;
   let filesClient: { uploadToS3: ReturnType<typeof vi.fn> };
-  let eventEmitter: { emit: ReturnType<typeof vi.fn> };
+  let eventEmitter: {
+    emit: ReturnType<typeof vi.fn>;
+    emitAsync: ReturnType<typeof vi.fn>;
+  };
   let accessBootstrapCache: {
     invalidateForOrganization: ReturnType<typeof vi.fn>;
   };
@@ -127,7 +130,7 @@ describe('CredentialsService', () => {
       })),
     };
 
-    eventEmitter = { emit: vi.fn() };
+    eventEmitter = { emit: vi.fn(), emitAsync: vi.fn().mockResolvedValue([]) };
     accessBootstrapCache = {
       invalidateForOrganization: vi.fn().mockResolvedValue(undefined),
     };
