@@ -3,7 +3,7 @@
 import { AD_MULTIPLIER_MAX_VERSIONS } from '@genfeedai/contracts/api-types/contracts/ad-multiplier-run.contract';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { useLocale, useTranslations } from 'next-intl';
-import { getNewAvatarPrice } from '@/features/ad-multiplier/ad-multiplier.util';
+import { getPriceBreakdown } from '@/features/ad-multiplier/ad-multiplier.util';
 import type {
   AdMultiplierPriceProps,
   AdMultiplierSupplier,
@@ -50,7 +50,11 @@ export default function AdMultiplierPrice({
       ...voiceSuppliers,
     ]),
   ];
-  const newAvatars = quote ? getNewAvatarPrice(quote) : null;
+  const breakdown = (quote ? getPriceBreakdown(quote) : [])
+    .map(({ count, credits, sort }) =>
+      translate(`priceParts.${sort}`, { count, credits }),
+    )
+    .join(' + ');
   return (
     <div aria-busy={isLoading} aria-live="polite" className="min-w-0">
       <p className="text-sm font-semibold tabular-nums">
@@ -59,7 +63,7 @@ export default function AdMultiplierPrice({
           : translate('pricing', { count: versionCount })}
       </p>
       <p className="text-xs text-muted-foreground">
-        {newAvatars ? `${translate('newAvatars', newAvatars)} ` : ''}
+        {breakdown ? `${breakdown}. ` : ''}
         {translate('failedIsFree')}
       </p>
       {suppliers.length > 0 ? (

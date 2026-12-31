@@ -13,7 +13,7 @@ import {
   countAdMultiplierVersions,
   EMPTY_AD_MULTIPLIER_PICKS,
   getMissingVoiceSuppliers,
-  getNewAvatarPrice,
+  getPriceBreakdown,
   getUsableVoices,
   groupLatestVersions,
   hasAdMultiplierEdit,
@@ -280,9 +280,11 @@ describe('voices without an account', () => {
   });
 });
 
-describe('getNewAvatarPrice', () => {
+describe('getPriceBreakdown', () => {
   const quote = (
-    plans: Partial<Pick<AdMultiplierVersion, 'credits' | 'kind' | 'lookId'>>[],
+    plans: Partial<
+      Pick<AdMultiplierVersion, 'billingMode' | 'credits' | 'kind' | 'lookId'>
+    >[],
   ) => ({
     inputHash: 'a'.repeat(64),
     model: null,
@@ -293,18 +295,35 @@ describe('getNewAvatarPrice', () => {
     }),
   });
 
-  it('counts the new people and their price', () => {
+  it('adds up to the total, whatever the versions are', () => {
+    const plans = [
+      {},
+      { lookId: 'jonas' },
+      { credits: 95, lookId: 'theo' },
+      { lookId: 'original' },
+      { credits: 58, kind: 'translation' as const },
+      { credits: 58, kind: 'translation' as const, lookId: 'jonas' },
+    ];
+
+    const parts = getPriceBreakdown(quote(plans));
+
+    expect(parts).toEqual([
+      { count: 2, credits: 284, sort: 'newAvatars' },
+      { count: 1, credits: 95, sort: 'newAvatars' },
+      { count: 1, credits: 284, sort: 'originalEdits' },
+      { count: 2, credits: 58, sort: 'languages' },
+    ]);
     expect(
-      getNewAvatarPrice(
-        quote([{}, { lookId: 'jonas' }, { credits: 0, kind: 'translation' }]),
-      ),
-    ).toEqual({ count: 2, credits: 284 });
+      parts.reduce((sum, { count, credits }) => sum + count * credits, 0),
+    ).toBe(284 * 3 + 95 + 58 * 2);
   });
 
-  it('stays silent when prices differ or the original is edited too', () => {
-    expect(getNewAvatarPrice(quote([{}, { credits: 95 }]))).toBeNull();
-    expect(getNewAvatarPrice(quote([{ lookId: 'original' }]))).toBeNull();
-    expect(getNewAvatarPrice(quote([{ kind: 'translation' }]))).toBeNull();
+  it('leaves out what runs on an own account', () => {
+    expect(
+      getPriceBreakdown(
+        quote([{ billingMode: 'byok', credits: 0, kind: 'translation' }]),
+      ),
+    ).toEqual([]);
   });
 });
 
