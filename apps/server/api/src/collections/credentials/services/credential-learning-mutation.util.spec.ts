@@ -5,6 +5,10 @@ import {
   reconcileCredentialWithLearning,
   removeCredentialWithLearning,
 } from '@api/collections/credentials/services/credential-learning-mutation.util';
+import {
+  createInMemoryPrisma,
+  createInMemoryTables,
+} from '@api/shared/testing/in-memory-tables';
 import { describe, expect, it, vi } from 'vitest';
 
 const GLOBAL_EXCLUSIVE = 'pg_advisory_xact_lock(5728, 1)';
@@ -99,6 +103,73 @@ describe('credential learning mutation fence scope (#6158)', () => {
     ).catch(() => undefined);
     expect(has(sql, GLOBAL_EXCLUSIVE)).toBe(false);
     expect(has(sql, GLOBAL_SHARED)).toBe(true);
+  });
+
+  it('connecting a YouTube channel again keeps the data of that person in that brand only', async () => {
+    const dueAt = new Date('2027-01-06T00:00:00.000Z');
+    const channel = {
+      brandId: 'brand',
+      dataDeletionDueAt: dueAt,
+      externalId: 'channel',
+      isConnected: false,
+      isDeleted: true,
+      organizationId: 'org',
+      platform: 'YOUTUBE',
+      userId: 'member',
+    };
+    const tables = createInMemoryTables();
+    tables.insert('brand', {
+      id: 'brand',
+      isDeleted: false,
+      organizationId: 'org',
+    });
+    tables.insert('credential', {
+      ...channel,
+      id: 'colleague',
+      userId: 'colleague',
+    });
+    tables.insert('credential', { ...channel, id: 'earlier' });
+    tables.insert('credential', {
+      ...channel,
+      brandId: 'other',
+      id: 'other-brand',
+    });
+    tables.insert('credential', {
+      ...channel,
+      dataDeletionDueAt: null,
+      externalId: null,
+      id: 'cred',
+      isDeleted: false,
+    });
+
+    await reconcileCredentialWithLearning(
+      // Only the row locks need SQL.
+      createInMemoryPrisma(tables, {
+        methods: { $queryRaw: async () => [{ id: 'locked' }] },
+      }) as never,
+      context,
+      {
+        connectionUpdate: {},
+        externalId: 'channel',
+        id: 'cred',
+        organizationId: 'org',
+        profileUpdate: {},
+      },
+      'organization',
+    );
+
+    expect(
+      Object.fromEntries(
+        tables
+          .table('credential')
+          .map((row) => [row.id, row.dataDeletionDueAt]),
+      ),
+    ).toEqual({
+      colleague: dueAt,
+      cred: null,
+      earlier: null,
+      'other-brand': dueAt,
+    });
   });
 
   it('an escalated rerun takes the global exclusive fence', async () => {

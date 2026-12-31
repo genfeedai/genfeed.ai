@@ -3,13 +3,13 @@ import {
   CREDENTIAL_DISCONNECTING_EVENT,
   type CredentialDisconnectingEvent,
 } from '@api/collections/credentials/utils/credential-disconnect.event';
-import { socialAvatarStorageKey } from '@api/collections/credentials/utils/social-avatar-storage-key.util';
 import {
   addDays,
   disconnectDeletionDate,
 } from '@api/collections/credentials/utils/youtube-data-deletion-schedule.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { listOperatorEmails } from '@api/services/activity-recording/operator-recipients.util';
+import { socialAvatarStorageKey } from '@api/services/email-media/email-media-url.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
@@ -172,6 +172,7 @@ export class YoutubeDataRetentionService {
           accessToken: channel.accessToken,
           dataDeletionDueAt: { not: null },
           id: channel.id,
+          organizationId: channel.organizationId,
           refreshToken: channel.refreshToken,
         },
       });
@@ -233,6 +234,7 @@ export class YoutubeDataRetentionService {
           async (tx) => {
             // Locks the row: a reconnect either removed the date before this,
             // or waits until the data is gone.
+            // sql-risk-audit: ignore bulk-write-tenant-review -- One credential by id, bound to its organization; must include disconnected rows.
             // tenant-scope-ignore: bound to organizationId and must include disconnected rows
             const claimed = await tx.credential.updateMany({
               data: { isConnected: false },
@@ -305,7 +307,11 @@ export class YoutubeDataRetentionService {
               ? { accessToken: EncryptionUtil.encrypt(check.accessToken) }
               : {}),
           },
-          where: { id: channel.id, refreshToken: channel.refreshToken },
+          where: {
+            id: channel.id,
+            organizationId: channel.organizationId,
+            refreshToken: channel.refreshToken,
+          },
         });
         return true;
       }
@@ -352,6 +358,7 @@ export class YoutubeDataRetentionService {
       where: {
         dataDeletionDueAt: null,
         id: channel.id,
+        organizationId: channel.organizationId,
         refreshToken: channel.refreshToken,
       },
     });
@@ -466,7 +473,11 @@ export class YoutubeDataRetentionService {
       // tenant-scope-ignore: one credential by id, resting on the revoked token
       await this.prisma.credential.updateMany({
         data: DISCONNECTED,
-        where: { id: other.id, refreshToken: other.refreshToken },
+        where: {
+          id: other.id,
+          organizationId: other.organizationId,
+          refreshToken: other.refreshToken,
+        },
       });
     }
   }
