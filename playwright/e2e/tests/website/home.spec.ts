@@ -174,14 +174,21 @@ test.describe('Homepage: price strip', () => {
 
 /**
  * The proof wall uses the public profile's own tiles: each post links to its
- * page on the profile. It needs the public API, so it stands down where the
- * section is not served.
+ * page on the profile. It needs the public API, so it stands down where a
+ * brand's own profile shows no posts either. A missing section alone fails.
  */
 test.describe('Homepage: our own brands', () => {
   test('posts open their page on the public profile', async ({ page }) => {
+    await page.goto('/@koropompom', { waitUntil: 'networkidle' });
+    const profilePosts = page.locator('a[href*="/posts/"]');
+    test.skip(
+      (await profilePosts.count()) === 0,
+      'The public API is not served here',
+    );
+
     await page.goto('/', { waitUntil: 'networkidle' });
     const proof = page.getByTestId('home-proof');
-    test.skip((await proof.count()) === 0, 'The public API is not served here');
+    await expect(proof).toBeVisible();
 
     const href = await proof
       .locator('a[href*="/posts/"]')
