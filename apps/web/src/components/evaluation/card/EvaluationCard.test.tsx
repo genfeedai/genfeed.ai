@@ -121,7 +121,7 @@ describe('EvaluationCard', () => {
   });
 
   describe('embedded variant', () => {
-    it('renders one compact row without a card and offers Run when not run', () => {
+    it('says what it rates and offers Run inside the empty gauge', () => {
       const onEvaluate = vi.fn();
       render(
         <EvaluationCard
@@ -132,18 +132,22 @@ describe('EvaluationCard', () => {
         />,
       );
 
-      expect(screen.getByText('Quality evaluation')).toBeInTheDocument();
-      expect(screen.getByText('Not run')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Quality' })).toBeVisible();
+      expect(
+        screen.getByText(
+          'Rates technical quality, brand fit, engagement and persuasion.',
+        ),
+      ).toBeInTheDocument();
       expect(
         screen.queryByText('Get AI-powered quality analysis for this post'),
       ).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Run evaluation' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Quality: Run' }));
 
       expect(onEvaluate).toHaveBeenCalledTimes(1);
     });
 
-    it('shows the score, offers Re-run, and expands details on demand', () => {
+    it('shows the score as a gauge, offers Run again, and expands details on demand', () => {
       render(
         <EvaluationCard
           contentId="post-1"
@@ -154,15 +158,17 @@ describe('EvaluationCard', () => {
         />,
       );
 
-      expect(screen.getByText('82/100')).toBeInTheDocument();
+      expect(screen.getByRole('meter', { name: 'Quality' })).toHaveAttribute(
+        'aria-valuenow',
+        '82',
+      );
+      expect(screen.getByText('Good')).toBeVisible();
       expect(
-        screen.getByRole('button', { name: 'Re-run evaluation' }),
+        screen.getByRole('button', { name: 'Quality: Run again' }),
       ).toBeInTheDocument();
       expect(screen.queryByText('Persuasion')).not.toBeInTheDocument();
 
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Toggle evaluation details' }),
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Quality: Details' }));
 
       expect(screen.getByText('Persuasion')).toBeInTheDocument();
     });
@@ -179,9 +185,12 @@ describe('EvaluationCard', () => {
         />,
       );
 
-      expect(screen.getByText('82/100')).toBeInTheDocument();
+      expect(screen.getByRole('meter', { name: 'Quality' })).toHaveAttribute(
+        'aria-valuenow',
+        '82',
+      );
       expect(
-        screen.queryByRole('button', { name: /run evaluation/i }),
+        screen.queryByRole('button', { name: /Run/ }),
       ).not.toBeInTheDocument();
     });
   });

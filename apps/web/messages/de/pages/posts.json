@@ -501,13 +501,6 @@
     "theScheduleGridCouldNot": "Das Zeitplanraster konnte nicht gestartet werden. Versuchen Sie es erneut oder öffnen Sie die Listenansicht.",
     "calendarFailedToLoad": "Kalender konnte nicht geladen werden"
   },
-  "engagementPreview": {
-    "estimatedEngagement": "Geschätzte Interaktion",
-    "reach": "Reichweite",
-    "likes": "Likes",
-    "comments": "Kommentare",
-    "basedOnPlatformAveragesActual": "Basierend auf Plattformdurchschnitten · Tatsächliche Ergebnisse können abweichen"
-  },
   "threadPreview": {
     "emptyPost": "Leerer Beitrag",
     "threadPreview": "Thread-Vorschau",

@@ -169,7 +169,10 @@ export type PlatformPreviewPresentation = Pick<
   | 'presentation'
   | 'isPublished'
 >;
-export type PlatformPreviewStatus = { messageKey: string; className: string };
+export type PlatformPreviewStatus = {
+  messageKey: string;
+  variant: 'destructive' | 'success' | 'warning';
+};
 export type PlatformPreviewCaptionBodyProps = {
   text: string;
   /** What leads the caption on its first line, such as the author's name. */

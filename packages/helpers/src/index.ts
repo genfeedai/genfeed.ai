@@ -19,6 +19,7 @@ export * from './business/tier-models/tier-models.helper';
 export * from './content/character-mention.util';
 export * from './content/character-picture-allocation.util';
 export * from './content/fenced-json.helper';
+export * from './content/outlier-content-type.helper';
 export * from './content/prompt-command.helper';
 export * from './content/schema-org.helper';
 export * from './content/skill-runs-on.helper';

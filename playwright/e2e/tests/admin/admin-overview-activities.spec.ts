@@ -159,12 +159,8 @@ test.describe('Admin Overview Activities', () => {
     const panel = adminPage.getByTestId('activity-detail-panel');
     await expect(panel).toBeVisible();
 
-    // Read state lives in the shell rail beside close, not in a second row.
-    const toggle = adminPage
-      .getByTestId('context-sidebar-header-actions')
-      .getByTestId('activity-toggle-read');
+    const toggle = panel.getByTestId('activity-toggle-read');
     await expect(toggle).toHaveAccessibleName('Mark as read');
-    await expect(panel.getByTestId('activity-toggle-read')).toHaveCount(0);
 
     // Status leads the details list.
     await expect(panel.locator('dt').first()).toHaveText('Status');

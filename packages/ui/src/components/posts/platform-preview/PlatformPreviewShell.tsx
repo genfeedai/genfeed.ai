@@ -71,11 +71,11 @@ export function PreviewAccountHeader({
             {statusLabel}
           </span>
         ) : statusLabel ? (
-          <Badge variant="outline" className="status">
+          <Badge shape="text" variant="outline" className="status">
             {statusLabel}
           </Badge>
         ) : showValidation !== false && status ? (
-          <Badge variant="outline" className={status.className}>
+          <Badge shape="text" variant={status.variant}>
             {translate(status.messageKey)}
           </Badge>
         ) : null}

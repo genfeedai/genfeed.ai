@@ -147,7 +147,6 @@ export default function ScheduledTable({
       rowSidebar={{
         getId: (item) => `${item.kind}-${item.id}`,
         getTitle: (item) => item.name,
-        hasOwnTitle: true,
         kind: 'task',
         render: (item) => (
           <ScheduledInspector

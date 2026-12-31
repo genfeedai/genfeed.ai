@@ -48,7 +48,6 @@ import {
   AgentThreadsLoadMore,
 } from './AgentThreadsPaging';
 import AgentThreadTime from './AgentThreadTime';
-import AssistantPicture from './AssistantPicture';
 import NewThreadButton from './NewThreadButton';
 
 const LIST_GROUPS = [
@@ -65,8 +64,8 @@ const LIST_GROUPS = [
 const FOOT_GROUPS = ['snoozed', 'resolved'] as const;
 
 /**
- * The one list of conversations, in the left column: the assistant pinned on
- * top, then every thread it (or the operator) started. What needs the operator,
+ * The one list of conversations, in the left column: every thread the assistant
+ * or the operator started. What needs the operator,
  * what is running and what is ready for review comes first, then idle threads by date.
  * Snoozed and Resolved stay folded at the foot of the panel while
  * the list scrolls, and a search reaches them too. The brand is the topbar's, so
@@ -78,12 +77,10 @@ const FOOT_GROUPS = ['snoozed', 'resolved'] as const;
  * and the filter in the URL, so it is the same signed out.
  */
 export default function AgentThreadsPanelView({
-  assistantHref,
   brandId = null,
   brands = [],
   getThreadHref,
   hasMoreResolved = false,
-  isAssistantOpen = false,
   hasLoadFailed = false,
   isLoading = false,
   isLoadingMoreResolved = false,
@@ -627,20 +624,6 @@ export default function AgentThreadsPanelView({
         ) : null}
       </div>
 
-      {assistantHref ? (
-        <ul className="shrink-0 px-1.5 pt-1 pb-1">
-          <ThreadListRow
-            data-testid="agent-threads-panel-assistant"
-            href={assistantHref}
-            isCurrent={isAssistantOpen}
-            leading={<AssistantPicture isCompact={isCompact} />}
-            pictureSize={pictureSize}
-            status={null}
-            subtitle={translate('assistantHint')}
-            title={translate('assistant')}
-          />
-        </ul>
-      ) : null}
       <div
         className="scroll-fade-y min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1.5 pt-1"
         data-testid="agent-threads-panel-list"

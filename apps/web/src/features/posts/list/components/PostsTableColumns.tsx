@@ -219,7 +219,11 @@ export function buildPostsTableColumns({
         // Use static Badge for non-editable statuses (PENDING, PROCESSING, FAILED)
         const displayStatus =
           post.status === PostStatus.UNLISTED ? 'UNLISTED' : post.status;
-        const badge = <Badge status={post.status}>{displayStatus}</Badge>;
+        const badge = (
+          <Badge shape="text" status={post.status}>
+            {displayStatus}
+          </Badge>
+        );
         // The reason a post failed is the badge's tooltip, like any status.
         return post.status === PostStatus.FAILED &&
           post.targetError?.message ? (

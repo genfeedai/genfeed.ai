@@ -92,20 +92,25 @@ describe('SeoScorecard', () => {
   });
 
   describe('embedded variant', () => {
-    it('shows Not scored with a Score action and no card chrome', () => {
+    it('says what it rates and offers Score inside the empty gauge', () => {
       const onScore = vi.fn();
       render(<SeoScorecard onScore={onScore} variant="embedded" />);
 
-      expect(screen.getByText('SEO score')).toBeInTheDocument();
-      expect(screen.getByText('Not scored')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'SEO' })).toBeVisible();
+      expect(
+        screen.getByText(
+          'Rates keywords, structure, readability, metadata, links and media.',
+        ),
+      ).toBeVisible();
+      expect(screen.queryByRole('meter')).toBeNull();
       expect(screen.queryByText('No SEO score yet')).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Score SEO' }));
+      fireEvent.click(screen.getByRole('button', { name: 'SEO: Score' }));
 
       expect(onScore).toHaveBeenCalledTimes(1);
     });
 
-    it('shows the score inline and expands the breakdown on demand', () => {
+    it('shows the score as a gauge with what to fix, and expands the breakdown on demand', () => {
       render(
         <SeoScorecard
           score={77}
@@ -117,17 +122,13 @@ describe('SeoScorecard', () => {
 
       expect(screen.getByText('77')).toBeInTheDocument();
       expect(
-        screen.getByRole('button', { name: 'Re-score SEO' }),
+        screen.getByRole('button', { name: 'SEO: Score again' }),
       ).toBeInTheDocument();
-      expect(
-        screen.queryByText('Add more internal links.'),
-      ).not.toBeInTheDocument();
+      expect(screen.getByText('Add more internal links.')).toBeVisible();
+      expect(screen.queryByText('Keyword')).toBeNull();
 
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Toggle SEO details' }),
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'SEO: Details' }));
 
-      expect(screen.getByText('Add more internal links.')).toBeInTheDocument();
       expect(screen.getByText('Keyword')).toBeInTheDocument();
       expect(screen.getByText('Title length')).toBeInTheDocument();
     });
@@ -137,7 +138,7 @@ describe('SeoScorecard', () => {
         <SeoScorecard hasUnsavedChanges onScore={vi.fn()} variant="embedded" />,
       );
 
-      expect(screen.getByRole('button', { name: 'Score SEO' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'SEO: Score' })).toBeDisabled();
       expect(
         screen.getByText('Save your changes before scoring.'),
       ).toBeInTheDocument();

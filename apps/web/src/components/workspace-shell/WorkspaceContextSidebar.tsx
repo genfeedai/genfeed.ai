@@ -1,14 +1,12 @@
 'use client';
 
-import {
-  ContextSidebarHeaderOutlet,
-  ContextSidebarOutlet,
-} from '@contexts/ui/context-sidebar-context';
+import { ContextSidebarOutlet } from '@contexts/ui/context-sidebar-context';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { ContextSidebarContextValue } from '@genfeedai/props/ui/context-sidebar.props';
 import { Button } from '@ui/primitives/button';
 import { PanelRightClose } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import SidebarViewSwitcher from '@/components/sidebar-views/SidebarViewSwitcher';
 
 type WorkspaceContextSidebarRailProps = {
   readonly contextSidebar: ContextSidebarContextValue;
@@ -44,10 +42,9 @@ export function WorkspaceContextSidebarRail({
           ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <ContextSidebarHeaderOutlet
-            className="flex shrink-0 items-center gap-1 empty:hidden"
-            testId="context-sidebar-header-actions"
-          />
+          {contextSidebar.views ? (
+            <SidebarViewSwitcher {...contextSidebar.views} />
+          ) : null}
           <Button
             ariaLabel={translate('collapse')}
             data-testid="context-sidebar-close"

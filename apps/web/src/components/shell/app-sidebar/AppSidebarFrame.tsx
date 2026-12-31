@@ -26,11 +26,11 @@ function PendingPageRow({ id }: Pick<AppSidebarPendingPage, 'id'>) {
 }
 
 /**
- * The app's one navigation column: the pages the person keeps, More, then
- * whatever fills the rest. Space tells the parts apart, not lines. What it
- * shows comes in through props, so it is the same signed out. On a short
- * screen the pages scroll, so the body and the account stay in reach. With
- * `back`, the open page's own menu replaces all of it but the footer.
+ * The app's one navigation column: the assistant, the pages the person keeps,
+ * More, then whatever fills the rest. Space tells the parts apart, not lines.
+ * What it shows comes in through props, so it is the same signed out. On a
+ * short screen the pages scroll, so the body and the account stay in reach.
+ * With `back`, the open page's own menu replaces all of it but the footer.
  */
 export default function AppSidebarFrame({
   back,
@@ -113,7 +113,7 @@ export default function AppSidebarFrame({
                           outline={page.icon}
                           testId={`app-sidebar-page-${page.id}`}
                           trailingAction={
-                            onUnpinPage
+                            onUnpinPage && !page.isFixed
                               ? {
                                   icon: PinOff,
                                   label: translate('unpinPage', {

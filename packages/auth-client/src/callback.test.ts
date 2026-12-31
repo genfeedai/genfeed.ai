@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildBrowserAuthCallbackURL,
   isSafeBrowserAuthCallbackURL,
+  resolveAuthContinuation,
 } from './callback';
 
 const ORIGIN = 'https://app.genfeed.ai';
@@ -19,6 +20,24 @@ function followMagicLink(callbackURL: string): URL {
   const parsed = new URL(emailed.toString()).searchParams.get('callbackURL');
   return new URL(parsed ?? '/', ORIGIN);
 }
+
+describe('resolveAuthContinuation', () => {
+  it.each([
+    ['/acme/moonrise/workspace/overview', '/acme/moonrise'],
+    ['/acme/~/workspace/overview', '/'],
+  ])('opens the home app instead of a bare Overview: %s', (path, home) => {
+    expect(resolveAuthContinuation(path)).toBe(home);
+  });
+
+  it.each([
+    '/acme/moonrise/workspace/overview?settings=brand%2Fprofile',
+    '/acme/moonrise/workspace/tasks',
+    '/acme/moonrise/library/assets?tab=drafts',
+    CONSENT,
+  ])('keeps a page with something to do there: %s', (path) => {
+    expect(resolveAuthContinuation(path)).toBe(path);
+  });
+});
 
 describe('buildBrowserAuthCallbackURL (#6268, #11795)', () => {
   it('lands a magic link on the full continuation after the verify redirect', () => {

@@ -66,6 +66,12 @@ export const CLIPPER_SOURCE_DOWNLOAD_FAILED_CODE =
   'clip_source_youtube_download_failed';
 export const CLIPPER_SOURCE_TOO_LONG_CODE = 'clip_source_too_long';
 
+/** Clips are chosen from what is said, so a silent source has none to offer. */
+export const CLIPPER_SOURCE_NO_SPEECH_FAILURE = {
+  code: 'clip_source_no_speech',
+  message: 'We found no speech in this video. Use one where someone talks.',
+} as const;
+
 export interface ClipperSourceFailure {
   code: string;
   message: string;

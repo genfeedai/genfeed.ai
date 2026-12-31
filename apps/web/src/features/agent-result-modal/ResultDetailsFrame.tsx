@@ -1,8 +1,8 @@
 'use client';
 
 import {
-  ContextSidebarHeaderOutlet,
   ContextSidebarProvider,
+  useContextSidebar,
 } from '@contexts/ui/context-sidebar-context';
 import { ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
@@ -17,6 +17,7 @@ import {
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactElement, ReactNode } from 'react';
+import SidebarViewSwitcher from '@/components/sidebar-views/SidebarViewSwitcher';
 
 const EDITABLE_SELECTOR = 'input, textarea, [contenteditable="true"]';
 
@@ -37,6 +38,19 @@ interface ResultDetailsFrameProps {
   page: { href: string; label: string } | null;
   size?: 'lg' | 'xl';
   title: ReactNode;
+}
+
+/** The views of the result on screen, under the header. */
+function ResultViews(): ReactElement | null {
+  const views = useContextSidebar()?.views;
+  return views ? (
+    <div
+      className="flex shrink-0 items-center justify-end border-b border-border px-5 py-1.5"
+      data-testid="agent-result-modal-toolbar"
+    >
+      <SidebarViewSwitcher {...views} />
+    </div>
+  ) : null;
 }
 
 /**
@@ -69,11 +83,7 @@ export default function ResultDetailsFrame({
           </DialogTitle>
           <DialogHeaderClose ariaLabel={translateIcon('close')} />
         </DialogHeader>
-        {/* The panel puts its own controls here, under the header. */}
-        <ContextSidebarHeaderOutlet
-          className="flex shrink-0 items-center justify-end gap-1 border-b border-border px-5 py-1.5 empty:hidden"
-          testId="agent-result-modal-toolbar"
-        />
+        <ResultViews />
         {/* Panels paint their pinned parts in the page color; here the page is
           the dialog. */}
         <DialogBody className="[--background:var(--popover)]">

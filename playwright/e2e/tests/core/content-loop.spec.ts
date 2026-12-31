@@ -129,8 +129,7 @@ test.describe('Core Content Loop', () => {
     // The post route renders the artifact editor shell, not the retired
     // read-only detail panel: the failed state is the status badge beside the
     // title plus the "Needs you" row, and an existing schedule stays editable
-    // in the inspector's pinned When dock (#6807).
-    // The page heading only: the side panel's Details tab names the post too.
+    // in the inspector's Schedule tab (#6807).
     await expect(authenticatedPage.getByTestId('page-header-title')).toHaveText(
       'Failed Publish Draft',
     );
@@ -146,6 +145,7 @@ test.describe('Core Content Loop', () => {
     // A publish failure is the shared destructive alert, never a neutral row.
     await expect(failedAlert).toHaveAttribute('role', 'alert');
     await expect(failedAlert).toHaveClass(/text-destructive/);
+    await authenticatedPage.getByRole('tab', { name: 'Schedule' }).click();
     const whenDock = authenticatedPage.getByTestId('post-when-dock');
     await expect(whenDock.getByRole('heading', { name: 'When' })).toBeVisible();
     await expect(
@@ -206,35 +206,44 @@ test.describe('Core Content Loop', () => {
     await expect(authenticatedPage).toHaveURL(
       new RegExp(`analytics/posts\\?postId=${String(contentLoopPost.id)}`),
     );
-    // The selected post opens in the shell's right context sidebar, titled
-    // with the post's label, with a link to its editor.
+    // The selected post opens in the side panel, with a link to its editor.
+    // Closing any of its tabs closes the post.
     const postDetail = authenticatedPage.getByTestId('post-detail-panel');
     await expect(postDetail).toBeVisible();
     await expect(
-      authenticatedPage.getByTestId('context-sidebar-title'),
-    ).toHaveText('Core Loop Draft');
+      authenticatedPage.getByRole('button', { name: 'Close Core Loop Draft' }),
+    ).toBeVisible();
     await expect(
       postDetail.getByRole('link', { name: 'Open editor' }),
     ).toBeVisible();
 
-    // The section icons sit in the sidebar header and switch the whole panel;
-    // the post's preview belongs to Publish.
-    const sections = authenticatedPage.getByTestId('post-inspector-views');
-    const publish = sections.getByRole('button', { name: 'Publish' });
+    // The post's views are tabs of the side panel; its preview belongs to Post.
+    const sections = authenticatedPage.getByRole('complementary', {
+      name: 'Side Panel',
+    });
+    const publish = sections.getByRole('tab', { exact: true, name: 'Post' });
     const preview = postDetail
       .getByText('Draft a publishable post from this winning concept.')
       .first();
-    await expect(publish).toHaveAttribute('aria-pressed', 'true');
-    await expect(postDetail.getByTestId('post-when-dock')).toBeVisible();
+    await expect(publish).toHaveAttribute('aria-selected', 'true');
+    await expect(postDetail.getByTestId('post-when-dock')).toHaveCount(0);
     await expect(preview).toBeVisible();
 
-    await sections.getByRole('button', { name: 'Checks' }).click();
-    await expect(postDetail.getByText('Quality evaluation')).toBeVisible();
+    await sections.getByRole('tab', { name: 'Schedule' }).click();
+    await expect(postDetail.getByTestId('post-when-dock')).toBeVisible();
+    await expect(preview).toBeHidden();
+
+    await sections.getByRole('tab', { name: 'Checks' }).click();
+    await expect(
+      postDetail.getByRole('region', { name: 'Quality' }),
+    ).toBeVisible();
     await expect(postDetail.getByTestId('post-when-dock')).toBeHidden();
     await expect(preview).toBeHidden();
 
-    await sections.getByRole('button', { name: 'Engagement' }).click();
-    await expect(postDetail.getByText('Estimated Engagement')).toBeVisible();
+    // No measured history on the account, so no typical views are offered.
+    await expect(
+      sections.getByRole('tab', { name: 'Typical views' }),
+    ).toHaveCount(0);
 
     await publish.click();
     await expect(preview).toBeVisible();

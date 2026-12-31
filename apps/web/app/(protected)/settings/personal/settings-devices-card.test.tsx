@@ -12,7 +12,6 @@ const service = vi.hoisted(() => ({
   signOut: vi.fn(),
   signOutOthers: vi.fn(),
 }));
-const openConfirm = vi.hoisted(() => vi.fn());
 
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
   useAuthIdentity: () => ({ orgId: 'org-1', userId: 'user-1' }),
@@ -20,10 +19,6 @@ vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => async () => service,
 }));
-vi.mock(
-  '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
-  () => ({ useConfirmModal: () => ({ openConfirm }) }),
-);
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
     '../../../../tests/next-intl.stub'
@@ -125,10 +120,11 @@ describe('SettingsDevicesCard', () => {
     if (error) service.signOut.mockRejectedValue(error);
     renderCard();
     fireEvent.click(await button('Sign out iPhone 17 Pro'));
+    expect(screen.getByText('Sign out iPhone 17 Pro?')).toBeVisible();
     expect(service.signOut).not.toHaveBeenCalled();
 
     service.list.mockResolvedValue([WEB, MAC]);
-    openConfirm.mock.calls[0][0].onConfirm();
+    fireEvent.click(await button('Sign out iPhone 17 Pro'));
 
     await waitFor(() => expect(screen.queryByText('iPhone 17 Pro')).toBeNull());
     expect(service.signOut).toHaveBeenCalledWith('phone');
@@ -139,7 +135,7 @@ describe('SettingsDevicesCard', () => {
     service.signOut.mockRejectedValue(failure(500));
     renderCard();
     fireEvent.click(await button('Sign out Mac'));
-    openConfirm.mock.calls[0][0].onConfirm();
+    fireEvent.click(await button('Sign out Mac'));
 
     expect(
       await screen.findByText('That did not work. Try again.'),
@@ -147,13 +143,48 @@ describe('SettingsDevicesCard', () => {
     expect(screen.getByText('Mac')).toBeVisible();
   });
 
+  it('signs nothing out on a double click, and keeps the focus', async () => {
+    renderCard();
+    const ask = await button('Sign out Mac');
+    ask.focus();
+    fireEvent.click(ask);
+    expect(screen.getByText('Sign out Mac?')).toBeVisible();
+    expect(await button('Cancel')).toHaveFocus();
+
+    fireEvent.click(ask);
+    expect(screen.queryByText('Sign out Mac?')).toBeNull();
+    expect(await button('Sign out Mac')).toHaveFocus();
+    expect(service.signOut).not.toHaveBeenCalled();
+  });
+
+  it('does not confirm when a double click lands on the new button', async () => {
+    renderCard();
+    fireEvent.click(await button('Sign out all other devices'));
+    fireEvent.click(await button('Sign out all other devices'), { detail: 2 });
+
+    await Promise.resolve();
+    expect(service.signOutOthers).not.toHaveBeenCalled();
+    expect(await button('Cancel')).toBeVisible();
+  });
+
+  it('asks about one thing at a time', async () => {
+    renderCard();
+    fireEvent.click(await button('Sign out Mac'));
+    fireEvent.click(await button('Sign out iPhone 17 Pro'));
+
+    expect(screen.queryByText('Sign out Mac?')).toBeNull();
+    expect(screen.getByText('Sign out iPhone 17 Pro?')).toBeVisible();
+    expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);
+  });
+
   it('signs every other device out after a confirmation', async () => {
     renderCard();
     fireEvent.click(await button('Sign out all other devices'));
+    expect(screen.getByText(/Only this device stays signed in/)).toBeVisible();
     expect(service.signOutOthers).not.toHaveBeenCalled();
 
     service.list.mockResolvedValue([WEB]);
-    openConfirm.mock.calls[0][0].onConfirm();
+    fireEvent.click(await button('Sign out all other devices'));
 
     await waitFor(() => expect(screen.queryByText('Mac')).toBeNull());
     expect(screen.getByText('Chrome on macOS')).toBeVisible();

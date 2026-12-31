@@ -1,6 +1,10 @@
 import type { ReactNode, Ref } from 'react';
 
 export interface ClosableTabItem {
+  /** What closing it closes, when that is more than this one tab. */
+  readonly closeName?: string;
+  /** Draws a divider after the last tab of a group. */
+  readonly hasDividerAfter?: boolean;
   readonly icon: ReactNode;
   readonly id: string;
   /** `false` for a tab that belongs to the page and cannot be closed. */

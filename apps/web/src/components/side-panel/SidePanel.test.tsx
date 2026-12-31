@@ -12,8 +12,10 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { CalendarClock, Send } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import SidebarViews from '@/components/sidebar-views/SidebarViews';
 import ConversationOutputPage from './ConversationOutputPage';
 import SidePanelDetails from './SidePanelDetails';
 import SidePanelFrame from './SidePanelFrame';
@@ -159,6 +161,32 @@ const activeTab = () => screen.getByRole('tab', { selected: true });
 const press = (key: string, init: KeyboardEventInit = {}) =>
   fireEvent.keyDown(document.activeElement ?? document.body, { key, ...init });
 
+function PostPage({ onClose }: { onClose: () => void }) {
+  const [view, setView] = useState('post');
+  return (
+    <ContextSidebarPanel
+      onClose={onClose}
+      selection={{
+        id: 'post-1',
+        kind: 'post',
+        origin: 'user',
+        title: 'Launch day',
+      }}
+    >
+      <SidebarViews
+        activeView={view}
+        label="Post sections"
+        onViewChange={setView}
+        views={[
+          { icon: Send, id: 'post', label: 'Post' },
+          { icon: CalendarClock, id: 'schedule', label: 'Schedule' },
+        ]}
+      />
+      <p>{`Shows ${view}`}</p>
+    </ContextSidebarPanel>
+  );
+}
+
 describe('side panel', () => {
   beforeEach(() => {
     app.appIds = new Set(['automation', 'library', 'publishing', 'storyboard']);
@@ -242,6 +270,29 @@ describe('side panel', () => {
     fireEvent.click(screen.getByText('Pick Theo'));
     expect(tabNames()).toEqual(['Theo Lane']);
     expect(screen.getByText('About Theo Lane')).toBeVisible();
+  });
+
+  it('gives each view of the selected record a tab, and closes the record from any', () => {
+    const onClose = vi.fn();
+    render(tree(<PostPage onClose={onClose} />));
+
+    expect(tabNames()).toEqual(['Post', 'Schedule']);
+    expect(activeTab()).toHaveAccessibleName('Post');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Schedule' }));
+    expect(activeTab()).toHaveAccessibleName('Schedule');
+    expect(screen.getByText('Shows schedule')).toBeVisible();
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Schedule');
+
+    // From behind Chat, a view's tab brings the record back on that view.
+    act(() => panel.current?.openTab('chat'));
+    expect(tabNames()).toEqual(['Post', 'Schedule', 'Chat']);
+    expect(activeTab()).toHaveAccessibleName('Chat');
+    fireEvent.click(screen.getByRole('tab', { name: 'Post' }));
+    expect(screen.getByText('Shows post')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close Launch day' }));
+    expect(onClose).toHaveBeenCalled();
   });
 
   it('covers an open tab with a new selection and gives it back on close', async () => {

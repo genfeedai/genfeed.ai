@@ -1,19 +1,17 @@
 'use client';
 
-import { ContextSidebarHeaderSlot } from '@contexts/ui/context-sidebar-context';
 import {
   ButtonSize,
   ButtonVariant,
   IngredientStatus,
 } from '@genfeedai/contracts';
-import type { ViewOption } from '@genfeedai/props/ui/navigation/view-option.props';
-import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { PanelTabs } from '@ui/primitives/panel-tabs';
 import { FileText, History, Link2, Maximize2, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useState } from 'react';
+import SidebarViews from '@/components/sidebar-views/SidebarViews';
 import StudioInspectorActions from '@/features/studio/playground/components/StudioInspectorActions';
 import StudioInspectorFacts from '@/features/studio/playground/components/StudioInspectorFacts';
 import StudioInspectorHistoryPanel from '@/features/studio/playground/components/StudioInspectorHistoryPanel';
@@ -39,9 +37,9 @@ function isInspectorTab(value: string): value is InspectorTab {
 
 /**
  * The asset renderer inside the shell's context sidebar: preview and facts on
- * top, the Recipe / Used in / History section below (picked from a menu in the
- * header), actions pinned to the bottom. Title,
- * model and close live in the sidebar header.
+ * top, the Recipe / Used in / History section below (picked from the
+ * side panel's tabs), actions pinned to the bottom. The panel's tab row owns
+ * close.
  */
 export default function StudioPlaygroundInspector({
   isFocused = false,
@@ -235,27 +233,14 @@ export default function StudioPlaygroundInspector({
     );
   }
 
-  // In the context sidebar the header owns the controls: the section menu,
-  // Preview and Remove sit in the title row. The preview scrolls with the
+  // The sections are tabs of the side panel. The preview scrolls with the
   // section under it, so a short window still reaches the whole section above
   // the actions. A failed generation has nothing to preview.
-  const sectionOptions: ViewOption<InspectorTab>[] = [
-    {
-      icon: <FileText />,
-      label: translate('inspector.recipe'),
-      type: 'recipe',
-    },
-    {
-      icon: <Link2 />,
-      label: translate('inspector.usedIn'),
-      type: 'used-in',
-    },
-    {
-      icon: <History />,
-      label: translate('inspector.history'),
-      type: 'history',
-    },
-  ];
+  const sectionViews = [
+    { icon: FileText, id: 'recipe', label: translate('inspector.recipe') },
+    { icon: Link2, id: 'used-in', label: translate('inspector.usedIn') },
+    { icon: History, id: 'history', label: translate('inspector.history') },
+  ] as const;
   const activePanel = tabItems.find((item) => item.id === activeTab);
 
   return (
@@ -263,45 +248,45 @@ export default function StudioPlaygroundInspector({
       className="flex min-h-0 flex-1 flex-col"
       data-testid="studio-playground-inspector"
     >
-      <ContextSidebarHeaderSlot>
-        <ViewMenu
-          activeView={activeTab}
-          onChange={handleTabChange}
-          options={sectionOptions}
-          trigger="label"
-        />
-        {onOpenPreview && !isFailed ? (
-          <Button
-            ariaLabel={translate('focusedPreview.open')}
-            data-testid="studio-open-focused-preview"
-            icon={<Maximize2 className="size-4" />}
-            onClick={onOpenPreview}
-            size={ButtonSize.ICON}
-            tooltip={translate('focusedPreview.open')}
-            variant={ButtonVariant.GHOST}
-            withWrapper={false}
-          />
-        ) : null}
-        {onRemove && isFailed ? (
-          <Button
-            ariaLabel={translate('removeGenerationAria', {
-              prompt: studioAssetAccessibleLabel(job, untitledLabel),
-              type: label,
-            })}
-            data-testid="studio-remove-generation"
-            icon={<Trash2 className="size-4" />}
-            label={translate('remove')}
-            onClick={() => onRemove(job)}
-            size={ButtonSize.SM}
-            variant={ButtonVariant.GHOST}
-            withWrapper={false}
-          />
-        ) : null}
-      </ContextSidebarHeaderSlot>
+      <SidebarViews
+        activeView={activeTab}
+        label={translate('inspector.title')}
+        onViewChange={handleTabChange}
+        views={sectionViews}
+      />
 
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <div className="flex shrink-0 flex-col gap-3 border-b border-border px-4 py-4">
           {previewNode}
+          {onOpenPreview && !isFailed ? (
+            <Button
+              ariaLabel={translate('focusedPreview.open')}
+              className="self-start"
+              data-testid="studio-open-focused-preview"
+              icon={<Maximize2 className="size-4" />}
+              onClick={onOpenPreview}
+              size={ButtonSize.ICON}
+              tooltip={translate('focusedPreview.open')}
+              variant={ButtonVariant.GHOST}
+              withWrapper={false}
+            />
+          ) : null}
+          {onRemove && isFailed ? (
+            <Button
+              ariaLabel={translate('removeGenerationAria', {
+                prompt: studioAssetAccessibleLabel(job, untitledLabel),
+                type: label,
+              })}
+              className="self-start"
+              data-testid="studio-remove-generation"
+              icon={<Trash2 className="size-4" />}
+              label={translate('remove')}
+              onClick={() => onRemove(job)}
+              size={ButtonSize.SM}
+              variant={ButtonVariant.GHOST}
+              withWrapper={false}
+            />
+          ) : null}
           {factList}
         </div>
         {activePanel?.content}

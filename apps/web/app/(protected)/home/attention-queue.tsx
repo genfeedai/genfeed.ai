@@ -76,10 +76,6 @@ function groupFailedRuns(
   return [...groups.values()];
 }
 
-function RowDot({ tone }: { tone: 'destructive' | 'muted' | 'warning' }) {
-  return <StatusDot className="self-center" tone={tone} />;
-}
-
 function FailedWorkflowRow({
   group,
   onResolve,
@@ -101,7 +97,7 @@ function FailedWorkflowRow({
         className="border-b-0"
         density="compact"
         description={translate(latestReason)}
-        leading={<RowDot tone="destructive" />}
+        leading={<StatusDot tone="destructive" />}
         meta={
           <>
             <DateText
@@ -254,7 +250,7 @@ export default function AttentionQueue({
           formatPlatformLabel(credential.platform) ?? credential.platform
         }
         key={`credential-${credential.id}`}
-        leading={<RowDot tone="warning" />}
+        leading={<StatusDot tone="warning" />}
         title={translate('home.approvals.accountNeedsReconnect', {
           account: getConnectionLabel(credentialToSocialConnection(credential)),
         })}
@@ -279,7 +275,7 @@ export default function AttentionQueue({
             density="compact"
             description={onlyReview?.summary}
             key="reviews"
-            leading={<RowDot tone="muted" />}
+            leading={<StatusDot tone="muted" />}
             meta={
               reviewPlatforms.length > 0
                 ? reviewPlatforms.map((platform) => (

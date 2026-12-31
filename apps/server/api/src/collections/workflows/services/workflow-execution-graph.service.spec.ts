@@ -1,5 +1,7 @@
 import { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
+import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import {
+  buildImageGenerationResolverRequest,
   createExecutableActionNode,
   type ExecutableEdge,
   type ExecutableNode,
@@ -46,6 +48,46 @@ describe('WorkflowExecutionGraphService', () => {
       image: 'asset-1',
       caption: 'Hold the pose',
     });
+  });
+
+  it('sends the text of a prompt step to the image step wired to its prompt handle', () => {
+    const { edges = [] } = WORKFLOW_TEMPLATES['founder-editorial-illustration'];
+    const image = { ...target, id: 'ai-generate-founder-illustration' };
+
+    const inputs = service.gatherInputs(
+      image,
+      edges,
+      new Map([
+        ['ai-prompt-constructor-founder-illustration', 'A lighthouse keeper'],
+      ]),
+      new Map(),
+    );
+
+    expect(
+      buildImageGenerationResolverRequest(
+        { ...image, config: { model: 'black-forest-labs/flux-3-image' } },
+        inputs,
+      ).params.prompt,
+    ).toBe('A lighthouse keeper');
+  });
+
+  it('keeps a named handle closed when the output is empty or lacks it', () => {
+    const edge: ExecutableEdge = {
+      id: 'script-to-target',
+      source: 'script',
+      sourceHandle: 'prompt',
+      target: target.id,
+      targetHandle: 'prompt',
+    };
+    for (const output of [null, { text: 'other' }, ['a']])
+      expect(
+        service.gatherInputs(
+          target,
+          [edge],
+          new Map<string, unknown>([['script', output]]),
+          new Map(),
+        ),
+      ).toEqual(new Map());
   });
 
   it('routes a source handle into a differently named target handle', () => {

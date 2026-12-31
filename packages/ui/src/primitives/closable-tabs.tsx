@@ -3,7 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Plus, X } from 'lucide-react';
-import { type KeyboardEvent, useLayoutEffect, useRef } from 'react';
+import { Fragment, type KeyboardEvent, useLayoutEffect, useRef } from 'react';
 import { Button } from './button';
 import type { ClosableTabsProps } from './closable-tabs.types';
 
@@ -117,59 +117,67 @@ export function ClosableTabs({
           const isActive = item.id === activeId;
 
           return (
-            <div
-              className={cn(
-                'flex h-8 items-center rounded-md',
-                isActive ? 'min-w-20 max-w-52 bg-accent' : 'shrink-0',
-              )}
-              data-active={isActive}
-              key={item.id}
-            >
-              <Button
-                aria-keyshortcuts={
-                  item.isClosable === false ? undefined : 'Delete'
-                }
-                aria-selected={isActive}
-                ariaLabel={item.label}
+            <Fragment key={item.id}>
+              <div
                 className={cn(
-                  'flex h-8 min-w-0 items-center gap-1 rounded-md text-xs font-medium [&_svg]:size-4 [&_svg]:shrink-0',
-                  FOCUS_CLASS,
-                  isActive
-                    ? cn(
-                        'flex-1 pl-2 text-foreground',
-                        item.isClosable === false && 'pr-2',
-                      )
-                    : 'w-8 justify-center text-muted-foreground hover:bg-hover hover:text-foreground',
+                  'flex h-8 items-center rounded-md',
+                  isActive ? 'min-w-20 max-w-52 bg-accent' : 'shrink-0',
                 )}
-                id={getClosableTabId(idPrefix, item.id)}
-                onClick={() => onSelect(item.id)}
-                onKeyDown={(event) => handleKeyDown(event, index)}
-                role="tab"
-                tabIndex={item.id === tabStopId ? 0 : -1}
-                tooltip={item.label}
-                variant={ButtonVariant.UNSTYLED}
-                withWrapper={false}
+                data-active={isActive}
               >
-                {item.icon}
-                {isActive ? (
-                  <span className="min-w-0 truncate">{item.label}</span>
-                ) : null}
-              </Button>
-              {isActive && item.isClosable !== false ? (
                 <Button
-                  ariaLabel={closeLabel(item.label)}
+                  aria-keyshortcuts={
+                    item.isClosable === false ? undefined : 'Delete'
+                  }
+                  aria-selected={isActive}
+                  ariaLabel={item.label}
                   className={cn(
-                    'mr-0.5 flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-hover hover:text-foreground',
+                    'flex h-8 min-w-0 items-center gap-1 rounded-md text-xs font-medium [&_svg]:size-4 [&_svg]:shrink-0',
                     FOCUS_CLASS,
+                    isActive
+                      ? cn(
+                          'flex-1 pl-2 text-foreground',
+                          item.isClosable === false && 'pr-2',
+                        )
+                      : 'w-8 justify-center text-muted-foreground hover:bg-hover hover:text-foreground',
                   )}
-                  onClick={() => closeTab(item.id)}
+                  id={getClosableTabId(idPrefix, item.id)}
+                  onClick={() => onSelect(item.id)}
+                  onKeyDown={(event) => handleKeyDown(event, index)}
+                  role="tab"
+                  tabIndex={item.id === tabStopId ? 0 : -1}
+                  tooltip={item.label}
                   variant={ButtonVariant.UNSTYLED}
                   withWrapper={false}
                 >
-                  <X aria-hidden="true" className="size-3.5" />
+                  {item.icon}
+                  {isActive ? (
+                    <span className="min-w-0 truncate">{item.label}</span>
+                  ) : null}
                 </Button>
+                {isActive && item.isClosable !== false ? (
+                  <Button
+                    ariaLabel={closeLabel(item.closeName ?? item.label)}
+                    className={cn(
+                      'mr-0.5 flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-hover hover:text-foreground',
+                      FOCUS_CLASS,
+                    )}
+                    onClick={() => closeTab(item.id)}
+                    variant={ButtonVariant.UNSTYLED}
+                    withWrapper={false}
+                  >
+                    <X aria-hidden="true" className="size-3.5" />
+                  </Button>
+                ) : null}
+              </div>
+              {item.hasDividerAfter ? (
+                <span
+                  aria-hidden="true"
+                  data-testid="closable-tabs-divider"
+                  className="mx-1 h-4 w-px shrink-0 bg-border-strong"
+                />
               ) : null}
-            </div>
+            </Fragment>
           );
         })}
       </div>

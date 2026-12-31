@@ -136,6 +136,19 @@ describe('a source that failed', () => {
     expect(screen.queryAllByRole('button')).toEqual([]);
   });
 
+  it('does not ask for the file of a video in which nobody speaks', () => {
+    renderFailure({
+      failure: {
+        code: 'clip_source_no_speech',
+        message:
+          'We found no speech in this video. Use one where someone talks.',
+        retryable: false,
+      },
+    });
+
+    expect(screen.queryAllByRole('button')).toEqual([]);
+  });
+
   it('shows how far the upload is, and why it stopped', () => {
     renderFailure(refused, {
       error: 'Source upload failed',

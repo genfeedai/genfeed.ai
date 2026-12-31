@@ -1,6 +1,7 @@
 import { toWorkflowFailureReason } from '@api/collections/workflows/utils/workflow-failure-reason.util';
 import {
   CLIPPER_SOURCE_DOWNLOAD_FAILED_CODE,
+  CLIPPER_SOURCE_NO_SPEECH_FAILURE,
   CLIPPER_SOURCE_TOO_LONG_CODE,
   type ClipperSourceContract,
   type ClipperSourceFailure,
@@ -25,6 +26,9 @@ export function toClipSourceFailure(
   );
   if (youtube) {
     return { ...youtube, retryable: false };
+  }
+  if (workflowError.includes(CLIPPER_SOURCE_NO_SPEECH_FAILURE.message)) {
+    return { ...CLIPPER_SOURCE_NO_SPEECH_FAILURE, retryable: false };
   }
   const tooLong = TOO_LONG_PATTERN.exec(workflowError);
   if (tooLong) {

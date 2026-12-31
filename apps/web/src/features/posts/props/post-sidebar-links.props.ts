@@ -1,7 +1,6 @@
 import type { IPost } from '@genfeedai/contracts/interfaces';
 
-export interface PostSidebarLinksProps {
-  isPublished: boolean;
+export interface PostSidebarLinkTrackingProps {
   onSaved?: () => Promise<void> | void;
   post: IPost;
 }

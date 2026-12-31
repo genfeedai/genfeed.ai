@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { ContextSidebarHeaderSlot } from '@contexts/ui/context-sidebar-context';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -10,16 +9,21 @@ vi.mock('next-intl', async () => {
 });
 
 import { Dialog } from '@ui/primitives/dialog';
+import { Send } from 'lucide-react';
+import SidebarViews from '@/components/sidebar-views/SidebarViews';
 import ResultDetailsFrame from './ResultDetailsFrame';
 
 describe('ResultDetailsFrame', () => {
-  it("puts a panel's own controls in a toolbar under the header, not in it", () => {
+  it("shows a panel's views in a toolbar under the header, not in it", () => {
     render(
       <Dialog open>
         <ResultDetailsFrame onClose={vi.fn()} page={null} title="Result">
-          <ContextSidebarHeaderSlot>
-            <button type="button">Panel action</button>
-          </ContextSidebarHeaderSlot>
+          <SidebarViews
+            activeView="post"
+            label="Post sections"
+            onViewChange={vi.fn()}
+            views={[{ icon: Send, id: 'post', label: 'Post' }]}
+          />
         </ResultDetailsFrame>
       </Dialog>,
     );

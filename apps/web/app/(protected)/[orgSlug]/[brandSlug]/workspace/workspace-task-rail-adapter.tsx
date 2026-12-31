@@ -26,7 +26,6 @@ export function WorkspaceTaskRailAdapter({
       selection={
         task
           ? {
-              hasOwnTitle: true,
               id: task.id,
               kind: 'task',
               origin: selectionOrigin,

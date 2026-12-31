@@ -277,7 +277,6 @@ export default function ReferencesTable({
   const rowSidebar: TableRowSidebar<ReferenceRow> = {
     getId: (reference) => reference.id,
     getTitle: (reference) => reference.label,
-    hasOwnTitle: true,
     kind: 'character',
     render: (reference) => {
       const isCharacter = reference.kind === 'CHARACTER';

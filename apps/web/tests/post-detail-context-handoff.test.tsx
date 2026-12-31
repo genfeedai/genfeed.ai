@@ -79,13 +79,6 @@ vi.mock(
   }),
 );
 
-vi.mock(
-  '@/features/posts/components/posts/engagement-preview/EngagementPreview',
-  () => ({
-    default: () => <section>Engagement preview</section>,
-  }),
-);
-
 vi.mock('@ui/display/skeleton/skeleton', () => ({
   SkeletonCard: () => <div>Loading post details</div>,
 }));

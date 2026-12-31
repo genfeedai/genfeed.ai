@@ -108,4 +108,35 @@ describe('ClosableTabs', () => {
     fireEvent.keyDown(post, { key: 'Delete' });
     expect(screen.getByRole('button', { name: 'Open a Tab' })).toHaveFocus();
   });
+
+  it('names what a view tab closes and divides the group from the rest', () => {
+    const onClose = vi.fn();
+    render(
+      <ClosableTabs
+        activeId="schedule"
+        addLabel="Open a Tab"
+        ariaLabel="Side panel tabs"
+        closeLabel={(label) => `Close ${label}`}
+        idPrefix="panel"
+        items={[
+          {
+            closeName: 'Launch post',
+            hasDividerAfter: true,
+            icon: <FileText />,
+            id: 'schedule',
+            label: 'Schedule',
+          },
+          { icon: <User />, id: 'chat', label: 'Chat' },
+        ]}
+        onAdd={vi.fn()}
+        onClose={onClose}
+        onSelect={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close Launch post' }));
+
+    expect(onClose).toHaveBeenCalledWith('schedule');
+    expect(screen.getAllByTestId('closable-tabs-divider')).toHaveLength(1);
+  });
 });

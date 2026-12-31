@@ -512,8 +512,8 @@ describe('ArticleDetail', () => {
 
     render(<ArticleDetail articleId="article-1" />);
 
-    expect(screen.getByText('SEO score')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Re-score SEO' }));
+    expect(screen.getByRole('heading', { name: 'SEO' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'SEO: Score again' }));
 
     expect(handleScoreSeo).toHaveBeenCalledTimes(1);
   });
