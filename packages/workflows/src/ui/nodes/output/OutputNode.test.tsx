@@ -40,6 +40,11 @@ vi.mock('../BaseNode', () => ({
   ),
 }));
 
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string) =>
+    ({ failed: 'The download failed.', openFile: 'Open the file' })[key] ?? key,
+}));
+
 vi.mock('next/image', () => ({
   default: ({ src, alt }: { src: string; alt: string }) => (
     <span aria-label={alt} data-src={src} data-testid="next-image" role="img" />
