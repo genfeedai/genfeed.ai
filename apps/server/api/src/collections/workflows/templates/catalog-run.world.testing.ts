@@ -87,6 +87,7 @@ import {
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { traced } from '@libs/tracing/traced';
 
 const RUN_ORG = 'org-1';
 const RUN_BRAND = 'brand-1';
@@ -320,7 +321,7 @@ interface CatalogProviderJob {
  * services all the way; the Library is in memory and the providers keep the
  * jobs they are sent.
  */
-export async function createCatalogRunWorld() {
+async function buildCatalogRunWorld() {
   const tables = createInMemoryTables({
     defaults: {
       ingredient: { isDeleted: false },
@@ -931,3 +932,8 @@ export async function createCatalogRunWorld() {
 
   return { rows: tables.table, start };
 }
+
+export const createCatalogRunWorld = traced(
+  'createCatalogRunWorld',
+  buildCatalogRunWorld,
+);
