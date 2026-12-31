@@ -274,6 +274,18 @@ describe('media URLs on a CDN base with a path prefix (self-hosted /local, #8440
     ).toBe('http://localhost:3012/local/ingredients/images/abc');
   });
 
+  it('gives a stored host-less disk path the address it is served at', () => {
+    expect(signCdnUrl('/local/ingredients/audios/a/audio.mp3', local)).toBe(
+      'http://localhost:3012/local/ingredients/audios/a/audio.mp3',
+    );
+  });
+
+  it('never signs a host-less disk path on a signing deployment', () => {
+    expect(signCdnUrl('/local/ingredients/images/abc', signing)).toBe(
+      '/local/ingredients/images/abc',
+    );
+  });
+
   it('leaves a same-origin URL outside the prefix untouched', () => {
     expect(signCdnUrl('http://localhost:3012/v1/health', local)).toBe(
       'http://localhost:3012/v1/health',
