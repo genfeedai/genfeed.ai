@@ -459,7 +459,9 @@ describe('IngredientsOperationsController', () => {
 
       expect(asset.isDeleted).toBe(true);
       expect(response.data).toMatchObject({ id: SOURCE });
-      expect(routes.cache.invalidated).toEqual([['ingredients']]);
+      expect(routes.cache.invalidated).toEqual([
+        ['ingredients', 'images', 'videos'],
+      ]);
     });
 
     it('still answers when the list cache cannot be cleared', async () => {
