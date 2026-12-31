@@ -450,7 +450,9 @@ describe('OAuthConsentPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Authorize' }));
     await waitFor(() => expect(redirectMock).toHaveBeenCalled());
-    expect(lastDecisionBody()).toMatchObject({ scope: 'videos:read' });
+    expect(lastDecisionBody()).toMatchObject({
+      scope: 'videos:read posts:read credentials:read',
+    });
   });
 
   it('keeps the client request untouched at the default access level', async () => {
@@ -478,7 +480,7 @@ describe('OAuthConsentPage', () => {
     render(<OAuthConsentPage />);
     await screen.findByText('First workspace');
 
-    expect(screen.getAllByRole('listitem')).toHaveLength(21);
+    expect(screen.getAllByRole('listitem')).toHaveLength(23);
     expect(screen.getByText('Drafts').closest('li')).not.toHaveAttribute(
       'aria-disabled',
     );
@@ -493,7 +495,7 @@ describe('OAuthConsentPage', () => {
       within(granted)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['Videos', 'Drafts']);
+    ).toEqual(['Videos', 'Posts', 'Connected accounts', 'Drafts']);
     expect(
       within(screen.getByRole('region', { name: 'Optional' })).getByRole(
         'checkbox',
@@ -553,6 +555,8 @@ describe('OAuthConsentPage', () => {
       expect(screen.getByRole('checkbox', { name: 'Workflows' })).toBeChecked();
       expect(await authorizedScopes()).toEqual([
         ...API_KEY_SCOPE_PRESETS.mcp,
+        'posts:read',
+        'credentials:read',
         'workflows:read',
         'workflows:write',
       ]);
@@ -569,14 +573,36 @@ describe('OAuthConsentPage', () => {
       expect(scopes.filter((scope) => !scope.endsWith(':read'))).toEqual([]);
     });
 
+    it('still reads posts and channels when a posting request is cut to read only', async () => {
+      await renderConsent();
+      fireEvent.change(screen.getByLabelText('Access level'), {
+        target: { value: 'read' },
+      });
+      for (const name of ['Posts', 'Connected accounts']) {
+        expect(screen.getByText(name).closest('li')).not.toHaveAttribute(
+          'aria-disabled',
+        );
+      }
+      const scopes = await authorizedScopes();
+      expect(scopes).toEqual(
+        expect.arrayContaining(['posts:read', 'credentials:read']),
+      );
+      expect(scopes.filter((scope) => !scope.endsWith(':read'))).toEqual([]);
+    });
+
+    it('adds no post access to a request without any', async () => {
+      await renderConsent({ scope: 'videos:read' });
+      expect(await authorizedScopes()).toEqual(['videos:read']);
+    });
+
     it('falls back to the request when the chosen level goes away with the added permission', async () => {
-      await renderConsent({ scope: 'posts:draft' });
+      await renderConsent({ scope: 'skills:write' });
       fireEvent.click(screen.getByRole('checkbox', { name: 'Workflows' }));
       fireEvent.change(screen.getByLabelText('Access level'), {
         target: { value: 'read' },
       });
       fireEvent.click(screen.getByRole('checkbox', { name: 'Workflows' }));
-      expect(await authorizedScopes()).toEqual(['posts:draft']);
+      expect(await authorizedScopes()).toEqual(['skills:write']);
     });
 
     it('offers nothing the Claude connector cannot grant', async () => {
@@ -604,9 +630,9 @@ describe('OAuthConsentPage', () => {
   it.each([
     [
       'drafts',
-      'posts:draft brand-kit:write workflows:read social-inbox:read knowledge:write',
+      'posts:draft brand-kit:write workflows:read social-inbox:read knowledge:write posts:read credentials:read',
     ],
-    ['read', 'workflows:read social-inbox:read'],
+    ['read', 'workflows:read social-inbox:read posts:read credentials:read'],
   ])(
     'keeps the module access that fits the %s level and drops what acts outside Genfeed',
     async (level, expected) => {

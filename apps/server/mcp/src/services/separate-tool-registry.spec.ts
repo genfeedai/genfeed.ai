@@ -308,8 +308,8 @@ describe('the workflow reads of SeparateToolRegistry', () => {
     label: id,
   }));
 
-  function buildReads() {
-    const built = build();
+  function buildReads(permissions?: McpPermissions) {
+    const built = build({ permissions });
     built.client.listWorkflowTemplates.mockResolvedValue(catalog);
     Object.assign(built.client, {
       listSystemWorkflowCatalog: vi.fn().mockResolvedValue(automations),
@@ -333,6 +333,39 @@ describe('the workflow reads of SeparateToolRegistry', () => {
       expect(answer).not.toContain('mystery');
     },
   );
+
+  it.each([
+    ['get_workflow_templates', { query: 'trend' }],
+    ['get_automation_catalog', {}],
+  ])(
+    '%s answers a connection that may read workflows but not run them',
+    async (name, args) => {
+      const { client, separate } = buildReads({ scopes: ['workflows:read'] });
+      const result = await separate.handleToolCall({ arguments: args, name });
+
+      const answer = JSON.stringify(result);
+      expect(answer).toContain('daily-trend-loop');
+      expect(answer).not.toContain('daily-trends-digest');
+      expect(answer).not.toContain('mystery');
+
+      expect(await names(separate)).not.toContain('run_daily_trend_loop');
+      const run = await separate.handleToolCall({
+        arguments: {},
+        name: 'run_daily_trend_loop',
+      });
+      expect(run.isError).toBe(true);
+      expect(client.executeAgentTool).not.toHaveBeenCalled();
+    },
+  );
+
+  it('lets a connection that may only read inspect a catalog workflow', async () => {
+    const { separate } = buildReads({ scopes: ['workflows:read'] });
+    const result = await separate.handleToolCall({
+      arguments: { workflowId: 'daily-trend-loop' },
+      name: 'inspect_workflow',
+    });
+    expect(result.isError).not.toBe(true);
+  });
 
   it('does not show a workflow with no run_ tool to inspect_workflow', async () => {
     const { client, separate } = buildReads();
