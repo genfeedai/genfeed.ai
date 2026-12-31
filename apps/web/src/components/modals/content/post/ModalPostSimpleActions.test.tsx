@@ -22,6 +22,7 @@ describe('ModalPostSimpleActions', () => {
         isThreadReply={false}
         isTitleError={false}
         onCancel={vi.fn()}
+        onViewDetailsClick={vi.fn()}
         showViewDetailsButton={false}
         youtubeUpload={{ onMadeForKidsChange: vi.fn() }}
       />,
