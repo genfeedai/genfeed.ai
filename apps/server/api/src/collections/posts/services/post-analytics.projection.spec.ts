@@ -54,50 +54,6 @@ describe('PostAnalyticsProjection', () => {
     });
   });
 
-  it('groups time-series rows with saves counted in total engagement', () => {
-    const points = projection.buildTimeSeries(
-      [
-        {
-          _avg: { engagementRate: 10 },
-          _sum: {
-            totalComments: 2,
-            totalLikes: 4,
-            totalSaves: 8,
-            totalShares: 1,
-            totalViews: 20,
-          },
-          date: new Date('2026-04-01T00:00:00.000Z'),
-        },
-        {
-          _avg: { engagementRate: 20 },
-          _sum: {
-            totalComments: 3,
-            totalLikes: 6,
-            totalSaves: 9,
-            totalShares: 2,
-            totalViews: 30,
-          },
-          date: new Date('2026-04-01T12:00:00.000Z'),
-        },
-      ],
-      'day',
-    );
-
-    expect(points).toEqual([
-      {
-        comments: 5,
-        date: '2026-04-01',
-        engagementRate: 15,
-        likes: 10,
-        saves: 17,
-        shares: 3,
-        // likes 10 + comments 5 + shares 3 + saves 17 (genfeedai/genfeed.ai#5449).
-        totalEngagement: 35,
-        views: 50,
-      },
-    ]);
-  });
-
   it('scaffolds missing platform dates with zero metrics', () => {
     const points = projection.buildTimeSeriesWithPlatforms(
       [

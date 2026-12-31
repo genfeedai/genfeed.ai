@@ -8,7 +8,10 @@ import {
   type ServerPrisma,
 } from '@api/server.dependencies';
 import { scopedWhere } from '@api/tenancy/scoped-where';
-import { engagementExposure } from '@genfeedai/contracts/analytics';
+import {
+  areDerivedMetricsPermitted,
+  engagementExposure,
+} from '@genfeedai/contracts/analytics';
 import { CredentialPlatform, type Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { Inject, Injectable } from '@nestjs/common';
@@ -205,10 +208,10 @@ export class AnalyticsSyncService {
       shares: item.shares,
       views: item.views,
     };
-    const engagementRate = this.computeEngagementRate(
-      metrics,
-      engagementExposure(item),
-    );
+    const isDerivable = areDerivedMetricsPermitted(item.platform);
+    const engagementRate = isDerivable
+      ? this.computeEngagementRate(metrics, engagementExposure(item))
+      : null;
     const data = {
       brandId: item.brandId,
       comments: item.comments,
@@ -240,10 +243,12 @@ export class AnalyticsSyncService {
       likes: item.likes,
       measuredAt,
       organizationId,
-      performanceScore: this.computePerformanceScore({
-        ...metrics,
-        clicks: item.clicks ?? 0,
-      }),
+      performanceScore: isDerivable
+        ? this.computePerformanceScore({
+            ...metrics,
+            clicks: item.clicks ?? 0,
+          })
+        : null,
       platform: item.platform,
       postId: item.postId,
       saves: item.saves,

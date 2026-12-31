@@ -1,3 +1,4 @@
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { normalizeOutlierContentType } from '@genfeedai/helpers';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
@@ -15,17 +16,21 @@ const createBaselinesService = (token: string) =>
 /**
  * What a post like this one usually gets on its account: the median views of
  * the account's recent posts in the same format. `null` until enough of them
- * have been measured, so nothing is ever guessed.
+ * have been measured, so nothing is ever guessed, and always on a platform we
+ * may not calculate one for.
  */
 export function useTypicalViews(
   post: IPost | null | undefined,
   isEnabled: boolean,
 ): TypicalViews | null {
+  const isAllowed =
+    isEnabled &&
+    areDerivedMetricsPermitted(post?.credential?.platform ?? post?.platform);
   const accountId = post?.credentialId ?? post?.credential?.id;
   const brandId = post?.brandId ?? post?.brand?.id;
   const format = normalizeOutlierContentType(post?.category ?? '');
   const { data: baseline } = useAuthedQuery({
-    enabled: isEnabled && Boolean(accountId && brandId),
+    enabled: isAllowed && Boolean(accountId && brandId),
     queryFn: async (service, signal) => {
       const [latest] = await service.listSnapshots(
         {
@@ -44,7 +49,7 @@ export function useTypicalViews(
   });
 
   if (
-    !isEnabled ||
+    !isAllowed ||
     !baseline ||
     baseline.status === 'insufficient_data' ||
     baseline.medianViews === null

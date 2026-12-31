@@ -21,6 +21,7 @@ import {
   ReviewDecision,
   TurboRunItemStatus,
 } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import type {
   ITurboRunItem,
   ITurboRunReviewEvent,
@@ -297,6 +298,7 @@ export class TurboRunSummaryService {
         ? await this.prisma.postAnalytics.findMany({
             select: {
               engagementRate: true,
+              platform: true,
               postId: true,
               totalComments: true,
               totalLikes: true,
@@ -453,11 +455,14 @@ export class TurboRunSummaryService {
   ): Map<string, PostAnalyticsSummary> {
     const analyticsMap = new Map<string, PostAnalyticsSummary>();
     for (const row of linkedAnalytics) {
+      const engagementRate = areDerivedMetricsPermitted(row.platform)
+        ? row.engagementRate
+        : 0;
       const existing = analyticsMap.get(row.postId);
       if (!existing) {
         analyticsMap.set(row.postId, {
           analyticsRows: 1,
-          avgEngagementRate: row.engagementRate,
+          avgEngagementRate: engagementRate,
           totalComments: row.totalComments,
           totalLikes: row.totalLikes,
           totalSaves: row.totalSaves,
@@ -470,7 +475,7 @@ export class TurboRunSummaryService {
           analyticsRows,
           avgEngagementRate:
             (existing.avgEngagementRate * existing.analyticsRows +
-              row.engagementRate) /
+              engagementRate) /
             analyticsRows,
           totalComments: Math.max(existing.totalComments, row.totalComments),
           totalLikes: Math.max(existing.totalLikes, row.totalLikes),

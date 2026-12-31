@@ -230,7 +230,7 @@ export class AgentAnalyticsToolHandler {
       return [
         this.buildPostAnalyticsSnapshotAction({
           metrics: this.buildEngagementMetrics({
-            avgEngagementRate: first.engagementRate ?? 0,
+            avgEngagementRate: first.engagementRate,
             totalComments: first.comments ?? 0,
             totalImpressions: first.impressions,
             totalLikes: first.likes ?? 0,
@@ -246,7 +246,7 @@ export class AgentAnalyticsToolHandler {
 
   /** The metric card shared by every per-item analytics response. */
   private buildEngagementMetrics(summary: {
-    avgEngagementRate: number;
+    avgEngagementRate?: number;
     totalComments: number;
     totalImpressions?: number | null;
     totalLikes: number;
@@ -264,12 +264,16 @@ export class AgentAnalyticsToolHandler {
         : [{ label: 'Impressions', value: impressions }]),
       { label: 'Likes', value: summary.totalLikes },
       { label: 'Comments', value: summary.totalComments },
-      {
-        decimals: 1,
-        label: 'Engagement',
-        suffix: '%',
-        value: summary.avgEngagementRate,
-      },
+      ...(summary.avgEngagementRate === undefined
+        ? []
+        : [
+            {
+              decimals: 1,
+              label: 'Engagement',
+              suffix: '%',
+              value: summary.avgEngagementRate,
+            },
+          ]),
     ]);
   }
 

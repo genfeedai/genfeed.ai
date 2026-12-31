@@ -1,4 +1,4 @@
-import { hiddenYoutubePerformanceWhere } from '@api/action-origin/youtube-app-only.policy';
+import { derivedPerformanceWhere } from '@api/analytics/derived-metrics.policy';
 import type { ContentPerformanceDocument } from '@api/collections/content-performance/schemas/content-performance.schema';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -132,7 +132,7 @@ export class OptimizationCycleService {
       by: ['cycleNumber'],
       where: scopedWhere(organizationId, {
         brandId,
-        ...hiddenYoutubePerformanceWhere(),
+        ...derivedPerformanceWhere(),
       }),
     });
     const grouped = new Map<number, (typeof rows)[number]>();
@@ -197,7 +197,7 @@ export class OptimizationCycleService {
   ): Record<string, unknown> {
     return scopedWhere(organizationId, {
       brandId,
-      ...hiddenYoutubePerformanceWhere(),
+      ...derivedPerformanceWhere(),
       ...(options.cycleNumber !== undefined
         ? { cycleNumber: options.cycleNumber }
         : {}),

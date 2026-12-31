@@ -44,6 +44,25 @@ describe('review-performance', () => {
     ).toBe('underperforming');
   });
 
+  it.each([
+    { postTotalViews: 1400 },
+    { postAvgEngagementRate: 1.5, postTotalViews: 10 },
+    { postTotalViews: 10 },
+  ])('never judges a YouTube post: %o', (metrics) => {
+    expect(
+      getReviewPerformanceSignal({
+        turboRunId: 'batch-1',
+        createdAt: '2026-10-23T12:00:00.000Z',
+        format: ContentFormat.VIDEO,
+        id: 'item-1',
+        postPlatform: 'youtube',
+        postStatus: 'public',
+        status: TurboRunItemStatus.COMPLETED,
+        ...metrics,
+      }),
+    ).toBeNull();
+  });
+
   it('labels known signals', () => {
     expect(getReviewPerformanceLabel('awaiting_analytics', translate)).toBe(
       'Awaiting analytics',

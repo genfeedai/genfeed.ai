@@ -542,7 +542,7 @@ describe('YouTube is available only in the Genfeed app (outliers)', () => {
     return { performanceFind, service, snapshotFind };
   }
 
-  it.each(OUTSIDE_CALLERS)(
+  it.each([...OUTSIDE_CALLERS, ...IN_APP_CALLERS])(
     'ranks the organization without YouTube for %s',
     async (_caller, context) => {
       const h = rankedHarness();
@@ -551,30 +551,10 @@ describe('YouTube is available only in the Genfeed app (outliers)', () => {
         h.service.listLatestPerformances('org', {}),
       );
 
-      expect(h.snapshotFind.mock.calls[0][0].where.platform).toEqual({
-        not: 'youtube',
-      });
-      expect(h.performanceFind.mock.calls[0][0].where.platform).toEqual({
-        not: 'youtube',
-      });
-    },
-  );
-
-  it.each(IN_APP_CALLERS)(
-    'ranks every platform for %s',
-    async (_caller, context) => {
-      const h = rankedHarness();
-
-      await runWithActionOrigin(context, () =>
-        h.service.listLatestPerformances('org', {}),
-      );
-
-      expect(h.snapshotFind.mock.calls[0][0].where).not.toHaveProperty(
-        'platform',
-      );
-      expect(h.performanceFind.mock.calls[0][0].where).not.toHaveProperty(
-        'platform',
-      );
+      for (const find of [h.snapshotFind, h.performanceFind])
+        expect(find.mock.calls[0][0].where).toMatchObject({
+          AND: [{ platform: { not: 'youtube' } }],
+        });
     },
   );
 

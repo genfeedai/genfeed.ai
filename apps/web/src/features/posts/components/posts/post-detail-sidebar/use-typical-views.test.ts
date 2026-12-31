@@ -52,6 +52,32 @@ describe('useTypicalViews', () => {
   });
 
   it.each([
+    ['the post', { platform: 'youtube' }],
+    ['its channel', { credential: { platform: 'YOUTUBE' } }],
+  ])(
+    'ignores a ready YouTube baseline when %s names YouTube',
+    async (_name, names) => {
+      mocks.listSnapshots.mockResolvedValue([
+        { medianViews: 420, sampleSize: 12, status: 'ready' },
+      ]);
+      const client = createTestQueryClient();
+      const youtube = { ...post, ...names } as unknown as IPost;
+      // The baseline an earlier version of the app already loaded and kept.
+      client.setQueryData(
+        ['outlier-baselines', 'latest', 'brand-1', 'account-1', 'video'],
+        { medianViews: 420, sampleSize: 12, status: 'ready' },
+      );
+      const { result } = renderHook(() => useTypicalViews(youtube, true), {
+        wrapper: queryClientWrapper(client),
+      });
+
+      await Promise.resolve();
+      expect(result.current).toBeNull();
+      expect(mocks.listSnapshots).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
     ['no baseline', []],
     [
       'too few posts',

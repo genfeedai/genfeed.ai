@@ -164,39 +164,6 @@ describe('AnalyticsAggregationService', () => {
     expect(metrics.activePlatforms).toEqual(['instagram', 'tiktok']);
     expect(metrics.bestPerformingPlatform).toBe('instagram');
   });
-  // genfeedai/genfeed.ai#5449: saves are engagement in per-post time series
-  // and top content, matching the overview.
-  it('includes saves in time-series total engagement', async () => {
-    const groupBy = vi.fn().mockResolvedValue([
-      {
-        _avg: { engagementRate: 10 },
-        _sum: {
-          totalComments: 2,
-          totalLikes: 4,
-          totalSaves: 8,
-          totalShares: 1,
-          totalViews: 20,
-        },
-        date: new Date('2026-04-01T00:00:00.000Z'),
-      },
-    ]);
-    const service = new AnalyticsAggregationService(
-      asPrismaService({ postAnalytics: { groupBy } }),
-      {} as unknown as PostsService,
-    );
-
-    const points = await service.getTimeSeriesData(
-      'org_1',
-      undefined,
-      new Date('2026-04-01T00:00:00.000Z'),
-      new Date('2026-04-02T00:00:00.000Z'),
-    );
-
-    expect(points).toEqual([
-      expect.objectContaining({ saves: 8, totalEngagement: 15 }),
-    ]);
-  });
-
   it('ranks top content by engagement including saves', async () => {
     const queryRaw = vi.fn().mockResolvedValue([
       {

@@ -33,6 +33,7 @@ import {
   TargetExecutionState,
   TargetValidationState,
 } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import {
   type ChannelTargetValidationResult,
   validateChannelTargetSettings,
@@ -826,7 +827,9 @@ export class PostGroupContractService {
       collection,
       snapshot: {
         comments: exactAnalytics.totalComments,
-        engagementRate: exactAnalytics.engagementRate,
+        engagementRate: areDerivedMetricsPermitted(exactAnalytics.platform)
+          ? exactAnalytics.engagementRate
+          : 0,
         impressions: exactAnalytics.impressions,
         likes: exactAnalytics.totalLikes,
         saves: exactAnalytics.totalSaves,

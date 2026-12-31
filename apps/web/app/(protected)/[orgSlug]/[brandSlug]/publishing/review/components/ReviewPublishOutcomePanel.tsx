@@ -1,3 +1,4 @@
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import { DefinitionList } from '@genfeedai/ui';
 import { useTranslations } from 'next-intl';
 import type { ReviewPublishOutcomePanelProps } from '@/features/posts/props/review-publish-outcome-panel.props';
@@ -49,7 +50,8 @@ export default function ReviewPublishOutcomePanel({
             <ReviewDetailRow
               label={translate('engagement')}
               value={
-                item.postAvgEngagementRate === undefined
+                item.postAvgEngagementRate === undefined ||
+                !areDerivedMetricsPermitted(item.postPlatform ?? item.platform)
                   ? undefined
                   : `${item.postAvgEngagementRate.toFixed(1)}%`
               }

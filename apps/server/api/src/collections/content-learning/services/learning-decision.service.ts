@@ -40,6 +40,7 @@ import {
   ContentLearningMode,
   fromPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import {
   type LearningCellDescriptor,
   type LearningGenerationReceipt,
@@ -729,6 +730,8 @@ export class LearningDecisionService {
       tx,
     );
     const platform = fromPrismaCredentialPlatform(credential.platform) ?? '';
+    if (!areDerivedMetricsPermitted(platform))
+      return fill(() => this.fallback('platform_not_permitted'));
     if (account.mode === 'disabled')
       return fill(() =>
         this.fallback(

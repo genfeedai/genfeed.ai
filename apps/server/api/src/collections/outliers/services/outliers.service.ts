@@ -1,13 +1,12 @@
 import { createHash } from 'node:crypto';
-import {
-  assertPlatformAvailable,
-  hiddenYoutubeWhere,
-} from '@api/action-origin/youtube-app-only.policy';
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
+import { derivedMetricsWhere } from '@api/analytics/derived-metrics.policy';
 import { OutlierConfigurationService } from '@api/collections/outliers/services/outlier-configuration.service';
 import { OutlierInputsService } from '@api/collections/outliers/services/outlier-inputs.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import type {
   OutlierAccountScope,
   OutlierConfigurationValues,
@@ -36,8 +35,11 @@ export class OutliersService {
   authorize(scope: OutlierAccountScope) {
     return this.inputs.authorize(scope);
   }
-  async refresh(scope: OutlierAccountScope) {
+  async refresh(
+    scope: OutlierAccountScope,
+  ): Promise<OutlierBaselineSnapshot[]> {
     const account = await this.inputs.authorize(scope);
+    if (!areDerivedMetricsPermitted(account.platform)) return [];
     const computedAt = new Date();
     const [observations, config] = await Promise.all([
       this.inputs.read(account),
@@ -259,6 +261,7 @@ export class OutliersService {
     });
     if (
       !snapshot ||
+      !areDerivedMetricsPermitted(snapshot.platform) ||
       (snapshot.accountType !== 'credential' &&
         snapshot.accountType !== 'social_source')
     )
@@ -278,6 +281,7 @@ export class OutliersService {
       isDeleted: false,
       ...(query.platform ? { platform: query.platform } : {}),
       ...(query.contentType ? { contentType: query.contentType } : {}),
+      AND: [derivedMetricsWhere('youtube')],
     };
     const [docs, total] = await Promise.all([
       this.prisma.outlierBaselineSnapshot.findMany({
@@ -336,9 +340,8 @@ export class OutliersService {
       ...(query.brandId ? { brandId: query.brandId } : {}),
       ...(query.accountType ? { accountType: query.accountType } : {}),
       ...(query.accountId ? { accountId: query.accountId } : {}),
-      ...(query.platform
-        ? { platform: query.platform }
-        : hiddenYoutubeWhere('youtube')),
+      ...(query.platform ? { platform: query.platform } : {}),
+      AND: [derivedMetricsWhere('youtube')],
       ...(query.contentType ? { contentType: query.contentType } : {}),
       ...(query.windowSize ? { windowSize: query.windowSize } : {}),
     };
@@ -372,9 +375,8 @@ export class OutliersService {
       isDeleted: false,
       baselineSnapshotId: { in: latestIds },
       outlierRatio: { not: null },
-      ...(query.platform
-        ? { platform: query.platform }
-        : hiddenYoutubeWhere('youtube')),
+      ...(query.platform ? { platform: query.platform } : {}),
+      AND: [derivedMetricsWhere('youtube')],
       ...(query.tier
         ? query.tier === 'breakout'
           ? { outlierTier: 'breakout' }

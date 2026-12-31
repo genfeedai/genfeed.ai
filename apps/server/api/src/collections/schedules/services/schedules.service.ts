@@ -2,6 +2,7 @@ import {
   assertPlatformAvailable,
   withoutHiddenYoutube,
 } from '@api/action-origin/youtube-app-only.policy';
+import { derivedPerformanceWhere } from '@api/analytics/derived-metrics.policy';
 import { TikTokBookingAudienceService } from '@api/collections/credentials/services/tiktok-booking-audience.service';
 import { readTikTokBookingOptions } from '@api/collections/posts/services/tiktok-booking-check.util';
 import { GetOptimalTimeDto } from '@api/collections/schedules/dto/optimal-time.dto';
@@ -123,6 +124,7 @@ export class SchedulesService {
             select: { engagementRate: true, measuredAt: true, postId: true },
             where: scopedWhere(organizationId, {
               engagementRate: { not: null },
+              ...derivedPerformanceWhere(),
               measuredAt: { not: null },
               postId: { in: posts.map((post) => post.id) },
             }),

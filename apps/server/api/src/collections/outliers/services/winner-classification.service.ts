@@ -1,4 +1,5 @@
 import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
+import { derivedMetricsWhere } from '@api/analytics/derived-metrics.policy';
 import { mapPostCategoryToContentType } from '@api/collections/content-performance/utils/content-performance-category.util';
 import { OutlierConfigurationService } from '@api/collections/outliers/services/outlier-configuration.service';
 import { latestWinnerAnalyticsIds } from '@api/collections/outliers/services/winner-latest-analytics.query';
@@ -257,6 +258,7 @@ export class WinnerClassificationService {
         isDeleted: false,
         organizationId,
         ...(platform ? { platform } : {}),
+        AND: [derivedMetricsWhere('YOUTUBE')],
       }),
     });
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { PostStatus } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import {
   getPublishingPostHref,
   getPublishingPostsHref,
@@ -190,7 +191,8 @@ export default function BrandTopPostsTable({
               const postWithAnalytics = post as PostWithAnalytics;
               return (
                 <span className="font-mono">
-                  {postWithAnalytics.engagementRate == null
+                  {postWithAnalytics.engagementRate == null ||
+                  !areDerivedMetricsPermitted(post.platform)
                     ? '—'
                     : formatPercentageSimple(
                         postWithAnalytics.engagementRate,

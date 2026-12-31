@@ -35,7 +35,6 @@ import {
 import { CacheService } from '@api/services/cache/cache.service';
 import type { ApifyHashtagData } from '@api/services/integrations/apify/interfaces/apify.interfaces';
 import { ApifyService } from '@api/services/integrations/apify/services/apify.service';
-import { ViralScoringUtil } from '@api/services/integrations/apify/utils/viral-scoring.util';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Timeframe } from '@genfeedai/contracts';
@@ -110,7 +109,7 @@ export class TrendVideoService {
     const platform = options?.platform;
     assertPlatformAvailable(platform);
     const minViralScore = options?.minViralScore;
-    const cacheKey = `${this.CACHE_PREFIX}:videos:v3:${platform || 'all'}:limit${limit}${minViralScore ? `:min${minViralScore}` : ''}:time${options?.timeframe || 'all'}${youtubeExclusionKeySuffix()}`;
+    const cacheKey = `${this.CACHE_PREFIX}:videos:v4:${platform || 'all'}:limit${limit}${minViralScore ? `:min${minViralScore}` : ''}:time${options?.timeframe || 'all'}${youtubeExclusionKeySuffix()}`;
 
     // Check cache first
     const cached =
@@ -349,29 +348,21 @@ export class TrendVideoService {
       const nativeVideos = await this.youtubeService.getTrends('US', limit);
       if (nativeVideos.length > 0) {
         recordTrendProviderOutcome('native_available');
-        return nativeVideos.map((video) => {
-          const hoursAgo = this.getHoursSincePublication(video.publishedAt);
-          const metrics = ViralScoringUtil.calculateVideoMetrics({
-            commentCount: video.commentCount,
-            hoursAgo,
-            likeCount: video.likeCount,
-            shareCount: 0,
-            viewCount: video.viewCount,
-          });
-          return {
-            ...metrics,
-            creatorHandle: video.channelTitle,
-            description: video.description,
-            externalId: video.id,
-            platform: 'youtube',
-            provider: 'youtube-data-api-v3',
-            publishedAt: video.publishedAt,
-            thumbnailUrl: video.thumbnailUrl,
-            title: video.title,
-            videoUrl: video.url,
-            viewCount: video.viewCount,
-          };
-        });
+        // Raw counters only: scoring YouTube data needs Google's permission.
+        return nativeVideos.map((video) => ({
+          commentCount: video.commentCount,
+          creatorHandle: video.channelTitle,
+          description: video.description,
+          externalId: video.id,
+          likeCount: video.likeCount,
+          platform: 'youtube',
+          provider: 'youtube-data-api-v3',
+          publishedAt: video.publishedAt,
+          thumbnailUrl: video.thumbnailUrl,
+          title: video.title,
+          videoUrl: video.url,
+          viewCount: video.viewCount,
+        }));
       }
 
       reason = getTrendNativeFailureReason() ?? 'native_empty';
@@ -395,15 +386,6 @@ export class TrendVideoService {
       reason,
     );
     return [];
-  }
-
-  private getHoursSincePublication(publishedAt?: string): number {
-    const publishedAtMs = publishedAt ? Date.parse(publishedAt) : Number.NaN;
-    const elapsedMs = Date.now() - publishedAtMs;
-
-    return Number.isFinite(elapsedMs) && elapsedMs > 0
-      ? elapsedMs / (60 * 60 * 1000)
-      : 24;
   }
 
   // ==================== Trending Hashtags ====================
@@ -817,7 +799,7 @@ export class TrendVideoService {
   }): Promise<TrendingVideoDocument[]> {
     const limit = options?.limit || 20;
     const timeframe = options?.timeframe || Timeframe.H24;
-    const cacheKey = `${this.CACHE_PREFIX}:leaderboard:${timeframe}${youtubeExclusionKeySuffix()}`;
+    const cacheKey = `${this.CACHE_PREFIX}:leaderboard:v2:${timeframe}${youtubeExclusionKeySuffix()}`;
 
     // Check cache first (shorter TTL for leaderboard)
     const cached =

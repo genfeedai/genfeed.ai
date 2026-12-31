@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { AnalyticsCollectionAuthorization } from '@api/analytics/analytics-collection-action.types';
 import { resolveDailyPublishingAuthorization } from '@api/analytics/analytics-collection-actor';
 import { isAnalyticsCollectionAuthorizationFailure } from '@api/analytics/analytics-collection-authorization';
+import { derivedMetricsWhere } from '@api/analytics/derived-metrics.policy';
 import { AnalyticsSocialCollectionService } from '@api/analytics/services/analytics-social-collection.service';
 import { AnalyticsTwitterCollectionService } from '@api/analytics/services/analytics-twitter-collection.service';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
@@ -480,6 +481,7 @@ export class DailyPublishingService implements OnModuleInit {
         brandId: scope.brandId,
         credentialId: scope.credentialId,
         isDeleted: false,
+        ...derivedMetricsWhere('YOUTUBE'),
         date: { gte: new Date(Date.now() - 30 * 86400000) },
         post: {
           is: {

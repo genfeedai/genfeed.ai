@@ -6,6 +6,7 @@ import {
 } from '@api/collections/trends/services/modules/trend-playback.service';
 import { normalizeProviderText } from '@api/helpers/utils/provider-text/provider-text.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import { toPrismaJson } from '@genfeedai/prisma';
 import { traced } from '@libs/tracing/traced';
 
@@ -16,6 +17,24 @@ export function trendKey(...parts: string[]): string {
   return parts.join(TREND_KEY_SEPARATOR);
 }
 
+/** Drops the scores of a video whose platform does not permit them. */
+function readPermittedVideo(
+  video: TrendingVideoDocument,
+): TrendingVideoDocument {
+  if (areDerivedMetricsPermitted(video.platform)) {
+    return video;
+  }
+  const {
+    engagementRate: _engagementRate,
+    growthRate: _growthRate,
+    velocity: _velocity,
+    viralityScore: _viralityScore,
+    viralScore: _viralScore,
+    ...rest
+  } = video;
+  return rest as TrendingVideoDocument;
+}
+
 /**
  * Read a stored trending video row. Rows saved before provider text was
  * normalized still hold escaped emoji; heal them on read until they expire.
@@ -24,7 +43,7 @@ export function readStoredTrendingVideo(doc: {
   data: unknown;
   id: string;
 }): TrendingVideoDocument & { id: string } {
-  const video = doc.data as TrendingVideoDocument;
+  const video = readPermittedVideo(doc.data as TrendingVideoDocument);
   return {
     ...video,
     description: normalizeProviderText(video.description),

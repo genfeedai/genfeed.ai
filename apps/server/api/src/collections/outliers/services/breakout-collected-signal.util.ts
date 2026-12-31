@@ -1,6 +1,7 @@
 import { registerBreakoutResponse } from '@api/collections/outliers/services/breakout-response-identity.util';
 import { captureNativeSourceExposureObservation } from '@api/collections/outliers/services/native-source-exposure-observation.util';
 import { capturePostExposureObservation } from '@api/collections/outliers/services/post-exposure-observation.util';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import {
   type BreakoutAnyCaptureInput,
   type BreakoutBaselineOptions,
@@ -73,6 +74,8 @@ async function detectCapturedBreakout(
   if (capture.status !== 'captured' && capture.status !== 'replayed')
     return capture;
   if (input.source.isResponse) return capture;
+  // The reading itself is raw data and stays; scoring it needs permission.
+  if (!areDerivedMetricsPermitted(input.source.platform)) return capture;
   const metrics = (['views', 'impressions'] as const).filter(
     (metric) => input.exposures[metric]?.availability === 'observed',
   );

@@ -3,6 +3,7 @@ import {
   hiddenYoutubePostRowSql,
   hiddenYoutubeSql,
 } from '@api/action-origin/youtube-app-only.policy';
+import { derivedMetricsSql } from '@api/analytics/derived-metrics.policy';
 import {
   type AnalyticsPeriodSelection,
   analyticsPeriodEngagementSql,
@@ -272,12 +273,13 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     const totalShares = Number(row?.total_shares ?? 0);
     const totalViews = Number(row?.total_views ?? 0);
     const rateExposures = Number(row?.rate_exposures ?? 0);
+    const rateEngagement = Number(row?.rate_engagement ?? 0);
     const totalEngagement =
       totalLikes + totalComments + totalShares + totalSaves;
 
     return {
       avg_engagement_rate:
-        rateExposures > 0 ? (totalEngagement / rateExposures) * 100 : 0,
+        rateExposures > 0 ? (rateEngagement / rateExposures) * 100 : 0,
       ...row,
       total_comments: totalComments,
       total_engagement: totalEngagement,
@@ -355,7 +357,7 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
           AND pa."date" >= ${startDate} AND pa."date" <= ${endDate}
           ${brandFilter}
           ${orgFilter}
-          ${hiddenYoutubeSql('pa."platform"')}
+          AND ${derivedMetricsSql('pa."platform"')}
         ORDER BY pa."postId", pa."platform", pa."date" DESC
       ),
       hour_stats AS (
@@ -857,6 +859,7 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
             AND obs."isDeleted" = false
             AND obs.status = 'ready'
             AND opp."outlierTier" IN (${Prisma.join(tiers)})
+            AND ${derivedMetricsSql('pa."platform"')}
         )`
       : Prisma.empty;
     const postFilter = postId

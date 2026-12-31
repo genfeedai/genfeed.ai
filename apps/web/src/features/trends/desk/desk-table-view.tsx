@@ -8,6 +8,7 @@ import {
   SocialSourcePlatform,
   SourcePostActionType,
 } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   AdsResearchItem,
@@ -700,7 +701,7 @@ export default function DeskTableView({
         header: translateDesk('tableHeaders.velocity'),
         key: 'velocity',
         render: (item) =>
-          item.kind === 'ad'
+          item.kind === 'ad' || !areDerivedMetricsPermitted(item.platform)
             ? '—'
             : translateCard('velocityPerHour', {
                 value: formatCompactNumber(item.velocity),
@@ -711,7 +712,7 @@ export default function DeskTableView({
         header: translateDesk('tableHeaders.virality'),
         key: 'virality',
         render: (item) =>
-          item.kind === 'ad' ? (
+          item.kind === 'ad' || !areDerivedMetricsPermitted(item.platform) ? (
             '—'
           ) : (
             <span className="inline-flex items-center gap-1">

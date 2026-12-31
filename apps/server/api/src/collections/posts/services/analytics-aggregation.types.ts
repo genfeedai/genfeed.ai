@@ -14,17 +14,6 @@ export interface OverviewMetrics {
   bestPerformingPlatform: string;
 }
 
-export interface TimeSeriesDataPoint {
-  date: string;
-  views: number;
-  likes: number;
-  comments: number;
-  shares: number;
-  saves: number;
-  engagementRate: number;
-  totalEngagement: number;
-}
-
 export interface PlatformMetrics {
   views: number;
   likes: number;
@@ -118,13 +107,10 @@ export interface AnalyticsAggregateResult {
   _sum?: Record<string, unknown>;
 }
 
-export interface AnalyticsDateRow {
+export interface AnalyticsPlatformDateRow {
   _avg?: { engagementRate?: unknown };
   _sum?: Record<string, unknown>;
   date: Date;
-}
-
-export interface AnalyticsPlatformDateRow extends AnalyticsDateRow {
   platform: string;
 }
 

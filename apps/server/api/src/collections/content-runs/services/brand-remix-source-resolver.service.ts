@@ -36,6 +36,7 @@ import { scopedWhere } from '@api/index';
 import { parseImportedSourceMediaBinding } from '@api/services/agent-source-ingest/agent-imported-source-ingest.state';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import {
   type BrandRemixAdPlatform,
   type BrandRemixSourceSelector,
@@ -184,7 +185,7 @@ export class BrandRemixSourceResolverService {
       },
       where: { id: selector.outlierPostId, isDeleted: false },
     });
-    if (!post) {
+    if (!post || !areDerivedMetricsPermitted(post.platform)) {
       throw new NotFoundException('Outlier post', selector.outlierPostId);
     }
     const platform = remixSourcePlatform(post.platform);
@@ -453,7 +454,9 @@ export class BrandRemixSourceResolverService {
     const metrics = {
       ...remixNumericRecord(data.currentMetrics ?? data.metrics),
       engagementTotal: reference.currentEngagementTotal,
-      viralityScore: reference.latestTrendViralityScore,
+      ...(areDerivedMetricsPermitted(reference.platform)
+        ? { viralityScore: reference.latestTrendViralityScore }
+        : {}),
     };
     const platform = remixSourcePlatform(reference.platform);
     return {
