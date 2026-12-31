@@ -8,7 +8,6 @@ export const turboRunAttributes = createEntityAttributes([
   'totalCount',
   'completedCount',
   'failedCount',
-  'pendingCount',
   'contentMix',
   'platforms',
   'topics',
@@ -19,5 +18,4 @@ export const turboRunAttributes = createEntityAttributes([
   'source',
   'agentStrategy',
   'completedAt',
-  'learningSignals',
 ]);
