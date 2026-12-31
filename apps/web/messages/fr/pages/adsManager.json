@@ -84,6 +84,11 @@
     "description": "Vos campagnes, budgets et résultats apparaîtront ici une fois une plateforme publicitaire connectée.",
     "action": "Connecter un compte publicitaire"
   },
+  "connectMeta": {
+    "title": "Connectez Facebook pour utiliser cette page",
+    "description": "Les nouvelles publicités et les recommandations fonctionnent avec les publicités Facebook et Instagram. Celles de vos autres connexions se trouvent dans Aperçu et Campagnes.",
+    "action": "Connecter Facebook"
+  },
   "permission": {
     "title": "Facebook est connecté, mais sans accès aux publicités",
     "description": "Reconnectez-vous et autorisez l’accès aux publicités pour voir vos campagnes ici.",
