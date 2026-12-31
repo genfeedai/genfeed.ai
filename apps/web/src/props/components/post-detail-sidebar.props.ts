@@ -49,7 +49,7 @@ export interface PostSidebarPublishedPage {
 
 /** One section of the inspector, a tab of the side panel. */
 export interface PostInspectorView extends ContextSidebarView {
-  id: 'publish' | 'schedule' | 'checks' | 'engagement' | 'details';
+  id: 'publish' | 'schedule' | 'checks' | 'performance' | 'details';
   content: ReactNode;
   /** Keep the section mounted (hidden) while another one is open. */
   isKeptMounted?: boolean;

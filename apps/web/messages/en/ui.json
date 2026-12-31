@@ -1185,9 +1185,9 @@
       "published": "Published",
       "schedule": "Schedule",
       "checks": "Checks",
-      "engagement": "Engagement",
       "performance": "Performance",
-      "details": "Details"
+      "details": "Details",
+      "typicalViews": "Typical views"
     },
     "tiktokSettings": "TikTok settings",
     "youtubeSettings": "YouTube settings",
@@ -1243,7 +1243,9 @@
     "trackLinksError": "The link setting could not be saved.",
     "linkClicks": "Clicks",
     "linkUniqueClicks": "Unique clicks",
-    "linkStatsError": "Link clicks could not be loaded."
+    "linkStatsError": "Link clicks could not be loaded.",
+    "typicalViews": "Typical views",
+    "typicalViewsBasis": "Median of this account's last {count} {format, select, video {videos} image {image posts} article {articles} other {text posts}}. Actual results may vary."
   },
   "generationFeedback": {
     "prompt": "Was this on brand?",

@@ -1185,9 +1185,9 @@
       "published": "Veröffentlicht",
       "schedule": "Planen",
       "checks": "Prüfungen",
-      "engagement": "Engagement",
       "performance": "Leistung",
-      "details": "Details"
+      "details": "Details",
+      "typicalViews": "Typische Aufrufe"
     },
     "tiktokSettings": "TikTok-Einstellungen",
     "youtubeSettings": "YouTube-Einstellungen",
@@ -1243,7 +1243,9 @@
     "trackLinksError": "Die Link-Einstellung konnte nicht gespeichert werden.",
     "linkClicks": "Klicks",
     "linkUniqueClicks": "Eindeutige Klicks",
-    "linkStatsError": "Die Link-Klicks konnten nicht geladen werden."
+    "linkStatsError": "Die Link-Klicks konnten nicht geladen werden.",
+    "typicalViews": "Typische Aufrufe",
+    "typicalViewsBasis": "Median der letzten {count} {format, select, video {Videos} image {Bildbeiträge} article {Artikel} other {Textbeiträge}} dieses Kontos. Tatsächliche Ergebnisse können abweichen."
   },
   "generationFeedback": {
     "prompt": "Passt das zur Marke?",

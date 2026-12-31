@@ -240,8 +240,10 @@ test.describe('Core Content Loop', () => {
     await expect(postDetail.getByTestId('post-when-dock')).toBeHidden();
     await expect(preview).toBeHidden();
 
-    await sections.getByRole('tab', { name: 'Engagement' }).click();
-    await expect(postDetail.getByText('Estimated Engagement')).toBeVisible();
+    // No measured history on the account, so no typical views are offered.
+    await expect(
+      sections.getByRole('tab', { name: 'Typical views' }),
+    ).toHaveCount(0);
 
     await publish.click();
     await expect(preview).toBeVisible();

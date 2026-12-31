@@ -1,5 +1,7 @@
 import { API_ENDPOINTS } from '@genfeedai/contracts/constants';
 import type {
+  OutlierAccountScope,
+  OutlierListQuery,
   OutlierPerformanceResponse,
   OutlierRankedPostsQuery,
   OutlierSnapshotResponse,
@@ -52,6 +54,18 @@ export class OutlierBaselinesService extends HTTPBaseService {
       page: pagination?.page ?? params.page ?? 1,
       total: pagination?.total ?? docs.length,
     };
+  }
+
+  /** An account's baselines, newest first: one per format each time it is measured. */
+  public async listSnapshots(
+    params: Omit<OutlierAccountScope, 'organizationId'> & OutlierListQuery,
+    signal?: AbortSignal,
+  ): Promise<OutlierSnapshotResponse[]> {
+    const response = await this.instance.get<JsonApiResponseDocument>('', {
+      params,
+      signal,
+    });
+    return deserializeCollection<OutlierSnapshotResponse>(response.data);
   }
 
   public async getSnapshot(

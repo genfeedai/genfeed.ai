@@ -1050,7 +1050,7 @@ column of its own. On phones it is a drawer with the same tabs.
   `SegmentedControl`.
 - **Details** comes first and is what the page has selected, under its name. A new
   selection replaces it. A page registers it with `ContextSidebarPanel`. A record
-  with several views (a post: Post, Schedule, Checks, Engagement) registers them
+  with several views (a post: Post, Schedule, Checks, Performance) registers them
   with `SidebarViews`: each is a tab in place of Details, then a divider, and
   closing any of them closes the record. There is no second header row: nothing
   repeats the name, and actions sit in the body.

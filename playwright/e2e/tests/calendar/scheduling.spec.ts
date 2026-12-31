@@ -172,7 +172,7 @@ test.describe('Calendar — Scheduling', () => {
     // Each post must render as a real, named event -- not merely "some
     // element with a calendar-event class" exists somewhere on the page --
     // scoped inside the FullCalendar day column matching its own scheduled
-    // date, at its own scheduled time.
+    // date, at the hour it is planned for.
     const mondayColumn = dayColumn(authenticatedPage, dates.mondayDateKey);
     const wednesdayColumn = dayColumn(
       authenticatedPage,

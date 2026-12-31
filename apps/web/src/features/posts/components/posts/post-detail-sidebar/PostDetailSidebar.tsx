@@ -25,9 +25,6 @@ import EvaluationCard from '@/components/evaluation/card/EvaluationCard';
 import SeoScorecard from '@/components/evaluation/seo-scorecard/SeoScorecard';
 import InspectorSection from '@/components/posts/post-detail-sidebar/InspectorSection';
 import SidebarViews from '@/components/sidebar-views/SidebarViews';
-import EngagementPreview, {
-  hasEngagementEstimate,
-} from '@/features/posts/components/posts/engagement-preview/EngagementPreview';
 import TikTokPublishingSettings from '@/features/posts/components/posts/tiktok-publishing/TikTokPublishingSettings';
 import YouTubePublishingSettings from '@/features/posts/components/posts/youtube-publishing/YouTubePublishingSettings';
 import PublishedPostPerformance from '@/features/posts/detail/components/PublishedPostPerformance';
@@ -42,7 +39,9 @@ import PostSidebarLineage, { getReviewDecisionKey } from './PostSidebarLineage';
 import PostSidebarLinkStats from './PostSidebarLinkStats';
 import PostSidebarLinkTracking from './PostSidebarLinkTracking';
 import PostSidebarPublishedDetails from './PostSidebarPublishedDetails';
+import PostSidebarTypicalViews from './PostSidebarTypicalViews';
 import PostSidebarWhenDock from './PostSidebarWhenDock';
+import { useTypicalViews } from './use-typical-views';
 
 export default function PostDetailSidebar({
   post,
@@ -113,6 +112,11 @@ export default function PostDetailSidebar({
     [onTikTokReadinessChange],
   );
 
+  const typicalViews = useTypicalViews(
+    post,
+    post ? !isPostPublished(post) : false,
+  );
+
   if (!post) {
     return null;
   }
@@ -143,7 +147,6 @@ export default function PostDetailSidebar({
   const hasDetails =
     hasReviewLineage || (isPublished && post.ingredients?.length > 0);
   const hasPerformance = isPublished && !publishedPage;
-  const hasEstimate = !isPublished && hasEngagementEstimate(post.platform);
 
   const whenDock = (
     <PostSidebarWhenDock
@@ -248,16 +251,14 @@ export default function PostDetailSidebar({
     </div>
   );
 
-  const engagementContent = hasPerformance ? (
+  const performanceContent = hasPerformance ? (
     <div className="flex flex-col gap-4 py-4">
       <PublishedPostPerformance postId={post.id} />
       <PostSidebarLinkStats post={post} />
     </div>
-  ) : (
-    <div className="py-4">
-      <EngagementPreview post={post} />
-    </div>
-  );
+  ) : typicalViews ? (
+    <PostSidebarTypicalViews {...typicalViews} />
+  ) : null;
 
   const detailsContent = (
     <div className="flex flex-col">
@@ -381,14 +382,14 @@ export default function PostDetailSidebar({
       testId: 'post-inspector-checks',
     },
     {
-      content: engagementContent,
+      content: performanceContent,
       icon: BarChart3,
-      id: 'engagement',
-      isOpen: hasPerformance || hasEstimate,
+      id: 'performance',
+      isOpen: hasPerformance || Boolean(typicalViews),
       label: isPublished
         ? translate('tabs.performance')
-        : translate('tabs.engagement'),
-      testId: 'post-inspector-engagement',
+        : translate('tabs.typicalViews'),
+      testId: 'post-inspector-performance',
     },
     {
       content: detailsContent,

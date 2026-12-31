@@ -828,10 +828,10 @@ const UI_TEST_MESSAGES = {
     postDetailInspector: {
       tabsLabel: 'Post sections',
       tabs: {
-        publish: 'Publish',
+        publish: 'Post',
         published: 'Published',
         checks: 'Checks',
-        engagement: 'Engagement',
+        typicalViews: 'Typical views',
         performance: 'Performance',
         details: 'Details',
       },

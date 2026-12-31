@@ -171,13 +171,6 @@ vi.mock(
   }),
 );
 
-vi.mock(
-  '@/features/posts/components/posts/engagement-preview/EngagementPreview',
-  () => ({
-    default: () => <div data-testid="engagement-preview" />,
-  }),
-);
-
 vi.mock('@/features/posts/detail/components/PostDetailTargetPreview', () => ({
   default: ({ presentation, release, replies }: TargetPreviewProps) => (
     <div
@@ -734,8 +727,6 @@ describe('PostDetail', () => {
     mockUsePostDetail.mockReturnValue(buildHookData({ isPublished: true }));
 
     render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
-
-    expect(screen.queryByTestId('engagement-preview')).not.toBeInTheDocument();
   });
 
   it('does not render a live preview when the post has no resolved platform', () => {

@@ -11,7 +11,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import PostDetailSidebar from '@/features/posts/components/posts/post-detail-sidebar/PostDetailSidebar';
 import type { PostDetailSidebarProps } from '@/props/components/post-detail-sidebar.props';
 
@@ -26,6 +26,14 @@ vi.mock('./PostSidebarLinkStats', () => ({
 }));
 vi.mock('./PostSidebarLinkTracking', () => ({
   default: () => <p>Link tracking</p>,
+}));
+
+const typicalViews = vi.hoisted(() => ({
+  current: null as null | Record<string, unknown>,
+}));
+vi.mock('./use-typical-views', () => ({
+  useTypicalViews: (_post: unknown, isEnabled: boolean) =>
+    isEnabled ? typicalViews.current : null,
 }));
 
 vi.mock('next-intl', async () => {
@@ -179,6 +187,10 @@ const seoBreakdown = {
 };
 
 describe('PostDetailSidebar', () => {
+  afterEach(() => {
+    typicalViews.current = null;
+  });
+
   it('renders null when no post is provided', () => {
     const { container } = render(<PostDetailSidebar {...baseProps} />);
     expect(container.firstChild).toBeNull();
@@ -374,9 +386,35 @@ describe('PostDetailSidebar', () => {
     expect(screen.getByTestId('evaluation-row')).toBeVisible();
     expect(screen.queryByTestId('post-when-dock')).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Engagement' }));
+    // No measured history on the account: no tab, and never a guess.
+    expect(screen.queryByRole('button', { name: 'Typical views' })).toBeNull();
+  });
 
-    expect(screen.getByText('Estimated Engagement')).toBeVisible();
+  it("shows the account's own typical views before a post is live", async () => {
+    typicalViews.current = {
+      format: 'caption',
+      medianViews: 420,
+      sampleSize: 12,
+    };
+    render(
+      <PostDetailSidebar
+        {...baseProps}
+        post={
+          {
+            id: 'post-1',
+            platform: 'twitter',
+            status: PostStatus.SCHEDULED,
+          } as never
+        }
+      />,
+    );
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Typical views' }),
+    );
+
+    expect(screen.getByText('420')).toBeVisible();
+    expect(screen.getByText(/last 12 text posts/)).toBeVisible();
   });
 
   it('offers a Performance tab, not an estimate, once a post is published', async () => {
@@ -406,7 +444,7 @@ describe('PostDetailSidebar', () => {
       'href',
       'https://example.com/post',
     );
-    expect(screen.queryByRole('button', { name: 'Engagement' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Typical views' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Performance' }));
@@ -414,7 +452,6 @@ describe('PostDetailSidebar', () => {
     expect(screen.getByText('Measured post-1')).toBeVisible();
     expect(screen.getByText('Link clicks')).toBeVisible();
     expect(screen.getByRole('region', { name: 'Performance' })).toBeVisible();
-    expect(screen.queryByText('Estimated Engagement')).toBeNull();
   });
 
   it('renders lineage and review state when review metadata is present', () => {

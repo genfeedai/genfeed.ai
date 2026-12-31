@@ -1185,9 +1185,9 @@
       "published": "Publié",
       "schedule": "Programmer",
       "checks": "Vérifications",
-      "engagement": "Engagement",
       "performance": "Performances",
-      "details": "Détails"
+      "details": "Détails",
+      "typicalViews": "Vues habituelles"
     },
     "tiktokSettings": "Réglages TikTok",
     "youtubeSettings": "Réglages YouTube",
@@ -1243,7 +1243,9 @@
     "trackLinksError": "Impossible d’enregistrer le réglage des liens.",
     "linkClicks": "Clics",
     "linkUniqueClicks": "Clics uniques",
-    "linkStatsError": "Impossible de charger les clics des liens."
+    "linkStatsError": "Impossible de charger les clics des liens.",
+    "typicalViews": "Vues habituelles",
+    "typicalViewsBasis": "Médiane {format, select, video {des {count} dernières vidéos} image {des {count} dernières publications avec image} article {des {count} derniers articles} other {des {count} dernières publications texte}} de ce compte. Les résultats réels peuvent varier."
   },
   "generationFeedback": {
     "prompt": "Est-ce conforme à la marque ?",

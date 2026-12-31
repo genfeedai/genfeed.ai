@@ -1185,9 +1185,9 @@
       "published": "Publicado",
       "schedule": "Programar",
       "checks": "Comprobaciones",
-      "engagement": "Interacción",
       "performance": "Rendimiento",
-      "details": "Detalles"
+      "details": "Detalles",
+      "typicalViews": "Vistas habituales"
     },
     "tiktokSettings": "Ajustes de TikTok",
     "youtubeSettings": "Ajustes de YouTube",
@@ -1243,7 +1243,9 @@
     "trackLinksError": "No se pudo guardar el ajuste de enlaces.",
     "linkClicks": "Clics",
     "linkUniqueClicks": "Clics únicos",
-    "linkStatsError": "No se pudieron cargar los clics de los enlaces."
+    "linkStatsError": "No se pudieron cargar los clics de los enlaces.",
+    "typicalViews": "Vistas habituales",
+    "typicalViewsBasis": "Mediana de {format, select, video {los últimos {count} vídeos} image {las últimas {count} publicaciones con imagen} article {los últimos {count} artículos} other {las últimas {count} publicaciones de texto}} de esta cuenta. Los resultados reales pueden variar."
   },
   "generationFeedback": {
     "prompt": "¿Encaja con la marca?",
