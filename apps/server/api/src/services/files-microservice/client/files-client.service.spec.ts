@@ -673,7 +673,7 @@ describe('FilesClientService', () => {
       post.mockReturnValue(
         of({
           data: {
-            format: { duration: '12.5', size: 4096 },
+            format: { duration: '12.5', size: '4298484' },
             streams: [
               { codec_type: 'video', height: 1920, width: 1080 },
               { codec_type: 'audio' },
@@ -688,7 +688,7 @@ describe('FilesClientService', () => {
         duration: 12.5,
         hasAudio: true,
         height: 1920,
-        size: 4096,
+        size: 4298484,
         width: 1080,
       });
     });
@@ -705,6 +705,28 @@ describe('FilesClientService', () => {
         height: 0,
         size: 0,
         width: 0,
+      });
+    });
+
+    it('keeps the dimensions when the size cannot be read', async () => {
+      const { post, service } = createHarness();
+      post.mockReturnValue(
+        of({
+          data: {
+            format: { duration: '3', size: 'N/A' },
+            streams: [{ codec_type: 'video', height: 720, width: 1280 }],
+          },
+        }),
+      );
+
+      await expect(
+        service.extractMetadataFromUrl('https://cdn.test/a.mp4'),
+      ).resolves.toEqual({
+        duration: 3,
+        hasAudio: false,
+        height: 720,
+        size: 0,
+        width: 1280,
       });
     });
 
