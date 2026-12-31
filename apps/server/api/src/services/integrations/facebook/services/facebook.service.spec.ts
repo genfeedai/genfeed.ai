@@ -263,8 +263,7 @@ describe('FacebookService', () => {
       {
         params: {
           access_token: 'page-token',
-          fields:
-            'likes.summary(true),comments.summary(true),video_insights.metric(total_video_views)',
+          fields: 'likes.summary(true),comments.summary(true),video_insights',
         },
       },
     );
@@ -277,6 +276,36 @@ describe('FacebookService', () => {
     expect(result.learningMetrics?.metrics.shares?.availability).toBe(
       'unavailable',
     );
+  });
+
+  it('reads the views of a Reel from its plays, not the empty video count', async () => {
+    mockHttpService.get.mockReturnValue(
+      of({
+        data: {
+          id: 'reel-1',
+          likes: { summary: { total_count: 1 } },
+          comments: { summary: { total_count: 0 } },
+          video_insights: {
+            data: [
+              { name: 'total_video_views', values: [{ value: 0 }] },
+              { name: 'fb_reels_total_plays', values: [{ value: 5 }] },
+            ],
+          },
+        },
+      }),
+    );
+    const result = await service.getPostAnalytics(
+      'reel-1',
+      'page-token',
+      undefined,
+      true,
+    );
+    expect(result).toMatchObject({ views: 5, likes: 1, engagementRate: 20 });
+    expect(result.learningMetrics?.metrics.views).toEqual({
+      value: 5,
+      availability: 'observed',
+      source: 'fb_reels_total_plays',
+    });
   });
 
   it('publishes a video by URL using the supplied Page token without an invalid chunk transfer', async () => {

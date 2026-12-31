@@ -620,7 +620,7 @@ export class FacebookService {
           params: {
             access_token: pageAccessToken,
             fields: isVideo
-              ? 'likes.summary(true),comments.summary(true),video_insights.metric(total_video_views)'
+              ? 'likes.summary(true),comments.summary(true),video_insights'
               : 'reactions.summary(true),comments.summary(true),shares,insights.metric(post_media_view)',
           },
         }),
