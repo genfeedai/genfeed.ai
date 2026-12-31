@@ -54,6 +54,26 @@ describe('WorkflowExecutionOutputsController', () => {
     };
   }
 
+  it('lists the PDF a run made', async () => {
+    const { controller, findIngredients } = await setup({
+      createdAt: new Date('2026-12-16T10:41:00Z'),
+      id: 'run-1',
+    });
+    const book = { category: 'DOCUMENT', id: 'book', isDeleted: false };
+    findIngredients.mockImplementation(async ({ where }) =>
+      !where.isDeleted &&
+      fieldValues(where, 'category').some((category) =>
+        JSON.stringify(category).includes('"DOCUMENT"'),
+      )
+        ? [book]
+        : [],
+    );
+
+    await expect(
+      controller.getOutputs(tenantReadRequest(), memberUser, 'run-1'),
+    ).resolves.toEqual({ data: [{ ...book, nodeIds: [] }] });
+  });
+
   it('returns the media of a run the member can open', async () => {
     const { controller, findIngredients, findOneSelect } = await setup({
       createdAt: new Date('2026-12-16T10:41:00Z'),

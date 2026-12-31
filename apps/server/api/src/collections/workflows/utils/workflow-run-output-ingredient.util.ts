@@ -65,6 +65,7 @@ export const WORKFLOW_RUN_OUTPUT_CATEGORIES = [
   IngredientCategory.VIDEO,
   IngredientCategory.MUSIC,
   IngredientCategory.AUDIO,
+  IngredientCategory.DOCUMENT,
 ];
 
 /** The most media one run lists: a batch holds up to 100 items. */

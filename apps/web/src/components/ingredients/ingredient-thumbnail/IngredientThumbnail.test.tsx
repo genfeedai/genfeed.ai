@@ -49,6 +49,22 @@ describe('IngredientThumbnail', () => {
     mocks.grant = null;
   });
 
+  it('shows a page for a PDF, not a broken picture', () => {
+    mocks.grant = { url: 'https://cdn.test/documents/book' };
+    const { container } = render(
+      <IngredientThumbnail
+        alt="Our story"
+        ingredient={
+          { category: IngredientCategory.DOCUMENT, id: 'book' } as IIngredient
+        }
+      />,
+    );
+
+    expect(screen.getByRole('img', { name: 'Our story' })).toBeVisible();
+    expect(container.querySelector('.lucide-file-text')).not.toBeNull();
+    expect(container.querySelector('[data-src]')).toBeNull();
+  });
+
   it('shows the ingredient URL when no media grant is issued', () => {
     render(
       <IngredientThumbnail alt="Anna" ingredient={ingredient} size={40} />,

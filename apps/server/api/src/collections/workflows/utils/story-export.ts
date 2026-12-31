@@ -5,8 +5,9 @@ import { parseEditorRenderOutputMetadata } from '@genfeedai/contracts/interfaces
 import type { EventFilmItem } from '@genfeedai/prisma';
 import { traced } from '@libs/tracing/traced';
 
-export const exportStory = traced(
-  'exportStory',
+/** Renders a story film and stores it under `ingredientId`. */
+export const renderStory = traced(
+  'renderStory',
   async (
     queue: FileQueueService,
     base: string,
@@ -15,6 +16,7 @@ export const exportStory = traced(
     item: Pick<EventFilmItem, 'predictionId' | 'attempts' | 'id' | 'kind'>,
     onSubmitted: (id: string) => Promise<void>,
     title: string,
+    ingredientId: string = randomUUID(),
   ) => {
     const id = item.predictionId ?? `event-film-${item.id}-${item.attempts}`;
     if (!item.predictionId || !(await queue.findJobStatus(id))) {
@@ -24,7 +26,6 @@ export const exportStory = traced(
         base,
         item.kind === 'tv',
       );
-      const ingredientId = randomUUID();
       const job = await queue.processVideo({
         id,
         type: 'render-editor-composition',
@@ -48,10 +49,17 @@ export const exportStory = traced(
       if (job.jobId !== id) throw new Error('Unexpected film job');
       await onSubmitted(id);
     }
-    const result = await queue.waitForJob(id, 40 * 60_000);
-    return {
-      storageKey: parseEditorRenderOutputMetadata(result).s3Key,
-      costCents: 0,
-    };
+    return parseEditorRenderOutputMetadata(
+      await queue.waitForJob(id, 40 * 60_000),
+    );
   },
+);
+
+/** The film of an order, which keeps only where its file is stored. */
+export const exportStory = traced(
+  'exportStory',
+  async (...film: Parameters<typeof renderStory>) => ({
+    storageKey: (await renderStory(...film)).s3Key,
+    costCents: 0,
+  }),
 );

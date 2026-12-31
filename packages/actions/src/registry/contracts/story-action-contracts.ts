@@ -6,6 +6,18 @@ import {
   NON_EMPTY_STRING_SCHEMA,
   STRING_SCHEMA,
 } from './schema-builders';
+
+/** The link to what a step made, and the Library asset that keeps it. */
+const savedAssetSchema = (link: string) =>
+  closedObjectSchema(
+    {
+      id: STRING_SCHEMA,
+      status: STRING_SCHEMA,
+      [link]: NON_EMPTY_STRING_SCHEMA,
+    },
+    [link],
+  );
+
 export const STORY_ACTION_CONTRACTS = {
   'story.poster-overlay': {
     inputSchema: closedObjectSchema(
@@ -17,9 +29,7 @@ export const STORY_ACTION_CONTRACTS = {
       },
       ['imageUrl', 'title'],
     ),
-    outputSchema: closedObjectSchema({ posterUrl: NON_EMPTY_STRING_SCHEMA }, [
-      'posterUrl',
-    ]),
+    outputSchema: savedAssetSchema('posterUrl'),
   },
   'story.compose-film': {
     inputSchema: closedObjectSchema(
@@ -37,9 +47,7 @@ export const STORY_ACTION_CONTRACTS = {
       },
       ['clips', 'narration', 'title'],
     ),
-    outputSchema: closedObjectSchema({ videoUrl: NON_EMPTY_STRING_SCHEMA }, [
-      'videoUrl',
-    ]),
+    outputSchema: savedAssetSchema('videoUrl'),
   },
   'story.picture-book': {
     inputSchema: closedObjectSchema(
@@ -52,9 +60,7 @@ export const STORY_ACTION_CONTRACTS = {
       },
       ['scenes', 'title'],
     ),
-    outputSchema: closedObjectSchema({ pdfUrl: NON_EMPTY_STRING_SCHEMA }, [
-      'pdfUrl',
-    ]),
+    outputSchema: savedAssetSchema('pdfUrl'),
   },
   'story.radio-mix': {
     inputSchema: closedObjectSchema(
@@ -68,9 +74,7 @@ export const STORY_ACTION_CONTRACTS = {
       },
       ['narrationUrl'],
     ),
-    outputSchema: closedObjectSchema({ audioUrl: NON_EMPTY_STRING_SCHEMA }, [
-      'audioUrl',
-    ]),
+    outputSchema: savedAssetSchema('audioUrl'),
   },
   'story.generate-song': {
     inputSchema: closedObjectSchema(
@@ -83,8 +87,6 @@ export const STORY_ACTION_CONTRACTS = {
       },
       ['lyrics'],
     ),
-    outputSchema: closedObjectSchema({ songUrl: NON_EMPTY_STRING_SCHEMA }, [
-      'songUrl',
-    ]),
+    outputSchema: savedAssetSchema('songUrl'),
   },
 };
