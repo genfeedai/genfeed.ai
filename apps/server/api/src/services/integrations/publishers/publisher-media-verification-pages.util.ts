@@ -103,7 +103,8 @@ export function parseFacebookFeedVerificationPage(
       : 'other';
     items.push({
       createdAt: verificationTimestamp(post.created_time),
-      hasMedia: mediaKind !== 'other',
+      // An album or link share is `other` and still not a text-only post.
+      hasMedia: attachments.length > 0,
       id:
         mediaKind === 'video' && attachment
           ? verificationId(verificationRecord(attachment.target).id)

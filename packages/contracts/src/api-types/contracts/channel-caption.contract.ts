@@ -12,6 +12,7 @@
  * the ceiling is an error. A warning is given only when the account is known
  * to have no long posts; the provider has the last word.
  */
+import { CredentialPlatform } from '../..';
 import type { ChannelValidationIssue } from './channel-setting-validation.contract';
 import { measurePlatformText } from './platform-text-length.contract';
 
@@ -51,6 +52,7 @@ interface CaptionRuleInput {
   caption?: string | null;
   /** What the channel says about the connected account; unset when unknown. */
   hasLongPosts?: boolean;
+  media?: readonly unknown[];
 }
 
 /** X caption lengths: replies and thread posts keep `maxLength`. */
@@ -100,6 +102,21 @@ export function validateCaption(
       code: 'channel_target.caption_required',
       field: 'caption',
       message: `${capability.label} requires caption text.`,
+      severity: 'error',
+    });
+  }
+
+  // The caption is optional beside a photo or video, but it is all a Facebook
+  // post without media has.
+  if (
+    capability.platform === CredentialPlatform.FACEBOOK &&
+    !input.media?.length &&
+    caption.trim().length === 0
+  ) {
+    errors.push({
+      code: 'channel_target.caption_required',
+      field: 'caption',
+      message: `${capability.label} posts need text or media.`,
       severity: 'error',
     });
   }

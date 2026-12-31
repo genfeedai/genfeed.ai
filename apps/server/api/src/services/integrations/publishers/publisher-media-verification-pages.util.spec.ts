@@ -148,9 +148,15 @@ describe('parseFacebookFeedVerificationPage', () => {
       ],
       paging: { cursors: { after: 'next-page' }, next: 'https://graph/next' },
     });
-    expect(page.items.map(({ id, mediaKind }) => ({ id, mediaKind }))).toEqual([
-      { id: '123_2', mediaKind: 'other' },
-      { id: '123_3', mediaKind: 'other' },
+    expect(
+      page.items.map(({ hasMedia, id, mediaKind }) => ({
+        hasMedia,
+        id,
+        mediaKind,
+      })),
+    ).toEqual([
+      { hasMedia: false, id: '123_2', mediaKind: 'other' },
+      { hasMedia: true, id: '123_3', mediaKind: 'other' },
     ]);
     expect(page.nextCursor).toBe('next-page');
   });

@@ -3,6 +3,8 @@ import { PostsService } from '@api/collections/posts/services/posts.service';
 import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
 import { BasePublisherService } from '@api/services/integrations/publishers/base-publisher.service';
 import type {
+  MediaInfo,
+  PostValidationResult,
   PublishContext,
   PublishResult,
   ThreadChild,
@@ -12,8 +14,13 @@ import {
   withErrorKind,
 } from '@api/services/integrations/publishers/publish-error.util';
 import { verifyMediaPublish } from '@api/services/integrations/publishers/publisher-media-verification.util';
+import { verifyProviderPublish } from '@api/services/integrations/publishers/publisher-verification.util';
 import { mapMetaFailure } from '@api/services/integrations/publishers/social-publish-error.mappers';
-import { CredentialPlatform, PublishErrorKind } from '@genfeedai/contracts';
+import {
+  CredentialPlatform,
+  PostCategory,
+  PublishErrorKind,
+} from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -24,7 +31,7 @@ import { Injectable } from '@nestjs/common';
 @Injectable()
 export class FacebookPublisherService extends BasePublisherService {
   readonly platform = CredentialPlatform.FACEBOOK;
-  readonly supportsTextOnly = false;
+  readonly supportsTextOnly = true;
   readonly supportsImages = true;
   readonly supportsVideos = true;
   readonly supportsCarousel = false;
@@ -42,9 +49,9 @@ export class FacebookPublisherService extends BasePublisherService {
   /**
    * Whether an earlier, unconfirmed publish landed on the Page.
    *
-   * Matches the exact caption and media kind (photo or video) among the Page's
-   * published feed items created since the attempt began. The Page is the one
-   * the credential is connected to.
+   * Matches the exact caption and media kind (photo, video or none) among the
+   * Page's published feed items created since the attempt began. The Page is
+   * the one the credential is connected to.
    */
   async verifyPublished(
     context: PublishContext,
@@ -57,23 +64,25 @@ export class FacebookPublisherService extends BasePublisherService {
         'Provider verification lacks exact Facebook page/media proof',
       );
     }
-    const found = await verifyMediaPublish(
-      attemptStartedAt,
-      (cursor) =>
-        this.facebookService.listPublishVerificationPage(
-          context.organizationId,
-          context.brandId,
-          context.credential.id,
-          pageId,
-          attemptStartedAt,
-          cursor,
-        ),
-      {
-        mediaCount: 1,
-        mediaKind: mediaShape.isImagePost ? 'image' : 'video',
-        text: this.sanitizeDescription(context.post.description),
-      },
-    );
+    const readPage = (cursor?: string) =>
+      this.facebookService.listPublishVerificationPage(
+        context.organizationId,
+        context.brandId,
+        context.credential.id,
+        pageId,
+        attemptStartedAt,
+        cursor,
+      );
+    const text = this.sanitizeDescription(context.post.description);
+    const found = mediaShape.hasIngredients
+      ? await verifyMediaPublish(attemptStartedAt, readPage, {
+          mediaCount: 1,
+          mediaKind: mediaShape.isImagePost ? 'image' : 'video',
+          text,
+        })
+      : await verifyProviderPublish(context, attemptStartedAt, readPage, {
+          text,
+        });
     return found
       ? this.createSuccessResult(
           found.id,
@@ -81,6 +90,29 @@ export class FacebookPublisherService extends BasePublisherService {
           this.buildPostUrl(found.id, context.credential),
         )
       : null;
+  }
+
+  /**
+   * A post without media is its text, so it needs some. A photo or video post
+   * that lost its media is refused, not published as bare text.
+   */
+  override validatePost(
+    context: PublishContext,
+    mediaInfo: MediaInfo,
+  ): PostValidationResult {
+    if (!mediaInfo.hasIngredients) {
+      if (context.post.category !== PostCategory.TEXT) {
+        return {
+          error: 'Facebook photo and video posts need their media attached',
+          valid: false,
+        };
+      }
+      if (!this.sanitizeDescription(context.post.description).trim()) {
+        return { error: 'Facebook posts need text or media', valid: false };
+      }
+    }
+
+    return super.validatePost(context, mediaInfo);
   }
 
   /**
@@ -152,7 +184,13 @@ export class FacebookPublisherService extends BasePublisherService {
       // Sanitize HTML to plain text - Facebook doesn't support HTML markup
       const caption = this.sanitizeDescription(post.description);
 
-      if (mediaInfo.isImagePost) {
+      if (!mediaInfo.hasIngredients) {
+        externalId = await this.facebookService.createTextPost(
+          pageId,
+          targetPage.accessToken,
+          caption,
+        );
+      } else if (mediaInfo.isImagePost) {
         // Upload single image with caption
         externalId = await this.facebookService.uploadImage(
           pageId,

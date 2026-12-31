@@ -210,19 +210,19 @@ export const integrations: Integration[] = [
   },
   {
     description:
-      'Posts with images or video, written once and published to your Facebook Page.',
+      'Text, image and video posts, written once and published to your Facebook Page.',
     features: [
-      'Posts images and video to your Page',
+      'Posts text, images and video to your Page',
       'Writes the post text in your brand voice',
       'Follow-up text posts as comments under the post',
       'Results for each post appear in your Genfeed analytics',
     ],
-    formats: 'Image, video',
+    formats: 'Text, image, video',
     icon: 'FacebookIcon',
     name: 'Facebook',
     results: 'Post results',
     slug: 'facebook',
-    tagline: 'Image and video posts for your Facebook Page',
+    tagline: 'Text, image and video posts for your Facebook Page',
     workflow: [
       {
         description: 'Tell your agent what the Page should say.',
