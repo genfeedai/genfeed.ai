@@ -283,6 +283,19 @@ it('leaves toolbar clicks available to the brand and score popup', () => {
   expect(state.opensPanelOnClick).toBe(false);
 });
 
+it('opens generated media the page hands over', async () => {
+  const opened = vi.spyOn(chrome.tabs, 'create');
+
+  expect(
+    await dispatch({
+      event: 'openGeneratedMedia',
+      media: { url: 'https://cdn.example/reply.mp4' },
+    }),
+  ).toEqual({ success: true });
+  expect(opened).toHaveBeenCalledWith({ url: 'https://cdn.example/reply.mp4' });
+  opened.mockRestore();
+});
+
 describe('shortcuts', () => {
   it.each(['REPLY', 'REMIX'])(
     'opens %s on the clicking tab inside the click and retries a cold panel',
