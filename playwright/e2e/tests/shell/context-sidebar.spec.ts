@@ -344,6 +344,9 @@ test.describe('Context sidebar — selection driven', () => {
     authenticatedPage: page,
   }, testInfo) => {
     await mockLibraryData(page);
+    await page.route('**/ingredients/*/review-requests', (route) =>
+      route.fulfill({ json: { data: [] } }),
+    );
     await page.setViewportSize({ height: 900, width: 1440 });
     await page.goto(brandPath(APP_ROUTES.LIBRARY.IMAGES), {
       waitUntil: 'domcontentloaded',
