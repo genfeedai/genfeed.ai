@@ -629,6 +629,13 @@ describe('OAuthAuthorizeService', () => {
       ]);
     });
 
+    it('can read posts and connected accounts with no write access', async () => {
+      expect(await reconnect('posts:read credentials:read')).toEqual([
+        'posts:read',
+        'credentials:read',
+      ]);
+    });
+
     it('is not capped at registration when consent adds workflows', async () => {
       expect(
         await reconnect(`${oldRequest} workflows:read workflows:write`),
@@ -1286,6 +1293,8 @@ describe('Admin endpoint grant', () => {
         'organization-settings:write',
         'brand-settings:write',
         'ads:read',
+        'posts:read',
+        'credentials:read',
         ...MCP_MODULE_SCOPES,
       ]);
       expect(key.metadata).toMatchObject({ mcpAccessMode: 'standard' });

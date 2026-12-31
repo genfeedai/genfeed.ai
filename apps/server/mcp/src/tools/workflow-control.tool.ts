@@ -48,10 +48,8 @@ function requiredBooleanArg(
 }
 
 function textDataResult(label: string, payload: unknown, name: string) {
-  const failure = executionFailureResult(payload);
   return {
-    ...failure,
-    structuredContent: { data: payload, ...failure.structuredContent },
+    structuredContent: { data: payload },
     content: [
       {
         text: `${label}:\n\n${toolDataText(payload, name)}`,
@@ -79,7 +77,16 @@ export function handleWorkflowControlTool(
     },
     get_workflow_run: async (a) => {
       const run = await client.getWorkflowRun(requiredStringArg(a, 'runId'));
-      return textDataResult('Workflow run', run, name);
+      const result = textDataResult('Workflow run', run, name);
+      const failure = executionFailureResult(run);
+      return {
+        ...result,
+        ...failure,
+        structuredContent: {
+          ...result.structuredContent,
+          ...failure.structuredContent,
+        },
+      };
     },
     install_system_workflow: async (a) => {
       const workflow = await client.installSystemWorkflow({
