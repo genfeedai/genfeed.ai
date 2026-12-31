@@ -170,9 +170,15 @@ for (const viewport of [
         exact: true,
       });
       await expect(expand).toBeVisible();
+      // Closing the sidebar hides its menu; the rail of pages stays.
+      const railBounds = await sidebar
+        .getByTestId('app-sidebar-rail')
+        .boundingBox();
+      expect(railBounds?.width).toBeLessThan(100);
       await expect
-        .poll(async () => (await sidebar.boundingBox())?.width ?? 0)
-        .toBeLessThan(10);
+        .poll(async () => (await sidebar.boundingBox())?.width)
+        .toBe(railBounds?.width);
+      await expect(sidebar.getByTestId('app-sidebar-menu')).toBeHidden();
       await expand.click();
       await expect
         .poll(async () => (await sidebar.boundingBox())?.width ?? 0)
