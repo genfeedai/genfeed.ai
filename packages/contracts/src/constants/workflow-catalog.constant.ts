@@ -300,3 +300,18 @@ export function workflowCatalogProblems(
   }
   return problems;
 }
+
+/**
+ * Pinned workflows the app does not offer. Each starts another workflow, which only
+ * the runner of the gift films knows, so they stay pinned for those films.
+ */
+const WITHHELD_WORKFLOW_KEYS: ReadonlySet<string> = new Set([
+  'story-film-render',
+  'story-film-scenes',
+  'story-radio-play',
+]);
+
+/** Whether the app, the API, MCP and the store may offer a pinned workflow. */
+export function isOfferedCatalogWorkflow(key: string): boolean {
+  return !WITHHELD_WORKFLOW_KEYS.has(key);
+}

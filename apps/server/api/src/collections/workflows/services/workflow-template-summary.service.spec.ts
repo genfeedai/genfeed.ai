@@ -108,9 +108,7 @@ describe('WorkflowTemplateSummaryService', () => {
       // It refreshes a saved source.
       'source-maintenance',
       'story-credits-song',
-      'story-film-render',
       'story-film-speech',
-      'story-radio-play',
       'ugc-creator-swap',
       // It changes a draft.
       'weekly-brand-ai-content-loop',

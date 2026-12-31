@@ -9,7 +9,10 @@ import {
   previewCatalogWorkflowTemplates,
   WORKFLOW_TEMPLATES,
 } from '@api/collections/workflows/templates/workflow-templates';
-import type { WorkflowCatalogWorkflow } from '@genfeedai/contracts/constants/workflow-catalog.constant';
+import {
+  isOfferedCatalogWorkflow,
+  type WorkflowCatalogWorkflow,
+} from '@genfeedai/contracts/constants/workflow-catalog.constant';
 import type {
   IRepoSyncItem,
   IRepoSyncReview,
@@ -76,23 +79,25 @@ export class AdminWorkflowSyncService {
     const workflows = this.readWorkflows(archive.files);
     const next = previewCatalogWorkflowTemplates(workflows);
 
-    const items: IRepoSyncItem[] = workflows.map((workflow) => {
-      const current = WORKFLOW_TEMPLATES[workflow.key];
-      const after = next[workflow.key];
-      const change: RepoSyncChange = !current
-        ? 'new'
-        : stableStringify(current) === stableStringify(after)
-          ? 'unchanged'
-          : 'updated';
-      return {
-        after: toLines(after),
-        before: current ? toLines(current) : undefined,
-        change,
-        key: workflow.key,
-        label: workflow.label,
-        path: `workflows/${workflow.key}/workflow.json`,
-      };
-    });
+    const items: IRepoSyncItem[] = workflows
+      .filter(({ key }) => isOfferedCatalogWorkflow(key))
+      .map((workflow) => {
+        const current = WORKFLOW_TEMPLATES[workflow.key];
+        const after = next[workflow.key];
+        const change: RepoSyncChange = !current
+          ? 'new'
+          : stableStringify(current) === stableStringify(after)
+            ? 'unchanged'
+            : 'updated';
+        return {
+          after: toLines(after),
+          before: current ? toLines(current) : undefined,
+          change,
+          key: workflow.key,
+          label: workflow.label,
+          path: `workflows/${workflow.key}/workflow.json`,
+        };
+      });
 
     if (!dryRun) {
       await this.pins.save({
@@ -150,6 +155,7 @@ export class AdminWorkflowSyncService {
       }
       if (
         !found.length &&
+        isOfferedCatalogWorkflow(key) &&
         !Object.hasOwn(
           previewCatalogWorkflowTemplates([
             workflow as WorkflowCatalogWorkflow,

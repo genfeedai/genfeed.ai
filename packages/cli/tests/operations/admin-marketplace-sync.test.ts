@@ -7,7 +7,10 @@ import { ListingStatus } from '@genfeedai/contracts';
 import type { PresetCatalogEntry } from '@genfeedai/contracts/constants/preset-catalog.constant';
 import type { PromptCatalogPrompt } from '@genfeedai/contracts/constants/prompt-catalog.constant';
 import { PROMPT_CATALOG_DATA } from '@genfeedai/contracts/constants/prompt-catalog.generated';
-import type { WorkflowCatalogWorkflow } from '@genfeedai/contracts/constants/workflow-catalog.constant';
+import {
+  isOfferedCatalogWorkflow,
+  type WorkflowCatalogWorkflow,
+} from '@genfeedai/contracts/constants/workflow-catalog.constant';
 import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import type { PresetExample } from '@genfeedai/contracts/interfaces/elements/preset-example.interface';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -429,10 +432,17 @@ describe('operations/admin-marketplace-sync', () => {
       });
     });
 
-    it('lists every pinned catalog workflow once', () => {
+    it('lists every offered catalog workflow once', () => {
       const drafts = buildWorkflowListings();
 
-      expect(drafts).toHaveLength(WORKFLOW_CATALOG_DATA.length);
+      const slugs = drafts.map((draft) => draft.packageSlug);
+      expect(drafts).toHaveLength(
+        WORKFLOW_CATALOG_DATA.filter(({ key }) => isOfferedCatalogWorkflow(key)).length
+      );
+      expect(slugs.some((slug) => slug.includes('story-film-render'))).toBe(false);
+      expect(slugs.some((slug) => slug.includes('story-film-scenes'))).toBe(false);
+      expect(slugs.some((slug) => slug.includes('story-radio-play'))).toBe(false);
+
       expect(new Set(drafts.map((draft) => draft.packageSlug)).size).toBe(drafts.length);
       expect(drafts.every((draft) => draft.type === 'workflow' && draft.price === 0)).toBe(true);
     });

@@ -8,7 +8,10 @@ import {
 } from '@genfeedai/contracts/constants/preset-catalog.constant';
 import type { PromptCatalogPrompt } from '@genfeedai/contracts/constants/prompt-catalog.constant';
 import { PROMPT_CATALOG_DATA } from '@genfeedai/contracts/constants/prompt-catalog.generated';
-import type { WorkflowCatalogWorkflow } from '@genfeedai/contracts/constants/workflow-catalog.constant';
+import {
+  isOfferedCatalogWorkflow,
+  type WorkflowCatalogWorkflow,
+} from '@genfeedai/contracts/constants/workflow-catalog.constant';
 import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import type { PresetExample } from '@genfeedai/contracts/interfaces/elements/preset-example.interface';
 import {
@@ -262,7 +265,7 @@ export function buildWorkflowListing(workflow: WorkflowCatalogWorkflow): Listing
 export function buildWorkflowListings(
   catalog: readonly WorkflowCatalogWorkflow[] = WORKFLOW_CATALOG_DATA
 ): ListingDraft[] {
-  return catalog.map(buildWorkflowListing);
+  return catalog.filter(({ key }) => isOfferedCatalogWorkflow(key)).map(buildWorkflowListing);
 }
 
 interface SkillMetadata {
