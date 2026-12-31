@@ -22,7 +22,7 @@ import EconomicsPeriodFilter from '@protected/economics/economics-period-filter'
 import { DEFAULT_ECONOMICS_PERIOD_DAYS } from '@protected/economics/economics-report.util';
 import { useUnitEconomicsReport } from '@protected/economics/unit-economics/use-unit-economics-report';
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
-import { Alert } from '@ui/primitives/alert';
+import LazyLoadingFallback from '@ui/loading/fallback/LazyLoadingFallback';
 import { Button } from '@ui/primitives/button';
 import DateRangePicker from '@ui/primitives/date-range-picker';
 import { Building2, Settings } from 'lucide-react';
@@ -77,12 +77,12 @@ function OrganizationDetailPageContent({
     periodDays: spendingPeriodDays,
   });
 
-  // Every branch declares the same chrome mode so the topbar never flips
-  // between the missing-id and loaded states.
+  // The prerendered shell has no id yet. It declares the same chrome mode, so
+  // the topbar never flips when the id arrives.
   if (!organizationId) {
     return (
       <AdminPageShell title={translate('detailTitle')} icon={Building2}>
-        <Alert variant="warning">{translate('missingId')}</Alert>
+        <LazyLoadingFallback className="min-h-0" />
       </AdminPageShell>
     );
   }
