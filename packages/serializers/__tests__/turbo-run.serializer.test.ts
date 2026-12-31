@@ -10,8 +10,12 @@ import { describe, expect, it } from 'vitest';
 describe('TurboRunSerializer', () => {
   // Approvals finds a draft's accounts through the brand of its run, so a
   // dropped field leaves every social draft without an account to approve.
-  it('sends every field of a review run', () => {
-    const summary: Omit<Required<ITurboRunSummary>, 'id'> = {
+  it('sends every field the API builds for a review run', () => {
+    // Nothing fills `completedItems` or `totalItems`; the counts replaced them.
+    const summary: Omit<
+      Required<ITurboRunSummary>,
+      'completedItems' | 'id' | 'totalItems'
+    > = {
       brandId: 'brand-1',
       completedAt: '2026-12-30T12:30:00.000Z',
       completedCount: 1,
