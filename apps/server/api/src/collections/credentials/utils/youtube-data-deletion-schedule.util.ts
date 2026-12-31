@@ -1,4 +1,5 @@
 import { CredentialPlatform, type Prisma } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -22,45 +23,51 @@ export function disconnectDeletionDate(now: Date): Date {
  * A dated channel that still holds a token is revoked by the next retention
  * sweep. An earlier date is kept.
  */
-export async function scheduleYoutubeDataDeletion(
-  tx: Prisma.TransactionClient,
-  where: Prisma.CredentialWhereInput,
-  now = new Date(),
-): Promise<void> {
-  // sql-risk-audit: ignore bulk-write-tenant-review -- The caller's filter names the organization, brand or person being deleted; must include disconnected rows.
-  // tenant-scope-ignore: the caller's filter names what is being deleted and must include disconnected rows
-  await tx.credential.updateMany({
-    data: { dataDeletionDueAt: disconnectDeletionDate(now) },
-    where: {
-      AND: [where],
-      dataDeletionDueAt: null,
-      platform: CredentialPlatform.YOUTUBE,
-    },
-  });
-}
+export const scheduleYoutubeDataDeletion = traced(
+  'scheduleYoutubeDataDeletion',
+  async (
+    tx: Prisma.TransactionClient,
+    where: Prisma.CredentialWhereInput,
+    now = new Date(),
+  ): Promise<void> => {
+    // sql-risk-audit: ignore bulk-write-tenant-review -- The caller's filter names the organization, brand or person being deleted; must include disconnected rows.
+    // tenant-scope-ignore: the caller's filter names what is being deleted and must include disconnected rows
+    await tx.credential.updateMany({
+      data: { dataDeletionDueAt: disconnectDeletionDate(now) },
+      where: {
+        AND: [where],
+        dataDeletionDueAt: null,
+        platform: CredentialPlatform.YOUTUBE,
+      },
+    });
+  },
+);
 
 /**
  * Connecting a channel again in the same brand keeps its data. Another brand
  * connecting that channel is a separate consent and saves nothing of this one.
  */
-export async function keepReauthorizedYoutubeData(
-  tx: Prisma.TransactionClient,
-  connected: {
-    brandId: string | null;
-    externalId: string;
-    id: string;
-    organizationId: string;
-  },
-): Promise<void> {
-  const { brandId, externalId, id, organizationId } = connected;
-  // tenant-scope-ignore: bound to one organization and must include disconnected rows
-  await tx.credential.updateMany({
-    data: { dataDeletionDueAt: null },
-    where: {
-      dataDeletionDueAt: { not: null },
-      organizationId,
-      platform: CredentialPlatform.YOUTUBE,
-      OR: [{ id }, ...(brandId ? [{ brandId, externalId }] : [])],
+export const keepReauthorizedYoutubeData = traced(
+  'keepReauthorizedYoutubeData',
+  async (
+    tx: Prisma.TransactionClient,
+    connected: {
+      brandId: string | null;
+      externalId: string;
+      id: string;
+      organizationId: string;
     },
-  });
-}
+  ): Promise<void> => {
+    const { brandId, externalId, id, organizationId } = connected;
+    // tenant-scope-ignore: bound to one organization and must include disconnected rows
+    await tx.credential.updateMany({
+      data: { dataDeletionDueAt: null },
+      where: {
+        dataDeletionDueAt: { not: null },
+        organizationId,
+        platform: CredentialPlatform.YOUTUBE,
+        OR: [{ id }, ...(brandId ? [{ brandId, externalId }] : [])],
+      },
+    });
+  },
+);

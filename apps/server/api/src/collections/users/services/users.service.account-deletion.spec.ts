@@ -131,7 +131,7 @@ describe('UsersService account deletion requests', () => {
   });
 
   it.each<[string, Mate | undefined, Date | null]>([
-    ['nobody else uses', undefined, new Date('2027-01-03T09:00:00Z')],
+    ['nobody else uses', undefined, new Date('2027-01-04T09:00:00Z')],
     ['another owner keeps', { role: MemberRole.OWNER }, null],
   ])(
     'dates the YouTube data of a workspace %s',

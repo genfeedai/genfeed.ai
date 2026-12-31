@@ -125,6 +125,7 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
     await prisma.user.create({
       data: {
         email: 'operator@example.test',
+        handle: 'operator',
         id: 'operator-1',
         platformRole: 'SUPERADMIN',
       } as never,
