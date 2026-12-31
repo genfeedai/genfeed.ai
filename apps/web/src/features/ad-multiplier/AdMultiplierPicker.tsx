@@ -30,10 +30,12 @@ import AdMultiplierPrice from '@/features/ad-multiplier/AdMultiplierPrice';
 import AdMultiplierVideo from '@/features/ad-multiplier/AdMultiplierVideo';
 import AdMultiplierVoicesField from '@/features/ad-multiplier/AdMultiplierVoicesField';
 import {
+  checkAdMultiplierVideo,
   countAdMultiplierVersions,
   EMPTY_AD_MULTIPLIER_PICKS,
   getMissingVoiceSuppliers,
   getUsableVoices,
+  hasAdMultiplierEdit,
   resolvePickedVoices,
   toAdMultiplierSelection,
 } from '@/features/ad-multiplier/ad-multiplier.util';
@@ -124,10 +126,35 @@ export default function AdMultiplierPicker({
   const versionCount = countAdMultiplierVersions(selection);
   const isPriceable =
     versionCount > 0 && versionCount <= AD_MULTIPLIER_MAX_VERSIONS;
+  const {
+    limits,
+    problem,
+    video: measured,
+  } = checkAdMultiplierVideo(video, picks.modelKey);
+  const limitText =
+    problem === 'length'
+      ? translate('videoLength', {
+          max: limits.seconds.max,
+          min: limits.seconds.min,
+          seconds: Math.round((measured.duration ?? 0) * 10) / 10,
+        })
+      : problem === 'size'
+        ? translate('videoSize', {
+            height: String(measured.height),
+            side: limits.sidePx.min,
+            width: String(measured.width),
+          })
+        : translate('videoLimits', {
+            max: limits.seconds.max,
+            min: limits.seconds.min,
+            side: limits.sidePx.min,
+          });
+  // The API would refuse this price for the same reason, so it is not asked.
+  const isVideoRefused = Boolean(problem) && hasAdMultiplierEdit(selection);
   const price = useAdMultiplierQuote(
     brandId,
     selection,
-    isPriceable && !isVoicePending,
+    isPriceable && !isVoicePending && !isVideoRefused,
   );
 
   const change = (patch: Partial<AdMultiplierPicks>) => {
@@ -241,6 +268,9 @@ export default function AdMultiplierPicker({
           />
         </div>
         <div className="flex min-w-0 flex-col gap-6 md:flex-1">
+          <InlineMessage size="xs" tone={problem ? 'error' : 'muted'}>
+            {limitText}
+          </InlineMessage>
           <AdMultiplierPeopleField
             images={images}
             onOpenLibrary={() => setLibraryTarget('person')}
@@ -294,7 +324,7 @@ export default function AdMultiplierPicker({
       <DialogFooter className="flex-col items-stretch border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 flex-1">
           <AdMultiplierPrice
-            error={price.error}
+            error={isVideoRefused ? limitText : price.error}
             isLoading={price.isLoading}
             quote={price.quote}
             versionCount={versionCount}

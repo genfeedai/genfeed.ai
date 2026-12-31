@@ -6,6 +6,7 @@ import type {
   AdMultiplierVersion,
 } from '@genfeedai/contracts/api-types/contracts/ad-multiplier-run.contract';
 import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
+import type { SourceVideoEditLimits } from '@genfeedai/contracts/constants';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import type { ReactNode, RefObject } from 'react';
 
@@ -52,6 +53,13 @@ export interface AdMultiplierDialogProps {
   onClose: () => void;
   onCreatePost: (video: IIngredient) => void;
   video: IIngredient;
+}
+
+/** What an avatar or a change needs of the video, and what is wrong with it. */
+export interface AdMultiplierVideoCheck {
+  limits: SourceVideoEditLimits;
+  problem?: 'length' | 'size';
+  video: { duration?: number; height?: number; width?: number };
 }
 
 export interface AdMultiplierPickerProps {

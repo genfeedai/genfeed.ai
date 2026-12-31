@@ -4,16 +4,19 @@ import type {
   AdMultiplierVersion,
 } from '@genfeedai/contracts/api-types/contracts/ad-multiplier-run.contract';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import type { Voice } from '@models/ingredients/voice.model';
 import { describe, expect, it } from 'vitest';
 import {
   AD_MULTIPLIER_MODELS,
+  checkAdMultiplierVideo,
   countAdMultiplierVersions,
   EMPTY_AD_MULTIPLIER_PICKS,
   getMissingVoiceSuppliers,
   getNewAvatarPrice,
   getUsableVoices,
   groupLatestVersions,
+  hasAdMultiplierEdit,
   hasNewReadyVersion,
   isAdMultiplierRunLive,
   resolvePickedVoices,
@@ -302,5 +305,53 @@ describe('getNewAvatarPrice', () => {
     expect(getNewAvatarPrice(quote([{}, { credits: 95 }]))).toBeNull();
     expect(getNewAvatarPrice(quote([{ lookId: 'original' }]))).toBeNull();
     expect(getNewAvatarPrice(quote([{ kind: 'translation' }]))).toBeNull();
+  });
+});
+
+describe('the limits of the video', () => {
+  const FLASH = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH;
+  const MUSE = MODEL_KEYS.FAL_META_MUSE_VIDEO_2;
+  const check = (
+    metadata: { duration?: number; height?: number; width?: number },
+    modelUsed?: string,
+    modelKey?: string,
+  ) =>
+    checkAdMultiplierVideo(
+      { id: 'video-1', metadata, modelUsed } as unknown as IIngredient,
+      modelKey,
+    );
+  const hd = { height: 1280, width: 720 };
+
+  it.each([
+    ['takes a clip of 30 seconds', { ...hd, duration: 30 }, undefined],
+    ['refuses 45 seconds', { ...hd, duration: 45 }, 'length'],
+    ['refuses 480 pixels', { duration: 10, height: 854, width: 480 }, 'size'],
+    ['leaves an unknown size to the API', { duration: 10 }, undefined],
+  ])('%s', (_name, metadata, problem) => {
+    const result = check(metadata);
+    expect(result.problem).toBe(problem);
+    expect(result.limits.seconds).toEqual({ max: 30, min: 3 });
+    expect(result.limits.sidePx.min).toBe(700);
+  });
+
+  it('goes on to Kling 4.0 when the model of the original cannot take it', () => {
+    expect(check({ ...hd, duration: 25 }, FLASH).problem).toBeUndefined();
+    expect(check({ ...hd, duration: 25 }, FLASH, FLASH).problem).toBe('length');
+  });
+
+  it('takes a small video that its own model can edit', () => {
+    const small = { duration: 10, height: 854, width: 480 };
+    expect(check(small, MUSE).problem).toBeUndefined();
+    expect(check(small, undefined, MUSE).problem).toBeUndefined();
+  });
+
+  it('only applies when the footage itself changes', () => {
+    expect(hasAdMultiplierEdit(select({ languages: ['es'] }))).toBe(false);
+    expect(hasAdMultiplierEdit(select({ imageIds: ['maya'] }))).toBe(true);
+    expect(
+      hasAdMultiplierEdit(
+        select({ changes: { product: { instruction: 'a bottle' } } }),
+      ),
+    ).toBe(true);
   });
 });
