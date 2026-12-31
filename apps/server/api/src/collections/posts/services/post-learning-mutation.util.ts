@@ -624,6 +624,16 @@ function approvalScope({ material, row }: PostSnapshot) {
   };
 }
 
+/** What a running delivery records on its own post; nobody approves these. */
+const DELIVERY_RECORD_KEYS: ReadonlySet<string> = new Set([
+  'externalShortcode',
+]);
+
+function isDeliveryRecord(dto: PostUpdateInput): boolean {
+  const keys = Object.keys(dto);
+  return keys.length > 0 && keys.every((key) => DELIVERY_RECORD_KEYS.has(key));
+}
+
 export async function patchPostWithLearning(
   tx: Prisma.TransactionClient,
   context: PostLearningMutationContext,
@@ -687,6 +697,7 @@ export async function patchPostWithLearning(
   const currentSource = plan.rows.find((row) => row.id === id);
   for (const row of plan.rows)
     if (
+      !isDeliveryRecord(dto) &&
       (row.id === id || plan.childIds.includes(row.id)) &&
       row.publishApprovalId &&
       context.publishApprovalsService
