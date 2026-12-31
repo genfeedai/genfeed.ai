@@ -253,7 +253,7 @@ export default function DesktopWorkspaceSettings() {
                 leading={
                   <Folder
                     aria-hidden="true"
-                    className="mt-0.5 size-4 text-muted-foreground"
+                    className="size-4 shrink-0 text-muted-foreground"
                   />
                 }
                 meta={

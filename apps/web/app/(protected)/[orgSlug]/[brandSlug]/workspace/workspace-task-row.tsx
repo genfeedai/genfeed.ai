@@ -30,7 +30,7 @@ export function WorkspaceTaskRow({ onOpen, task }: WorkspaceTaskRowProps) {
         <span
           aria-hidden="true"
           className={cn(
-            'mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full',
+            'size-2.5 shrink-0 rounded-full',
             getTaskStateDotClass(task),
           )}
         />

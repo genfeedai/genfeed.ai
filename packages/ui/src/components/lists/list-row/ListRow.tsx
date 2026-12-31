@@ -27,7 +27,7 @@ function ListRowContent({
   'description' | 'leading' | 'meta' | 'title' | 'trailing'
 >) {
   return (
-    <div className="flex items-start gap-3">
+    <div className="flex items-center gap-3">
       {leading}
 
       <div className="min-w-0 flex-1">
@@ -46,7 +46,7 @@ function ListRowContent({
         ) : null}
       </div>
 
-      {trailing ? <div className="shrink-0 self-center">{trailing}</div> : null}
+      {trailing ? <div className="shrink-0">{trailing}</div> : null}
     </div>
   );
 }
