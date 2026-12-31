@@ -10,7 +10,6 @@ import {
   PopoverTrigger,
 } from '@ui/primitives/popover';
 import { Separator } from '@ui/primitives/separator';
-import { SidebarActiveHighlight } from '@ui/primitives/sidebar-active-highlight';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import { Ellipsis, Lock, Pin, SlidersHorizontal } from 'lucide-react';
@@ -142,15 +141,14 @@ export default function AppSidebarMore({
               ? `${translate('more')}, ${unreadLabels.join(', ')}`
               : translate('more')
           }
-          className="relative shrink-0 rounded-lg text-muted-foreground aria-[current]:text-foreground"
+          className="shrink-0"
           data-testid="app-sidebar-more"
           size={ButtonSize.ICON}
           type="button"
           variant={ButtonVariant.GHOST}
           withWrapper={false}
         >
-          {hasActivePage ? <SidebarActiveHighlight /> : null}
-          <Ellipsis aria-hidden="true" className="relative size-4" />
+          <Ellipsis aria-hidden="true" className="size-4" />
           {hasUnread ? (
             <Badge
               aria-hidden="true"
