@@ -167,20 +167,7 @@ async function deleteDerivedRows(
     },
     where: owned,
   });
-  // sql-risk-audit: ignore bulk-write-tenant-review -- Erasure bound to the organizationId in the where clause; must include soft-deleted rows.
-  // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
-  await tx.listeningEvidence.updateMany({
-    data: {
-      authorExternalId: null,
-      authorHandle: null,
-      contentExcerpt: null,
-      isDeleted: true,
-      metadata: {},
-      metrics: {},
-      sourceUrl: null,
-    },
-    where: { organizationId, sourcePost: { sourceId: { in: sourceIds } } },
-  });
+  await emptyListeningEvidence(tx, organizationId, sourceIds);
   let afterId: string | undefined;
   for (;;) {
     // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
@@ -199,6 +186,45 @@ async function deleteDerivedRows(
     }
     afterId = responses.at(-1)?.id;
     if (responses.length < BATCH_SIZE) return;
+  }
+}
+
+async function emptyListeningEvidence(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  sourceIds: string[],
+): Promise<void> {
+  let afterId: string | undefined;
+  for (;;) {
+    // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
+    const evidence = await tx.listeningEvidence.findMany({
+      orderBy: { id: 'asc' },
+      select: { id: true },
+      take: BATCH_SIZE,
+      where: {
+        organizationId,
+        sourcePost: { sourceId: { in: sourceIds } },
+        ...(afterId ? { id: { gt: afterId } } : {}),
+      },
+    });
+    for (const { id } of evidence) {
+      // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
+      await tx.listeningEvidence.update({
+        data: {
+          authorExternalId: null,
+          authorHandle: null,
+          contentExcerpt: null,
+          externalId: `deleted:${id}`,
+          isDeleted: true,
+          metadata: {},
+          metrics: {},
+          sourceUrl: null,
+        },
+        where: { id, organizationId },
+      });
+    }
+    afterId = evidence.at(-1)?.id;
+    if (evidence.length < BATCH_SIZE) return;
   }
 }
 

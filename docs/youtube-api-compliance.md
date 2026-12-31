@@ -10,12 +10,15 @@ builds included.
 Policies III.D.2.3 and III.E.4.g). The sweep runs every 15 minutes.
 
 - Disconnecting the channel, or deleting its brand, workspace or account, dates the
-  deletion 6 days ahead. YouTube allows 7. The token is revoked at Google, and the sweep
-  tries again when Google does not confirm.
+  deletion 6 days ahead. YouTube allows 7. The next sweep revokes the token at Google,
+  and tries again when Google does not confirm.
+- A request to delete an account covers the workspaces nobody else uses. A workspace with
+  another active member keeps its channels.
 - When Google answers `invalid_grant` for a channel that stopped working, the deletion is
   dated 25 days ahead. YouTube allows 30 from the removal.
-- Any other failure dates nothing: Google being down, a missing token or a missing client
-  setting. Operators are emailed.
+- Any other failure of that check dates nothing: Google being down, a missing token or a
+  missing client setting. Operators are emailed. A disconnect keeps its date whatever
+  Google answers.
 - Connecting the channel again in the same brand clears the date at once.
 - Operators are emailed when a deletion fails, and again when it is 6 hours late.
 
