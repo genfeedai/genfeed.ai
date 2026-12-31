@@ -80,7 +80,31 @@ function getSelectOptions(field: WorkflowInputFieldDefinition): string[] {
     .filter((option): option is string => Boolean(option));
 }
 
+/** A list or an object is typed, or pasted from another run, as JSON text. */
+function readJsonText(value: unknown): { value: unknown } | null {
+  if (typeof value !== 'string') return { value };
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return parsed !== null && typeof parsed === 'object'
+      ? { value: parsed }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function toFieldText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  return value !== null && typeof value === 'object'
+    ? JSON.stringify(value, null, 2)
+    : '';
+}
+
 function shouldUseTextarea(field: WorkflowInputFieldDefinition): boolean {
+  if (field.type === 'json') {
+    return true;
+  }
+
   if (field.type !== 'text') {
     return false;
   }
@@ -112,6 +136,10 @@ function coerceValue(
 
   if (field.type === 'boolean') {
     return value === true;
+  }
+
+  if (field.type === 'json') {
+    return isEmptyValue(value) ? undefined : readJsonText(value)?.value;
   }
 
   if (typeof value === 'string') {
@@ -176,6 +204,14 @@ export function useWorkflowInputForm(
     for (const field of fields) {
       if (field.required && isEmptyValue(values[field.key])) {
         nextErrors[field.key] = translate('required', { label: field.label });
+      } else if (
+        field.type === 'json' &&
+        !isEmptyValue(values[field.key]) &&
+        !readJsonText(values[field.key])
+      ) {
+        nextErrors[field.key] = translate('invalidJson', {
+          label: field.label,
+        });
       }
     }
     setErrors(nextErrors);
@@ -309,7 +345,7 @@ export function WorkflowInputFields({
             ) : shouldUseTextarea(field) ? (
               <Textarea
                 rows={4}
-                value={typeof value === 'string' ? value : ''}
+                value={toFieldText(value)}
                 onChange={handleTextChange(field.key)}
                 className="resize-none"
               />

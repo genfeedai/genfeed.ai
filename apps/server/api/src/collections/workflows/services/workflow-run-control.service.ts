@@ -8,6 +8,11 @@ import { WorkflowExecutorService } from '@api/collections/workflows/services/wor
 import { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
 import {
+  startsInnerSteps,
+  sumInnerStepCredits,
+  withInnerStepIds,
+} from '@api/collections/workflows/utils/inner-workflow-steps.util';
+import {
   resolveWorkflowCreditCosts,
   resolveWorkflowStepPricing,
 } from '@api/collections/workflows/utils/workflow-credit-estimate.util';
@@ -230,9 +235,16 @@ export class WorkflowRunControlService {
       ({ id }) => nodeIds.length === 0 || nodeIds.includes(id),
     );
     const creditCosts = resolveWorkflowCreditCosts(workflow.metadata);
+    const pricedByInnerSteps = new Set(
+      (workflow.nodes ?? []).filter(startsInnerSteps).map(({ id }) => id),
+    );
     const steps = nodes.map((node) => ({
       nodeId: node.id,
       ...resolveWorkflowStepPricing(node, creditCosts),
+      // Its inner steps are part of the run, and of the quote.
+      ...(pricedByInnerSteps.has(node.id)
+        ? { pricing: 'quoted' as const }
+        : {}),
     }));
 
     // One step without a known price already makes the total unknown.
@@ -253,7 +265,9 @@ export class WorkflowRunControlService {
       if (pricing !== 'quoted') {
         return pricing;
       }
-      const credits = quotedCredits?.steps.get(nodeId);
+      const credits = pricedByInnerSteps.has(nodeId)
+        ? sumInnerStepCredits(nodeId, quotedCredits?.steps)
+        : quotedCredits?.steps.get(nodeId);
       // A media step that the quote leaves out does not run, so it is free.
       return credits === undefined && quotedCredits ? 0 : (credits ?? null);
     };
@@ -309,7 +323,11 @@ export class WorkflowRunControlService {
           nodeIds.length > 0
             ? {
                 mode: 'partial',
-                requestedNodeIds: nodeIds,
+                requestedNodeIds: withInnerStepIds(
+                  workflow,
+                  inputValues,
+                  nodeIds,
+                ),
                 respectLocks: false,
               }
             : { mode: 'full', respectLocks: false },

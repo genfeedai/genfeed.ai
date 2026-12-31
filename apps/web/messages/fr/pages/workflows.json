@@ -227,6 +227,7 @@
     "title": "Prompts récents"
   },
   "inputForm": {
+    "invalidJson": "{label} n’est pas un JSON valide",
     "required": "{label} est obligatoire",
     "selectPlaceholder": "Sélectionner {label}"
   },

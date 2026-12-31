@@ -43,6 +43,7 @@ import {
 } from '@api/collections/workflows/services/workflow-resume-actor.util';
 import { WorkflowReviewGateService } from '@api/collections/workflows/services/workflow-review-gate.service';
 import { WorkflowReviewGateFeedbackService } from '@api/collections/workflows/services/workflow-review-gate-feedback.service';
+import { withInnerStepIds } from '@api/collections/workflows/utils/inner-workflow-steps.util';
 import { readStoredTriggerEvent } from '@api/collections/workflows/utils/workflow-persisted-run-options.util';
 import {
   AgentScopeContextService,
@@ -762,6 +763,7 @@ export class WorkflowExecutorService {
     if (!nodeIds.length || nodeIds.some((id) => !knownIds.has(id))) {
       throw new Error('Partial execution requires existing workflow node IDs');
     }
+    const selectedNodeIds = withInnerStepIds(normalized, inputValues, nodeIds);
     return this.executeWorkflowDocument(
       normalized,
       {
@@ -775,9 +777,9 @@ export class WorkflowExecutorService {
       {
         ...(agentScope ? { agentScope: toAgentScopeMetadata(agentScope) } : {}),
         executionMode: 'partial',
-        selectedNodeIds: nodeIds,
+        selectedNodeIds,
       },
-      { respectLocks, selectedNodeIds: nodeIds },
+      { respectLocks, selectedNodeIds },
     );
   }
 

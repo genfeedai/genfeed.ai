@@ -8,6 +8,7 @@ import {
   isHiddenSystemWorkflowMetadata,
   SYSTEM_WORKFLOW_PRINCIPAL_ID,
 } from '@api/collections/workflows/system-workflow.contract';
+import { withInnerWorkflowSteps } from '@api/collections/workflows/utils/inner-workflow-steps.util';
 import {
   isMissingInputValue,
   withWorkflowBrandInput,
@@ -521,14 +522,15 @@ export function prepareWorkflowRunGraph(
     WorkflowEngineConverterService,
     'convertToExecutableWorkflow' | 'applyRuntimeInputValues'
   >,
-  document: WorkflowDocumentShape & {
+  savedDocument: WorkflowDocumentShape & {
     inputVariables?: WorkflowInputVariable[];
   },
   inputValues: Record<string, unknown>,
   options?: { selectedNodeIds?: readonly string[] },
 ) {
+  const runInputs = withWorkflowBrandInput(savedDocument, inputValues);
+  const document = withInnerWorkflowSteps(savedDocument, runInputs);
   const definition = converter.convertToExecutableWorkflow(document);
-  const runInputs = withWorkflowBrandInput(document, inputValues);
   try {
     const plan = planWorkflowInputVariations(definition, runInputs);
     return {

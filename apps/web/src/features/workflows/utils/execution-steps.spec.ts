@@ -19,6 +19,17 @@ describe('getExecutionStepLabel', () => {
       'workflow.collect-output',
       { title: 'Landscape Master', typeLabel: 'Collect Output' },
     ],
+    ['draw__2__draw', 'imageGen', { title: 'Draw 2', typeLabel: 'Image Gen' }],
+    [
+      'animate__12__direct',
+      'promptConstructor',
+      { title: 'Animate 12: Direct', typeLabel: 'Prompt Constructor' },
+    ],
+    [
+      'read__read',
+      'textToSpeech',
+      { title: 'Read', typeLabel: 'Text To Speech' },
+    ],
     ['node-1', 'textToSpeech', { title: 'Text To Speech', typeLabel: null }],
     [
       'textToSpeech',

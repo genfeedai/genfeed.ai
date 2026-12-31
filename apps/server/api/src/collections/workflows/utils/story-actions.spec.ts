@@ -470,10 +470,8 @@ describe('reusable story actions', () => {
         {
           musicUrl: 'score',
           names: 'Anna, Tom',
-          narration: each((i) => ({
-            result: { audioUrl: `voice-${i}`, duration: 4 },
-          })),
-          clips: each((i) => ({ result: { videoUrl: `shot-${i}` } })),
+          narration: each((i) => ({ audioUrl: `voice-${i}`, duration: 4 })),
+          clips: each((i) => ({ videoUrl: `shot-${i}` })),
           title: 'Our story',
           ...(aspectRatio ? { aspectRatio } : {}),
         },

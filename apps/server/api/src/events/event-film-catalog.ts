@@ -151,6 +151,11 @@ export function filmInputs(order: FilmOrder, referenceImage?: string) {
     extraPeople: answers.extraPeople,
     pets: answers.pets,
   });
+  const art = {
+    style: withPetRule(style.prompt, PET_ART_RULE),
+    characters: cast,
+    ...(referenceImage ? { referenceImage } : {}),
+  };
   return {
     brandId: 'event',
     locale,
@@ -171,18 +176,11 @@ export function filmInputs(order: FilmOrder, referenceImage?: string) {
     ),
     occasion: seasonal.prompt,
     imagePrompt: `${POSTER_CAST_RULE} ${seasonal.prompt}`,
-    art: {
-      brandId: 'event',
-      style: withPetRule(style.prompt, PET_ART_RULE),
-      characters: cast,
-      ...(referenceImage ? { referenceImage } : {}),
-    },
-    voice: {
-      brandId: 'event',
-      voiceId: narratorVoiceId(narrator.values.voices, data.narrator),
-      language: locale,
-      speed: narrator.values.speed,
-      settings: narrator.values.settings,
-    },
+    // The poster takes the art as one value, the scenes take each part of it.
+    art: { brandId: 'event', ...art },
+    ...art,
+    voiceId: narratorVoiceId(narrator.values.voices, data.narrator),
+    speed: narrator.values.speed,
+    settings: narrator.values.settings,
   };
 }

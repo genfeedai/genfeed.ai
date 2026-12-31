@@ -25,7 +25,7 @@ const order = (narrator?: string) =>
 
 describe('film narrator', () => {
   it('reads the film in the voice the buyer picked', () => {
-    expect(filmInputs(order(STEFAN)).voice.voiceId).toBe(STEFAN);
+    expect(filmInputs(order(STEFAN)).voiceId).toBe(STEFAN);
   });
 
   it.each([
@@ -33,7 +33,7 @@ describe('film narrator', () => {
     ['the voice is unknown', 'not-a-voice'],
     ['the voice belongs to another language', GEORGE],
   ])('falls back to the first voice of the language when %s', (_, chosen) => {
-    expect(filmInputs(order(chosen)).voice.voiceId).toBe(HELMUT);
+    expect(filmInputs(order(chosen)).voiceId).toBe(HELMUT);
   });
 
   it('keeps the picked narrator, the pets and the carol apart in one film', () => {
@@ -42,7 +42,7 @@ describe('film narrator', () => {
     both.film.answers = { ...(both.film.answers as object), pets };
     const inputs = filmInputs(both);
 
-    expect(inputs.voice.voiceId).toBe(STEFAN);
+    expect(inputs.voiceId).toBe(STEFAN);
     expect(inputs.art.characters).toContain('Bruno');
     expect(filmScore({ ...both, id: 'order-1' })).toEqual(
       filmScore({ ...order(), id: 'order-1' }),

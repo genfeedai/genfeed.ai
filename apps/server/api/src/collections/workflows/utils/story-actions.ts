@@ -40,10 +40,13 @@ const scenesSchema = z
   )
   .min(1)
   .max(24);
-const shotsSchema = z
-  .array(z.object({ result: z.object({ videoUrl: z.string() }) }))
-  .min(1)
-  .max(24);
+/** One result wired to a list arrives on its own, without the list. */
+const listOf = <T extends z.ZodType>(entry: T, min: number, max: number) =>
+  z.preprocess(
+    (value) => (Array.isArray(value) ? value : [value]),
+    z.array(entry).min(min).max(max),
+  );
+const shotsSchema = listOf(z.object({ videoUrl: z.string() }), 1, 24);
 /** Upright unless the workflow asks for a wide film. */
 const isWideSchema = z
   .enum(FILM_ASPECT_RATIOS)
@@ -217,18 +220,14 @@ export function registerStoryActions(
             FILM_ITEM_KINDS[
               isWideSchema.parse(input.aspectRatio) ? 'landscape' : 'portrait'
             ];
-          const voices = z
-            .array(
-              z.object({
-                result: z.object({
-                  audioUrl: z.string(),
-                  duration: z.number().positive().max(60),
-                }),
-              }),
-            )
-            .min(clips.length)
-            .max(clips.length + 1)
-            .parse(input.narration);
+          const voices = listOf(
+            z.object({
+              audioUrl: z.string(),
+              duration: z.number().positive().max(60),
+            }),
+            clips.length,
+            clips.length + 1,
+          ).parse(input.narration);
           const story: RenderStory = {
             sceneCount: clips.length,
             items: [],
@@ -268,21 +267,21 @@ export function registerStoryActions(
             );
             return Math.round((duration ?? 0) * 1000);
           };
-          for (const [i, { result }] of voices.entries())
+          for (const [i, voice] of voices.entries())
             await add(
               'speech',
               i,
-              result.audioUrl,
+              voice.audioUrl,
               audio,
-              Math.ceil(result.duration * 1000),
+              Math.ceil(voice.duration * 1000),
             );
-          for (const [i, { result }] of clips.entries())
+          for (const [i, clip] of clips.entries())
             await add(
               kinds.clip,
               i,
-              result.videoUrl,
+              clip.videoUrl,
               [IngredientCategory.VIDEO],
-              await shotLength(result.videoUrl),
+              await shotLength(clip.videoUrl),
             );
           await add('music', 0, input.musicUrl, audio);
           if (input.songUrl) await add('song', 0, input.songUrl, audio, 30000);

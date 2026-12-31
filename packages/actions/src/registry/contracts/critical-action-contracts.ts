@@ -120,6 +120,9 @@ const FOR_EACH_INPUT = closedObjectSchema(
     interItemDelayMs: { minimum: 0, type: 'integer' },
     itemInputKey: NON_EMPTY_STRING_SCHEMA,
     items: arraySchema(JSON_DOCUMENT_SCHEMA),
+    // `scenes.narration`: the field of another input's entries to use when a
+    // story run gets no items of its own.
+    itemsFallback: NON_EMPTY_STRING_SCHEMA,
     maxConcurrency: { minimum: 1, type: 'integer' },
     mode: enumSchema(['await', 'scheduled'] as const),
     // Ordering-edge convention shared with the trends maintenance actions: a
