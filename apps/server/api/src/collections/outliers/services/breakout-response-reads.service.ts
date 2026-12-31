@@ -1,3 +1,4 @@
+import { derivedMetricsWhere } from '@api/analytics/derived-metrics.policy';
 import { readBreakoutLiveCapacity } from '@api/collections/outliers/services/breakout-live-capacity.util';
 import { readBreakoutOutputRecovery } from '@api/collections/outliers/services/breakout-output-recovery.util';
 import { loadBreakoutPublication } from '@api/collections/outliers/services/breakout-publication-source.util';
@@ -62,6 +63,7 @@ export class BreakoutResponseReadsService {
         const where = scopedWhere(actor.organizationId, {
           brandId: actor.brandId,
           ...(query.credentialId ? { credentialId: query.credentialId } : {}),
+          ...derivedMetricsWhere('youtube'),
         });
         const rows = await tx.breakoutResponse.findMany({
           where,
@@ -93,12 +95,11 @@ export class BreakoutResponseReadsService {
       async (tx) => {
         await this.access.assertBrand(actor, tx);
         const row = await tx.breakoutResponse.findFirst({
-          where: {
+          where: scopedWhere(actor.organizationId, {
             id,
-            organizationId: actor.organizationId,
             brandId: actor.brandId,
-            isDeleted: false,
-          },
+            ...derivedMetricsWhere('youtube'),
+          }),
         });
         if (!row) throw new NotFoundException('Breakout response');
         return this.project(tx, row, true, strategyId);

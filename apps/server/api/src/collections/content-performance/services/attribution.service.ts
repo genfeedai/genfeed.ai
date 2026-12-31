@@ -1,7 +1,9 @@
 import { hiddenYoutubePerformanceWhere } from '@api/action-origin/youtube-app-only.policy';
+import { derivedPerformanceWhere } from '@api/analytics/derived-metrics.policy';
 import type { ContentPerformanceDocument } from '@api/collections/content-performance/schemas/content-performance.schema';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -25,6 +27,8 @@ type AttributionAccumulator = {
   totalEngagementRate: number;
   totalEngagements: number;
   totalPerformanceScore: number;
+  /** Records whose platform allows a rate or score; the averages divide by it. */
+  totalRatedRecords: number;
   totalRecords: number;
   totalViews: number;
   workflowExecutionId?: string;
@@ -91,7 +95,7 @@ export class AttributionService {
       where: scopedWhere(organizationId, {
         generationId: { not: null },
         ...(brandId ? { brandId } : {}),
-        ...hiddenYoutubePerformanceWhere(),
+        ...derivedPerformanceWhere(),
       }),
     });
 
@@ -112,6 +116,7 @@ export class AttributionService {
               (sum.shares ?? 0) +
               (sum.saves ?? 0),
             totalPerformanceScore: sum.performanceScore ?? 0,
+            totalRatedRecords: group._count._all,
             totalRecords: group._count._all,
             totalViews: sum.views ?? 0,
             workflowExecutionId: group.workflowExecutionId ?? undefined,
@@ -155,18 +160,22 @@ export class AttributionService {
         totalEngagementRate: 0,
         totalEngagements: 0,
         totalPerformanceScore: 0,
+        totalRatedRecords: 0,
         totalRecords: 0,
         totalViews: 0,
         workflowExecutionId: row.workflowExecutionId ?? undefined,
       };
 
-      current.totalEngagementRate += row.engagementRate ?? 0;
+      if (areDerivedMetricsPermitted(row.platform)) {
+        current.totalEngagementRate += row.engagementRate ?? 0;
+        current.totalPerformanceScore += row.performanceScore ?? 0;
+        current.totalRatedRecords += 1;
+      }
       current.totalEngagements +=
         (row.likes ?? 0) +
         (row.comments ?? 0) +
         (row.shares ?? 0) +
         (row.saves ?? 0);
-      current.totalPerformanceScore += row.performanceScore ?? 0;
       current.totalRecords += 1;
       current.totalViews += row.views ?? 0;
 
@@ -186,9 +195,13 @@ export class AttributionService {
 
     return {
       avgEngagementRate:
-        row.totalRecords > 0 ? row.totalEngagementRate / row.totalRecords : 0,
+        row.totalRatedRecords > 0
+          ? row.totalEngagementRate / row.totalRatedRecords
+          : 0,
       avgPerformanceScore:
-        row.totalRecords > 0 ? row.totalPerformanceScore / row.totalRecords : 0,
+        row.totalRatedRecords > 0
+          ? row.totalPerformanceScore / row.totalRatedRecords
+          : 0,
       generationId: row.generationId || fallbackGenerationId || '',
       hookUsed: row.hookUsed ?? undefined,
       promptUsed: row.promptUsed ?? undefined,

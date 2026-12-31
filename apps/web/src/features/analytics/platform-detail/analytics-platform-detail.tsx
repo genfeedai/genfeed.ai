@@ -1,7 +1,10 @@
 'use client';
 
 import { formatPlatformLabel, PageScope } from '@genfeedai/contracts';
-import { sumEngagement } from '@genfeedai/contracts/analytics';
+import {
+  areDerivedMetricsPermitted,
+  sumEngagement,
+} from '@genfeedai/contracts/analytics';
 import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import {
@@ -105,6 +108,7 @@ export default function AnalyticsPlatformDetail({
     saves: totalSaves,
     shares: totalShares,
   });
+  const isRateShown = areDerivedMetricsPermitted(platform);
   const avgEngagementRate =
     posts.length > 0
       ? posts.reduce((sum, post) => sum + (post.avgEngagementRate || 0), 0) /
@@ -156,7 +160,9 @@ export default function AnalyticsPlatformDetail({
             icon: Flame,
             analyticsMetric: 'engagementRate' as const,
             label: translate('engagementRate'),
-            value: formatPercentageSimple(avgEngagementRate, 2),
+            value: isRateShown
+              ? formatPercentageSimple(avgEngagementRate, 2)
+              : '—',
           },
           {
             icon: Trophy,
@@ -273,7 +279,9 @@ export default function AnalyticsPlatformDetail({
                 key: 'engagementRate',
                 render: (post) => (
                   <span className="font-mono">
-                    {formatPercentageSimple(post.avgEngagementRate || 0, 2)}
+                    {isRateShown
+                      ? formatPercentageSimple(post.avgEngagementRate || 0, 2)
+                      : '—'}
                   </span>
                 ),
               },

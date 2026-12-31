@@ -2,6 +2,7 @@
 
 import { useOptionalAnalyticsContext } from '@genfeedai/contexts/analytics/analytics-context';
 import { usePostRepurposeModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { OutlierPerformanceResponse } from '@genfeedai/contracts/interfaces';
 import {
@@ -93,7 +94,11 @@ export default function AnalyticsOutliers({
     refreshKey: refreshTrigger,
     service: (token: string) => OutlierBaselinesService.getInstance(token),
   });
-  const posts = postsQuery.data?.docs;
+  const docs = postsQuery.data?.docs;
+  const posts = useMemo(
+    () => docs?.filter((post) => areDerivedMetricsPermitted(post.platform)),
+    [docs],
+  );
   const total = postsQuery.data?.total ?? 0;
   // Skeleton only while nothing is cached for this page: a scope that is not
   // ready yet, or a first read in flight. A cached page paints at once.
@@ -160,20 +165,12 @@ export default function AnalyticsOutliers({
         className: 'text-right tabular-nums min-w-24',
         header: translate('ratio'),
         key: 'outlierRatio',
-        render: (post) => (
-          <>
-            {post.outlierRatio == null ? (
-              '-'
-            ) : (
-              <Badge {...multipleBadge(post.outlierRatio)} />
-            )}
-            {post.platform === 'youtube' ? (
-              <span className="block text-xs text-foreground/60">
-                {translate('calculatedByGenfeed')}
-              </span>
-            ) : null}
-          </>
-        ),
+        render: (post) =>
+          post.outlierRatio == null ? (
+            '-'
+          ) : (
+            <Badge {...multipleBadge(post.outlierRatio)} />
+          ),
       },
       {
         className: 'min-w-24',

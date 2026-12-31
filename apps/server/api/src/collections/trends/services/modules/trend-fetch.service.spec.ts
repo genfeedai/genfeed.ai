@@ -128,7 +128,7 @@ describe('TrendFetchService', () => {
 
       expect(world.calls[0].args).toEqual(['US', 20]);
       expect(result).toMatchObject({
-        growthRate: 10,
+        growthRate: 0,
         mentions: 10000,
         metadata: {
           provider: 'youtube-data-api-v3',

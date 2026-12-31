@@ -5,6 +5,7 @@ import {
   CardPadding,
   formatPlatformLabel,
 } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
@@ -179,7 +180,11 @@ function AnalyticsPostCard({
               />
               <MetricItem
                 label={translate('engagementRate')}
-                value={`${item.engagementRate.toFixed(2)}%`}
+                value={
+                  areDerivedMetricsPermitted(item.platform)
+                    ? `${item.engagementRate.toFixed(2)}%`
+                    : '—'
+                }
               />
             </div>
           </div>

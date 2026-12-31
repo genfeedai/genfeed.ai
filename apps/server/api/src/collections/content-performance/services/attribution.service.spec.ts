@@ -136,12 +136,15 @@ describe('AttributionService and YouTube', () => {
     },
   );
 
+  // One generation shows YouTube's own counters; the ranking is by score.
   it.each(IN_APP_CALLERS)(
-    'keeps YouTube results for %s',
+    'counts YouTube results but ranks none of them for %s',
     async (_caller, origin) => {
-      for (const where of await wheresRead(origin)) {
-        expect(rowsMatchingPlatformWhere(STORED, where)).toEqual(STORED);
-      }
+      const [generation, ranking] = await wheresRead(origin);
+      expect(rowsMatchingPlatformWhere(STORED, generation)).toEqual(STORED);
+      expect(rowsMatchingPlatformWhere(STORED, ranking)).toEqual(
+        WITHOUT_YOUTUBE,
+      );
     },
   );
 });

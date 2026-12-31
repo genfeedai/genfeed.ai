@@ -1,4 +1,5 @@
 import { ComponentSize } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import { getSafeExternalUrl } from '@genfeedai/helpers/media/social-media-source.helper';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import type { TrendItem } from '@props/trends/trends-page.props';
@@ -150,7 +151,8 @@ export default function TrendingTopicsSection({
                 <span
                   className={`font-medium ${getGrowthRateClass(item.growthRate)}`}
                 >
-                  {item.metadata?.growthMeasured === true
+                  {item.metadata?.growthMeasured === true &&
+                  areDerivedMetricsPermitted(item.platform)
                     ? `${item.growthRate > 0 ? '+' : ''}${item.growthRate}%`
                     : discovery('notMeasured')}
                 </span>
@@ -160,12 +162,15 @@ export default function TrendingTopicsSection({
               className: 'min-w-20',
               header: translate('columns.virality'),
               key: 'viralityScore',
-              render: (item) => (
-                <Badge
-                  value={item.viralityScore}
-                  {...getViralityBadgeProps(item.viralityScore)}
-                />
-              ),
+              render: (item) =>
+                areDerivedMetricsPermitted(item.platform) ? (
+                  <Badge
+                    value={item.viralityScore}
+                    {...getViralityBadgeProps(item.viralityScore)}
+                  />
+                ) : (
+                  '—'
+                ),
             },
           ]}
         />

@@ -8,6 +8,7 @@ import type {
   TrendPatternAnalysis,
 } from '@api/collections/trends/interfaces/trend.interfaces';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import type { Trend } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
@@ -146,7 +147,10 @@ export class TrendAnalysisService {
       topic,
     });
 
-    if (historicalTrends.length === 0) {
+    if (
+      historicalTrends.length === 0 ||
+      !areDerivedMetricsPermitted(platform)
+    ) {
       return {
         averageMentions: 0,
         averageViralityScore: 0,

@@ -1,3 +1,4 @@
+import { IS_YOUTUBE_DERIVED_METRICS_PERMITTED } from '../analytics/derived-metrics';
 import type { GenerationEntry } from '../interfaces/content/generation-entry.interface';
 
 /**
@@ -89,9 +90,11 @@ export const IS_YOUTUBE_APP_ONLY: boolean = true;
 /**
  * The website's free YouTube outlier finder runs without a Genfeed account, so
  * it is paused with the rule above: the API refuses it, its page shows a notice
- * and no list links to it. Set this to false to bring back the tool alone.
+ * and no list links to it. It ranks videos by a multiple Genfeed calculates, so
+ * it also stays paused until Google permits that.
  */
-export const IS_YOUTUBE_OUTLIERS_PAUSED: boolean = IS_YOUTUBE_APP_ONLY;
+export const IS_YOUTUBE_OUTLIERS_PAUSED: boolean =
+  IS_YOUTUBE_APP_ONLY || !IS_YOUTUBE_DERIVED_METRICS_PERMITTED;
 
 /** The code the API refuses the paused outlier finder with. */
 export const YOUTUBE_OUTLIERS_PAUSED_ERROR_CODE = 'youtube_outliers_paused';

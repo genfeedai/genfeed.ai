@@ -417,26 +417,22 @@ describe('HarnessWinnerPromotionService', () => {
       },
     );
 
-    it.each([
-      ...OUTSIDE_CALLERS.map(
-        ([name, origin]) => [name, origin, ['tiktok']] as const,
-      ),
-      ...IN_APP_CALLERS.map(
-        ([name, origin]) => [name, origin, ['youtube', 'tiktok']] as const,
-      ),
-    ])('shows what %s may see', async (_caller, origin, expected) => {
-      const world = createWorld();
-      const base = world.addBase();
-      world.addWinner(
-        base,
-        'Video',
-        on(1, { engagementRate: 9, platform: 'youtube' }),
-      );
-      world.addWinner(base, 'Clip', on(1, { engagementRate: 4 }));
+    it.each([...OUTSIDE_CALLERS, ...IN_APP_CALLERS])(
+      'shows no stored YouTube winner to %s',
+      async (_caller, origin) => {
+        const world = createWorld();
+        const base = world.addBase();
+        world.addWinner(
+          base,
+          'Video',
+          on(1, { engagementRate: 9, platform: 'youtube' }),
+        );
+        world.addWinner(base, 'Clip', on(1, { engagementRate: 4 }));
 
-      const winners = await runWithActionOrigin(origin, () => world.list());
+        const winners = await runWithActionOrigin(origin, () => world.list());
 
-      expect(winners.map(({ platform }) => platform)).toEqual(expected);
-    });
+        expect(winners.map(({ platform }) => platform)).toEqual(['tiktok']);
+      },
+    );
   });
 });

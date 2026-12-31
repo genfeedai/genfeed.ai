@@ -5,6 +5,7 @@ import type {
   TrendPreferencesFilter,
 } from '@api/collections/trends/interfaces/trend.interfaces';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import type { Trend } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { withPlatformTenantArm } from '@libs/prisma/platform-scope';
@@ -34,6 +35,9 @@ export class TrendFilteringService {
    * Formula: (mentions x 0.5) + (growthRate x 0.3) + (recency x 0.2)
    */
   calculateViralityScore(trend: TrendData): number {
+    if (!areDerivedMetricsPermitted(trend.platform)) {
+      return 0;
+    }
     // Normalize mentions (0-100 scale)
     // Assuming max mentions is 10M for normalization
     const normalizedMentions = Math.min((trend.mentions / 10000000) * 100, 100);

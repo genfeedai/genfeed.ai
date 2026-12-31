@@ -2,6 +2,7 @@ import {
   assertPlatformAvailable,
   hiddenYoutubePerformanceWhere,
 } from '@api/action-origin/youtube-app-only.policy';
+import { derivedPerformanceWhere } from '@api/analytics/derived-metrics.policy';
 import { CreateContentPerformanceDto } from '@api/collections/content-performance/dto/create-content-performance.dto';
 import { ImportCsvDto } from '@api/collections/content-performance/dto/import-csv.dto';
 import { ImportManualDto } from '@api/collections/content-performance/dto/import-manual.dto';
@@ -14,6 +15,7 @@ import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import { pickDefinedFields } from '@api/shared/utils/object/pick-defined-fields.util';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -50,6 +52,9 @@ const CONTENT_PERFORMANCE_DATA_FIELDS = [
   'hookUsed',
   'promptUsed',
 ] as const satisfies readonly (keyof ContentPerformanceDocument)[];
+
+/** Metrics Genfeed calculates; null where the platform does not allow them. */
+const NO_DERIVED_METRICS = { engagementRate: null, performanceScore: null };
 
 type ContentPerformanceDomainField =
   (typeof CONTENT_PERFORMANCE_DATA_FIELDS)[number];
@@ -88,7 +93,13 @@ export class ContentPerformanceService extends BaseService<
       CONTENT_PERFORMANCE_DATA_FIELDS,
     );
 
-    return { ...domainData, ...record } as ContentPerformanceDocument;
+    return {
+      ...domainData,
+      ...record,
+      ...(areDerivedMetricsPermitted(record.platform as string | null)
+        ? {}
+        : NO_DERIVED_METRICS),
+    } as unknown as ContentPerformanceDocument;
   }
 
   private toPersistenceData(
@@ -101,6 +112,7 @@ export class ContentPerformanceService extends BaseService<
 
     return {
       ...pickDefinedFields(input, CONTENT_PERFORMANCE_SCALAR_FIELDS),
+      ...(areDerivedMetricsPermitted(input.platform) ? {} : NO_DERIVED_METRICS),
       ...(Object.keys(domainData).length > 0
         ? { data: domainData as Prisma.InputJsonObject }
         : {}),
@@ -429,7 +441,7 @@ export class ContentPerformanceService extends BaseService<
     if (brandId) {
       where.brandId = brandId;
     }
-    Object.assign(where, hiddenYoutubePerformanceWhere());
+    Object.assign(where, derivedPerformanceWhere());
 
     const docs = await this.delegate.findMany({
       where,
@@ -461,10 +473,15 @@ export class ContentPerformanceService extends BaseService<
     const count = rows.length;
     const sum = (key: keyof ContentPerformanceDocument) =>
       rows.reduce((acc, row) => acc + (Number(row[key]) || 0), 0);
+    const ratedCount = rows.filter((row) =>
+      areDerivedMetricsPermitted(row.platform),
+    ).length;
+    const average = (key: 'engagementRate' | 'performanceScore') =>
+      ratedCount > 0 ? sum(key) / ratedCount : 0;
 
     return {
-      avgEngagementRate: sum('engagementRate') / count,
-      avgPerformanceScore: sum('performanceScore') / count,
+      avgEngagementRate: average('engagementRate'),
+      avgPerformanceScore: average('performanceScore'),
       count,
       generationId,
       totalClicks: sum('clicks'),

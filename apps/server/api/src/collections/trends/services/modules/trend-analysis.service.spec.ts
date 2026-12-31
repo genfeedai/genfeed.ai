@@ -408,6 +408,17 @@ describe('TrendAnalysisService', () => {
       expect(result.averageViralityScore).toBe(70);
     });
 
+    it('calculates no pattern for YouTube', async () => {
+      prisma.trend.findMany.mockResolvedValue([
+        { ...makeTrendDoc({ data: { mentions: 9000 } }), id: 'trend-0' },
+      ]);
+
+      const result = await service.analyzeTrendPatterns('topic', 'youtube');
+
+      expect(result.averageViralityScore).toBe(0);
+      expect(result.peakMentions).toBeUndefined();
+    });
+
     it('should include peakMentions in result', async () => {
       const docs = [
         makeTrendDoc({
@@ -432,7 +443,7 @@ describe('TrendAnalysisService', () => {
 
       const result = await service.analyzeTrendPatterns(
         'peak-topic',
-        'youtube',
+        'instagram',
       );
 
       expect(result.peakMentions).toBe(9000);

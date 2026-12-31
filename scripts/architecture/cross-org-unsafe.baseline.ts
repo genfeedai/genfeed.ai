@@ -34,7 +34,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // Historical trend analysis intentionally reads only the shared global corpus; the Prisma where remains pinned to organizationId:null.
     {
       file: 'apps/server/api/src/collections/trends/services/modules/trend-analysis.service.ts',
-      line: 120,
+      line: 121,
     },
     // #5511: admin-pinned Featured workflows are platform-curated and read by
     // every organization. The read is limited to the pinned ids, non-deleted
@@ -194,7 +194,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6120: platform-global trend refresh when no organization is named.
     {
       file: 'apps/server/api/src/collections/trends/services/modules/trend-analysis.service.ts',
-      line: 71,
+      line: 72,
     },
     // #6120: platform admin trend corpus health.
     {

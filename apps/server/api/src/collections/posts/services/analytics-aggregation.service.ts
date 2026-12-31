@@ -6,14 +6,12 @@ import {
 } from '@api/action-origin/youtube-app-only.policy';
 import type {
   AnalyticsAggregateResult,
-  AnalyticsDateRow,
   AnalyticsPlatformDateRow,
   DistinctPostCountRow,
   EngagementBreakdown,
   GrowthTrends,
   OverviewMetrics,
   PlatformComparisonRow,
-  TimeSeriesDataPoint,
   TimeSeriesDataPointWithPlatforms,
   TopContent,
   TopContentAnalyticsRow,
@@ -46,7 +44,6 @@ export type {
   EngagementBreakdown,
   GrowthTrends,
   OverviewMetrics,
-  TimeSeriesDataPoint,
   TimeSeriesDataPointWithPlatforms,
   TopContent,
 };
@@ -136,6 +133,7 @@ export class AnalyticsAggregationService {
         runHandledRawSql('brand-filtered', () =>
           this.prisma.$queryRaw<
             Array<{
+              rate_engagement: number;
               rate_exposures: number;
               total_comments: number;
               total_likes: number;
@@ -204,16 +202,12 @@ export class AnalyticsAggregationService {
     const previous = previousRow[0];
     const currentViews = Number(current?.total_views ?? 0);
     const currentRateExposures = Number(current?.rate_exposures ?? 0);
-    const currentEngagement =
-      Number(current?.total_likes ?? 0) +
-      Number(current?.total_comments ?? 0) +
-      Number(current?.total_shares ?? 0) +
-      Number(current?.total_saves ?? 0);
+    const currentRateEngagement = Number(current?.rate_engagement ?? 0);
     const currentAggregate = {
       _avg: {
         engagementRate:
           currentRateExposures > 0
-            ? (currentEngagement / currentRateExposures) * 100
+            ? (currentRateEngagement / currentRateExposures) * 100
             : 0,
       },
       _count: { _all: Number(current?.total_posts ?? 0) },
@@ -248,43 +242,6 @@ export class AnalyticsAggregationService {
       totalBrands,
       totalPosts: postCount,
     });
-  }
-
-  /**
-   * Get time series data for charts
-   */
-  async getTimeSeriesData(
-    organizationId: string,
-    brandId: string | undefined,
-    startDate: Date,
-    endDate: Date,
-    groupBy: 'day' | 'week' = 'day',
-  ): Promise<TimeSeriesDataPoint[]> {
-    const where = this.buildPostAnalyticsWhere({
-      brandId,
-      endDate,
-      organizationId,
-      startDate,
-    });
-
-    const rows = await this.prisma.postAnalytics.groupBy({
-      _avg: { engagementRate: true },
-      _sum: {
-        totalComments: true,
-        totalLikes: true,
-        totalSaves: true,
-        totalShares: true,
-        totalViews: true,
-      },
-      by: ['date'],
-      orderBy: { date: 'asc' },
-      where: scopedWhere(organizationId, where),
-    });
-
-    return postAnalyticsProjection.buildTimeSeries(
-      rows as AnalyticsDateRow[],
-      groupBy,
-    );
   }
 
   /**

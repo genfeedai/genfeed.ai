@@ -361,13 +361,13 @@ describe('YouTube is available only in the Genfeed app (winners)', () => {
   );
 
   it.each(IN_APP_CALLERS)(
-    'keeps YouTube in the latest-row lookup for %s',
+    'names no YouTube winner for %s either',
     async (_caller, context) => {
       const { queryRaw, service } = createService([]);
 
       await runWithActionOrigin(context, () => service.findWinners(query, NOW));
 
-      expect(queryRaw.mock.calls[0][0].sql).not.toContain(`'youtube'`);
+      expect(queryRaw.mock.calls[0][0].sql).toContain(`<> 'youtube'`);
     },
   );
 

@@ -11,6 +11,7 @@ import {
 import { equalsIgnoringCase } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import {
   type NicheCaptionOpenings,
   OUTLIER_BASELINE_LOOKUP_MAX_HANDLES,
@@ -396,6 +397,11 @@ export class OutlierLibraryService {
     });
     if (!creator || creator.status === 'removed') {
       throw new BadRequestException('Outlier creator is not tracked');
+    }
+    if (!areDerivedMetricsPermitted(creator.platform)) {
+      throw new BadRequestException(
+        'Outlier baselines are not available for this platform',
+      );
     }
 
     const baseline = computeOutlierBaseline({

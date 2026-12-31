@@ -2,6 +2,7 @@
 
 import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
@@ -143,6 +144,8 @@ export default function TrendDetail({ trendId }: TrendDetailProps) {
   const relatedTrends = data?.relatedTrends ?? [];
   const analysis = data?.analysis;
 
+  const isScored = areDerivedMetricsPermitted(trend?.platform);
+
   const kpiItems = trend
     ? [
         {
@@ -154,25 +157,29 @@ export default function TrendDetail({ trendId }: TrendDetailProps) {
         {
           ...metricCopy('growthRate'),
           icon: TrendingUp,
-          value: `${trend.growthRate > 0 ? '+' : ''}${trend.growthRate}%`,
-          tone:
-            trend.growthRate > 0
+          value: isScored
+            ? `${trend.growthRate > 0 ? '+' : ''}${trend.growthRate}%`
+            : '-',
+          tone: !isScored
+            ? ('muted' as const)
+            : trend.growthRate > 0
               ? ('success' as const)
               : ('destructive' as const),
         },
         {
           ...metricCopy('viralityScore'),
           icon: Repeat2,
-          value: `${trend.viralityScore}/100`,
+          value: isScored ? `${trend.viralityScore}/100` : '-',
           tone: 'muted' as const,
         },
         {
           ...metricCopy('engagementRate'),
           icon: Flame,
           analyticsMetric: 'engagementRate' as const,
-          value: trend.metadata?.engagementRate
-            ? `${trend.metadata.engagementRate.toFixed(1)}%`
-            : '-',
+          value:
+            isScored && trend.metadata?.engagementRate
+              ? `${trend.metadata.engagementRate.toFixed(1)}%`
+              : '-',
           tone: 'accent' as const,
         },
         {
@@ -230,7 +237,7 @@ export default function TrendDetail({ trendId }: TrendDetailProps) {
       {trend ? (
         <>
           {/* Trend Analysis Card */}
-          {analysis && (
+          {isScored && analysis && (
             <div className="mt-6">
               <TrendDetailAnalysisCard analysis={analysis} />
             </div>

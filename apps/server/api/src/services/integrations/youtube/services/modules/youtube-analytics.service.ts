@@ -257,11 +257,6 @@ export class YoutubeAnalyticsService {
         const mediaType = duration <= 60 ? 'short' : 'video';
 
         const views = Number(item.statistics.viewCount || 0);
-        const totalEngagements =
-          Number(item.statistics.likeCount || 0) +
-          Number(item.statistics.commentCount || 0) +
-          Number(item.statistics.favoriteCount || 0);
-        const engagementRate = views > 0 ? (totalEngagements / views) * 100 : 0;
 
         const observed = Object.fromEntries(
           Object.entries(item.statistics).map(([key, value]) => [
@@ -280,8 +275,6 @@ export class YoutubeAnalyticsService {
             ? Number(item.statistics.dislikeCount)
             : undefined,
           duration,
-          engagementRate:
-            engagementRate > 0 ? Number(engagementRate.toFixed(2)) : undefined,
           favorites: item.statistics.favoriteCount
             ? Number(item.statistics.favoriteCount)
             : undefined,

@@ -185,7 +185,6 @@
     "analyzeHook": "Analyser l’accroche",
     "baseline": "Référence",
     "breakoutTier": "Percée (10x et plus)",
-    "calculatedByGenfeed": "Calculé par Genfeed",
     "computed": "Calculé",
     "contributingPosts": "Publications prises en compte",
     "empty": "Aucune publication atypique pour ces filtres",
@@ -221,7 +220,6 @@
     "unknownEligibilityReady": "L’état épinglé et promu était disponible pour ce compte.",
     "views": "Vues",
     "window": "Fenêtre",
-    "youtubeMultipleNote": "Ce multiple est calculé par Genfeed à partir du nombre de vues YouTube. Ce n’est pas une métrique fournie par YouTube.",
     "postsLabel": "Publications atypiques",
     "loadError": "Impossible de charger les publications atypiques"
   },

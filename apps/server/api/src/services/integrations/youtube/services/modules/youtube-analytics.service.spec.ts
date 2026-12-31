@@ -437,7 +437,7 @@ describe('YoutubeAnalyticsService', () => {
     expect(stats.duration).toBe(2 * 3600 + 15 * 60 + 10);
   });
 
-  it('should calculate engagement rate correctly', async () => {
+  it('returns the counters and calculates no engagement rate', async () => {
     mockVideosList.mockResolvedValueOnce({
       data: {
         items: [
@@ -463,8 +463,8 @@ describe('YoutubeAnalyticsService', () => {
       'credential-1',
     );
     const stats = result.get('eng-vid') as IYouTubeVideoStats;
-    // engagement = (50 + 30 + 20) / 1000 * 100 = 10.00
-    expect(stats.engagementRate).toBe(10);
+    expect(stats).toMatchObject({ comments: 30, likes: 50, views: 1000 });
+    expect(stats.engagementRate).toBeUndefined();
   });
 
   it('should skip items without id or statistics', async () => {

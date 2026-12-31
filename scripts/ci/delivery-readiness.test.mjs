@@ -154,6 +154,19 @@ for (const [file, content] of [
   });
 }
 
+test('store bundles reject code that reads YouTube video tiles', (t) => {
+  const root = storeFixture(t);
+  const file = join(root, 'assets/content.js');
+  writeFileSync(file, 'q("yt-lockup-view-model")');
+  assert.throws(() => auditBrowserStoreBundle(root), /YouTube video tiles/);
+  // Filling a comment and saving the open video use these.
+  writeFileSync(
+    file,
+    'q("ytd-comment-thread-renderer, h1.ytd-watch-metadata")',
+  );
+  assert.doesNotThrow(() => auditBrowserStoreBundle(root));
+});
+
 test('store bundles reject a manifest with the development key or localhost', (t) => {
   const root = storeFixture(t);
   const write = (manifest) =>

@@ -1,8 +1,8 @@
 import {
-  hiddenYoutubeNullableWhere,
-  hiddenYoutubeSql,
-  hiddenYoutubeWhere,
-} from '@api/action-origin/youtube-app-only.policy';
+  derivedMetricsSql,
+  derivedMetricsWhere,
+  derivedPerformanceWhere,
+} from '@api/analytics/derived-metrics.policy';
 import { mergeWeightedAverages } from '@api/collections/content-performance/utils/weighted-averages.util';
 import { DateRangeUtil } from '@api/helpers/utils/date-range/date-range.util';
 import { SERVER_TOKENS, type ServerPrisma } from '@api/server.dependencies';
@@ -176,6 +176,10 @@ export class PerformanceSummaryService {
     private readonly prisma: ServerPrisma,
   ) {}
 
+  /**
+   * Every section ranks or averages by engagement rate, so the window holds only
+   * platforms we may derive one for.
+   */
   private buildMatchFilter(
     organizationId: string,
     brandId: string,
@@ -186,7 +190,7 @@ export class PerformanceSummaryService {
       brandId,
       date: { gte: startDate, lte: endDate },
       organizationId,
-      ...hiddenYoutubeWhere('YOUTUBE'),
+      ...derivedMetricsWhere('YOUTUBE'),
     };
   }
 
@@ -202,7 +206,7 @@ export class PerformanceSummaryService {
       ${brandLimitSql('pa."brandId"')}
       AND pa."date" >= ${dateRange.gte ?? new Date(0)}
       AND pa."date" <= ${dateRange.lte ?? new Date()}
-      ${hiddenYoutubeSql('pa."platform"')}
+      AND ${derivedMetricsSql('pa."platform"')}
     `;
   }
 
@@ -537,7 +541,7 @@ export class PerformanceSummaryService {
     return this.prisma.post.count({
       where: scopedWhere(organizationId, {
         // A post without a platform stays in; only YouTube leaves the count.
-        AND: [hiddenYoutubeNullableWhere('youtube')],
+        AND: [derivedPerformanceWhere()],
         brandId: String(matchFilter.brandId ?? ''),
         OR: [
           { publishedAt: dateRange },
@@ -574,7 +578,7 @@ export class PerformanceSummaryService {
       take: IMPORTED_PERFORMANCE_LIMIT,
       where: scopedWhere(organizationId, {
         brandId,
-        ...hiddenYoutubeWhere('youtube'),
+        ...derivedMetricsWhere('youtube'),
         // Replies are comments, not posts: they do not rank with them.
         OR: [{ kind: null }, { kind: { not: SourcePostKind.REPLY } }],
         publishedAt: {

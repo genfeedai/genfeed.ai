@@ -33,6 +33,7 @@ import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.pol
 import {
   IN_APP_CALLERS,
   OUTSIDE_CALLERS,
+  YOUTUBE_ROWS_LEFT_OUT,
 } from '@api/action-origin/youtube-app-only.testing';
 import { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -248,7 +249,12 @@ describe('AnalyticsService', () => {
 
     it('derives the overview rate from exposures, not video plays', async () => {
       mockPrismaService.$queryRaw.mockResolvedValue([
-        { rate_exposures: '200', total_likes: '18', total_views: '112' },
+        {
+          rate_engagement: '18',
+          rate_exposures: '200',
+          total_likes: '18',
+          total_views: '112',
+        },
       ]);
 
       const result = typed<Record<string, unknown>>(
@@ -1234,31 +1240,33 @@ describe('AnalyticsService', () => {
         .map((query) => query.sql);
     };
 
-    describe.each(reads)('%s', (_name, read) => {
+    describe.each(reads)('%s', (name, read) => {
       it.each(OUTSIDE_CALLERS)(
         'leaves YouTube out of the query for %s',
         async (_caller, context) => {
           const queries = await runReads(read, context);
           expect(queries.length).toBeGreaterThan(0);
           for (const sql of queries) {
-            expect(sql).toContain(`<> 'youtube'`);
+            expect(sql).toMatch(YOUTUBE_ROWS_LEFT_OUT);
           }
         },
       );
+
+      // Posting times and hooks are ranked by engagement rate, so YouTube has none.
+      const expectRead = (sql: string) =>
+        ['getBestPostingTimes', 'getViralHooks'].includes(name)
+          ? expect(sql).toMatch(YOUTUBE_ROWS_LEFT_OUT)
+          : expect(sql).not.toMatch(YOUTUBE_ROWS_LEFT_OUT);
 
       it.each(IN_APP_CALLERS)(
-        'keeps YouTube in the query for %s',
+        'reads only the YouTube rows it may use for %s',
         async (_caller, context) => {
-          for (const sql of await runReads(read, context)) {
-            expect(sql).not.toContain(`'youtube'`);
-          }
+          for (const sql of await runReads(read, context)) expectRead(sql);
         },
       );
 
-      it('keeps YouTube in the query with no caller context', async () => {
-        for (const sql of await runReads(read)) {
-          expect(sql).not.toContain(`'youtube'`);
-        }
+      it('reads the same rows with no caller context', async () => {
+        for (const sql of await runReads(read)) expectRead(sql);
       });
     });
 

@@ -3,6 +3,7 @@ import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.pol
 import {
   IN_APP_CALLERS,
   OUTSIDE_CALLERS,
+  YOUTUBE_ROWS_LEFT_OUT,
 } from '@api/action-origin/youtube-app-only.testing';
 import {
   analyticsAccountPeriodSeriesSql,
@@ -126,7 +127,7 @@ describe('active daily analytics SQL', () => {
       ),
     )('leaves YouTube out for %s', (_caller, context, builder) => {
       const query = runWithActionOrigin(context, () => build(builder));
-      expect(query.sql).toContain(`<> 'youtube'`);
+      expect(query.sql).toMatch(YOUTUBE_ROWS_LEFT_OUT);
     });
 
     it.each(
@@ -135,7 +136,7 @@ describe('active daily analytics SQL', () => {
       ),
     )('keeps YouTube in for %s', (_caller, context, builder) => {
       const query = runWithActionOrigin(context, () => build(builder));
-      expect(query.sql).not.toContain(`'youtube'`);
+      expect(query.sql).not.toMatch(YOUTUBE_ROWS_LEFT_OUT);
     });
 
     it('leaves a published post on a YouTube channel out of the totals of an outside caller', () => {
@@ -149,7 +150,9 @@ describe('active daily analytics SQL', () => {
     });
 
     it('keeps YouTube in when no caller is recorded (background workers)', () => {
-      expect(build(analyticsPeriodTotalsSql).sql).not.toContain(`'youtube'`);
+      expect(build(analyticsPeriodTotalsSql).sql).not.toMatch(
+        YOUTUBE_ROWS_LEFT_OUT,
+      );
     });
 
     it.each(OUTSIDE_CALLERS)(

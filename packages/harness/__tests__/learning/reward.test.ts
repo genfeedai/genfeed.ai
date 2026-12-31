@@ -60,8 +60,16 @@ describe('experimental account-relative reward', () => {
         'videoViews',
         'likes',
         'comments',
+      ]),
+    ).toBeNull();
+    expect(
+      learningCapability('tiktok', 'video', 'engagement', [
+        'videoViews',
+        'likes',
+        'comments',
+        'shares',
       ])?.mask,
-    ).toBe('LC');
+    ).toBe('LCS');
     expect(
       learningCapability('mastodon', 'text', 'awareness', ['exposure']),
     ).toBeNull();

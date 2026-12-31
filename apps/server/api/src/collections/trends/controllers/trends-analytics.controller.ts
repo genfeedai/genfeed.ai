@@ -17,6 +17,7 @@ import {
   GetViralVideosDto,
 } from '@api/services/integrations/apify/dto/apify-trend.dto';
 import { Timeframe } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import {
   Controller,
   ForbiddenException,
@@ -71,15 +72,19 @@ export class TrendsAnalyticsController {
             },
           );
 
+    const scored = videos.filter((video) =>
+      areDerivedMetricsPermitted(video.platform),
+    );
+
     return {
       summary: {
         avgViralScore:
-          videos.length > 0
+          scored.length > 0
             ? Math.round(
-                videos.reduce(
+                scored.reduce(
                   (sum, video) => sum + this.toSafeNumber(video.viralScore),
                   0,
-                ) / videos.length,
+                ) / scored.length,
               )
             : 0,
         platforms: [...new Set(videos.map((video) => video.platform))],

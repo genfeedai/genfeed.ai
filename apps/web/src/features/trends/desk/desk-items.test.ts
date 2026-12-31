@@ -145,6 +145,18 @@ describe('toDeskItemFromTrend', () => {
     expect(result.velocity).toBeCloseTo(100, 0);
   });
 
+  it('never works out a velocity for YouTube, and keeps its engagement', () => {
+    const publishedAt = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const result = toDeskItemFromTrend(
+      makeTrendItem({
+        metrics: { likes: 200 },
+        platform: 'youtube',
+        publishedAt,
+      }),
+    );
+    expect(result).toMatchObject({ engagement: 200, velocity: 0 });
+  });
+
   it('returns 0 velocity when publishedAt is missing', () => {
     const result = toDeskItemFromTrend(
       makeTrendItem({ metrics: { likes: 200 }, publishedAt: undefined }),

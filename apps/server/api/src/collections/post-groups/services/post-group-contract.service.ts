@@ -18,6 +18,10 @@ import {
   summarizeReleaseTargets,
 } from '@api/collections/post-groups/services/post-group-release-projection.util';
 import { assertTargetScheduleUnlocked } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
+import {
+  analyticsCollectionState,
+  analyticsFreshness,
+} from '@api/collections/post-groups/services/post-group-target-analytics.util';
 import { toValidationMediaFromIngredients } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import { createPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import type { PostLifecycleMutation } from '@api/index';
@@ -33,6 +37,7 @@ import {
   TargetExecutionState,
   TargetValidationState,
 } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import {
   type ChannelTargetValidationResult,
   validateChannelTargetSettings,
@@ -826,7 +831,9 @@ export class PostGroupContractService {
       collection,
       snapshot: {
         comments: exactAnalytics.totalComments,
-        engagementRate: exactAnalytics.engagementRate,
+        engagementRate: areDerivedMetricsPermitted(exactAnalytics.platform)
+          ? exactAnalytics.engagementRate
+          : 0,
         impressions: exactAnalytics.impressions,
         likes: exactAnalytics.totalLikes,
         saves: exactAnalytics.totalSaves,
@@ -846,7 +853,7 @@ export class PostGroupContractService {
     const capability = getSchedulerAnalyticsCapability(target.platform);
     const lastCollectedAt =
       target.analyticsCollectedAt ?? analytics?.updatedAt ?? null;
-    const freshness = this.analyticsFreshness(
+    const freshness = analyticsFreshness(
       lastCollectedAt,
       capability.freshnessWindowMs,
     );
@@ -862,7 +869,7 @@ export class PostGroupContractService {
       };
     }
 
-    const persistedState = this.analyticsCollectionState(
+    const persistedState = analyticsCollectionState(
       target.analyticsCollectionState,
     );
     const state =
@@ -886,28 +893,6 @@ export class PostGroupContractService {
       requestedAt: this.toIso(target.analyticsCollectionRequestedAt),
       state,
     };
-  }
-
-  private analyticsFreshness(
-    collectedAt: Date | null,
-    freshnessWindowMs: number | null,
-  ): TargetAnalyticsFreshness {
-    if (!collectedAt || freshnessWindowMs === null) {
-      return TargetAnalyticsFreshness.UNAVAILABLE;
-    }
-    return Date.now() - collectedAt.getTime() > freshnessWindowMs
-      ? TargetAnalyticsFreshness.STALE
-      : TargetAnalyticsFreshness.FRESH;
-  }
-
-  private analyticsCollectionState(
-    value: string,
-  ): TargetAnalyticsCollectionState {
-    return Object.values(TargetAnalyticsCollectionState).includes(
-      value as TargetAnalyticsCollectionState,
-    )
-      ? (value as TargetAnalyticsCollectionState)
-      : TargetAnalyticsCollectionState.UNAVAILABLE;
   }
 
   private asAnalyticsCollectionError(

@@ -233,21 +233,16 @@ describe('VariationGroupScoringService', () => {
     expect(findMany).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ...OUTSIDE_CALLERS.map(
-      ([name, origin]) => [name, origin, WITHOUT_YOUTUBE] as const,
-    ),
-    ...IN_APP_CALLERS.map(([name, origin]) => [name, origin, STORED] as const),
-  ])(
-    'scores with the results %s may see',
-    async (_caller, origin, expected) => {
+  it.each([...OUTSIDE_CALLERS, ...IN_APP_CALLERS])(
+    'scores without YouTube results for %s',
+    async (_caller, origin) => {
       const { findMany, service } = createHarness();
       await runWithActionOrigin(origin, () =>
         service.scoreVariationGroups({ organizationId }),
       );
       expect(
         rowsMatchingPlatformWhere(STORED, findMany.mock.calls[0][0].where),
-      ).toEqual(expected);
+      ).toEqual(WITHOUT_YOUTUBE);
     },
   );
 });

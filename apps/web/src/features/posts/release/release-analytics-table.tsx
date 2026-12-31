@@ -1,7 +1,7 @@
 'use client';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import type {
   IReleaseTargetAnalyticsComparison,
-  IReleaseTargetAnalyticsMetrics,
   SchedulerAnalyticsComparisonMetric,
 } from '@genfeedai/contracts/interfaces';
 import type { TableColumn } from '@props/ui/display/table.props';
@@ -35,9 +35,12 @@ const METRIC_LABELS: Record<SchedulerAnalyticsComparisonMetric, string> = {
 
 function formatMetric(
   metric: SchedulerAnalyticsComparisonMetric,
-  metrics: IReleaseTargetAnalyticsMetrics | null,
+  { metrics, platform }: IReleaseTargetAnalyticsComparison,
 ): string {
-  if (!metrics) {
+  if (
+    !metrics ||
+    (metric === 'engagementRate' && !areDerivedMetricsPermitted(platform))
+  ) {
     return 'Unavailable';
   }
 
@@ -82,7 +85,7 @@ export default function ReleaseAnalyticsTable({
         className: 'text-right tabular-nums',
         header: METRIC_LABELS[metric],
         key: metric,
-        render: (target) => formatMetric(metric, target.metrics),
+        render: (target) => formatMetric(metric, target),
       }),
     ),
     {

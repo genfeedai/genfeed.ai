@@ -2,6 +2,7 @@ import type { PostAnalyticsService } from '@api/collections/posts/services/post-
 import { toPostTitle } from '@api/collections/posts/services/what-worked.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import { formatPlatformLabel } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   AgentPostListCardAction,
@@ -31,7 +32,7 @@ type ContentCountKey = (typeof COUNT_KEYS)[number];
 
 /** One published post of a content item, with the numbers of its channel. */
 export type ContentChannel = {
-  /** Absent when the platform has reported nothing yet, which is not zero. */
+  /** Absent when nothing is reported yet or the platform allows no rate. */
   engagementRate?: number;
   note?: string;
   platform: string | null;
@@ -88,7 +89,9 @@ export function toContentChannels(
       ? { redditUpvoteRatio: summary.redditUpvoteRatio }
       : {}),
     comments: counts.totalComments,
-    engagementRate: counts.engagementRate,
+    ...(areDerivedMetricsPermitted(platform)
+      ? { engagementRate: counts.engagementRate }
+      : {}),
     impressions: counts.totalImpressions,
     likes: counts.totalLikes,
     saves: counts.totalSaves,
@@ -104,7 +107,7 @@ export function toContentChannels(
 }
 
 function isMeasuredChannel(channel: ContentChannel): boolean {
-  return channel.engagementRate !== undefined;
+  return channel.comments !== undefined;
 }
 
 /**

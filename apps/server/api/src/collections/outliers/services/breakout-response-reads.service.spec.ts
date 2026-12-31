@@ -171,6 +171,7 @@ describe('authorized bounded breakout status reads', () => {
         organizationId: actor.organizationId,
         brandId: actor.brandId,
         isDeleted: false,
+        platform: { not: 'youtube' },
       },
     });
     expect(view).toMatchObject({
@@ -243,6 +244,7 @@ describe('authorized bounded breakout status reads', () => {
         organizationId: actor.organizationId,
         brandId: actor.brandId,
         isDeleted: false,
+        platform: { not: 'youtube' },
         credentialId: 'credential-a',
       },
       orderBy: [{ detectedAt: 'desc' }, { id: 'desc' }],

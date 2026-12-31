@@ -114,6 +114,29 @@ describe('TrendVideoService', () => {
       ).toEqual(['tiktok-strong']);
     });
 
+    it('lists a stored YouTube video by its views, without its old scores', async () => {
+      const scores = { engagementRate: 9, velocity: 400, viralScore: 88 };
+      world.addTrend('trendingVideo', {
+        ...scores,
+        externalId: 'video',
+        platform: 'youtube',
+        viewCount: 900,
+      });
+      world.addTrend('trendingVideo', {
+        ...scores,
+        externalId: 'clip',
+        platform: 'tiktok',
+        viewCount: 100,
+      });
+
+      const [video, clip] = await world.service.getViralVideos();
+
+      expect(video).toMatchObject({ externalId: 'video', viewCount: 900 });
+      expect(clip).toMatchObject({ externalId: 'clip', ...scores });
+      for (const score of Object.keys(scores))
+        expect(video).not.toHaveProperty(score);
+    });
+
     it('windows on the real publication time and caches each window apart', async () => {
       world.addTrend('trendingVideo', {
         externalId: 'recent',
@@ -287,14 +310,17 @@ describe('TrendVideoService', () => {
       ]);
     });
 
-    it('scores YouTube velocity from the age of the publication', async () => {
+    it('stores the counters of a YouTube video and no score', async () => {
       world.answers.youtube = [
         youtubeVideo({ publishedAt: ago(48 * HOUR_MS), viewCount: 1008 }),
       ];
 
       await world.service.fetchAndCacheViralVideos('youtube');
 
-      expect(world.stored('trendingVideo')).toMatchObject([{ velocity: 21 }]);
+      const [stored] = world.stored('trendingVideo');
+      expect(stored).toMatchObject({ viewCount: 1008 });
+      for (const score of ['engagementRate', 'velocity', 'viralScore'])
+        expect(stored).not.toHaveProperty(score);
     });
 
     it.each([
