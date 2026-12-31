@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 /**
  * Date range utility for analytics queries
  * Provides default values and parsing for startDate/endDate parameters
@@ -100,17 +102,9 @@ export class DateRangeUtil {
       startDate.setUTCHours(0, 0, 0, 0);
     }
 
-    // Validate: startDate must be before endDate (check same calendar day)
-    if (startDate >= endDate) {
-      throw new Error('startDate must be before endDate');
-    }
-    // Also check if dates are on the same calendar day
-    if (
-      startDate.getUTCFullYear() === endDate.getUTCFullYear() &&
-      startDate.getUTCMonth() === endDate.getUTCMonth() &&
-      startDate.getUTCDate() === endDate.getUTCDate()
-    ) {
-      throw new Error('startDate must be before endDate');
+    // endDate is the last millisecond of its day, so one day is a valid range.
+    if (startDate > endDate) {
+      throw new BadRequestException('startDate must not be after endDate');
     }
 
     // Calculate previous period (same duration, immediately before startDate)
