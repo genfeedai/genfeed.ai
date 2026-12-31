@@ -79,8 +79,8 @@ import IngredientSound from '@/features/ingredients/components/ingredients/sound
 import IngredientStatusCell from '@/features/ingredients/components/list/content/IngredientStatusCell';
 import IngredientTableVideoPreview from '@/features/ingredients/components/list/content/IngredientTableVideoPreview';
 import IngredientVideoHoverPreview from '@/features/ingredients/components/list/content/IngredientVideoHoverPreview';
+import { useScopedLibraryAsset } from '@/features/ingredients/hooks/use-ingredient-deep-link/use-ingredient-deep-link';
 import { useInspectedIngredientUrl } from '@/features/ingredients/hooks/use-inspected-ingredient-url/use-inspected-ingredient-url';
-import { useScopedLibraryAsset } from '@/features/ingredients/hooks/use-library-asset/use-scoped-library-asset';
 import type { IngredientsListContentProps } from '@/features/ingredients/props/ingredients-list.props';
 import type { IngredientTimeGroupHeadingProps } from '@/props/content/ingredient.props';
 
