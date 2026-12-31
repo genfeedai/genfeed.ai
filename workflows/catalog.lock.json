@@ -230,7 +230,7 @@
     },
     {
       "path": "weekly-article-batch/workflow.json",
-      "sha256": "43b47cc3b8dce3f3da3db2043b45fa2b72e919aa2dac9c158bcd9e92b3b4fded"
+      "sha256": "0c1d3aa454f0467e4a03d45d5cf5a9b4b70d6bf8bfaf1329880dcf4de4de77db"
     },
     {
       "path": "weekly-brand-ai-content-loop/workflow.json",
@@ -258,7 +258,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "3be1d5886b6eb2aa9048230d1fe592a6ad9b746b",
-  "sourceCommittedAt": "2026-12-31T01:50:33.000Z",
+  "sourceCommit": "c87812d51e47d4a696f0caab212388380701df3e",
+  "sourceCommittedAt": "2026-12-31T02:02:32.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

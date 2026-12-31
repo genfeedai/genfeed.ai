@@ -4,6 +4,20 @@
   "category": "generation",
   "description": "Generate multiple articles weekly",
   "icon": "article",
+  "inputVariables": [
+    {
+      "key": "topic",
+      "label": "Topic",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "brandId",
+      "label": "Brand",
+      "type": "text",
+      "required": true
+    }
+  ],
   "nodes": [
     {
       "id": "generate-article",

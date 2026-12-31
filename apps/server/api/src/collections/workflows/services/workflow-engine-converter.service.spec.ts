@@ -412,6 +412,88 @@ describe('WorkflowEngineConverterService required runtime inputs', () => {
     ).toBe('Sitting at a tidy home desk.');
   });
 
+  describe('an input named inside the settings of a step', () => {
+    const inputVariables = [
+      { key: 'topic', label: 'Topic', required: true, type: 'text' },
+      { key: 'words', label: 'Length', required: false, type: 'number' },
+      { key: 'tone', label: 'Tone', required: false, type: 'text' },
+    ] as const;
+    /** How a setting names an input. */
+    const named = (key: string) => `\${${key}}`;
+    const run = (dto: unknown, values: Record<string, unknown>) => {
+      const document = {
+        inputVariables: [...inputVariables],
+        nodes: [
+          {
+            data: {
+              config: {
+                actionId: 'workflow.run-child',
+                parameters: { childWorkflowId: 'article.generation', dto },
+              },
+              label: 'Write',
+            },
+            id: 'write',
+            position: { x: 0, y: 0 },
+            type: 'genfeedAction',
+          },
+        ],
+      };
+      const { nodes } = converter.applyRuntimeInputValues(
+        document,
+        converter.convertToExecutableWorkflow(document),
+        values,
+      );
+      return (nodes[0].config.parameters as { dto: unknown }).dto;
+    };
+
+    it('takes the value of the run at any depth, keeping its type', () => {
+      expect(
+        run(
+          {
+            brief: {
+              lines: [`About ${named('topic')}, in ${named('words')} words`],
+            },
+            prompt: named('topic'),
+            targetWordCount: named('words'),
+          },
+          { topic: 'Bread', words: 4000 },
+        ),
+      ).toEqual({
+        brief: { lines: ['About Bread, in 4000 words'] },
+        prompt: 'Bread',
+        targetWordCount: 4000,
+      });
+    });
+
+    it('leaves nothing behind for an optional input that was left out', () => {
+      expect(
+        run(
+          {
+            keywords: [named('tone'), 'food'],
+            prompt: `${named('topic')} ${named('tone')}`,
+            tone: named('tone'),
+          },
+          { topic: 'Bread' },
+        ),
+      ).toEqual({ keywords: ['food'], prompt: 'Bread ', tone: undefined });
+    });
+
+    it('keeps braces that name no input, and never reads a value again', () => {
+      expect(
+        run(
+          { prompt: `${named('topic')} costs ${named('price')}` },
+          { tone: 'x', topic: `${named('tone')} $& $1` },
+        ),
+      ).toEqual({ prompt: `${named('tone')} $& $1 costs ${named('price')}` });
+    });
+
+    it('asks for a required input that is only named there', () => {
+      expect(
+        capture(() => run({ prompt: named('topic') }, {})).missingInputs,
+      ).toMatchObject([{ label: 'Topic', name: 'topic' }]);
+    });
+  });
+
   it('requires only the inputs a selected node depends on', () => {
     const error = capture(() =>
       converter.applyRuntimeInputValues(

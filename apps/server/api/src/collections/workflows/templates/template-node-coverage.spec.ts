@@ -44,9 +44,7 @@ const KNOWN_UNRESOLVED_SOURCE_HANDLES: readonly string[] = [
   'source-maintenance:edge-capture-to-read',
   'source-maintenance:edge-read-to-capture',
 ];
-const KNOWN_UNDECLARED_PLACEHOLDERS: readonly string[] = [
-  'weekly-article-batch:topic',
-];
+const KNOWN_UNDECLARED_PLACEHOLDERS: readonly string[] = [];
 
 const PLACEHOLDER_PATTERN = /\$\{([^}]+)\}/g;
 

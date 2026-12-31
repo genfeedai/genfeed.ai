@@ -14,6 +14,10 @@ import {
   buildFinalOutput,
   validateActionOutput,
 } from '@api/collections/workflows/services/workflow-continuation-output.util';
+import {
+  prepareWorkflowRunGraph,
+  WorkflowEngineConverterService,
+} from '@api/collections/workflows/services/workflow-engine-converter.service';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
 import type { WorkflowLipSyncFundingService } from '@api/collections/workflows/services/workflow-lip-sync-funding.service';
@@ -24,7 +28,14 @@ import { WorkflowMediaGenerationExecutorRegistrarService } from '@api/collection
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
 import type { WorkflowNodeContinuationService } from '@api/collections/workflows/services/workflow-node-continuation.service';
 import { WorkflowVideoDispatchService } from '@api/collections/workflows/services/workflow-video-dispatch.service';
+import type { SystemWorkflowGraphDefinition } from '@api/collections/workflows/system-workflow-definition';
+import {
+  parseForEachOptions,
+  WORKFLOW_FOR_EACH_ACTION_ID,
+  WORKFLOW_RUN_CHILD_ACTION_ID,
+} from '@api/collections/workflows/system-workflow-for-each.util';
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
+import { findTenantActionViolation } from '@api/collections/workflows/utils/tenant-action-policy.util';
 import { captureWorkflowGenerationAdmissionSource } from '@api/collections/workflows/utils/workflow-generation-admission-capture.util';
 import { describeWorkflowStepError } from '@api/collections/workflows/utils/workflow-step-error.util';
 import {
@@ -65,6 +76,7 @@ import { REVIEWED_RATE_SHEET_ENTRIES } from '@genfeedai/pricing';
 import { WorkflowNodeContinuationStatus } from '@genfeedai/prisma';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 import {
+  buildActionExecutionInput,
   type ExecutableNode,
   type ExecutableWorkflow,
   type NodeExecutor,
@@ -222,6 +234,13 @@ async function seedModelRegistry(
   await seedProviderOfferAssociations(prisma);
 }
 
+/** Whom a step answers for: always the run it belongs to. */
+const RUN_OWNER: Row = {
+  brandId: RUN_BRAND,
+  organizationId: RUN_ORG,
+  userId: RUN_USER,
+};
+
 /** The smallest value an output contract accepts, media fields filled in. */
 function sampleOutput(
   schema: unknown,
@@ -256,6 +275,7 @@ function sampleOutput(
     case 'null':
       return null;
     default:
+      if (field in RUN_OWNER) return RUN_OWNER[field];
       if (VIDEO_FIELD.test(field)) return media.video;
       if (IMAGE_FIELD.test(field)) return media.image;
       if (AUDIO_FIELD.test(field)) return media.audio;
@@ -269,6 +289,12 @@ const REAL_ACTIONS: ReadonlySet<string> = new Set([
   'motionControl',
   'promptConstructor',
   'videoGen',
+]);
+
+/** Actions that start another workflow. */
+const STARTS_WORKFLOWS: ReadonlySet<string> = new Set([
+  WORKFLOW_FOR_EACH_ACTION_ID,
+  WORKFLOW_RUN_CHILD_ACTION_ID,
 ]);
 
 /**
@@ -368,6 +394,8 @@ export async function createCatalogRunWorld() {
     options: {
       brandId?: string | null;
       from?: CatalogStart;
+      /** The built-in workflows this installation registered, to follow a step into. */
+      inner?: ReadonlyMap<string, SystemWorkflowGraphDefinition>;
       inputs?: Row;
     } = {},
   ) {
@@ -763,7 +791,79 @@ export async function createCatalogRunWorld() {
           : [],
       ),
     );
-    for (const actionId of standIns)
+    const innerRuns: { inputs: Row; ran: string[]; workflowId: string }[] = [];
+    /** Runs a built-in workflow the way `SystemWorkflowRunnerService` does. */
+    const runInner = async (
+      workflowId: string,
+      inputs: Row,
+    ): Promise<unknown> => {
+      const registered = options.inner?.get(workflowId);
+      if (!registered)
+        throw new Error(`Unknown system workflow: ${workflowId}`);
+      const { definition, resultNodeId } = registered;
+      const steps: string[] = [];
+      innerRuns.push({ inputs, ran: steps, workflowId });
+      for (const node of definition.nodes) {
+        const actionId = String(node.data?.config?.actionId);
+        if (!STARTS_WORKFLOWS.has(actionId)) registerStandIn(actionId);
+      }
+      const { workflow } = prepareWorkflowRunGraph(
+        new WorkflowEngineConverterService(),
+        {
+          ...definition,
+          id: workflowId,
+          organizationId: RUN_ORG,
+          userId: RUN_USER,
+          versionId: workflowId,
+        },
+        inputs,
+      );
+      const result = await engine.execute(workflow, {
+        executionId: `${RUN_EXECUTION}/${workflowId}/${innerRuns.length}`,
+        maxRetries: 0,
+      });
+      for (const [id, { error, status: step }] of result.nodeResults) {
+        if (error) throw new Error(`${workflowId}/${id}: ${error}`);
+        if (step === 'completed') steps.push(id);
+      }
+      if (result.status !== 'completed')
+        throw new Error(
+          result.error ?? `Workflow ${workflowId} did not finish`,
+        );
+      return result.nodeResults.get(resultNodeId)?.output;
+    };
+    const registerInnerStart = (actionId: string) =>
+      engine.registerExecutor(actionId, async (node, inputs) => {
+        const input = buildActionExecutionInput(node.config, inputs);
+        const violation = findTenantActionViolation({
+          actionId,
+          config: node.config,
+          input,
+          organizationId: RUN_ORG,
+        });
+        if (violation) throw new Error(violation);
+        if (actionId === WORKFLOW_RUN_CHILD_ACTION_ID) {
+          const { childWorkflowId, ...values } = input;
+          return runInner(String(childWorkflowId), values);
+        }
+        const each = parseForEachOptions(input);
+        const results = [];
+        for (const [index, item] of each.items.entries())
+          results.push({
+            index,
+            provenance: {
+              executionId: `${RUN_EXECUTION}/${index}`,
+              workflowId: each.childWorkflowId,
+              workflowLabel: each.childWorkflowId,
+            },
+            result: await runInner(each.childWorkflowId, {
+              ...each.baseInput,
+              [each.itemInputKey]: item,
+            }),
+          });
+        return { count: results.length, results };
+      });
+    const registerStandIn = (actionId: string) =>
       engine.registerExecutor(
         actionId,
         async (node: ExecutableNode, inputs) => {
@@ -779,6 +879,11 @@ export async function createCatalogRunWorld() {
           });
         },
       );
+    for (const actionId of standIns) {
+      if (options.inner && STARTS_WORKFLOWS.has(actionId)) {
+        for (const start of STARTS_WORKFLOWS) registerInnerStart(start);
+      } else registerStandIn(actionId);
+    }
 
     // A provider job leaves its step waiting. Its callback finishes the step and
     // the run goes on from there, with every finished step kept.
@@ -807,7 +912,16 @@ export async function createCatalogRunWorld() {
         node.isLocked = true;
       }
     }
-    return { assets, credits, errors, jobs, outputs, ran, status };
+    return {
+      assets,
+      credits,
+      errors,
+      innerRuns,
+      jobs,
+      outputs,
+      ran,
+      status,
+    };
   }
 
   return { rows: tables.table, start };

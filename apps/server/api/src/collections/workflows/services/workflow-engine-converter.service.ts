@@ -71,6 +71,9 @@ const BRAND_ID_REQUIRED_NODE_TYPES = new Set([
   'videoGen',
 ]);
 
+/** An input of the run named inside a step's own settings, such as `${topic}`. */
+const INPUT_PLACEHOLDER = /\$\{([^}]+)\}/g;
+
 export class WorkflowEngineConverterService {
   convertToExecutableWorkflow(
     workflowDoc: WorkflowDocumentShape,
@@ -193,6 +196,10 @@ export class WorkflowEngineConverterService {
         )
       : undefined;
     const missingInputs = new Map<string, WorkflowMissingInput>();
+    const readInput = (key: string): unknown =>
+      inputValues[key] !== undefined
+        ? inputValues[key]
+        : inputVariableDefaults.get(key);
 
     const nodes = executableWorkflow.nodes
       .filter((node) => {
@@ -241,6 +248,32 @@ export class WorkflowEngineConverterService {
       })
       .map((node) => {
         const nextNode = { ...node };
+        if (!isWorkflowInputNodeType(node.type)) {
+          nextNode.config = this.readRecord(
+            this.fillInputPlaceholders(
+              node.config,
+              (key) => {
+                const value = readInput(key);
+                if (
+                  value === undefined &&
+                  requiredInputs.has(key) &&
+                  (!reachableNodeIds || reachableNodeIds.has(node.id))
+                ) {
+                  missingInputs.set(
+                    key,
+                    this.describeMissingInput(
+                      key,
+                      undefined,
+                      workflowDoc.inputVariables,
+                    ),
+                  );
+                }
+                return value;
+              },
+              inputVariableDefaults,
+            ),
+          );
+        }
         const inputVariableKeys = Array.isArray(node.config.inputVariableKeys)
           ? node.config.inputVariableKeys.filter(
               (key): key is string => typeof key === 'string',
@@ -251,13 +284,8 @@ export class WorkflowEngineConverterService {
           inputVariableKeys.length > 0 &&
           !isWorkflowInputNodeType(nextNode.type)
         ) {
-          nextNode.config = { ...node.config };
-
           for (const key of inputVariableKeys) {
-            const value =
-              inputValues[key] !== undefined
-                ? inputValues[key]
-                : inputVariableDefaults.get(key);
+            const value = readInput(key);
 
             if (value !== undefined) {
               nextNode.config[key] = value;
@@ -309,6 +337,46 @@ export class WorkflowEngineConverterService {
     }
 
     return reachable;
+  }
+
+  /**
+   * Puts the values of the run where a step's settings name a declared input, at
+   * any depth. A text that is only the placeholder takes the value as it is; an
+   * input left out leaves nothing behind. Text in braces that names no input of
+   * the workflow stays as written, and a filled-in value is never read again.
+   */
+  private fillInputPlaceholders(
+    value: unknown,
+    readInput: (key: string) => unknown,
+    declared: ReadonlyMap<string, unknown>,
+  ): unknown {
+    if (typeof value === 'string') {
+      const [match] = value.matchAll(INPUT_PLACEHOLDER);
+      if (match?.[0] === value && declared.has(match[1])) {
+        return readInput(match[1]);
+      }
+      return value.replace(INPUT_PLACEHOLDER, (placeholder, key: string) => {
+        if (!declared.has(key)) return placeholder;
+        const filled = readInput(key) ?? '';
+        return typeof filled === 'object'
+          ? JSON.stringify(filled)
+          : String(filled);
+      });
+    }
+    if (Array.isArray(value)) {
+      return value
+        .map((entry) => this.fillInputPlaceholders(entry, readInput, declared))
+        .filter((entry) => entry !== undefined);
+    }
+    if (value !== null && typeof value === 'object') {
+      return Object.fromEntries(
+        Object.entries(value).map(([key, entry]) => [
+          key,
+          this.fillInputPlaceholders(entry, readInput, declared),
+        ]),
+      );
+    }
+    return value;
   }
 
   private describeMissingInput(

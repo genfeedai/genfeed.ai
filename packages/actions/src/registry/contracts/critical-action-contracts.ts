@@ -304,6 +304,7 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
     inputSchema: closedObjectSchema(
       {
         baseInput: JSON_DOCUMENT_SCHEMA,
+        brandId: STRING_SCHEMA,
         childWorkflowId: NON_EMPTY_STRING_SCHEMA,
         // `executeChild` forwards every input except `childWorkflowId` to the
         // child as its input variables, so a child declaring `context` and
