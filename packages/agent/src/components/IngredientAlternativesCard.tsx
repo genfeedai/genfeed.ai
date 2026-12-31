@@ -17,6 +17,7 @@ import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Button } from '@ui/primitives/button';
 import LoadingOverlay from '@ui/primitives/loading-overlay';
+import { SELECTED_SURFACE_CLASS } from '@ui/styles/card-surface';
 import { Expand, Image, RefreshCw, Video } from 'lucide-react';
 import { type ReactElement, useCallback, useRef, useState } from 'react';
 
@@ -158,7 +159,7 @@ export function IngredientAlternativesCard({
                 key={alt.label}
                 className={`relative border p-2.5 text-left transition-all ${
                   isSelected && status !== 'idle'
-                    ? 'border-primary bg-primary/5'
+                    ? SELECTED_SURFACE_CLASS
                     : 'border-border hover:border-primary/50 hover:bg-accent'
                 } ${isDimmed ? 'opacity-40' : ''}`}
               >

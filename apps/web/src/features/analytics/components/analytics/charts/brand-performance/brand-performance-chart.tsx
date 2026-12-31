@@ -1,30 +1,19 @@
 'use client';
 import { AnalyticsMetric } from '@genfeedai/contracts';
+import { formatFullNumber } from '@genfeedai/helpers/formatting/format/format.helper';
 import Card from '@ui/card/Card';
+import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { ChartEmptyState } from '@ui/primitives/chart-empty-state';
-import { ColorSwatch } from '@ui/primitives/color-swatch';
 import LoadingOverlay from '@ui/primitives/loading-overlay';
-import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
-import dynamic from 'next/dynamic';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
-import { chartNeutralSeries } from '@/features/analytics/components/analytics/charts/chart-theme';
+import { RankedBarRows } from '@/features/analytics/components/analytics/charts/ranked-bar-rows';
 import type { BrandPerformanceChartProps } from '@/props/analytics/charts.props';
 
-const BrandPerformanceChartCanvas = dynamic(
-  () =>
-    import('./brand-performance-chart-canvas').then(
-      (m) => m.BrandPerformanceChartCanvas,
-    ),
-  { ssr: false },
-);
-
-const METRIC_COLORS = {
-  engagement: 'var(--accent-rose)',
-  posts: chartNeutralSeries[0],
-  views: 'hsl(var(--foreground))',
-};
+/** The table under the chart lists every brand. */
+const MAX_BRANDS = 5;
 
 const METRIC_LABELS = {
   engagement: 'Engagement',
@@ -32,7 +21,11 @@ const METRIC_LABELS = {
   views: 'Views',
 };
 
-type BrandMetricKey = keyof typeof METRIC_COLORS;
+type BrandMetricKey = keyof typeof METRIC_LABELS;
+
+const METRIC_OPTIONS = (Object.keys(METRIC_LABELS) as BrandMetricKey[]).map(
+  (value) => ({ label: METRIC_LABELS[value], value }),
+);
 
 export function BrandPerformanceChart({
   data,
@@ -47,19 +40,6 @@ export function BrandPerformanceChart({
   const [activeMetric, setActiveMetric] = useState<BrandMetricKey>(
     String(metric).toLowerCase() as BrandMetricKey,
   );
-  const chartConfig = useMemo(
-    () =>
-      Object.fromEntries(
-        (Object.keys(METRIC_LABELS) as BrandMetricKey[]).map((metricKey) => [
-          metricKey,
-          {
-            color: METRIC_COLORS[metricKey],
-            label: METRIC_LABELS[metricKey],
-          },
-        ]),
-      ),
-    [],
-  );
 
   // Brands with only zeros still "exist" in the API — treat no signal as empty
   // so we don't show a blank chart frame with metric toggles and no story.
@@ -68,45 +48,38 @@ export function BrandPerformanceChart({
   );
   const isEmpty = !data || data.length === 0 || !hasSignal;
   // Posts are counted from published posts, engagement and views from synced
-  // platform metrics. Brands can have posts and no metrics yet, which drew
-  // invisible zero-height bars under the Engagement toggle.
+  // platform metrics. Brands can have posts and no metrics yet, which would
+  // rank every brand at zero under the Engagement toggle.
   const hasMetricSignal = Boolean(data?.some((row) => row[activeMetric] > 0));
   const hasPostSignal = Boolean(data?.some((row) => row.posts > 0));
   const isMetricEmpty = !isEmpty && !hasMetricSignal;
 
-  // Sort and take top 10 brands by selected metric
-  const sortedData =
+  const rankedBrands =
     isEmpty || isMetricEmpty
       ? []
-      : data.toSorted((a, b) => b[activeMetric] - a[activeMetric]).slice(0, 10);
+      : data
+          .toSorted((a, b) => b[activeMetric] - a[activeMetric])
+          .slice(0, MAX_BRANDS);
+  const topValue = rankedBrands[0]?.[activeMetric] ?? 0;
 
   return (
     <WorkspaceSurface density="compact" framed={false} title={title}>
       <Card className={className}>
         {!isEmpty ? (
-          <OptionTileGroup
-            ariaLabel={title ?? 'Metric'}
-            className="mb-4"
+          <SegmentedControl
+            ariaLabel={title}
+            className="mb-5"
             isDisabled={isLoading}
             onValueChange={setActiveMetric}
+            options={METRIC_OPTIONS}
             value={activeMetric}
-          >
-            {(Object.keys(METRIC_LABELS) as BrandMetricKey[]).map(
-              (metricKey) => (
-                <OptionTile
-                  className="w-auto"
-                  icon={<ColorSwatch color={METRIC_COLORS[metricKey]} />}
-                  key={metricKey}
-                  size="sm"
-                  title={METRIC_LABELS[metricKey]}
-                  value={metricKey}
-                />
-              ),
-            )}
-          </OptionTileGroup>
+          />
         ) : null}
 
-        <div className="relative" style={{ height }}>
+        <div
+          className="relative"
+          style={rankedBrands.length === 0 ? { height } : { minHeight: height }}
+        >
           {isLoading && <LoadingOverlay tone="veil" />}
 
           {isEmpty && !isLoading ? (
@@ -134,12 +107,23 @@ export function BrandPerformanceChart({
             />
           ) : null}
 
-          {!isEmpty && !isMetricEmpty ? (
-            <BrandPerformanceChartCanvas
-              activeMetric={activeMetric}
-              chartConfig={chartConfig}
-              data={sortedData}
-              fill={METRIC_COLORS[activeMetric]}
+          {rankedBrands.length > 0 ? (
+            <RankedBarRows
+              ariaLabel={title}
+              rows={rankedBrands.map((brand) => ({
+                icon: (
+                  <BrandAvatar
+                    alt=""
+                    name={brand.name}
+                    size="md"
+                    src={brand.logo}
+                  />
+                ),
+                id: brand.id,
+                label: brand.name,
+                percent: (brand[activeMetric] / topValue) * 100,
+                value: formatFullNumber(brand[activeMetric]),
+              }))}
             />
           ) : null}
         </div>

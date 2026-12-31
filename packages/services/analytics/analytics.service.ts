@@ -99,6 +99,8 @@ export interface IAdminOrgsQueryParams extends IAnalyticsDateRange {
 
 // Chart Data Types
 export interface BrandPerformanceData {
+  id: string;
+  logo?: string;
   name: string;
   views: number;
   engagement: number;

@@ -1,19 +1,22 @@
 'use client';
+import { formatPercentageSimple } from '@genfeedai/helpers/formatting/format/format.helper';
+import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import Card from '@ui/card/Card';
 import { ChartEmptyState } from '@ui/primitives/chart-empty-state';
 import LoadingOverlay from '@ui/primitives/loading-overlay';
-import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
+import {
+  chartPlatformColor,
+  chartPlatformLabel,
+} from '@/features/analytics/components/analytics/charts/chart-theme';
+import { RankedBarRows } from '@/features/analytics/components/analytics/charts/ranked-bar-rows';
 import type { PlatformBreakdownChartProps } from '@/features/analytics/props/analytics.props';
 
-const PlatformBreakdownChartCanvas = dynamic(
-  () =>
-    import('./platform-breakdown-chart-canvas').then(
-      (m) => m.PlatformBreakdownChartCanvas,
-    ),
-  { ssr: false },
-);
+/** A platform with views never reads as 0.0%. */
+function formatShare(percent: number): string {
+  return percent < 0.1 ? '<0.1%' : formatPercentageSimple(percent);
+}
 
 export function PlatformBreakdownChart({
   data,
@@ -24,32 +27,47 @@ export function PlatformBreakdownChart({
   emptyAction,
 }: PlatformBreakdownChartProps) {
   const translate = useTranslations('ui.analyticsCharts.platformDistribution');
-  const chartData = data ?? [];
   // Zero-value platforms are noise — empty when nothing has signal.
-  const filteredData = chartData.filter((item) => item.value > 0);
-  const isEmpty = filteredData.length === 0;
-
-  // Add total to each data point for percentage calculation
-  const total = filteredData.reduce((sum, item) => sum + item.value, 0);
-  const dataWithTotal = filteredData.map((item) => ({ ...item, total }));
+  const rankedData = (data ?? [])
+    .filter((item) => item.value > 0)
+    .toSorted((a, b) => b.value - a.value);
+  const isEmpty = rankedData.length === 0;
+  const total = rankedData.reduce((sum, item) => sum + item.value, 0);
 
   return (
     <WorkspaceSurface density="compact" framed={false} title={title}>
       <Card className={className}>
-        <div className="relative" style={{ height }}>
+        <div
+          className="relative"
+          style={isEmpty ? { height } : { minHeight: height }}
+        >
           {isLoading && <LoadingOverlay tone="veil" />}
 
           {isEmpty && !isLoading ? (
             <ChartEmptyState
               action={emptyAction}
               description={translate('emptyDescription')}
-              shape="donut"
+              shape="bars"
               title={translate('emptyTitle')}
             />
           ) : null}
 
           {!isEmpty ? (
-            <PlatformBreakdownChartCanvas data={dataWithTotal} />
+            <RankedBarRows
+              ariaLabel={title}
+              rows={rankedData.map(({ platform, value }) => {
+                const percent = (value / total) * 100;
+                return {
+                  color: chartPlatformColor(platform),
+                  detail: translate('viewsCount', { count: value }),
+                  icon: getPlatformIcon(platform.toLowerCase(), 'size-5'),
+                  id: platform,
+                  label: chartPlatformLabel(platform),
+                  percent,
+                  value: formatShare(percent),
+                };
+              })}
+            />
           ) : null}
         </div>
       </Card>

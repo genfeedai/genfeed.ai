@@ -283,7 +283,8 @@
     },
     "platformDistribution": {
       "emptyDescription": "Views split by platform once a connected account reports them for this date range.",
-      "emptyTitle": "No platform distribution yet"
+      "emptyTitle": "No platform distribution yet",
+      "viewsCount": "{count, plural, one {# view} other {# views}}"
     },
     "platformTrends": {
       "noPlatformsDescription": "Connect a social account to see how each platform trends over time.",

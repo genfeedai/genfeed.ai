@@ -525,6 +525,12 @@ Dark and `#F2F2F2` in Light. Only the dark menu shares its fill with cards.
 The general rule behind those names: **hover is `+1` step, selected is `+2`.**
 Reach for the relative move before reaching for a named token.
 
+A selected row or tile takes the `gray-300` fill and a `gray-700` edge
+(`SELECTED_SURFACE_CLASS`), never a `primary` border: that is a white box in Dark.
+Chosen accounts and platforms show in full colour and the rest fade to grey. A
+selection ring on a picture sits flush, with no offset gap; only focus rings and
+colour swatches keep the offset.
+
 ### Text
 
 Three tiers, all AA or better against their own canvas:

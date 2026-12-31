@@ -283,7 +283,8 @@
     },
     "platformDistribution": {
       "emptyDescription": "Aufrufe werden nach Plattform aufgeteilt, sobald ein verbundenes Konto sie für diesen Zeitraum meldet.",
-      "emptyTitle": "Noch keine Plattformverteilung"
+      "emptyTitle": "Noch keine Plattformverteilung",
+      "viewsCount": "{count, plural, one {# Aufruf} other {# Aufrufe}}"
     },
     "platformTrends": {
       "noPlatformsDescription": "Verbinden Sie ein Social-Konto, um zu sehen, wie sich jede Plattform im Zeitverlauf entwickelt.",

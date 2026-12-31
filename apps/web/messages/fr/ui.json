@@ -283,7 +283,8 @@
     },
     "platformDistribution": {
       "emptyDescription": "Les vues sont réparties par plateforme dès qu’un compte connecté les remonte pour cette période.",
-      "emptyTitle": "Aucune répartition par plateforme pour l’instant"
+      "emptyTitle": "Aucune répartition par plateforme pour l’instant",
+      "viewsCount": "{count, plural, one {# vue} other {# vues}}"
     },
     "platformTrends": {
       "noPlatformsDescription": "Connectez un compte social pour voir l’évolution de chaque plateforme dans le temps.",

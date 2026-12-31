@@ -226,7 +226,7 @@ function ClipBlock({
       ref={clipRef}
       aria-label={translateText('timelineClip')}
       className={`absolute top-1 bottom-1 m-0 min-w-0 border-0 p-0 ${bgColor} ${
-        isSelected ? 'ring-2 ring-primary ring-offset-1' : ''
+        isSelected ? 'ring-2 ring-primary' : ''
       } ${isDragging || isResizing ? 'opacity-80' : ''} ${
         isLocked ? 'cursor-not-allowed opacity-60' : 'cursor-move'
       }`}

@@ -13,6 +13,7 @@ import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
+import { SELECTED_SURFACE_CLASS } from '@ui/styles/card-surface';
 import { Text } from '@ui/typography/text';
 import { Layers } from 'lucide-react';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
@@ -167,7 +168,7 @@ export function TurboRunCard({
               className={cn(
                 'inline-flex max-w-full shrink-0 cursor-pointer items-center gap-1.5 border px-2.5 py-1 text-xs font-normal leading-normal transition-colors',
                 selectedPlatforms.has(platform)
-                  ? 'border-primary bg-primary/5 text-foreground'
+                  ? cn(SELECTED_SURFACE_CLASS, 'text-foreground')
                   : 'border-border text-muted-foreground hover:border-primary/50',
               )}
             >

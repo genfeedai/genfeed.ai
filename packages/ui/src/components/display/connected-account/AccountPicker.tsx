@@ -11,7 +11,7 @@ import ConnectedAccountAvatar from './ConnectedAccountAvatar';
 import { getConnectedAccountText } from './connected-account.util';
 
 const ITEM_CLASS_NAME =
-  'relative inline-flex shrink-0 items-center justify-center rounded-full opacity-60 transition-opacity duration-200 hover:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-30 aria-checked:opacity-100 aria-checked:ring-2 aria-checked:ring-primary aria-checked:ring-offset-2 aria-checked:ring-offset-background aria-pressed:opacity-100 aria-pressed:ring-2 aria-pressed:ring-primary aria-pressed:ring-offset-2 aria-pressed:ring-offset-background';
+  'relative inline-flex shrink-0 items-center justify-center rounded-full opacity-40 grayscale transition duration-200 hover:opacity-100 hover:grayscale-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-30 aria-checked:opacity-100 aria-checked:grayscale-0 aria-pressed:opacity-100 aria-pressed:grayscale-0';
 
 const ICON_SIZE_CLASS = {
   lg: 'size-12 [&>svg]:size-5',
@@ -36,8 +36,8 @@ function describe(item: AccountPickerItem): string {
 
 /**
  * Picks connected accounts as a row of avatars: the profile picture with its
- * platform badge, a ring on the chosen ones, the handle on hover and as the
- * accessible name. The chosen state is read from `aria-pressed` and
+ * platform badge, the chosen ones in full colour and the rest faded to grey,
+ * the handle on hover and as the accessible name. The chosen state is read from `aria-pressed` and
  * `aria-checked`, never `data-state`: the tooltip trigger overwrites that.
  * Arrow keys move between accounts and space toggles one.
  * Every place that asks "which accounts" renders this, so no caller composes

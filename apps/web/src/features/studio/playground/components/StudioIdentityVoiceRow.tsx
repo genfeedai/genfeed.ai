@@ -9,6 +9,7 @@ import { Progress } from '@ui/primitives/progress';
 import Spinner from '@ui/primitives/spinner';
 import { Toggle } from '@ui/primitives/toggle';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { SELECTED_SURFACE_CLASS } from '@ui/styles/card-surface';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Check, Pause, Play } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -38,7 +39,7 @@ export default function StudioIdentityVoiceRow({
       className={cn(
         'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,9rem)_auto]',
         isSelected
-          ? 'border-primary bg-primary/10'
+          ? SELECTED_SURFACE_CLASS
           : 'border-transparent hover:bg-muted/50',
       )}
     >

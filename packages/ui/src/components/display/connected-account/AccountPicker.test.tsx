@@ -110,7 +110,8 @@ describe('AccountPicker', () => {
 
     const chosen = screen.getByRole('button', { name: '@genfeed, Instagram' });
     expect(chosen).toHaveAttribute('aria-pressed', 'true');
-    expect(chosen.className).toContain('aria-pressed:ring-primary');
+    expect(chosen).toHaveClass('aria-pressed:grayscale-0');
+    expect(chosen.className).not.toMatch(/aria-(?:pressed|checked):ring/);
     expect(chosen.className).not.toContain('data-[state=on]');
   });
 
