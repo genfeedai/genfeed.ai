@@ -44,6 +44,7 @@ SS = 2  # supersampling of the label lookup, for anti-aliased edges
 MAX_FRAMES = 300
 MAX_SIDE = 1920
 MIN_MASK_PX = 400
+BLEED = 0.008  # label height painted past the can's top and bottom edge
 EDGE_ON_PX = 120  # a box face narrower than this is checked against its textured strip
 FADE_PX = (6.0, 12.0)  # strip width where the label fades from none to full
 
@@ -129,6 +130,9 @@ def product_mask(frame, thr=6.0, chroma_thr=8.0):
     g = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).astype(np.float32)
     e = cv2.GaussianBlur(np.abs(g - cv2.GaussianBlur(g, (0, 0), 3)), (0, 0), 4)
     m = ((e > thr) & ~(cv2.dilate(occ.astype(np.uint8), np.ones((15, 15), np.uint8)) > 0)).astype(np.uint8)
+    # A lone edge behind the product (a horizon, a table edge) is a thin strip in this map, and
+    # it would stretch the hull across the frame. Marker texture is far wider than that.
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31)))
     n, lab, st, _ = cv2.connectedComponentsWithStats(m)
     empty = np.zeros(m.shape, bool)
     if n < 2:
@@ -233,6 +237,12 @@ class CylinderFit:
         self.width_ref = None
         self.prev = None
         self.arcs = None
+        self.bias = None
+
+    def correct(self, measured, refined):
+        """Carry frame 0's marker-refined outline to every later silhouette fit."""
+        self.bias = {k: refined[k] - measured[k] for k in ("r", "top", "bot")}
+        self.arcs = [refined["top"], refined["bot"]]
 
     def fit(self, mask):
         ys, _ = np.nonzero(mask)
@@ -245,7 +255,9 @@ class CylinderFit:
                 rights.append(row.max())
         if not lefts:
             return None
-        left, right = float(np.median(lefts)), float(np.median(rights)) + 1
+        # Light marker blobs on the outline can go to the backdrop, never the other way round: the
+        # true side is near the outermost rows, not at the median one.
+        left, right = float(np.percentile(lefts, 15)), float(np.percentile(rights, 85)) + 1
         width = right - left
         if self.width_ref is None:
             self.width_ref = width
@@ -277,6 +289,9 @@ class CylinderFit:
                 resid = np.abs(vals - (coef[0] + coef[1] * c))
                 sel = ok & (resid < max(2.0, np.percentile(resid[ok], 70)))
             arcs.append(coef)
+        if self.bias is not None:
+            r += self.bias["r"]
+            arcs = [arcs[0] + self.bias["top"], arcs[1] + self.bias["bot"]]
         # The arcs of a rigid can move slowly: a jump means something crosses the outline.
         if self.arcs is not None:
             for i in range(2):
@@ -388,6 +403,44 @@ def cyl_init(geom, gray, mask, hp_marker):
             if sf.max() > best[2]:
                 best = (float(dist), float(fine[int(np.argmax(sf))] % 1.0), float(sf.max()))
     return best
+
+
+def marker_at_scale(marker_gray, geom):
+    """The marker at the size it has in the clip: the high-pass keeps different detail at another
+    scale, so a print-size marker image scores low even at the right pose."""
+    mh, mw = marker_gray.shape
+    h = round(float(geom["bot"].sum() - geom["top"].sum()))
+    if not 0 < h < mh:
+        return marker_gray
+    return cv2.resize(marker_gray, (max(round(mw * h / mh), 1), h), interpolation=cv2.INTER_AREA)
+
+
+def cyl_refine(geom, u0, gray, mask, hp_marker, dist):
+    """The silhouette can take in a rim or miss a sliver of the side. Move the radius and the
+    label's top and bottom arcs to where the marker itself matches best on the first frame."""
+    # Each arc as its height at the side and at the centre: nearly independent, so moving one at
+    # a time converges, which it does not for an arc's offset and depth.
+    def pack(p):
+        top, bot = np.array([p[1], p[2] - p[1]]), np.array([p[3], p[4] - p[3]])
+        return {"cx": geom["cx"], "r": p[0], "top": top, "bot": bot}
+
+    p = np.array([geom["r"], geom["top"][0], geom["top"].sum(), geom["bot"][0], geom["bot"].sum()], np.float64)
+    u0, best = cyl_lock(pack(p), u0, gray, mask, hp_marker, dist)
+    offs = np.arange(-0.004, 0.0041, 0.0008)
+    for step in np.array([0.1, 0.05, 0.025, 0.0125, 0.006, 0.003]) * geom["r"]:
+        for _ in range(4):
+            moved = False
+            for i in range(p.size):
+                for sign in (-1, 1):
+                    q = p.copy()
+                    q[i] += sign * step * (0.25 if i == 0 else 1)
+                    sc = CylSamples(pack(q), gray, mask, dist).scores(hp_marker, u0 + offs)
+                    j = int(np.argmax(sc))
+                    if sc[j] > best + 1e-4:
+                        p, best, u0, moved = q, float(sc[j]), float(u0 + offs[j]), True
+            if not moved:
+                break
+    return pack(p), u0 % 1.0, best
 
 
 # ---------------------------------------------------------------- box face
@@ -571,10 +624,14 @@ def track(frames, marker_gray, shape):
             if t == 0:
                 if geom is None:
                     raise ClipError("cannot fit a cylinder to the product on the first frame")
+                hp_marker = highpass(marker_at_scale(marker_gray, geom))
                 dist, u0, score = cyl_init(geom, gray, mask, hp_marker)
                 info.update({"cam_dist_radii": dist, "init_score": score})
                 if score < 0.25:
                     raise ClipError(f"marker not found on the first frame (score {score:.2f})")
+                refined, u0, score = cyl_refine(geom, u0, gray, mask, hp_marker, dist)
+                fit.correct(geom, refined)
+                geom = refined
             elif geom is not None and geom_prev is not None:
                 u0 -= cyl_spin_from_flow(geom_prev, geom, flow, prev_mask, mask, dist)
                 u0, score = cyl_lock(geom, u0, gray, mask, hp_marker, dist)
@@ -651,6 +708,7 @@ def render(frame, pose, mips, lw, ctx):
         x0, x1 = geom["cx"] - geom["r"], geom["cx"] + geom["r"]
         y0 = min(geom["top"][0], geom["top"][0] + geom["top"][1])
         y1 = max(geom["bot"][0], geom["bot"][0] + geom["bot"][1])
+        y0, y1 = y0 - BLEED * (y1 - y0), y1 + BLEED * (y1 - y0)
     else:
         _, q, weight = pose
         if weight <= 0 or abs(cv2.contourArea(q)) < 4:
@@ -665,7 +723,9 @@ def render(frame, pose, mips, lw, ctx):
     ys2 = (Y0 + (np.arange(ch * SS, dtype=np.float32) + 0.5) / SS)[:, None].repeat(cw * SS, 1)
     if pose[0] == "can":
         u, v = cyl_uv(geom, u0, xs2, ys2, ctx["dist"])
-        cov = (np.abs((xs2 - geom["cx"]) / geom["r"]) <= 1) & (v >= 0) & (v <= 1)
+        # A hair of bleed over the rims, as on a printed label, so no marker shows along them.
+        cov = (np.abs((xs2 - geom["cx"]) / geom["r"]) <= 1) & (v >= -BLEED) & (v <= 1 + BLEED)
+        v = v.clip(0, 1)
         footprint = lw / (2 * np.pi * geom["r"] * SS)
         wrap = True
     else:
@@ -820,12 +880,17 @@ def self_test(ffmpeg="ffmpeg"):
         mh, mw = marker_c.shape
         tex = cv2.remap(marker_c, (u * mw - 0.5).astype(np.float32), ((1 - v) * mh - 0.5).astype(np.float32),
                         cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
-        img = scene(size) * (1 - inside[..., None]) + tex[..., None] * inside[..., None]
+        back = scene(size)
+        back[200:] *= 0.6  # a hard horizon behind the can must not count as product
+        img = back * (1 - inside[..., None]) + tex[..., None] * inside[..., None]
         frames.append(np.clip(img, 0, 255).astype(np.uint8))
     poses, ctx, _ = track(frames, marker_c, "can")
     du = max(abs((p[2] - s + 0.5) % 1.0 - 0.5) for p, s in zip(poses, spins))
     if du > 0.003:
         failures.append(f"can spin error {du * 360:.2f} deg")
+    side = max(max(abs(p[1]["cx"] - geom["cx"]), abs(p[1]["r"] - geom["r"])) for p in poses)
+    if side > 2:
+        failures.append(f"can outline error {side:.2f} px")
 
     # Full pipeline on the can clip: read, track, render at 30 fps, encode.
     with tempfile.TemporaryDirectory() as tmp:
