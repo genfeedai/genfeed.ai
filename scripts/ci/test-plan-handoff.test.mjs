@@ -521,6 +521,37 @@ test('a failed Plan job fails the jobs waiting on it at once', async () => {
   );
 });
 
+test('a failed Plan of an earlier attempt does not fail a re-run', async () => {
+  const lists = [[artifact(1)], [artifact(1)], [artifact(1), artifact(2)]];
+  const outputs = await awaitPlanOutputs({
+    repository: 'o/r',
+    runId: '7',
+    attempt: 2,
+    token: 't',
+    fetchImpl: async () => jsonResponse({ artifacts: lists.shift() }),
+    download: async ({ artifact: { name } }) =>
+      name === 'test-plan-outputs-2'
+        ? { ok: true, outputs: { app_tests: 'true' } }
+        : { ok: false },
+    wait: async () => {},
+  });
+  assert.deepEqual(outputs, { app_tests: 'true' });
+  assert.equal(lists.length, 0);
+});
+
+test('a job re-run on its own reuses the plan of an earlier attempt', async () => {
+  const outputs = await awaitPlanOutputs({
+    repository: 'o/r',
+    runId: '7',
+    attempt: 2,
+    token: 't',
+    fetchImpl: async () => jsonResponse({ artifacts: [artifact(1)] }),
+    download: async () => ({ ok: true, outputs: { app_tests: 'true' } }),
+    wait: async () => assert.fail('must not wait'),
+  });
+  assert.deepEqual(outputs, { app_tests: 'true' });
+});
+
 test('gives up when the Plan job never publishes', async () => {
   let clock = 0;
   await assert.rejects(

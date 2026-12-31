@@ -48,52 +48,7 @@ export type HttpTimeoutOptions = {
   sourceGlobs?: string[];
 };
 
-const BOT_REASON =
-  'The bot manager calls the chat provider and the workflow API through `HttpService` with the axios default (no timeout). Register it with a timeout and check the longest call it makes.';
-
-const PROCESSOR_REASON =
-  'Processors download and upload large media through `HttpService`. Register it with a timeout and give the long transfers a longer per-call timeout, as the API does with `UPLOAD_HTTP_TIMEOUT_MS`.';
-
-/** Remaining sites are tracked in #10860. */
-export const HTTP_TIMEOUT_ALLOWANCES: readonly HttpTimeoutAllowance[] = [
-  {
-    count: 1,
-    file: 'apps/server/discord/src/app.module.ts',
-    reason: BOT_REASON,
-  },
-  { count: 1, file: 'apps/server/slack/src/app.module.ts', reason: BOT_REASON },
-  {
-    count: 1,
-    file: 'apps/server/telegram/src/app.module.ts',
-    reason: BOT_REASON,
-  },
-  {
-    count: 1,
-    file: 'apps/server/files/src/shared/shared.module.ts',
-    reason: PROCESSOR_REASON,
-  },
-  {
-    count: 1,
-    file: 'apps/server/mcp/src/mcp/mcp.module.ts',
-    reason:
-      'Every MCP tool reaches the API through this client, so a stalled API call holds the tool call open. Register it with a timeout longer than the slowest synchronous tool.',
-  },
-  {
-    count: 1,
-    file: 'apps/server/workers/src/services/ads-services.module.ts',
-    reason: PROCESSOR_REASON,
-  },
-  {
-    count: 1,
-    file: 'apps/server/workers/src/processors/processors.module.ts',
-    reason: PROCESSOR_REASON,
-  },
-  {
-    count: 1,
-    file: 'apps/server/workers/src/services/social-integrations.module.ts',
-    reason: PROCESSOR_REASON,
-  },
-];
+export const HTTP_TIMEOUT_ALLOWANCES: readonly HttpTimeoutAllowance[] = [];
 
 const DEFAULT_SOURCE_GLOBS = ['apps/server/*/src/**/*.ts'];
 

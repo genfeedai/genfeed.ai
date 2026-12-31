@@ -40,7 +40,13 @@ const BUILTIN_MODULES = new Set([
 ]);
 
 class ReleaseError extends Error {}
-class RegistryNotReadableError extends ReleaseError {}
+class RegistryNotReadableError extends ReleaseError {
+  constructor(message, isVersionPublic) {
+    super(message);
+    // npm lists the version, only its tarball could not be checked.
+    this.isVersionPublic = isVersionPublic;
+  }
+}
 
 function fail(message) {
   throw new ReleaseError(message);
@@ -552,6 +558,9 @@ function validatePackedImports(tarballPath, packedManifest) {
   }
 }
 
+// npm answers 404 for a tarball that has not reached its CDN yet, and serves
+// that answer from its cache for a while, so each check asks again. npm's own
+// message is what tells an outage from a missing file: never silence it.
 function packRegistryVersion(packageSpec) {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'registry-package-'));
   try {
@@ -563,7 +572,7 @@ function packRegistryVersion(packageSpec) {
         '--ignore-scripts',
         '--pack-destination',
         tempDir,
-        '--silent',
+        '--prefer-online',
       ],
       {
         encoding: 'utf8',
@@ -616,13 +625,18 @@ export function waitForRegistryContent(
   }
 
   let lastPackError = null;
+  let isVersionPublic = false;
 
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     if (npmViewFn(packageSpec)) {
+      isVersionPublic = true;
       let registryDigest = null;
       try {
         registryDigest = packRegistryVersionFn(packageSpec);
-        lastPackError = null;
+        lastPackError =
+          registryDigest === null
+            ? new Error('npm answered 404 for the tarball')
+            : null;
       } catch (error) {
         // npm's version metadata can become readable before the package tarball
         // reaches every registry/CDN endpoint. Publishing is irreversible, so
@@ -641,7 +655,10 @@ export function waitForRegistryContent(
   const detail =
     lastPackError instanceof Error ? `: ${lastPackError.message}` : '';
   throw new RegistryNotReadableError(
-    `${packageSpec} was not readable from npm after publication${detail}`,
+    isVersionPublic
+      ? `${packageSpec} is public on npm, but its tarball could not be downloaded${detail}`
+      : `${packageSpec} was not readable from npm after publication${detail}`,
+    isVersionPublic,
   );
 }
 
@@ -1005,7 +1022,10 @@ export function publishPlannedPackages({
         } catch (error) {
           if (!(error instanceof RegistryNotReadableError)) throw error;
           console.error(error.message);
-          statuses[index] = { ...release, status: 'not-live' };
+          statuses[index] = {
+            ...release,
+            status: error.isVersionPublic ? 'tarball-unverified' : 'not-live',
+          };
           readbackOptions = { attempts: UNCONFIRMED_READBACK_ATTEMPTS };
         }
       }
@@ -1013,16 +1033,29 @@ export function publishPlannedPackages({
     writeStatus();
   }
 
-  const notLive = statuses.filter(
-    ({ status }) => status !== 'published' && status !== 'already-published',
-  );
+  const problems = [];
+  const named = (wanted) =>
+    statuses
+      .filter(({ status }) => wanted.includes(status))
+      .map(({ name, status, version }) => `${name}@${version} (${status})`);
+  const unverified = named(['tarball-unverified']);
+  if (unverified.length > 0) {
+    problems.push(
+      `${unverified.length} package(s) are public on npm, but their content could not be checked: ${unverified.join(', ')}. ` +
+        "No approval is needed: npm's error is in the log above.",
+    );
+  }
+  const notLive = named(['staged', 'not-live']);
   if (notLive.length > 0) {
-    fail(
-      `${notLive.length} package(s) are not live on npm: ${notLive
-        .map(({ name, status, version }) => `${name}@${version} (${status})`)
-        .join(', ')}. npm may be holding them for a maintainer's approval ` +
+    problems.push(
+      `${notLive.length} package(s) are not live on npm: ${notLive.join(', ')}. npm may be holding them for a maintainer's approval ` +
         '(npmjs.com > Staged Packages, or `npm stage approve <id>`, with 2FA). ' +
-        'Approve them, then dispatch this workflow again: live versions are ' +
+        'Approve them first.',
+    );
+  }
+  if (problems.length > 0) {
+    fail(
+      `${problems.join('\n')}\nThen dispatch this workflow again: live versions are ` +
         "verified against the plan's tarball digest and skipped.",
     );
   }

@@ -2,6 +2,7 @@ import { BrandRelocationJobsModule } from '@api/collections/brands/brand-relocat
 import { ContextEmbeddingCoreModule } from '@api/collections/contexts/context-embedding-core.module';
 import { PostGenerationModule } from '@api/collections/posts/post-generation.module';
 import { VisualProjectsCoreModule } from '@api/collections/visual-projects/visual-projects-core.module';
+import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { VideoProviderPollModule } from '@api/queues/video-provider-poll/video-provider-poll.module';
 import { LlmDispatcherModule } from '@api/services/integrations/llm/llm-dispatcher.module';
 import { AccountGenerationProcessor } from '@workers/processors/api/queues/account-generation/account-generation.processor';
@@ -122,7 +123,7 @@ import { SocialIntegrationsModule } from '@workers/services/social-integrations.
     LlmDispatcherModule,
     // Infrastructure
     LoggerModule,
-    HttpModule,
+    HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS }),
     WorkersQueuesModule,
     NotificationDeliveryRecoveryModule,
     forwardRef(() => CronPostsModule),

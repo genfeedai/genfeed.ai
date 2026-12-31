@@ -11,6 +11,7 @@ import { cn } from '@helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
+import { SELECTED_SURFACE_CLASS } from '@ui/styles/card-surface';
 import { Text } from '@ui/typography/text';
 import {
   Check,
@@ -316,8 +317,8 @@ export function AgentOutputsPanel({
                 <div
                   key={variant.id}
                   className={cn(
-                    'gen-shell-surface flex flex-col gap-2 rounded-card border p-2',
-                    isSelected ? 'border-primary' : 'border-border',
+                    'gen-shell-surface flex flex-col gap-2 rounded-card border border-border p-2',
+                    isSelected && SELECTED_SURFACE_CLASS,
                   )}
                 >
                   {variant.url ? (

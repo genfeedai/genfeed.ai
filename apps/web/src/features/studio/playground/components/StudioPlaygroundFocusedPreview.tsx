@@ -44,7 +44,7 @@ function FocusedThumbnail({
     <Button
       ariaLabel={label}
       aria-pressed={isSelected}
-      className={`relative h-16 w-20 shrink-0 overflow-hidden rounded-md p-0 ${isSelected ? 'ring-2 ring-ring ring-offset-2 ring-offset-background' : ''}`}
+      className={`relative h-16 w-20 shrink-0 overflow-hidden rounded-md p-0 ${isSelected ? 'ring-2 ring-ring' : ''}`}
       onClick={() => onSelect(job)}
       variant={ButtonVariant.GHOST}
       withWrapper={false}

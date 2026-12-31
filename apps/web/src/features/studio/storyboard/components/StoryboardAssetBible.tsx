@@ -209,7 +209,7 @@ export default function StoryboardAssetBible({
                     {imageUrls[id] ? (
                       <NextImage
                         alt={label}
-                        className={`size-16 rounded-md object-cover ${isChosen ? 'ring-2 ring-ring ring-offset-2 ring-offset-background' : ''}`}
+                        className={`size-16 rounded-md object-cover ${isChosen ? 'ring-2 ring-ring' : ''}`}
                         height={64}
                         src={imageUrls[id]}
                         unoptimized
@@ -217,7 +217,7 @@ export default function StoryboardAssetBible({
                       />
                     ) : (
                       <span
-                        className={`block size-16 rounded-md bg-muted ${isChosen ? 'ring-2 ring-ring ring-offset-2 ring-offset-background' : ''}`}
+                        className={`block size-16 rounded-md bg-muted ${isChosen ? 'ring-2 ring-ring' : ''}`}
                       />
                     )}
                     {isChosen ? (

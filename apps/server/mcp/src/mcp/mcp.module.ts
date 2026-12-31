@@ -13,9 +13,16 @@ import { HttpModule } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 
+/** Every API call sets its own timeout; this one covers a call that forgets to. */
+const API_HTTP_TIMEOUT_MS = 30_000;
+
 @Module({
   controllers: [McpController],
-  imports: [ConfigModule, LoggerModule, HttpModule],
+  imports: [
+    ConfigModule,
+    LoggerModule,
+    HttpModule.register({ timeout: API_HTTP_TIMEOUT_MS }),
+  ],
   providers: [
     AuthService,
     ClientService,

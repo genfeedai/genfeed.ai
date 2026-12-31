@@ -18,6 +18,7 @@ function buildContextSidebar(
   return {
     close: vi.fn(),
     collapse: vi.fn(),
+    hide: vi.fn(),
     holdAutomaticSelections: vi.fn(),
     isMobileOpen: true,
     isOpen: true,

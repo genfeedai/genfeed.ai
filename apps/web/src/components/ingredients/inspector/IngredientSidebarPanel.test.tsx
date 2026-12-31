@@ -90,9 +90,14 @@ function CloseControl() {
   const contextSidebar = useContextSidebar();
 
   return (
-    <button type="button" onClick={contextSidebar?.close}>
-      Close sidebar
-    </button>
+    <>
+      <button type="button" onClick={contextSidebar?.close}>
+        Close sidebar
+      </button>
+      <button type="button" onClick={contextSidebar?.hide}>
+        Hide sidebar
+      </button>
+    </>
   );
 }
 
@@ -196,12 +201,18 @@ describe('IngredientSidebarPanel', () => {
     expect(await screen.findByTestId('detail-href')).toHaveTextContent('none');
   });
 
-  it('drops the selection when the route changes', () => {
+  it.each([
+    ['another Library page', '/acme/brand/library/overview', false],
+    ['another page of the brand', '/acme/brand/publishing/posts', false],
+    ['another brand', '/acme/other/library/assets', true],
+    ['another organization', '/globex/brand/library/assets', true],
+    ['the admin', '/admin/content/ingredients', true],
+  ])('on %s, drops the selection: %s, %s', (_name, pathname, isDropped) => {
     mocks.selectedIngredient = ingredient;
     const { rerender } = renderPanel();
     expect(mocks.setSelectedAsset).not.toHaveBeenCalled();
 
-    mocks.pathname = '/acme/brand/publishing/posts';
+    mocks.pathname = pathname;
     rerender(
       <ContextSidebarProvider>
         <CloseControl />
@@ -209,6 +220,21 @@ describe('IngredientSidebarPanel', () => {
         <IngredientSidebarPanel />
       </ContextSidebarProvider>,
     );
-    expect(mocks.setSelectedAsset).toHaveBeenCalledWith(null);
+
+    expect(mocks.setSelectedAsset.mock.calls).toEqual(
+      isDropped ? [[null]] : [],
+    );
+  });
+
+  it('keeps the asset when the panel is hidden, but not in the address', async () => {
+    window.history.replaceState(null, '', '/?selected=asset-1');
+    mocks.selectedIngredient = ingredient;
+    renderPanel();
+    await screen.findByText('Rail: Launch still');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide sidebar' }));
+
+    expect(mocks.setSelectedAsset).not.toHaveBeenCalled();
+    expect(window.location.search).toBe('');
   });
 });

@@ -455,10 +455,12 @@ export async function awaitPlanOutputs({
         await wait(intervalMs);
         continue;
       }
-      if (plan?.ok !== true) {
+      if (plan?.ok === true) return plan.outputs;
+      // "Re-run failed jobs" also runs a failed Plan again, so a failure from an
+      // earlier attempt says nothing about this one: wait for the new Plan.
+      if (parsePlanAttempt(artifact.name) === attempt) {
         throw new Error('The Plan job failed; there is no plan to read');
       }
-      return plan.outputs;
     }
     if (!isNotePrinted) {
       process.stderr.write('Waiting for the Plan job to publish its outputs\n');

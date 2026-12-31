@@ -283,7 +283,8 @@
     },
     "platformDistribution": {
       "emptyDescription": "Las visualizaciones se reparten por plataforma cuando una cuenta conectada las informa para este intervalo.",
-      "emptyTitle": "Aún no hay distribución por plataforma"
+      "emptyTitle": "Aún no hay distribución por plataforma",
+      "viewsCount": "{count, plural, one {# visualización} other {# visualizaciones}}"
     },
     "platformTrends": {
       "noPlatformsDescription": "Conecta una cuenta social para ver cómo evoluciona cada plataforma con el tiempo.",
