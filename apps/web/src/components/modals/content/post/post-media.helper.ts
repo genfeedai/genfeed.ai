@@ -153,10 +153,16 @@ export function getComposerTargetSettings(
   platform: string | undefined,
   media: readonly IIngredient[],
   visibility: PostVisibility | undefined,
+  isMadeForKids = false,
 ): { targetSettings?: Record<string, unknown> } {
   // YouTube uploads as private unless the settings name the chosen audience.
   if (platform === Platform.YOUTUBE && visibility) {
-    return { targetSettings: { privacyStatus: visibility } };
+    return {
+      targetSettings: {
+        madeForKids: isMadeForKids,
+        privacyStatus: visibility,
+      },
+    };
   }
   if (platform !== Platform.INSTAGRAM) {
     return {};

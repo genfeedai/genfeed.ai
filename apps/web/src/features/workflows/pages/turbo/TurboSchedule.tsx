@@ -1,4 +1,5 @@
 'use client';
+import { CredentialPlatform } from '@genfeedai/contracts';
 import { toConnectedAccount } from '@genfeedai/helpers/publisher/connected-account.helper';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import { getConnectedAccountText } from '@ui/display/connected-account/connected-account.util';
@@ -6,6 +7,7 @@ import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
+import YouTubeUploadDeclaration from '@ui/publisher/YouTubeUploadDeclaration';
 import { useTranslations } from 'next-intl';
 import type { TurboScheduleProps } from './turbo-project.types';
 
@@ -84,6 +86,12 @@ export default function TurboSchedule({
         );
       })}
       {!credentials.length && <p>{t('noAccounts')}</p>}
+      {targets.some(
+        (target) =>
+          target.isSelected && target.platform === CredentialPlatform.YOUTUBE,
+      ) ? (
+        <YouTubeUploadDeclaration />
+      ) : null}
       <Button
         isDisabled={
           disabled ||

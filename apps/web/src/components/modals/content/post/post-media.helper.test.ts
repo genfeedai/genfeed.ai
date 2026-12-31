@@ -157,7 +157,7 @@ describe('getComposerTargetSettings', () => {
     [
       Platform.YOUTUBE,
       [IngredientCategory.VIDEO],
-      { targetSettings: { privacyStatus: 'unlisted' } },
+      { targetSettings: { madeForKids: false, privacyStatus: 'unlisted' } },
     ],
   ])('resolves %s media %j to %j', (platform, categories, expected) => {
     expect(

@@ -579,6 +579,13 @@ const UI_TEST_MESSAGES = {
         key: 'Key',
       },
     },
+    youtubeUploadDeclaration: {
+      certify:
+        'By clicking to publish or schedule, you certify that the content you are uploading complies with the YouTube Terms of Service (including the YouTube Community Guidelines) at',
+      madeForKids: 'Made for kids',
+      rights:
+        "Please be sure not to violate others' copyright or privacy rights.",
+    },
     youtubePublishing: {
       sectionLabel: 'YouTube publishing settings',
       title: 'Post to YouTube',
@@ -587,7 +594,6 @@ const UI_TEST_MESSAGES = {
       private: 'Private',
       unlisted: 'Unlisted',
       public: 'Public',
-      madeForKids: 'Made for kids',
       coverTitle: 'Cover title',
       coverFrame: 'Cover frame (seconds)',
       coverHint:

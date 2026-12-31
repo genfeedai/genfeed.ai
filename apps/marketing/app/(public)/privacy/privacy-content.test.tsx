@@ -136,6 +136,16 @@ describe('PrivacyContent Google user data disclosure', () => {
     ).toBeInTheDocument();
   });
 
+  it('says when YouTube data is deleted after access ends', () => {
+    render(<PrivacyContent />);
+
+    expect(
+      screen.getByText(
+        /revokes its access with Google at once, and six days later deletes the data.*within 30 days/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('links the Google and YouTube policies and the revocation page', () => {
     render(<PrivacyContent />);
 

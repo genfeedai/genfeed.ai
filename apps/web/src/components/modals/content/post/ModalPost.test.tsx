@@ -767,7 +767,7 @@ describe('ModalPost', () => {
         expect(mocks.post).toHaveBeenCalledWith(
           expect.objectContaining({
             credentialId: 'cred-yt',
-            targetSettings: { privacyStatus: 'public' },
+            targetSettings: { madeForKids: false, privacyStatus: 'public' },
             visibility: 'public',
           }),
         );

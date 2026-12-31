@@ -10,6 +10,7 @@ import {
   ButtonVariant,
   CardGap,
   CardVariant,
+  CredentialPlatform,
 } from '@genfeedai/contracts';
 import {
   fromDateTimeLocalInput,
@@ -38,6 +39,7 @@ import {
 } from '@ui/primitives/select';
 import PostingSetPicker from '@ui/publisher/PostingSetPicker';
 import PostingSignaturePicker from '@ui/publisher/PostingSignaturePicker';
+import YouTubeUploadDeclaration from '@ui/publisher/YouTubeUploadDeclaration';
 import { Text } from '@ui/typography/text';
 import { Calendar, Clock } from 'lucide-react';
 import Link from 'next/link';
@@ -166,6 +168,12 @@ export function SchedulePostCard({
     () =>
       targetProposals.filter((target) => selectedTargetIdSet.has(target.id)),
     [selectedTargetIdSet, targetProposals],
+  );
+  const [isMadeForKids, setIsMadeForKids] = useState(() =>
+    targetProposals.some((target) => target.settings?.madeForKids === true),
+  );
+  const hasYoutubeTarget = selectedTargets.some(
+    (target) => target.platform === CredentialPlatform.YOUTUBE,
   );
   const publishMode = dateTime.trim() ? 'scheduled' : 'publish_now';
   const targetBlockers = useMemo(() => {
@@ -314,6 +322,9 @@ export function SchedulePostCard({
         }),
         credentialId: target.credentialId,
         platform: target.platform,
+        ...(target.platform === CredentialPlatform.YOUTUBE
+          ? { settings: { ...target.settings, madeForKids: isMadeForKids } }
+          : {}),
         ...(targetTime ? { scheduledAt: targetTime } : {}),
         ...(signatureIds.length > 0 ? { signatureIds } : {}),
         timezone,
@@ -348,6 +359,7 @@ export function SchedulePostCard({
     action.id,
     dateTime,
     hasSelectedTargetBlockers,
+    isMadeForKids,
     onSchedule,
     onUiAction,
     request,
@@ -626,6 +638,20 @@ export function SchedulePostCard({
         <InlineMessage size="xs" tone="warning" className="mb-3">
           {postingSetsTranslate('disconnected')}
         </InlineMessage>
+      ) : null}
+
+      {hasYoutubeTarget ||
+      (targetProposals.length === 0 &&
+        selectedPlatforms.has(CredentialPlatform.YOUTUBE)) ? (
+        <div className="mb-3">
+          <YouTubeUploadDeclaration
+            isDisabled={isSubmitting}
+            madeForKids={isMadeForKids}
+            onMadeForKidsChange={
+              hasYoutubeTarget ? setIsMadeForKids : undefined
+            }
+          />
+        </div>
       ) : null}
 
       <Button

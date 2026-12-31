@@ -1033,7 +1033,6 @@
     "private": "Private",
     "unlisted": "Unlisted",
     "public": "Public",
-    "madeForKids": "Made for kids",
     "playlist": "Playlist",
     "noPlaylist": "No playlist",
     "playlistHelp": "The video is added to this playlist after it uploads. Its visibility does not change.",
@@ -2130,5 +2129,10 @@
   "noticeQueue": {
     "next": "Next notice",
     "position": "{current} of {total}"
+  },
+  "youtubeUploadDeclaration": {
+    "certify": "By clicking to publish or schedule, you certify that the content you are uploading complies with the YouTube Terms of Service (including the YouTube Community Guidelines) at",
+    "madeForKids": "Made for kids",
+    "rights": "Please be sure not to violate others' copyright or privacy rights."
   }
 }

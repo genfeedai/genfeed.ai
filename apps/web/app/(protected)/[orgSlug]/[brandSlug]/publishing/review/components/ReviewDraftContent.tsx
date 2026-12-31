@@ -1,7 +1,7 @@
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { getBrandEntityId } from '@genfeedai/contexts/user/brand-context/brand-context.helpers';
 import {
-  type CredentialPlatform,
+  CredentialPlatform,
   formatPlatformLabel,
   parsePlatform,
   TurboRunItemStatus,
@@ -19,6 +19,7 @@ import HtmlContent from '@ui/display/html-content/HtmlContent';
 import { UNASSIGNED_PREVIEW_PLATFORM } from '@ui/posts/platform-preview/PlatformPreview.data';
 import { Badge } from '@ui/primitives/badge';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import YouTubeUploadDeclaration from '@ui/publisher/YouTubeUploadDeclaration';
 import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import TargetPreview from '@/components/previews/TargetPreview';
@@ -287,6 +288,9 @@ export default function ReviewDraftContent({
           }
         >
           {content}
+          {platform === CredentialPlatform.YOUTUBE ? (
+            <YouTubeUploadDeclaration />
+          ) : null}
           {children}
         </div>
       </article>

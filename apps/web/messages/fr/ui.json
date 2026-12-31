@@ -1033,7 +1033,6 @@
     "private": "Privée",
     "unlisted": "Non répertoriée",
     "public": "Publique",
-    "madeForKids": "Conçue pour les enfants",
     "playlist": "Playlist",
     "noPlaylist": "Aucune playlist",
     "playlistHelp": "La vidéo est ajoutée à cette playlist une fois importée. Sa visibilité ne change pas.",
@@ -2130,5 +2129,10 @@
   "noticeQueue": {
     "next": "Avis suivant",
     "position": "{current} sur {total}"
+  },
+  "youtubeUploadDeclaration": {
+    "certify": "En cliquant pour publier ou programmer, vous certifiez que le contenu que vous mettez en ligne respecte les Conditions d'utilisation de YouTube (y compris le Règlement de la communauté YouTube) disponibles à l'adresse",
+    "madeForKids": "Conçue pour les enfants",
+    "rights": "Veillez à ne pas enfreindre les droits d'auteur ou le droit à la vie privée d'autrui."
   }
 }

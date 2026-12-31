@@ -1033,7 +1033,6 @@
     "private": "Privat",
     "unlisted": "Nicht gelistet",
     "public": "Öffentlich",
-    "madeForKids": "Für Kinder gemacht",
     "playlist": "Playlist",
     "noPlaylist": "Keine Playlist",
     "playlistHelp": "Das Video wird nach dem Upload zu dieser Playlist hinzugefügt. Seine Sichtbarkeit ändert sich nicht.",
@@ -2130,5 +2129,10 @@
   "noticeQueue": {
     "next": "Nächster Hinweis",
     "position": "{current} von {total}"
+  },
+  "youtubeUploadDeclaration": {
+    "certify": "Mit dem Klick auf Veröffentlichen oder Planen bestätigst du, dass die hochgeladenen Inhalte den Nutzungsbedingungen von YouTube (einschließlich der YouTube-Community-Richtlinien) entsprechen:",
+    "madeForKids": "Für Kinder gemacht",
+    "rights": "Bitte verletze keine Urheber- oder Datenschutzrechte anderer."
   }
 }
