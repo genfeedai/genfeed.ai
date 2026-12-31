@@ -269,7 +269,7 @@ export default function ReviewDraftContent({
         data-beside={besidePreview ? '' : undefined}
       >
         {besidePreview ? (
-          <div className="min-w-0 self-center pb-6 @2xl/piece:sticky @2xl/piece:top-0 @2xl/piece:self-start">
+          <div className="min-w-0 max-w-full self-center pb-6 @2xl/piece:sticky @2xl/piece:top-0 @2xl/piece:self-start">
             <TargetPreview
               {...besidePreview}
               mediaMaxHeight={MEDIA_MAX_HEIGHT}
