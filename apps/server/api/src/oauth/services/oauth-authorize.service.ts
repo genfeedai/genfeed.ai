@@ -259,12 +259,10 @@ export class OAuthAuthorizeService {
     const expiresAt = new Date(Date.now() + MCP_OAUTH_CODE_TTL_MS);
     const userName = [user.firstName, user.lastName].filter(Boolean).join(' ');
 
-    // sql-risk-audit: ignore bulk-write-tenant-review -- Global TTL cleanup is restricted to expired/consumed one-time OAuth codes.
-    // tenant-scope-ignore: global TTL cleanup of expired or used one-time OAuth codes
+    // sql-risk-audit: ignore bulk-write-tenant-review -- Global TTL cleanup is restricted to expired one-time OAuth codes.
+    // tenant-scope-ignore: global TTL cleanup of expired one-time OAuth codes
     await this.prisma.mcpOAuthAuthCode.deleteMany({
-      where: {
-        OR: [{ expiresAt: { lte: new Date() } }, { usedAt: { not: null } }],
-      },
+      where: { expiresAt: { lte: new Date() } },
     });
     await this.prisma.mcpOAuthAuthCode.create({
       data: {
@@ -329,13 +327,22 @@ export class OAuthAuthorizeService {
     const record = persisted as McpOAuthAuthCodeRecord;
     const verifierChallenge = buildCodeChallenge(dto.code_verifier);
     const hasValidBinding =
-      !record.usedAt &&
-      record.expiresAt > new Date() &&
       record.clientId === dto.client_id &&
       record.redirectUri === new URL(dto.redirect_uri).toString() &&
       record.resource === resource &&
       safeEqual(record.codeChallenge, verifierChallenge);
-    if (!hasValidBinding) {
+    // A used code ends the session it opened (RFC 6749 §4.1.2). The caller
+    // proves the PKCE verifier first, so a code read from a redirect address
+    // cannot disconnect anyone.
+    if (hasValidBinding && record.usedAt) {
+      await this.refreshTokenService.revokeGrant({
+        clientId: record.clientId,
+        grantId: record.id,
+        organizationId: record.organizationId,
+        userId: record.userId,
+      });
+    }
+    if (!hasValidBinding || record.usedAt || record.expiresAt <= new Date()) {
       throw oauthError('invalid_grant', 'Invalid authorization grant');
     }
 
