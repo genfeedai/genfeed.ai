@@ -179,6 +179,7 @@ describe('TrendSourceItemsService', () => {
           likesCount: 10,
           ownerUsername: 'creator',
           shortCode: 'abc',
+          videoPlayCount: 900,
         },
         // no shortCode / videoUrl / displayUrl -> mapper returns null -> filtered
         { caption: 'second', id: 'ig-2' },
@@ -193,7 +194,10 @@ describe('TrendSourceItemsService', () => {
       expect(result[0]).toMatchObject({
         contentType: 'image',
         id: 'ig-1',
+        mediaUrl: 'https://img/1.jpg',
+        metrics: { likes: 10, views: 900 },
         platform: 'instagram',
+        thumbnailUrl: 'https://img/1.jpg',
         sourceClassification: expect.objectContaining({
           intendedUse: 'organic_trend_discovery',
           platform: 'instagram',

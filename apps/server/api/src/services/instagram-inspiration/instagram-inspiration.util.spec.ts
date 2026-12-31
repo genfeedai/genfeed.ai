@@ -27,6 +27,7 @@ function post(overrides: Partial<ApifyInstagramPost> = {}): ApifyInstagramPost {
   return {
     caption: 'How to build a repeatable content system?',
     commentsCount: 10,
+    displayUrl: 'https://cdn.example.com/cover.jpg',
     id: 'post-1',
     likesCount: 100,
     ownerUsername: 'peer',
@@ -60,9 +61,11 @@ describe('instagram inspiration utilities', () => {
     ]);
 
     expect(result).toMatchObject({
+      imageUrl: 'https://cdn.example.com/cover.jpg',
       isVideo: true,
       matchedSeeds: ['creatorops'],
       permalink: 'https://www.instagram.com/reel/ABC123/',
+      views: 1000,
     });
     expect(result?.captionSnippet).toHaveLength(160);
   });
