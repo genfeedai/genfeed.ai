@@ -16,6 +16,7 @@ import {
   type ReviewAccount,
   scheduleReviewCopies,
 } from '@api/services/turbo-run/turbo-run-review-accounts';
+import { resolveDraftText } from '@api/services/turbo-run/turbo-run-review-items.util';
 import {
   AgentPublishDecision,
   PersistedReviewDecision,
@@ -93,7 +94,12 @@ export async function pinApprovedDrafts(input: {
         id: postId,
         targetExecutionState: TargetExecutionState.DRAFT,
       }),
-      select: { credentialId: true, id: true, updatedAt: true },
+      select: {
+        credentialId: true,
+        description: true,
+        id: true,
+        updatedAt: true,
+      },
     });
     if (!post)
       throw new BadRequestException('Only a current draft can be approved');
@@ -133,6 +139,8 @@ export async function pinApprovedDrafts(input: {
         },
         input.transaction,
       );
+    // The decision is about the text the reviewer read.
+    if (item) item.caption = resolveDraftText(post, item.caption);
     if (item?.scheduledDate) {
       const approval = await input.publishApprovalsService.createForCurrentPost(
         {

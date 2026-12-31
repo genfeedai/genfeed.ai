@@ -126,6 +126,35 @@ describe('TurboRunSummaryService item projection', () => {
     });
   });
 
+  it('shows the text the linked post has now, or the generated one without', async () => {
+    prisma.post.findMany.mockResolvedValue([
+      { description: 'The text on the page.', id: 'edited' },
+      { description: ' ', id: 'empty' },
+    ]);
+
+    const summary = await service.toTurboRunSummary({
+      brandId: 'brand-1',
+      config: {},
+      createdAt: new Date('2026-08-19T10:00:00.000Z'),
+      id: 'run-1',
+      items: ['edited', 'empty', 'deleted'].map((postId) => ({
+        caption: 'The text as generated.',
+        format: ContentFormat.IMAGE,
+        id: postId,
+        postId,
+        status: TurboRunItemStatus.COMPLETED,
+      })),
+      organizationId: 'org-1',
+      status: TurboRunStatus.COMPLETED,
+    } as never);
+
+    expect(summary.items.map(({ caption }) => caption)).toEqual([
+      'The text on the page.',
+      'The text as generated.',
+      'The text as generated.',
+    ]);
+  });
+
   it('tells the creative of a paid ad from a post for an account', async () => {
     const summary = await service.toTurboRunSummary({
       brandId: 'brand-1',

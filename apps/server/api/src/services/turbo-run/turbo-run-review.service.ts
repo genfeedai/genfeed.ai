@@ -48,6 +48,8 @@ import {
 } from '@api/services/turbo-run/turbo-run-review-harness-feedback';
 import {
   getSelectedPostIds,
+  readReviewRowPostId,
+  resolveDraftText,
   toReviewInboxItemSummary,
 } from '@api/services/turbo-run/turbo-run-review-items.util';
 import { TurboRunReviewLockService } from '@api/services/turbo-run/turbo-run-review-lock';
@@ -127,6 +129,17 @@ export class TurboRunReviewService {
       }),
     ]);
 
+    const readyPostIds = readyRows.flatMap(
+      (row) => readReviewRowPostId(row.data) ?? [],
+    );
+    const readyPosts = readyPostIds.length
+      ? await this.prisma.post.findMany({
+          select: { description: true, id: true },
+          where: scopedWhere(orgId, { id: { in: readyPostIds } }),
+        })
+      : [];
+    const readyPostsById = new Map(readyPosts.map((post) => [post.id, post]));
+
     let approvedCount = 0;
     let rejectedCount = 0;
     let changesRequestedCount = 0;
@@ -169,7 +182,7 @@ export class TurboRunReviewService {
       readyCount,
       recentItems: await withMediaAssessmentReasons(
         withoutHiddenYoutube(
-          readyRows.map((row) => toReviewInboxItemSummary(row)),
+          readyRows.map((row) => toReviewInboxItemSummary(row, readyPostsById)),
           (item) => item.platform,
         ),
         orgId,
@@ -569,7 +582,12 @@ export class TurboRunReviewService {
           if (item.postId) {
             const post = await transaction.post.findFirst({
               where: scopedWhere(orgId, { id: item.postId }),
-              select: { id: true, targetExecutionState: true, updatedAt: true },
+              select: {
+                description: true,
+                id: true,
+                targetExecutionState: true,
+                updatedAt: true,
+              },
             });
             if (
               !post ||
@@ -595,6 +613,8 @@ export class TurboRunReviewService {
               transaction,
               userId: turboRun.userId,
             });
+            // The decision is about the text the reviewer read.
+            item.caption = resolveDraftText(post, item.caption);
           }
           if (decision === ReviewDecision.REJECTED)
             item.status = TurboRunItemStatus.SKIPPED;
