@@ -757,6 +757,9 @@ describe('ModalPost', () => {
           'Teaser',
         );
         await writeCaption(user, 'Watch this');
+        await user.click(
+          screen.getByRole('checkbox', { name: 'Made for kids' }),
+        );
         await user.click(screen.getByRole('button', { name: 'Publish now' }));
 
         await waitFor(() =>
@@ -767,7 +770,7 @@ describe('ModalPost', () => {
         expect(mocks.post).toHaveBeenCalledWith(
           expect.objectContaining({
             credentialId: 'cred-yt',
-            targetSettings: { madeForKids: false, privacyStatus: 'public' },
+            targetSettings: { madeForKids: true, privacyStatus: 'public' },
             visibility: 'public',
           }),
         );

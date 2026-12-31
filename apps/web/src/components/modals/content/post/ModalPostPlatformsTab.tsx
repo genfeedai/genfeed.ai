@@ -42,6 +42,7 @@ import {
 import { EmptyState } from '@ui/primitives/empty-state';
 import PostingSetPicker from '@ui/publisher/PostingSetPicker';
 import PostingSignaturePicker from '@ui/publisher/PostingSignaturePicker';
+import YouTubeUploadDeclaration from '@ui/publisher/YouTubeUploadDeclaration';
 import { resolvePlatformCharLimit } from '@ui-constants/platform-char-limit.constant';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -407,6 +408,11 @@ export default function ModalPostPlatformsTab({
   const hasConnectedChannels = platformConfigs.some((config) =>
     Boolean(config.credentialId),
   );
+  // Outside the channel editors, so the notice shows beside Schedule.
+  const youtubeConfigs = platformConfigs.filter(
+    (config) =>
+      config.enabled && config.platform === CredentialPlatform.YOUTUBE,
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -456,6 +462,17 @@ export default function ModalPostPlatformsTab({
           }))}
         media={media}
       />
+      {youtubeConfigs.length > 0 ? (
+        <YouTubeUploadDeclaration
+          isDisabled={isLoading}
+          madeForKids={youtubeConfigs.some((config) => config.isMadeForKids)}
+          onMadeForKidsChange={(isMadeForKids) => {
+            for (const config of youtubeConfigs) {
+              updatePlatformConfig(config.credentialId, { isMadeForKids });
+            }
+          }}
+        />
+      ) : null}
       {platformConfigs.every((config) => !config.enabled) ? (
         <EmptyState description={translate('empty')} size={CardEmptySize.SM} />
       ) : null}

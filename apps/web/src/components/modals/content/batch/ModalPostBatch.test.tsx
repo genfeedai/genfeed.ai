@@ -80,6 +80,11 @@ vi.mock('@genfeedai/services/organization/organizations.service', () => ({
   },
 }));
 
+const createPost = vi.hoisted(() => vi.fn(async () => ({ id: 'post-1' })));
+vi.mock('@genfeedai/services/content/posts.service', () => ({
+  PostsService: { getInstance: () => ({ post: createPost }) },
+}));
+
 const { refreshedCredentialIds } = vi.hoisted(() => ({
   refreshedCredentialIds: [] as string[],
 }));
@@ -464,5 +469,49 @@ describe('ModalPostBatch', () => {
     expect(
       screen.queryByRole('button', { name: /^Connect/ }),
     ).not.toBeInTheDocument();
+  });
+
+  it('schedules a YouTube video with its audience declaration', async () => {
+    render(
+      <ModalPostBatch
+        {...defaultProps}
+        ingredient={createIngredientFixture({
+          category: IngredientCategory.VIDEO,
+          id: 'yt-video',
+        })}
+        credentials={[
+          {
+            accessTokenExpiry: new Date(
+              Date.now() + 60 * 60 * 1000,
+            ).toISOString(),
+            externalHandle: 'acme',
+            id: 'yt-account',
+            isConnected: true,
+            platform: CredentialPlatform.YOUTUBE,
+          } as unknown as ICredential,
+        ]}
+      />,
+    );
+
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: 'Made for kids' }),
+    );
+    // A channel needs a title and caption before Schedule opens up.
+    fireEvent.click(screen.getByRole('button', { name: /edit/i }));
+    fireEvent.change(screen.getByPlaceholderText('Enter title'), {
+      target: { value: 'Teaser' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('Enter description'), {
+      target: { value: 'Watch this' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Schedule/ }));
+
+    await waitFor(() =>
+      expect(createPost).toHaveBeenCalledWith(
+        expect.objectContaining({
+          targetSettings: expect.objectContaining({ madeForKids: true }),
+        }),
+      ),
+    );
   });
 });

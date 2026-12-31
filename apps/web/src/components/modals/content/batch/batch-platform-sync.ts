@@ -112,6 +112,7 @@ export function syncPlatformConfigs(input: {
         enabled,
         handle: credential.externalHandle ?? '',
         isCredentialValid,
+        isMadeForKids: kept?.isMadeForKids ?? false,
         isShareToFeedSelected: kept?.isShareToFeedSelected ?? false,
         isStory: kept?.isStory ?? false,
         label: kept?.label ?? '',

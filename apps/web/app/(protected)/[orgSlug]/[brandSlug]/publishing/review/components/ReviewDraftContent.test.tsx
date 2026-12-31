@@ -1,3 +1,4 @@
+import { queryClientWrapper } from '@app-tests/query-client.harness';
 import { TurboRunItemStatus } from '@genfeedai/contracts';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -48,6 +49,38 @@ describe('ReviewDraftContent', () => {
           selector: 'p',
         },
       ),
+    ).toBeInTheDocument();
+  });
+
+  it('certifies against the YouTube Terms before a YouTube approval', () => {
+    render(
+      <ReviewDraftContent
+        isActioning={false}
+        isRewriting={false}
+        onPlanChange={vi.fn()}
+        piece={
+          {
+            item: {
+              caption: 'A teaser',
+              format: 'video',
+              id: 'item-2',
+              platform: 'youtube',
+              status: TurboRunItemStatus.COMPLETED,
+            },
+            kind: 'draft',
+            run: { id: 'run-1' },
+          } as unknown as ReviewDraftContentProps['piece']
+        }
+        plan={null}
+        post={null}
+      >
+        <button type="button">Approve</button>
+      </ReviewDraftContent>,
+      { wrapper: queryClientWrapper() },
+    );
+
+    expect(
+      screen.getByRole('link', { name: 'https://www.youtube.com/t/terms' }),
     ).toBeInTheDocument();
   });
 });

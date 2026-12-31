@@ -106,6 +106,13 @@ describe('YouTube publishing settings', () => {
     });
   });
 
+  it('certifies the upload against the YouTube Terms', () => {
+    render(<YouTubePublishingSettings post={post} />);
+    expect(
+      screen.getByRole('link', { name: 'https://www.youtube.com/t/terms' }),
+    ).toHaveAttribute('href', 'https://www.youtube.com/t/terms');
+  });
+
   it('requires an explicit privacy selection', () => {
     render(<YouTubePublishingSettings post={post} />);
     expect(

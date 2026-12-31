@@ -11,7 +11,6 @@ import { Input } from '@ui/primitives/input';
 import { InputGroup } from '@ui/primitives/input-group';
 import { SelectField } from '@ui/primitives/select';
 import { Textarea } from '@ui/primitives/textarea';
-import YouTubeUploadDeclaration from '@ui/publisher/YouTubeUploadDeclaration';
 import { resolvePlatformLabel } from '@ui-constants/platform-char-limit.constant';
 import { useTranslations } from 'next-intl';
 import PostCharacterUsage from '@/components/posts/character-usage/PostCharacterUsage';
@@ -140,16 +139,6 @@ export default function ModalPostPlatformCard({
             </option>
           </SelectField>
         </FormControl>
-      )}
-
-      {isYoutube && isEnabled && (
-        <YouTubeUploadDeclaration
-          isDisabled={isLoading}
-          madeForKids={config.isMadeForKids}
-          onMadeForKidsChange={(isMadeForKids) =>
-            updatePlatformConfig(config.credentialId, { isMadeForKids })
-          }
-        />
       )}
 
       {isInstagram && (
