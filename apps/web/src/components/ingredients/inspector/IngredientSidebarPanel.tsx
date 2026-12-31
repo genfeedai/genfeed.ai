@@ -28,6 +28,13 @@ const ADMIN_ROUTE_PREFIX = APP_ROUTES.ADMIN.ROOT;
 const LIGHTBOX_ROUTE_PATTERN =
   /\/library(?:\/|$)|^\/admin\/content\/ingredients/;
 
+/** The admin, or the organization and brand segments of the address. */
+function readPanelScope(pathname: string): string {
+  return pathname.startsWith(ADMIN_ROUTE_PREFIX)
+    ? ADMIN_ROUTE_PREFIX
+    : pathname.split('/').slice(1, 3).join('/');
+}
+
 /**
  * The selected ingredient in the shell's right context sidebar. Mounted once
  * inside the protected frame: every surface that shows an ingredient (the
@@ -45,18 +52,19 @@ export default function IngredientSidebarPanel() {
     setSelectedAsset,
   } = useAssetSelection();
 
-  // A selection belongs to the page it was made on; it must not follow the
-  // user to another route.
-  const previousPathnameRef = useRef(pathname);
-  // use-effect-audit: ignore clears the shared selection store when the router path changes
+  // The asset stays selected between the pages of one brand, and never follows
+  // the user to another brand, organization or the admin.
+  const scope = readPanelScope(pathname);
+  const previousScopeRef = useRef(scope);
+  // use-effect-audit: ignore clears the shared selection store when the brand in the address changes
   useEffect(() => {
-    if (previousPathnameRef.current === pathname) {
+    if (previousScopeRef.current === scope) {
       return;
     }
 
-    previousPathnameRef.current = pathname;
+    previousScopeRef.current = scope;
     setSelectedAsset(null);
-  }, [pathname, setSelectedAsset]);
+  }, [scope, setSelectedAsset]);
 
   const detailHref =
     selectedIngredient && pathname.startsWith(ADMIN_ROUTE_PREFIX)
@@ -84,6 +92,8 @@ export default function IngredientSidebarPanel() {
   return (
     <ContextSidebarPanel
       onClose={closePanel}
+      // A reload must not open what the user just hid.
+      onHide={() => writeSelectedIdParam(null)}
       selection={
         selectedIngredient
           ? {

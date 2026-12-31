@@ -30,6 +30,9 @@ function ShellProbe() {
       <button type="button" onClick={contextSidebar?.close}>
         close
       </button>
+      <button type="button" onClick={contextSidebar?.hide}>
+        hide
+      </button>
       <button type="button" onClick={contextSidebar?.collapse}>
         collapse
       </button>
@@ -120,6 +123,93 @@ function PickingPage() {
   );
 }
 
+function DeselectingPage() {
+  const [selection, setSelection] = useState<ContextSidebarSelection | null>(
+    ASSET,
+  );
+
+  return (
+    <ContextSidebarPanel
+      onClose={() => setSelection(null)}
+      selection={selection}
+    >
+      <p>asset detail</p>
+    </ContextSidebarPanel>
+  );
+}
+
+function HidingPage({ isKept }: { readonly isKept: boolean }) {
+  const [selection, setSelection] = useState<ContextSidebarSelection | null>(
+    ASSET,
+  );
+
+  return (
+    <ContextSidebarPanel
+      onClose={() => setSelection(null)}
+      onHide={isKept ? () => undefined : undefined}
+      selection={selection}
+    >
+      <p>asset detail</p>
+    </ContextSidebarPanel>
+  );
+}
+
+function SelectedPage({
+  selection,
+}: {
+  readonly selection: ContextSidebarSelection;
+}) {
+  return (
+    <ContextSidebarPanel onClose={() => undefined} selection={selection}>
+      <p>{selection.title}</p>
+    </ContextSidebarPanel>
+  );
+}
+
+function SwitchingPage() {
+  const [selection, setSelection] = useState<ContextSidebarSelection>({
+    ...ASSET,
+    origin: 'automatic',
+  });
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() =>
+          setSelection({ ...ASSET, id: 'asset-2', origin: 'user' })
+        }
+      >
+        tap asset
+      </button>
+      <ContextSidebarPanel selection={selection}>
+        <p>{selection.id}</p>
+      </ContextSidebarPanel>
+    </>
+  );
+}
+
+function TappedPage() {
+  const [selection, setSelection] = useState<ContextSidebarSelection>({
+    ...ASSET,
+    origin: 'automatic',
+  });
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setSelection({ ...ASSET, origin: 'user' })}
+      >
+        tap same asset
+      </button>
+      <ContextSidebarPanel selection={selection}>
+        <p>{selection.origin}</p>
+      </ContextSidebarPanel>
+    </>
+  );
+}
+
 describe('ContextSidebarPanel', () => {
   it('renders nothing without the shell provider', () => {
     render(
@@ -153,23 +243,9 @@ describe('ContextSidebarPanel', () => {
   });
 
   it('hands close to the page and closes when the page deselects', () => {
-    function Page() {
-      const [selection, setSelection] =
-        useState<ContextSidebarSelection | null>(ASSET);
-
-      return (
-        <ContextSidebarPanel
-          onClose={() => setSelection(null)}
-          selection={selection}
-        >
-          <p>asset detail</p>
-        </ContextSidebarPanel>
-      );
-    }
-
     render(
       <Shell>
-        <Page />
+        <DeselectingPage />
       </Shell>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'close' }));
@@ -182,22 +258,75 @@ describe('ContextSidebarPanel', () => {
     });
   });
 
-  it('reopens for a new selection but never fights a collapse of the same one', () => {
-    function Page({
-      selection,
-    }: {
-      readonly selection: ContextSidebarSelection;
-    }) {
-      return (
-        <ContextSidebarPanel onClose={() => undefined} selection={selection}>
-          <p>{selection.title}</p>
-        </ContextSidebarPanel>
-      );
-    }
+  it('keeps the selection of a page that hides, and deselects any other', () => {
+    const kept = render(
+      <Shell>
+        <HidingPage isKept />
+      </Shell>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'hide' }));
+    expect(readProbe()).toMatchObject({
+      isOpen: false,
+      selection: 'Launch still',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'reveal' }));
+    expect(readProbe().isOpen).toBe(true);
+    kept.unmount();
 
+    render(
+      <Shell>
+        <HidingPage isKept={false} />
+      </Shell>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'hide' }));
+    expect(readProbe()).toMatchObject({ isOpen: false, selection: null });
+  });
+
+  it("brings an asset back when another page's record goes, as open as the panel is", () => {
+    const post: ContextSidebarSelection = {
+      id: 'post-1',
+      kind: 'post',
+      origin: 'user',
+      title: 'Launch post',
+    };
+    const tree = (page: ReactNode) => (
+      <Shell>
+        <ContextSidebarPanel selection={ASSET}>
+          <p>asset detail</p>
+        </ContextSidebarPanel>
+        {page}
+      </Shell>
+    );
+    const postPage = (
+      <ContextSidebarPanel key="post" selection={post}>
+        <p>post detail</p>
+      </ContextSidebarPanel>
+    );
+    const { rerender } = render(tree(null));
+
+    rerender(tree(postPage));
+    expect(screen.getByText('post detail')).toBeVisible();
+    expect(screen.queryByText('asset detail')).toBeNull();
+    rerender(tree(null));
+    expect(screen.getByText('asset detail')).toBeVisible();
+    expect(readProbe()).toMatchObject({
+      isOpen: true,
+      selection: 'Launch still',
+    });
+
+    rerender(tree(postPage));
+    fireEvent.click(screen.getByRole('button', { name: 'collapse' }));
+    rerender(tree(null));
+    expect(readProbe()).toMatchObject({
+      isOpen: false,
+      selection: 'Launch still',
+    });
+  });
+
+  it('reopens for a new selection but never fights a collapse of the same one', () => {
     const { rerender } = render(
       <Shell>
-        <Page selection={ASSET} />
+        <SelectedPage selection={ASSET} />
       </Shell>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'collapse' }));
@@ -206,7 +335,7 @@ describe('ContextSidebarPanel', () => {
     // Same selection, refreshed title: stays collapsed.
     rerender(
       <Shell>
-        <Page selection={{ ...ASSET, title: 'Launch still v2' }} />
+        <SelectedPage selection={{ ...ASSET, title: 'Launch still v2' }} />
       </Shell>,
     );
     expect(readProbe()).toMatchObject({
@@ -216,7 +345,9 @@ describe('ContextSidebarPanel', () => {
 
     rerender(
       <Shell>
-        <Page selection={{ ...ASSET, id: 'asset-2', title: 'Second asset' }} />
+        <SelectedPage
+          selection={{ ...ASSET, id: 'asset-2', title: 'Second asset' }}
+        />
       </Shell>,
     );
     expect(readProbe()).toMatchObject({
@@ -243,32 +374,9 @@ describe('ContextSidebarPanel', () => {
 
   it('opens the mobile drawer for a user tap, never for an automatic selection', () => {
     stubCompactViewport(true);
-    function Page() {
-      const [selection, setSelection] = useState<ContextSidebarSelection>({
-        ...ASSET,
-        origin: 'automatic',
-      });
-
-      return (
-        <>
-          <button
-            type="button"
-            onClick={() =>
-              setSelection({ ...ASSET, id: 'asset-2', origin: 'user' })
-            }
-          >
-            tap asset
-          </button>
-          <ContextSidebarPanel selection={selection}>
-            <p>{selection.id}</p>
-          </ContextSidebarPanel>
-        </>
-      );
-    }
-
     render(
       <Shell>
-        <Page />
+        <SwitchingPage />
       </Shell>,
     );
     expect(readProbe().isMobileOpen).toBe(false);
@@ -312,30 +420,9 @@ describe('ContextSidebarPanel', () => {
 
   it('opens the drawer when the user taps the item the page picked automatically', () => {
     stubCompactViewport(true);
-    function Page() {
-      const [selection, setSelection] = useState<ContextSidebarSelection>({
-        ...ASSET,
-        origin: 'automatic',
-      });
-
-      return (
-        <>
-          <button
-            type="button"
-            onClick={() => setSelection({ ...ASSET, origin: 'user' })}
-          >
-            tap same asset
-          </button>
-          <ContextSidebarPanel selection={selection}>
-            <p>{selection.origin}</p>
-          </ContextSidebarPanel>
-        </>
-      );
-    }
-
     render(
       <Shell>
-        <Page />
+        <TappedPage />
       </Shell>,
     );
     expect(readProbe().isMobileOpen).toBe(false);

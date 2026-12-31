@@ -930,11 +930,6 @@ export default function IngredientsListContent({
     requestedLightboxIngredient,
   ]);
 
-  // Leaving the library drops the selection so the composer stops citing an
-  // asset the operator can no longer see.
-  // use-effect-audit: ignore releases timers, requests or subscriptions on unmount
-  useEffect(() => () => setSelectedAsset(null), [setSelectedAsset]);
-
   return (
     <div
       className={`flex-1 min-w-0 ${

@@ -99,11 +99,13 @@ function stubViewport(isCompact: boolean, isSinglePane = isCompact) {
 }
 
 type PageProps = {
+  /** The page keeps its selection when the panel is hidden. */
+  readonly isKept?: boolean;
   readonly initial?: string | null;
   readonly origin?: ContextSidebarSelectionOrigin;
 };
 
-function Page({ initial = null, origin = 'user' }: PageProps) {
+function Page({ initial = null, isKept = false, origin = 'user' }: PageProps) {
   const [name, setName] = useState<string | null>(initial);
 
   return (
@@ -116,6 +118,7 @@ function Page({ initial = null, origin = 'user' }: PageProps) {
       </button>
       <ContextSidebarPanel
         onClose={() => setName(null)}
+        onHide={isKept ? () => undefined : undefined}
         selection={
           name ? { id: name, kind: 'character', origin, title: name } : null
         }
@@ -436,6 +439,22 @@ describe('side panel', () => {
 
     fireEvent.click(screen.getByText('Pick Maya'));
     expect(screen.getByText('About Maya Rivers')).toBeVisible();
+  });
+
+  it('brings the Details of a kept record back when the panel opens again', async () => {
+    render(tree(<Page isKept />));
+    fireEvent.click(toggle());
+    fireEvent.keyDown(screen.getByTestId('side-panel-list'), { key: 'a' });
+    await screen.findByText('Assets of brand-1');
+    fireEvent.click(screen.getByText('Pick Maya'));
+    expect(screen.getByText('About Maya Rivers')).toBeVisible();
+
+    fireEvent.click(toggle());
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle());
+
+    expect(screen.getByText('About Maya Rivers')).toBeVisible();
+    expect(tabNames()).toEqual(['Maya Rivers', 'Assets']);
   });
 
   it('returns focus to the toggle when the panel closes', () => {

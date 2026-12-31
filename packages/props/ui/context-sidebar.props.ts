@@ -47,6 +47,7 @@ export interface ContextSidebarSelection {
 
 export interface ContextSidebarRegistration {
   readonly onClose: () => void;
+  readonly onHide?: () => void;
   readonly selection: ContextSidebarSelection;
 }
 
@@ -85,6 +86,11 @@ export interface ContextSidebarContextValue {
   readonly setDesktopTarget: (element: HTMLElement | null) => void;
   readonly setIsMobileOpen: (isMobileOpen: boolean) => void;
   readonly setMobileTarget: (element: HTMLElement | null) => void;
+  /**
+   * Hides the detail with its panel. A page with `onHide` keeps its selection,
+   * so opening the panel shows the record again; any other page deselects.
+   */
+  readonly hide: () => void;
   /** Hides the detail and keeps the page's selection. */
   readonly collapse: () => void;
   /**
@@ -104,6 +110,11 @@ export interface ContextSidebarPanelProps {
   readonly children: ReactNode;
   /** Called when the sidebar's close control is used; pages deselect here. */
   readonly onClose?: () => void;
+  /**
+   * Called when the whole panel is hidden, for a page that keeps its selection
+   * then. Such a page calls `reveal` when the same record is picked again.
+   */
+  readonly onHide?: () => void;
   /** `null` means nothing is selected: the panel unregisters and renders nothing. */
   readonly selection: ContextSidebarSelection | null;
 }
