@@ -8,7 +8,10 @@ import {
   isHiddenSystemWorkflowMetadata,
   SYSTEM_WORKFLOW_PRINCIPAL_ID,
 } from '@api/collections/workflows/system-workflow.contract';
-import { withWorkflowBrandInput } from '@api/collections/workflows/utils/workflow-brand-input.util';
+import {
+  isMissingInputValue,
+  withWorkflowBrandInput,
+} from '@api/collections/workflows/utils/workflow-brand-input.util';
 import { resolveWorkflowCreditCosts } from '@api/collections/workflows/utils/workflow-credit-estimate.util';
 import { isWorkflowInputNodeType } from '@api/collections/workflows/workflow-node-predicates';
 import { isPersistableWorkflowNodeType } from '@api/collections/workflows/workflow-version-definition';
@@ -196,10 +199,25 @@ export class WorkflowEngineConverterService {
         )
       : undefined;
     const missingInputs = new Map<string, WorkflowMissingInput>();
-    const readInput = (key: string): unknown =>
-      inputValues[key] !== undefined
-        ? inputValues[key]
-        : inputVariableDefaults.get(key);
+    // An input may be named like a property every object inherits.
+    const readRunValue = (key: string): unknown =>
+      Object.hasOwn(inputValues, key) ? inputValues[key] : undefined;
+    const readInput = (key: string): unknown => {
+      const value = readRunValue(key);
+      return value !== undefined ? value : inputVariableDefaults.get(key);
+    };
+    const reportIfMissing = (key: string, value: unknown, nodeId: string) => {
+      if (
+        isMissingInputValue(value) &&
+        requiredInputs.has(key) &&
+        (!reachableNodeIds || reachableNodeIds.has(nodeId))
+      ) {
+        missingInputs.set(
+          key,
+          this.describeMissingInput(key, undefined, workflowDoc.inputVariables),
+        );
+      }
+    };
 
     const nodes = executableWorkflow.nodes
       .filter((node) => {
@@ -214,10 +232,8 @@ export class WorkflowEngineConverterService {
         const defaultValue =
           sourceNode?.data?.config?.defaultValue ??
           inputVariableDefaults.get(inputName);
-        const value =
-          inputValues[inputName] !== undefined
-            ? inputValues[inputName]
-            : defaultValue;
+        const runValue = readRunValue(inputName);
+        const value = runValue !== undefined ? runValue : defaultValue;
 
         if (value !== undefined) {
           node.cachedOutput = value;
@@ -254,20 +270,7 @@ export class WorkflowEngineConverterService {
               node.config,
               (key) => {
                 const value = readInput(key);
-                if (
-                  value === undefined &&
-                  requiredInputs.has(key) &&
-                  (!reachableNodeIds || reachableNodeIds.has(node.id))
-                ) {
-                  missingInputs.set(
-                    key,
-                    this.describeMissingInput(
-                      key,
-                      undefined,
-                      workflowDoc.inputVariables,
-                    ),
-                  );
-                }
+                reportIfMissing(key, value, node.id);
                 return value;
               },
               inputVariableDefaults,
@@ -289,6 +292,12 @@ export class WorkflowEngineConverterService {
 
             if (value !== undefined) {
               nextNode.config[key] = value;
+            }
+            if (
+              executableWorkflow.isCustomerWorkflow &&
+              !this.isSuppliedElsewhere(nextNode, key, executableWorkflow.edges)
+            ) {
+              reportIfMissing(key, value, node.id);
             }
           }
         }
@@ -369,14 +378,39 @@ export class WorkflowEngineConverterService {
         .filter((entry) => entry !== undefined);
     }
     if (value !== null && typeof value === 'object') {
+      // The run is stored as JSON, which has no undefined value.
       return Object.fromEntries(
-        Object.entries(value).map(([key, entry]) => [
-          key,
-          this.fillInputPlaceholders(entry, readInput, declared),
-        ]),
+        Object.entries(value)
+          .map(([key, entry]): [string, unknown] => [
+            key,
+            this.fillInputPlaceholders(entry, readInput, declared),
+          ])
+          .filter(([, entry]) => entry !== undefined),
       );
     }
     return value;
+  }
+
+  /** Whether a step gets this value from its own settings or another step. */
+  private isSuppliedElsewhere(
+    node: ExecutableNode,
+    key: string,
+    edges: readonly ExecutableEdge[],
+  ): boolean {
+    return (
+      [node.config, node.config.parameters, node.config.payload].some(
+        (settings) => {
+          const record = this.readRecord(settings);
+          return (
+            Object.hasOwn(record, key) && !isMissingInputValue(record[key])
+          );
+        },
+      ) ||
+      edges.some(
+        ({ source, target, targetHandle }) =>
+          target === node.id && (targetHandle ?? source) === key,
+      )
+    );
   }
 
   private describeMissingInput(

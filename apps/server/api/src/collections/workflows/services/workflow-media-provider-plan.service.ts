@@ -405,6 +405,11 @@ export class WorkflowMediaProviderPlanService {
             negativePrompt,
             prompt,
             references,
+            // FLUX.3 names its sizes in lower case, a step may say `2K`.
+            resolution:
+              typeof params.resolution === 'string'
+                ? params.resolution.toLowerCase()
+                : undefined,
             seed: typeof params.seed === 'number' ? params.seed : undefined,
             strength:
               typeof params.strength === 'number' ? params.strength : undefined,

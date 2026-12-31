@@ -475,7 +475,7 @@ describe('WorkflowEngineConverterService required runtime inputs', () => {
           },
           { topic: 'Bread' },
         ),
-      ).toEqual({ keywords: ['food'], prompt: 'Bread ', tone: undefined });
+      ).toStrictEqual({ keywords: ['food'], prompt: 'Bread ' });
     });
 
     it('keeps braces that name no input, and never reads a value again', () => {
@@ -491,6 +491,68 @@ describe('WorkflowEngineConverterService required runtime inputs', () => {
       expect(
         capture(() => run({ prompt: named('topic') }, {})).missingInputs,
       ).toMatchObject([{ label: 'Topic', name: 'topic' }]);
+    });
+
+    it.each([null, '', '  '])(
+      'asks for a required input sent as %j',
+      (topic) => {
+        expect(
+          capture(() => run({ prompt: named('topic') }, { topic }))
+            .missingInputs,
+        ).toMatchObject([{ name: 'topic' }]);
+      },
+    );
+  });
+
+  describe('a required input a step reads by its key', () => {
+    const start = (
+      config: Record<string, unknown>,
+      values: Record<string, unknown> = {},
+      key = 'prompt',
+    ) => {
+      const document = {
+        inputVariables: [
+          { key, label: 'Prompt', required: true, type: 'text' },
+        ],
+        nodes: [
+          {
+            data: {
+              config: { actionId: 'videoGen', ...config },
+              inputVariableKeys: [key],
+              label: 'Video',
+            },
+            id: 'video',
+            position: { x: 0, y: 0 },
+            type: 'genfeedAction',
+          },
+        ],
+      };
+      return converter.applyRuntimeInputValues(
+        document,
+        converter.convertToExecutableWorkflow(document),
+        values,
+      ).nodes[0].config;
+    };
+
+    it('is asked for when nothing supplies it', () => {
+      expect(capture(() => start({})).missingInputs).toMatchObject([
+        { label: 'Prompt', name: 'prompt' },
+      ]);
+    });
+
+    it('is not asked for when the step already has a value', () => {
+      expect(start({ parameters: { prompt: 'A boat' } })).toMatchObject({
+        parameters: { prompt: 'A boat' },
+      });
+      expect(start({}, { prompt: 'A boat' })).toMatchObject({
+        prompt: 'A boat',
+      });
+    });
+
+    it('is asked for when it is named like a property of every object', () => {
+      expect(
+        capture(() => start({}, {}, 'constructor')).missingInputs,
+      ).toMatchObject([{ name: 'constructor' }]);
     });
   });
 

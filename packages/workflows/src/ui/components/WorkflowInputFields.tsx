@@ -90,6 +90,13 @@ function shouldUseTextarea(field: WorkflowInputFieldDefinition): boolean {
   return LONG_TEXT_FIELD_HINTS.some((hint) => searchText.includes(hint));
 }
 
+/** A list of texts, such as platforms, is typed as one comma-separated text. */
+function isTextList(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) && value.every((entry) => typeof entry === 'string')
+  );
+}
+
 function coerceValue(
   field: WorkflowInputFieldDefinition,
   value: unknown,
@@ -108,7 +115,12 @@ function coerceValue(
   }
 
   if (typeof value === 'string') {
-    return value.trim();
+    return isTextList(field.defaultValue)
+      ? value
+          .split(',')
+          .map((entry) => entry.trim())
+          .filter(Boolean)
+      : value.trim();
   }
 
   return value;
@@ -304,7 +316,13 @@ export function WorkflowInputFields({
             ) : (
               <Input
                 type="text"
-                value={typeof value === 'string' ? value : ''}
+                value={
+                  isTextList(value)
+                    ? value.join(', ')
+                    : typeof value === 'string'
+                      ? value
+                      : ''
+                }
                 onChange={handleTextChange(field.key)}
                 placeholder={
                   field.type === 'image' || field.type === 'asset'
