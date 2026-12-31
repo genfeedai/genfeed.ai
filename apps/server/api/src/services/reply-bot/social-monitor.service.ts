@@ -178,8 +178,8 @@ export class SocialMonitorService {
           this.getTwitterMentions(username, limit, options.sinceId),
         [ReplyBotPlatform.INSTAGRAM]: () =>
           this.getInstagramMentions(username, limit),
-        [ReplyBotPlatform.TIKTOK]: () =>
-          this.getTikTokMentions(username, limit),
+        // TikTok search returns the account's own videos, not who mentions it.
+        [ReplyBotPlatform.TIKTOK]: async () => [],
         [ReplyBotPlatform.YOUTUBE]: async () => [], // YouTube doesn't have a traditional mention system
         [ReplyBotPlatform.REDDIT]: async () => [], // no Reddit read beyond trends
       },
@@ -582,7 +582,7 @@ export class SocialMonitorService {
     determineContentType = false,
   ): SocialContentData[] {
     return posts.map((post) => {
-      const mediaUrl = post.videoUrl ?? post.imageUrl;
+      const mediaUrl = post.videoUrl ?? post.displayUrl;
       return {
         authorId: post.ownerUsername || defaultUsername,
         authorUsername: post.ownerUsername || defaultUsername,
@@ -598,11 +598,11 @@ export class SocialMonitorService {
         metrics: {
           comments: post.commentsCount || 0,
           likes: post.likesCount || 0,
-          views: post.videoViewCount,
+          views: post.videoPlayCount,
         },
         platform: ReplyBotPlatform.INSTAGRAM,
         text: post.caption || '',
-        thumbnailUrl: post.imageUrl,
+        thumbnailUrl: post.displayUrl,
       };
     });
   }
@@ -612,7 +612,7 @@ export class SocialMonitorService {
     limit: number,
   ): Promise<SocialContentData[]> {
     const posts = await runWithDefaultApifyCaller('reply-bot.monitor', () =>
-      this.apifyService.searchInstagramByHashtag(`@${username}`, { limit }),
+      this.apifyService.getInstagramMentions(username, { limit }),
     );
     return this.convertInstagramPostsToSocialContent(posts);
   }
@@ -657,7 +657,6 @@ export class SocialMonitorService {
             likes: comment.metrics.likes,
           }
         : undefined,
-      parentContentId: comment.postId,
       platform: ReplyBotPlatform.INSTAGRAM,
       text: comment.text,
     }));
@@ -685,7 +684,7 @@ export class SocialMonitorService {
   ): SocialContentData[] {
     return videos.map((video) => ({
       authorAvatarUrl: video.authorMeta?.avatar,
-      authorDisplayName: video.authorMeta?.nickname,
+      authorDisplayName: video.authorMeta?.nickName,
       authorId: video.authorMeta?.id || 'unknown',
       authorUsername: video.authorMeta?.name || defaultUsername,
       contentType: SocialContentType.VIDEO,
@@ -706,16 +705,6 @@ export class SocialMonitorService {
       platform: ReplyBotPlatform.TIKTOK,
       text: video.text || '',
     }));
-  }
-
-  private async getTikTokMentions(
-    username: string,
-    limit: number,
-  ): Promise<SocialContentData[]> {
-    const videos = await runWithDefaultApifyCaller('reply-bot.monitor', () =>
-      this.apifyService.searchTikTokByHashtag(`@${username}`, { limit }),
-    );
-    return this.convertTikTokVideosToSocialContent(videos);
   }
 
   private async getTikTokTimeline(
@@ -747,7 +736,6 @@ export class SocialMonitorService {
   ): SocialContentData[] {
     return comments.map((comment) => ({
       authorAvatarUrl: comment.authorAvatarUrl,
-      authorDisplayName: comment.authorDisplayName,
       authorId: comment.authorId,
       authorUsername: comment.authorUsername,
       contentType: SocialContentType.COMMENT,

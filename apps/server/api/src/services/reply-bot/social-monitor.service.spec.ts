@@ -229,6 +229,13 @@ describe('SocialMonitorService', () => {
     ]);
   });
 
+  it('buys no TikTok search for mentions, which TikTok cannot search', async () => {
+    await expect(
+      service.getUserMentions(ReplyBotPlatform.TIKTOK, 'brand'),
+    ).resolves.toEqual([]);
+    expect(mockApifyService.searchTikTokByHashtag).not.toHaveBeenCalled();
+  });
+
   it('should return empty array for YouTube mentions', async () => {
     const result = await service.getUserMentions(
       ReplyBotPlatform.YOUTUBE,
@@ -328,7 +335,7 @@ describe('SocialMonitorService', () => {
       {
         caption: 'Generated media workflow',
         id: 'instagram-1',
-        imageUrl: 'https://cdn.example.com/preview.jpg',
+        displayUrl: 'https://cdn.example.com/preview.jpg',
         ownerUsername: 'creator',
         shortCode: 'abc123',
         videoUrl: 'https://cdn.example.com/video.mp4',

@@ -18,6 +18,7 @@ describe('ApifyService', () => {
     searchTikTokByHashtag: ReturnType<typeof vi.fn>;
   };
   let instagramService: {
+    getInstagramMentions: ReturnType<typeof vi.fn>;
     getInstagramPostComments: ReturnType<typeof vi.fn>;
     getInstagramTrends: ReturnType<typeof vi.fn>;
     getInstagramPostByUrl: ReturnType<typeof vi.fn>;
@@ -64,6 +65,7 @@ describe('ApifyService', () => {
         {
           provide: ApifyInstagramService,
           useValue: {
+            getInstagramMentions: vi.fn(),
             getInstagramPostComments: vi.fn(),
             getInstagramTrends: vi.fn(),
             getInstagramPostByUrl: vi.fn(),
@@ -147,12 +149,16 @@ describe('ApifyService', () => {
     });
 
     it('forwards Instagram calls and returns their results', async () => {
+      instagramService.getInstagramMentions.mockImplementation(echo());
       instagramService.getInstagramPostComments.mockImplementation(echo());
       instagramService.getInstagramUserPosts.mockResolvedValue([
         { caption: 'test', id: 'p1' },
       ]);
       instagramService.searchInstagramByHashtag.mockImplementation(echo());
 
+      await expect(
+        service.getInstagramMentions('username', { limit: 10 }),
+      ).resolves.toEqual(['username', { limit: 10 }]);
       await expect(
         service.getInstagramPostComments('post-url', { limit: 10 }),
       ).resolves.toEqual(['post-url', { limit: 10 }]);

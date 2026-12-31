@@ -94,7 +94,7 @@ export interface ApifyTikTokVideo {
   authorMeta?: {
     id?: string;
     name?: string;
-    nickname?: string;
+    nickName?: string;
     avatar?: string;
     verified?: boolean;
     signature?: string;
@@ -152,8 +152,8 @@ export interface ApifyInstagramPost {
   caption?: string;
   likesCount?: number;
   commentsCount?: number;
-  videoViewCount?: number;
-  imageUrl?: string;
+  videoPlayCount?: number;
+  displayUrl?: string;
   videoUrl?: string;
   ownerUsername?: string;
   timestamp?: string;
@@ -265,13 +265,11 @@ export interface ApifyInstagramComment {
   id: string;
   text: string;
   ownerUsername?: string;
-  ownerId?: string;
+  owner?: { id?: string };
   ownerProfilePicUrl?: string;
   timestamp?: string;
   likesCount?: number;
   repliesCount?: number;
-  postId?: string;
-  postShortCode?: string;
 }
 
 /**
@@ -284,8 +282,6 @@ export interface ApifyNormalizedInstagramComment {
   authorUsername: string;
   authorAvatarUrl?: string;
   createdAt: Date;
-  postId: string;
-  postShortCode?: string;
   metrics?: {
     likes: number;
     replies: number;
@@ -296,20 +292,15 @@ export interface ApifyNormalizedInstagramComment {
  * Raw TikTok comment data from Apify scraper
  */
 export interface ApifyTikTokComment {
-  id?: string;
-  cid?: string;
+  cid: string;
   text: string;
-  createTime?: number;
-  user?: {
-    id?: string;
-    uniqueId?: string;
-    nickname?: string;
-    avatarThumb?: string;
-    verified?: boolean;
-  };
+  createTimeISO?: string;
+  uid?: string;
+  uniqueId?: string;
+  avatarThumbnail?: string;
   diggCount?: number;
   replyCommentTotal?: number;
-  videoId?: string;
+  videoWebUrl?: string;
 }
 
 /**
@@ -320,11 +311,9 @@ export interface ApifyNormalizedTikTokComment {
   text: string;
   authorId: string;
   authorUsername: string;
-  authorDisplayName?: string;
   authorAvatarUrl?: string;
-  isVerified?: boolean;
   createdAt: Date;
-  videoId: string;
+  videoId?: string;
   metrics?: {
     likes: number;
     replies: number;

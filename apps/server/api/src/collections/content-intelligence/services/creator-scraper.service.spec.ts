@@ -508,6 +508,32 @@ describe('CreatorScraperService.scrapeCreator', () => {
     );
   });
 
+  it('reads the Instagram profile and its posts, without error rows or hidden likes', async () => {
+    mockApifyService.runActor.mockImplementation(
+      async (_actor: string, input: { resultsType: string }) =>
+        input.resultsType === 'details'
+          ? [{ biography: 'Bio', followersCount: 900, followsCount: 12 }]
+          : [
+              { id: 'p1', likesCount: -1, videoPlayCount: 400 },
+              { error: 'no_items' },
+            ],
+    );
+
+    const { posts, profile } = await service.scrapeByPlatform(
+      ContentIntelligencePlatform.INSTAGRAM,
+      'creator',
+      5,
+    );
+
+    expect(profile).toMatchObject({
+      bio: 'Bio',
+      followerCount: 900,
+      followingCount: 12,
+    });
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({ id: 'p1', likes: 0, views: 400 });
+  });
+
   it('computes LinkedIn engagement rate from impressions', async () => {
     mockContentIntelligenceService.findOne.mockResolvedValue(
       makeCreator(ContentIntelligencePlatform.LINKEDIN),

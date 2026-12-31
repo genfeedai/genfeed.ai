@@ -15,7 +15,7 @@ const makeTikTokVideo = (
   overrides: Partial<ApifyTikTokVideo> = {},
 ): ApifyTikTokVideo =>
   ({
-    authorMeta: { id: 'user1', name: 'testuser', nickname: 'Test User' },
+    authorMeta: { id: 'user1', name: 'testuser', nickName: 'Test User' },
     commentCount: 200,
     createTime: Math.floor(Date.now() / 1000),
     diggCount: 5000,
@@ -34,20 +34,15 @@ const makeTikTokComment = (
   overrides: Partial<ApifyTikTokComment> = {},
 ): ApifyTikTokComment =>
   ({
+    avatarThumbnail: 'https://p16.tiktokcdn.com/avatar.jpg',
     cid: 'comment1',
-    createTime: Math.floor(Date.now() / 1000),
+    createTimeISO: '2026-12-30T10:00:00.000Z',
     diggCount: 50,
-    id: 'comment1',
     replyCommentTotal: 3,
     text: 'Great video!',
-    user: {
-      avatarThumb: 'https://p16.tiktokcdn.com/avatar.jpg',
-      id: 'user2',
-      nickname: 'Commenter',
-      uniqueId: 'commenter123',
-      verified: false,
-    },
-    videoId: 'video123',
+    uid: 'user2',
+    uniqueId: 'commenter123',
+    videoWebUrl: 'https://www.tiktok.com/@testuser/video/7301',
     ...overrides,
   }) as ApifyTikTokComment;
 
@@ -328,7 +323,7 @@ describe('ApifyTikTokService', () => {
         authorUsername: 'commenter123',
         id: 'comment1',
         text: 'Great video!',
-        videoId: 'video123',
+        videoId: '7301',
       });
     });
 
@@ -356,7 +351,7 @@ describe('ApifyTikTokService', () => {
 
       expect(mockBaseService.runActor).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ maxComments: 50 }),
+        expect.objectContaining({ commentsPerPost: 50 }),
       );
     });
 
@@ -370,7 +365,7 @@ describe('ApifyTikTokService', () => {
 
       expect(mockBaseService.runActor).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ maxComments: 10 }),
+        expect.objectContaining({ commentsPerPost: 10 }),
       );
     });
 
@@ -383,6 +378,25 @@ describe('ApifyTikTokService', () => {
 
       expect(result).toEqual([]);
       expect(mockBaseService.logFailure).toHaveBeenCalled();
+    });
+
+    it('reads the author, date and video from the flat comment the scraper returns', async () => {
+      mockBaseService.runActor.mockResolvedValue([makeTikTokComment()]);
+
+      const [comment] = await service.getTikTokVideoComments(
+        'https://www.tiktok.com/@testuser/video/7301',
+      );
+
+      expect(comment).toEqual({
+        authorAvatarUrl: 'https://p16.tiktokcdn.com/avatar.jpg',
+        authorId: 'user2',
+        authorUsername: 'commenter123',
+        createdAt: new Date('2026-12-30T10:00:00.000Z'),
+        id: 'comment1',
+        metrics: { likes: 50, replies: 3 },
+        text: 'Great video!',
+        videoId: '7301',
+      });
     });
 
     it('should normalize comment metrics', async () => {
