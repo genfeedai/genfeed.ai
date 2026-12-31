@@ -579,6 +579,20 @@ describe('validateChannelTargetSettings', () => {
     },
   );
 
+  test('takes a Facebook post of text alone but not an empty one', () => {
+    const codes = (caption: string, media: { kind: 'image' }[] = []) =>
+      validateChannelTargetSettings({
+        caption,
+        media,
+        platform: CredentialPlatform.FACEBOOK,
+        publishMode: 'scheduled',
+      }).errors.map((issue) => issue.code);
+
+    expect(codes('Only words')).toEqual([]);
+    expect(codes(' ')).toEqual(['channel_target.caption_required']);
+    expect(codes('', [{ kind: 'image' }])).toEqual([]);
+  });
+
   test('takes one PDF document on LinkedIn and states its limits', () => {
     const linkedIn = getChannelCapability(CredentialPlatform.LINKEDIN);
     expect(linkedIn?.media.kinds).toContain('document');

@@ -286,6 +286,21 @@ describe('Facebook publisher verification', () => {
     ).toBe('video-9');
   });
 
+  it('settles an uncertain text publish, and never on an album with that caption', async () => {
+    const text = contextFor({ postCategory: PostCategory.TEXT }, []);
+    serve({ data: [{ ...post, attachments: undefined }] });
+    expect((await publisher.verifyPublished(text, startedAt))?.externalId).toBe(
+      'account_456',
+    );
+
+    serve({
+      data: [{ ...post, attachments: { data: [{ media_type: 'album' }] } }],
+    });
+    await expect(publisher.verifyPublished(text, startedAt)).rejects.toThrow(
+      'ambiguous caption semantics',
+    );
+  });
+
   it('reads the feed of the Page the credential is bound to', async () => {
     http.get.mockImplementation((url: string) =>
       of({

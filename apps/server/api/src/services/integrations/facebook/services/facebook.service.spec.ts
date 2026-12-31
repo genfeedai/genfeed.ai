@@ -223,6 +223,22 @@ describe('FacebookService', () => {
     ).rejects.toThrow('Facebook photo post ID');
   });
 
+  it('publishes a text post to the Page feed and returns its post ID', async () => {
+    mockHttpService.post.mockReturnValue(of({ data: { id: 'page_post-2' } }));
+    expect(await service.createTextPost('page', 'page-token', 'Hello')).toBe(
+      'page_post-2',
+    );
+    const [endpoint, body, options] = mockHttpService.post.mock.calls[0];
+    expect(endpoint).toMatch(/\/page\/feed$/);
+    expect(body).toEqual({ message: 'Hello' });
+    expect(options).toEqual({ params: { access_token: 'page-token' } });
+
+    mockHttpService.post.mockReturnValue(of({ data: {} }));
+    await expect(
+      service.createTextPost('page', 'page-token', 'Hello'),
+    ).rejects.toThrow('Facebook text post ID');
+  });
+
   it('collects video insights on the Video node without requesting Page post metrics', async () => {
     mockHttpService.get.mockReturnValue(
       of({
