@@ -59,6 +59,7 @@ export const keepReauthorizedYoutubeData = traced(
     },
   ): Promise<void> => {
     const { brandId, externalId, id, organizationId } = connected;
+    // sql-risk-audit: ignore bulk-write-tenant-review -- Bound to one organization, brand and channel; must include disconnected rows.
     // tenant-scope-ignore: bound to one organization and must include disconnected rows
     await tx.credential.updateMany({
       data: { dataDeletionDueAt: null },

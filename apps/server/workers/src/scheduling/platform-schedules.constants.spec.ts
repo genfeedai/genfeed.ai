@@ -24,6 +24,14 @@ describe('platform schedule spread (#14293)', () => {
     });
   });
 
+  // Data is deleted on day 6 of the 7 YouTube allows, so one missed run a day
+  // is one too many.
+  it('looks for YouTube data to delete four times an hour', () => {
+    expect(
+      minutes.filter(({ task }) => task === 'youtube-data-retention'),
+    ).toHaveLength(4);
+  });
+
   it('keeps hourly tasks off the hour, when customer schedules fire', () => {
     expect(minutes.length).toBeGreaterThan(0);
     expect(minutes.filter(({ minute }) => minute === 0)).toEqual([]);

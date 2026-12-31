@@ -3,13 +3,13 @@ import {
   CREDENTIAL_DISCONNECTING_EVENT,
   type CredentialDisconnectingEvent,
 } from '@api/collections/credentials/utils/credential-disconnect.event';
-import { socialAvatarStorageKey } from '@api/collections/credentials/utils/social-avatar-storage-key.util';
 import {
   addDays,
   disconnectDeletionDate,
 } from '@api/collections/credentials/utils/youtube-data-deletion-schedule.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { listOperatorEmails } from '@api/services/activity-recording/operator-recipients.util';
+import { socialAvatarStorageKey } from '@api/services/email-media/email-media-url.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
@@ -151,6 +151,7 @@ export class YoutubeDataRetentionService {
           accessToken: channel.accessToken,
           dataDeletionDueAt: { not: null },
           id: channel.id,
+          organizationId: channel.organizationId,
           refreshToken: channel.refreshToken,
         },
       });
@@ -207,6 +208,7 @@ export class YoutubeDataRetentionService {
           async (tx) => {
             // Locks the row: a reconnect either removed the date before this,
             // or waits until the data is gone.
+            // sql-risk-audit: ignore bulk-write-tenant-review -- One credential by id, bound to its organization; must include disconnected rows.
             // tenant-scope-ignore: bound to organizationId and must include disconnected rows
             const claimed = await tx.credential.updateMany({
               data: { isConnected: false },
@@ -227,6 +229,7 @@ export class YoutubeDataRetentionService {
               });
               // The brand still has the channel, so its data stays.
               if (connected > 0) {
+                // sql-risk-audit: ignore bulk-write-tenant-review -- One credential by id, bound to its organization; must include disconnected rows.
                 // tenant-scope-ignore: bound to organizationId and must include disconnected rows
                 await tx.credential.updateMany({
                   data: { dataDeletionDueAt: null },
@@ -325,6 +328,7 @@ export class YoutubeDataRetentionService {
       where: {
         dataDeletionDueAt: null,
         id: channel.id,
+        organizationId: channel.organizationId,
         refreshToken: channel.refreshToken,
       },
     });
