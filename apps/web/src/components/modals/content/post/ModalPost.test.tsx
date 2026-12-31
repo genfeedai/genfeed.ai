@@ -138,13 +138,12 @@ vi.mock('@/hooks/ui/use-crud-modal/use-crud-modal', async () => {
         formRef,
         closeModal: vi.fn(),
         isSubmitting: false,
-        // The real hook reports a rejected submit and swallows it; mirror that
-        // so a refused publish is not an unhandled rejection.
+        // The real hook shows a rejected submit as a failed save; mirror that.
         onSubmit: form.handleSubmit(async (data) => {
           try {
             await customSubmitHandler(mocks, null, data);
           } catch {
-            // surfaced through notificationsService by the handler
+            NotificationsService.getInstance().error('Failed to create');
           }
         }),
       };
@@ -776,6 +775,11 @@ describe('ModalPost', () => {
 
       it('does not publish to a video platform without a video', async () => {
         const user = userEvent.setup();
+        const notifyError = vi.spyOn(
+          NotificationsService.getInstance(),
+          'error',
+        );
+        notifyError.mockClear();
         render(
           <ModalPost
             isComposer
@@ -794,10 +798,13 @@ describe('ModalPost', () => {
         await writeCaption(user, 'Watch this');
         await user.click(screen.getByRole('button', { name: 'Publish now' }));
 
-        await waitFor(() =>
-          expect(mocks.publishTargetNow).not.toHaveBeenCalled(),
-        );
+        await waitFor(() => expect(notifyError).toHaveBeenCalled());
+        expect(notifyError.mock.calls).toEqual([
+          ['Attach a video before publishing or scheduling this post.'],
+        ]);
+        expect(mocks.publishTargetNow).not.toHaveBeenCalled();
         expect(mocks.post).not.toHaveBeenCalled();
+        notifyError.mockRestore();
       });
     });
 
