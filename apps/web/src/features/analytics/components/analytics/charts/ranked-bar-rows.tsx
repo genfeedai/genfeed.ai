@@ -5,7 +5,7 @@ import type { ReactElement, ReactNode } from 'react';
 /** A non-zero value keeps a visible sliver, however small its share. */
 const MIN_VISIBLE_PERCENT = 1;
 
-export interface RankedBarRow {
+interface RankedBarRow {
   /** Series color as a CSS value. Rows without one use the neutral bar. */
   color?: string;
   /** Muted text after the value. */

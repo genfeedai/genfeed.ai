@@ -37,10 +37,8 @@ export default function StudioIdentityVoiceRow({
   return (
     <div
       className={cn(
-        'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,9rem)_auto]',
-        isSelected
-          ? SELECTED_SURFACE_CLASS
-          : 'border-transparent hover:bg-muted/50',
+        'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 transition-colors sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,9rem)_auto]',
+        isSelected ? SELECTED_SURFACE_CLASS : 'hover:bg-muted/50',
       )}
     >
       <Button

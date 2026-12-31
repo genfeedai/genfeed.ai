@@ -1,4 +1,5 @@
 'use client';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { formatPercentageSimple } from '@genfeedai/helpers/formatting/format/format.helper';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import Card from '@ui/card/Card';
@@ -36,11 +37,8 @@ export function PlatformBreakdownChart({
 
   return (
     <WorkspaceSurface density="compact" framed={false} title={title}>
-      <Card className={className}>
-        <div
-          className="relative"
-          style={isEmpty ? { height } : { minHeight: height }}
-        >
+      <Card className={cn('flex-1', className)}>
+        <div className="relative" style={isEmpty ? { height } : undefined}>
           {isLoading && <LoadingOverlay tone="veil" />}
 
           {isEmpty && !isLoading ? (

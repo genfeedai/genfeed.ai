@@ -1,5 +1,6 @@
 'use client';
 import { AnalyticsMetric } from '@genfeedai/contracts';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { formatFullNumber } from '@genfeedai/helpers/formatting/format/format.helper';
 import Card from '@ui/card/Card';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
@@ -64,7 +65,7 @@ export function BrandPerformanceChart({
 
   return (
     <WorkspaceSurface density="compact" framed={false} title={title}>
-      <Card className={className}>
+      <Card className={cn('flex-1', className)}>
         {!isEmpty ? (
           <SegmentedControl
             ariaLabel={title}
@@ -78,7 +79,7 @@ export function BrandPerformanceChart({
 
         <div
           className="relative"
-          style={rankedBrands.length === 0 ? { height } : { minHeight: height }}
+          style={rankedBrands.length === 0 ? { height } : undefined}
         >
           {isLoading && <LoadingOverlay tone="veil" />}
 

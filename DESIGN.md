@@ -527,7 +527,7 @@ Reach for the relative move before reaching for a named token.
 
 A selected row or tile takes the `gray-300` fill and a `gray-700` edge
 (`SELECTED_SURFACE_CLASS`), never a `primary` border: that is a white box in Dark.
-Chosen accounts and platforms show in full colour and the rest fade to grey. A
+Chosen accounts and platforms show at full strength and the rest are dimmed. A
 selection ring on a picture sits flush, with no offset gap; only focus rings and
 colour swatches keep the offset.
 
