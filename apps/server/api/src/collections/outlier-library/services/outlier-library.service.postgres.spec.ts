@@ -1211,11 +1211,13 @@ describe.skipIf(!connectionString)(
         handle: 'links',
         platform: Platform.TIKTOK,
       });
-      await service.recordRead(
-        youtube,
-        [...ordinaryPosts('yth'), post('yth-win', 3, 20_000)],
-        NOW,
-      );
+      await expect(
+        service.recordRead(
+          youtube,
+          [...ordinaryPosts('yth'), post('yth-win', 3, 20_000)],
+          NOW,
+        ),
+      ).rejects.toThrow('Outlier baselines are not available');
       await service.recordRead(
         tiktok,
         [
