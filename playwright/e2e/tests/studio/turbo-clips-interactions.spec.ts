@@ -7,11 +7,17 @@ import {
 
 const CLIPPER_ROUTE = '/test-org/brand-1/clipper';
 const CLIPPER_PROJECT_ID = '000000000000000000009876';
-const YOUTUBE_URL = 'https://www.youtube.com/watch?v=abc12345678';
+const SOURCE_UPLOAD_URL =
+  'https://genfeed-e2e-uploads.s3.us-west-1.amazonaws.com/podcast.mp4';
+const SOURCE_FILE = {
+  buffer: Buffer.from('fixture-video'),
+  mimeType: 'video/mp4',
+  name: 'podcast.mp4',
+};
 
 async function openSourceImport(page: Page): Promise<void> {
   await assertRouteRenders(page, CLIPPER_ROUTE);
-  await expect(page.getByLabel(/youtube url/i)).toBeVisible();
+  await expect(page.getByLabel(/audio or video file/i)).toBeVisible();
 }
 
 test.describe('Studio clip source import — deep interactions', () => {
@@ -42,54 +48,64 @@ test.describe('Studio clip source import — deep interactions', () => {
     await expectNoErrorOverlay(page);
   });
 
-  test('requires a source and switches between YouTube and upload inputs', async ({
+  test('requires a source file and offers no link input', async ({
     authenticatedPage: page,
   }) => {
     await openSourceImport(page);
     const submit = page.getByRole('button', { name: /import & transcribe/i });
-    await page.getByLabel(/youtube url/i).fill(YOUTUBE_URL);
+    const source = page.getByLabel(/audio or video file/i);
+    await source.setInputFiles(SOURCE_FILE);
     await expect(submit).toBeEnabled();
-    await page.getByLabel(/youtube url/i).fill('');
+    await source.setInputFiles([]);
     await expect(submit).toBeDisabled();
-    await page.getByRole('radio', { name: /upload audio or video/i }).click();
     await expect(page.getByLabel(/youtube url/i)).toHaveCount(0);
-    await expect(submit).toBeDisabled();
-    await page.getByRole('radio', { name: /youtube url/i }).click();
-    await expect(page.getByLabel(/youtube url/i)).toHaveValue('');
     await expectNoErrorOverlay(page);
   });
 
-  test('submits one source analysis request and enters the persisted project route', async ({
+  test('uploads one source and enters the persisted project route', async ({
     authenticatedPage: page,
   }) => {
     const requests: Record<string, unknown>[] = [];
     const generationRequests: string[] = [];
-    await page.route('**/clipper-projects/analyze', async (route) => {
+    await page.route('**/clipper-projects/from-upload', async (route) => {
       requests.push(route.request().postDataJSON());
       await route.fulfill({
-        json: { projectId: CLIPPER_PROJECT_ID, status: 'analyzing' },
-        status: 202,
+        json: {
+          expiresIn: 900,
+          ingredientId: 'ingredient-upload-1',
+          projectId: CLIPPER_PROJECT_ID,
+          publicUrl: 'https://cdn.genfeed.ai/uploads/podcast.mp4',
+          uploadUrl: SOURCE_UPLOAD_URL,
+        },
+        status: 201,
       });
     });
-    for (const path of [
-      '**/clipper-projects/from-youtube',
-      '**/clipper-projects/*/generate',
-    ]) {
-      await page.route(path, async (route) => {
-        generationRequests.push(route.request().url());
-        await route.fulfill({
-          json: { message: 'Generation is outside source import' },
-          status: 409,
-        });
+    await page.route(SOURCE_UPLOAD_URL, (route) =>
+      route.fulfill({
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        status: 200,
+      }),
+    );
+    await page.route('**/clipper-projects/*/source/finalize', (route) =>
+      route.fulfill({
+        json: { projectId: CLIPPER_PROJECT_ID, status: 'analyzing' },
+        status: 202,
+      }),
+    );
+    await page.route('**/clipper-projects/*/generate', async (route) => {
+      generationRequests.push(route.request().url());
+      await route.fulfill({
+        json: { message: 'Generation is outside source import' },
+        status: 409,
       });
-    }
+    });
     await page.route(`**/clipper-projects/${CLIPPER_PROJECT_ID}`, (route) =>
       route.fulfill({
         json: {
           data: {
             id: CLIPPER_PROJECT_ID,
             type: 'clipper-projects',
-            attributes: { status: 'analyzing', sourceVideoUrl: YOUTUBE_URL },
+            attributes: { status: 'analyzing' },
           },
         },
       }),
@@ -113,7 +129,7 @@ test.describe('Studio clip source import — deep interactions', () => {
         }),
     );
     await openSourceImport(page);
-    await page.getByLabel(/youtube url/i).fill(YOUTUBE_URL);
+    await page.getByLabel(/audio or video file/i).setInputFiles(SOURCE_FILE);
     await page.getByRole('button', { name: /import & transcribe/i }).click();
     await expect(page).toHaveURL(
       new RegExp(`${CLIPPER_ROUTE}/${CLIPPER_PROJECT_ID}$`),
@@ -125,7 +141,8 @@ test.describe('Studio clip source import — deep interactions', () => {
     ).toBeVisible();
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({
-      youtubeUrl: YOUTUBE_URL,
+      filename: 'podcast.mp4',
+      flow: 'review',
       brandId: 'brand-1',
       language: 'en',
     });
