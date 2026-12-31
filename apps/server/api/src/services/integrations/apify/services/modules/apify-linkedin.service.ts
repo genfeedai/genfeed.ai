@@ -42,23 +42,25 @@ export class ApifyLinkedInService {
 
     try {
       const input = {
+        // A plain repost is someone else's post, billed like the profile's own.
+        includeReposts: false,
         maxPosts: options?.limit || 20,
-        profileUrls: [profileUrl],
+        targetUrls: [profileUrl],
       };
 
       const rawPosts = await (researchContext
         ? this.runner.run<ApifyLinkedInPost>(
             researchContext.organizationId,
-            this.baseService.ACTORS.LINKEDIN_PROFILE_SCRAPER,
+            this.baseService.ACTORS.LINKEDIN_PROFILE_POSTS,
             input,
             { tokenMode: 'hosted-only', requestScope: 'social-source-hosted' },
           )
         : this.baseService.runActor<ApifyLinkedInPost>(
-            this.baseService.ACTORS.LINKEDIN_PROFILE_SCRAPER,
+            this.baseService.ACTORS.LINKEDIN_PROFILE_POSTS,
             input,
           ));
 
-      return rawPosts;
+      return rawPosts.filter((post) => Boolean(post.id));
     } catch (error: unknown) {
       this.baseService.logFailure(
         `${this.constructorName}.getLinkedInProfilePosts failed for ${profileUrl}`,

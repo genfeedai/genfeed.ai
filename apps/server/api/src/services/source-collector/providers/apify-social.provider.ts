@@ -16,7 +16,7 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 /**
- * Build a LinkedIn profile URL for Apify's profile scraper from a bare
+ * Build a LinkedIn profile URL for Apify's posts scraper from a bare
  * handle. LinkedIn source handles already collapse `/in/`, `/company/` and
  * `/school/` prefixes (see `social-source-handle.util.ts`), so — matching
  * that util's own `buildProfileUrl` — this assumes a personal profile
@@ -162,50 +162,37 @@ export class ApifySocialProvider implements SourceTimelineProvider {
       return {
         handle,
         platform,
-        posts: posts
-          .map((post): CollectedSourcePost | undefined => {
-            const id =
-              readNonEmptyString(post.id) ?? readNonEmptyString(post.urn);
-            if (!id) {
-              return undefined;
-            }
-            const imageUrl =
-              readNonEmptyString(post.imageUrl) ??
-              readNonEmptyString(post.images?.[0]);
-            const videoUrl = readNonEmptyString(post.videoUrl);
-            return {
-              ...normalizeSourcePostFlags(post),
-              authorDisplayName:
-                readNonEmptyString(post.authorName) ??
-                readNonEmptyString(post.authorFullName),
-              authorUsername: handle,
-              contentType: videoUrl ? 'video' : 'post',
-              contentUrl:
-                readNonEmptyString(post.postUrl) ??
-                readNonEmptyString(post.url) ??
-                readNonEmptyString(post.authorUrl),
-              createdAt:
-                readDate(post.postedAt) ??
-                readDate(post.date) ??
-                readDate(post.publishedAt),
-              id,
-              mediaUrls: [videoUrl, imageUrl].filter((value): value is string =>
-                Boolean(value),
-              ),
-              metrics: {
-                comments: readCount(post.commentsCount ?? post.numComments),
-                likes: readCount(post.likesCount ?? post.numLikes),
-                shares: readCount(post.sharesCount ?? post.numShares),
-              },
-              platform: SocialSourcePlatform.LINKEDIN,
-              text:
-                readNonEmptyString(post.text) ??
-                readNonEmptyString(post.commentary) ??
-                '',
-              thumbnailUrl: imageUrl,
-            };
-          })
-          .filter((post): post is CollectedSourcePost => Boolean(post)),
+        posts: posts.map((post): CollectedSourcePost => {
+          const videoUrl = readNonEmptyString(post.postVideo?.videoUrl);
+          const imageUrl =
+            readNonEmptyString(post.postImages?.[0]?.url) ??
+            readNonEmptyString(post.postVideo?.thumbnailUrl) ??
+            readNonEmptyString(
+              post.document?.coverPages?.[0]?.imageUrls?.[0],
+            ) ??
+            readNonEmptyString(post.article?.image?.url);
+          return {
+            ...normalizeSourcePostFlags(post),
+            authorAvatarUrl: readNonEmptyString(post.author?.avatar?.url),
+            authorDisplayName: readNonEmptyString(post.author?.name),
+            authorUsername: handle,
+            contentType: videoUrl ? 'video' : 'post',
+            contentUrl: readNonEmptyString(post.linkedinUrl),
+            createdAt: readDate(post.postedAt?.date),
+            id: post.id,
+            mediaUrls: [videoUrl, imageUrl].filter((value): value is string =>
+              Boolean(value),
+            ),
+            metrics: {
+              comments: readCount(post.engagement?.comments),
+              likes: readCount(post.engagement?.likes),
+              shares: readCount(post.engagement?.shares),
+            },
+            platform: SocialSourcePlatform.LINKEDIN,
+            text: readNonEmptyString(post.content) ?? '',
+            thumbnailUrl: imageUrl,
+          };
+        }),
         provider: 'apify',
       };
     }

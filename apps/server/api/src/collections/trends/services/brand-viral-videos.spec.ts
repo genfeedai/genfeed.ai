@@ -196,6 +196,14 @@ describe('Brand viral videos', () => {
     ).rejects.toThrow('Brand not found');
   });
 
+  it('buys no niche search for a brand that only has a description', async () => {
+    const { service, niche } = setup('Genfeed content studio for everything');
+
+    await service.fetchAndCacheBrandNicheVideos('org-1', 'brand-1');
+
+    expect(niche.fetchAndCache).toHaveBeenCalledWith('org-1', 'brand-1', []);
+  });
+
   it('does not expose videos when brand lookup fails', async () => {
     const { service, brands, videos } = setup('AI marketing');
     brands.findOne.mockResolvedValue(null as never);

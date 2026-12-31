@@ -1,6 +1,7 @@
 import type { TrendingVideoDocument } from '@api/collections/trends/schemas/trending-video.schema';
 import {
   buildBrandNicheMatchTerms,
+  buildBrandNichePaidQueries,
   buildBrandNicheQueries,
   countNicheTermMatches,
   isWithinTimeframe,
@@ -46,6 +47,20 @@ describe('brand niche util', () => {
           text: 'AI video marketing automation',
         }),
       ).toEqual(['studio ai video marketing']);
+    });
+  });
+
+  describe('buildBrandNichePaidQueries', () => {
+    it('searches the terms the brand set, never words cut from its description', () => {
+      const description = 'Genfeed content studio for everything';
+      expect(buildBrandNichePaidQueries({ description })).toEqual([]);
+      expect(
+        buildBrandNichePaidQueries({
+          description,
+          hashtags: ['#ugc'],
+          keywords: ['a1', 'b2', 'c3'],
+        }),
+      ).toEqual(['a1', 'b2', 'c3']);
     });
   });
 
