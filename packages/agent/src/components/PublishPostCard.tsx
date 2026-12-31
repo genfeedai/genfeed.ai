@@ -10,6 +10,7 @@ import {
   ButtonVariant,
   CardGap,
   CardVariant,
+  CredentialPlatform,
   PostVisibility,
 } from '@genfeedai/contracts';
 import { usePostingSets } from '@hooks/data/content/use-posting-sets/use-posting-sets';
@@ -39,6 +40,7 @@ import {
 import { Textarea } from '@ui/primitives/textarea';
 import PostingSetPicker from '@ui/publisher/PostingSetPicker';
 import PostingSignaturePicker from '@ui/publisher/PostingSignaturePicker';
+import YouTubeUploadDeclaration from '@ui/publisher/YouTubeUploadDeclaration';
 import { Text } from '@ui/typography/text';
 import { Calendar, Send } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -878,6 +880,15 @@ export function PublishPostCard({
         <InlineMessage className="mb-2" size="xs" tone="error">
           {translate('timePassed')}
         </InlineMessage>
+      ) : null}
+
+      {(targetProposals.length > 0
+        ? selectedTargets.map((target) => target.platform)
+        : selectedPlatforms
+      ).includes(CredentialPlatform.YOUTUBE) ? (
+        <div className="mb-3">
+          <YouTubeUploadDeclaration />
+        </div>
       ) : null}
 
       <Button

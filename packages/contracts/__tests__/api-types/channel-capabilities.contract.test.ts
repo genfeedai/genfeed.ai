@@ -922,7 +922,6 @@ describe('resolveChannelTargetSettings', () => {
       resolveChannelTargetSettings(CredentialPlatform.YOUTUBE, {}),
     ).toEqual({
       aiGenerated: true,
-      madeForKids: false,
       privacyStatus: 'private',
     });
   });

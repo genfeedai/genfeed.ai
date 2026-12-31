@@ -374,10 +374,8 @@ describe('ModalPostPlatformsTab', () => {
     );
 
     expect(targets[0]?.settings).toMatchObject({ placement: 'reel' });
-    expect(targets[1]?.settings).toMatchObject({
-      madeForKids: false,
-      privacyStatus: 'unlisted',
-    });
+    expect(targets[1]?.settings).toMatchObject({ privacyStatus: 'unlisted' });
+    expect(targets[1]?.settings).not.toHaveProperty('madeForKids');
   });
 
   it('says so when the preview has no channel to show', async () => {

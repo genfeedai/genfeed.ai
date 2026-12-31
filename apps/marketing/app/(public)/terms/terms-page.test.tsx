@@ -36,6 +36,17 @@ describe('TermsPage opening section', () => {
     ).toBeInTheDocument();
   });
 
+  it('binds YouTube users to the YouTube Terms of Service', () => {
+    render(<TermsPage />);
+
+    expect(
+      screen.getByText(/agree to be bound by the YouTube Terms of Service/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'YouTube Terms of Service' }),
+    ).toHaveAttribute('href', 'https://www.youtube.com/t/terms');
+  });
+
   it('gives Christmas films the refund window their page promises', () => {
     render(<TermsPage />);
 
