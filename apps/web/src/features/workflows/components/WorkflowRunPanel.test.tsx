@@ -87,6 +87,32 @@ describe('WorkflowRunPanel', () => {
     expect(screen.getByLabelText('Script')).toHaveValue('One brief');
   });
 
+  it("runs a workflow that declares a brand input without asking for the brand's ID", async () => {
+    const { onRun, runs } = recordRuns();
+    renderInSidebar(
+      <WorkflowRunPanel
+        inputVariables={[
+          { key: 'brandId', label: 'Brand ID', required: true, type: 'text' },
+          {
+            defaultValue: 'Launch',
+            key: 'topic',
+            label: 'Topic',
+            type: 'text',
+          },
+        ]}
+        isRunning={false}
+        onClose={vi.fn()}
+        onRun={onRun}
+      />,
+    );
+
+    expect(screen.queryByLabelText(/Brand ID/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    await waitFor(() =>
+      expect(runs.map(({ values }) => values)).toEqual([{ topic: 'Launch' }]),
+    );
+  });
+
   it('associates one visible label with a boolean input and submits its value', async () => {
     const { onRun, runs } = recordRuns();
 

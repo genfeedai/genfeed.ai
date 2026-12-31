@@ -41,18 +41,10 @@ import { describe, expect, it } from 'vitest';
  * does a fixed one that is still listed.
  */
 const KNOWN_UNRESOLVED_SOURCE_HANDLES: readonly string[] = [
-  'floor-plan-interior-preview:edge-floor-plan-alt-output',
-  'floor-plan-interior-preview:edge-floor-plan-detail-output',
-  'floor-plan-interior-preview:edge-floor-plan-hero-output',
-  'instagram-remix-review:edge-instagram-remix-review',
   'source-maintenance:edge-capture-to-read',
   'source-maintenance:edge-read-to-capture',
-  'virtual-staging-rescue:edge-virtual-staging-cleanup-output',
-  'virtual-staging-rescue:edge-virtual-staging-premium-output',
 ];
 const KNOWN_UNDECLARED_PLACEHOLDERS: readonly string[] = [
-  'daily-image-generation:prompt',
-  'scheduled-video-creation:prompt',
   'weekly-article-batch:topic',
 ];
 

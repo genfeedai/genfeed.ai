@@ -184,7 +184,7 @@ function fixture({ byok = false } = {}) {
       isPerOutput: true,
       unit,
       unitPriceUsd: has_video_input ? 4.2e-6 : 7e-6,
-      when: { has_video_input, resolution: '720p' },
+      when: { framesPerSecond: 24, has_video_input, resolution: '720p' },
     })),
   );
   const quotes = new ModelCreditQuoteService({

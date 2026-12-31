@@ -74,6 +74,23 @@ describe('provider-discriminated workflow billing preparation', () => {
       'unapproved-version';
     expect(schema.safeParse(allocation).success).toBe(false);
   });
+  it('accepts an image prompt builder only with the Replicate contract it was written for', () => {
+    const allocation = structuredClone(
+      workflowFundingFixture().manifest.allocations[1],
+    );
+    const { reviewedOutput } = allocation.dispatch.preparationContract;
+    allocation.dispatch.preparationContract.brief = {
+      kind: 'provider-prompt-builder',
+      modelKey: reviewedOutput.modelKey,
+      mediaKind: 'image',
+      schemaVersion: reviewedOutput.version,
+      adapterVersion: 1,
+    };
+    expect(schema.safeParse(allocation).success).toBe(true);
+    allocation.dispatch.preparationContract.brief.schemaVersion =
+      'unapproved-version';
+    expect(schema.safeParse(allocation).success).toBe(false);
+  });
   it('rejects a mixed provider identity even if outer dispatch is replaced', () => {
     const allocation = falAllocation();
     allocation.dispatch.provider = 'replicate';

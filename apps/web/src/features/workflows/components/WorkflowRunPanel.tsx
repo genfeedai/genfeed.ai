@@ -12,7 +12,7 @@ import { Form } from '@ui/primitives/form';
 import Spinner from '@ui/primitives/spinner';
 import { Play } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useMemo, useState } from 'react';
 import type { WorkflowRunPanelProps } from '@/features/workflows/props/workflow-editor-context-panel.props';
 
 export function WorkflowRunPanel({
@@ -22,7 +22,12 @@ export function WorkflowRunPanel({
   onRun,
 }: WorkflowRunPanelProps) {
   const translate = useTranslations('common.contextSidebar');
-  const form = useWorkflowInputForm(inputVariables);
+  // The run uses the workflow's own brand; nobody should have to type its ID.
+  const fields = useMemo(
+    () => inputVariables.filter(({ key }) => key !== 'brandId'),
+    [inputVariables],
+  );
+  const form = useWorkflowInputForm(fields);
   const [saveDefaults, setSaveDefaults] = useState(false);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -55,7 +60,7 @@ export function WorkflowRunPanel({
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
           <WorkflowInputFields
             errors={form.errors}
-            fields={inputVariables}
+            fields={fields}
             idPrefix="workflow-run"
             onValueChange={form.setFieldValue}
             values={form.values}

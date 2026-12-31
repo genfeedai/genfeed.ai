@@ -244,6 +244,13 @@ export function normalizeModelProviderQuoteRequest(
       )
         quantities.duration = seconds;
       quantities.framesPerSecond = SEEDANCE_FRAMES_PER_SECOND;
+      // A rate that names the frame rate is selected by it, at the quote and
+      // again when the dispatch checks the price it was funded at.
+      if (selectorKeys.has('framesPerSecond'))
+        quantities.selectors = {
+          ...quantities.selectors,
+          framesPerSecond: SEEDANCE_FRAMES_PER_SECOND,
+        };
       const extraFrames = seedanceFalExtraFrames(source);
       if (extraFrames > 0) quantities.extraFrames = extraFrames;
     }

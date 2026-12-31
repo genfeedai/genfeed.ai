@@ -169,7 +169,8 @@
       "key": "topicContext",
       "label": "Topic Context",
       "required": false,
-      "type": "text"
+      "type": "text",
+      "defaultValue": ""
     }
   ],
   "nodes": [

@@ -65,13 +65,15 @@
       "key": "brandCues",
       "label": "Brand Cues",
       "required": false,
-      "type": "text"
+      "type": "text",
+      "defaultValue": ""
     },
     {
       "key": "platformFormat",
       "label": "Platform Format",
       "required": false,
-      "type": "text"
+      "type": "text",
+      "defaultValue": ""
     }
   ],
   "nodes": [

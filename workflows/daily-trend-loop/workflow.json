@@ -52,7 +52,11 @@
             "topN": 5
           }
         },
-        "inputVariableKeys": [],
+        "inputVariableKeys": [
+          "platforms",
+          "minViralScore",
+          "topN"
+        ],
         "label": "Assemble Daily Trend Brief"
       },
       "id": "trend-digest",

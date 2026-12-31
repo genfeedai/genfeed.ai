@@ -264,6 +264,59 @@ describe('WorkflowEngineConverterService required runtime inputs', () => {
     ).toThrow(WorkflowMissingInputException);
   });
 
+  it.each([
+    ['is left out', {}, 'brand-1'],
+    ['is blank', { brandId: ' ' }, 'brand-1'],
+    ['names a brand', { brandId: 'brand-2' }, 'brand-2'],
+  ])(
+    'picks the run brand when the brand input %s',
+    (_how, inputs, expected) => {
+      const document = {
+        brandId: 'brand-1',
+        inputVariables: [
+          { key: 'brandId', label: 'Brand', required: true, type: 'text' },
+        ],
+        nodes: [
+          {
+            data: { config: { inputName: 'brandId' }, label: 'Brand' },
+            id: 'brand-input',
+            position: { x: 0, y: 0 },
+            type: 'workflowInput',
+          },
+        ],
+      };
+
+      const { workflow } = prepareWorkflowRunGraph(converter, document, inputs);
+
+      expect(workflow.nodes).toMatchObject([
+        { cachedOutput: expected, id: 'brand-input' },
+      ]);
+    },
+  );
+
+  it('still asks for the brand when the workflow has none', () => {
+    const document = {
+      brandId: null,
+      inputVariables: [
+        { key: 'brandId', label: 'Brand', required: true, type: 'text' },
+      ],
+      nodes: [
+        {
+          data: { config: { inputName: 'brandId' }, label: 'Brand' },
+          id: 'brand-input',
+          position: { x: 0, y: 0 },
+          type: 'workflowInput',
+        },
+      ],
+    };
+
+    const error = capture(() =>
+      prepareWorkflowRunGraph(converter, document, {}),
+    );
+
+    expect(error.missingInputs).toMatchObject([{ name: 'brandId' }]);
+  });
+
   it('lists every missing required input with its definition, not only the first', () => {
     const error = capture(() =>
       converter.applyRuntimeInputValues(workflowDoc, executable(), {}),

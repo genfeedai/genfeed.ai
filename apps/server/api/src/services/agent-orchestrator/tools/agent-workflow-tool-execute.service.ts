@@ -2,6 +2,10 @@ import { buildLimitedCallerRunWhere } from '@api/collections/workflow-executions
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import type { WorkflowInputVariable } from '@api/collections/workflows/schemas/workflow.schema';
 import { BatchWorkflowExecutionService } from '@api/collections/workflows/services/batch-workflow-execution.service';
+import {
+  getDefaultInputValuesFromWorkflowData,
+  getMissingRequiredInputKeys,
+} from '@api/collections/workflows/services/workflow-create-payload.util';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import { WorkflowRunVariationsService } from '@api/collections/workflows/services/workflow-run-variations.service';
 import { WorkflowSchedulerService } from '@api/collections/workflows/services/workflow-scheduler.service';
@@ -11,6 +15,7 @@ import type { SystemWorkflowGraphDefinition } from '@api/collections/workflows/s
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import { computeNextRunAtOrThrow } from '@api/collections/workflows/utils/cron-schedule.util';
+import { withWorkflowBrandInput } from '@api/collections/workflows/utils/workflow-brand-input.util';
 import { hasStoredWorkflowGenerationBrandSource } from '@api/collections/workflows/utils/workflow-generation-actor-admission.util';
 import { SYSTEM_WORKFLOW_RUNNER } from '@api/collections/workflows/workflows.tokens';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -745,12 +750,13 @@ export class AgentWorkflowToolExecuteService {
       }
     }
 
-    const requiredVars = (workflow.inputVariables ?? []).filter(
-      (v) => v.required,
+    const missingKeys = getMissingRequiredInputKeys(
+      workflow,
+      withWorkflowBrandInput(workflow, {
+        ...getDefaultInputValuesFromWorkflowData(workflow),
+        ...inputValues,
+      }),
     );
-    const missingKeys = requiredVars
-      .filter((v) => !(v.key in inputValues))
-      .map((v) => v.key);
 
     if (missingKeys.length > 0) {
       return {

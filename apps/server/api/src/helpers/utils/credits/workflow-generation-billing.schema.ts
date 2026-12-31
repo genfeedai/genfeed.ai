@@ -83,6 +83,15 @@ const preparationContract = z
           adapterVersion: z.literal(1),
         })
         .strict(),
+      z
+        .object({
+          kind: z.literal('provider-prompt-builder'),
+          modelKey: identity,
+          mediaKind: z.literal('image'),
+          schemaVersion: identity,
+          adapterVersion: z.literal(1),
+        })
+        .strict(),
     ]),
     reviewedOutput,
   })
@@ -133,6 +142,7 @@ export const workflowGenerationDispatchSchema = z
     const output = prepared.reviewedOutput;
     if (
       'kind' in prepared.brief &&
+      prepared.brief.kind === 'reviewed-provider-schema' &&
       (output.provider !== 'fal' ||
         prepared.brief.schemaVersion !== output.version ||
         prepared.actionId !== 'videoGen')
@@ -141,6 +151,18 @@ export const workflowGenerationDispatchSchema = z
         code: 'custom',
         message:
           'Reviewed schema preparation differs from its Fal output contract',
+      });
+    if (
+      'kind' in prepared.brief &&
+      prepared.brief.kind === 'provider-prompt-builder' &&
+      (output.provider !== 'replicate' ||
+        prepared.brief.schemaVersion !== output.version ||
+        prepared.actionId !== 'imageGen')
+    )
+      context.addIssue({
+        code: 'custom',
+        message:
+          'Prompt builder preparation differs from its Replicate output contract',
       });
     if (dispatch.provider !== output.provider)
       context.addIssue({

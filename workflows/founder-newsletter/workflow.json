@@ -65,13 +65,15 @@
       "key": "sourceNotes",
       "label": "Source Notes",
       "required": false,
-      "type": "text"
+      "type": "text",
+      "defaultValue": ""
     },
     {
       "key": "cta",
       "label": "CTA",
       "required": false,
-      "type": "text"
+      "type": "text",
+      "defaultValue": ""
     }
   ],
   "nodes": [

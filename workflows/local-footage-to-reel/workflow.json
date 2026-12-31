@@ -43,7 +43,8 @@
       "label": "Channel Video Brand Profile",
       "description": "Approved video brand profile JSON or summary (audience, voice, format safe zones, caption rules, audio loudness, Shorts length).",
       "type": "text",
-      "required": false
+      "required": false,
+      "defaultValue": ""
     },
     {
       "key": "targetShortsCount",

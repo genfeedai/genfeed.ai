@@ -2,7 +2,7 @@
   "files": [
     {
       "path": "ad-remix-review/workflow.json",
-      "sha256": "edda70c8723458ce3507e6aba0c538eb6169a7df708bc567ffa88b494217bcff"
+      "sha256": "fa1ce67324ccd0cb3feceea9b2c7b0fdc72200f4fae71b21ddab64e9e280d4ca"
     },
     {
       "path": "animated-dialogue-short/workflow.json",
@@ -30,7 +30,7 @@
     },
     {
       "path": "carousel-brand-titles/workflow.json",
-      "sha256": "669a4dae2a14918a14b021b8844a95be710696cef3f6ac2258ed76b6d8c6b8a5"
+      "sha256": "cd06ad0f695a4ad3e6fece0e3d4ca0fbc00a3b3083d08009f508dfde2c02d7db"
     },
     {
       "path": "character-sheet-activity-video/workflow.json",
@@ -46,11 +46,11 @@
     },
     {
       "path": "daily-image-generation/workflow.json",
-      "sha256": "6c412e9c1ca302c49f7025ad9b422b68e8b7de0777c1179f60436527d902f86e"
+      "sha256": "4df37134022dbb910ce046478bc62470f30733a28d792d687ce9a5504ea03372"
     },
     {
       "path": "daily-trend-loop/workflow.json",
-      "sha256": "58cda326f4cb7959ad69260624a64569e6395ccaf84eff45ae7ddde3e1a96e19"
+      "sha256": "0903db5c883cddd8dc760046d36031fb3ef04493275809a25fc4839d3d742c3c"
     },
     {
       "path": "fashion-camera-loop/workflow.json",
@@ -58,23 +58,23 @@
     },
     {
       "path": "floor-plan-interior-preview/workflow.json",
-      "sha256": "6b59eb0acd12bb66a4575d5ad2e0916b49ef988de279eba16e9ecfb2b922d832"
+      "sha256": "b946bc024af2c3ff257e87c2a0d607d9b076494581b7bfddb20d8c5c1772bcae"
     },
     {
       "path": "founder-editorial-illustration/workflow.json",
-      "sha256": "966a5b087dd160a783b3e9ec08e04a394fe9f901da1afcbbaa1d90da831817c6"
+      "sha256": "28db2a886beaa81085e4568881b54f78d6d0c187e279bc03d2809c5cd46cc89f"
     },
     {
       "path": "founder-newsletter/workflow.json",
-      "sha256": "245ed01fee4124a2ef5da1c64a784df7766142df16e5f14e70421876198754be"
+      "sha256": "8b1fba066c34b606516b6e88c00e163e50f8390073973bdecc0c81de221abf02"
     },
     {
       "path": "founder-x-post/workflow.json",
-      "sha256": "fd3bd1230a2bee228900e9e95238707e6e47a2e084a20944da718f6cf2d311b5"
+      "sha256": "82fd7b1fe4af684260b36e4e9a7fe648310864a488850e6a4dffadc64a4f0b16"
     },
     {
       "path": "founder-x-thread/workflow.json",
-      "sha256": "83c5158456f1840e81ac310dd24c60b958176c96addf8febf9535b08510d735d"
+      "sha256": "8b9409ad5f5cad5191cdd5148587efced47adab72b0252e516cd5b3b8743738d"
     },
     {
       "path": "full-pipeline/workflow.json",
@@ -94,7 +94,7 @@
     },
     {
       "path": "instagram-remix-review/workflow.json",
-      "sha256": "ed5947b11201316c5f1c5bf9cecbd16ecfdb79181b7186bdbfe245cdb281bfac"
+      "sha256": "8c90b4a1a26e50c67e6b1dbbca027a415cad39e89fcb42ead8b2f792c6e3c903"
     },
     {
       "path": "keyframe-contact-sheet/workflow.json",
@@ -106,7 +106,7 @@
     },
     {
       "path": "local-footage-to-reel/workflow.json",
-      "sha256": "221422a0b8aa9d8ee8cd54fabb2ba9f9c952f5361a6b86de735deca759a4581b"
+      "sha256": "c8c5d98f17f6e48ad066faf8e6d79a112de93d5069f41ba0e06e9e08c41a4d02"
     },
     {
       "path": "localize-existing-ad/workflow.json",
@@ -138,7 +138,7 @@
     },
     {
       "path": "release-loop/workflow.json",
-      "sha256": "1d9894151dd8ff94e5b26f0a856306ec97c235872d1cd1790d7fbf2839181430"
+      "sha256": "a8cd7e71237f14b94234802dd12ac72ba88357684cdb9a83bb33cf090ef02fde"
     },
     {
       "path": "release-x-post/workflow.json",
@@ -146,7 +146,7 @@
     },
     {
       "path": "scheduled-video-creation/workflow.json",
-      "sha256": "e5fe2bf5987fd88de46ae37df0f25d3dc092fd137e05252b536f53f6b3058764"
+      "sha256": "965485c3508dcaa3f1c6fff33209b2bbdb816d053d37c84a81fed3433e11a5b7"
     },
     {
       "path": "scripted-comedy-ad/workflow.json",
@@ -226,7 +226,7 @@
     },
     {
       "path": "virtual-staging-rescue/workflow.json",
-      "sha256": "f442c89974cd66ea0e21f561629caa8b139454c3f132b8db949e9eb5f3101aca"
+      "sha256": "07555a0f2c310493d44c0676672e3467c0d2e760a2a58be6cc12a6234fcfa446"
     },
     {
       "path": "weekly-article-batch/workflow.json",
@@ -238,7 +238,7 @@
     },
     {
       "path": "youtube-livestream-thumbnail/workflow.json",
-      "sha256": "71c10ee5552b9c295c536b146936a31fbb59123cbfb156a179d4551eb1ad9fe4"
+      "sha256": "e771e668cb700e98eec7a24f1bb238e0a640a2a229afc8378b105fae96e37830"
     },
     {
       "path": "youtube-recap-thumbnail/workflow.json",
@@ -250,7 +250,7 @@
     },
     {
       "path": "youtube-thumbnail-script/workflow.json",
-      "sha256": "9fe3f277237776213680dd8768141510b457f9afc9292dcbf5451b1d3a96ba05"
+      "sha256": "1a204fd57ea8f8daf4c3912572ebd4df7357252d64da1ca1aa23f7e9d58ce6d3"
     },
     {
       "path": "youtube-thumbnail-variations/workflow.json",
@@ -258,7 +258,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "e517d7d827ba8f5edf39e58d382148d66fbe22e3",
-  "sourceCommittedAt": "2026-12-30T12:33:23.000Z",
+  "sourceCommit": "3be1d5886b6eb2aa9048230d1fe592a6ad9b746b",
+  "sourceCommittedAt": "2026-12-31T01:50:33.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

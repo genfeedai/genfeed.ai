@@ -175,5 +175,12 @@ describe('InstagramInspirationService', () => {
     expect(
       payload.nodes.map((node) => node.data.config.model).filter(Boolean),
     ).toEqual(['kwaivgi/kling-v4-flash']);
+    // The written idea is there for a run by key, and the reviewer gets the clip.
+    expect(payload).toMatchObject({
+      edges: [{ sourceHandle: 'videoUrl', targetHandle: 'media' }],
+      inputVariables: [
+        { defaultValue: expect.stringContaining('Genfeed'), key: 'prompt' },
+      ],
+    });
   });
 });

@@ -70,21 +70,21 @@
     {
       "id": "edge-floor-plan-hero-output",
       "source": "ai-generate-image-hero-wide",
-      "sourceHandle": "image",
+      "sourceHandle": "imageUrl",
       "target": "workflow-output-hero-wide",
       "targetHandle": "value"
     },
     {
       "id": "edge-floor-plan-alt-output",
       "source": "ai-generate-image-alt-angle",
-      "sourceHandle": "image",
+      "sourceHandle": "imageUrl",
       "target": "workflow-output-alt-angle",
       "targetHandle": "value"
     },
     {
       "id": "edge-floor-plan-detail-output",
       "source": "ai-generate-image-detail-angle",
-      "sourceHandle": "image",
+      "sourceHandle": "imageUrl",
       "target": "workflow-output-detail-angle",
       "targetHandle": "value"
     }

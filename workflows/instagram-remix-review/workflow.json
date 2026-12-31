@@ -7,13 +7,22 @@
     {
       "id": "edge-instagram-remix-review",
       "source": "generate-instagram-remix",
-      "sourceHandle": "video",
+      "sourceHandle": "videoUrl",
       "target": "review-instagram-remix",
       "targetHandle": "media"
     }
   ],
   "icon": "sparkles",
   "isScheduleEnabled": false,
+  "inputVariables": [
+    {
+      "key": "prompt",
+      "label": "Reel idea",
+      "description": "The scene, the subject and the pace of the original Reel.",
+      "type": "text",
+      "required": true
+    }
+  ],
   "nodes": [
     {
       "data": {
@@ -25,7 +34,9 @@
             "model": "kwaivgi/kling-v4-flash"
           }
         },
-        "inputVariableKeys": [],
+        "inputVariableKeys": [
+          "prompt"
+        ],
         "label": "Generate Original Reel"
       },
       "id": "generate-instagram-remix",

@@ -60,6 +60,15 @@ export interface WorkflowMediaPreparationContract {
         schemaFamily: string;
         inputSchemaHash: string;
         adapterVersion: 1;
+      }
+    | {
+        /** An image model whose input its own prompt builder writes. */
+        kind: 'provider-prompt-builder';
+        modelKey: string;
+        mediaKind: 'image';
+        /** The reviewed provider contract that input was written for. */
+        schemaVersion: string;
+        adapterVersion: 1;
       };
   reviewedOutput: WorkflowReviewedOutputContract;
 }

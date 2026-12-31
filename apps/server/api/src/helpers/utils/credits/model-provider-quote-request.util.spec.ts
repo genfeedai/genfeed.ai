@@ -200,6 +200,21 @@ describe('shared provider billable dimension normalization', () => {
       inputDuration: 0,
     });
   });
+  it('selects a rate that names the frame rate the same way at the quote and at dispatch', () => {
+    const profile = nativeProfile();
+    for (const rate of profile.reviewedPricing?.rates ?? [])
+      rate.when.framesPerSecond = 24;
+
+    expect(
+      normalizeModelProviderQuoteRequest(profile, 'test/model', {
+        providerInput: {
+          aspect_ratio: '9:16',
+          duration: '8',
+          resolution: '720p',
+        },
+      }).selectors,
+    ).toEqual({ framesPerSecond: 24, resolution: '720p' });
+  });
   it('does not substitute caller samples for automatic provider output size or duration', () => {
     const result = normalizeModelProviderQuoteRequest(
       nativeProfile(),

@@ -131,6 +131,41 @@ describe('WorkflowCrudController', () => {
       );
       expect(result).toBeDefined();
     });
+
+    it.each([
+      ['makes media', 'single-image'],
+      ['asks for a brand', 'daily-brand-social-publishing'],
+    ])(
+      'refuses a catalog workflow that %s when no brand is known',
+      async (_label, templateId) => {
+        await expect(
+          controller.create(mockRequest, { templateId } as CreateWorkflowDto, {
+            ...mockUser,
+            brandId: '',
+          }),
+        ).rejects.toThrow('Choose a brand to add this workflow to.');
+        expect(service.createWorkflow).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ['the brand in the request', 'single-image', 'brand-2', ''],
+      ["the caller's current brand", 'single-image', undefined, 'brand-1'],
+      ['no brand when it needs none', 'release-loop', undefined, ''],
+    ])(
+      'adds a catalog workflow with %s',
+      async (_label, templateId, brandId, currentBrandId) => {
+        mockWorkflowsService.createWorkflow.mockResolvedValue(mockWorkflow);
+
+        const result = await controller.create(
+          mockRequest,
+          { brandId, templateId } as CreateWorkflowDto,
+          { ...mockUser, brandId: currentBrandId },
+        );
+
+        expect(result).toBeDefined();
+      },
+    );
   });
 
   describe('findAll', () => {

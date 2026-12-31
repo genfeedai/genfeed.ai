@@ -19,7 +19,8 @@
       "label": "Source Text",
       "description": "Optional article or notes the slides are built from.",
       "type": "text",
-      "required": false
+      "required": false,
+      "defaultValue": ""
     },
     {
       "key": "audience",
