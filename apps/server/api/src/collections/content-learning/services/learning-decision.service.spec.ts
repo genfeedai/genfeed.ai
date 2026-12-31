@@ -529,6 +529,19 @@ describe('baseline-only generation and immutable retry', () => {
     expect(f.checkpoints.freeze).not.toHaveBeenCalled();
     expect(f.tx.contentLearningDecision.create).not.toHaveBeenCalled();
   });
+  it('decides nothing for YouTube, where no learned metric is allowed', async () => {
+    const f = decisionFixture();
+    f.accounts.credential.mockResolvedValue({
+      id: 'credential',
+      brandId: 'brand',
+      platform: 'YOUTUBE',
+    });
+    const result = await f.service.resolveForGeneration(f.input);
+    expect(result).toMatchObject({
+      contribution: {},
+      receipt: { mode: 'unavailable', reason: 'platform_not_permitted' },
+    });
+  });
   it('checks changed payload even when disabled and exact retry preserves history', async () => {
     const f = decisionFixture();
     const original = await f.service.resolveForGeneration(f.input);
