@@ -2,13 +2,13 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { VoiceCloneService } from '@api/collections/voices/services/voice-clone.service';
 import { VoiceCreditsService } from '@api/collections/voices/services/voice-credits.service';
 import { VoicesService } from '@api/collections/voices/services/voices.service';
+import { ElevenLabsError } from '@api/services/integrations/elevenlabs/elevenlabs-error';
 import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
 import type { ElevenLabsConnectionService } from '@api/services/integrations/elevenlabs/services/elevenlabs-connection.service';
 import type { HeyGenClonedVoice } from '@api/services/integrations/heygen/helpers/heygen-twin';
 import type { HeyGenTwinService } from '@api/services/integrations/heygen/services/heygen-twin.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
-import { ElevenLabsError } from '@elevenlabs/elevenlabs-js';
 import { VoiceCloneStatus, VoiceProvider } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';

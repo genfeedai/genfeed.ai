@@ -1,8 +1,8 @@
+import { ElevenLabsError } from '@api/services/integrations/elevenlabs/elevenlabs-error';
 import {
   classifyElevenLabsFailure,
   toElevenLabsActionableError,
 } from '@api/services/integrations/elevenlabs/elevenlabs-error.util';
-import { ElevenLabsError } from '@elevenlabs/elevenlabs-js';
 import { BadRequestException } from '@nestjs/common';
 
 describe('ElevenLabs failure classification', () => {
