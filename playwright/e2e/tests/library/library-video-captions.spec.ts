@@ -146,9 +146,11 @@ test.describe('Library video — Captions', () => {
       .poll(() => burned.some((body) => body.includes(CAPTION_ID)))
       .toBe(true);
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByTestId('context-sidebar-title')).toHaveText(
-      'Morning routine, captioned',
-    );
+    await expect(
+      page
+        .getByRole('complementary', { name: 'Side Panel' })
+        .getByRole('tab', { name: 'Morning routine, captioned' }),
+    ).toHaveAttribute('aria-selected', 'true');
     await expectNoErrorOverlay(page);
   });
 });
