@@ -339,12 +339,12 @@ const TOOLS: readonly RelatedLink[] = [
       ]),
   {
     description: 'Upload a video and get short clips.',
-    href: '/tools/youtube-clipper',
+    href: '/tools/video-clipper',
     label: 'Video clipper',
   },
   {
     description: 'Upload a video and get an article or newsletter.',
-    href: '/tools/youtube-long-form',
+    href: '/tools/video-to-article',
     label: 'Video to article',
   },
 ];

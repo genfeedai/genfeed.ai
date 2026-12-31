@@ -37,6 +37,7 @@ import AppSidebarCommands from '@/components/shell/app-sidebar/AppSidebarCommand
 import AppSidebarCustomize from '@/components/shell/app-sidebar/AppSidebarCustomize';
 import AppSidebarFrame from '@/components/shell/app-sidebar/AppSidebarFrame';
 import AppSidebarMore from '@/components/shell/app-sidebar/AppSidebarMore';
+import AssistantIcon from '@/components/shell/app-sidebar/AssistantIcon';
 import { SidebarCloseContext } from '@/components/shell/app-sidebar/sidebar-close.context';
 import {
   setSidebarPageKept,
@@ -441,6 +442,26 @@ function AppProtectedSidebarContent({
   }
 
   const agentPath = normalizeProtectedPathname(pathname);
+  // The home of the app: always first, and not one of the pages to arrange.
+  const assistantPages: AppSidebarPage[] = isAgentAvailable
+    ? [
+        {
+          href: assistantHref,
+          icon: AssistantIcon,
+          id: 'assistant',
+          isActive: agentPath === APP_ROUTES.AGENT.ROOT,
+          isFixed: true,
+          label: translate('assistant'),
+          onOpen: () =>
+            captureAppRailNavigation({
+              from_app: activeAppId,
+              surface,
+              to_app: AGENT_APP_ID,
+              via: 'click',
+            }),
+        },
+      ]
+    : [];
 
   return (
     <div className="contents" onClickCapture={closeDrawerOnNavigation}>
@@ -474,7 +495,7 @@ function AppProtectedSidebarContent({
           />
         }
         onUnpinPage={(pageId) => setSidebarPageKept(pageId, false)}
-        pages={sidebarPages}
+        pages={[...assistantPages, ...sidebarPages]}
         search={search}
       >
         {isModuleMenuShown ? (
@@ -482,10 +503,8 @@ function AppProtectedSidebarContent({
         ) : agentApiService ? (
           <DirectoryThreadsPanel
             apiService={agentApiService}
-            assistantHref={isAgentAvailable ? assistantHref : undefined}
             brandId={brandId || null}
             getThreadHref={buildThreadHref}
-            isAssistantOpen={agentPath === APP_ROUTES.AGENT.ROOT}
             isNewThreadOpen={agentPath === APP_ROUTES.AGENT.NEW}
             newThreadHref={isAgentAvailable ? newThreadHref : undefined}
             onReopenThread={resolution.reopenThread}

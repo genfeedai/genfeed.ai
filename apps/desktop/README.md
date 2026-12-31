@@ -272,8 +272,8 @@ frames is not read, and the agent cannot upload files yet.
 
 `window.genfeedDesktop.app.detectEditingTools()` reports which programs a local
 edit calls (`src/main/editing-tools.util.ts`): ffmpeg, ffprobe, Chrome or
-Chromium, Bun, Python 3, a speech-to-text tool (`whisper-cli` or `whisper`),
-yt-dlp and the Genfeed CLI. Each is `found`, `missing` or `too-old`, with the
+Chromium, Bun, Python 3, a speech-to-text tool (`whisper-cli` or `whisper`)
+and the Genfeed CLI. Each is `found`, `missing` or `too-old`, with the
 version, its path and the one command that installs it. The panel only looks,
 never installs, and Desktop bundles none of them (150 MiB app-shell budget,
 #11060). "Check again" looks again; the first look of a launch may reuse the
@@ -281,7 +281,7 @@ result of an earlier one.
 
 A skill that runs in the terminal stops before its session opens when its
 instructions name a program this computer lacks or has too old (ffmpeg, ffprobe,
-yt-dlp, Bun, a headless browser, whisper). The dialog names each program with
+Bun, a headless browser, whisper). The dialog names each program with
 its install command and a "Check again" button; nothing has started. A failed
 check does not block.
 

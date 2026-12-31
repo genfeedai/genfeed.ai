@@ -37,7 +37,6 @@ import ResearchScanButton from '@/features/research/scans/ResearchScanButton';
 import ResearchScanLimitAlert from '@/features/research/scans/ResearchScanLimitAlert';
 import { useResearchSearchParamState } from '@/features/research/work-surface/ResearchWorkSurfaceProvider';
 import { useNicheScan } from '@/features/trends/desk/use-niche-scan';
-import HookRemixModal from '@/features/trends/list/components/HookRemixModal';
 import TrendsOutliers from '@/features/trends/outliers/trends-outliers';
 import CorpusHealthButton from '@/features/trends/shared/corpus-health-button';
 import { useIsDesktopNavigation } from '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation';
@@ -96,15 +95,12 @@ function PublicTrends({ sourceFacet }: { sourceFacet: FilterMenuFacet }) {
     setSelectedHashtag,
     error,
     reload,
-    handleRemixClose,
-    handleVideoClick,
     hashtagPlatform,
     isCorpusHealthUnavailable,
     isLoadingHashtags,
     isLoadingSounds,
     isLoadingTrends,
     isLoadingVideos,
-    remixVideo,
     setHashtagPlatform,
     setVideoTimeframe,
     trendingHashtags,
@@ -286,7 +282,6 @@ function PublicTrends({ sourceFacet }: { sourceFacet: FilterMenuFacet }) {
             onClearHashtag={() => setSelectedHashtag('')}
             videos={viralVideos}
             isLoading={isLoadingVideos}
-            onVideoClick={handleVideoClick}
           />
         </section>
 
@@ -307,12 +302,6 @@ function PublicTrends({ sourceFacet }: { sourceFacet: FilterMenuFacet }) {
           <TrendingSounds sounds={trendingSounds} isLoading={isLoadingSounds} />
         </section>
       </Container>
-
-      <HookRemixModal
-        video={remixVideo}
-        isOpen={remixVideo !== null}
-        onClose={handleRemixClose}
-      />
     </>
   );
 }

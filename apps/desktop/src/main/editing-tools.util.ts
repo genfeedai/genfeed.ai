@@ -36,8 +36,8 @@ const MAC_BROWSER_PATHS = [
  * Minimums come from the skills that ship in `genfeedai/skills`: Bun 1.1+ in
  * clip-cutter, motion-video, reverse-video, threejs-previs and ad-pack-assembly,
  * and ffmpeg 5.0+ in ad-pack-assembly. A skill that names no version sets none.
- * The speech-to-text, Python and yt-dlp entries come from the edit reviewed in
- * #11250; no skill in that repository requires them yet.
+ * The speech-to-text and Python entries come from the edit reviewed in #11250;
+ * no skill in that repository requires them yet.
  */
 const EDITING_TOOLS: readonly EditingToolSpec[] = [
   {
@@ -92,14 +92,6 @@ const EDITING_TOOLS: readonly EditingToolSpec[] = [
     label: 'Speech to text (whisper.cpp or Whisper)',
     minimumVersion: null,
     versionArguments: null,
-  },
-  {
-    candidates: ['yt-dlp'],
-    installCommand: 'brew install yt-dlp',
-    key: 'yt-dlp',
-    label: 'yt-dlp',
-    minimumVersion: null,
-    versionArguments: ['--version'],
   },
   {
     // Also the folder the Genfeed CLI session installs it into when the member says yes.

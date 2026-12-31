@@ -22,19 +22,12 @@ import {
   classifySourcePostPublication,
   isReplyPost,
   isReplyPublication,
+  normalizeOutlierContentType,
 } from '@genfeedai/helpers';
 import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
-export function normalizeOutlierContentType(value: string): string {
-  const normalized = value.trim().toLowerCase();
-  if (['tweet', 'text', 'post', 'caption'].includes(normalized))
-    return 'caption';
-  if (['reel', 'short', 'video'].includes(normalized)) return 'video';
-  if (['image', 'photo', 'story'].includes(normalized)) return 'image';
-  return normalized || 'caption';
-}
 export function readOutlierFlag(
   value: unknown,
   keys: string[],

@@ -7,22 +7,45 @@
   "inputVariables": [
     {
       "key": "scenes",
-      "label": "Ordered scenes with narration, imagePrompt and motionPrompt",
+      "label": "Scenes",
       "type": "json",
-      "required": true
+      "required": true,
+      "description": "Paste the result of Story Film Script, or a list of scenes that each have narration, imagePrompt and motionPrompt."
     },
     {
       "key": "scriptJson",
-      "label": "Story as JSON text, including the ordered scenes array",
+      "label": "Story text for the review",
       "type": "text",
-      "required": true
+      "required": false,
+      "description": "Shown with the drawings when you review them."
     },
     {
-      "key": "art",
-      "label": "Shared art direction",
-      "type": "json",
+      "key": "characters",
+      "label": "Cast description",
+      "type": "text",
       "required": true,
-      "description": "An object with brandId, characters, style and optional referenceImage. Use one cast sheet for separate portraits."
+      "description": "Who appears and what they look like, so every scene shows the same people."
+    },
+    {
+      "key": "style",
+      "label": "Art style",
+      "type": "text",
+      "required": true,
+      "description": "The look of the drawings, for example soft watercolor picture book."
+    },
+    {
+      "key": "referenceImage",
+      "label": "Cast picture",
+      "type": "image",
+      "required": false,
+      "description": "One picture of the cast. Use one cast sheet for separate portraits."
+    },
+    {
+      "key": "brandId",
+      "label": "Brand",
+      "type": "text",
+      "required": true,
+      "description": "The brand this story belongs to."
     }
   ],
   "nodes": [
@@ -34,7 +57,7 @@
         "y": 0
       },
       "data": {
-        "label": "Ordered scenes with narration, imagePrompt and motionPrompt",
+        "label": "Scenes",
         "config": {
           "inputName": "scenes",
           "inputType": "json",
@@ -44,7 +67,7 @@
     },
     {
       "id": "art",
-      "type": "workflowInput",
+      "type": "genfeedAction",
       "position": {
         "x": 0,
         "y": 150
@@ -52,9 +75,8 @@
       "data": {
         "label": "Shared art direction",
         "config": {
-          "inputName": "art",
-          "inputType": "json",
-          "required": true
+          "actionId": "workflow.collect-output",
+          "parameters": {}
         }
       }
     },
@@ -66,11 +88,11 @@
         "y": 330
       },
       "data": {
-        "label": "Story as JSON text, including the ordered scenes array",
+        "label": "Story text for the review",
         "config": {
           "inputName": "scriptJson",
           "inputType": "text",
-          "required": true
+          "required": false
         }
       }
     },
@@ -129,6 +151,70 @@
           "parameters": {}
         }
       }
+    },
+    {
+      "id": "characters",
+      "type": "workflowInput",
+      "position": {
+        "x": -350,
+        "y": 150
+      },
+      "data": {
+        "label": "Cast description",
+        "config": {
+          "inputName": "characters",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "style",
+      "type": "workflowInput",
+      "position": {
+        "x": -350,
+        "y": 300
+      },
+      "data": {
+        "label": "Art style",
+        "config": {
+          "inputName": "style",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "referenceImage",
+      "type": "workflowInput",
+      "position": {
+        "x": -350,
+        "y": 450
+      },
+      "data": {
+        "label": "Cast picture",
+        "config": {
+          "inputName": "referenceImage",
+          "inputType": "image",
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "brandId",
+      "type": "workflowInput",
+      "position": {
+        "x": -350,
+        "y": 600
+      },
+      "data": {
+        "label": "Brand",
+        "config": {
+          "inputName": "brandId",
+          "inputType": "text",
+          "required": true
+        }
+      }
     }
   ],
   "edges": [
@@ -170,6 +256,30 @@
       "sourceHandle": "media",
       "target": "output",
       "targetHandle": "illustrations"
+    },
+    {
+      "id": "characters-art-characters",
+      "source": "characters",
+      "target": "art",
+      "targetHandle": "characters"
+    },
+    {
+      "id": "style-art-style",
+      "source": "style",
+      "target": "art",
+      "targetHandle": "style"
+    },
+    {
+      "id": "referenceImage-art-referenceImage",
+      "source": "referenceImage",
+      "target": "art",
+      "targetHandle": "referenceImage"
+    },
+    {
+      "id": "brandId-art-brandId",
+      "source": "brandId",
+      "target": "art",
+      "targetHandle": "brandId"
     }
   ]
 }

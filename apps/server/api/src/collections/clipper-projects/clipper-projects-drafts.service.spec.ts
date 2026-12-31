@@ -55,7 +55,7 @@ describe('ClipperProjectsService drafts', () => {
     const started = (values: Row = {}) =>
       setup({
         config: {
-          draft: { sourceKind: 'upload' },
+          draft: { filename: 'a.mp4' },
           source: { jobId: 'job-1', kind: 'upload', status: 'queued' },
         },
         status: 'pending',
@@ -74,7 +74,7 @@ describe('ClipperProjectsService drafts', () => {
         status: 'draft',
       });
       expect(world.project().config).toEqual({
-        draft: { sourceKind: 'upload' },
+        draft: { filename: 'a.mp4' },
         source: { kind: 'upload', status: 'uploading' },
       });
     });
@@ -113,7 +113,7 @@ describe('ClipperProjectsService drafts', () => {
     const draft = (values: Row = {}) =>
       setup({
         config: {
-          draft: { sourceKind: 'youtube', youtubeUrl: 'https://youtu.be/old' },
+          draft: { filename: 'old.mp4' },
           name: 'Clip draft',
           settings: { maxClips: 10, minViralityScore: 50, mode: 'avatar' },
         },
@@ -127,11 +127,11 @@ describe('ClipperProjectsService drafts', () => {
       const saved = await world.projects.saveDraft('project-1', ORG, {
         maxClips: 12,
         mode: 'raw-cut',
-        youtubeUrl: 'https://youtu.be/new',
+        filename: 'new.mp4',
       });
 
       expect(world.project().config).toMatchObject({
-        draft: { sourceKind: 'youtube', youtubeUrl: 'https://youtu.be/new' },
+        draft: { filename: 'new.mp4' },
         name: 'Clip draft',
         settings: { maxClips: 12, minViralityScore: 50, mode: 'raw-cut' },
       });

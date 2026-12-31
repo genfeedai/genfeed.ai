@@ -18,7 +18,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   // keep: The scroll is the behaviour: scrollIntoView is the DOM effect, and jsdom has no layout to read back.
   'apps/web/src/features/settings/search/use-settings-navigation.test.ts',
   // keep: The modal requests nothing while closed and queries the videos service for the brand when opened; the requests are the behaviour.
-  'apps/web/src/features/trends/list/components/HookRemixModal.test.tsx',
   // keep: The analytics event is the behaviour: which event is emitted, and when.
   'apps/web/src/lib/analytics/workflow-run-tracker.test.ts',
   // keep: The analytics event is the behaviour: which event is emitted, and when.

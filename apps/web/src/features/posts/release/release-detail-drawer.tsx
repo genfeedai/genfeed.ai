@@ -1,10 +1,7 @@
 'use client';
 
-import {
-  ContextSidebarHeaderSlot,
-  ContextSidebarPanel,
-} from '@contexts/ui/context-sidebar-context';
-import { ButtonSize, ReleaseStatus } from '@genfeedai/contracts';
+import { ContextSidebarPanel } from '@contexts/ui/context-sidebar-context';
+import { ButtonSize, ButtonVariant, ReleaseStatus } from '@genfeedai/contracts';
 import type { AccountHealthSummary } from '@genfeedai/contracts/interfaces';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
@@ -14,6 +11,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { logger } from '@services/core/logger.service';
 import { CredentialsService } from '@services/organization/credentials.service';
+import { CopyButton } from '@ui/buttons/CopyButton';
 import { Alert, AlertActions, AlertTitle } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -23,15 +21,23 @@ import {
   DefinitionRow,
   DefinitionTerm,
 } from '@ui/primitives/definition-list';
+import {
+  Activity,
+  ArrowUpRight,
+  BarChart3,
+  Eye,
+  SlidersHorizontal,
+} from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
+import SidebarViews from '@/components/sidebar-views/SidebarViews';
 import type { ReleaseDrawerView } from '@/features/posts/props/release-drawer.props';
 import { RELEASE_RESUME_ACTION } from '@/features/posts/release/release-actions';
 import ReleaseAnalyticsTable from '@/features/posts/release/release-analytics-table';
 import ReleaseDetailsView from '@/features/posts/release/release-details-view';
 import ReleaseHistoryView from '@/features/posts/release/release-history-view';
 import ReleasePreviewPanel from '@/features/posts/release/release-preview-panel';
-import ReleaseViewSwitcher from '@/features/posts/release/release-view-switcher';
 import {
   badgeVariantForTone,
   releaseStatusBadge,
@@ -40,6 +46,13 @@ import {
 } from '@/features/posts/shared/release-status.helpers';
 import type { ReleaseDetailDrawerProps } from '@/props/publisher/release-calendar.props';
 import { formatInstant } from './format-instant';
+
+const RELEASE_VIEWS = [
+  { icon: Eye, id: 'preview' },
+  { icon: SlidersHorizontal, id: 'details' },
+  { icon: BarChart3, id: 'analytics' },
+  { icon: Activity, id: 'history' },
+] as const satisfies readonly { icon: typeof Eye; id: ReleaseDrawerView }[];
 
 export default function ReleaseDetailDrawer({
   brandId,
@@ -143,18 +156,22 @@ export default function ReleaseDetailDrawer({
         title: previewTitle,
       }}
     >
-      <ContextSidebarHeaderSlot>
-        <ReleaseViewSwitcher
-          activeView={activeView}
-          editorHref={editorHref}
-          onViewChange={setActiveView}
-        />
-      </ContextSidebarHeaderSlot>
+      <SidebarViews
+        activeView={activeView}
+        label={translate('views.label')}
+        onViewChange={setActiveView}
+        testId="release-view-switcher"
+        views={RELEASE_VIEWS.map(({ icon, id }) => ({
+          icon,
+          id,
+          label: translate(`views.${id}`),
+        }))}
+      />
 
       <div className="flex flex-col" data-testid="release-detail-panel">
-        <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
           {statusBadge ? (
-            <Badge variant={badgeVariantForTone(statusBadge.tone)}>
+            <Badge shape="text" variant={badgeVariantForTone(statusBadge.tone)}>
               {statusBadge.label}
             </Badge>
           ) : null}
@@ -176,6 +193,27 @@ export default function ReleaseDetailDrawer({
                   </DefinitionDetail>
                 </DefinitionRow>
               </DefinitionList>
+            ) : null}
+          </div>
+          <div className="ml-auto flex items-center gap-1">
+            <CopyButton
+              copiedLabel={translate('views.linkCopied')}
+              label={translate('views.copyLink')}
+              value={() => window.location.href}
+              withWrapper={false}
+            />
+            {editorHref ? (
+              <Button
+                asChild
+                size={ButtonSize.SM}
+                variant={ButtonVariant.SECONDARY}
+                withWrapper={false}
+              >
+                <Link data-testid="release-open-post" href={editorHref}>
+                  {translate('openPost')}
+                  <ArrowUpRight className="size-3.5" />
+                </Link>
+              </Button>
             ) : null}
           </div>
         </div>

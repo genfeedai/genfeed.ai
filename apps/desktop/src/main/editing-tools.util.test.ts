@@ -85,7 +85,7 @@ describe('detectDesktopEditingTools', () => {
       status: 'missing',
     });
     expect(Object.values(tools).map((tool) => tool.status)).toEqual(
-      Array(8).fill('missing'),
+      Array(7).fill('missing'),
     );
   });
 

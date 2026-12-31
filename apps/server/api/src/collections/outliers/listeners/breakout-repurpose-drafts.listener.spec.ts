@@ -4,10 +4,7 @@ import type {
   PostRepurposeService,
   RepurposePostParams,
 } from '@api/collections/posts/services/post-repurpose.service';
-import {
-  type SourcePostLibraryService,
-  SourcePostMediaPendingError,
-} from '@api/collections/source-posts/services/source-post-library.service';
+import { type SourcePostLibraryService } from '@api/collections/source-posts/services/source-post-library.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import { Platform, PostRepurposeMode } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -450,26 +447,6 @@ describe('BreakoutRepurposeDraftsListener', () => {
     await h.listener.draft(winner({ postId: null, sourcePostId: 'native-a' }));
 
     expect(h.saves).toEqual(['native-a']);
-    expect(draftsOf(h.posts, 'saved-native-a')).toEqual([
-      Platform.LINKEDIN,
-      Platform.TWITTER,
-    ]);
-  });
-
-  it('drafts a native video on a later collection once its copy is done', async () => {
-    const h = harness({
-      posts: [],
-      saveError: new SourcePostMediaPendingError('Save the post again'),
-    });
-    const native = winner({ postId: null, sourcePostId: 'native-a' });
-
-    await expect(h.listener.draft(native)).resolves.toEqual([]);
-    expect(h.posts).toEqual([]);
-    expect(h.warnings).toEqual([]);
-
-    h.state.saveError = undefined;
-    await h.listener.draft(native);
-
     expect(draftsOf(h.posts, 'saved-native-a')).toEqual([
       Platform.LINKEDIN,
       Platform.TWITTER,

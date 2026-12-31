@@ -298,13 +298,6 @@ export const SKILL_CATEGORIES: SkillCategory[] = [
         name: 'Competitor Analyzer',
         slug: 'competitor-analyzer',
       },
-      {
-        description:
-          'Deconstruct YouTube videos into hooks, retention mechanics, and reusable blueprints.',
-        icon: YoutubeIcon,
-        name: 'YouTube Video Analyst',
-        slug: 'youtube-video-analyst',
-      },
     ],
     subtitle:
       'Trend detection, analytics collection, competitor research, and retention teardown.',

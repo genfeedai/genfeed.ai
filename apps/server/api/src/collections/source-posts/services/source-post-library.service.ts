@@ -9,7 +9,6 @@ import {
 import { findFeedItem } from '@api/collections/source-posts/services/collected-replies/collected-reply.read';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
-import { AgentSourceImportPendingError } from '@api/services/agent-source-ingest/agent-source-download.service';
 import { AgentSourceIngestService } from '@api/services/agent-source-ingest/agent-source-ingest.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import type { SourcePostMediaSet } from '@api/services/source-collector/source-collector.types';
@@ -17,6 +16,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { buildWriteCacheTags } from '@api/shared/services/base/base-cache-tags.util';
 import { SocialSourceType, TargetExecutionState } from '@genfeedai/contracts';
 import type { SourcePostSaveResult } from '@genfeedai/contracts/interfaces';
+import { YOUTUBE_DOWNLOAD_REFUSAL } from '@genfeedai/contracts/interfaces';
 import type { ExtensionPublicationPlatform } from '@genfeedai/contracts/interfaces/content/extension-publication.interface';
 import { classifySourcePostPublication } from '@genfeedai/helpers';
 import {
@@ -25,19 +25,13 @@ import {
   type Prisma,
 } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
-import {
-  BadRequestException,
-  Injectable,
-  Optional,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 
 /** Platforms whose own-account sync stores downloadable media. */
 const SAVABLE_PLATFORMS: ReadonlySet<ExtensionPublicationPlatform> = new Set([
   'instagram',
   'linkedin',
   'twitter',
-  'youtube',
   'facebook',
 ]);
 
@@ -69,9 +63,6 @@ function readMediaSet(raw: Prisma.JsonValue): SourcePostMediaSet | undefined {
     return undefined;
   return { isComplete, itemCount };
 }
-
-/** A video still being copied: safe to show, and worth retrying shortly. */
-export class SourcePostMediaPendingError extends ServiceUnavailableException {}
 
 /** Replies are comments, not posts: the Library holds posts only. */
 const REPLY_NOT_SAVABLE =
@@ -115,7 +106,11 @@ export class SourcePostLibraryService {
     const source = await this.findOwnPost(sourcePostId, context);
     if (classifySourcePostPublication(source) !== 'post') return null;
     const platform = source.platform as ExtensionPublicationPlatform;
-    if (source.sourceUrl && SAVABLE_PLATFORMS.has(platform)) {
+    // A YouTube post cannot be saved, but one Genfeed published is already saved.
+    if (
+      source.sourceUrl &&
+      (platform === 'youtube' || SAVABLE_PLATFORMS.has(platform))
+    ) {
       const normalized = normalizeExtensionPublication({
         platform,
         publicationKind: 'post',
@@ -166,6 +161,8 @@ export class SourcePostLibraryService {
       throw new BadRequestException(
         "TikTok doesn't share the video file of synced posts, so this post can't be saved with its media. Upload the video to the Library instead.",
       );
+    if (platform === 'youtube')
+      throw new BadRequestException(YOUTUBE_DOWNLOAD_REFUSAL);
     if (!SAVABLE_PLATFORMS.has(platform))
       throw new BadRequestException(
         `Posts from ${sourcePost.platform} can't be saved to the Library yet.`,
@@ -319,11 +316,6 @@ export class SourcePostLibraryService {
         );
         ingredientIds.push(ingredientId);
       } catch (error) {
-        if (error instanceof AgentSourceImportPendingError)
-          throw new SourcePostMediaPendingError(
-            'The video is still being copied to your Library. Save the post again in a minute.',
-            { cause: error },
-          );
         if (error instanceof BadRequestException)
           throw new BadRequestException(
             `Couldn't copy this post's media: its links may have expired. ${RETRY_HINT}`,

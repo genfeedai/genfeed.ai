@@ -16,13 +16,13 @@ import { of } from 'rxjs';
 
 vi.unmock('@genfeedai/prisma');
 
-const YOUTUBE_URL = 'https://www.youtube.com/watch?v=abc123def45';
+const REMOTE_URL = 'https://media.test/talk.mp4';
 const PUBLIC_PROJECT = 'public-youtube-clipper-session-abc';
 
 const source = (values: Row = {}) => ({
   fingerprint: 'sha256:source',
   flow: 'review',
-  kind: 'youtube',
+  kind: 'library',
   maxRetries: 3,
   retryCount: 0,
   schemaVersion: 1,
@@ -51,7 +51,7 @@ const job = (values: Row = {}) => ({
   projectId: 'project-1',
   source: source(),
   userId: USER,
-  youtubeUrl: YOUTUBE_URL,
+  youtubeUrl: REMOTE_URL,
   ...values,
 });
 
@@ -132,6 +132,7 @@ function setup(config: Row = {}) {
       });
     },
   } as unknown as HttpService;
+  const speech = { transcription: TRANSCRIPTION };
   const transcribed: string[][] = [];
   const publicPatches: Array<[string, Row]> = [];
   const settings = asConfigService({
@@ -153,7 +154,7 @@ function setup(config: Row = {}) {
     {
       transcribeUrl: async (url: string, language: string) => {
         transcribed.push([url, language]);
-        return TRANSCRIPTION;
+        return speech.transcription;
       },
     } as unknown as WhisperService,
     http,
@@ -201,6 +202,7 @@ function setup(config: Row = {}) {
     llm,
     prepare,
     publicPatches,
+    speech,
     step,
     transcribed,
   };
@@ -253,7 +255,7 @@ describe('ClipperAnalysisWorkflowService', () => {
           id: 'clip-audio-project-1',
           ingredientId: 'project-1',
           organizationId: ORG,
-          params: { inputPath: YOUTUBE_URL, materializeSource: true },
+          params: { inputPath: REMOTE_URL, materializeSource: true },
           type: 'video-to-audio',
           userId: USER,
         },
@@ -261,22 +263,21 @@ describe('ClipperAnalysisWorkflowService', () => {
           id: 'clipper-reference-frames-project-1',
           ingredientId: 'project-1',
           organizationId: ORG,
-          params: { inputPath: YOUTUBE_URL, timestamps: [15] },
+          params: { inputPath: REMOTE_URL, timestamps: [15] },
           type: 'extract-reference-frames',
           userId: USER,
         },
       ]);
     });
 
-    it('keeps the YouTube link and records the stored copy', async () => {
+    it('records the stored copy of a remote source', async () => {
       const world = setup();
       world.project().config = {
         source: source(),
-        sourceVideoUrl: YOUTUBE_URL,
+        sourceVideoUrl: REMOTE_URL,
       };
       world.files.audio = {
         result: {
-          sourceDurationSeconds: 25,
           sourceS3Key: 'videos/source.mp4',
           sourceUrl: 'https://cdn.test/source.mp4',
           url: 'https://cdn.test/audio.mp3',
@@ -292,10 +293,9 @@ describe('ClipperAnalysisWorkflowService', () => {
             mediaUrl: 'https://cdn.test/source.mp4',
             storageKey: 'videos/source.mp4',
           },
-          durationSeconds: 25,
         },
         sourceVideoS3Key: 'videos/source.mp4',
-        sourceVideoUrl: YOUTUBE_URL,
+        sourceVideoUrl: 'https://cdn.test/source.mp4',
       });
       expect(world.files.requests[1]?.params).toEqual({
         s3Key: 'videos/source.mp4',
@@ -337,7 +337,7 @@ describe('ClipperAnalysisWorkflowService', () => {
       await world.prepare({ maxSourceDurationSeconds: 3600 });
 
       expect(world.files.requests[0]?.params).toEqual({
-        inputPath: YOUTUBE_URL,
+        inputPath: REMOTE_URL,
         materializeSource: true,
         maxDurationSeconds: 3600,
       });
@@ -559,6 +559,34 @@ describe('ClipperAnalysisWorkflowService', () => {
       expect(world.project().status).toBe('pending');
     });
 
+    it('fails a video in which nobody speaks instead of showing an empty result', async () => {
+      const world = setup();
+      world.speech.transcription = {
+        duration: 0,
+        language: 'en',
+        segments: [],
+        srt: '',
+        text: '',
+      };
+
+      const reason = await world.analyze({ projectId: PUBLIC_PROJECT }).then(
+        () => 'analyzed',
+        (error: Error) => error.message,
+      );
+      await world.fail({ projectId: PUBLIC_PROJECT }, reason);
+
+      const statuses = world.publicPatches.map(([, patch]) => patch.status);
+      expect(statuses).not.toContain('ready');
+      expect(world.publicPatches).toContainEqual([
+        PUBLIC_PROJECT,
+        {
+          error:
+            'We found no speech in this video. Use one where someone talks.',
+          status: 'failed',
+        },
+      ]);
+    });
+
     it('records a failure on the session', async () => {
       const world = setup();
 
@@ -597,55 +625,30 @@ describe('ClipperAnalysisWorkflowService', () => {
     });
 
     it.each([
+      ['clip_source_too_long', 'Clip sources may be up to 6 hours long.'],
       [
-        'clip_source_youtube_refused',
-        'YouTube refused to let us download this video. Upload the video file instead.',
-        false,
-        'YouTube refused to let us download this video. Upload the video file instead.',
+        'clip_source_no_speech',
+        'We found no speech in this video. Use one where someone talks.',
       ],
-      [
-        'clip_source_youtube_private',
-        'This YouTube video is private. Upload the video file instead.',
-        false,
-        'This YouTube video is private. Upload the video file instead.',
-      ],
-      [
-        'clip_source_youtube_unavailable',
-        'This YouTube video is not available. Upload the video file instead.',
-        false,
-        'This YouTube video is not available. Upload the video file instead.',
-      ],
-      [
-        'clip_source_too_long',
-        'Clip sources may be up to 6 hours long.',
-        false,
-        'Clip sources may be up to 6 hours long.',
-      ],
-      [
-        'clip_source_youtube_download_failed',
-        'We could not download this video from YouTube. Try again, or upload the video file.',
-        true,
-        'yt-dlp exited with code 1: ERROR: [youtube] abc: HTTP Error 503',
-      ],
-    ])(
-      'stores %s with its plain message',
-      async (code, message, retryable, thrown) => {
-        const world = setup();
+    ])('stores %s as not retryable', async (code, message) => {
+      const world = setup();
 
-        await world.fail(
-          {},
-          `Nodes failed: prepare-source: Audio extraction job 7 failed: ${thrown}`,
-        );
+      await world.fail(
+        {},
+        `Nodes failed: prepare-source: Audio extraction job 7 failed: ${message}`,
+      );
 
-        expect(world.project()).toMatchObject({
-          config: {
-            source: { failure: { code, message, retryable }, status: 'failed' },
+      expect(world.project()).toMatchObject({
+        config: {
+          source: {
+            failure: { code, message, retryable: false },
+            status: 'failed',
           },
-          error: message,
-          status: 'failed',
-        });
-      },
-    );
+        },
+        error: message,
+        status: 'failed',
+      });
+    });
 
     it('keeps the stored copy made by an earlier step', async () => {
       const world = setup();

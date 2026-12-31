@@ -64,9 +64,7 @@ describe('PostSidebarWhenDock', () => {
     render(<PostSidebarWhenDock {...baseProps} />);
 
     expect(screen.getByRole('button', { name: 'Publish now' })).toBeVisible();
-    expect(screen.getByTestId('post-when-readiness')).toHaveTextContent(
-      'Ready',
-    );
+    expect(screen.queryByTestId('post-when-readiness')).toBeNull();
     expect(
       screen.queryByRole('button', {
         name: 'More TikTok publishing options',
@@ -74,7 +72,7 @@ describe('PostSidebarWhenDock', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('switches to Schedule, disabled until a date is chosen and dirty', async () => {
+  it('switches to Schedule, with no button until a date is chosen', async () => {
     const user = userEvent.setup();
     const onScheduleSave = vi.fn();
     const { rerender } = render(
@@ -83,8 +81,7 @@ describe('PostSidebarWhenDock', () => {
 
     await user.click(screen.getByRole('radio', { name: 'Schedule' }));
 
-    const scheduleButton = screen.getByRole('button', { name: 'Schedule' });
-    expect(scheduleButton).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Publish now' }),
     ).not.toBeInTheDocument();
@@ -104,6 +101,31 @@ describe('PostSidebarWhenDock', () => {
     expect(screen.getByRole('button', { name: 'Schedule' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
     expect(onScheduleSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no button on a scheduled post until its time changes, then Reschedule', () => {
+    const scheduled = {
+      ...post,
+      scheduledDate: '2026-10-20T10:00:00.000Z',
+    } as IPost;
+    const { rerender } = render(
+      <PostSidebarWhenDock
+        {...baseProps}
+        post={scheduled}
+        scheduleDraft="2026-10-20T10:00:00.000Z"
+      />,
+    );
+    expect(screen.queryByRole('button', { name: /schedule/i })).toBeNull();
+
+    rerender(
+      <PostSidebarWhenDock
+        {...baseProps}
+        isScheduleDirty
+        post={scheduled}
+        scheduleDraft="2026-10-21T10:00:00.000Z"
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Reschedule' })).toBeEnabled();
   });
 
   it('blocks Publish now and asks to connect a channel when none is connected', () => {

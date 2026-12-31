@@ -28,7 +28,7 @@ describe('getPostMediaRequirement', () => {
     [[Platform.INSTAGRAM], 'media'],
     [[Platform.LINKEDIN], 'none'],
     [[Platform.THREADS, Platform.REDDIT, Platform.MASTODON], 'none'],
-    [[Platform.TWITTER, Platform.FACEBOOK], 'media'],
+    [[Platform.TWITTER, Platform.FACEBOOK], 'none'],
     [[Platform.PINTEREST], 'media'],
     [[Platform.SNAPCHAT], 'media'],
     [[Platform.YOUTUBE], 'video'],

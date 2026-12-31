@@ -13,11 +13,6 @@ describe('ClipperReferenceFrameExtractionService', () => {
       width: 1280,
     }),
   };
-  const ytDlpService = {
-    downloadVideo: vi
-      .fn()
-      .mockResolvedValue('/tmp/reference-frames/source.mp4'),
-  };
   const logger = {
     warn: vi.fn(),
   };
@@ -35,13 +30,9 @@ describe('ClipperReferenceFrameExtractionService', () => {
       publicUrl: 'https://cdn.test/reference.jpg',
       width: 1280,
     });
-    ytDlpService.downloadVideo.mockResolvedValue(
-      '/tmp/reference-frames/source.mp4',
-    );
     service = new ClipperReferenceFrameExtractionService(
       ffmpegService as never,
       uploadService as never,
-      ytDlpService as never,
       logger as never,
       s3Service as never,
     );
@@ -51,7 +42,8 @@ describe('ClipperReferenceFrameExtractionService', () => {
     const result = await service.extract({
       organizationId: 'org-123',
       projectId: 'project-123',
-      sourceUrl: 'https://www.youtube.com/watch?v=test',
+      sourceStorageKey: 'ingredients/videos/library-video-1',
+      sourceUrl: 'https://cdn.genfeed.ai/ingredients/videos/library-video-1',
       timestamps: [30, 10, 20, 40, 50, 60, 10],
     });
 
@@ -69,7 +61,7 @@ describe('ClipperReferenceFrameExtractionService', () => {
         'ingredients/images/organizations/org-123/clips/project-123/reference-frames/frame-1-10000.jpg',
       width: 1280,
     });
-    expect(ytDlpService.downloadVideo).toHaveBeenCalledOnce();
+    expect(s3Service.downloadFile).toHaveBeenCalledOnce();
     expect(ffmpegService.extractFrame).toHaveBeenCalledTimes(5);
     expect(uploadService.uploadToS3).toHaveBeenCalledTimes(5);
     expect(ffmpegService.cleanupTempFiles).toHaveBeenCalledWith(
@@ -90,7 +82,8 @@ describe('ClipperReferenceFrameExtractionService', () => {
     const result = await service.extract({
       organizationId: 'org-123',
       projectId: 'project-123',
-      sourceUrl: 'https://youtu.be/test',
+      sourceStorageKey: 'ingredients/videos/library-video-1',
+      sourceUrl: '',
       timestamps: [5, 15],
     });
 
@@ -111,11 +104,11 @@ describe('ClipperReferenceFrameExtractionService', () => {
     ]);
   });
 
-  it('rejects non-YouTube sources without downloading them', async () => {
+  it('refuses a source without a stored copy, a YouTube link included', async () => {
     const result = await service.extract({
       organizationId: 'org-123',
       projectId: 'project-123',
-      sourceUrl: 'https://example.com/video.mp4',
+      sourceUrl: 'https://www.youtube.com/watch?v=test',
       timestamps: [5],
     });
 
@@ -124,7 +117,7 @@ describe('ClipperReferenceFrameExtractionService', () => {
       status: 'unavailable',
     });
     expect(result.diagnostics[0]?.code).toBe('clip_reference_invalid_source');
-    expect(ytDlpService.downloadVideo).not.toHaveBeenCalled();
+    expect(s3Service.downloadFile).not.toHaveBeenCalled();
   });
 
   it('reads a stored source by its storage key instead of fetching a URL', async () => {
@@ -142,7 +135,6 @@ describe('ClipperReferenceFrameExtractionService', () => {
       'ingredients/videos/library-video-1',
       '/tmp/reference-frames/source.mp4',
     );
-    expect(ytDlpService.downloadVideo).not.toHaveBeenCalled();
   });
 
   it('reports a stored source that storage refuses as unavailable', async () => {
@@ -159,25 +151,5 @@ describe('ClipperReferenceFrameExtractionService', () => {
     expect(result.status).toBe('unavailable');
     expect(result.diagnostics[0]?.code).toBe('clip_reference_download_failed');
     expect(ffmpegService.extractFrame).not.toHaveBeenCalled();
-  });
-
-  it('returns unavailable and cleans up when the source download fails', async () => {
-    ytDlpService.downloadVideo.mockRejectedValueOnce(
-      new Error('source unavailable'),
-    );
-
-    const result = await service.extract({
-      organizationId: 'org-123',
-      projectId: 'project-123',
-      sourceUrl: 'https://www.youtube.com/watch?v=test',
-      timestamps: [5],
-    });
-
-    expect(result.status).toBe('unavailable');
-    expect(result.diagnostics[0]?.code).toBe('clip_reference_download_failed');
-    expect(ffmpegService.cleanupTempFiles).toHaveBeenCalledWith(
-      '/tmp/reference-frames/source.mp4',
-      '/tmp/reference-frames/frame-1.jpg',
-    );
   });
 });

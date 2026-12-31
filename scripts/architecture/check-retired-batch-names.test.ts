@@ -74,8 +74,6 @@ describe('retired Batch product name guard (#5936)', () => {
     const rootDir = fixture({
       'packages/prisma/prisma/migrations/1_init/migration.sql':
         'CREATE TABLE "batch_items" ("batchId" TEXT);',
-      'apps/server/api/src/endpoints/v1/hook-remix/hook-remix.service.ts':
-        'const batchId = randomUUID();',
       'apps/server/api/src/services/turbo-run/turbo-run.service.ts':
         'export class TurboRunService {}',
       'packages/contracts/src/legacy.ts': 'export enum BatchStatus {}',

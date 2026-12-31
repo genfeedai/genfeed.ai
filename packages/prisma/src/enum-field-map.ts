@@ -3342,6 +3342,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'brandId',
       'connectedAt',
       'createdAt',
+      'dataDeletionDueAt',
       'description',
       'externalAvatar',
       'externalBusinessId',

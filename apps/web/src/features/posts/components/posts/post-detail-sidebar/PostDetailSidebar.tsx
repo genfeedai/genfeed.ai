@@ -1,6 +1,5 @@
 'use client';
 
-import { ContextSidebarHeaderSlot } from '@contexts/ui/context-sidebar-context';
 import type { IEvaluation } from '@genfeedai/client/models';
 import { CredentialPlatform, PostCategory } from '@genfeedai/contracts';
 import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
@@ -19,18 +18,15 @@ import {
   LazyMasonryImage,
   LazyMasonryVideo,
 } from '@ui/lazy/masonry/LazyMasonry';
-import { BarChart3, Info, ListChecks, Send } from 'lucide-react';
+import { BarChart3, CalendarClock, Info, ListChecks, Send } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import EvaluationCard from '@/components/evaluation/card/EvaluationCard';
 import SeoScorecard from '@/components/evaluation/seo-scorecard/SeoScorecard';
 import InspectorSection from '@/components/posts/post-detail-sidebar/InspectorSection';
-import EngagementPreview, {
-  hasEngagementEstimate,
-} from '@/features/posts/components/posts/engagement-preview/EngagementPreview';
+import SidebarViews from '@/components/sidebar-views/SidebarViews';
 import TikTokPublishingSettings from '@/features/posts/components/posts/tiktok-publishing/TikTokPublishingSettings';
 import YouTubePublishingSettings from '@/features/posts/components/posts/youtube-publishing/YouTubePublishingSettings';
-import SidebarViewSwitcher from '@/features/posts/components/sidebar-view-switcher/SidebarViewSwitcher';
 import PublishedPostPerformance from '@/features/posts/detail/components/PublishedPostPerformance';
 import { isPostPublished } from '@/features/posts/detail/post-published.helper';
 import { useEvaluation } from '@/hooks/ui/evaluation/use-evaluation/use-evaluation';
@@ -40,9 +36,12 @@ import type {
 } from '@/props/components/post-detail-sidebar.props';
 import PostSidebarDestination from './PostSidebarDestination';
 import PostSidebarLineage, { getReviewDecisionKey } from './PostSidebarLineage';
-import PostSidebarLinks from './PostSidebarLinks';
+import PostSidebarLinkStats from './PostSidebarLinkStats';
+import PostSidebarLinkTracking from './PostSidebarLinkTracking';
 import PostSidebarPublishedDetails from './PostSidebarPublishedDetails';
+import PostSidebarTypicalViews from './PostSidebarTypicalViews';
 import PostSidebarWhenDock from './PostSidebarWhenDock';
+import { useTypicalViews } from './use-typical-views';
 
 export default function PostDetailSidebar({
   post,
@@ -113,6 +112,11 @@ export default function PostDetailSidebar({
     [onTikTokReadinessChange],
   );
 
+  const typicalViews = useTypicalViews(
+    post,
+    post ? !isPostPublished(post) : false,
+  );
+
   if (!post) {
     return null;
   }
@@ -123,6 +127,8 @@ export default function PostDetailSidebar({
     newEvaluation ?? (post.evaluation as IEvaluation | undefined);
 
   const isPublished = isPostPublished(post);
+  // Nothing is left to schedule once the network has the post or its draft.
+  const isDelivered = isPublished || isProviderDraftDelivered(post);
   const hasReviewLineage =
     Boolean(reviewSummary?.reviewTurboRunId) ||
     Boolean(reviewSummary?.reviewItemId) ||
@@ -141,7 +147,6 @@ export default function PostDetailSidebar({
   const hasDetails =
     hasReviewLineage || (isPublished && post.ingredients?.length > 0);
   const hasPerformance = isPublished && !publishedPage;
-  const hasEstimate = !isPublished && hasEngagementEstimate(post.platform);
 
   const whenDock = (
     <PostSidebarWhenDock
@@ -160,15 +165,6 @@ export default function PostDetailSidebar({
       onScheduleSave={onScheduleSave}
       onPublishNow={onPublishNow}
       {...(canPublishViaTikTokApp ? { onPublishViaTikTokApp } : {})}
-    />
-  );
-
-  const links = (
-    <PostSidebarLinks
-      key={post.id}
-      isPublished={isPublished}
-      onSaved={onSettingsSaved}
-      post={post}
     />
   );
 
@@ -217,14 +213,20 @@ export default function PostDetailSidebar({
         </InspectorSection>
       ) : null}
 
-      {links}
-
-      {whenDock}
+      {isDelivered ? (
+        whenDock
+      ) : (
+        <PostSidebarLinkTracking
+          key={post.id}
+          onSaved={onSettingsSaved}
+          post={post}
+        />
+      )}
     </div>
   );
 
   const checksContent = (
-    <div className="flex flex-col gap-4 py-4">
+    <div className="flex flex-col">
       <EvaluationCard
         variant="embedded"
         contentId={post.id}
@@ -249,15 +251,14 @@ export default function PostDetailSidebar({
     </div>
   );
 
-  const engagementContent = hasPerformance ? (
-    <div className="py-4">
+  const performanceContent = hasPerformance ? (
+    <div className="flex flex-col gap-4 py-4">
       <PublishedPostPerformance postId={post.id} />
+      <PostSidebarLinkStats post={post} />
     </div>
-  ) : (
-    <div className="py-4">
-      <EngagementPreview post={post} />
-    </div>
-  );
+  ) : typicalViews ? (
+    <PostSidebarTypicalViews {...typicalViews} />
+  ) : null;
 
   const detailsContent = (
     <div className="flex flex-col">
@@ -343,7 +344,7 @@ export default function PostDetailSidebar({
           published={publishedPage}
           sourceName={reviewSummary?.sourceWorkflowName}
         >
-          {links}
+          <PostSidebarLinkStats post={post} />
           {detailsContent}
         </PostSidebarPublishedDetails>
         {whenDock}
@@ -365,6 +366,14 @@ export default function PostDetailSidebar({
       testId: 'post-inspector-publish',
     },
     {
+      content: whenDock,
+      icon: CalendarClock,
+      id: 'schedule',
+      isOpen: !isDelivered,
+      label: translate('tabs.schedule'),
+      testId: 'post-inspector-schedule',
+    },
+    {
       content: checksContent,
       icon: ListChecks,
       id: 'checks',
@@ -373,14 +382,14 @@ export default function PostDetailSidebar({
       testId: 'post-inspector-checks',
     },
     {
-      content: engagementContent,
+      content: performanceContent,
       icon: BarChart3,
-      id: 'engagement',
-      isOpen: hasPerformance || hasEstimate,
+      id: 'performance',
+      isOpen: hasPerformance || Boolean(typicalViews),
       label: isPublished
         ? translate('tabs.performance')
-        : translate('tabs.engagement'),
-      testId: 'post-inspector-engagement',
+        : translate('tabs.typicalViews'),
+      testId: 'post-inspector-performance',
     },
     {
       content: detailsContent,
@@ -398,15 +407,13 @@ export default function PostDetailSidebar({
 
   return (
     <div className={cn('flex flex-col', className)}>
-      <ContextSidebarHeaderSlot>
-        <SidebarViewSwitcher
-          activeView={shownView}
-          ariaLabel={translate('tabsLabel')}
-          onViewChange={setActiveView}
-          testId="post-inspector-views"
-          views={openViews}
-        />
-      </ContextSidebarHeaderSlot>
+      <SidebarViews
+        activeView={shownView}
+        label={translate('tabsLabel')}
+        onViewChange={setActiveView}
+        testId="post-inspector-views"
+        views={openViews}
+      />
 
       {destination}
 

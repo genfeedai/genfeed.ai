@@ -1046,9 +1046,14 @@ column of its own. On phones it is a drawer with the same tabs.
 
 - **Tabs** (`ClosableTabs`): only the tab in front shows its name and a close
   button. The others are icons, named by a tooltip and to screen readers. It is
-  the one tab row in the app; views of the same thing stay a `SegmentedControl`.
+  the one tab row in the app; views of the same thing on a page stay a
+  `SegmentedControl`.
 - **Details** comes first and is what the page has selected, under its name. A new
-  selection replaces it. A page registers it with `ContextSidebarPanel`.
+  selection replaces it. A page registers it with `ContextSidebarPanel`. A record
+  with several views (a post: Post, Schedule, Checks, Performance) registers them
+  with `SidebarViews`: each is a tab in place of Details, then a divider, and
+  closing any of them closes the record. There is no second header row: nothing
+  repeats the name, and actions sit in the body.
 - **Output** takes the place of Details on an open Clipper, Motion or Turbo project
   (`ConversationOutputPage`). The page is the conversation, with its title and
   controls after the breadcrumb in the page's header row. Output opens with the
@@ -1080,7 +1085,8 @@ stays for buttons, links and other non-field controls in content.
 The app's one navigation column (see Shell Layout). Below its header row and the
 brand and organization switcher, from the top:
 
-1. The pages the person keeps, in their order. Approvals,
+1. Assistant, the app's home, with the Genfeed mark as its icon. It is always first and
+   cannot be unpinned or moved. Then the pages the person keeps, in their order. Approvals,
    Library, Calendar and Analytics come first and are kept by default; the rest
    follow the registry. Approvals carries the number of pieces waiting for a yes or
    a no in the open brand, and the menu stays in place while it is open. Opening a
@@ -1089,8 +1095,8 @@ brand and organization switcher, from the top:
    that are not kept, by name, each with a pin on hover. It is highlighted while one
    of them is open. Customize sidebar, at its end, replaces 1 and 2 in place with
    every page: a round checkbox, its name and a drag handle, until Done.
-3. The body: the threads, under a header with Search, Filters and New thread as icons. The
-   assistant stays above one scrolling list ordered by Needs you, Working, Ready
+3. The body: the threads, under a header with Search, Filters and New thread as icons,
+   then one scrolling list ordered by Needs you, Working, Ready
    for review, then the rest. Each row names its own status. Filters also holds
    Row size, either Large (default) or Compact, saved on this device.
    Snoozed and Resolved hold the bottom, closed, each a full-width
@@ -1174,6 +1180,10 @@ Both use the existing 14 / 16 / 20px icon scale and a muted foreground role.
 A value-swap glyph is stable while its popover is open; it does not rotate into a
 directional disclosure icon.
 
+A check's score is a `ScoreGauge`: a half circle filled and coloured by its rating,
+with the number inside. Checks go one per line, the gauge first and the text beside
+it. While there is no score, the gauge is empty and holds the text link that runs it.
+
 Model identity uses a circular provider-logo avatar with a small category icon
 badge. The catalog, model-picker rows, hover specs and selected promptbar
 controls share the same mark. Provider artwork keeps its original geometry
@@ -1183,7 +1193,8 @@ names, and unknown providers show an initial rather than an invented logo.
 Status is never encoded by a generic colored dot alone. A status pill renders a
 status-specific icon alongside its visible label; the semantic tint reinforces
 that meaning but does not carry it. Icon, tint, and canonical status key come from
-`packages/ui/src/tokens/status-colors.ts`. Status chrome does not pulse or glow. Pulse is for live work only (recording, a running
+`packages/ui/src/tokens/status-colors.ts`. A post's status is a `Badge` with
+`shape="text"`: the word itself in its colour, with no fill, border or icon. Status chrome does not pulse or glow. Pulse is for live work only (recording, a running
 agent); saving, enabled and needs-input states hold still.
 
 ## Brand OS Surfaces

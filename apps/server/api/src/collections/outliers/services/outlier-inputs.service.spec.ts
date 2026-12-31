@@ -5,26 +5,12 @@ import {
   OUTSIDE_CALLERS,
 } from '@api/action-origin/youtube-app-only.testing';
 import {
-  normalizeOutlierContentType,
   OutlierInputsService,
   readOutlierFlag,
 } from '@api/collections/outliers/services/outlier-inputs.service';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('Outlier inputs', () => {
-  it.each([
-    ['tweet', 'caption'],
-    ['text', 'caption'],
-    ['post', 'caption'],
-    ['reel', 'video'],
-    ['short', 'video'],
-    ['photo', 'image'],
-    ['story', 'image'],
-    ['article', 'article'],
-    ['document', 'document'],
-  ])('canonicalizes %s', (input, output) =>
-    expect(normalizeOutlierContentType(input)).toBe(output),
-  );
   it('preserves unknown booleans', () => {
     expect(readOutlierFlag({}, ['isPinned'])).toBeNull();
     expect(readOutlierFlag({ isPinned: 'false' }, ['isPinned'])).toBeNull();

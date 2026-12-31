@@ -5,10 +5,7 @@ import {
   mergeSourceCaptureIngest,
   parseSourceCaptureIngest,
 } from '@api/services/agent-source-ingest/agent-imported-source-ingest.state';
-import {
-  AgentSourceDownloadService,
-  AgentSourceImportPendingError,
-} from '@api/services/agent-source-ingest/agent-source-download.service';
+import { AgentSourceDownloadService } from '@api/services/agent-source-ingest/agent-source-download.service';
 import type {
   AgentImportedMediaRecord,
   AgentImportedSourceIngestInput,
@@ -40,7 +37,6 @@ let service: AgentImportedSourceIngestService;
 const downloader = {
   normalizeUrl: vi.fn(async (url: string) => url),
   download: vi.fn(),
-  observeQueuedSource: vi.fn(),
 };
 function matches(
   row: AgentImportedMediaRecord,
@@ -288,7 +284,6 @@ it.each([undefined, 'embed_only', 'unavailable'] as const)(
     ).rejects.toMatchObject({ status: 409 });
     expect(downloader.normalizeUrl).not.toHaveBeenCalled();
     expect(downloader.download).not.toHaveBeenCalled();
-    expect(downloader.observeQueuedSource).not.toHaveBeenCalled();
     expect(db.ingredient.updateMany).not.toHaveBeenCalled();
     expect(db.ingredient.create).not.toHaveBeenCalled();
   },
@@ -345,10 +340,6 @@ it('claims one USER media asset, awaited durable result and immutable source bin
     input.selectedMedia?.url,
     ingest.storageId,
     'video',
-    { organizationId: scope.organizationId, userId: scope.userId },
-    undefined,
-    expect.any(Function),
-    { requeueMissingJob: false, requireJobIdentity: true },
   );
   for (const privateField of [
     'jobId',
@@ -503,73 +494,6 @@ it('same-scope malformed media and server input changes conflict before network 
   await expect(service.observe(input, scope)).rejects.toMatchObject({
     status: 409,
   });
-});
-it('persists queued identity before enqueue callback, observes with initiating actor, and active jobs block retry after lease', async () => {
-  downloader.download.mockImplementationOnce(
-    async (
-      _url: string,
-      storageId: string,
-      _kind: string,
-      _scope: unknown,
-      _job: unknown,
-      queued: (id: string) => Promise<void>,
-    ) => {
-      await queued(`agent-source-${storageId}`);
-      expect(parseSourceCaptureIngest(media().providerData)).toMatchObject({
-        state: 'submitted',
-        jobId: `agent-source-${storageId}`,
-      });
-      throw new AgentSourceImportPendingError();
-    },
-  );
-  await service.start(input, scope);
-  expire();
-  downloader.observeQueuedSource.mockResolvedValue({ state: 'pending' });
-  expect(
-    await service.observe(input, {
-      ...scope,
-      userId: 'DifferentObservingUser',
-    }),
-  ).toMatchObject({ state: 'processing', canRetry: false });
-  const ingest = parseSourceCaptureIngest(media().providerData);
-  expect(downloader.observeQueuedSource).toHaveBeenCalledWith(
-    ingest.storageId,
-    ingest.jobId,
-    { organizationId: scope.organizationId, userId: scope.userId },
-    input.selectedMedia?.url,
-  );
-  await expect(
-    service.retry(
-      { ...input, requestId: retryId, expectedIngestRevision: 1 },
-      scope,
-    ),
-  ).rejects.toMatchObject({ status: 409 });
-  expect(downloader.download).toHaveBeenCalledTimes(1);
-});
-it('queued observation normalization failure keeps attempt uncertain without jobGET or binding change', async () => {
-  downloader.download.mockImplementationOnce(
-    async (
-      _url: string,
-      id: string,
-      _kind: string,
-      _scope: unknown,
-      _job: unknown,
-      queued: (id: string) => Promise<void>,
-    ) => {
-      await queued(`agent-source-${id}`);
-      throw new AgentSourceImportPendingError();
-    },
-  );
-  await service.start(input, scope);
-  const source = structuredClone(rows[0]);
-  downloader.normalizeUrl.mockRejectedValue(new Error('safety failed'));
-  expect(await service.observe(input, scope)).toMatchObject({
-    state: 'uncertain',
-    canRetry: false,
-  });
-  expect(downloader.observeQueuedSource).not.toHaveBeenCalled();
-  expect(rows[0]).toEqual(source);
-  expect(parseSourceCaptureIngest(media().providerData).jobId).toBeTruthy();
 });
 it.each([false, true])(
   'late completion under retired storage cannot overwrite explicit retry result (source deleted=%s)',

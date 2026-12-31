@@ -1,6 +1,5 @@
 import type { AvatarRenderQuality } from '@genfeedai/contracts/constants';
 import type {
-  ClipperDraftSourceKind,
   ClipperLibraryLinkStatus,
   ClipperReadinessContract,
   ClipperReadyAction,
@@ -157,14 +156,10 @@ export interface ClipperInputFormProps {
   onStartQuick: () => void;
   onSetMaxClips: (value: number) => void;
   onSetMinViralityScore: (value: number) => void;
-  onSetYoutubeUrl: (value: string) => void;
   onSetSourceFile: (file: File | null) => void;
-  onSetSourceKind: (kind: ClipperDraftSourceKind) => void;
   quickStartHint: string;
   sourceFile: File | null;
-  sourceKind: ClipperDraftSourceKind;
   uploadProgress: number;
-  youtubeUrl: string;
 }
 
 export interface ClipperProjectListProps {

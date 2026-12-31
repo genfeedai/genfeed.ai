@@ -52,6 +52,8 @@ export interface TargetPreviewProps {
   replies?: TargetPreviewReply[];
   /** The privacy levels TikTok allows this account; null when not known. */
   tiktokPrivacyOptions?: string[] | null;
+  /** Tallest a single picture or video may be (a CSS length). */
+  mediaMaxHeight?: PlatformPreviewProps['mediaMaxHeight'];
   /** `compact` is the flat card for a narrow side panel: author, media, text. */
   presentation?: PlatformPreviewProps['presentation'];
 }

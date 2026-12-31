@@ -6,7 +6,6 @@ import type {
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mockAnalyzeVideo = vi.fn();
 const mockGetHighlights = vi.fn();
 const mockGetHookApproval = vi.fn();
 const mockGetProject = vi.fn();
@@ -58,7 +57,6 @@ vi.mock('@/lib/analytics', () => ({
 
 vi.mock('./services/clipper-api.service', () => ({
   ClipperApiService: class {
-    analyzeVideo = mockAnalyzeVideo;
     generateClips = mockGenerateClips;
     getClipperResults = async () => [];
     getHighlights = mockGetHighlights;
@@ -90,25 +88,22 @@ beforeEach(() => {
   tokenReader = mockGetToken;
   mockSaveDraft.mockResolvedValue(undefined);
   mockRetrySource.mockResolvedValue({ status: 'queued' });
-  mockAnalyzeVideo.mockResolvedValue({
-    identity: {
-      avatarProvider: 'heygen',
-      isComplete: false,
-      label: 'Missing clip identity',
-      missing: ['avatar', 'voice'],
-      source: 'missing',
-    },
-    projectId: 'clipper-project-1',
-  });
 });
 
 describe('review route transition', () => {
   it('keeps editable review state behind the canonical project route', async () => {
+    mockPrepareUpload.mockResolvedValue({
+      ingredientId: 'ingredient-1',
+      projectId: 'clipper-project-1',
+      uploadUrl: 'https://uploads.test/ingredient-1',
+    });
+    mockUploadSource.mockResolvedValue(undefined);
+    mockFinalizeUpload.mockResolvedValue({ status: 'pending' });
     const { result } = renderHook(() => useStudioClipperPage());
 
     act(() => {
-      result.current.setYoutubeUrl(
-        'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      result.current.setSourceFile(
+        new File(['clip'], 'talk.mp4', { type: 'video/mp4' }),
       );
     });
 
@@ -116,11 +111,8 @@ describe('review route transition', () => {
       await result.current.handleAnalyze();
     });
 
-    expect(mockAnalyzeVideo).toHaveBeenCalledWith(
-      expect.objectContaining({
-        brandId: 'brand-1',
-        youtubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-      }),
+    expect(mockPrepareUpload).toHaveBeenCalledWith(
+      expect.objectContaining({ brandId: 'brand-1', filename: 'talk.mp4' }),
     );
     expect(mockPush).toHaveBeenCalledWith(
       '/test-org/brand-1/clipper/clipper-project-1',
@@ -283,7 +275,6 @@ describe('uploaded source', () => {
     const { result } = renderHook(() => useStudioClipperPage());
 
     act(() => {
-      result.current.setSourceKind('upload');
       result.current.setSourceFile(
         new File(['clip'], 'qa-clip-45s.mp4', { type: 'video/mp4' }),
       );
@@ -480,9 +471,7 @@ describe('failed projects', () => {
 describe('draft projects', () => {
   const draftProject = {
     draft: {
-      sourceKind: 'youtube',
       updatedAt: '2026-09-28T12:00:00.000Z',
-      youtubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
     },
     settings: { maxClips: 7, minViralityScore: 64, mode: 'raw-cut' },
     status: 'draft',
@@ -496,7 +485,7 @@ describe('draft projects', () => {
     vi.useRealTimers();
   });
 
-  it('restores the saved source and settings on reload without re-saving them', async () => {
+  it('restores the saved settings on reload without re-saving them', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     mockGetProject.mockResolvedValue(draftProject);
 
@@ -508,10 +497,6 @@ describe('draft projects', () => {
       expect(result.current.isHydrating).toBe(false);
       expect(result.current.step).toBe('input');
     });
-    expect(result.current.youtubeUrl).toBe(
-      'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-    );
-    expect(result.current.sourceKind).toBe('youtube');
     expect(result.current.maxClips).toBe(7);
     expect(result.current.minViralityScore).toBe(64);
     expect(result.current.generationMode).toBe('raw-cut');
@@ -532,7 +517,6 @@ describe('draft projects', () => {
       ...draftProject,
       draft: {
         filename: 'podcast.mp4',
-        sourceKind: 'upload',
         updatedAt: '2026-09-28T12:00:00.000Z',
       },
     });
@@ -542,9 +526,8 @@ describe('draft projects', () => {
     );
 
     await waitFor(() => {
-      expect(result.current.sourceKind).toBe('upload');
+      expect(result.current.draftFilename).toBe('podcast.mp4');
     });
-    expect(result.current.draftFilename).toBe('podcast.mp4');
     expect(result.current.sourceFile).toBeNull();
   });
 
@@ -560,7 +543,6 @@ describe('draft projects', () => {
 
     const changedAt = Date.now();
     act(() => {
-      result.current.setYoutubeUrl('https://youtu.be/aaaaaaaaaaa');
       result.current.setMaxClips(12);
     });
 
@@ -571,8 +553,6 @@ describe('draft projects', () => {
           maxClips: 12,
           minViralityScore: 64,
           mode: 'raw-cut',
-          sourceKind: 'youtube',
-          youtubeUrl: 'https://youtu.be/aaaaaaaaaaa',
         });
       },
       { timeout: 2_000 },
@@ -634,7 +614,13 @@ describe('draft projects', () => {
 
   it('starts analysis on the draft in place', async () => {
     mockGetProject.mockResolvedValue(draftProject);
-    mockAnalyzeVideo.mockResolvedValue({ projectId: 'draft-1' });
+    mockPrepareUpload.mockResolvedValue({
+      ingredientId: 'ingredient-1',
+      projectId: 'draft-1',
+      uploadUrl: 'https://uploads.test/ingredient-1',
+    });
+    mockUploadSource.mockResolvedValue(undefined);
+    mockFinalizeUpload.mockResolvedValue({ status: 'pending' });
     mockGetHighlights.mockReturnValue(new Promise(() => undefined));
 
     const { result } = renderHook(() =>
@@ -644,22 +630,23 @@ describe('draft projects', () => {
       expect(result.current.step).toBe('input');
     });
 
+    act(() => {
+      result.current.setSourceFile(
+        new File(['clip'], 'talk.mp4', { type: 'video/mp4' }),
+      );
+    });
     await act(async () => {
       await result.current.handleAnalyze();
     });
 
-    expect(mockAnalyzeVideo).toHaveBeenCalledWith(
-      expect.objectContaining({
-        draftProjectId: 'draft-1',
-        maxClips: 7,
-        youtubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-      }),
+    expect(mockPrepareUpload).toHaveBeenCalledWith(
+      expect.objectContaining({ draftProjectId: 'draft-1', maxClips: 7 }),
     );
     expect(mockPush).not.toHaveBeenCalled();
     expect(result.current.step).toBe('review');
     expect(result.current.project).toMatchObject({
       projectId: 'draft-1',
-      status: 'analyzing',
+      status: 'pending',
     });
   });
 });

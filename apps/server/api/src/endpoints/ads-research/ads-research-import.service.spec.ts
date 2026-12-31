@@ -1,9 +1,5 @@
 import { AdsResearchService } from '@api/endpoints/ads-research/ads-research.service';
-import {
-  AdsResearchImportPendingError,
-  AdsResearchImportService,
-} from '@api/endpoints/ads-research/ads-research-import.service';
-import { AgentSourceImportPendingError } from '@api/services/agent-source-ingest/agent-source-download.service';
+import { AdsResearchImportService } from '@api/endpoints/ads-research/ads-research-import.service';
 import { AgentSourceIngestService } from '@api/services/agent-source-ingest/agent-source-ingest.service';
 import type { AdsResearchDetail } from '@genfeedai/contracts/interfaces/integrations/ads-research.interface';
 import { BadRequestException } from '@nestjs/common';
@@ -153,13 +149,23 @@ describe('AdsResearchImportService', () => {
     expect(ingest.importUrl).not.toHaveBeenCalled();
   });
 
-  it('says to retry shortly while the video is still copying', async () => {
-    ingest.importUrl.mockRejectedValue(
-      new AgentSourceImportPendingError('pending'),
+  it('imports the images of an ad whose video is on YouTube', async () => {
+    research.getAdDetail.mockResolvedValue(
+      ad({
+        creative: {
+          imageUrls: ['https://cdn.example.com/a.jpg'],
+          videoUrls: ['https://www.youtube.com/watch?v=abc123def45'],
+        },
+      }),
     );
-    await expect(
-      service.importPublicAd(organizationId, { adId: 'ad-1', brandId, userId }),
-    ).rejects.toBeInstanceOf(AdsResearchImportPendingError);
+    await service.importPublicAd(organizationId, {
+      adId: 'ad-1',
+      brandId,
+      userId,
+    });
+    expect(
+      ingest.importUrl.mock.calls.map(([input]) => [input.url, input.kind]),
+    ).toEqual([['https://cdn.example.com/a.jpg', 'image']]);
   });
 
   it('explains a refused download as expired links', async () => {

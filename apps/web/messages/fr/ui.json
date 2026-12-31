@@ -36,7 +36,6 @@
     "loadingContent": "Chargement du contenu…",
     "views": "vues",
     "likes": "j’aime",
-    "remix": "Remixer",
     "soundDescription": "Sons observés dans les vidéos collectées, avec des exemples à écouter.",
     "observedVideos": "vidéos observées",
     "uses": "utilisations",
@@ -718,18 +717,21 @@
   },
   "evaluationCard": {
     "persuasion": "Persuasion",
-    "qualityEvaluation": "Évaluation de la qualité",
     "running": "En cours…",
-    "failed": "Échec",
     "notRun": "Non exécutée",
     "rerun": "Relancer",
     "run": "Lancer",
-    "rerunEvaluation": "Relancer l’évaluation",
-    "runEvaluation": "Lancer l’évaluation",
-    "toggleDetails": "Afficher ou masquer les détails de l’évaluation",
     "details": "Détails",
     "evaluationFailed": "L’évaluation a échoué. Veuillez réessayer.",
-    "evaluatedPrefix": "Évaluée "
+    "evaluatedPrefix": "Évaluée ",
+    "quality": "Qualité",
+    "rates": "Évalue la qualité technique, l’adéquation à la marque, l’engagement et la persuasion.",
+    "ratings": {
+      "excellent": "Excellent",
+      "good": "Bon",
+      "needsWork": "À améliorer",
+      "poor": "Faible"
+    }
   },
   "scopeSwitcher": {
     "createUnavailable": "La création d’organisation est indisponible. Vérifiez votre compte et votre accès réseau.",
@@ -1058,7 +1060,6 @@
     "downloadCover": "Télécharger la couverture"
   },
   "seoScorecard": {
-    "seoScore": "Score SEO",
     "notScored": "Non noté",
     "scoring": "Calcul du score",
     "score": "Noter",
@@ -1066,7 +1067,6 @@
     "actionSeo": "{action} le SEO",
     "saveBeforeScoringSeo": "Enregistrez les modifications avant de calculer le score SEO",
     "saveBeforeScoring": "Enregistrez vos modifications avant de calculer le score.",
-    "toggleDetails": "Afficher ou masquer les détails SEO",
     "details": "Détails",
     "words": "{count} mots",
     "flesch": "Flesch {score}",
@@ -1092,7 +1092,10 @@
       "good": "Bon",
       "needsWork": "À améliorer",
       "poor": "Faible"
-    }
+    },
+    "seo": "SEO",
+    "rates": "Évalue les mots-clés, la structure, la lisibilité, les métadonnées, les liens et les médias.",
+    "scoreAgain": "Recalculer"
   },
   "postRemoval": {
     "titleOne": "Supprimer la publication",
@@ -1177,12 +1180,13 @@
     },
     "tabsLabel": "Sections de la publication",
     "tabs": {
-      "publish": "Publier",
+      "publish": "Publication",
       "published": "Publié",
+      "schedule": "Programmer",
       "checks": "Vérifications",
-      "engagement": "Engagement",
       "performance": "Performances",
-      "details": "Détails"
+      "details": "Détails",
+      "typicalViews": "Vues habituelles"
     },
     "tiktokSettings": "Réglages TikTok",
     "youtubeSettings": "Réglages YouTube",
@@ -1233,14 +1237,14 @@
       "hint": "La publication reste en ligne sur le réseau social. Seule la page de profil Genfeed cesse de la répertorier."
     },
     "links": "Liens",
-    "linksTracked": "Suivis",
-    "linksNotTracked": "Non suivis",
-    "trackLinks": "Suivre les liens de cette publication",
-    "trackLinksHelp": "À la publication, les liens deviennent des liens courts qui comptent les clics. Si ce réglage est désactivé, ils sont publiés tels quels et les liens YouTube restent propres.",
+    "trackLinks": "Suivre les liens",
+    "trackLinksHelp": "Compte les clics une fois la publication en ligne.",
     "trackLinksError": "Impossible d’enregistrer le réglage des liens.",
     "linkClicks": "Clics",
     "linkUniqueClicks": "Clics uniques",
-    "linkStatsError": "Impossible de charger les clics des liens."
+    "linkStatsError": "Impossible de charger les clics des liens.",
+    "typicalViews": "Vues habituelles",
+    "typicalViewsBasis": "Médiane des {count} derniers contenus de ce compte ({format, select, video {vidéos} image {publications avec image} article {articles} other {publications texte}}). Les résultats réels peuvent varier."
   },
   "generationFeedback": {
     "prompt": "Est-ce conforme à la marque ?",
@@ -2122,5 +2126,9 @@
       "PUBLIC": "Tout le monde",
       "USER": "Moi uniquement"
     }
+  },
+  "noticeQueue": {
+    "next": "Avis suivant",
+    "position": "{current} sur {total}"
   }
 }

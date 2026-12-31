@@ -115,7 +115,8 @@ async function scheduleDraftPostForTomorrow(
     };
   });
 
-  // The When dock opens on "Now"; pick Schedule to reveal the date picker.
+  // The Schedule tab opens on "Now"; pick Schedule to reveal the date picker.
+  await authenticatedPage.getByRole('tab', { name: 'Schedule' }).click();
   const whenDock = authenticatedPage.getByTestId('post-when-dock');
   await whenDock.getByRole('radio', { name: 'Schedule', exact: true }).click();
 
@@ -134,7 +135,7 @@ async function scheduleDraftPostForTomorrow(
     .getByRole('option', { name: '9:00 AM', exact: true })
     .click();
 
-  // Publishing lives in the pinned When dock of the inspector.
+  // The button appears once there is a new time to save.
   const scheduleButton = whenDock.getByRole('button', {
     name: 'Schedule',
     exact: true,
@@ -325,6 +326,7 @@ test.describe('Posts — Publishing', () => {
     await mockPostDetail(authenticatedPage, draftPost);
     await postsPage.gotoPostDetail(String(draftPost.id));
 
+    await authenticatedPage.getByRole('tab', { name: 'Schedule' }).click();
     const whenDock = authenticatedPage.getByTestId('post-when-dock');
     await expect(whenDock.getByTestId('post-when-readiness')).toHaveText(
       'Connect a channel to publish',
@@ -344,7 +346,7 @@ test.describe('Posts — Publishing', () => {
       .click();
     await expect(
       whenDock.getByRole('button', { name: 'Schedule', exact: true }),
-    ).toBeDisabled();
+    ).toHaveCount(0);
   });
 
   test('lets a draft with no channel pick one of the brand accounts', async ({

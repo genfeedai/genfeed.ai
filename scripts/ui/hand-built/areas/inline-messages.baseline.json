@@ -21,11 +21,8 @@
     "apps/web/src/components/brand-rules/BrandRuleProposals.tsx": {
       "inline-message-hand-built": 1
     },
-    "apps/web/src/components/evaluation/card/EvaluationCard.tsx": {
-      "inline-message-hand-built": 1
-    },
     "apps/web/src/components/evaluation/seo-scorecard/SeoScorecard.tsx": {
-      "inline-message-hand-built": 2
+      "inline-message-hand-built": 1
     },
     "apps/web/src/components/generation-receipts/BrandIdentitySnapshotView.tsx": {
       "inline-message-hand-built": 1

@@ -1,5 +1,8 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import { CLIPPER_SOURCE_TOO_LONG_CODE } from '@genfeedai/contracts/interfaces';
+import {
+  CLIPPER_SOURCE_NO_SPEECH_FAILURE,
+  CLIPPER_SOURCE_TOO_LONG_CODE,
+} from '@genfeedai/contracts/interfaces';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
@@ -11,7 +14,7 @@ import type { ClipperSourceFailureActionsProps } from '@/props/studio/clipper.pr
 
 /**
  * What to do about a source that failed: run it again when that can help, and
- * for a YouTube link upload the file, which starts a new project with the same
+ * for an old YouTube-link project upload the file, which starts a new project with the same
  * settings.
  */
 export default function ClipperSourceFailureActions({
@@ -25,12 +28,15 @@ export default function ClipperSourceFailureActions({
 }: ClipperSourceFailureActionsProps) {
   const t = useTranslations('pages.studioClipper');
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const isRetryable = source.failure?.retryable === true;
+  // A YouTube source is from before links were refused; it cannot run again.
+  const isYoutubeSource = source.kind === 'youtube';
+  const isRetryable = !isYoutubeSource && source.failure?.retryable === true;
   const isRetryExhausted = source.retryCount >= source.maxRetries;
-  // The same video as a file is still too long.
+  // The same video as a file is still too long, or still silent.
   const canUploadInstead =
-    source.kind === 'youtube' &&
-    source.failure?.code !== CLIPPER_SOURCE_TOO_LONG_CODE;
+    isYoutubeSource &&
+    source.failure?.code !== CLIPPER_SOURCE_TOO_LONG_CODE &&
+    source.failure?.code !== CLIPPER_SOURCE_NO_SPEECH_FAILURE.code;
   // Raw cuts are cut from the picture, so the API refuses audio for them.
   const isVideoOnly = mode === 'raw-cut';
 

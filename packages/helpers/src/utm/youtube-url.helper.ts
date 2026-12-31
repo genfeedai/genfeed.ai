@@ -25,6 +25,7 @@ const TRACKING_PARAMETERS: ReadonlySet<string> = new Set([
 const YOUTUBE_URL_IN_TEXT_PATTERN =
   /(?<![\w./@=%-])(?:https?:\/\/)?(?:[a-z0-9-]+\.)*(?:youtube\.com|youtu\.be)\/[^\s<>"'`()[\]{}*|\\]+/gi;
 const TRAILING_PUNCTUATION_PATTERN = /[.,;:!?]+$/;
+const TRAILING_DOTS_PATTERN = /\.+$/;
 const HTTP_SCHEME_PATTERN = /^https?:\/\//i;
 const WATCH_PATH_PATTERN = /^\/watch\/?$/;
 
@@ -109,4 +110,31 @@ export function cleanYouTubeLinksInText(text: string): string {
       matched.slice(url.length)
     );
   });
+}
+
+/**
+ * Hosts that serve YouTube video, the media CDN included. Genfeed downloads
+ * nothing from them: the YouTube Terms of Service and API policies forbid it.
+ */
+const YOUTUBE_MEDIA_DOMAINS = [
+  'youtube.com',
+  'youtu.be',
+  'youtube-nocookie.com',
+  'googlevideo.com',
+] as const;
+
+export function isYouTubeSourceUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  const candidate = url.trim();
+  try {
+    const { hostname } = new URL(
+      HTTP_SCHEME_PATTERN.test(candidate) ? candidate : `https://${candidate}`,
+    );
+    const host = hostname.toLowerCase().replace(TRAILING_DOTS_PATTERN, '');
+    return YOUTUBE_MEDIA_DOMAINS.some(
+      (domain) => host === domain || host.endsWith(`.${domain}`),
+    );
+  } catch {
+    return false;
+  }
 }

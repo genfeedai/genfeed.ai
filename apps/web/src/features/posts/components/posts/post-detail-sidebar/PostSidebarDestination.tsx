@@ -143,11 +143,11 @@ export default function PostSidebarDestination({
 
         <div className="flex shrink-0 items-center gap-2">
           {isProviderDraftDelivered(post) ? (
-            <Badge variant="info" className="shrink-0">
+            <Badge shape="text" variant="info" className="shrink-0">
               {providerDraftLabel(post.platform)}
             </Badge>
           ) : isTikTokProcessing ? (
-            <Badge variant="info" className="shrink-0">
+            <Badge shape="text" variant="info" className="shrink-0">
               {translate('tiktokProcessing')}
             </Badge>
           ) : post.targetExecutionState ? (
@@ -164,7 +164,7 @@ export default function PostSidebarDestination({
               url={post.platformUrl}
             />
           ) : (
-            <Badge status={post.status} className="shrink-0">
+            <Badge shape="text" status={post.status} className="shrink-0">
               {post.status}
             </Badge>
           )}

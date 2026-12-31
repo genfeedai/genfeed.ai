@@ -9,12 +9,18 @@ import {
 import {
   CURATED_MEDIA_MODELS,
   hasSourceVideoEdit,
+  MODEL_KEYS,
+  SOURCE_VIDEO_EDIT_LIMITS,
+  type SourceVideoEditLimits,
 } from '@genfeedai/contracts/constants';
+import type { IIngredient } from '@genfeedai/contracts/interfaces';
+import { getIngredientMetadata } from '@genfeedai/utils/media/ingredient-ledger.util';
 import type {
   AdMultiplierChangeKind,
   AdMultiplierPerson,
   AdMultiplierPicks,
   AdMultiplierSupplier,
+  AdMultiplierVideoCheck,
   AdMultiplierVoice,
 } from '@/features/ad-multiplier/props/ad-multiplier.props';
 
@@ -45,6 +51,51 @@ export function getAdMultiplierModelName(modelKey: string): string {
   return (
     AD_MULTIPLIER_MODELS.find(({ key }) => key === modelKey)?.label ?? modelKey
   );
+}
+
+const EDIT_LIMITS: ReadonlyMap<string, SourceVideoEditLimits> = new Map(
+  Object.entries(SOURCE_VIDEO_EDIT_LIMITS),
+);
+
+function checkVideo(
+  { seconds: length, sidePx }: SourceVideoEditLimits,
+  { duration, height, width }: AdMultiplierVideoCheck['video'],
+): AdMultiplierVideoCheck['problem'] {
+  if (duration && duration < length.min) return 'short';
+  if (duration && duration > length.max) return 'long';
+  if (width && height && Math.min(width, height) < sidePx.min) return 'small';
+  if (width && height && Math.max(width, height) > sidePx.max) return 'large';
+  return undefined;
+}
+
+/**
+ * Whether an avatar or a change can be made from this video, and the limits to
+ * state. Without a chosen model the API tries the original's own model and then
+ * Kling 4.0, so one of them taking the video is enough. A value that is not
+ * known is left to the API.
+ */
+export function checkAdMultiplierVideo(
+  ingredient: IIngredient,
+  modelKey?: string,
+): AdMultiplierVideoCheck {
+  const metadata = getIngredientMetadata(ingredient);
+  const video = {
+    duration: metadata?.duration,
+    height: metadata?.height,
+    width: metadata?.width,
+  };
+  const original = EDIT_LIMITS.get(
+    ingredient.modelUsed ?? metadata?.model ?? '',
+  );
+  const fallback =
+    SOURCE_VIDEO_EDIT_LIMITS[MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4];
+  const chosen = modelKey ? EDIT_LIMITS.get(modelKey) : undefined;
+  const limits =
+    chosen ??
+    (original && checkVideo(fallback, video) && !checkVideo(original, video)
+      ? original
+      : fallback);
+  return { limits, problem: checkVideo(limits, video), video };
 }
 
 /**
@@ -150,6 +201,15 @@ export function toAdMultiplierSelection(
     }),
     ...(picks.modelKey ? { modelKey: picks.modelKey } : {}),
   };
+}
+
+/** Languages alone keep the original footage, so its limits do not apply. */
+export function hasAdMultiplierEdit({
+  avatars,
+  changes,
+  hasOriginalPerson,
+}: AdMultiplierSelection): boolean {
+  return avatars.length > 0 || (hasOriginalPerson && changes.length > 0);
 }
 
 /** How many videos a selection makes; the untouched original is not one. */

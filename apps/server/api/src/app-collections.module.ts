@@ -131,7 +131,6 @@ import { VoicesModule } from '@api/collections/voices/voices.module';
 import { VotesModule } from '@api/collections/votes/votes.module';
 import { WorkflowExecutionsModule } from '@api/collections/workflow-executions/workflow-executions.module';
 import { WorkflowsModule } from '@api/collections/workflows/workflows.module';
-import { HookRemixModule } from '@api/endpoints/v1/hook-remix/hook-remix.module';
 import { MarketplaceCreditPurchaseModule } from '@api/marketplace-integration/marketplace-credit-purchase.module';
 import { MarketplaceIntegrationModule } from '@api/marketplace-integration/marketplace-integration.module';
 import { AgentThreadingModule } from '@api/services/agent-threading/agent-threading.module';
@@ -203,7 +202,6 @@ import { Module } from '@nestjs/common';
     FontFamiliesModule,
     GifsModule,
     HarnessProfilesModule,
-    HookRemixModule,
     ImagesModule,
     IngredientsModule,
     LibraryAutoSortModule,

@@ -1,5 +1,8 @@
 import { MISSING_BRAND_CONTEXT_HEADER } from '@api/services/agent-orchestrator/constants/missing-brand-context.constant';
-import { GENFEED_YOUTUBE_LINK_RULE } from '@genfeedai/contracts/constants';
+import {
+  GENFEED_YOUTUBE_DOWNLOAD_RULE,
+  GENFEED_YOUTUBE_LINK_RULE,
+} from '@genfeedai/contracts/constants';
 
 /**
  * Shared identity block every Genfeed agent system prompt starts with (#4962).
@@ -18,7 +21,8 @@ export const GENFEED_AGENT_IDENTITY = `${GENFEED_AGENT_IDENTITY_LINE} Genfeed is
 - Never expose internal details to the user, such as internal tool names, raw tool output or system internals.
 - Ground content in the selected brand's context: its real products, audience and voice.
 - Never invent claims, testimonials, prices or results.
-- ${GENFEED_YOUTUBE_LINK_RULE}`;
+- ${GENFEED_YOUTUBE_LINK_RULE}
+- ${GENFEED_YOUTUBE_DOWNLOAD_RULE}`;
 
 /**
  * Only for prompts whose conversation allows free questions. Scripted flows

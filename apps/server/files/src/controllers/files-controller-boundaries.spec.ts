@@ -50,11 +50,6 @@ const routes = [
     RequestMethod.POST,
     'process/youtube',
   ],
-  [
-    FilesController.prototype.processHookRemix,
-    RequestMethod.POST,
-    'process/hook-remix',
-  ],
   [FilesController.prototype.getJobStatus, RequestMethod.GET, 'job/:jobId'],
   [FilesController.prototype.getQueueStats, RequestMethod.GET, 'stats'],
   [

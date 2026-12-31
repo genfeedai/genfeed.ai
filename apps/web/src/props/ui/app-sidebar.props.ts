@@ -16,6 +16,8 @@ export interface AppSidebarPage {
   icon: IconComponent;
   id: string;
   isActive?: boolean;
+  /** Always in the sidebar: it cannot be unpinned. */
+  isFixed?: boolean;
   /** Spoken reason the page is locked. The row shows a lock while it is set. */
   lockedLabel?: string;
   label: string;

@@ -315,55 +315,29 @@ describe('ClipperFactoryWorkflowService', () => {
       });
     });
 
-    it.each([
-      [
-        'clip_source_youtube_refused',
-        'YouTube refused to let us download this video. Upload the video file instead.',
-        false,
-        'YouTube refused to let us download this video. Upload the video file instead.',
-      ],
-      [
-        'clip_source_youtube_private',
-        'This YouTube video is private. Upload the video file instead.',
-        false,
-        'This YouTube video is private. Upload the video file instead.',
-      ],
-      [
-        'clip_source_youtube_unavailable',
-        'This YouTube video is not available. Upload the video file instead.',
-        false,
-        'This YouTube video is not available. Upload the video file instead.',
-      ],
-      [
-        'clip_source_too_long',
-        'Clip sources may be up to 6 hours long.',
-        false,
-        'Clip sources may be up to 6 hours long.',
-      ],
-      [
-        'clip_source_youtube_download_failed',
-        'We could not download this video from YouTube. Try again, or upload the video file.',
-        true,
-        'yt-dlp exited with code 1: ERROR: [youtube] abc: HTTP Error 503',
-      ],
-    ])(
-      'stores %s with its plain message',
-      async (code, message, retryable, thrown) => {
-        const world = setup();
+    it('stores a source that is too long as not retryable', async () => {
+      const world = setup();
+      const message = 'Clip sources may be up to 6 hours long.';
 
-        await world.fail(
-          `Nodes failed: prepare-source: Audio extraction job 7 failed: ${thrown}`,
-        );
+      await world.fail(
+        `Nodes failed: prepare-source: Audio extraction job 7 failed: ${message}`,
+      );
 
-        expect(world.project()).toMatchObject({
-          config: {
-            source: { failure: { code, message, retryable }, status: 'failed' },
+      expect(world.project()).toMatchObject({
+        config: {
+          source: {
+            failure: {
+              code: 'clip_source_too_long',
+              message,
+              retryable: false,
+            },
+            status: 'failed',
           },
-          error: message,
-          status: 'failed',
-        });
-      },
-    );
+        },
+        error: message,
+        status: 'failed',
+      });
+    });
 
     it('keeps a completed source once clips exist', async () => {
       const world = setup();

@@ -21,7 +21,6 @@ const TOOL_NAMES: ReadonlyArray<{
 }> = [
   { key: 'ffmpeg', pattern: /\bffmpeg\b/i },
   { key: 'ffprobe', pattern: /\bffprobe\b/i },
-  { key: 'yt-dlp', pattern: /\byt-dlp\b/i },
   { key: 'bun', pattern: /\bbunx?\b/i },
   {
     key: 'browser',

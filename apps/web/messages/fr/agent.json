@@ -347,15 +347,14 @@
     "publishViaTikTokAppDescription": "Ajoutez une musique sous licence TikTok ou faites les dernières retouches avant de publier.",
     "published": "Publié",
     "publishing": "Publication…",
-    "ready": "Prêt",
     "reconnectChannel": "Reconnectez le canal pour publier",
     "reconnectChannelAction": "Reconnecter le canal",
     "saving": "Enregistrement…",
     "schedule": "Programmer",
-    "scheduledTime": "Heure programmée",
     "view": "Voir",
     "viewOn": "Voir sur {platform}",
-    "when": "Quand"
+    "when": "Quand",
+    "reschedule": "Reprogrammer"
   },
   "publishPostCard": {
     "awaitingResult": "Publication en cours. Cette carte se met à jour à la fin.",
@@ -737,8 +736,7 @@
       "ffprobe": "Lire la durée et la taille d'une vidéo",
       "genfeed-cli": "Bibliothèque, brouillons et planification",
       "python": "Exécuter des scripts",
-      "speech-to-text": "Sous-titres à partir de l'audio",
-      "yt-dlp": "Récupérer une vidéo de référence depuis un lien"
+      "speech-to-text": "Sous-titres à partir de l'audio"
     }
   },
   "localRunCard": {

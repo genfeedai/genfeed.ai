@@ -1,6 +1,5 @@
 import { translateFromPseudoCatalog } from '@app-tests/next-intl.stub';
 import {
-  ContextSidebarHeaderOutlet,
   ContextSidebarOutlet,
   ContextSidebarProvider,
 } from '@contexts/ui/context-sidebar-context';
@@ -169,7 +168,6 @@ function renderWithSidebar(scope: ActivitiesListProps['scope']) {
         isStatsEnabled={false}
         isFiltersEnabled={false}
       />
-      <ContextSidebarHeaderOutlet testId="rail-header" />
       <ContextSidebarOutlet testId="rail" />
     </ContextSidebarProvider>,
   );
@@ -704,12 +702,8 @@ describe('ActivitiesList', () => {
       await user.click(getActivityRows()[0]);
 
       const panel = await screen.findByTestId('activity-detail-panel');
-      const header = screen.getByTestId('rail-header');
-      const toggle = within(header).getByTestId('activity-toggle-read');
+      const toggle = within(panel).getByTestId('activity-toggle-read');
       expect(toggle).toHaveAccessibleName('Mark as read');
-      expect(
-        within(panel).queryByTestId('activity-toggle-read'),
-      ).not.toBeInTheDocument();
 
       const terms = panel.querySelectorAll('dt');
       expect(terms[0]).toHaveTextContent('Status');
@@ -726,11 +720,9 @@ describe('ActivitiesList', () => {
 
       await user.click(getActivityRows()[0]);
 
-      await screen.findByTestId('activity-detail-panel');
+      const panel = await screen.findByTestId('activity-detail-panel');
       expect(
-        within(screen.getByTestId('rail-header')).getByTestId(
-          'activity-toggle-read',
-        ),
+        within(panel).getByTestId('activity-toggle-read'),
       ).toHaveAccessibleName('Mark as unread');
     });
 

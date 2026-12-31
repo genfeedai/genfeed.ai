@@ -62,13 +62,6 @@ export interface NewThreadButtonProps {
 
 export interface AgentThreadsPanelProps {
   apiService: AgentThreadsPanelApi;
-  /**
-   * The assistant's own page; its row is pinned above the threads. Leave out
-   * where there is no assistant.
-   */
-  assistantHref?: string;
-  /** The assistant is the conversation on screen. */
-  isAssistantOpen?: boolean;
   /** The new thread's page, for a link in place of `onNewThread`. */
   newThreadHref?: string;
   /** The new thread's page is on screen. */

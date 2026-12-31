@@ -20,10 +20,9 @@ const VIDEO_REQUIRED_PLATFORMS: ReadonlySet<string> = new Set([
 /**
  * Platforms whose publisher refuses a post without media (`supportsTextOnly` is
  * false in the publisher service). Every other platform publishes text alone,
- * so LinkedIn, Threads, Reddit and the rest must not be blocked on media.
+ * so Facebook, LinkedIn, Threads, Reddit and the rest must not be blocked on media.
  */
 const MEDIA_REQUIRED_PLATFORMS: ReadonlySet<string> = new Set([
-  Platform.FACEBOOK,
   Platform.INSTAGRAM,
   Platform.PINTEREST,
   Platform.SNAPCHAT,

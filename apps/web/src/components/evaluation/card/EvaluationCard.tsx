@@ -10,7 +10,6 @@ import {
 } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import Card from '@ui/card/Card';
-import type { ProgressTone } from '@ui/primitives';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Progress } from '@ui/primitives/progress';
@@ -20,25 +19,35 @@ import { Text } from '@ui/typography/text';
 import { ArrowUp, ChevronDown, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import CheckRow from '@/components/evaluation/check-row/CheckRow';
 import type { EvaluationCardProps } from '@/props/components/evaluation-card.props';
 
 const UPPERCASE_LETTER_GROUPS_PATTERN = /([A-Z])/g;
 
 const SCORE_THRESHOLDS = [
   {
+    rating: 'excellent',
     tone: 'success',
     bg: 'bg-success/20 text-success',
     min: 90,
     text: 'text-success',
   },
-  { tone: 'info', bg: 'bg-info/20 text-info', min: 70, text: 'text-info' },
   {
+    rating: 'good',
+    tone: 'info',
+    bg: 'bg-info/20 text-info',
+    min: 70,
+    text: 'text-info',
+  },
+  {
+    rating: 'needsWork',
     tone: 'warning',
     bg: 'bg-warning/20 text-warning',
     min: 50,
     text: 'text-warning',
   },
   {
+    rating: 'poor',
     tone: 'destructive',
     bg: 'bg-destructive/20 text-destructive',
     min: 0,
@@ -49,11 +58,17 @@ const SCORE_THRESHOLDS = [
 function getScoreColors(score: number): {
   text: string;
   bg: string;
-  tone: ProgressTone;
+  rating: (typeof SCORE_THRESHOLDS)[number]['rating'];
+  tone: (typeof SCORE_THRESHOLDS)[number]['tone'];
 } {
   const threshold =
     SCORE_THRESHOLDS.find((t) => score >= t.min) ?? SCORE_THRESHOLDS[3];
-  return { bg: threshold.bg, text: threshold.text, tone: threshold.tone };
+  return {
+    bg: threshold.bg,
+    rating: threshold.rating,
+    text: threshold.text,
+    tone: threshold.tone,
+  };
 }
 
 const FACTOR_LABELS: Record<string, string> = {
@@ -170,7 +185,6 @@ export default function EvaluationCard({
   const [isScoresCollapsed, setIsScoresCollapsed] = useState(false);
   const [isAnalysisCollapsed, setIsAnalysisCollapsed] = useState(false);
   const [isSuggestionsCollapsed, setIsSuggestionsCollapsed] = useState(true);
-  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
   const contentTypeLabel = CONTENT_TYPE_LABELS[contentType] ?? 'Content';
 
@@ -262,91 +276,52 @@ export default function EvaluationCard({
     const hasRun = Boolean(evaluation) && !isFailed;
     const overallScore = evaluationData?.overallScore ?? 0;
 
+    const status = isRunning
+      ? translate('running')
+      : isPublished && !isCompleted
+        ? translate('notRun')
+        : undefined;
+
     return (
-      <div className="flex flex-col gap-2" data-testid="evaluation-row">
-        <div className="flex items-center gap-3">
-          <span className="min-w-0 flex-1 truncate text-sm font-medium">
-            {translate('qualityEvaluation')}
-          </span>
-          {isCompleted && !isRunning ? (
-            <span
-              className={cn(
-                'px-2 py-0.5 text-xs font-semibold tabular-nums',
-                getScoreColors(overallScore).bg,
-              )}
-            >
-              {overallScore}/100
-            </span>
-          ) : (
-            <span className="text-xs text-muted-foreground">
-              {isRunning
-                ? translate('running')
-                : isFailed
-                  ? translate('failed')
-                  : translate('notRun')}
-            </span>
-          )}
-          {isPublished ? null : (
-            <Button
-              variant={ButtonVariant.SECONDARY}
-              size={ButtonSize.SM}
-              icon={<ArrowUp />}
-              label={hasRun ? translate('rerun') : translate('run')}
-              ariaLabel={
-                hasRun
-                  ? translate('rerunEvaluation')
-                  : translate('runEvaluation')
+      <CheckRow
+        action={
+          isPublished
+            ? undefined
+            : {
+                label: hasRun ? translate('rerun') : translate('run'),
+                onClick: () => void onEvaluate(),
               }
-              onClick={onEvaluate}
-              isLoading={isRunning}
-              isDisabled={isRunning}
-            />
-          )}
-        </div>
-        {isCompleted && !isRunning ? (
-          <>
-            <Button
-              type="button"
-              onClick={() => setIsDetailsOpen(!isDetailsOpen)}
-              variant={ButtonVariant.GHOST}
-              size={ButtonSize.INLINE}
-              withWrapper={false}
-              ariaLabel={translate('toggleDetails')}
-              className="w-fit"
-            >
-              <ChevronDown
-                className={cn(
-                  'size-3.5 transition-transform',
-                  !isDetailsOpen && '-rotate-90',
-                )}
-              />
-              {translate('details')}
-            </Button>
-            {isDetailsOpen ? (
-              <EvaluationCardContent
-                evaluation={evaluation}
-                contentTypeLabel={contentTypeLabel}
-                isEvaluating={isEvaluating}
-                isPublished={isPublished}
-                isCardCollapsed={false}
-                lowestScores={lowestScores}
-                isScoresCollapsed={isScoresCollapsed}
-                setIsScoresCollapsed={setIsScoresCollapsed}
-                isAnalysisCollapsed={isAnalysisCollapsed}
-                setIsAnalysisCollapsed={setIsAnalysisCollapsed}
-                isSuggestionsCollapsed={isSuggestionsCollapsed}
-                setIsSuggestionsCollapsed={setIsSuggestionsCollapsed}
-                onEvaluate={onEvaluate}
-              />
-            ) : null}
-          </>
-        ) : null}
-        {isFailed && !isRunning ? (
-          <p className="text-xs text-destructive">
-            {translate('evaluationFailed')}
-          </p>
-        ) : null}
-      </div>
+        }
+        description={translate('rates')}
+        details={
+          <EvaluationCardContent
+            evaluation={evaluation}
+            contentTypeLabel={contentTypeLabel}
+            isEvaluating={isEvaluating}
+            isPublished={isPublished}
+            isCardCollapsed={false}
+            isScoresCollapsed={isScoresCollapsed}
+            isAnalysisCollapsed={isAnalysisCollapsed}
+            isSuggestionsCollapsed={isSuggestionsCollapsed}
+            lowestScores={lowestScores}
+            onEvaluate={onEvaluate}
+            setIsScoresCollapsed={setIsScoresCollapsed}
+            setIsAnalysisCollapsed={setIsAnalysisCollapsed}
+            setIsSuggestionsCollapsed={setIsSuggestionsCollapsed}
+          />
+        }
+        detailsLabel={translate('details')}
+        fixes={evaluationData?.analysis?.suggestions}
+        name={translate('quality')}
+        notice={
+          isFailed && !isRunning ? translate('evaluationFailed') : undefined
+        }
+        rating={translate(`ratings.${getScoreColors(overallScore).rating}`)}
+        score={isCompleted ? overallScore : null}
+        status={status}
+        testId="evaluation-row"
+        tone={getScoreColors(overallScore).tone}
+      />
     );
   }
 
@@ -644,10 +619,7 @@ function EvaluationCardContent({
           {!isSuggestionsCollapsed && (
             <div className="space-y-2">
               {analysis?.suggestions?.map((suggestion) => (
-                <div
-                  key={suggestion}
-                  className="text-xs p-2 bg-primary/5 border border-primary/20"
-                >
+                <div key={suggestion} className="text-xs text-foreground/70">
                   {suggestion}
                 </div>
               ))}

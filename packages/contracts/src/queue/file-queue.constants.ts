@@ -14,7 +14,6 @@ export const FILE_JOB_TYPES = {
   CONVERT_TO_PORTRAIT: 'convert-to-portrait',
   DOWNLOAD_FILE: 'download-file',
   EXTRACT_REFERENCE_FRAMES: 'extract-reference-frames',
-  HOOK_REMIX: 'hook-remix',
   IMAGE_TO_VIDEO: 'image-to-video',
   KEN_BURNS_EFFECT: 'ken-burns-effect',
   MERGE_VIDEOS: 'merge-videos',

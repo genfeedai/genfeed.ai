@@ -2316,6 +2316,9 @@ contentLearningPolicyVersions ContentLearningPolicyVersion[]
   /// Import the account's existing posts after it connects. Chosen at
   /// connect; null means no choice was made, which imports.
   isHistoryImportRequested        Boolean?
+  /// YouTube: when the data stored for this channel is deleted, after a
+  /// disconnect or a removal of access at Google. Cleared by a reconnect.
+  dataDeletionDueAt               DateTime?
   /// Convert a video that breaks this channel's limits when its post is
   /// scheduled, instead of blocking the post (#13626).
   isVideoAutoConvertEnabled       Boolean            @default(false)
@@ -2347,6 +2350,7 @@ contentLearningPolicyVersions ContentLearningPolicyVersion[]
 
   @@unique([id, organizationId], map: "credentials_id_organizationId_key")
   @@index([oauthTokenHash])
+  @@index([platform, dataDeletionDueAt], map: "credentials_data_deletion_due_idx")
   @@index([organizationId, brandId, isDeleted, warmupState], map: "credentials_warmup_state_idx")
   @@index([brandId, platform, isDeleted, isConnected, createdAt], map: "credentials_brand_platform_connected_idx")
   // Account identity is (brandId, platform, externalId). The partial unique index

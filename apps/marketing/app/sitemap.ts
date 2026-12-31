@@ -265,12 +265,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     {
       changeFrequency: 'weekly',
       priority: 0.9,
-      url: 'https://genfeed.ai/tools/youtube-clipper',
+      url: 'https://genfeed.ai/tools/video-clipper',
     },
     {
       changeFrequency: 'weekly',
       priority: 0.9,
-      url: 'https://genfeed.ai/tools/youtube-long-form',
+      url: 'https://genfeed.ai/tools/video-to-article',
     },
     ...(IS_YOUTUBE_OUTLIERS_PAUSED
       ? []

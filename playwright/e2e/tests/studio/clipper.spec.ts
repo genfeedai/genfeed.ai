@@ -400,6 +400,35 @@ test.describe('Clip Factory', () => {
     ).toBeVisible();
   });
 
+  test('asks for a brand on All brands and reopens the project once one is picked', async ({
+    authenticatedPage,
+  }) => {
+    await mockGetProject(authenticatedPage, 'completed');
+    await authenticatedPage.goto(`${CLIPPER_URL}/${MOCK_PROJECT_ID}`);
+    await expectConversationOutputLayout(authenticatedPage);
+
+    const scopeSwitcher = authenticatedPage.getByTestId(
+      'scope-switcher-trigger',
+    );
+    await scopeSwitcher.click();
+    await authenticatedPage.getByRole('option', { name: 'All brands' }).click();
+
+    await expect(authenticatedPage).toHaveURL(
+      new RegExp(`/~/clipper/${MOCK_PROJECT_ID}$`),
+    );
+    await expect(
+      authenticatedPage.getByRole('heading', { name: 'Select a brand' }),
+    ).toBeVisible();
+
+    await scopeSwitcher.click();
+    await authenticatedPage.getByRole('option', { name: /Brand 1/ }).click();
+
+    await expect(authenticatedPage).toHaveURL(
+      new RegExp(`${CLIPPER_URL}/${MOCK_PROJECT_ID}$`),
+    );
+    await expectConversationOutputLayout(authenticatedPage);
+  });
+
   test('restores a pasted YouTube URL after reload', async ({
     authenticatedPage,
   }) => {

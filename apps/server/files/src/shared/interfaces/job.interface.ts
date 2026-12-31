@@ -258,7 +258,6 @@ export interface JobResult {
   s3Key?: string;
   url?: string;
   sourceS3Key?: string;
-  sourceDurationSeconds?: number;
   sourceUrl?: string;
   duration?: number;
   width?: number;

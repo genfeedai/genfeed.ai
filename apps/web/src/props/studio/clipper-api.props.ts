@@ -2,7 +2,6 @@ import type { AvatarRenderQuality } from '@genfeedai/contracts/constants';
 import type {
   AgentClipperRunIdentity,
   ClipProcessingFlow,
-  ClipperDraftSourceKind,
   ClipperLibraryLinkStatus,
   HookClipApprovalAction,
   HookClipApprovalStatus,
@@ -37,15 +36,6 @@ export interface ClipperApiClient {
     highlightId: string,
     payload: RewriteHighlightPayload,
   ): Promise<RewriteHighlightResponse>;
-}
-
-export interface AnalyzeVideoPayload {
-  brandId?: string;
-  draftProjectId?: string;
-  youtubeUrl: string;
-  maxClips: number;
-  minViralityScore: number;
-  language: string;
 }
 
 export interface AnalyzeVideoResponse {
@@ -88,20 +78,7 @@ export interface SubmitHookApprovalPayload {
   feedback?: string;
 }
 
-export interface CreateFromYoutubePayload {
-  avatarId?: string;
-  avatarProvider?: string;
-  brandId?: string;
-  draftProjectId?: string;
-  language: string;
-  maxClips: number;
-  minViralityScore: number;
-  mode: ClipperResultMode;
-  voiceId?: string;
-  youtubeUrl: string;
-}
-
-export interface CreateFromYoutubeResponse {
+export interface StartClipperSourceResponse {
   batchJobId: string;
   estimatedClips: number;
   identity?: AgentClipperRunIdentity;
@@ -131,8 +108,6 @@ export interface SaveClipperDraftPayload {
   maxClips: number;
   minViralityScore: number;
   mode: ClipperResultMode;
-  sourceKind: ClipperDraftSourceKind;
-  youtubeUrl: string;
 }
 
 /** The latest form state waiting to be autosaved onto a draft. */

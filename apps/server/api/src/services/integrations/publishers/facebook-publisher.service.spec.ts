@@ -67,7 +67,7 @@ describe('FacebookPublisherService', () => {
     name: 'Test Page',
   };
 
-  // Mock post for text-only (not supported on Facebook)
+  // Mock post for text-only
   const mockTextPost = {
     id: mockPostId,
     brandId: mockBrandId,
@@ -183,6 +183,7 @@ describe('FacebookPublisherService', () => {
         {
           provide: FacebookService,
           useValue: {
+            createTextPost: vi.fn(),
             getUserPages: vi.fn(),
             postComment: vi.fn(),
             uploadImage: vi.fn(),
@@ -214,8 +215,8 @@ describe('FacebookPublisherService', () => {
       expect(service.platform).toBe(CredentialPlatform.FACEBOOK);
     });
 
-    it('should NOT support text-only posts', () => {
-      expect(service.supportsTextOnly).toBe(false);
+    it('should support text-only posts', () => {
+      expect(service.supportsTextOnly).toBe(true);
     });
 
     it('should support images', () => {
@@ -274,16 +275,52 @@ describe('FacebookPublisherService', () => {
       facebookService.getUserPages.mockResolvedValue([mockPageResponse]);
     });
 
-    describe('text-only posts (not supported)', () => {
-      it('should return failed result for text-only posts', async () => {
-        const context = createPublishContext(mockTextPost);
+    describe('text-only posts', () => {
+      it('publishes the plain text to the connected Page', async () => {
+        facebookService.createTextPost.mockResolvedValue('page_post-2');
 
-        const result = await service.publish(context);
+        const result = await service.publish(
+          createPublishContext(mockTextPost),
+        );
+
+        expect(result).toMatchObject({
+          externalId: 'page_post-2',
+          success: true,
+          url: 'https://www.facebook.com/page_post-2',
+        });
+        expect(facebookService.createTextPost).toHaveBeenCalledWith(
+          mockPageId,
+          mockPageResponse.accessToken,
+          'Test Facebook content',
+        );
+      });
+
+      it('refuses a post with neither text nor media', async () => {
+        const result = await service.publish(
+          createPublishContext({
+            ...mockTextPost,
+            description: '<p> </p>',
+          } as unknown as PostEntity),
+        );
 
         expect(result.success).toBe(false);
-        expect(result.error).toContain('does not support text-only posts');
-        expect(result.executionState).toBe(TargetExecutionState.FAILED);
+        expect(result.error).toBe('Facebook posts need text or media');
       });
+
+      it.each([PostCategory.IMAGE, PostCategory.VIDEO])(
+        'refuses a %s post that lost its media',
+        async (category) => {
+          const result = await service.publish(
+            createPublishContext({
+              ...mockTextPost,
+              category,
+            } as unknown as PostEntity),
+          );
+
+          expect(result.success).toBe(false);
+          expect(result.error).toContain('need their media attached');
+        },
+      );
     });
 
     describe('image posts', () => {
@@ -784,22 +821,6 @@ describe('FacebookPublisherService', () => {
   });
 
   describe('validation', () => {
-    it('should fail validation for text-only posts', () => {
-      const context = createPublishContext(mockTextPost);
-      const mediaInfo: MediaInfo = {
-        hasIngredients: false,
-        ingredientIds: [],
-        isCarousel: false,
-        isImagePost: false,
-        mediaUrls: [],
-      };
-
-      const result = service['validatePost'](context, mediaInfo);
-
-      expect(result.valid).toBe(false);
-      expect(result.error).toContain('does not support text-only posts');
-    });
-
     it('should fail validation for carousel posts', () => {
       const context = createPublishContext(mockCarouselPost);
       const mediaInfo: MediaInfo = {

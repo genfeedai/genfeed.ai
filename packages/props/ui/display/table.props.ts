@@ -57,8 +57,6 @@ export interface TableRowSidebar<T> {
   getId: (item: T) => string;
   getTitle: (item: T) => string;
   getSubtitle?: (item: T) => string | undefined;
-  /** `render` starts with the record's title, so the sidebar adds none. */
-  hasOwnTitle?: boolean;
   /** The record's detail, rendered inside the sidebar. */
   render: (item: T) => ReactNode;
 }

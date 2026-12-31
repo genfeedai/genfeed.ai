@@ -45,7 +45,9 @@ export function MediaTile({
   const storedAspect =
     item.width && item.height ? item.width / item.height : undefined;
   const tileAspect = intrinsic
-    ? (loadedAspect ?? storedAspect ?? (isVideo ? fallbackAspect : undefined))
+    ? (loadedAspect ??
+      storedAspect ??
+      (isVideo || presentation === 'media' ? fallbackAspect : undefined))
     : undefined;
   const src = item.thumbnailUrl ?? item.url;
   const label = item.kind.replace('_', ' ');
@@ -63,15 +65,22 @@ export function MediaTile({
         tileAspect
           ? {
               aspectRatio: tileAspect,
-              ...(intrinsic && mediaMaxHeight
+              ...(presentation === 'media' && mediaMaxHeight
                 ? {
-                    marginInline: 'auto',
-                    maxHeight: mediaMaxHeight,
-                    maxWidth: `calc(${mediaMaxHeight} * ${tileAspect})`,
-                    // Auto margins stop a flex parent from stretching it.
-                    width: '100%',
+                    // As wide as its full height needs, so what sits beside it
+                    // stays close to a narrow picture.
+                    maxWidth: '100%',
+                    width: `calc(${mediaMaxHeight} * ${tileAspect})`,
                   }
-                : undefined),
+                : intrinsic && mediaMaxHeight
+                  ? {
+                      marginInline: 'auto',
+                      maxHeight: mediaMaxHeight,
+                      maxWidth: `calc(${mediaMaxHeight} * ${tileAspect})`,
+                      // Auto margins stop a flex parent from stretching it.
+                      width: '100%',
+                    }
+                  : undefined),
             }
           : undefined
       }
@@ -138,7 +147,11 @@ export function MediaTile({
           src={src}
           alt={item.alt ?? translate('mediaAlt', { count: index + 1 })}
           fill
-          sizes="(max-width: 768px) 100vw, 360px"
+          sizes={
+            presentation === 'media'
+              ? '(max-width: 768px) 100vw, 50vw'
+              : '(max-width: 768px) 100vw, 360px'
+          }
           className="object-cover outline-media"
         />
       ) : (

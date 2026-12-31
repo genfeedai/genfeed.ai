@@ -6,31 +6,29 @@ import { renderCaptions } from '@files/processors/video-captions.util';
 import {
   isFinalAttempt,
   isRawCutJob,
-  isYoutubeUrl,
   releaseRenderFiles,
+  sourceTooLongMessage,
   toJobProgress,
 } from '@files/processors/video-processor.util';
 import { ChannelVideoJobService } from '@files/services/channel-video/channel-video-job.service';
 import { ClipperReferenceFrameExtractionService } from '@files/services/clipper-reference-frames/clipper-reference-frame-extraction.service';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
-import type { HookRemixJobData } from '@files/services/hook-remix/hook-remix.interfaces';
-import { HookRemixService } from '@files/services/hook-remix/hook-remix.service';
 import { S3Service } from '@files/services/s3/s3.service';
 import { VideoCompletionPublisherService } from '@files/services/video-completion/video-completion-publisher.service';
 import { VideoMergeJobService } from '@files/services/video-merge/video-merge-job.service';
 import { WebSocketService } from '@files/services/websocket/websocket.service';
-import { YtDlpService } from '@files/services/ytdlp/ytdlp.service';
 import type { FFmpegProgress } from '@files/shared/interfaces/ffmpeg.interfaces';
 import {
   JobResult,
   VideoJobData,
 } from '@files/shared/interfaces/job.interface';
 import { FontFamily } from '@genfeedai/contracts';
-import { CLIPPER_SOURCE_MAX_DURATION_SECONDS } from '@genfeedai/contracts/constants';
+import { YOUTUBE_DOWNLOAD_REFUSAL } from '@genfeedai/contracts/interfaces';
 import {
   FILE_JOB_TYPES as JOB_TYPES,
   FILE_QUEUE_NAMES as QUEUE_NAMES,
 } from '@genfeedai/contracts/queue';
+import { isYouTubeSourceUrl } from '@genfeedai/helpers/utm/youtube-url.helper';
 import { withLongJobWorkerOptions } from '@libs/jobs/bullmq-worker-lock.options';
 import { LoggerService } from '@libs/logger/logger.service';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
@@ -43,14 +41,12 @@ const VIDEO_WORKER = withLongJobWorkerOptions({ concurrency: 2 });
 export class VideoProcessor extends WorkerHost {
   constructor(
     @Inject(FFmpegService) private ffmpegService: FFmpegService,
-    @Inject(HookRemixService) private hookRemixService: HookRemixService,
     private readonly videoMergeJobService: VideoMergeJobService,
     @Inject(S3Service) private s3Service: S3Service,
     @Inject(WebSocketService) private webSocketService: WebSocketService,
     private readonly videoCompletionPublisher: VideoCompletionPublisherService,
     private readonly logger: LoggerService,
     private readonly clipperReferenceFrameExtractionService: ClipperReferenceFrameExtractionService,
-    private readonly ytDlpService: YtDlpService,
     private readonly channelVideoJobService: ChannelVideoJobService,
   ) {
     super();
@@ -88,8 +84,6 @@ export class VideoProcessor extends WorkerHost {
         return await this.handleVideoToAudio(job);
       case JOB_TYPES.EXTRACT_REFERENCE_FRAMES:
         return await this.handleExtractReferenceFrames(job);
-      case JOB_TYPES.HOOK_REMIX:
-        return await this.handleHookRemix(job);
       default:
         throw new Error(`Unknown video job type: ${job.name}`);
     }
@@ -728,39 +722,9 @@ export class VideoProcessor extends WorkerHost {
     let sourceS3Key: string | undefined;
 
     try {
-      let sourceDurationSeconds: number | undefined;
       let sourceUrl: string | undefined;
-      if (isYoutubeUrl(params.inputPath)) {
-        const maxDurationSeconds = Math.min(
-          params.maxDurationSeconds ?? CLIPPER_SOURCE_MAX_DURATION_SECONDS,
-          CLIPPER_SOURCE_MAX_DURATION_SECONDS,
-        );
-        // Only a caller that set its own limit gets the refusal before the
-        // download; the 6 hour limit keeps its check on the stored file.
-        await (params.maxDurationSeconds === undefined
-          ? this.ytDlpService.downloadVideo(params.inputPath, inputPath)
-          : this.ytDlpService.downloadVideo(params.inputPath, inputPath, {
-              maxDurationSeconds,
-            }));
-        const sourceMetadata =
-          await this.ffmpegService.getVideoMetadata(inputPath);
-        const parsedSourceDuration = Number(sourceMetadata.format?.duration);
-        sourceDurationSeconds = Number.isFinite(parsedSourceDuration)
-          ? parsedSourceDuration
-          : undefined;
-        if (
-          sourceDurationSeconds !== undefined &&
-          sourceDurationSeconds > maxDurationSeconds
-        ) {
-          throw new UnrecoverableError(
-            params.maxDurationSeconds === undefined
-              ? 'Clip sources may be up to 6 hours long.'
-              : YtDlpService.sourceTooLongMessage(maxDurationSeconds),
-          );
-        }
-        sourceS3Key = this.s3Service.generateS3Key('videos', ingredientId);
-        await this.s3Service.uploadFile(sourceS3Key, inputPath, 'video/mp4');
-        sourceUrl = this.s3Service.getPublicUrl(sourceS3Key);
+      if (isYouTubeSourceUrl(params.inputPath)) {
+        throw new UnrecoverableError(YOUTUBE_DOWNLOAD_REFUSAL);
       } else if (
         params.materializeSource &&
         !params.s3Key &&
@@ -791,7 +755,7 @@ export class VideoProcessor extends WorkerHost {
           // An unreadable length is refused too: this limit bounds paid work.
           if (!(Number(format?.duration) <= params.maxDurationSeconds)) {
             throw new UnrecoverableError(
-              YtDlpService.sourceTooLongMessage(params.maxDurationSeconds),
+              sourceTooLongMessage(params.maxDurationSeconds),
             );
           }
         }
@@ -816,7 +780,6 @@ export class VideoProcessor extends WorkerHost {
       return {
         outputPath,
         s3Key,
-        sourceDurationSeconds,
         sourceS3Key,
         sourceUrl,
         success: true,
@@ -830,7 +793,7 @@ export class VideoProcessor extends WorkerHost {
           await this.s3Service.deleteFile(sourceS3Key);
         } catch (cleanupError: unknown) {
           this.logger.error(
-            `Failed to delete orphaned YouTube source ${sourceS3Key}: ${getErrorMessage(cleanupError)}`,
+            `Failed to delete orphaned stored source ${sourceS3Key}: ${getErrorMessage(cleanupError)}`,
           );
         }
       }
@@ -860,43 +823,5 @@ export class VideoProcessor extends WorkerHost {
       });
 
     return { referenceFrames, success: true };
-  }
-
-  async handleHookRemix(job: Job<VideoJobData>): Promise<JobResult> {
-    this.logger.log(`Processing hook remix job ${job.id}`);
-
-    try {
-      const hookRemixData: HookRemixJobData = {
-        brandId: job.data.params.s3Key || '',
-        ctaVideoUrl: job.data.params.inputPath || '',
-        hookDurationSeconds: job.data.params.duration || 5,
-        jobId: job.data.ingredientId,
-        organizationId: job.data.organizationId,
-        userId: job.data.userId,
-        youtubeUrl: job.data.params.videoPath || '',
-      };
-
-      const result =
-        await this.hookRemixService.processHookRemix(hookRemixData);
-
-      if (!result.success) {
-        throw new Error(result.error || 'Hook remix processing failed');
-      }
-
-      return {
-        duration: result.duration,
-        height: result.height,
-        outputPath: result.s3Url,
-        s3Key: result.s3Key,
-        size: result.size,
-        success: true,
-        width: result.width,
-      };
-    } catch (error: unknown) {
-      const message = getErrorMessage(error);
-      this.logger.error(`Hook remix job ${job.id} failed: ${message}`);
-      await this.videoCompletionPublisher.publishFinalFailure(job, message);
-      throw error;
-    }
   }
 }

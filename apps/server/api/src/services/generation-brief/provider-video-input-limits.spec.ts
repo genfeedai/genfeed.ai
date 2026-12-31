@@ -9,7 +9,10 @@ import {
 } from '@api/services/generation-brief/provider-video-input-limits';
 import { REMAINING_VIDEO_GENERATION_BRIEF_FAMILIES } from '@api/services/generation-brief/remaining-video-generation-brief-families';
 import { videoGenerationBriefSchema } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  MODEL_KEYS,
+  SOURCE_VIDEO_EDIT_LIMITS,
+} from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
 
 interface RecordedSchema {
@@ -40,6 +43,20 @@ const MODELS = [
     modelKey: MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
   },
 ] as const;
+
+describe('the limits the page states', () => {
+  it.each(MODELS)('are the ones $file is checked with', ({ modelKey }) => {
+    const limits = requireProviderVideoInputLimits(modelKey);
+
+    // The same objects, not equal copies that can drift apart.
+    expect(limits.referenceVideoSeconds).toBe(
+      SOURCE_VIDEO_EDIT_LIMITS[modelKey].seconds,
+    );
+    expect(limits.referenceVideoSidePx).toBe(
+      SOURCE_VIDEO_EDIT_LIMITS[modelKey].sidePx,
+    );
+  });
+});
 
 function familyFor(modelKey: string) {
   const family = REMAINING_VIDEO_GENERATION_BRIEF_FAMILIES.find((entry) =>

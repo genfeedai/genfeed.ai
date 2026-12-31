@@ -36,7 +36,6 @@
     "loadingContent": "Inhalte werden geladen…",
     "views": "Aufrufe",
     "likes": "Likes",
-    "remix": "Remixen",
     "soundDescription": "In den erfassten Videos beobachtete Sounds, mit abspielbaren Beispielen.",
     "observedVideos": "beobachtete Videos",
     "uses": "Verwendungen",
@@ -718,18 +717,21 @@
   },
   "evaluationCard": {
     "persuasion": "Überzeugungskraft",
-    "qualityEvaluation": "Qualitätsbewertung",
     "running": "Läuft…",
-    "failed": "Fehlgeschlagen",
     "notRun": "Nicht ausgeführt",
     "rerun": "Erneut ausführen",
     "run": "Ausführen",
-    "rerunEvaluation": "Bewertung erneut ausführen",
-    "runEvaluation": "Bewertung ausführen",
-    "toggleDetails": "Bewertungsdetails ein- oder ausblenden",
     "details": "Details",
     "evaluationFailed": "Die Bewertung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
-    "evaluatedPrefix": "Bewertet "
+    "evaluatedPrefix": "Bewertet ",
+    "quality": "Qualität",
+    "rates": "Bewertet technische Qualität, Markenpassung, Engagement und Überzeugungskraft.",
+    "ratings": {
+      "excellent": "Ausgezeichnet",
+      "good": "Gut",
+      "needsWork": "Verbesserungsbedarf",
+      "poor": "Schwach"
+    }
   },
   "scopeSwitcher": {
     "createUnavailable": "Organisationen können nicht erstellt werden. Prüfe dein Konto und deinen Netzwerkzugriff.",
@@ -1058,7 +1060,6 @@
     "downloadCover": "Cover herunterladen"
   },
   "seoScorecard": {
-    "seoScore": "SEO-Score",
     "notScored": "Nicht bewertet",
     "scoring": "Wird bewertet",
     "score": "Bewerten",
@@ -1066,7 +1067,6 @@
     "actionSeo": "SEO {action}",
     "saveBeforeScoringSeo": "Speichern Sie Änderungen, bevor Sie den SEO-Score berechnen",
     "saveBeforeScoring": "Speichern Sie Ihre Änderungen vor der Bewertung.",
-    "toggleDetails": "SEO-Details ein- oder ausblenden",
     "details": "Details",
     "words": "{count} Wörter",
     "flesch": "Flesch {score}",
@@ -1092,7 +1092,10 @@
       "good": "Gut",
       "needsWork": "Verbesserungsbedarf",
       "poor": "Schwach"
-    }
+    },
+    "seo": "SEO",
+    "rates": "Bewertet Keywords, Struktur, Lesbarkeit, Metadaten, Links und Medien.",
+    "scoreAgain": "Neu bewerten"
   },
   "postRemoval": {
     "titleOne": "Beitrag löschen",
@@ -1177,12 +1180,13 @@
     },
     "tabsLabel": "Abschnitte des Beitrags",
     "tabs": {
-      "publish": "Veröffentlichen",
+      "publish": "Beitrag",
       "published": "Veröffentlicht",
+      "schedule": "Planen",
       "checks": "Prüfungen",
-      "engagement": "Engagement",
       "performance": "Leistung",
-      "details": "Details"
+      "details": "Details",
+      "typicalViews": "Typische Aufrufe"
     },
     "tiktokSettings": "TikTok-Einstellungen",
     "youtubeSettings": "YouTube-Einstellungen",
@@ -1233,14 +1237,14 @@
       "hint": "Der Beitrag bleibt im sozialen Netzwerk online. Nur die Genfeed-Profilseite listet ihn nicht mehr auf."
     },
     "links": "Links",
-    "linksTracked": "Verfolgt",
-    "linksNotTracked": "Nicht verfolgt",
-    "trackLinks": "Links in diesem Beitrag verfolgen",
-    "trackLinksHelp": "Links werden beim Veröffentlichen zu Kurzlinks, die Klicks zählen. Wenn dies aus ist, werden Links wie geschrieben veröffentlicht und YouTube-Links bleiben sauber.",
+    "trackLinks": "Links verfolgen",
+    "trackLinksHelp": "Zählt Klicks, sobald der Beitrag live ist.",
     "trackLinksError": "Die Link-Einstellung konnte nicht gespeichert werden.",
     "linkClicks": "Klicks",
     "linkUniqueClicks": "Eindeutige Klicks",
-    "linkStatsError": "Die Link-Klicks konnten nicht geladen werden."
+    "linkStatsError": "Die Link-Klicks konnten nicht geladen werden.",
+    "typicalViews": "Typische Aufrufe",
+    "typicalViewsBasis": "Median der letzten {count} {format, select, video {Videos} image {Bildbeiträge} article {Artikel} other {Textbeiträge}} dieses Kontos. Tatsächliche Ergebnisse können abweichen."
   },
   "generationFeedback": {
     "prompt": "Passt das zur Marke?",
@@ -2122,5 +2126,9 @@
       "PUBLIC": "Jeder",
       "USER": "Nur ich"
     }
+  },
+  "noticeQueue": {
+    "next": "Nächster Hinweis",
+    "position": "{current} von {total}"
   }
 }

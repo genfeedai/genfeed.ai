@@ -1,6 +1,5 @@
 'use client';
 
-import { ContextSidebarHeaderSlot } from '@contexts/ui/context-sidebar-context';
 import {
   ButtonSize,
   ButtonVariant,
@@ -278,25 +277,6 @@ export default function ActivityDetailPanel({
 
   return (
     <div className="flex flex-col" data-testid="activity-detail-panel">
-      <ContextSidebarHeaderSlot>
-        <Button
-          ariaLabel={markReadLabel}
-          data-testid="activity-toggle-read"
-          icon={
-            activity.isRead ? (
-              <Circle className="size-4" />
-            ) : (
-              <Check className="size-4" />
-            )
-          }
-          onClick={() => onToggleRead(activity.id)}
-          size={ButtonSize.ICON}
-          tooltip={markReadLabel}
-          variant={ButtonVariant.GHOST}
-          withWrapper={false}
-        />
-      </ContextSidebarHeaderSlot>
-
       <div className="flex flex-col gap-5 p-4">
         {videoUrl ? (
           <VideoPlayer
@@ -352,43 +332,52 @@ export default function ActivityDetailPanel({
           }
         />
 
-        {openHref || postLink ? (
-          <div className="flex flex-wrap gap-2">
-            {openHref ? (
-              <Button
-                asChild
-                icon={<ExternalLink className="size-3.5" />}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.SECONDARY}
-              >
-                <Link href={openHref}>
-                  {translate(getOpenLabelKey(activity))}
-                </Link>
-              </Button>
-            ) : null}
-            {postLink ? (
-              <Button
-                asChild
-                ariaLabel={translate('detailViewOnNetwork', {
-                  platform: getPostsPlatformLabel(postLink.platform),
-                })}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.SECONDARY}
-              >
-                <a
-                  href={postLink.url}
-                  rel="noopener noreferrer"
-                  target="_blank"
-                >
-                  {getPlatformIcon(postLink.platform, 'size-4') ?? (
-                    <ExternalLink className="size-4" />
-                  )}
-                  {translate('detailView')}
-                </a>
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {openHref ? (
+            <Button
+              asChild
+              icon={<ExternalLink className="size-3.5" />}
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+            >
+              <Link href={openHref}>
+                {translate(getOpenLabelKey(activity))}
+              </Link>
+            </Button>
+          ) : null}
+          {postLink ? (
+            <Button
+              asChild
+              ariaLabel={translate('detailViewOnNetwork', {
+                platform: getPostsPlatformLabel(postLink.platform),
+              })}
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+            >
+              <a href={postLink.url} rel="noopener noreferrer" target="_blank">
+                {getPlatformIcon(postLink.platform, 'size-4') ?? (
+                  <ExternalLink className="size-4" />
+                )}
+                {translate('detailView')}
+              </a>
+            </Button>
+          ) : null}
+          <Button
+            data-testid="activity-toggle-read"
+            icon={
+              activity.isRead ? (
+                <Circle className="size-3.5" />
+              ) : (
+                <Check className="size-3.5" />
+              )
+            }
+            label={markReadLabel}
+            onClick={() => onToggleRead(activity.id)}
+            size={ButtonSize.SM}
+            variant={ButtonVariant.SECONDARY}
+            withWrapper={false}
+          />
+        </div>
 
         <Collapsible>
           <CollapsibleTrigger

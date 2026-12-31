@@ -15,6 +15,8 @@ import {
 } from '@ui/posts/platform-preview/PlatformPreview.data';
 import GenericPlatformPreviewRenderer, {
   CompactPreviewRenderer,
+  MediaPreviewRenderer,
+  TextPreviewRenderer,
 } from '@ui/posts/platform-preview/PlatformPreviewFallback';
 import XPreviewRenderer, {
   FacebookPreviewRenderer,
@@ -66,6 +68,13 @@ export const PLATFORM_PREVIEW_RENDERERS: Partial<
   [CredentialPlatform.THREADS]: ThreadsPreviewRenderer,
   [CredentialPlatform.YOUTUBE]: YouTubePreviewRenderer,
 };
+
+/** The layouts that look the same on every network. */
+const PRESENTATION_RENDERERS = {
+  compact: CompactPreviewRenderer,
+  media: MediaPreviewRenderer,
+  text: TextPreviewRenderer,
+} satisfies Record<string, PlatformPreviewRenderer>;
 
 export function hasDedicatedPlatformPreviewRenderer(
   platform: CredentialPlatform | string,
@@ -151,7 +160,10 @@ export default function PlatformPreview({
   const activeTarget =
     resolvedTargets.find((item) => item.id === selectedTargetId) ??
     resolvedTargets[0];
-  const Renderer = getPlatformPreviewRenderer(activeTarget.platform);
+  const Renderer =
+    presentation === 'full'
+      ? getPlatformPreviewRenderer(activeTarget.platform)
+      : PRESENTATION_RENDERERS[presentation];
 
   return (
     <section
@@ -202,11 +214,7 @@ export default function PlatformPreview({
           isPublished,
         }}
       >
-        {presentation === 'compact' ? (
-          <CompactPreviewRenderer target={activeTarget} />
-        ) : (
-          <Renderer target={activeTarget} />
-        )}
+        <Renderer target={activeTarget} />
       </PreviewPresentation.Provider>
     </section>
   );

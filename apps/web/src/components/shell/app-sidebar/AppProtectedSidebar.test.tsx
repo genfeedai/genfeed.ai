@@ -129,7 +129,6 @@ vi.mock('@/components/shell/app-rail/RailAccount', () => ({
 }));
 vi.mock('@/components/workspace-shell/AgentThreadsPanel', () => ({
   default: ({
-    assistantHref,
     brandId,
     isNewThreadOpen,
     newThreadHref,
@@ -144,7 +143,6 @@ vi.mock('@/components/workspace-shell/AgentThreadsPanel', () => ({
           New thread
         </a>
       ) : null}
-      {assistantHref ? <a href={assistantHref}>Assistant</a> : null}
       {paging?.hasMore ? (
         <button onClick={() => paging.loadMore(brandId ?? null)} type="button">
           Load more
@@ -242,10 +240,11 @@ describe('AppProtectedSidebar', () => {
     });
   });
 
-  it('opens with Approvals, Library, Calendar and Analytics above the threads', () => {
+  it('opens with the assistant and the kept pages above the threads', () => {
     renderSidebar();
 
     expect(pageNames()).toEqual([
+      'Assistant',
       'Approvals',
       'Library',
       'Calendar',
@@ -257,6 +256,23 @@ describe('AppProtectedSidebar', () => {
     );
     expect(screen.getByTestId('threads')).toBeInTheDocument();
     expect(screen.getByTestId('account')).toBeInTheDocument();
+  });
+
+  it('keeps the assistant first, whatever the person arranged, with no unpin', () => {
+    window.localStorage.setItem(
+      'genfeed:sidebar:order',
+      '["analytics","library"]',
+    );
+    state.pathname = '/acme/brand/agent';
+    renderSidebar();
+
+    expect(pageNames()[0]).toBe('Assistant');
+    const assistant = screen.getByRole('link', { name: 'Assistant' });
+    expect(assistant).toHaveAttribute('href', '/acme/brand/agent');
+    expect(assistant).toHaveAttribute('aria-current', 'page');
+    expect(
+      screen.queryByRole('button', { name: 'Unpin Assistant from sidebar' }),
+    ).toBeNull();
   });
 
   describe('Approvals', () => {
@@ -284,14 +300,14 @@ describe('AppProtectedSidebar', () => {
       ).not.toHaveAttribute('aria-current');
     });
 
-    it('comes first even in an order saved before it had a row', () => {
+    it('comes first after the assistant even in an order saved before it had a row', () => {
       window.localStorage.setItem(
         'genfeed:sidebar:order',
         '["analytics","library"]',
       );
       renderSidebar();
 
-      expect(pageNames()[0]).toBe('Approvals');
+      expect(pageNames()[1]).toBe('Approvals');
     });
 
     it('is not there, and counts nothing, without Publishing', () => {
@@ -329,6 +345,7 @@ describe('AppProtectedSidebar', () => {
       renderSidebar();
 
       expect(rows()).toEqual([
+        'Assistant',
         'app-sidebar-page-pending-approvals',
         'Library',
         'app-sidebar-page-pending-publishing',
@@ -343,7 +360,7 @@ describe('AppProtectedSidebar', () => {
       const held = screen.getByTestId('app-sidebar-page-pending-publishing');
       expect(held).toHaveAttribute('aria-hidden', 'true');
       expect(held.querySelector('a, button, input, [tabindex]')).toBeNull();
-      expect(pageNames()).toEqual(['Library']);
+      expect(pageNames()).toEqual(['Assistant', 'Library']);
       expect(openMore().queryByRole('link', { name: 'Calendar' })).toBeNull();
       expect(
         CommandPaletteService.getAllCommands().map(({ label }) => label),
@@ -406,6 +423,7 @@ describe('AppProtectedSidebar', () => {
       done();
 
       expect(pageNames()).toEqual([
+        'Assistant',
         'Approvals',
         'Calendar',
         'Analytics',
@@ -428,6 +446,7 @@ describe('AppProtectedSidebar', () => {
       ).toBeInTheDocument();
       done();
       expect(pageNames()).toEqual([
+        'Assistant',
         'Approvals',
         'Library',
         'Analytics',
@@ -437,6 +456,7 @@ describe('AppProtectedSidebar', () => {
 
       renderSidebar();
       expect(pageNames()).toEqual([
+        'Assistant',
         'Approvals',
         'Library',
         'Analytics',
@@ -469,6 +489,7 @@ describe('AppProtectedSidebar', () => {
 
       expect(setPointerCapture).toHaveBeenCalledOnce();
       expect(pageNames()).toEqual([
+        'Assistant',
         'Approvals',
         'Calendar',
         'Analytics',
@@ -500,6 +521,7 @@ describe('AppProtectedSidebar', () => {
     state.pathname = '/acme/brand/automation';
     renderSidebar();
     expect(pageNames()).toEqual([
+      'Assistant',
       'Approvals',
       'Library',
       'Calendar',

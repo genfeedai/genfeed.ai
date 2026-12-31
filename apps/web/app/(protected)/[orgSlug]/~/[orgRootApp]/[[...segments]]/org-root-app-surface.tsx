@@ -28,6 +28,14 @@ const ORG_STUDIO_APP_ROUTES: Readonly<Record<string, string>> = {
   turbo: APP_ROUTES.STUDIO.TURBO,
 };
 
+/** The former Studio apps whose brand route opens one project by id. */
+const STUDIO_PROJECT_APPS: ReadonlySet<string> = new Set([
+  'clipper',
+  'motion',
+  'storyboard',
+  'turbo',
+]);
+
 // A bare `/:org/~/<app>` hit for a former Studio app (the app rail's brandless
 // destination, #4671) still has a persisted last-used brand server-side even
 // though the client brand context clears its own brandId on org-scoped routes.
@@ -51,6 +59,17 @@ async function resolveLastUsedStudioBrandSlug(
   );
 
   return currentBrand?.slug ?? null;
+}
+
+function renderBrandRequired(orgSlug: string) {
+  return (
+    <BrandRequiredState
+      brandSettingsHref={createOrganizationAppRoute(
+        orgSlug,
+        APP_ROUTES.SETTINGS.BRANDS,
+      )}
+    />
+  );
 }
 
 async function renderStudioEditorSurface(section?: string) {
@@ -90,14 +109,7 @@ export default async function OrgRootAppSurface({
     // Deeper Automation pages own brand resources, but the brandless URL is a
     // valid navigation state. Keep the requested path mounted so the sidebar
     // remains usable and selecting a brand can reopen this exact surface.
-    return (
-      <BrandRequiredState
-        brandSettingsHref={createOrganizationAppRoute(
-          orgSlug,
-          APP_ROUTES.SETTINGS.BRANDS,
-        )}
-      />
-    );
+    return renderBrandRequired(orgSlug);
   }
 
   // The Editor app's timeline surface. It mirrors the brand-scoped static
@@ -115,6 +127,12 @@ export default async function OrgRootAppSurface({
     ? ORG_STUDIO_APP_ROUTES[orgRootApp]
     : undefined;
   if (studioAppRoute) {
+    // Choosing "All brands" on an open project lands here. As in Automation,
+    // the path stays so that picking a brand reopens the project.
+    if (segments?.length === 1 && STUDIO_PROJECT_APPS.has(orgRootApp)) {
+      return renderBrandRequired(orgSlug);
+    }
+
     if (segments?.length) {
       notFound();
     }

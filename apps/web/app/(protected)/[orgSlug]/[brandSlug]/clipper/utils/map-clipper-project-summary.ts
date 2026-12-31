@@ -20,12 +20,8 @@ export function mapClipperProjectSummary(
     ? item.attributes
     : item;
   const settings = isRecord(attrs.settings) ? attrs.settings : undefined;
-  const draft = isRecord(attrs.draft) ? attrs.draft : undefined;
   const status = readNonBlankString(attrs.status) ?? 'pending';
-  // A draft has no source yet; its typed YouTube URL still gives a thumbnail.
-  const sourceVideoUrl =
-    readNonBlankString(attrs.sourceVideoUrl) ??
-    readNonBlankString(draft?.youtubeUrl);
+  const sourceVideoUrl = readNonBlankString(attrs.sourceVideoUrl);
 
   return {
     brandId: readNonBlankString(attrs.brandId),

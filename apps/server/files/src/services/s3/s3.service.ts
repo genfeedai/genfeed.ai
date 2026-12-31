@@ -16,6 +16,8 @@ import { ConfigService } from '@files/config/config.service';
 import { DEFAULT_DOWNLOAD_MAX_BYTES } from '@files/constants/download.constants';
 import { FILES_TMP_ROOT } from '@files/constants/path.constants';
 import { readRefreshableKeyFromPresignedUrl } from '@files/services/s3/presigned-url-key.util';
+import { YOUTUBE_DOWNLOAD_REFUSAL } from '@genfeedai/contracts/interfaces';
+import { isYouTubeSourceUrl } from '@genfeedai/helpers/utm/youtube-url.helper';
 import {
   assertSafeObjectKey,
   resolveContainedObjectKey,
@@ -235,6 +237,9 @@ export class S3Service {
     const limitBytes = maxBytes ?? DEFAULT_DOWNLOAD_MAX_BYTES;
     let hasPartialFile = false;
     try {
+      if (isYouTubeSourceUrl(url)) {
+        throw new Error(YOUTUBE_DOWNLOAD_REFUSAL);
+      }
       // This helper accepts caller-supplied media URLs, not a configured
       // storage service origin. Keep the public-network policy fail-closed.
       const signal = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS);

@@ -53,8 +53,6 @@ export const UNREVIEWED_STRING_ID_FIELDS: readonly string[] = [
   'CreateCampaignTargetDto.authorId',
   'CreateCampaignTargetDto.recipientUserId',
   'CreateClipperProjectDto.userId',
-  'CreateClipperProjectFromYoutubeDto.avatarId',
-  'CreateClipperProjectFromYoutubeDto.voiceId',
   'CreateClipperResultDto.userId',
   'CreateContentPerformanceDto.generationId',
   'CreateContentRunBriefDto.sourceContentId',

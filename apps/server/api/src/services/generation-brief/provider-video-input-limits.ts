@@ -1,4 +1,7 @@
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  MODEL_KEYS,
+  SOURCE_VIDEO_EDIT_LIMITS,
+} from '@genfeedai/contracts/constants';
 
 /**
  * Input limits a video provider publishes in its own input schema. Each entry
@@ -62,11 +65,13 @@ const PROVIDER_VIDEO_INPUT_LIMITS: ReadonlyMap<
       frameImage: KLING_FRAME_IMAGE,
       imagesInTotal: 10,
       referenceVideoCount: 5,
-      referenceVideoSeconds: { max: 30, min: 3 },
+      referenceVideoSeconds:
+        SOURCE_VIDEO_EDIT_LIMITS[MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4].seconds,
       referenceVideosTotalSeconds: 30,
       referenceVideoAspect: KLING_REFERENCE_VIDEO_ASPECT,
       referenceVideoMaxBytes: KLING_REFERENCE_VIDEO_MAX_BYTES,
-      referenceVideoSidePx: { max: 4553, min: 700 },
+      referenceVideoSidePx:
+        SOURCE_VIDEO_EDIT_LIMITS[MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4].sidePx,
       source: KLING_V4_SOURCE,
     },
   ],
@@ -77,10 +82,14 @@ const PROVIDER_VIDEO_INPUT_LIMITS: ReadonlyMap<
       frameImage: KLING_FRAME_IMAGE,
       imagesInTotal: 10,
       referenceVideoCount: 5,
-      referenceVideoSeconds: { max: 20, min: 3 },
+      referenceVideoSeconds:
+        SOURCE_VIDEO_EDIT_LIMITS[MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH]
+          .seconds,
       referenceVideoAspect: KLING_REFERENCE_VIDEO_ASPECT,
       referenceVideoMaxBytes: KLING_REFERENCE_VIDEO_MAX_BYTES,
-      referenceVideoSidePx: { max: 4553, min: 700 },
+      referenceVideoSidePx:
+        SOURCE_VIDEO_EDIT_LIMITS[MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH]
+          .sidePx,
       referenceVideosTotalSeconds: 20,
       source: KLING_V4_FLASH_SOURCE,
     },
@@ -92,10 +101,12 @@ const PROVIDER_VIDEO_INPUT_LIMITS: ReadonlyMap<
       frameImage: KLING_FRAME_IMAGE,
       imagesInTotal: 20,
       referenceVideoCount: 5,
-      referenceVideoSeconds: { max: 30, min: 4 },
+      referenceVideoSeconds:
+        SOURCE_VIDEO_EDIT_LIMITS[MODEL_KEYS.FAL_META_MUSE_VIDEO_2].seconds,
       referenceVideoAspect: KLING_REFERENCE_VIDEO_ASPECT,
       referenceVideoMaxBytes: KLING_REFERENCE_VIDEO_MAX_BYTES,
-      referenceVideoSidePx: { max: 4553, min: 300 },
+      referenceVideoSidePx:
+        SOURCE_VIDEO_EDIT_LIMITS[MODEL_KEYS.FAL_META_MUSE_VIDEO_2].sidePx,
       referenceVideosTotalSeconds: 30,
       source: MUSE_VIDEO_2_SOURCE,
     },

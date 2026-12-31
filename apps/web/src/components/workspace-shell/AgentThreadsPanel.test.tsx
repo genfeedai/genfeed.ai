@@ -120,7 +120,6 @@ function renderPanel(
   ) => (
     <AgentThreadsPanel
       apiService={apiService}
-      assistantHref="/acme/~/agent"
       getThreadHref={getThreadHref}
       threads={threads}
       {...panelProps}
@@ -171,10 +170,7 @@ describe('AgentThreadsPanel', () => {
     expect(row('z').getByRole('link')).toHaveTextContent('Dec 21');
     rerenderPanel({ threads: [...next, ...first] });
     expect(
-      screen
-        .getAllByRole('link')
-        .slice(1)
-        .map((link) => link.getAttribute('href')),
+      screen.getAllByRole('link').map((link) => link.getAttribute('href')),
     ).toEqual(['z', 'b', 'a', 'c'].map(getThreadHref));
     expect(row('c').getByRole('link')).toHaveTextContent('Oct 25');
   });
@@ -182,7 +178,6 @@ describe('AgentThreadsPanel', () => {
   it('remembers compact rows and keeps the status accessible alongside a date', async () => {
     const user = userEvent.setup();
     const panel = renderPanel();
-    expect(screen.getByText('Runs all your threads')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Filters' }));
     (await screen.findByRole('menuitem', { name: /Row size/ })).focus();
     await user.keyboard('{ArrowRight}');
@@ -190,7 +185,6 @@ describe('AgentThreadsPanel', () => {
       await screen.findByRole('menuitemradio', { name: 'Compact' }),
     );
     expect(screen.getByRole('button', { name: 'Filters' })).toBeVisible();
-    expect(screen.queryByText('Runs all your threads')).toBeNull();
     panel.unmount();
     renderPanel();
     expect(screen.queryByText('Parked last week')).toBeNull();
@@ -436,30 +430,6 @@ describe('AgentThreadsPanel', () => {
     await user.type(screen.getByLabelText('Search threads'), 'zzz');
 
     expect(screen.getByText('No threads match.')).toBeVisible();
-  });
-
-  it('pins the assistant above every thread, linked to its own page', () => {
-    renderPanel({ isAssistantOpen: true });
-
-    const assistant = screen.getByRole('link', { name: /Assistant/ });
-    expect(assistant).toHaveAttribute('href', '/acme/~/agent');
-    expect(assistant).toHaveAttribute('aria-current', 'page');
-    expect(assistant).not.toHaveTextContent('Idle');
-    expect(
-      assistant.compareDocumentPosition(row('needs').getByRole('link')) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
-
-  it('keeps the assistant in reach of an empty list and of a search with no match', async () => {
-    const user = userEvent.setup();
-    const empty = renderPanel({ threads: [] });
-    expect(screen.getByRole('link', { name: /Assistant/ })).toBeVisible();
-    empty.unmount();
-
-    renderPanel();
-    await user.type(screen.getByLabelText('Search threads'), 'zzz');
-    expect(screen.getByRole('link', { name: /Assistant/ })).toBeVisible();
   });
 
   it('opens a thread on a plain click and keeps the link for a new tab', async () => {

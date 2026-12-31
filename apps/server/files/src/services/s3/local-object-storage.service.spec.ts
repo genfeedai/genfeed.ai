@@ -15,12 +15,10 @@ import { FilesStorageController } from '@files/controllers/files-storage.control
 import { VideoProcessor } from '@files/processors/video.processor';
 import { ChannelVideoJobService } from '@files/services/channel-video/channel-video-job.service';
 import type { ClipperReferenceFrameExtractionService } from '@files/services/clipper-reference-frames/clipper-reference-frame-extraction.service';
-import type { HookRemixService } from '@files/services/hook-remix/hook-remix.service';
 import { S3Module } from '@files/services/s3/s3.module';
 import { S3Service } from '@files/services/s3/s3.service';
 import type { UploadService } from '@files/services/upload/upload.service';
 import { VideoMergeJobService } from '@files/services/video-merge/video-merge-job.service';
-import type { YtDlpService } from '@files/services/ytdlp/ytdlp.service';
 import type { VideoJobData } from '@files/shared/interfaces/job.interface';
 import {
   createMediaWorld,
@@ -84,14 +82,12 @@ describe('file jobs on a self-hosted install', () => {
     const { completions, ffmpeg, logger, redis, websocket } = world.services;
     const processor = new VideoProcessor(
       ffmpeg,
-      {} as HookRemixService,
       new VideoMergeJobService(ffmpeg, storage, websocket, redis, logger),
       storage,
       websocket,
       completions,
       logger,
       {} as ClipperReferenceFrameExtractionService,
-      {} as YtDlpService,
       new ChannelVideoJobService(
         ffmpeg,
         storage,

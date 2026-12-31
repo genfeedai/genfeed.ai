@@ -347,15 +347,14 @@
     "publishViaTikTokAppDescription": "Add TikTok-licensed music or make final edits before publishing.",
     "published": "Published",
     "publishing": "Publishing…",
-    "ready": "Ready",
     "reconnectChannel": "Reconnect the channel to publish",
     "reconnectChannelAction": "Reconnect channel",
     "saving": "Saving…",
     "schedule": "Schedule",
-    "scheduledTime": "Scheduled time",
     "view": "View",
     "viewOn": "View on {platform}",
-    "when": "When"
+    "when": "When",
+    "reschedule": "Reschedule"
   },
   "publishPostCard": {
     "awaitingResult": "Still publishing. This card updates when it finishes.",
@@ -737,8 +736,7 @@
       "ffprobe": "Read video length and size",
       "genfeed-cli": "Library, drafts and scheduling",
       "python": "Run scripts",
-      "speech-to-text": "Captions from the audio",
-      "yt-dlp": "Bring in a reference video from a link"
+      "speech-to-text": "Captions from the audio"
     }
   },
   "localRunCard": {

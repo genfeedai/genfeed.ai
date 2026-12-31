@@ -93,7 +93,7 @@ function baseClipperPageState(overrides: Record<string, unknown> = {}) {
     error: null,
     generationMode: 'avatar',
     handleAnalyze: vi.fn(),
-    handleStartFromYoutube: vi.fn(),
+    handleStartClipper: vi.fn(),
     identityDefaults: { isComplete: false },
     isSubmitting: false,
     maxClips: 10,
@@ -102,12 +102,8 @@ function baseClipperPageState(overrides: Record<string, unknown> = {}) {
     setMaxClips: vi.fn(),
     setMinViralityScore: vi.fn(),
     setSourceFile: vi.fn(),
-    setSourceKind: vi.fn(),
-    setYoutubeUrl: vi.fn(),
     sourceFile: null,
-    sourceKind: 'youtube',
     uploadProgress: 0,
-    youtubeUrl: '',
     ...overrides,
   };
 }
@@ -411,7 +407,7 @@ describe('ClipperWorkspace chrome stability', () => {
     },
   );
 
-  it('offers the file upload from a review YouTube refused', () => {
+  it('offers the file upload from a review of a YouTube link', () => {
     mocks.useStudioClipperPage.mockReturnValue(
       baseClipperPageState({
         editedHighlights: [],
@@ -421,7 +417,7 @@ describe('ClipperWorkspace chrome stability', () => {
           projectId: 'source-1',
           source: {
             failure: {
-              code: 'clip_source_youtube_refused',
+              code: 'clip_source_failed',
               message: 'stored text',
               retryable: false,
             },
@@ -439,7 +435,7 @@ describe('ClipperWorkspace chrome stability', () => {
     render(<ClipperWorkspace projectId="source-1" />);
 
     expect(
-      screen.getByText(/YouTube refused to let us download this video/),
+      screen.getByText(/Genfeed can't download from YouTube/),
     ).toBeVisible();
     expect(
       screen.getByRole('button', { name: 'Upload audio or video' }),

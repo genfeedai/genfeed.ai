@@ -371,11 +371,12 @@ function AppLayoutWithDynamicMenu({
                 : menuItems;
   const shellBanner = (
     <>
-      {/* Unconditional: the "Viewing as {user}" state must survive every
+      {/* The banner shell shows the first of these that is due.
+          Unconditional: the "Viewing as {user}" state must survive every
           route the impersonated session can reach, not a subset. */}
       <ImpersonationBanner />
-      {isDesktopShell ? null : <ProductionDataBanner />}
       <ConsentSlot />
+      {isDesktopShell ? null : <ProductionDataBanner />}
     </>
   );
   // Brand settings: Settings / <brand label> / <page>.

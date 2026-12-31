@@ -123,26 +123,6 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => mocks.getTrendsService,
 }));
 
-vi.mock('@/features/trends/list/components/HookRemixModal', () => ({
-  default: ({
-    isOpen,
-    onClose,
-    video,
-  }: {
-    isOpen: boolean;
-    onClose: () => void;
-    video?: { title?: string } | null;
-  }) =>
-    isOpen ? (
-      <section data-testid="remix-modal">
-        Remix {video?.title}
-        <button type="button" onClick={onClose}>
-          Close Remix
-        </button>
-      </section>
-    ) : null,
-}));
-
 vi.mock('@services/social/trends.service', () => ({
   TrendsService: {
     getInstance: vi.fn(),
@@ -513,11 +493,6 @@ describe('DiscoveryTrends', () => {
         timeframe: Timeframe.D7,
       });
     });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Remix' }));
-    expect(screen.getByTestId('remix-modal')).toHaveTextContent('Launch hook');
-    fireEvent.click(screen.getByRole('button', { name: 'Close Remix' }));
-    expect(screen.queryByTestId('remix-modal')).toBeNull();
 
     expect(
       screen

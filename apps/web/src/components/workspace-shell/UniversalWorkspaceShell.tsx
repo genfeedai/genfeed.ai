@@ -871,7 +871,6 @@ function UniversalWorkspaceShellContent({
       threadsPanel: (
         <DirectoryThreadsPanel
           apiService={agentApiService}
-          assistantHref={orgHref(APP_ROUTES.AGENT.ROOT)}
           getThreadHref={getThreadHref}
           onNewThread={dockThreads.startThread}
           threads={threads}
@@ -884,7 +883,6 @@ function UniversalWorkspaceShellContent({
     dockThreads.startThread,
     getThreadHref,
     openFullConversation,
-    orgHref,
     isAgentOutputSurface,
     threads,
   ]);

@@ -5,6 +5,7 @@ import { BrandRelocationJobsModule } from '@api/collections/brands/brand-relocat
 import { ContextEmbeddingCoreModule } from '@api/collections/contexts/context-embedding-core.module';
 import { KnowledgeConflictCoreModule } from '@api/collections/contexts/knowledge-conflict-core.module';
 import { CredentialsModule } from '@api/collections/credentials/credentials.module';
+import { YoutubeDataRetentionModule } from '@api/collections/credentials/youtube-data-retention.module';
 import { IngredientsModule } from '@api/collections/ingredients/ingredients.module';
 import { PlatformSettingsModule } from '@api/collections/platform-settings/platform-settings.module';
 import { WorkflowExecutionsModule } from '@api/collections/workflow-executions/workflow-executions.module';
@@ -160,6 +161,7 @@ import { DailyBriefScheduleService } from './daily-brief-schedule.service';
     CronStreaksModule,
     CronTiktokModule,
     CronTranscriptPurgeModule,
+    YoutubeDataRetentionModule,
     CronTrendsModule,
     CronVideoRetentionModule,
     CronWorkflowArtifactsModule,

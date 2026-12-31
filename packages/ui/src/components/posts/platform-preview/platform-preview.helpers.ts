@@ -40,7 +40,7 @@ export function getPreviewStatus(
     target.validation.errors.length > 0
   ) {
     return {
-      className: 'border-destructive/20 bg-destructive/10 text-destructive',
+      variant: 'destructive',
       messageKey: 'blocked',
     };
   }
@@ -50,7 +50,7 @@ export function getPreviewStatus(
     target.validation.warnings.length > 0
   ) {
     return {
-      className: 'border-warning/20 bg-warning/10 text-warning',
+      variant: 'warning',
       messageKey: 'warnings',
     };
   }
@@ -60,7 +60,7 @@ export function getPreviewStatus(
   }
 
   return {
-    className: 'border-success/20 bg-success/10 text-success',
+    variant: 'success',
     messageKey: 'valid',
   };
 }

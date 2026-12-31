@@ -65,8 +65,8 @@ export function AgentWebLocalCliNotice({
 
   return (
     <Alert
-      className="w-full"
       icon={<Monitor className="size-4" />}
+      placement="drawer"
       variant={isReachable ? 'info' : 'warning'}
     >
       <div

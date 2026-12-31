@@ -59,7 +59,6 @@ const messages = {
   models,
   posts: {
     detail: posts.detail,
-    engagementPreview: posts.engagementPreview,
     list: posts.list,
     threadPreview: posts.threadPreview,
   },

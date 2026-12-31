@@ -19,17 +19,13 @@ import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { recordExternalPublicationWrite } from '@api/collections/posts/services/post-publication-capture.write';
 import { SourcePostLibraryService } from '@api/collections/source-posts/services/source-post-library.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { AgentSourceImportPendingError } from '@api/services/agent-source-ingest/agent-source-download.service';
 import type { AgentSourceIngestService } from '@api/services/agent-source-ingest/agent-source-ingest.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import { buildReadCacheTags } from '@api/shared/services/base/base-cache-tags.util';
 import { SocialSourceType } from '@genfeedai/contracts';
 import { IngredientCategory, PostCategory } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
-import {
-  BadRequestException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 
 type Row = Record<string, unknown>;
 
@@ -564,26 +560,6 @@ describe('SourcePostLibraryService', () => {
     await expect(service.saveAsPost('sp-1', context)).rejects.toBeInstanceOf(
       NotFoundException,
     );
-  });
-
-  it('completes the initial automatic save after video copying finishes', async () => {
-    ingest = () => Promise.reject(new AgentSourceImportPendingError('pending'));
-    await expect(
-      service.resolveBreakoutPost('sp-1', context),
-    ).rejects.toBeInstanceOf(ServiceUnavailableException);
-    expect(posts).toEqual([]);
-    ingest = storeMedia;
-    expect(await service.resolveBreakoutPost('sp-1', context)).toBe('post-1');
-    expect(posts[0].ingredientIds).toHaveLength(1);
-  });
-
-  it('asks to retry while a video is still being copied', async () => {
-    ingest = () => Promise.reject(new AgentSourceImportPendingError('pending'));
-
-    await expect(service.saveAsPost('sp-1', context)).rejects.toBeInstanceOf(
-      ServiceUnavailableException,
-    );
-    expect(posts).toEqual([]);
   });
 
   it('explains expired media links', async () => {

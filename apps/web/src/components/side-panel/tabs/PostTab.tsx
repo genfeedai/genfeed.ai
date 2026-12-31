@@ -2,9 +2,9 @@
 
 import { AppPublishingCatalogBoundary } from '@app-i18n/AppGlobalModalIntlBoundary';
 import {
-  ContextSidebarHeaderOutlet,
   ContextSidebarOutlet,
   ContextSidebarProvider,
+  useContextSidebar,
 } from '@contexts/ui/context-sidebar-context';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { ButtonSize, ButtonVariant, PageScope } from '@genfeedai/contracts';
@@ -31,11 +31,18 @@ import { ArrowLeft, FileText } from 'lucide-react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+import SidebarViewSwitcher from '@/components/sidebar-views/SidebarViewSwitcher';
 import PostDetailPanel from '@/features/posts/detail/PostDetailPanel';
 import ReleaseTargetStateBadge from '@/features/posts/shared/ReleaseTargetStateBadge';
 import SidePanelList from '../SidePanelList';
 
 const POST_LIMIT = 20;
+
+/** The open post's views; the top row's tabs belong to the page's selection. */
+function OpenPostViews() {
+  const views = useContextSidebar()?.views;
+  return views ? <SidebarViewSwitcher {...views} /> : null;
+}
 
 /** The brand's newest posts; one opens in place, as Publishing shows it. */
 export default function PostTab() {
@@ -78,7 +85,7 @@ export default function PostTab() {
           >
             {translate('openPost')}
           </Link>
-          <ContextSidebarHeaderOutlet className="flex shrink-0 items-center gap-1 empty:hidden" />
+          <OpenPostViews />
         </div>
         <ContextSidebarOutlet className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto" />
         <AppPublishingCatalogBoundary>

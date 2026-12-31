@@ -275,6 +275,33 @@ describe('PostDetailNeedsYou', () => {
     }
   });
 
+  it('shows one notice at a time when several channels failed', () => {
+    const onRetryTarget = vi.fn();
+    render(
+      <PostDetailNeedsYou
+        failedTargets={[
+          { id: 'x-post', platform: CredentialPlatform.TWITTER },
+          { id: 'ig-post', platform: CredentialPlatform.INSTAGRAM },
+        ]}
+        isPublished
+        onRetryTarget={onRetryTarget}
+        onReviewHref="/review"
+        post={buildPost({
+          targetExecutionState: TargetExecutionState.PUBLISHED,
+        })}
+      />,
+    );
+
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry publish' }));
+    expect(onRetryTarget).toHaveBeenLastCalledWith('x-post');
+
+    fireEvent.click(screen.getByRole('button', { name: 'next' }));
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry publish' }));
+    expect(onRetryTarget).toHaveBeenLastCalledWith('ig-post');
+  });
+
   it('keeps non-failure items as plain rows', () => {
     render(
       <PostDetailNeedsYou
@@ -624,6 +651,7 @@ describe('PostDetailNeedsYou', () => {
       'Monthly spend cap reached. Check the provider quota.',
     );
     expect(within(blocked).queryByRole('button')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'next' }));
     const temporary = screen.getByTestId(
       'post-needs-you-row-failed-target-temporary',
     );

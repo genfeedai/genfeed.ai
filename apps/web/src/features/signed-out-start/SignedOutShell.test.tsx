@@ -412,7 +412,6 @@ describe('SignedOutShell', () => {
     );
     expect(drawer.getByRole('link', { name: 'Assistant' })).toBeVisible();
     expect(drawer.getByText('No active threads')).toBeVisible();
-    expect(drawer.queryByText('Runs all your threads')).toBeNull();
     expect(drawer.getByRole('link', { name: 'Library' })).toHaveAttribute(
       'href',
       '/login/start/examples/library',

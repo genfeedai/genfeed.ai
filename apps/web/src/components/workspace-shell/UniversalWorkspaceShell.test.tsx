@@ -774,21 +774,18 @@ describe('UniversalWorkspaceShell', () => {
       name: 'Side Panel',
     });
     expect(
-      within(sidebar).getByTestId('side-panel-details-title'),
-    ).toHaveTextContent('Image');
-    expect(
       within(sidebar).getByTestId('context-sidebar-outlet'),
     ).toHaveTextContent('Asset detail');
 
-    // The 48px top row holds the tabs; the title is in the panel's body.
+    // The tab names the selection, so no second row repeats it.
     const header = within(sidebar).getByTestId('side-panel-header');
     expect(header).toHaveClass('h-12');
     expect(
       within(header).getByRole('tab', { selected: true }),
     ).toHaveAccessibleName('Image');
-    expect(header).not.toContainElement(
-      within(sidebar).getByTestId('side-panel-details-title'),
-    );
+    expect(
+      within(sidebar).queryByRole('heading', { name: 'Image' }),
+    ).toBeNull();
 
     act(() => contextHandle.current?.close());
 

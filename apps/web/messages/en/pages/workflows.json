@@ -227,6 +227,7 @@
     "title": "Recent prompts"
   },
   "inputForm": {
+    "invalidJson": "{label} is not valid JSON",
     "required": "{label} is required",
     "selectPlaceholder": "Select {label}"
   },

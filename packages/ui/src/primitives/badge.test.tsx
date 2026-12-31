@@ -318,4 +318,15 @@ describe('Badge', () => {
 
     expect(container.querySelector('[data-slot="badge-icon"]')).toBeNull();
   });
+
+  it('shows a status as coloured text alone', () => {
+    const { container } = render(<Badge shape="text" status="scheduled" />);
+
+    const badge = container.querySelector('[data-slot="badge"]');
+    expect(badge).toHaveTextContent(/scheduled/i);
+    expect(badge).toHaveClass('bg-transparent', 'border-0', 'px-0');
+    // The later class wins the merge, so the status's own fill never paints.
+    expect(badge?.className).toMatch(/bg-warning\/10.*bg-transparent/);
+    expect(container.querySelector('[data-slot="badge-icon"]')).toBeNull();
+  });
 });

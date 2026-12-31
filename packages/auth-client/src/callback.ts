@@ -1,4 +1,8 @@
-import { isUserFacingAppPathname } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  isUserFacingAppPathname,
+  parseScopedAppPath,
+} from '@genfeedai/contracts/constants';
 
 const CALLBACK_RESOLUTION_ORIGIN = 'https://auth-callback.invalid';
 const DESKTOP_CALLBACK_PROTOCOL = 'genfeedai-desktop:';
@@ -16,6 +20,25 @@ function isDesktopAuthCallback(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * The home address of the workspace whose bare Overview this path is, else
+ * null. Overview is where people sit when a session ends, not a page they asked
+ * for, so signing in again opens their home app (the assistant by default).
+ */
+function resolveOverviewHome(pathname: string): string | null {
+  const { brandSlug, orgSlug } = parseScopedAppPath(pathname);
+  if (
+    !orgSlug ||
+    pathname !==
+      `/${orgSlug}/${brandSlug || '~'}${APP_ROUTES.WORKSPACE.OVERVIEW}`
+  ) {
+    return null;
+  }
+  // The bare organization address is a brand picker, so without a brand the
+  // root decides.
+  return brandSlug ? `/${orgSlug}/${brandSlug}` : WEB_CALLBACK_PATH;
 }
 
 /** Resolve untrusted callback input into a product continuation or deep link. */
@@ -50,6 +73,14 @@ export function resolveAuthContinuation(value: string | null): string | null {
       (parsed.search.length > 0 || parsed.hash.length > 0)
     ) {
       return null;
+    }
+
+    // A query carries something to do there, such as a dialog to open.
+    if (!parsed.search && !parsed.hash) {
+      const home = resolveOverviewHome(parsed.pathname);
+      if (home) {
+        return home;
+      }
     }
 
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;

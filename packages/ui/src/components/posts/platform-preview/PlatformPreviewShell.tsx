@@ -34,9 +34,6 @@ export default function PreviewShell({
   className,
 }: PlatformPreviewShellProps) {
   const translate = useTranslations('ui.platformPreview');
-  const { statusLabel, statusTone, headerAction, showValidation } =
-    useContext(PreviewPresentation);
-  const status = getPreviewStatus(target);
   return (
     <article
       aria-label={translate('platformLabel', {
@@ -44,29 +41,7 @@ export default function PreviewShell({
       })}
     >
       <Card data-testid="preview-card" isHeaderInside className={className}>
-        <div
-          className="flex items-center justify-between gap-3"
-          data-testid="preview-account-header"
-        >
-          <AuthorRow meta={accountMeta} target={target} />
-          <div className="flex shrink-0 items-center gap-1.5">
-            {statusLabel && statusTone ? (
-              <span className="status inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
-                <Badge aria-hidden="true" isDot variant={statusTone} />
-                {statusLabel}
-              </span>
-            ) : statusLabel ? (
-              <Badge variant="outline" className="status">
-                {statusLabel}
-              </Badge>
-            ) : showValidation !== false && status ? (
-              <Badge variant="outline" className={status.className}>
-                {translate(status.messageKey)}
-              </Badge>
-            ) : null}
-            {headerAction}
-          </div>
-        </div>
+        <PreviewAccountHeader accountMeta={accountMeta} target={target} />
         {children}
         <PreviewReplies target={target} />
       </Card>
@@ -74,11 +49,47 @@ export default function PreviewShell({
   );
 }
 
+/** Who posts it, and whether it can go out as it is. */
+export function PreviewAccountHeader({
+  accountMeta,
+  target,
+}: Pick<PlatformPreviewShellProps, 'accountMeta' | 'target'>) {
+  const translate = useTranslations('ui.platformPreview');
+  const { statusLabel, statusTone, headerAction, showValidation } =
+    useContext(PreviewPresentation);
+  const status = getPreviewStatus(target);
+  return (
+    <div
+      className="flex items-center justify-between gap-3"
+      data-testid="preview-account-header"
+    >
+      <AuthorRow meta={accountMeta} target={target} />
+      <div className="flex shrink-0 items-center gap-1.5">
+        {statusLabel && statusTone ? (
+          <span className="status inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
+            <Badge aria-hidden="true" isDot variant={statusTone} />
+            {statusLabel}
+          </span>
+        ) : statusLabel ? (
+          <Badge shape="text" variant="outline" className="status">
+            {statusLabel}
+          </Badge>
+        ) : showValidation !== false && status ? (
+          <Badge shape="text" variant={status.variant}>
+            {translate(status.messageKey)}
+          </Badge>
+        ) : null}
+        {headerAction}
+      </div>
+    </div>
+  );
+}
+
 /**
  * The rest of the thread and the first comment, shown the way a network shows
  * them: as replies hanging off the post by a line.
  */
-function PreviewReplies({ target }: PlatformPreviewRendererProps) {
+export function PreviewReplies({ target }: PlatformPreviewRendererProps) {
   const translate = useTranslations('ui.platformPreview');
   const replies = target.threadSegments.slice(1);
   const firstComment = target.firstComment?.trim();

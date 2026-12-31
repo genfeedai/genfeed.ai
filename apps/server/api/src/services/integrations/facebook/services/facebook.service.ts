@@ -430,6 +430,34 @@ export class FacebookService {
     );
   }
 
+  /** Publish a post with no media to the Page's feed; returns the post ID. */
+  public async createTextPost(
+    pageId: string,
+    pageAccessToken: string,
+    message: string,
+  ): Promise<string> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+
+    try {
+      // The text goes in the body: at up to 63,206 characters it does not fit
+      // in a query string.
+      const response = await firstValueFrom(
+        this.httpService.post(
+          `${this.graphUrl}/${this.apiVersion}/${pageId}/feed`,
+          { message },
+          { params: { access_token: pageAccessToken } },
+        ),
+      );
+
+      this.loggerService.log(`${url} succeeded`, response.data);
+
+      return this.requireString(response.data?.id, 'Facebook text post ID');
+    } catch (error: unknown) {
+      this.loggerService.error(`${url} failed`, error);
+      throw error;
+    }
+  }
+
   public async uploadImage(
     pageId: string,
     pageAccessToken: string,

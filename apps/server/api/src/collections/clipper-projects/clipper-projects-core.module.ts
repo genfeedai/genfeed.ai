@@ -30,7 +30,6 @@ import { ClipperHighlightDetector } from '@api/collections/clipper-projects/serv
 import { ClipperIdentityResolutionService } from '@api/collections/clipper-projects/services/clipper-identity-resolution.service';
 import { ClipperLibraryLinkService } from '@api/collections/clipper-projects/services/clipper-library-link.service';
 import { ClipperProjectIngestionService } from '@api/collections/clipper-projects/services/clipper-project-ingestion.service';
-import { ClipperYoutubeOwnershipService } from '@api/collections/clipper-projects/services/clipper-youtube-ownership.service';
 import { HighlightRewriteService } from '@api/collections/clipper-projects/services/highlight-rewrite.service';
 import { HookClipApprovalService } from '@api/collections/clipper-projects/services/hook-clipper-approval.service';
 import { RawCutClipService } from '@api/collections/clipper-projects/services/raw-cut-clip.service';
@@ -115,7 +114,6 @@ import { Module } from '@nestjs/common';
     ClipperIdentityResolutionService,
     ClipperLibraryLinkService,
     ClipperProjectIngestionService,
-    ClipperYoutubeOwnershipService,
     HighlightRewriteService,
     HookClipApprovalService,
     RawCutClipCompletionService,

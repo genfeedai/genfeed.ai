@@ -3,9 +3,7 @@ import {
   type ClipperProjectCreateInput,
   ClipperProjectsService,
 } from '@api/collections/clipper-projects/clipper-projects.service';
-import type { AnalyzeYoutubeDto } from '@api/collections/clipper-projects/dto/analyze-youtube.dto';
 import type { CreateClipperProjectDraftDto } from '@api/collections/clipper-projects/dto/create-clipper-project-draft.dto';
-import type { CreateClipperProjectFromYoutubeDto } from '@api/collections/clipper-projects/dto/create-clipper-project-from-youtube.dto';
 import {
   MAX_CLIP_SOURCE_SIZE_BYTES,
   type PrepareClipperUploadDto,
@@ -17,22 +15,15 @@ import { ClipperFactoryWorkflowQueueService } from '@api/collections/clipper-pro
 import { ClipperGenerationRequestService } from '@api/collections/clipper-projects/services/clipper-generation-request.service';
 import { ClipperIdentityResolutionService } from '@api/collections/clipper-projects/services/clipper-identity-resolution.service';
 import {
-  buildYoutubeSource,
   DEFAULT_CLIP_SOURCE_MAX_RETRIES,
   hashSource as hashClipperSource,
-  withClipperSourceJobId,
 } from '@api/collections/clipper-projects/services/clipper-source-contract.util';
 import {
   isRejectedUpload,
   readAcceptedUploadedSource,
   resolveClipperUploadSettings,
 } from '@api/collections/clipper-projects/services/clipper-upload-source.util';
-import { ClipperYoutubeOwnershipService } from '@api/collections/clipper-projects/services/clipper-youtube-ownership.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
-import {
-  normalizeYoutubeUrl,
-  YOUTUBE_URL_UNSUPPORTED_DETAIL,
-} from '@api/collections/workflows/services/youtube-url.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PresignedUploadService } from '@api/services/uploads/presigned-upload.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
@@ -42,18 +33,16 @@ import {
   type ClipProcessingFlow,
   type ClipperSourceContract,
   DEFAULT_CLIP_RESULT_MODE,
+  YOUTUBE_DOWNLOAD_REFUSAL,
 } from '@genfeedai/contracts/interfaces';
-import { podcastSettings } from '@genfeedai/workflows/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { resolveIngredientMediaUrl } from '@libs/media/media-url.util';
 import { Traced } from '@libs/tracing/traced';
-import { HttpService } from '@nestjs/axios';
 import {
   BadRequestException,
   ConflictException,
   Injectable,
 } from '@nestjs/common';
-import { firstValueFrom } from 'rxjs';
 
 const DRAFT_CLAIM_ATTEMPTS = 3;
 
@@ -90,31 +79,8 @@ export class ClipperProjectIngestionService {
     private readonly clipperIdentityResolutionService: ClipperIdentityResolutionService,
     private readonly ingredientsService: IngredientsService,
     private readonly presignedUploadService: PresignedUploadService,
-    private readonly httpService: HttpService,
     private readonly configService: ConfigService,
-    private readonly youtubeOwnership: ClipperYoutubeOwnershipService,
   ) {}
-
-  private async youtubeSourceTitle(sourceUrl: string): Promise<string> {
-    const normalized = normalizeYoutubeUrl(sourceUrl);
-    if (!normalized)
-      throw new BadRequestException(YOUTUBE_URL_UNSUPPORTED_DETAIL);
-    try {
-      const response = await firstValueFrom(
-        this.httpService.get<{ title?: string }>(
-          'https://www.youtube.com/oembed',
-          {
-            params: { format: 'json', url: normalized.normalizedUrl },
-            timeout: 5_000,
-          },
-        ),
-      );
-      return response.data.title?.trim() || `YouTube · ${normalized.videoId}`;
-    } catch {
-      // A title lookup outage must not discard an otherwise valid source import.
-      return `YouTube · ${normalized.videoId}`;
-    }
-  }
 
   async createDraft(
     user: User,
@@ -130,7 +96,7 @@ export class ClipperProjectIngestionService {
     const now = new Date().toISOString();
     return await this.clipperProjectsService.create({
       brandId: dto.brandId,
-      draft: { sourceKind: 'youtube', updatedAt: now },
+      draft: { updatedAt: now },
       language: 'en',
       name: `Clip draft — ${now.slice(0, 10)}`,
       organizationId: user.organizationId,
@@ -142,194 +108,6 @@ export class ClipperProjectIngestionService {
       status: 'draft',
       userId: user.userId ?? user.id,
     });
-  }
-
-  async createFromYoutube(
-    user: User,
-    dto: CreateClipperProjectFromYoutubeDto,
-  ): Promise<ClipperProjectIngestionResult> {
-    const orgId = user.organizationId;
-    await this.youtubeOwnership.assertOwnVideo(dto.youtubeUrl, orgId);
-    const userId = user.userId ?? user.id;
-    const estimatedClips = dto.maxClips ?? 10;
-    const mode = dto.mode ?? DEFAULT_CLIP_RESULT_MODE;
-    const provider = dto.avatarProvider ?? 'heygen';
-    const brandId = await this.resolveStartBrandId(
-      orgId,
-      dto.draftProjectId,
-      dto.brandId,
-    );
-    const identity = await this.resolveBrandAndIdentity({
-      avatarId: dto.avatarId,
-      avatarProvider: dto.avatarProvider,
-      brandId,
-      mode,
-      organizationId: orgId,
-      provider,
-      voiceId: dto.voiceId,
-    });
-    const runReferences = brandId
-      ? await this.clipperGenerationRequestService.resolveRunReferences(
-          brandId,
-          orgId,
-        )
-      : [];
-    this.clipperGenerationRequestService.assertProviderRequirements(
-      provider,
-      {},
-      runReferences,
-      mode,
-    );
-
-    const source = buildYoutubeSource(dto.youtubeUrl, 'quick');
-    const project = await this.createOrStartDraft(orgId, dto.draftProjectId, {
-      brandId,
-      language: dto.language ?? 'en',
-      name: dto.name ?? (await this.youtubeSourceTitle(dto.youtubeUrl)),
-      organizationId: orgId,
-      settings: {
-        addCaptions: true,
-        aspectRatio: '9:16',
-        avatarId: identity?.avatarId,
-        ...(identity?.avatarRef ? { avatarRef: identity.avatarRef } : {}),
-        ...(identity?.voiceRef ? { voiceRef: identity.voiceRef } : {}),
-        avatarProvider: provider,
-        captionStyle: 'default',
-        flow: 'quick',
-        language: dto.language ?? 'en',
-        maxClips: estimatedClips,
-        maxDuration: 90,
-        minDuration: 15,
-        minViralityScore: dto.minViralityScore ?? 50,
-        mode,
-        voiceId: identity?.voiceId,
-      },
-      sourceVideoUrl: dto.youtubeUrl,
-      source,
-      userId,
-    });
-
-    const projectId = String(project.id);
-    const queuedSource = withClipperSourceJobId(
-      source,
-      `clipper-factory-${projectId}`,
-    );
-    const batchJobId = await this.dispatchOrReleaseDraft(
-      dto.draftProjectId,
-      orgId,
-      async () => {
-        await this.clipperProjectsService.patch(
-          projectId,
-          { source: queuedSource },
-          [],
-          orgId,
-        );
-        return await this.clipperFactoryWorkflowQueue.enqueue({
-          avatarId: identity?.avatarId,
-          ...(identity?.avatarRef ? { avatarRef: identity.avatarRef } : {}),
-          ...(identity?.voiceRef ? { voiceRef: identity.voiceRef } : {}),
-          avatarProvider: provider,
-          language: dto.language ?? 'en',
-          maxClips: estimatedClips,
-          minViralityScore: dto.minViralityScore ?? 50,
-          mode,
-          orgId,
-          projectId,
-          runReferences,
-          userId,
-          voiceId: identity?.voiceId,
-          youtubeUrl: dto.youtubeUrl,
-          source: queuedSource,
-        });
-      },
-      { projectId, source: queuedSource },
-    );
-
-    return {
-      batchJobId,
-      estimatedClips,
-      identity,
-      projectId,
-      status: 'processing',
-    };
-  }
-
-  async analyzeYoutube(
-    user: User,
-    dto: AnalyzeYoutubeDto,
-  ): Promise<ClipperProjectAnalysisResult> {
-    const orgId = user.organizationId;
-    await this.youtubeOwnership.assertOwnVideo(dto.youtubeUrl, orgId);
-    const preset = podcastSettings(dto.name);
-    const userId = user.userId ?? user.id;
-    const brandId = await this.resolveStartBrandId(
-      orgId,
-      dto.draftProjectId,
-      dto.brandId ??
-        (preset.preset && !dto.draftProjectId
-          ? user.brandId || undefined
-          : undefined),
-    );
-    const identity = await this.clipperIdentityResolutionService.resolve({
-      brandId,
-      organizationId: orgId,
-    });
-
-    const source = buildYoutubeSource(dto.youtubeUrl, 'review');
-    const project = await this.createOrStartDraft(orgId, dto.draftProjectId, {
-      brandId,
-      language: dto.language ?? 'en',
-      name: dto.name ?? (await this.youtubeSourceTitle(dto.youtubeUrl)),
-      organizationId: orgId,
-      settings: {
-        addCaptions: true,
-        aspectRatio: '9:16',
-        captionStyle: 'default',
-        flow: 'review',
-        language: dto.language ?? 'en',
-        maxClips: dto.maxClips ?? 10,
-        maxDuration: 90,
-        minDuration: 15,
-        minViralityScore: dto.minViralityScore ?? 50,
-        mode: DEFAULT_CLIP_RESULT_MODE,
-        ...preset,
-      },
-      sourceVideoUrl: dto.youtubeUrl,
-      source,
-      status: 'pending',
-      userId,
-    });
-
-    const projectId = String(project.id);
-    const queuedSource = withClipperSourceJobId(
-      source,
-      `clipper-analysis-${projectId}`,
-    );
-    await this.dispatchOrReleaseDraft(
-      dto.draftProjectId,
-      orgId,
-      async () => {
-        await this.clipperProjectsService.patch(
-          projectId,
-          { source: queuedSource },
-          [],
-          orgId,
-        );
-        return await this.clipperAnalysisWorkflowQueue.enqueue({
-          language: dto.language ?? 'en',
-          maxClips: dto.maxClips ?? 10,
-          minViralityScore: dto.minViralityScore ?? 50,
-          orgId,
-          projectId,
-          userId,
-          youtubeUrl: dto.youtubeUrl,
-          source: queuedSource,
-        });
-      },
-      { projectId, source: queuedSource },
-    );
-
-    return { identity, projectId, status: 'analyzing' };
   }
 
   async prepareUpload(
@@ -584,12 +362,10 @@ export class ClipperProjectIngestionService {
     if (!sourceUrl) {
       throw new BadRequestException('The clip source URL is unavailable.');
     }
-    // Without a stored copy the retry downloads the video again.
-    if (source.kind === 'youtube' && !source.artifact) {
-      await this.youtubeOwnership.assertOwnVideo(
-        sourceUrl,
-        user.organizationId,
-      );
+    // A project made from a YouTube link cannot run again: that link was the
+    // only way to its video.
+    if (source.kind === 'youtube') {
+      throw new BadRequestException(YOUTUBE_DOWNLOAD_REFUSAL);
     }
     const claimed = await this.clipperProjectsService.claimSourceRetry(
       project,
@@ -768,36 +544,6 @@ export class ClipperProjectIngestionService {
   }
 
   /**
-   * Starts the caller's draft in place when one is given — claimed atomically
-   * so a double-submitted start runs once — and otherwise creates a project.
-   */
-  private async createOrStartDraft(
-    organizationId: string,
-    draftProjectId: string | undefined,
-    input: ClipperProjectCreateInput,
-  ): Promise<ClipperProjectDocument> {
-    if (!draftProjectId) {
-      return await this.clipperProjectsService.create(input);
-    }
-
-    await this.claimDraftIfStarting(draftProjectId, organizationId);
-    return await this.dispatchOrReleaseDraft(
-      draftProjectId,
-      organizationId,
-      () =>
-        this.clipperProjectsService.patch(
-          draftProjectId,
-          // Omitted fields keep the draft's saved values (brand included).
-          Object.fromEntries(
-            Object.entries(input).filter(([, value]) => value !== undefined),
-          ),
-          [],
-          organizationId,
-        ),
-    );
-  }
-
-  /**
    * Claims a draft for a start. With `validated`, the claim is a
    * compare-and-set on that read, so a source attached after validation
    * (another tab preparing a different upload) is refused rather than run
@@ -880,23 +626,6 @@ export class ClipperProjectIngestionService {
         'This clip project draft was already started or no longer exists.',
       );
     }
-  }
-
-  /** A draft start without a brand keeps the brand the draft was saved with. */
-  private async resolveStartBrandId(
-    organizationId: string,
-    draftProjectId: string | undefined,
-    brandId: string | undefined,
-  ): Promise<string | undefined> {
-    if (brandId || !draftProjectId) {
-      return brandId;
-    }
-
-    const draft = await this.clipperProjectsService.findOneSelect(
-      { id: draftProjectId, isDeleted: false, organizationId },
-      { brandId: true },
-    );
-    return draft?.brandId ?? undefined;
   }
 
   /**

@@ -647,9 +647,7 @@ export class ClipperProjectsService extends BaseService<
       };
       const nextDraft: ClipperProjectDraft = {
         filename: update.filename ?? draft.filename,
-        sourceKind: update.sourceKind ?? draft.sourceKind ?? 'youtube',
         updatedAt: new Date().toISOString(),
-        youtubeUrl: update.youtubeUrl ?? draft.youtubeUrl,
       };
 
       return {

@@ -168,6 +168,7 @@ describe('Review messages through the real next-intl runtime', () => {
     renderLocalized(
       <ReviewDraftDetails
         canChange
+        hasDatePicker
         isActioning={false}
         onAssign={vi.fn()}
         onPlanChange={vi.fn()}

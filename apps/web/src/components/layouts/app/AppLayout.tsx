@@ -377,7 +377,12 @@ export default function AppLayout({
                   }
                 >
                   {bannerComponent ? (
-                    <div className="shrink-0" data-testid="app-banner-shell">
+                    // One strip at a time: the first that has something to
+                    // say hides the ones after it until it is gone.
+                    <div
+                      className="shrink-0 [&>:not(:empty)~*]:hidden"
+                      data-testid="app-banner-shell"
+                    >
                       {bannerComponent}
                     </div>
                   ) : null}

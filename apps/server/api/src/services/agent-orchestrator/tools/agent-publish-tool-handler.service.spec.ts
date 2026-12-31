@@ -2,7 +2,6 @@ import { IngredientsService } from '@api/collections/ingredients/services/ingred
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { reportScheduleRefusals } from '@api/collections/posts/services/post-schedule-refusal.util';
 import { PostsService } from '@api/collections/posts/services/posts.service';
-import { SourcePostMediaPendingError } from '@api/collections/source-posts/services/source-post-library.service';
 import { runWithActionOrigin, SERVER_TOKENS } from '@api/index';
 import { AgentPublishToolHandler } from '@api/services/agent-orchestrator/tools/agent-publish-tool-handler.service';
 import { AgentRepurposeToolHandler } from '@api/services/agent-orchestrator/tools/agent-repurpose-tool-handler.service';
@@ -1835,25 +1834,6 @@ describe('repurpose_post from an imported own-account post', () => {
       success: false,
     });
     expect(f.sourcePostLibrary.saveAsPost).not.toHaveBeenCalled();
-  });
-
-  it('asks to retry while the video is still being copied', async () => {
-    const f = repurposeImport({
-      saveAsPost: vi
-        .fn()
-        .mockRejectedValue(
-          new SourcePostMediaPendingError('The video is still being copied.'),
-        ),
-    });
-
-    const result = await runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
-      f.handler.repurposePost(importParams, mcpContext()),
-    );
-
-    expect(result).toMatchObject({
-      error: 'The video is still being copied.',
-      success: false,
-    });
   });
 
   it('needs either a post or an imported post', async () => {

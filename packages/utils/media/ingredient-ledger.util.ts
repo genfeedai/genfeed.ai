@@ -4,7 +4,10 @@ import { formatDuration } from '@genfeedai/helpers';
 
 const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
 
-function getMetadata(ingredient: IIngredient): IMetadata | undefined {
+/** What the asset's file really measures, with no fallback for an unknown value. */
+export function getIngredientMetadata(
+  ingredient: IIngredient,
+): IMetadata | undefined {
   return typeof ingredient.metadata === 'object'
     ? (ingredient.metadata as IMetadata)
     : undefined;
@@ -35,7 +38,7 @@ export function getIngredientModelLabel(
     ingredient.metadataModelLabel,
     ingredient.metadataModel,
     ingredient.model,
-    getMetadata(ingredient)?.model,
+    getIngredientMetadata(ingredient)?.model,
   );
 }
 
@@ -72,7 +75,7 @@ export function formatIngredientFileSize(
  * of falls back to bytes rather than rendering an empty column.
  */
 export function getIngredientSizeLabel(ingredient: IIngredient): string | null {
-  const metadata = getMetadata(ingredient);
+  const metadata = getIngredientMetadata(ingredient);
 
   const duration = ingredient.metadataDuration ?? metadata?.duration;
   if (typeof duration === 'number' && duration > 0) {
@@ -106,7 +109,7 @@ export function getIngredientSizeLabel(ingredient: IIngredient): string | null {
 export function getIngredientDimensionsLabel(
   ingredient: IIngredient,
 ): string | null {
-  const metadata = getMetadata(ingredient);
+  const metadata = getIngredientMetadata(ingredient);
   const width = metadata?.width ?? ingredient.width;
   const height = metadata?.height ?? ingredient.height;
 
@@ -126,7 +129,7 @@ export function getIngredientDimensionsLabel(
 export function getIngredientDurationLabel(
   ingredient: IIngredient,
 ): string | null {
-  const duration = getMetadata(ingredient)?.duration;
+  const duration = getIngredientMetadata(ingredient)?.duration;
 
   return typeof duration === 'number' && duration > 0
     ? formatDuration(duration)
@@ -138,8 +141,9 @@ export function getIngredientFormatLabel(
   ingredient: IIngredient,
 ): string | null {
   return (
-    firstNonEmpty(getMetadata(ingredient)?.extension)?.toUpperCase() ??
-    firstNonEmpty(ingredient.mimeType)
+    firstNonEmpty(
+      getIngredientMetadata(ingredient)?.extension,
+    )?.toUpperCase() ?? firstNonEmpty(ingredient.mimeType)
   );
 }
 
@@ -148,7 +152,7 @@ export function getIngredientStyleLabel(
 ): string | null {
   return firstNonEmpty(
     ingredient.metadataStyle,
-    getMetadata(ingredient)?.style,
+    getIngredientMetadata(ingredient)?.style,
     ingredient.style,
   );
 }

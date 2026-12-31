@@ -3,7 +3,6 @@ import { GenerationType } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   type ClipProcessingFlow,
-  type ClipperDraftSourceKind,
   type ClipperProjectReadResponse,
   isClipperResultMode,
 } from '@genfeedai/contracts/interfaces';
@@ -108,9 +107,6 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
   );
 
   // Form state
-  const [youtubeUrl, setYoutubeUrl] = useState('');
-  const [sourceKind, setSourceKind] =
-    useState<ClipperDraftSourceKind>('youtube');
   const [sourceFile, setSourceFileState] = useState<File | null>(null);
   // An upload draft restores only the filename; the file must be re-picked.
   const [draftFilename, setDraftFilename] = useState<string | undefined>();
@@ -239,24 +235,19 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
             maxClips: data.settings?.maxClips ?? 10,
             minViralityScore: data.settings?.minViralityScore ?? 50,
             mode,
-            sourceKind:
-              data.draft?.sourceKind === 'upload' ? 'upload' : 'youtube',
-            youtubeUrl: data.draft?.youtubeUrl ?? '',
           };
           lastSavedDraftRef.current = JSON.stringify(restored);
           setDraftFilename(restored.filename);
           setGenerationMode(restored.mode);
           setMaxClips(restored.maxClips);
           setMinViralityScore(restored.minViralityScore);
-          setSourceKind(restored.sourceKind);
-          setYoutubeUrl(restored.youtubeUrl);
           setProject({
             clips: [],
             highlights: [],
             mode,
             projectId,
             name: data.name,
-            sourceVideoUrl: data.sourceVideoUrl ?? restored.youtubeUrl,
+            sourceVideoUrl: data.sourceVideoUrl,
             transcriptText: data.transcriptText,
             source: data.source,
             status,
@@ -331,17 +322,8 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
       maxClips,
       minViralityScore,
       mode: generationMode,
-      sourceKind,
-      youtubeUrl,
     }),
-    [
-      draftFilename,
-      generationMode,
-      maxClips,
-      minViralityScore,
-      sourceKind,
-      youtubeUrl,
-    ],
+    [draftFilename, generationMode, maxClips, minViralityScore],
   );
 
   // Draft autosave
@@ -541,11 +523,7 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
 
   // Step 1: Analyze
   const handleAnalyze = useCallback(async () => {
-    if (sourceKind === 'youtube' && !youtubeUrl) {
-      setError('YouTube URL is required.');
-      return;
-    }
-    if (sourceKind === 'upload' && !sourceFile) {
+    if (!sourceFile) {
       setError('Choose an audio or video file.');
       return;
     }
@@ -554,55 +532,17 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
     setError(null);
 
     try {
-      if (sourceKind === 'upload' && sourceFile) {
-        await startUploadedSource('review', sourceFile);
-        return;
-      }
-      const data = await clipsService.analyzeVideo({
-        brandId: selectedBrand?.id,
-        draftProjectId,
-        language: 'en',
-        maxClips,
-        minViralityScore,
-        youtubeUrl,
-      });
-
-      showStartedProject(
-        {
-          clips: [],
-          highlights: [],
-          mode: generationMode,
-          projectId: data.projectId,
-          status: 'analyzing',
-        },
-        'review',
-      );
+      await startUploadedSource('review', sourceFile);
     } catch (err: unknown) {
       setError(getJsonApiErrorMessage(err, 'Something went wrong'));
     } finally {
       setIsSubmitting(false);
     }
-  }, [
-    youtubeUrl,
-    sourceFile,
-    sourceKind,
-    selectedBrand?.id,
-    maxClips,
-    minViralityScore,
-    clipsService,
-    draftProjectId,
-    generationMode,
-    showStartedProject,
-    startUploadedSource,
-  ]);
+  }, [sourceFile, startUploadedSource]);
 
-  // Step 1: One-click YouTube clip factory
-  const handleStartFromYoutube = useCallback(async () => {
-    if (sourceKind === 'youtube' && !youtubeUrl) {
-      setError('YouTube URL is required.');
-      return;
-    }
-    if (sourceKind === 'upload' && !sourceFile) {
+  // Step 1: One-click clip factory
+  const handleStartClipper = useCallback(async () => {
+    if (!sourceFile) {
       setError('Choose an audio or video file.');
       return;
     }
@@ -628,55 +568,17 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
     captureAnalyticsEvent(ANALYTICS_EVENTS.GENERATION_STARTED, {
       clipFlow: 'quick',
       clipperMode: generationMode,
-      clipperSourceKind: sourceKind,
+      clipperSourceKind: 'upload',
       generationType: GenerationType.CLIP,
     });
 
     try {
-      if (sourceKind === 'upload' && sourceFile) {
-        await startUploadedSource('quick', sourceFile);
-        return;
-      }
-      const data = await clipsService.createFromYoutube({
-        ...(generationMode === 'avatar'
-          ? {
-              avatarId: quickAvatarId,
-              avatarProvider,
-              voiceId: quickVoiceId,
-            }
-          : {}),
-        brandId: selectedBrand?.id,
-        draftProjectId,
-        language: 'en',
-        maxClips,
-        minViralityScore,
-        mode: generationMode,
-        youtubeUrl,
-      });
-
-      if (generationMode === 'avatar') {
-        setAvatarId(quickAvatarId ?? '');
-        setVoiceId(quickVoiceId ?? '');
-      }
-      setProject({
-        clips: [],
-        estimatedClips: data.estimatedClips,
-        highlights: [],
-        mode: generationMode,
-        projectId: data.projectId,
-        status: data.status ?? 'processing',
-      });
-      setSelectedIds(new Set());
-      setEditedHighlights([]);
-      setStep('progress');
-      if (data.projectId !== projectIdFromRoute) {
-        goToProject(data.projectId);
-      }
+      await startUploadedSource('quick', sourceFile);
     } catch (err: unknown) {
       captureAnalyticsEvent(ANALYTICS_EVENTS.GENERATION_COMPLETED, {
         clipFlow: 'quick',
         clipperMode: generationMode,
-        clipperSourceKind: sourceKind,
+        clipperSourceKind: 'upload',
         generationType: GenerationType.CLIP,
         outcome: 'failure',
       });
@@ -685,21 +587,12 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
       setIsSubmitting(false);
     }
   }, [
-    youtubeUrl,
     sourceFile,
-    sourceKind,
     avatarId,
     voiceId,
     identityDefaults,
-    selectedBrand?.id,
     generationMode,
     avatarProvider,
-    maxClips,
-    minViralityScore,
-    clipsService,
-    draftProjectId,
-    goToProject,
-    projectIdFromRoute,
     startUploadedSource,
   ]);
 
@@ -1032,7 +925,7 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
       captureAnalyticsEvent(ANALYTICS_EVENTS.GENERATION_STARTED, {
         clipFlow: 'review',
         clipperMode: generationMode,
-        clipperSourceKind: project.source?.kind ?? 'youtube',
+        clipperSourceKind: project.source?.kind ?? 'upload',
         generationType: GenerationType.CLIP,
       });
 
@@ -1059,7 +952,7 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
         captureAnalyticsEvent(ANALYTICS_EVENTS.GENERATION_COMPLETED, {
           clipFlow: 'review',
           clipperMode: generationMode,
-          clipperSourceKind: project.source?.kind ?? 'youtube',
+          clipperSourceKind: project.source?.kind ?? 'upload',
           generationType: GenerationType.CLIP,
           outcome: 'failure',
         });
@@ -1156,7 +1049,7 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
             captureAnalyticsEvent(ANALYTICS_EVENTS.GENERATION_COMPLETED, {
               clipFlow: project.source?.flow ?? 'quick',
               clipperMode: project.mode,
-              clipperSourceKind: project.source?.kind ?? 'youtube',
+              clipperSourceKind: project.source?.kind ?? 'upload',
               generationType: GenerationType.CLIP,
               outcome: projectStatus === 'failed' ? 'failure' : 'success',
             });
@@ -1234,7 +1127,7 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
     handleRetryFailedClips,
     handleRetrySource,
     handleSelectReferenceFrame,
-    handleStartFromYoutube,
+    handleStartClipper,
     handleUploadInstead,
     identityDefaults,
     isHydrating,
@@ -1253,17 +1146,13 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
     setMaxClips,
     setMinViralityScore,
     setSourceFile,
-    setSourceKind,
     setVoiceId,
-    setYoutubeUrl,
     step,
     sourceFile,
-    sourceKind,
     toggleHighlight,
     updateHighlightScript,
     updateHighlightTitle,
     voiceId,
-    youtubeUrl,
     uploadProgress,
   };
 }

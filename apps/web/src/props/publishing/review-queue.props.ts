@@ -157,6 +157,8 @@ export interface ReviewFocusProps {
 }
 
 export interface ReviewDraftContentProps {
+  /** The decision, under the text it is about. */
+  children: ReactNode;
   isActioning: boolean;
   isRewriting: boolean;
   onPlanChange: (choice: ReviewDraftChoice) => void;
@@ -187,6 +189,8 @@ export interface ReviewDetailRowProps {
 export interface ReviewDraftDetailsProps {
   /** False once the draft is decided. */
   canChange: boolean;
+  /** The date is changed here, because the page itself has no room for it. */
+  hasDatePicker: boolean;
   isActioning: boolean;
   onAssign: (assigneeId: string) => void;
   onPlanChange: (choice: ReviewDraftChoice) => void;
@@ -218,6 +222,8 @@ export interface ReviewDecisionBarProps {
   /** Shown above the buttons. */
   notice?: ReactNode;
   onApprove: (scheduledDate?: string) => void;
+  /** Shows the date above the buttons, to change it before approving. */
+  onDateChange?: (scheduledDate: string) => void;
   onNext?: () => void;
   onPrevious?: () => void;
   onRefuse: (refusal: ReviewRefusal) => void;

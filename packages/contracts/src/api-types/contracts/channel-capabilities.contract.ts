@@ -701,12 +701,12 @@ const channelCapabilities = [
   {
     // Graph accepts up to 63,206 characters in a Page post message
     // (https://developers.facebook.com/docs/graph-api/reference/page/feed/).
-    // The publisher sends one photo or one video with the caption; it does
-    // not publish text-only, link or multi-photo posts, so the catalog does
-    // not offer them.
+    // The publisher sends text alone, or one photo or one video with the
+    // caption; it does not publish link or multi-photo posts, so the catalog
+    // does not offer them.
     caption: { maxLength: 63_206, required: false },
     description:
-      'One photo or one video on the Facebook Page the account is connected to.',
+      'Text, one photo or one video on the Facebook Page the account is connected to.',
     helpers: [
       {
         key: 'facebook.credential',
@@ -720,7 +720,7 @@ const channelCapabilities = [
       animated: { supported: true },
       kinds: ['image', 'video'],
       maxItems: 1,
-      minItems: 1,
+      minItems: 0,
     },
     platform: CredentialPlatform.FACEBOOK,
     publishModes: ['draft', 'publish_now', 'scheduled'],
