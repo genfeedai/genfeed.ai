@@ -8,9 +8,9 @@ import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflo
 import { MediaType } from '@genfeedai/contracts';
 import {
   isOfferedCatalogWorkflow,
-  WORKFLOW_CATALOG_DATA,
   WORKFLOW_PICTURE_SIZES,
 } from '@genfeedai/contracts/constants';
+import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import {
   parseWorkflowTemplateExampleOutput,
   type WorkflowTemplateExampleOutput,
