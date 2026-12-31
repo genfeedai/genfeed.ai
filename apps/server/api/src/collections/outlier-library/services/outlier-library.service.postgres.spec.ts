@@ -1218,6 +1218,23 @@ describe.skipIf(!connectionString)(
           NOW,
         ),
       ).rejects.toThrow('Outlier baselines are not available');
+      // A row stored before the gate stays hidden too.
+      await prisma.outlierPost.create({
+        data: {
+          countsReadAt: NOW,
+          creatorId: youtube,
+          externalId: 'yth-stored',
+          medianViews: 1_000,
+          outlierRatio: 20,
+          outlierTier: 'breakout',
+          platform: Platform.YOUTUBE,
+          publishedAt: daysAgo(3),
+          rankRatio: 20,
+          sampleSize: 20,
+          url: 'https://www.youtube.com/watch?v=yth-stored',
+          views: 20_000,
+        },
+      });
       await service.recordRead(
         tiktok,
         [
