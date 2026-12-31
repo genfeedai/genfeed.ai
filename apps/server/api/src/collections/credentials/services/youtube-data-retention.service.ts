@@ -2,7 +2,6 @@ import { deleteStoredYoutubeData } from '@api/collections/credentials/services/y
 import {
   addDays,
   dateYoutubeDeletion,
-  disconnectDeletionDate,
 } from '@api/collections/credentials/utils/youtube-data-deletion-schedule.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { listOperatorEmails } from '@api/services/activity-recording/operator-recipients.util';
@@ -353,20 +352,15 @@ export class YoutubeDataRetentionService {
     );
   }
 
-  /**
-   * Revokes the channel's own token, always: another connection to the same
-   * channel says nothing about this consent.
-   */
   private async revokeChannel(
     channel: ChannelRow,
     now: Date,
   ): Promise<RevokeOutcome> {
     const stored = channel.refreshToken ?? channel.accessToken;
-    if (!stored) return 'revoked';
-    let token: string;
+    if (!stored || (await this.isConnectedElsewhere(channel))) return 'revoked';
     try {
-      token = EncryptionUtil.decrypt(stored);
-      await this.revoke(token);
+      await this.revoke(EncryptionUtil.decrypt(stored));
+      return 'revoked';
     } catch (error: unknown) {
       await this.alert(
         `youtube-revoke-failed/${channel.id}/${dayOf(now)}`,
@@ -378,34 +372,13 @@ export class YoutubeDataRetentionService {
         ? 'unavailable'
         : 'refused';
     }
-    try {
-      await this.settleOtherConnections(channel, token, now);
-    } catch (error: unknown) {
-      // The daily check of connected channels finds the same thing.
-      this.logger.error('Other YouTube connections could not be checked', {
-        context: this.context,
-        credentialId: channel.id,
-        error: getErrorMessage(error),
-      });
-    }
-    return 'revoked';
   }
 
-  /**
-   * Other live connections to the channel. One that reuses the revoked token
-   * rests on the consent that just ended, so its data goes too. One with its
-   * own token is a separate consent and stays, unless Google ended it as well.
-   */
-  private async settleOtherConnections(
-    channel: ChannelRow,
-    revokedToken: string,
-    now: Date,
-  ): Promise<void> {
-    if (!channel.externalId) return;
+  /** Revoking removes the whole Google grant, so another connection keeps it. */
+  private async isConnectedElsewhere(channel: ChannelRow): Promise<boolean> {
+    if (!channel.externalId) return false;
     // tenant-scope-ignore: a Google grant belongs to the channel, across tenants
-    const others = await this.prisma.credential.findMany({
-      select: CHANNEL_SELECT,
-      take: BATCH_SIZE,
+    const others = await this.prisma.credential.count({
       where: {
         dataDeletionDueAt: null,
         externalId: channel.externalId,
@@ -413,30 +386,9 @@ export class YoutubeDataRetentionService {
         isConnected: true,
         isDeleted: false,
         platform: PrismaPlatform.YOUTUBE,
-        refreshToken: { not: null },
       },
     });
-    for (const other of others) {
-      if (!other.refreshToken) continue;
-      const token = EncryptionUtil.decrypt(other.refreshToken);
-      if (token !== revokedToken) {
-        await this.checkChannel(other, now);
-        continue;
-      }
-      await this.prisma.$transaction(async (tx) => {
-        // tenant-scope-ignore: one credential by id, resting on the revoked token
-        const ended = await tx.credential.updateMany({
-          data: DISCONNECTED,
-          where: {
-            id: other.id,
-            organizationId: other.organizationId,
-            refreshToken: other.refreshToken,
-          },
-        });
-        if (ended.count === 0) return;
-        await dateYoutubeDeletion(tx, other, disconnectDeletionDate(now));
-      });
-    }
+    return others > 0;
   }
 
   private async revoke(token: string): Promise<void> {

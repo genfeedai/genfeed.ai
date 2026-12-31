@@ -13,7 +13,7 @@ export function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * DAY_MS);
 }
 
-export function disconnectDeletionDate(now: Date): Date {
+function disconnectDeletionDate(now: Date): Date {
   return addDays(now, YOUTUBE_DISCONNECT_DELETION_DAYS);
 }
 

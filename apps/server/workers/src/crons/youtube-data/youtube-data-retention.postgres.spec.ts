@@ -498,58 +498,19 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
     );
   });
 
-  describe('other connections to the same channel', () => {
-    it('leaves a separate consent alone and still revokes this one', async () => {
-      await seedCredential('credential-1');
-      await seedCredential('credential-2', {
-        brandId: 'brand-2',
-        organizationId: 'org-2',
-      });
-
-      await disconnect('credential-1');
-      await service.revokeWaiting(now);
-
-      expect(revokedTokens()).toEqual(['refresh-credential-1']);
-      expect(await credential('credential-2')).toMatchObject({
-        dataDeletionDueAt: null,
-        isConnected: true,
-        refreshToken: 'refresh-credential-2',
-      });
+  it('does not revoke while the channel is connected somewhere else', async () => {
+    await seedCredential('credential-1');
+    await seedCredential('credential-2', {
+      brandId: 'brand-2',
+      organizationId: 'org-2',
     });
 
-    it('ends one that reused the revoked authorization', async () => {
-      await seedCredential('credential-1');
-      await seedCredential('credential-2', {
-        brandId: 'brand-2',
-        refreshToken: 'refresh-credential-1',
-      });
+    await disconnect('credential-1');
+    await service.sweep(now);
 
-      await disconnect('credential-1');
-      await service.revokeWaiting(now);
-
-      expect(await credential('credential-2')).toMatchObject({
-        dataDeletionDueAt: inDays(6),
-        isConnected: false,
-        refreshToken: null,
-      });
-    });
-
-    it('dates one Google ended together with the revoked grant', async () => {
-      await seedCredential('credential-1');
-      await seedCredential('credential-2', {
-        accessTokenExpiry: now,
-        brandId: 'brand-2',
-      });
-      google({ 'refresh-credential-2': 'removed' });
-
-      await disconnect('credential-1');
-      await service.revokeWaiting(now);
-
-      expect(await credential('credential-2')).toMatchObject({
-        dataDeletionDueAt: inDays(25),
-        isConnected: false,
-      });
-    });
+    expect(revokedTokens()).toEqual([]);
+    expect(await dueDate('credential-1')).toEqual(inDays(6));
+    expect(await dueDate('credential-2')).toBeNull();
   });
 
   describe('a reconnect', () => {

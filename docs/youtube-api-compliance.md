@@ -22,8 +22,10 @@ Policies III.D.2.3 and III.E.4.g). The sweep runs every 15 minutes.
   missing client setting. Operators are emailed. A disconnect keeps its date whatever
   Google answers.
 - The same person connecting the channel again in the same brand clears the date at once.
-  Another person or brand is a separate consent, and revoking one leaves the other alone
-  unless Google ended both.
+  Another person or brand is a separate consent.
+- A disconnect does not revoke at Google while the same channel is still connected somewhere
+  else in Genfeed: revoking removes the whole Google grant and could end that connection.
+  Genfeed still deletes its own copy of the token, and the data on its date.
 - Operators are emailed when a deletion fails, and again when it is 6 hours late or when
   Google has not confirmed a channel for 21 days.
 
