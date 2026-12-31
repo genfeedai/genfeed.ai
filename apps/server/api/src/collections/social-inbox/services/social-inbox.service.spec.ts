@@ -3122,6 +3122,29 @@ describe('SocialInboxService', () => {
       ]);
     }
 
+    it('keeps the whole text of an unlabelled post as the excerpt', async () => {
+      const context = createContext();
+      seedSweep(context);
+      const description = 'word '.repeat(60).trim();
+      context.prisma.post.findMany.mockResolvedValue([
+        {
+          brandId: 'brand-1',
+          description,
+          externalId: 'media-1',
+          id: 'post-long',
+          label: null,
+          url: null,
+        },
+      ]);
+
+      await context.service.ingestInstagramComments(
+        { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
+        { limit: 50 },
+      );
+
+      expect(context.conversations[0]?.sourceContentTitle).toBe(description);
+    });
+
     it('ingests comments as comment conversations scoped to the org', async () => {
       const context = createContext();
       seedSweep(context);
@@ -5304,6 +5327,29 @@ describe('SocialInboxService', () => {
         comments: recordedComments,
       });
     }
+
+    it('keeps the whole text of an unlabelled post as the excerpt', async () => {
+      const context = createContext();
+      seedSweep(context);
+      const description = 'word '.repeat(60).trim();
+      context.prisma.post.findMany.mockResolvedValue([
+        {
+          brandId: 'brand-1',
+          description,
+          externalId: 'urn:li:share:123',
+          id: 'post-long',
+          label: null,
+          url: null,
+        },
+      ]);
+
+      await context.service.ingestLinkedInComments(
+        { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
+        { limit: 50 },
+      );
+
+      expect(context.conversations[0]?.sourceContentTitle).toBe(description);
+    });
 
     it('normalizes recorded LinkedIn comments through the shared ingest path', async () => {
       const context = createContext();

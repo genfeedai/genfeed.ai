@@ -1,11 +1,14 @@
-import { TargetValidationState } from '@genfeedai/contracts';
+import {
+  formatPlatformLabel,
+  TargetValidationState,
+} from '@genfeedai/contracts';
 import type {
   PlatformPreviewStatus,
   PlatformPreviewTarget,
   ResolvedPlatformPreviewTarget,
 } from '@genfeedai/props/components/platform-preview.props';
-import { DEFAULT_PLATFORM_PREVIEW_AUTHOR_NAME } from '@ui/posts/platform-preview/PlatformPreview.data';
 
+const LEADING_AT_PATTERN = /^@/;
 const HTTP_URL_PATTERN = /https?:\/\/[^\s<>"']+/i;
 const TRAILING_PUNCTUATION_PATTERN = /[.,;:!?)\]}]+$/;
 
@@ -21,7 +24,11 @@ export function formatHandle(handle?: string): string | undefined {
 }
 
 export function getAuthorName(target: PlatformPreviewTarget): string {
-  return target.author?.name?.trim() || DEFAULT_PLATFORM_PREVIEW_AUTHOR_NAME;
+  return (
+    target.author?.name?.trim() ||
+    target.author?.handle?.trim().replace(LEADING_AT_PATTERN, '') ||
+    (formatPlatformLabel(target.platform) ?? target.platform)
+  );
 }
 
 /** Null when nothing is known to be wrong, but a check is missing. */

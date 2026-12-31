@@ -138,7 +138,7 @@ async function ingestCommentPage(
         platform: Platform.LINKEDIN,
         postId: post.id,
         sourceContentId: String(post.externalId),
-        sourceContentTitle: post.label ?? post.description.slice(0, 120),
+        sourceContentTitle: post.label ?? post.description,
         sourceContentType: 'post',
         sourceContentUrl: post.url ?? undefined,
       },

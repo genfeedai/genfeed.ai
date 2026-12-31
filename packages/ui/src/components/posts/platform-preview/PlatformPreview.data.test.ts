@@ -19,13 +19,24 @@ describe('buildPostTargets', () => {
       platform: CredentialPlatform.TWITTER,
     } as unknown as IPost;
 
-    const [target] = buildPostTargets(post, 'Genfeed', '@genfeed');
+    const [target] = buildPostTargets(post);
 
     expect(target?.caption).toBe('First\n\nSecond');
     expect(target?.threadSegments?.map((segment) => segment.caption)).toEqual([
       'First\n\nSecond',
       'Reply & more',
     ]);
+  });
+
+  it('invents no handle or name beside a connected account without one', () => {
+    const post = {
+      credential: { externalName: 'Acme Page' },
+      description: 'Hello',
+      id: 'post-3',
+      platform: CredentialPlatform.FACEBOOK,
+    } as unknown as IPost;
+
+    expect(buildPostTargets(post)[0]?.author).toEqual({ name: 'Acme Page' });
   });
 
   it('previews a post with no channel once, not on every platform', () => {
@@ -36,7 +47,7 @@ describe('buildPostTargets', () => {
       platform: null,
     } as unknown as IPost;
 
-    const targets = buildPostTargets(post, 'Your Account', '@youraccount');
+    const targets = buildPostTargets(post);
 
     expect(targets).toHaveLength(1);
     expect(targets[0]?.platform).toBe(UNASSIGNED_PREVIEW_PLATFORM);

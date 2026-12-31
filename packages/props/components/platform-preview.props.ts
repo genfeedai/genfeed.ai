@@ -84,8 +84,6 @@ export type PlatformPreviewProps = {
   post?: IPost;
   target?: PlatformPreviewTarget;
   targets?: PlatformPreviewTarget[];
-  accountName?: string;
-  accountHandle?: string;
   activePlatform?: CredentialPlatform | string;
   className?: string;
   emptyMessage?: string;

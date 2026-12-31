@@ -209,7 +209,7 @@ describe('author resolution', () => {
       },
     },
     {
-      expected: 'Your Account',
+      expected: undefined,
       overrides: {
         externalHandle: undefined,
         externalName: undefined,
@@ -227,9 +227,9 @@ describe('author resolution', () => {
     expect(
       getAuthorHandle(makeCredential({ externalHandle: '@genfeed' })),
     ).toBe('@genfeed');
-    expect(getAuthorHandle(makeCredential({ externalHandle: undefined }))).toBe(
-      '@youraccount',
-    );
+    expect(
+      getAuthorHandle(makeCredential({ externalHandle: undefined })),
+    ).toBeUndefined();
   });
 });
 

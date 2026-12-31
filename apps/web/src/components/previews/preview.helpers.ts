@@ -18,7 +18,10 @@ import type {
   PlatformPreviewLinkCard,
   PlatformPreviewTarget,
 } from '@genfeedai/props/components/platform-preview.props';
-import { extractFirstUrl } from '@ui/posts/platform-preview/platform-preview.helpers';
+import {
+  extractFirstUrl,
+  formatHandle,
+} from '@ui/posts/platform-preview/platform-preview.helpers';
 import type {
   TargetPreviewCredential,
   TargetPreviewProps,
@@ -142,22 +145,22 @@ export function resolveFirstComment(
   return comments[0]?.body;
 }
 
-export function getAuthorName(credential: TargetPreviewCredential): string {
+export function getAuthorName(
+  credential: TargetPreviewCredential,
+): string | undefined {
   return (
     credential.externalName?.trim() ||
     credential.label?.trim() ||
     credential.externalHandle?.trim().replace(LEADING_AT_PATTERN, '') ||
-    'Your Account'
+    undefined
   );
 }
 
-export function getAuthorHandle(credential: TargetPreviewCredential): string {
-  const handle = credential.externalHandle?.trim();
-  if (!handle) {
-    return '@youraccount';
-  }
-
-  return handle.startsWith('@') ? handle : `@${handle}`;
+/** Some accounts have no handle (a Facebook Page): show none, never a fake. */
+export function getAuthorHandle(
+  credential: TargetPreviewCredential,
+): string | undefined {
+  return formatHandle(credential.externalHandle ?? undefined);
 }
 
 function toPreviewMedia(

@@ -168,3 +168,31 @@ describe('toMessengerThreads', () => {
     ]);
   });
 });
+
+describe('toPageComments post title', () => {
+  it('keeps the whole post text rather than cutting it mid-word', () => {
+    const message = 'word '.repeat(60).trim();
+    const [comment] = toPageComments(
+      [
+        {
+          comments: {
+            data: [
+              {
+                created_time: '2026-11-23T10:00:00+0000',
+                from: { id: '777', name: 'Taylor' },
+                id: '1010_55',
+                message: 'Love this',
+              },
+            ],
+          },
+          id: '1010_9',
+          message,
+          permalink_url: 'https://facebook.example/1010/posts/9',
+        },
+      ],
+      PAGE_ID,
+    );
+
+    expect(comment?.postTitle).toBe(message);
+  });
+});
