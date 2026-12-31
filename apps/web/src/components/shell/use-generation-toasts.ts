@@ -50,6 +50,14 @@ const EMPTY_ACTIVITIES: IActivity[] = [];
 export const ACTIVITY_RECONCILE_MS = 15_000;
 /** A connect-time reconcile skips activity reads newer than this. */
 const ACTIVITY_CONNECT_FRESH_MS = 5_000;
+/** A socket update is read this soon, together with the ones right behind it. */
+const ACTIVITY_REFRESH_DELAY_MS = 150;
+/**
+ * The least time between two socket-driven reads. Scheduled jobs start together
+ * and send updates for many seconds; without this each open tab re-read the
+ * list several times a second for as long as that lasted.
+ */
+export const ACTIVITY_REFRESH_GAP_MS = 3_000;
 const REFRESH_EVENTS = [
   'background-task-update',
   'ingredient-status',
@@ -89,6 +97,8 @@ export function useGenerationToasts(): void {
     initialized: boolean;
     since: number;
   }>({ scope: '', statuses: new Map(), initialized: false, since: Date.now() });
+  const lastRefreshAt = useRef(0);
+  const isRefreshPending = useRef(false);
   const scopedActivities = useMemo(
     () =>
       mergeGenerationActivities(
@@ -120,6 +130,8 @@ export function useGenerationToasts(): void {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let interval: ReturnType<typeof setInterval> | undefined;
     const refresh = () => {
+      lastRefreshAt.current = Date.now();
+      isRefreshPending.current = false;
       void client.invalidateQueries(
         { predicate: (query) => isScopedActivityQuery(query.queryKey) },
         // A read already in flight is current: never cancel and re-send it.
@@ -129,11 +141,20 @@ export function useGenerationToasts(): void {
     // Socket payloads only trigger authenticated reads; they never become UI data.
     const scheduleRefresh = () => {
       if (timer) return;
-      timer = setTimeout(() => {
-        timer = undefined;
-        refresh();
-      }, 150);
+      isRefreshPending.current = true;
+      const gapLeft =
+        lastRefreshAt.current + ACTIVITY_REFRESH_GAP_MS - Date.now();
+      timer = setTimeout(
+        () => {
+          timer = undefined;
+          refresh();
+        },
+        Math.max(ACTIVITY_REFRESH_DELAY_MS, gapLeft),
+      );
     };
+    // This effect re-runs when the running count changes; an update that was
+    // still waiting for its read must not get lost with the old timer.
+    if (isRefreshPending.current) scheduleRefresh();
     const disposers = isReady
       ? REFRESH_EVENTS.map((event) => subscribe(event, scheduleRefresh))
       : [];
