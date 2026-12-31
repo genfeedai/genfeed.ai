@@ -14,6 +14,7 @@ import {
 } from '@api/services/brand-publish-policy/brand-policy-judge-prompt.util';
 import { BrandedPublishHoldException } from '@api/services/branded-text-generation/branded-publish-hold.service';
 import type { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
+import { X_ARTICLE_MAX_LENGTH } from '@genfeedai/contracts/api-types/contracts';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -168,6 +169,19 @@ describe('BrandPolicyJudgeService', () => {
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('budget exhausted'),
       { brandId: 'brand-1' },
+    );
+  });
+
+  it('reads the longest X Article to its last line', async () => {
+    const evidence = 'Our app cures cancer.';
+    const text = evidence.padStart(X_ARTICLE_MAX_LENGTH, 'Plain text. ');
+    answer([{ evidence, kind: 'banned_claim', rule: 'Cures cancer' }]);
+
+    await expect(
+      service.judge({ ...REQUEST, bannedClaims: ['Cures cancer'], text }),
+    ).resolves.toEqual([expect.objectContaining({ rule: 'banned_claim' })]);
+    expect(JSON.stringify(llm.completeStructured.mock.calls[0]?.[0])).toContain(
+      evidence,
     );
   });
 
