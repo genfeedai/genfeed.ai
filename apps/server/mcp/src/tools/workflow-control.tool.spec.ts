@@ -1,3 +1,4 @@
+import { testId } from '@helpers/testing/test-id.helper';
 import type { ClientService } from '@mcp/services/client.service';
 import { handleWorkflowControlTool } from '@mcp/tools/workflow-control.tool';
 
@@ -113,7 +114,7 @@ describe('handleWorkflowControlTool system workflow catalog', () => {
 });
 
 describe('a workflow whose last run failed', () => {
-  const workflowId = '507f1f77bcf86cd799439011';
+  const workflowId = testId('failed-workflow');
   const failed = { id: workflowId, name: 'Shorts cover', status: 'failed' };
 
   it('is still read without an error', async () => {
