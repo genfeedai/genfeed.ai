@@ -25,6 +25,7 @@ import {
   AlertTitle,
 } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { type Notice, NoticeQueue } from '@ui/primitives/notice-queue';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
@@ -293,9 +294,6 @@ export default function PostDetailNeedsYou({
     translateApproval,
   ]);
 
-  const failures = items.filter((item) => item.isFailure);
-  const rows = items.filter((item) => !item.isFailure);
-
   const renderAction = (item: NeedsYouItem) =>
     !item.action ? null : item.action.href ? (
       <Button asChild size={ButtonSize.SM} variant={ButtonVariant.SECONDARY}>
@@ -311,13 +309,39 @@ export default function PostDetailNeedsYou({
       />
     );
 
-  return (
-    <CollectionSection
-      className={className}
-      itemCount={items.length + (showRecovery ? 1 : 0)}
-      title={translate('title')}
-    >
-      {showRecovery ? (
+  const renderItem = (item: NeedsYouItem) =>
+    item.isFailure ? (
+      <Alert
+        data-testid={`post-needs-you-row-${item.id}`}
+        variant="destructive"
+      >
+        <AlertTitle>{item.message}</AlertTitle>
+        {item.detail ? (
+          <AlertDescription className="break-words">
+            {item.detail}
+          </AlertDescription>
+        ) : null}
+        {item.action ? <AlertActions>{renderAction(item)}</AlertActions> : null}
+      </Alert>
+    ) : (
+      <CollectionList>
+        <ListRow
+          data-testid={`post-needs-you-row-${item.id}`}
+          description={item.detail}
+          title={<span className="whitespace-normal">{item.message}</span>}
+          trailing={renderAction(item)}
+        />
+      </CollectionList>
+    );
+
+  // One at a time, a stopped post first, then failures, then the rest.
+  const notices: Notice[] = [
+    ...items.filter((item) => item.isFailure),
+    ...items.filter((item) => !item.isFailure),
+  ].map((item) => ({ content: renderItem(item), id: item.id }));
+  if (showRecovery) {
+    notices.unshift({
+      content: (
         <PostScheduleRecovery
           key={post.id}
           post={post}
@@ -334,37 +358,18 @@ export default function PostDetailNeedsYou({
               : onPublishNow
           }
         />
-      ) : null}
-      {failures.map((item) => (
-        <Alert
-          data-testid={`post-needs-you-row-${item.id}`}
-          key={item.id}
-          variant="destructive"
-        >
-          <AlertTitle>{item.message}</AlertTitle>
-          {item.detail ? (
-            <AlertDescription className="break-words">
-              {item.detail}
-            </AlertDescription>
-          ) : null}
-          {item.action ? (
-            <AlertActions>{renderAction(item)}</AlertActions>
-          ) : null}
-        </Alert>
-      ))}
-      {rows.length > 0 ? (
-        <CollectionList>
-          {rows.map((item) => (
-            <ListRow
-              data-testid={`post-needs-you-row-${item.id}`}
-              description={item.detail}
-              key={item.id}
-              title={<span className="whitespace-normal">{item.message}</span>}
-              trailing={renderAction(item)}
-            />
-          ))}
-        </CollectionList>
-      ) : null}
+      ),
+      id: 'recovery',
+    });
+  }
+
+  return (
+    <CollectionSection
+      className={className}
+      itemCount={notices.length}
+      title={translate('title')}
+    >
+      <NoticeQueue key={post.id} notices={notices} />
     </CollectionSection>
   );
 }

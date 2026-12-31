@@ -1,6 +1,6 @@
 'use client';
 
-import { AgentThreadUpdateNotice } from '@genfeedai/agent/components/AgentThreadUpdateNotice';
+import { AgentComposerNotices } from '@genfeedai/agent/components/AgentComposerNotices';
 import { isThreadGoneError } from '@genfeedai/agent/components/agent-thread-list.helpers';
 import { useConversationComposerShell } from '@genfeedai/agent/components/ConversationComposerShellContext';
 import { AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS } from '@genfeedai/agent/constants/conversation-layout.constant';
@@ -11,12 +11,16 @@ import { Alert, AlertActions, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import PromptBarComposer from '@ui/prompt-bars/components/shell/PromptBarComposer';
 import { ArchiveRestore } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { type ReactElement, useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 export interface AgentArchivedComposerBarProps {
+  /** What went wrong in the thread itself. */
+  error?: string | null;
   layoutMode?: 'fixed' | 'surface-fixed';
   message?: string;
+  onClearError?: () => void;
   /** Leave out when the viewer cannot restore or write in the thread. */
   onUnarchive?: () => void | Promise<void>;
 }
@@ -26,10 +30,13 @@ export interface AgentArchivedComposerBarProps {
  * archived, or shared with the viewer to read only. Alert + Unarchive; parent flips isReadOnly off after a successful restore.
  */
 export function AgentArchivedComposerBar({
+  error = null,
   layoutMode = 'surface-fixed',
   message = 'This thread is archived. Unarchive it to continue the conversation.',
+  onClearError = () => {},
   onUnarchive,
 }: AgentArchivedComposerBarProps): ReactElement {
+  const translate = useTranslations('agent.threadRecovery');
   const composerShell = useConversationComposerShell();
   const isPortaled = Boolean(composerShell?.portalTarget);
   // Like the chat prompt bar: on a full-page thread it is the column footer, so
@@ -39,23 +46,48 @@ export function AgentArchivedComposerBar({
     isPortaled || isSurfaceColumn ? 'inflow' : layoutMode;
   const [isUnarchiving, setIsUnarchiving] = useState(false);
   const [isMissingThread, setIsMissingThread] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [unarchiveError, setUnarchiveError] = useState<string | null>(null);
 
   const handleUnarchive = useCallback(async () => {
     if (isUnarchiving || !onUnarchive) {
       return;
     }
     setIsUnarchiving(true);
-    setError(null);
+    setUnarchiveError(null);
     setIsMissingThread(false);
     try {
       await onUnarchive();
     } catch (error) {
       if (isThreadGoneError(error)) setIsMissingThread(true);
-      else setError('Could not unarchive this thread. Try again.');
+      else setUnarchiveError('Could not unarchive this thread. Try again.');
       setIsUnarchiving(false);
     }
   }, [isUnarchiving, onUnarchive]);
+
+  const unarchiveFailure = isMissingThread
+    ? translate('unavailable')
+    : unarchiveError;
+  const archivedNotice = (
+    <Alert variant={unarchiveFailure ? 'destructive' : 'warning'}>
+      <AlertDescription>{unarchiveFailure ?? message}</AlertDescription>
+      {onUnarchive ? (
+        <AlertActions>
+          <Button
+            ariaLabel="Unarchive thread"
+            icon={<ArchiveRestore className="size-4" />}
+            isDisabled={isUnarchiving}
+            isLoading={isUnarchiving}
+            label="Unarchive"
+            onClick={() => {
+              void handleUnarchive();
+            }}
+            size={ButtonSize.SM}
+            variant={ButtonVariant.DEFAULT}
+          />
+        </AlertActions>
+      ) : null}
+    </Alert>
+  );
 
   const bar = (
     <PromptBarContainer
@@ -74,33 +106,11 @@ export function AgentArchivedComposerBar({
         bodyClassName="flex min-w-0 flex-col gap-2"
         data-testid="agent-archived-composer-bar"
       >
-        <Alert variant="warning">
-          <AlertDescription>{message}</AlertDescription>
-          {onUnarchive ? (
-            <AlertActions>
-              <Button
-                ariaLabel="Unarchive thread"
-                icon={<ArchiveRestore className="size-4" />}
-                isDisabled={isUnarchiving}
-                isLoading={isUnarchiving}
-                label="Unarchive"
-                onClick={() => {
-                  void handleUnarchive();
-                }}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.DEFAULT}
-              />
-            </AlertActions>
-          ) : null}
-        </Alert>
-        <AgentThreadUpdateNotice
-          failure={isMissingThread ? 'missing-thread' : null}
+        <AgentComposerNotices
+          error={error}
+          notices={[{ content: archivedNotice, id: 'archived' }]}
+          onClearError={onClearError}
         />
-        {error ? (
-          <Alert size="sm" variant="destructive">
-            {error}
-          </Alert>
-        ) : null}
       </PromptBarComposer>
     </PromptBarContainer>
   );

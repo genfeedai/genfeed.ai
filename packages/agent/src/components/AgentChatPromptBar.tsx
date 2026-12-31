@@ -2,6 +2,7 @@ import {
   AgentChatInput,
   type ExtractedMention,
 } from '@genfeedai/agent/components/AgentChatInput';
+import type { AgentComposerNotice } from '@genfeedai/agent/components/AgentComposerNotices';
 import {
   AgentComposerStatusStack,
   hasRenderableComposerTasks,
@@ -48,7 +49,9 @@ type AgentChatPromptBarProps = {
   knowledgeSection?: ReactNode;
   /** The control for what this conversation makes things with. */
   modelChoices?: ReactNode;
-  composerBanner?: ReactNode;
+  /** Quiet context of the thread, such as the way back to its parent. */
+  threadStatus?: ReactNode;
+  notices?: readonly AgentComposerNotice[];
   layoutMode: 'fixed' | 'surface-fixed';
   followUps?: readonly ComposerFollowUp[];
   isBusy: boolean;
@@ -105,7 +108,8 @@ export function AgentChatPromptBar({
   knowledgeSelection,
   knowledgeSection,
   modelChoices,
-  composerBanner,
+  threadStatus,
+  notices,
   apiService,
   layoutMode,
   followUps = [],
@@ -176,6 +180,7 @@ export function AgentChatPromptBar({
       isSubmittingInputRequest={isSubmittingInputRequest}
       isTurnStalled={isTurnStalled}
       latestProposedPlan={latestProposedPlan}
+      notices={notices}
       onAdvanceInputQuestion={pendingInputDraft.onAdvance}
       onClearError={onClearError}
       onDismissInputRequest={onDismissInputRequest}
@@ -220,7 +225,7 @@ export function AgentChatPromptBar({
   // queue keeps its open or folded state when a plan docks.
   const topContent = (
     <div>
-      {composerBanner ? <div className="pb-3">{composerBanner}</div> : null}
+      {threadStatus ? <div className="pb-3">{threadStatus}</div> : null}
       {hasFollowUpChips ? (
         // The row owns no surface or shadow. Each action button owns its own
         // elevation, and the padding keeps it visually separate from composer.

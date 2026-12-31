@@ -1,6 +1,8 @@
 import { AgentChatPromptBar } from '@genfeedai/agent/components/AgentChatPromptBar';
+import type { AgentComposerNotice } from '@genfeedai/agent/components/AgentComposerNotices';
 import { AgentGenerationReviewDockContext } from '@genfeedai/agent/components/AgentGenerationReviewDockContext';
 import { AgentPlanCard } from '@genfeedai/agent/components/AgentPlanCard';
+import { AgentWebLocalCliNotice } from '@genfeedai/agent/components/AgentWebLocalCliNotice';
 import type {
   AgentInputRequest,
   AgentProposedPlan,
@@ -16,6 +18,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import messages from '../../../../apps/web/messages/en/agent.json';
 import commonMessages from '../../../../apps/web/messages/en/common.json';
+import uiMessages from '../../../../apps/web/messages/en/ui.json';
 import '../../tests/fixtures/composer-drawer.browser.css';
 
 vi.mock('@genfeedai/helpers', async () => {
@@ -69,12 +72,26 @@ const FOLLOW_UPS: ComposerFollowUp[] = [
   },
 ];
 
+const LOCAL_CLI_NOTICE: AgentComposerNotice = {
+  content: (
+    <AgentWebLocalCliNotice
+      onSwitchToHosted={() => {}}
+      runtime={{ key: 'local/claude-cli', label: 'Claude Code' } as never}
+      threadComputer={null}
+      threadId={null}
+    />
+  ),
+  id: 'runtime-blocked',
+};
+
 type DrawerScenario = {
   error?: string;
   followUps?: ComposerFollowUp[];
   isRunActive?: boolean;
+  isOffline?: boolean;
   isTurnStalled?: boolean;
   name: string;
+  notices?: AgentComposerNotice[];
   pendingInputRequest?: AgentInputRequest;
   plan?: AgentProposedPlan;
 };
@@ -114,6 +131,22 @@ const SCENARIOS: DrawerScenario[] = [
     followUps: FOLLOW_UPS,
     name: 'queue-error-plan',
     plan: buildPlan('awaiting_approval'),
+  },
+  // What sending from a thread bound to a local CLI leaves on screen.
+  {
+    error: messages.localCliRuntime.webBlocked.replace(
+      '{runtime}',
+      'Claude Code',
+    ),
+    name: 'local-cli-error',
+    notices: [LOCAL_CLI_NOTICE],
+  },
+  {
+    error: 'The run failed. Try again.',
+    isOffline: true,
+    isRunActive: true,
+    isTurnStalled: true,
+    name: 'error-stalled-offline',
   },
 ];
 
@@ -161,6 +194,7 @@ function PromptBarWithDock({
         isTurnStalled={scenario.isTurnStalled}
         latestProposedPlan={plan}
         layoutMode="fixed"
+        notices={scenario.notices}
         onClearError={() => {}}
         onKeepWaiting={() => {}}
         onMoveFollowUp={() => {}}
@@ -175,7 +209,7 @@ function PromptBarWithDock({
         promptBarSuggestions={null}
         removeAttachment={() => {}}
         showSuggestedActionsWhenNotEmpty={false}
-        socketConnectionState="connected"
+        socketConnectionState={scenario.isOffline ? 'offline' : 'connected'}
         workEvents={[]}
       />
       {/* The timeline portals the plan that waits on a decision the same way. */}
@@ -209,7 +243,7 @@ const SECTION_SELECTORS = [
 function getSections(): HTMLElement[] {
   return SECTION_SELECTORS.flatMap((selector) =>
     Array.from(document.querySelectorAll<HTMLElement>(selector)),
-  );
+  ).filter((section) => section.getBoundingClientRect().height > 0);
 }
 
 describe('the drawer docked on the prompt bar', () => {
@@ -237,7 +271,11 @@ describe('the drawer docked on the prompt bar', () => {
         await render(
           <NextIntlClientProvider
             locale="en"
-            messages={{ agent: messages, common: commonMessages }}
+            messages={{
+              agent: messages,
+              common: commonMessages,
+              ui: uiMessages,
+            }}
           >
             <PromptBarWithDock apiService={apiService} scenario={scenario} />
           </NextIntlClientProvider>,
@@ -267,6 +305,14 @@ describe('the drawer docked on the prompt bar', () => {
         expect(drawerBox.bottom).toBeGreaterThan(shellBox.top);
         expect(drawerBox.bottom - shellBox.top).toBeLessThanOrEqual(13);
         expect(drawerStyle.borderTopLeftRadius).not.toBe('0px');
+
+        // However many are due, one notice shows.
+        const visibleNotices = Array.from(
+          document.querySelectorAll<HTMLElement>(
+            '[role="alert"], [role="status"][data-size]',
+          ),
+        ).filter((element) => element.getBoundingClientRect().height > 0);
+        expect(visibleNotices.length).toBeLessThanOrEqual(1);
 
         // Every docked piece is a section of that one frame: no frame of its
         // own, full drawer width, stacked without overlap and never under the
@@ -304,7 +350,7 @@ describe('the drawer docked on the prompt bar', () => {
     await render(
       <NextIntlClientProvider
         locale="en"
-        messages={{ agent: messages, common: commonMessages }}
+        messages={{ agent: messages, common: commonMessages, ui: uiMessages }}
       >
         <PromptBarWithDock
           apiService={apiService}

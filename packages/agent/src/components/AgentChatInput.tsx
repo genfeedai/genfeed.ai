@@ -25,8 +25,8 @@ import type {
   DragState,
 } from '@genfeedai/props/ui/attachments.props';
 import { cn } from '@helpers/formatting/cn/cn.util';
-import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import PromptBarComposer from '@ui/prompt-bars/components/shell/PromptBarComposer';
 import PromptEditorField from '@ui/prompt-editor/PromptEditorField';
 import { BookOpen } from 'lucide-react';
@@ -252,9 +252,9 @@ export function AgentChatInput({
       <AgentChatInputStyles />
 
       {actionFeedback ? (
-        <Alert className="mb-2" role="status" size="sm" variant="note">
+        <InlineMessage className="mb-2 px-3" size="xs" tone="muted">
           {actionFeedback}
-        </Alert>
+        </InlineMessage>
       ) : null}
 
       <PromptBarComposer

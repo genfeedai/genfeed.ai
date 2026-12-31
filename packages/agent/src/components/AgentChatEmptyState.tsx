@@ -6,6 +6,10 @@ import {
   AgentChatComposerFrame,
   AgentChatStartLayout,
 } from '@genfeedai/agent/components/AgentChatStartLayout';
+import {
+  type AgentComposerNotice,
+  AgentComposerNotices,
+} from '@genfeedai/agent/components/AgentComposerNotices';
 import { ComposerDrawer } from '@genfeedai/agent/components/ComposerDrawer';
 import { ComposerFollowUpQueue } from '@genfeedai/agent/components/ComposerFollowUpQueue';
 import type { ConversationComposerSendOptions } from '@genfeedai/agent/models/conversation-composer.model';
@@ -43,7 +47,11 @@ type AgentChatEmptyStateProps = {
   isAttachmentUploading: boolean;
   isBusy: boolean;
   isComposerVisible: boolean;
-  composerBanner?: ReactNode;
+  /** Quiet context of the thread, such as the way back to its parent. */
+  threadStatus?: ReactNode;
+  error?: string | null;
+  notices?: readonly AgentComposerNotice[];
+  onClearError?: () => void;
   isReadOnly: boolean;
   isRunActive: boolean;
   isWideLayout: boolean;
@@ -90,7 +98,10 @@ export function AgentChatEmptyState({
   isAttachmentUploading,
   isBusy,
   isComposerVisible,
-  composerBanner,
+  threadStatus,
+  error = null,
+  notices = [],
+  onClearError = () => {},
   isReadOnly,
   isRunActive,
   isWideLayout,
@@ -128,12 +139,19 @@ export function AgentChatEmptyState({
       />
     ) : null;
   const composerTopContent =
-    composerBanner || followUpQueue ? (
+    threadStatus || followUpQueue || error || notices.length > 0 ? (
       <>
-        {composerBanner}
-        {followUpQueue ? (
-          <ComposerDrawer>{followUpQueue}</ComposerDrawer>
-        ) : null}
+        {threadStatus}
+        <ComposerDrawer>
+          {followUpQueue}
+          {error || notices.length > 0 ? (
+            <AgentComposerNotices
+              error={error}
+              notices={notices}
+              onClearError={onClearError}
+            />
+          ) : null}
+        </ComposerDrawer>
       </>
     ) : null;
 

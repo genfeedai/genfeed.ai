@@ -7,6 +7,10 @@ import {
 import { AgentChatEmptyState } from '@genfeedai/agent/components/AgentChatEmptyState';
 import { AgentChatPromptBar } from '@genfeedai/agent/components/AgentChatPromptBar';
 import { AgentChatSuggestionsBar } from '@genfeedai/agent/components/AgentChatSuggestionsBar';
+import {
+  type AgentComposerNotice,
+  AgentComposerNotices,
+} from '@genfeedai/agent/components/AgentComposerNotices';
 import { AgentComposerPicker } from '@genfeedai/agent/components/AgentComposerPicker';
 import { AgentConversationSkeleton } from '@genfeedai/agent/components/AgentConversationSkeleton';
 import { AgentDesktopThreadStatus } from '@genfeedai/agent/components/AgentDesktopThreadStatus';
@@ -21,7 +25,10 @@ import { AGENT_CONVERSATION_TRACK_CLASS } from '@genfeedai/agent/constants/conve
 import { useAgentChatContainer } from '@genfeedai/agent/hooks/use-agent-chat-container';
 import { useAgentModelChoices } from '@genfeedai/agent/hooks/use-agent-model-choices';
 import { useAgentRuntimeSelection } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
-import { useAgentThreadComputer } from '@genfeedai/agent/hooks/use-agent-thread-computer';
+import {
+  canSendToComputer,
+  useAgentThreadComputer,
+} from '@genfeedai/agent/hooks/use-agent-thread-computer';
 import { useOverlayElementHeight } from '@genfeedai/agent/hooks/use-overlay-element-height';
 import { useStableSocketConnectionState } from '@genfeedai/agent/hooks/use-stable-socket-connection-state';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
@@ -30,13 +37,12 @@ import { useDesktopStudioThread } from '@genfeedai/agent/stores/desktop-studio.s
 import { isDesktopCliRuntimeKey } from '@genfeedai/agent/utils/agent-runtime-options.util';
 import { isAgentRunActive } from '@genfeedai/agent/utils/agent-thread-snapshot.util';
 import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
-import { formatAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import { resolveComposerTranscriptPaddingPx } from '@genfeedai/agent/utils/resolve-composer-transcript-padding.util';
 import { selectActiveGenerationReviewId } from '@genfeedai/agent/utils/select-active-generation-review.util';
 import { useIsChoosingModels } from '@genfeedai/contexts/user/use-is-choosing-models/use-is-choosing-models';
 import { readAgentLocalTurnId } from '@genfeedai/contracts/constants';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Alert } from '@ui/primitives/alert';
-import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
 
@@ -69,7 +75,6 @@ export function AgentChatContainer({
   isWideLayout = false,
   workspacePlanningTaskId = null,
 }: AgentChatContainerProps): ReactElement {
-  const translate = useTranslations('agent.conversationError');
   const translateReviewDock = useTranslations(
     'agent.generationActionCard.dock',
   );
@@ -138,45 +143,64 @@ export function AgentChatContainer({
   });
   // In the plain web app a thread bound to a local CLI cannot send: the
   // notice offers the two ways forward. Desktop shows why a CLI is not ready.
-  const runtimeWarning =
-    isReadOnly ||
-    (runtimeSelection.webBlockedRuntime &&
-      isLocalRunLive) ? null : runtimeSelection.webBlockedRuntime ? (
-      <AgentWebLocalCliNotice
-        onSwitchToHosted={runtimeSelection.switchToHosted}
-        runtime={runtimeSelection.webBlockedRuntime}
-        threadComputer={threadComputer}
-        threadId={activeThreadId}
-      />
-    ) : runtimeSelection.runtimeNotice ? (
-      <InlineMessage
-        size="xs"
-        tone="warning"
-        className="min-w-0"
-        data-testid="agent-desktop-runtime-notice"
-      >
-        {runtimeSelection.runtimeNotice}
-      </InlineMessage>
-    ) : null;
+  // The composer shows these one at a time, with its own notices.
+  const threadUpdateFailure =
+    [updateFailure, runtimeSelection.updateFailure].find(
+      (failure) => failure === 'missing-thread',
+    ) ??
+    updateFailure ??
+    runtimeSelection.updateFailure;
+  const notices: AgentComposerNotice[] = [];
+  if (threadUpdateFailure) {
+    notices.push({
+      content: (
+        <AgentThreadUpdateNotice
+          failure={threadUpdateFailure}
+          placement="drawer"
+        />
+      ),
+      id: 'thread-update',
+    });
+  }
+  if (!isReadOnly && runtimeSelection.webBlockedRuntime && !isLocalRunLive) {
+    notices.push({
+      content: (
+        <AgentWebLocalCliNotice
+          onSwitchToHosted={runtimeSelection.switchToHosted}
+          runtime={runtimeSelection.webBlockedRuntime}
+          threadComputer={threadComputer}
+          threadId={activeThreadId}
+        />
+      ),
+      id: canSendToComputer(threadComputer) ? 'runtime' : 'runtime-blocked',
+    });
+  } else if (
+    !isReadOnly &&
+    !runtimeSelection.webBlockedRuntime &&
+    runtimeSelection.runtimeNotice
+  ) {
+    notices.push({
+      content: (
+        <Alert
+          data-testid="agent-desktop-runtime-notice"
+          placement="drawer"
+          size="sm"
+          variant="warning"
+        >
+          {runtimeSelection.runtimeNotice}
+        </Alert>
+      ),
+      id: 'runtime-blocked',
+    });
+  }
 
-  const runtimeBanner =
-    runtimeSelection.updateFailure ||
-    updateFailure ||
-    runtimeWarning ||
-    startingPhase ||
-    parentThreadId ? (
-      <>
-        <AgentThreadUpdateNotice failure={updateFailure} />
-        <AgentThreadUpdateNotice failure={runtimeSelection.updateFailure} />
-        {runtimeWarning}
-        {startingPhase || parentThreadId ? (
-          <AgentDesktopThreadStatus
-            onOpenParent={setActiveThread}
-            parentThreadId={parentThreadId}
-            startupPhase={startingPhase}
-          />
-        ) : null}
-      </>
+  const threadStatus =
+    startingPhase || parentThreadId ? (
+      <AgentDesktopThreadStatus
+        onOpenParent={setActiveThread}
+        parentThreadId={parentThreadId}
+        startupPhase={startingPhase}
+      />
     ) : null;
 
   const container = useAgentChatContainer({
@@ -207,10 +231,6 @@ export function AgentChatContainer({
     : stableSocketConnectionState;
 
   const highlightedMessageId: string | null = null;
-  const formattedError = useMemo(
-    () => (container.error ? formatAgentError(container.error) : null),
-    [container.error],
-  );
   const handleRetryLastFailedRun = useCallback(async () => {
     const lastUser = [...container.timeline]
       .reverse()
@@ -346,6 +366,11 @@ export function AgentChatContainer({
   // Always dock it, so an empty one says why instead of showing a dead input.
   const hasReadOnlyNotice = Boolean(isReadOnly && readOnlyNotice);
   const shouldShowDockedComposer = isComposerDocked || hasReadOnlyNotice;
+  const hasEmptyComposer =
+    container.isEmpty &&
+    !isLoadingThread &&
+    !hasReadOnlyNotice &&
+    !isShellHostedComposer;
   // Surface placement without a portal means the prompt bar is the column
   // footer. It does not cover the transcript, so the transcript does not
   // reserve overlay height.
@@ -369,13 +394,16 @@ export function AgentChatContainer({
   const dockedComposer = shouldShowDockedComposer ? (
     hasReadOnlyNotice ? (
       <AgentArchivedComposerBar
+        error={container.error}
         layoutMode={promptBarLayoutMode}
+        onClearError={() => container.setError(null)}
         message={readOnlyNotice ?? undefined}
         onUnarchive={onUnarchive}
       />
     ) : (
       <AgentChatPromptBar
-        composerBanner={runtimeBanner ?? undefined}
+        notices={notices}
+        threadStatus={threadStatus}
         activeWorkEvent={activeWorkEvent}
         workEvents={container.workEvents}
         addFiles={container.addFiles}
@@ -459,22 +487,13 @@ export function AgentChatContainer({
           className={conversationColumnClass}
           data-testid="agent-conversation-column"
         >
-          {formattedError && shouldRenderInlineComposerFeedback ? (
-            <div className={AGENT_CONVERSATION_TRACK_CLASS}>
-              <Alert
-                className="mt-3 w-full"
-                closeLabel={translate('dismissAriaLabel')}
-                onClose={() => container.setError(null)}
-                variant="destructive"
-              >
-                <span className="font-medium">{formattedError.title}</span>
-                <span className="mt-0.5 block text-xs opacity-90">
-                  {formattedError.summary}
-                  {formattedError.recovery
-                    ? ` ${formattedError.recovery}`
-                    : null}
-                </span>
-              </Alert>
+          {/* No composer on screen to carry the error, so the column does. */}
+          {container.error && !shouldShowDockedComposer && !hasEmptyComposer ? (
+            <div className={cn(AGENT_CONVERSATION_TRACK_CLASS, 'mt-3')}>
+              <AgentComposerNotices
+                error={container.error}
+                onClearError={() => container.setError(null)}
+              />
             </div>
           ) : null}
 
@@ -494,7 +513,10 @@ export function AgentChatContainer({
               modelChoices={composerPicker}
               chatAttachments={container.chatAttachments}
               clearAllAttachments={container.clearAllAttachments}
-              composerBanner={runtimeBanner}
+              error={container.error}
+              notices={notices}
+              onClearError={() => container.setError(null)}
+              threadStatus={threadStatus}
               dragHandlers={container.dragHandlers}
               dragState={container.dragState}
               emptyStateTitle={emptyStateTitle}
@@ -507,7 +529,7 @@ export function AgentChatContainer({
               // full-page empty keeps it inline and centered under the hero.
               // A read-only thread shows its docked notice instead of a dead
               // input.
-              isComposerVisible={!hasReadOnlyNotice && !isShellHostedComposer}
+              isComposerVisible={hasEmptyComposer}
               isReadOnly={isReadOnly}
               isRunActive={container.isRunActive}
               isWideLayout={isWideLayout}

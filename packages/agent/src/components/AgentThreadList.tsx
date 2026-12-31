@@ -5,6 +5,7 @@ import type { AgentApiService } from '@genfeedai/agent/services/agent-api.servic
 import { CardEmptySize } from '@genfeedai/contracts';
 import { ConversationSidebarSection } from '@genfeedai/ui';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { type Notice, NoticeQueue } from '@ui/primitives/notice-queue';
 import { Text } from '@ui/typography/text';
 import { type ReactElement, useMemo } from 'react';
 import { AgentThreadListEmptyState } from './AgentThreadListEmptyState';
@@ -201,19 +202,42 @@ export function AgentThreadList({
             ? 'pinned'
             : 'recent';
 
+  // What the person just tried comes before a list that could not refresh.
+  const notices: Notice[] = [];
+  if (updateFailure) {
+    notices.push({
+      content: <AgentThreadUpdateNotice failure={updateFailure} />,
+      id: 'update',
+    });
+  }
+  if (forkError) {
+    notices.push({
+      content: (
+        <AgentThreadForkNotice error={forkError} onClose={clearForkError} />
+      ),
+      id: 'fork',
+    });
+  }
+  if (authError || (loadError && threads.length > 0)) {
+    notices.push({
+      content: (
+        <AgentThreadListErrorBanner
+          authError={authError}
+          loadError={loadError}
+          hasThreads={threads.length > 0}
+          onRetry={handleRetryLoad}
+        />
+      ),
+      id: 'load',
+    });
+  }
+
   return (
     <div
       className="flex h-full min-h-0 flex-col"
       data-testid="agent-thread-list"
     >
-      <AgentThreadUpdateNotice failure={updateFailure} />
-      <AgentThreadForkNotice error={forkError} onClose={clearForkError} />
-      <AgentThreadListErrorBanner
-        authError={authError}
-        loadError={loadError}
-        hasThreads={threads.length > 0}
-        onRetry={handleRetryLoad}
-      />
+      <NoticeQueue notices={notices} />
 
       {showTitle ? (
         <div className="flex w-full items-center gap-2 px-3 py-1.5">
