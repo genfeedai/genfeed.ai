@@ -38,11 +38,9 @@ describe('ApifyInstagramService', () => {
   const mockComment = {
     id: 'comment-1',
     likesCount: 10,
-    ownerId: 'user-1',
+    owner: { id: 'user-1' },
     ownerProfilePicUrl: 'https://avatar.jpg',
     ownerUsername: 'commenter1',
-    postId: 'post-1',
-    postShortCode: 'ABC123',
     repliesCount: 3,
     text: 'Amazing content!',
     timestamp: '2024-01-16T10:00:00Z',
@@ -209,6 +207,7 @@ describe('ApifyInstagramService', () => {
     );
     expect(result).toHaveLength(1);
     expect(result[0]).toMatchObject({
+      authorId: 'user-1',
       authorUsername: 'commenter1',
       id: 'comment-1',
       text: 'Amazing content!',
@@ -237,6 +236,15 @@ describe('ApifyInstagramService', () => {
         resultsType: 'posts',
       },
     );
+  });
+
+  it('drops the error row of an empty read and a hidden like count', async () => {
+    baseService.runActor.mockResolvedValue([
+      { error: 'no_items', errorDescription: 'Empty or private data' },
+      { ...mockPost, likesCount: -1 },
+    ]);
+    const posts = await service.getInstagramUserPosts('creator1');
+    expect(posts).toEqual([{ ...mockPost, likesCount: undefined }]);
   });
 
   it('getInstagramUserPosts throws when Apify token is missing', async () => {

@@ -265,13 +265,11 @@ export interface ApifyInstagramComment {
   id: string;
   text: string;
   ownerUsername?: string;
-  ownerId?: string;
+  owner?: { id?: string };
   ownerProfilePicUrl?: string;
   timestamp?: string;
   likesCount?: number;
   repliesCount?: number;
-  postId?: string;
-  postShortCode?: string;
 }
 
 /**
@@ -284,8 +282,6 @@ export interface ApifyNormalizedInstagramComment {
   authorUsername: string;
   authorAvatarUrl?: string;
   createdAt: Date;
-  postId: string;
-  postShortCode?: string;
   metrics?: {
     likes: number;
     replies: number;
@@ -317,7 +313,7 @@ export interface ApifyNormalizedTikTokComment {
   authorUsername: string;
   authorAvatarUrl?: string;
   createdAt: Date;
-  videoId: string;
+  videoId?: string;
   metrics?: {
     likes: number;
     replies: number;

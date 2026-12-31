@@ -55,6 +55,20 @@ function instagramProfileUrl(username: string): string {
 }
 
 /**
+ * An empty read comes back as one error row without an id, and a hidden like
+ * count as -1. Neither is a post or a number to add up.
+ */
+function readInstagramPosts(rows: ApifyInstagramPost[]): ApifyInstagramPost[] {
+  return rows
+    .filter((row) => Boolean(row.id))
+    .map((row) =>
+      row.likesCount !== undefined && row.likesCount < 0
+        ? { ...row, likesCount: undefined }
+        : row,
+    );
+}
+
+/**
  * ApifyInstagramService
  *
  * Handles all Instagram-related Apify scraping operations:
@@ -81,13 +95,15 @@ export class ApifyInstagramService {
    * dataset: one billed run per refresh instead of one for each.
    */
   private pullTrendPosts(): Promise<ApifyInstagramPost[]> {
-    return this.baseService.shareRun(TREND_POSTS_RUN_KEY, () =>
-      this.baseService.runActor<ApifyInstagramPost>(
-        this.baseService.ACTORS.INSTAGRAM_HASHTAG,
-        {
-          hashtags: this.TREND_SEED_HASHTAGS,
-          resultsLimit: TREND_POSTS_PER_SEED,
-        },
+    return this.baseService.shareRun(TREND_POSTS_RUN_KEY, async () =>
+      readInstagramPosts(
+        await this.baseService.runActor<ApifyInstagramPost>(
+          this.baseService.ACTORS.INSTAGRAM_HASHTAG,
+          {
+            hashtags: this.TREND_SEED_HASHTAGS,
+            resultsLimit: TREND_POSTS_PER_SEED,
+          },
+        ),
       ),
     );
   }
@@ -203,7 +219,7 @@ export class ApifyInstagramService {
             input,
           ));
 
-      return rawPosts;
+      return readInstagramPosts(rawPosts);
     } catch (error: unknown) {
       this.baseService.logFailure(
         `${this.constructorName}.getInstagramUserPosts failed for @${username}`,
@@ -247,8 +263,8 @@ export class ApifyInstagramService {
           input,
         ));
 
-    const post = rawPosts[0];
-    if (!post?.id) {
+    const post = readInstagramPosts(rawPosts)[0];
+    if (!post) {
       throw new Error(
         'Instagram post not found via Apify — it may be deleted or private',
       );
@@ -264,7 +280,7 @@ export class ApifyInstagramService {
     options?: { limit?: number },
   ): Promise<ApifyInstagramPost[]> {
     try {
-      return await this.baseService.runActor<ApifyInstagramPost>(
+      const rawPosts = await this.baseService.runActor<ApifyInstagramPost>(
         this.baseService.ACTORS.INSTAGRAM_SCRAPER,
         {
           directUrls: [instagramProfileUrl(username)],
@@ -273,6 +289,8 @@ export class ApifyInstagramService {
           resultsType: 'mentions',
         },
       );
+
+      return readInstagramPosts(rawPosts);
     } catch (error: unknown) {
       this.baseService.logFailure(
         `${this.constructorName}.getInstagramMentions failed for @${username}`,
@@ -300,7 +318,7 @@ export class ApifyInstagramService {
         input,
       );
 
-      return rawPosts;
+      return readInstagramPosts(rawPosts);
     } catch (error: unknown) {
       this.baseService.logFailure(
         `${this.constructorName}.searchInstagramByHashtag failed for #${hashtag}`,
@@ -386,19 +404,19 @@ export class ApifyInstagramService {
   private normalizeInstagramComments(
     comments: ApifyInstagramComment[],
   ): ApifyNormalizedInstagramComment[] {
-    return comments.map((comment) => ({
-      authorAvatarUrl: comment.ownerProfilePicUrl,
-      authorId: comment.ownerId || '',
-      authorUsername: comment.ownerUsername || '',
-      createdAt: comment.timestamp ? new Date(comment.timestamp) : new Date(),
-      id: comment.id,
-      metrics: {
-        likes: comment.likesCount || 0,
-        replies: comment.repliesCount || 0,
-      },
-      postId: comment.postId || '',
-      postShortCode: comment.postShortCode,
-      text: comment.text,
-    }));
+    return comments
+      .filter((comment) => Boolean(comment.id))
+      .map((comment) => ({
+        authorAvatarUrl: comment.ownerProfilePicUrl,
+        authorId: comment.owner?.id || '',
+        authorUsername: comment.ownerUsername || '',
+        createdAt: comment.timestamp ? new Date(comment.timestamp) : new Date(),
+        id: comment.id,
+        metrics: {
+          likes: comment.likesCount || 0,
+          replies: comment.repliesCount || 0,
+        },
+        text: comment.text,
+      }));
   }
 }

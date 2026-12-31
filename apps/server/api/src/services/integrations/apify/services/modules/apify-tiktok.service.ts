@@ -390,20 +390,22 @@ export class ApifyTikTokService {
   private normalizeTikTokComments(
     comments: ApifyTikTokComment[],
   ): ApifyNormalizedTikTokComment[] {
-    return comments.map((comment) => ({
-      authorAvatarUrl: comment.avatarThumbnail,
-      authorId: comment.uid || '',
-      authorUsername: comment.uniqueId || '',
-      createdAt: comment.createTimeISO
-        ? new Date(comment.createTimeISO)
-        : new Date(),
-      id: comment.cid,
-      metrics: {
-        likes: comment.diggCount || 0,
-        replies: comment.replyCommentTotal || 0,
-      },
-      text: comment.text,
-      videoId: comment.videoWebUrl?.match(VIDEO_ID_PATTERN)?.[1] || '',
-    }));
+    return comments
+      .filter((comment) => Boolean(comment.cid))
+      .map((comment) => ({
+        authorAvatarUrl: comment.avatarThumbnail,
+        authorId: comment.uid || '',
+        authorUsername: comment.uniqueId || '',
+        createdAt: comment.createTimeISO
+          ? new Date(comment.createTimeISO)
+          : new Date(),
+        id: comment.cid,
+        metrics: {
+          likes: comment.diggCount || 0,
+          replies: comment.replyCommentTotal || 0,
+        },
+        text: comment.text,
+        videoId: comment.videoWebUrl?.match(VIDEO_ID_PATTERN)?.[1],
+      }));
   }
 }

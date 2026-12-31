@@ -229,6 +229,13 @@ describe('SocialMonitorService', () => {
     ]);
   });
 
+  it('buys no TikTok search for mentions, which TikTok cannot search', async () => {
+    await expect(
+      service.getUserMentions(ReplyBotPlatform.TIKTOK, 'brand'),
+    ).resolves.toEqual([]);
+    expect(mockApifyService.searchTikTokByHashtag).not.toHaveBeenCalled();
+  });
+
   it('should return empty array for YouTube mentions', async () => {
     const result = await service.getUserMentions(
       ReplyBotPlatform.YOUTUBE,

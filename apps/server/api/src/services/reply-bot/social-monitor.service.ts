@@ -178,8 +178,8 @@ export class SocialMonitorService {
           this.getTwitterMentions(username, limit, options.sinceId),
         [ReplyBotPlatform.INSTAGRAM]: () =>
           this.getInstagramMentions(username, limit),
-        [ReplyBotPlatform.TIKTOK]: () =>
-          this.getTikTokMentions(username, limit),
+        // TikTok search returns the account's own videos, not who mentions it.
+        [ReplyBotPlatform.TIKTOK]: async () => [],
         [ReplyBotPlatform.YOUTUBE]: async () => [], // YouTube doesn't have a traditional mention system
         [ReplyBotPlatform.REDDIT]: async () => [], // no Reddit read beyond trends
       },
@@ -657,7 +657,6 @@ export class SocialMonitorService {
             likes: comment.metrics.likes,
           }
         : undefined,
-      parentContentId: comment.postId,
       platform: ReplyBotPlatform.INSTAGRAM,
       text: comment.text,
     }));
@@ -706,16 +705,6 @@ export class SocialMonitorService {
       platform: ReplyBotPlatform.TIKTOK,
       text: video.text || '',
     }));
-  }
-
-  private async getTikTokMentions(
-    username: string,
-    limit: number,
-  ): Promise<SocialContentData[]> {
-    const videos = await runWithDefaultApifyCaller('reply-bot.monitor', () =>
-      this.apifyService.searchTikTokByHashtag(`@${username}`, { limit }),
-    );
-    return this.convertTikTokVideosToSocialContent(videos);
   }
 
   private async getTikTokTimeline(

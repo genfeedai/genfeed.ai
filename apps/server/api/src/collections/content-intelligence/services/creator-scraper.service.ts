@@ -82,9 +82,8 @@ interface InstagramPostData {
 interface InstagramProfileResult {
   biography?: string;
   followersCount?: number;
-  followingCount?: number;
+  followsCount?: number;
   fullName?: string;
-  posts?: InstagramPostData[];
   profilePicUrl?: string;
 }
 
@@ -436,57 +435,57 @@ export class CreatorScraperService {
     });
 
     try {
-      const results = await runWithDefaultApifyCaller(
+      const directUrls = [`https://www.instagram.com/${handle}/`];
+      // Posts carry no follower count or bio: those are a read of their own.
+      const [[userInfo], rows] = await runWithDefaultApifyCaller(
         'content-intelligence.creator-scraper',
         () =>
-          this.apifyService.runActor<InstagramProfileResult>(
-            'apify/instagram-scraper',
-            {
-              directUrls: [`https://instagram.com/${handle}`],
-              resultsLimit: maxPosts,
-              resultsType: 'posts',
-            },
-          ),
+          Promise.all([
+            this.apifyService.runActor<InstagramProfileResult>(
+              'apify/instagram-scraper',
+              { directUrls, resultsLimit: 1, resultsType: 'details' },
+            ),
+            this.apifyService.runActor<InstagramPostData>(
+              'apify/instagram-scraper',
+              { directUrls, resultsLimit: maxPosts, resultsType: 'posts' },
+            ),
+          ]),
       );
 
-      const userInfo = results[0];
       const profile: ScrapedCreatorProfile = {
         avatarUrl: userInfo?.profilePicUrl,
         bio: userInfo?.biography,
         displayName: userInfo?.fullName || handle,
         followerCount: userInfo?.followersCount || 0,
-        followingCount: userInfo?.followingCount || 0,
+        followingCount: userInfo?.followsCount || 0,
         handle,
       };
 
-      const postsSource: InstagramPostData[] =
-        userInfo?.posts && userInfo.posts.length > 0
-          ? userInfo.posts
-          : (results as unknown as InstagramPostData[]);
+      const posts: ScrapedPost[] = rows
+        .filter((post) => Boolean(post.id))
+        .map((post) => {
+          const likes = Math.max(0, post.likesCount || 0);
+          const comments = post.commentsCount || 0;
+          const shares = 0;
+          const views = post.videoPlayCount || likes * 15;
+          const engagementRate =
+            views > 0 ? ((likes + comments) / views) * 100 : 0;
 
-      const posts: ScrapedPost[] = postsSource.map((post) => {
-        const likes = post.likesCount || 0;
-        const comments = post.commentsCount || 0;
-        const shares = 0;
-        const views = post.videoPlayCount || likes * 15;
-        const engagementRate =
-          views > 0 ? ((likes + comments) / views) * 100 : 0;
-
-        return {
-          comments,
-          engagementRate: Math.round(engagementRate * 100) / 100,
-          hashtags: post.hashtags || [],
-          id: post.id,
-          likes,
-          mediaType: this.extractMediaType(post),
-          mediaUrl: this.extractMediaUrl(post),
-          publishedAt: new Date(post.timestamp || Date.now()),
-          shares,
-          text: post.caption || '',
-          url: post.url,
-          views,
-        };
-      });
+          return {
+            comments,
+            engagementRate: Math.round(engagementRate * 100) / 100,
+            hashtags: post.hashtags || [],
+            id: post.id,
+            likes,
+            mediaType: this.extractMediaType(post),
+            mediaUrl: this.extractMediaUrl(post),
+            publishedAt: new Date(post.timestamp || Date.now()),
+            shares,
+            text: post.caption || '',
+            url: post.url,
+            views,
+          };
+        });
 
       return { posts, profile };
     } catch (error) {
