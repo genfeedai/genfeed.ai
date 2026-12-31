@@ -2,7 +2,6 @@ import path from 'node:path';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { S3Service } from '@files/services/s3/s3.service';
 import { UploadService } from '@files/services/upload/upload.service';
-import { YtDlpService } from '@files/services/ytdlp/ytdlp.service';
 import {
   CLIPPER_REFERENCE_FRAME_SCHEMA_VERSION,
   type ClipperReferenceFrameCandidate,
@@ -13,14 +12,6 @@ import {
 import { normalizeClipperReferenceTimestamps } from '@genfeedai/helpers';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Injectable } from '@nestjs/common';
-
-const YOUTUBE_HOSTS = new Set([
-  'm.youtube.com',
-  'music.youtube.com',
-  'www.youtube.com',
-  'youtu.be',
-  'youtube.com',
-]);
 
 function unavailableReferenceFrames(
   code: string,
@@ -33,26 +24,6 @@ function unavailableReferenceFrames(
     selectedCandidateId: null,
     status: 'unavailable',
   };
-}
-
-function validatePublicYoutubeUrl(sourceUrl: string): string {
-  let parsed: URL;
-  try {
-    parsed = new URL(sourceUrl);
-  } catch {
-    throw new Error('Source URL is invalid');
-  }
-
-  if (
-    parsed.protocol !== 'https:' ||
-    parsed.username.length > 0 ||
-    parsed.password.length > 0 ||
-    !YOUTUBE_HOSTS.has(parsed.hostname.toLowerCase())
-  ) {
-    throw new Error('Source URL must be a public HTTPS YouTube URL');
-  }
-
-  return parsed.toString();
 }
 
 function storageSegment(value: string): string {
@@ -68,7 +39,6 @@ export class ClipperReferenceFrameExtractionService {
   constructor(
     private readonly ffmpegService: FFmpegService,
     private readonly uploadService: UploadService,
-    private readonly ytDlpService: YtDlpService,
     private readonly logger: LoggerService,
     private readonly s3Service: S3Service,
   ) {}
@@ -84,16 +54,14 @@ export class ClipperReferenceFrameExtractionService {
       );
     }
 
+    // Frames are cut from the stored copy only; no remote page is downloaded.
     const sourceStorageKey = input.sourceStorageKey?.trim();
-    let sourceUrl: string | undefined;
     let organizationId: string;
     let projectId: string;
     try {
-      // A stored source is read from storage by key (S3Service rejects unsafe
-      // keys); only a remote source must be a public YouTube URL.
-      sourceUrl = sourceStorageKey
-        ? undefined
-        : validatePublicYoutubeUrl(input.sourceUrl);
+      if (!sourceStorageKey) {
+        throw new Error('Source has no stored copy');
+      }
       organizationId = storageSegment(input.organizationId);
       projectId = storageSegment(input.projectId);
     } catch (error: unknown) {
@@ -114,11 +82,7 @@ export class ClipperReferenceFrameExtractionService {
     );
 
     try {
-      if (sourceStorageKey) {
-        await this.s3Service.downloadFile(sourceStorageKey, sourcePath);
-      } else if (sourceUrl) {
-        await this.ytDlpService.downloadVideo(sourceUrl, sourcePath);
-      }
+      await this.s3Service.downloadFile(sourceStorageKey, sourcePath);
 
       const candidates: ClipperReferenceFrameCandidate[] = [];
       for (const [index, timestampSeconds] of timestamps.entries()) {

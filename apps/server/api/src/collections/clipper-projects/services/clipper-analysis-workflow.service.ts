@@ -1,7 +1,7 @@
 import { assertClipperWorkflowActor } from '@api/collections/clipper-projects/services/clipper-workflow-actor.util';
 /**
  * Action executors and queue entry for the clip analysis workflow:
- * 1. Download audio from YouTube via files microservice
+ * 1. Extract audio from the stored source via the files microservice
  * 2. Transcribe via WhisperService (Replicate)
  * 3. Detect highlights via OpenRouter LLM (GPT-4o)
  * 4. Filter by minViralityScore
@@ -230,10 +230,7 @@ export class ClipperAnalysisWorkflowService implements OnModuleInit {
       { progress: 5, status: 'analyzing' },
       data.orgId,
     );
-    await this.updateSource(
-      data,
-      data.source?.kind === 'youtube' ? 'downloading' : 'extracting',
-    );
+    await this.updateSource(data, 'extracting');
     const sourceUrl = sourceArtifact?.mediaUrl ?? data.youtubeUrl;
     const savedTranscription = await this.readPersistedTranscription(data);
     if (savedTranscription) {
@@ -629,9 +626,7 @@ export class ClipperAnalysisWorkflowService implements OnModuleInit {
             id: `clipper-reference-frames-${projectId}`,
             ingredientId: projectId,
             organizationId,
-            // Stored sources (uploads, Library assets, materialized YouTube
-            // downloads) are read by key; the files service only fetches
-            // remote URLs from YouTube.
+            // Frames are cut from a stored copy, read by its key.
             params: sourceS3Key
               ? { s3Key: sourceS3Key, timestamps }
               : { inputPath: youtubeUrl, timestamps },
@@ -660,7 +655,7 @@ export class ClipperAnalysisWorkflowService implements OnModuleInit {
   }
 
   /**
-   * Download audio from a YouTube URL via the files microservice.
+   * Extract the source's audio via the files microservice.
    */
   private async downloadAudio(
     youtubeUrl: string,
@@ -772,7 +767,6 @@ export class ClipperAnalysisWorkflowService implements OnModuleInit {
         const audioStorageKey = result.s3Key;
         const sourceUrl = result.sourceUrl;
         const sourceS3Key = result.sourceS3Key;
-        const sourceDurationSeconds = result.sourceDurationSeconds;
         return {
           audioUrl,
           ...(typeof audioStorageKey === 'string' && audioStorageKey.length > 0
@@ -782,10 +776,6 @@ export class ClipperAnalysisWorkflowService implements OnModuleInit {
             ? {
                 sourceArtifact: {
                   contentType: 'video/mp4',
-                  ...(typeof sourceDurationSeconds === 'number' &&
-                  Number.isFinite(sourceDurationSeconds)
-                    ? { durationSeconds: sourceDurationSeconds }
-                    : {}),
                   mediaUrl: sourceUrl,
                   ...(typeof sourceS3Key === 'string' && sourceS3Key.length > 0
                     ? { storageKey: sourceS3Key }
@@ -929,9 +919,7 @@ export class ClipperAnalysisWorkflowService implements OnModuleInit {
           : {}),
         ...(data.source ? { source: data.source } : {}),
         sourceVideoS3Key: artifact.storageKey,
-        ...(data.source?.kind === 'youtube'
-          ? {}
-          : { sourceVideoUrl: artifact.mediaUrl }),
+        sourceVideoUrl: artifact.mediaUrl,
       },
       data.orgId,
     );

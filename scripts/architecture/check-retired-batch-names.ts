@@ -4,7 +4,7 @@
  * The rename was a hard cut: tables, routes, API paths, tools, queues, flags
  * and code all say Turbo. This guard fails when a Batch-product identifier,
  * route or tool name returns. Generic batching (bulk writes, provider batch
- * APIs, workflow batch executions, hook-remix job ids) is not the product and
+ * APIs, workflow batch executions) is not the product and
  * is not matched, or is listed in ALLOWED_PATHS.
  *
  *   bun run check:retired-batch-names
@@ -85,8 +85,6 @@ export const ALLOWED_PATHS: ReadonlyArray<string> = [
   'packages/prisma/prisma/typed-json-hot-columns-migration.test.ts',
   'packages/prisma/prisma/turbo-rename-migration.test.ts',
   'packages/prisma/prisma/workflow-execution-node-results-migration.test.ts',
-  'apps/server/api/src/endpoints/v1/hook-remix/',
-  'apps/server/files/src/services/hook-remix/',
   'apps/server/workers/src/scheduling/platform-schedules.constants.ts',
   'scripts/api-audit/sql-risk-audit.test.ts',
   'scripts/architecture/check-retired-batch-names.ts',

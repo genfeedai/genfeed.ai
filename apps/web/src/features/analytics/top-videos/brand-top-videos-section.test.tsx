@@ -86,19 +86,6 @@ vi.mock('@services/core/logger.service', () => ({
   logger: { error: mocks.loggerError, info: vi.fn() },
 }));
 
-vi.mock('@/features/trends/list/components/HookRemixModal', () => ({
-  default: ({
-    isOpen,
-    video,
-  }: {
-    isOpen: boolean;
-    video?: { title?: string } | null;
-  }) =>
-    isOpen ? (
-      <section data-testid="remix-modal">Remix {video?.title}</section>
-    ) : null,
-}));
-
 vi.mock('@ui/primitives/select', () => ({
   Select: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   SelectContent: ({ children }: { children: ReactNode }) => (
@@ -117,7 +104,6 @@ vi.mock('@ui/display/table/Table', () => ({
     emptyLabel,
     getRowKey,
     items,
-    actions,
   }: {
     columns: Array<{
       key: string;
@@ -126,10 +112,6 @@ vi.mock('@ui/display/table/Table', () => ({
     emptyLabel?: string;
     getRowKey: (item: Record<string, unknown>) => string;
     items: Array<Record<string, unknown>>;
-    actions: {
-      tooltip: string;
-      onClick: (item: Record<string, unknown>) => void;
-    }[];
   }) =>
     items.length === 0 ? (
       <p>{emptyLabel}</p>
@@ -141,15 +123,6 @@ vi.mock('@ui/display/table/Table', () => ({
               <div key={column.key}>
                 {column.render ? column.render(item) : String(item[column.key])}
               </div>
-            ))}
-            {actions.map((action) => (
-              <button
-                type="button"
-                key={action.tooltip}
-                onClick={() => action.onClick(item)}
-              >
-                {action.tooltip}
-              </button>
             ))}
           </li>
         ))}
@@ -204,7 +177,7 @@ describe('BrandTopVideosSection', () => {
     return { ...rendered, queryClient };
   }
 
-  it("reads the brand's own recent videos and opens remix only through its named action", async () => {
+  it("reads the brand's own recent videos", async () => {
     renderSection();
 
     expect(await screen.findByText('Launch hook')).toBeInTheDocument();
@@ -218,9 +191,6 @@ describe('BrandTopVideosSection', () => {
       },
       expect.any(AbortSignal),
     );
-
-    fireEvent.click(screen.getByRole('button', { name: /Remix Video/i }));
-    expect(screen.getByTestId('remix-modal')).toHaveTextContent('Launch hook');
   });
 
   it('uses the video prompt when the only metadata is a placeholder', () => {

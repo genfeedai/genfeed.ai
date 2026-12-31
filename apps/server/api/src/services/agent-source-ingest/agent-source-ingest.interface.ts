@@ -57,31 +57,6 @@ export interface AgentSourceArtifact {
   hasAudio: boolean;
 }
 
-export interface AgentSourceDownloadScope {
-  organizationId: string;
-  userId: string;
-}
-export interface AgentSourceDownloadOptions {
-  requeueMissingJob?: boolean;
-  requireJobIdentity?: boolean;
-}
-export type AgentSourceJobObservation =
-  | { state: 'pending' }
-  | { state: 'failed' }
-  | { state: 'missing' }
-  | { state: 'uncertain' }
-  | { state: 'ready'; artifact: AgentSourceArtifact };
-export type AgentSourceJobEnvelopeObservation =
-  | { state: 'pending' }
-  | { state: 'failed' }
-  | { state: 'uncertain' }
-  | {
-      state: 'completed';
-      sourceUrl: string;
-      sourceS3Key: string;
-      sourceDurationSeconds?: number;
-    };
-
 export interface AgentImportedSourceIngestScope {
   organizationId: string;
   brandId: string;

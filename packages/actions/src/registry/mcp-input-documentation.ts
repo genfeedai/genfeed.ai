@@ -435,7 +435,6 @@ const REDUNDANT_PARAMETER_DOCUMENTATION = new Set([
   'Filter by campaign status',
   'Article title',
   'Avatar video provider to use',
-  'YouTube video URL',
   'Natural-language description.',
   'Input variable definitions.',
   'ID of the workflow to duplicate',

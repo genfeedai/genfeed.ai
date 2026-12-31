@@ -5,7 +5,6 @@ import { ChannelVideoJobService } from '@files/services/channel-video/channel-vi
 import { ClipperReferenceFramesModule } from '@files/services/clipper-reference-frames/clipper-reference-frames.module';
 import { FFmpegModule } from '@files/services/ffmpeg/ffmpeg.module';
 import { FilesModule } from '@files/services/files/files.module';
-import { HookRemixModule } from '@files/services/hook-remix/hook-remix.module';
 import { JobLifecyclePublisherService } from '@files/services/job-lifecycle-publisher.service';
 import { LabelLockModule } from '@files/services/label-lock/label-lock.module';
 import { OrbitBlockoutService } from '@files/services/orbit-blockout/orbit-blockout.service';
@@ -38,7 +37,6 @@ import { Module } from '@nestjs/common';
     ClipperReferenceFramesModule,
     FFmpegModule,
     FilesModule,
-    HookRemixModule,
     JobLifecyclePublisherService,
     LabelLockModule,
     PerceptionModule,
@@ -59,7 +57,6 @@ import { Module } from '@nestjs/common';
     ConfigModule,
     FFmpegModule,
     FilesModule,
-    HookRemixModule,
     LabelLockModule,
     PerceptionModule,
     S3Module,

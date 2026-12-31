@@ -1,14 +1,9 @@
 export const CLIPPER_SOURCE_SCHEMA_VERSION = 1 as const;
 
+/** `youtube` only reads projects made before link sources were removed. */
 export const CLIPPER_SOURCE_KINDS = ['youtube', 'upload', 'library'] as const;
 
 export type ClipperSourceKind = (typeof CLIPPER_SOURCE_KINDS)[number];
-
-/** Source kinds a creator picks in the new-project form; Library sources start from their asset. */
-export const CLIPPER_DRAFT_SOURCE_KINDS = ['youtube', 'upload'] as const;
-
-export type ClipperDraftSourceKind =
-  (typeof CLIPPER_DRAFT_SOURCE_KINDS)[number];
 
 /**
  * Unsubmitted new-project form state kept on a `draft` clip project.
@@ -16,9 +11,7 @@ export type ClipperDraftSourceKind =
  */
 export interface ClipperProjectDraft {
   filename?: string;
-  sourceKind: ClipperDraftSourceKind;
   updatedAt: string;
-  youtubeUrl?: string;
 }
 
 export const CLIPPER_SOURCE_STATUSES = [
@@ -38,32 +31,10 @@ export const CLIPPER_PROCESSING_FLOWS = ['quick', 'review'] as const;
 
 export type ClipProcessingFlow = (typeof CLIPPER_PROCESSING_FLOWS)[number];
 
-/**
- * YouTube downloads that a retry cannot fix. The files service throws the
- * message and logs what yt-dlp said, so its raw text never reaches a person.
- */
-export const YOUTUBE_SOURCE_FAILURES = [
-  {
-    code: 'clip_source_youtube_refused',
-    message:
-      'YouTube refused to let us download this video. Upload the video file instead.',
-  },
-  {
-    code: 'clip_source_youtube_private',
-    message: 'This YouTube video is private. Upload the video file instead.',
-  },
-  {
-    code: 'clip_source_youtube_unavailable',
-    message:
-      'This YouTube video is not available. Upload the video file instead.',
-  },
-] as const;
+/** What every caller reads when it asks Genfeed to fetch a YouTube link. */
+export const YOUTUBE_DOWNLOAD_REFUSAL =
+  "Genfeed can't download from YouTube. Upload the video file instead.";
 
-export type YoutubeSourceFailureCode =
-  (typeof YOUTUBE_SOURCE_FAILURES)[number]['code'];
-
-export const CLIPPER_SOURCE_DOWNLOAD_FAILED_CODE =
-  'clip_source_youtube_download_failed';
 export const CLIPPER_SOURCE_TOO_LONG_CODE = 'clip_source_too_long';
 
 /** Clips are chosen from what is said, so a silent source has none to offer. */

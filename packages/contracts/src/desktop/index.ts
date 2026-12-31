@@ -1053,8 +1053,7 @@ export type DesktopEditingToolKey =
   | 'ffprobe'
   | 'genfeed-cli'
   | 'python'
-  | 'speech-to-text'
-  | 'yt-dlp';
+  | 'speech-to-text';
 
 export type DesktopEditingToolStatus = 'found' | 'missing' | 'too-old';
 

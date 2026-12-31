@@ -4,19 +4,14 @@ import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { FILES_TMP_ROOT } from '@files/constants/path.constants';
 import { YT_DLP_PROCESS_TIMEOUT_MS } from '@genfeedai/contracts/constants';
-import {
-  YOUTUBE_SOURCE_FAILURES,
-  type YoutubeSourceFailureCode,
-} from '@genfeedai/contracts/interfaces';
+import { YOUTUBE_DOWNLOAD_REFUSAL } from '@genfeedai/contracts/interfaces';
+import { isYouTubeSourceUrl } from '@genfeedai/helpers/utm/youtube-url.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { resolveContainedPath } from '@libs/security';
 import { createBadRequest } from '@libs/utils/error/create-bad-request.util';
 import { Injectable } from '@nestjs/common';
-import { UnrecoverableError } from 'bullmq';
 
 const YTDLP_ERROR_PREFIX_PATTERN = /^ERROR:/i;
-
-const YOUTUBE_ERROR_PATTERN = /^ERROR: \[youtube\b/i;
 
 const YT_DLP_STDERR_TAIL_CHARS = 4000;
 
@@ -44,130 +39,42 @@ function summarizeYtDlpStderr(stderr: string): string {
   return (errorLine ?? lines.at(-1) ?? '').slice(0, 500);
 }
 
+/** The only sites Genfeed fetches a video from: the trend player's clips. */
+const SOURCE_DOMAINS = ['tiktok.com', 'instagram.com'];
+
+/** yt-dlp may only use these extractors, so a redirect cannot leave the sites. */
+const SOURCE_EXTRACTORS = 'tiktok.*,vm\\.tiktok,instagram.*';
+
 /**
- * What YouTube says when no retry will help. A block on this server comes
- * first: YouTube words its rate limit as "Video unavailable" too.
+ * The single gate in front of yt-dlp: an https page on TikTok or Instagram.
+ * A YouTube link is refused with the sentence a person reads.
+ * Never allow it here: see docs/youtube-api-compliance.md.
  */
-const YOUTUBE_FAILURE_PATTERNS: ReadonlyArray<
-  [YoutubeSourceFailureCode, RegExp]
-> = [
-  [
-    'clip_source_youtube_refused',
-    /confirm you.re not a bot|rate-limited by YouTube/i,
-  ],
-  ['clip_source_youtube_private', /private video|video is private/i],
-  [
-    'clip_source_youtube_unavailable',
-    /video unavailable|video has been removed|video is no longer available/i,
-  ],
-];
-
-function readYoutubeFailureMessage(reason: string): string | undefined {
-  if (!YOUTUBE_ERROR_PATTERN.test(reason)) {
-    return undefined;
+export function assertYtDlpSource(value: string): URL {
+  if (isYouTubeSourceUrl(value)) {
+    throw createBadRequest(YOUTUBE_DOWNLOAD_REFUSAL);
   }
-  const code = YOUTUBE_FAILURE_PATTERNS.find(([, pattern]) =>
-    pattern.test(reason),
-  )?.[0];
-  return YOUTUBE_SOURCE_FAILURES.find((failure) => failure.code === code)
-    ?.message;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw createBadRequest('sourceUrl must be a valid URL');
+  }
+  const host = url.hostname.toLowerCase();
+  if (
+    url.protocol !== 'https:' ||
+    !SOURCE_DOMAINS.some(
+      (domain) => host === domain || host.endsWith(`.${domain}`),
+    )
+  ) {
+    throw createBadRequest('sourceUrl must be a TikTok or Instagram page');
+  }
+  return url;
 }
-
-// Download audio from a YouTube video
 
 @Injectable()
 export class YtDlpService {
   constructor(private readonly logger: LoggerService) {}
-
-  /** The sentence a person reads when a source is over a tool's length limit. */
-  public static sourceTooLongMessage(maxDurationSeconds: number): string {
-    const minutes = Math.floor(maxDurationSeconds / 60);
-    return `This video is longer than ${minutes} minutes. Pick a shorter one.`;
-  }
-
-  public downloadAudio(url: string): Promise<string> {
-    const outputDir = resolveContainedPath(
-      FILES_TMP_ROOT,
-      'clips',
-      createBadRequest,
-    );
-    this.ensureOutputDir(outputDir);
-
-    const timestamp = Date.now();
-    const outputTemplate = path.join(outputDir, `${timestamp}.%(ext)s`);
-    const outputFile = path.join(outputDir, `${timestamp}.mp3`);
-
-    const args = [
-      '-x',
-      '--audio-format',
-      'mp3',
-      '-o',
-      outputTemplate,
-      '--',
-      url,
-    ];
-
-    return this.runYtDlp(args, outputFile);
-  }
-
-  /**
-   * `maxDurationSeconds` makes yt-dlp skip a video YouTube reports as longer
-   * than that before it downloads a byte (a video with no reported length is
-   * let through). A skipped video exits cleanly with no file, which is turned
-   * into a "too long" error here.
-   */
-  public downloadVideo(
-    url: string,
-    outputPath?: string,
-    options: { maxDurationSeconds?: number; maxFileSize?: string } = {},
-  ): Promise<string> {
-    const containedOutputPath = outputPath
-      ? resolveContainedPath(FILES_TMP_ROOT, outputPath, createBadRequest)
-      : undefined;
-    const outputDir = containedOutputPath
-      ? path.dirname(containedOutputPath)
-      : resolveContainedPath(FILES_TMP_ROOT, 'clips', createBadRequest);
-    this.ensureOutputDir(outputDir);
-
-    const timestamp = Date.now();
-    const outputTemplate =
-      containedOutputPath || path.join(outputDir, `${timestamp}.%(ext)s`);
-    const expectedOutput =
-      containedOutputPath || path.join(outputDir, `${timestamp}.mp4`);
-
-    const { maxDurationSeconds, maxFileSize = '10G' } = options;
-    const args = [
-      '--no-playlist',
-      '--socket-timeout',
-      '30',
-      '--max-filesize',
-      maxFileSize,
-      ...(maxDurationSeconds === undefined
-        ? []
-        : ['--match-filters', `duration<=?${Math.floor(maxDurationSeconds)}`]),
-      '-f',
-      'bestvideo[height<=720]+bestaudio/best[height<=720]',
-      '--merge-output-format',
-      'mp4',
-      '-o',
-      outputTemplate,
-      '--',
-      url,
-    ];
-
-    return this.runYtDlp(args, expectedOutput).catch((error: unknown) => {
-      if (
-        maxDurationSeconds !== undefined &&
-        error instanceof Error &&
-        error.message.includes('without creating an output file')
-      ) {
-        throw new UnrecoverableError(
-          YtDlpService.sourceTooLongMessage(maxDurationSeconds),
-        );
-      }
-      throw error;
-    });
-  }
 
   /**
    * One short social clip (TikTok, Instagram) at card quality, for the trend
@@ -179,6 +86,7 @@ export class YtDlpService {
     outputPath: string,
     options: { maxDurationSeconds: number; maxFileSizeMb: number },
   ): Promise<string> {
+    const source = assertYtDlpSource(url);
     const containedOutputPath = resolveContainedPath(
       FILES_TMP_ROOT,
       outputPath,
@@ -187,6 +95,8 @@ export class YtDlpService {
     this.ensureOutputDir(path.dirname(containedOutputPath));
 
     const args = [
+      '--use-extractors',
+      SOURCE_EXTRACTORS,
       '--no-playlist',
       '--socket-timeout',
       '30',
@@ -201,34 +111,7 @@ export class YtDlpService {
       '-o',
       containedOutputPath,
       '--',
-      url,
-    ];
-
-    return this.runYtDlp(args, containedOutputPath);
-  }
-
-  public downloadAudioLowestQuality(
-    url: string,
-    outputPath: string,
-  ): Promise<string> {
-    const containedOutputPath = resolveContainedPath(
-      FILES_TMP_ROOT,
-      outputPath,
-      createBadRequest,
-    );
-    const outputDir = path.dirname(containedOutputPath);
-    this.ensureOutputDir(outputDir);
-
-    const args = [
-      '-x',
-      '--audio-format',
-      'mp3',
-      '--audio-quality',
-      '9',
-      '-o',
-      containedOutputPath,
-      '--',
-      url,
+      source.toString(),
     ];
 
     return this.runYtDlp(args, containedOutputPath);
@@ -241,9 +124,7 @@ export class YtDlpService {
   }
 
   private runYtDlp(args: string[], outputPath: string): Promise<string> {
-    this.logger.log('yt-dlp media acquisition started', {
-      operation: args.includes('-x') ? 'audio' : 'video',
-    });
+    this.logger.log('yt-dlp media acquisition started');
 
     return new Promise((resolve, reject) => {
       const proc = spawn('yt-dlp', args, {
@@ -307,16 +188,13 @@ export class YtDlpService {
           this.cleanupPartialOutput(outputPath);
           const reason = summarizeYtDlpStderr(stderr);
           this.logger.warn('yt-dlp media acquisition failed', { code, reason });
-          const youtubeFailure = readYoutubeFailureMessage(reason);
           settle(() =>
             reject(
-              youtubeFailure
-                ? new UnrecoverableError(youtubeFailure)
-                : new Error(
-                    reason
-                      ? `yt-dlp exited with code ${code}: ${reason}`
-                      : `yt-dlp exited with code ${code}`,
-                  ),
+              new Error(
+                reason
+                  ? `yt-dlp exited with code ${code}: ${reason}`
+                  : `yt-dlp exited with code ${code}`,
+              ),
             ),
           );
         }

@@ -736,8 +736,7 @@
       "ffprobe": "Leer duración y tamaño del vídeo",
       "genfeed-cli": "Biblioteca, borradores y programación",
       "python": "Ejecutar scripts",
-      "speech-to-text": "Subtítulos a partir del audio",
-      "yt-dlp": "Traer un vídeo de referencia desde un enlace"
+      "speech-to-text": "Subtítulos a partir del audio"
     }
   },
   "localRunCard": {

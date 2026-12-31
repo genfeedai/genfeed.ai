@@ -7,7 +7,6 @@ import { ClipperFactoryWorkflowQueueService } from '@api/collections/clipper-pro
 import { ClipperGenerationRequestService } from '@api/collections/clipper-projects/services/clipper-generation-request.service';
 import { ClipperIdentityResolutionService } from '@api/collections/clipper-projects/services/clipper-identity-resolution.service';
 import { ClipperProjectIngestionService } from '@api/collections/clipper-projects/services/clipper-project-ingestion.service';
-import { ClipperYoutubeOwnershipService } from '@api/collections/clipper-projects/services/clipper-youtube-ownership.service';
 import { ClipperResultsService } from '@api/collections/clipper-results/clipper-results.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
@@ -21,7 +20,6 @@ import type { OrganizationModuleAccessService } from '@api/common/organization-m
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { HeyGenIdentityService } from '@api/services/integrations/heygen/services/heygen-identity.service';
-import type { YoutubeMetadataService } from '@api/services/integrations/youtube/services/modules/youtube-metadata.service';
 import { PresignedUploadService } from '@api/services/uploads/presigned-upload.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
@@ -32,9 +30,7 @@ import {
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
-import type { HttpService } from '@nestjs/axios';
 import type { ModuleRef } from '@nestjs/core';
-import { of, throwError } from 'rxjs';
 
 export const ORG = 'corganization01';
 export const OTHER_ORG = 'corganization02';
@@ -301,9 +297,7 @@ export function createClipperWorld() {
 
 export const BRAND = 'cbrandfirst001';
 export const FOREIGN_BRAND = 'cbrandforeign1';
-export const VIDEO_ID = 'dQw4w9WgXcQ';
-export const YOUTUBE_URL = `https://youtu.be/${VIDEO_ID}`;
-export const WATCH_URL = `https://www.youtube.com/watch?v=${VIDEO_ID}`;
+const SOURCE_URL = 'https://cdn.test/ingredients/videos/source.mp4';
 
 export const ingestionUser = (values: Partial<AuthenticatedUser> = {}) =>
   ({
@@ -330,19 +324,6 @@ export function createClipperIngestionWorld() {
     id: FOREIGN_BRAND,
     organizationId: OTHER_ORG,
   });
-  world.tables.insert('credential', {
-    brandId: BRAND,
-    externalId: 'channel-own',
-    isConnected: true,
-    organizationId: ORG,
-    platform: 'YOUTUBE',
-  });
-
-  const youtube = {
-    ownerChannel: 'channel-own',
-    title: undefined as string | undefined,
-    titleRequests: [] as unknown[],
-  };
   /** The object store: what was signed, and what it holds under a key. */
   const storage = {
     deleted: [] as string[],
@@ -428,19 +409,7 @@ export function createClipperIngestionWorld() {
     identities,
     ingredients,
     uploads,
-    {
-      get: (url: string, options: unknown) => {
-        youtube.titleRequests.push([url, options]);
-        return youtube.title === undefined
-          ? throwError(() => new Error('metadata unavailable'))
-          : of({ data: { title: youtube.title } });
-      },
-    } as unknown as HttpService,
     config,
-    new ClipperYoutubeOwnershipService(world.prisma, {
-      getVideoMetadata: async () => ({ channelId: youtube.ownerChannel }),
-      isApiKeyConfigured: () => true,
-    } as unknown as YoutubeMetadataService),
   );
 
   const projects = () => world.tables.table('clipperProject');
@@ -484,7 +453,8 @@ export function createClipperIngestionWorld() {
           fingerprint: 'sha256:test',
           flow: 'review',
           jobId: 'clipper-analysis-project-1',
-          kind: 'youtube',
+          artifact: { mediaUrl: SOURCE_URL },
+          kind: 'upload',
           maxRetries: 3,
           retryCount: 0,
           schemaVersion: 1,
@@ -492,7 +462,7 @@ export function createClipperIngestionWorld() {
           updatedAt: '2026-08-26T12:00:00.000Z',
           ...values,
         },
-        sourceVideoUrl: YOUTUBE_URL,
+        sourceVideoUrl: SOURCE_URL,
       },
       status: 'failed',
     });
@@ -512,6 +482,5 @@ export function createClipperIngestionWorld() {
     sourceOf,
     storage,
     upload,
-    youtube,
   };
 }

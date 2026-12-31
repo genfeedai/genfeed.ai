@@ -1,9 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
-import { AnalyzeYoutubeDto } from '@api/collections/clipper-projects/dto/analyze-youtube.dto';
 import { CreateClipperProjectDraftDto } from '@api/collections/clipper-projects/dto/create-clipper-project-draft.dto';
 import { CreateClipperProjectFromIngredientDto } from '@api/collections/clipper-projects/dto/create-clipper-project-from-ingredient.dto';
-import { CreateClipperProjectFromYoutubeDto } from '@api/collections/clipper-projects/dto/create-clipper-project-from-youtube.dto';
 import { FinalizeClipperUploadDto } from '@api/collections/clipper-projects/dto/finalize-clipper-upload.dto';
 import { PrepareClipperUploadDto } from '@api/collections/clipper-projects/dto/prepare-clipper-upload.dto';
 import { UpdateClipperProjectDraftDto } from '@api/collections/clipper-projects/dto/update-clipper-project-draft.dto';
@@ -122,23 +120,6 @@ export class ClipperProjectIngestionController {
     );
   }
 
-  @Post('from-youtube')
-  @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
-  @HttpCode(HttpStatus.ACCEPTED)
-  @ApiOperation({
-    description:
-      'Create a clip project from a YouTube URL. Downloads audio, transcribes, detects highlights, and generates avatar or raw-cut clips asynchronously.',
-    operationId: 'ClipperProjectsController.createFromYoutube',
-    summary: 'YouTube → Clip Factory',
-  })
-  @LogMethod({ logEnd: false, logError: true, logStart: true })
-  createFromYoutube(
-    @CurrentUser() user: User,
-    @Body() dto: CreateClipperProjectFromYoutubeDto,
-  ): Promise<ClipperProjectIngestionResult> {
-    return this.clipperProjectIngestionService.createFromYoutube(user, dto);
-  }
-
   @RateLimit(RateLimitPresets.upload)
   @Post('from-upload')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
@@ -195,22 +176,5 @@ export class ClipperProjectIngestionController {
     @Param('projectId') projectId: string,
   ): Promise<ClipperProjectIngestionResult> {
     return this.clipperProjectIngestionService.retrySource(user, projectId);
-  }
-
-  @Post('analyze')
-  @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
-  @HttpCode(HttpStatus.ACCEPTED)
-  @ApiOperation({
-    description:
-      'Analyze a YouTube URL: download audio, transcribe, detect highlights. Analysis does not charge credits. Returns projectId to poll for results.',
-    operationId: 'ClipperProjectsController.analyzeYoutube',
-    summary: 'Analyze YouTube video for highlights',
-  })
-  @LogMethod({ logEnd: false, logError: true, logStart: true })
-  analyzeYoutube(
-    @CurrentUser() user: User,
-    @Body() dto: AnalyzeYoutubeDto,
-  ): Promise<ClipperProjectAnalysisResult> {
-    return this.clipperProjectIngestionService.analyzeYoutube(user, dto);
   }
 }

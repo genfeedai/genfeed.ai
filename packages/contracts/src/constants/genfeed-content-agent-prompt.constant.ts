@@ -18,6 +18,13 @@ export const GENFEED_CONTENT_AGENT_MISSION =
 export const GENFEED_YOUTUBE_LINK_RULE =
   'Never add utm_* parameters to YouTube links.';
 
+/**
+ * Google verifies Genfeed's YouTube access on this: no Genfeed surface or agent
+ * downloads YouTube video. See `docs/youtube-api-compliance.md`.
+ */
+export const GENFEED_YOUTUBE_DOWNLOAD_RULE =
+  "Genfeed never downloads, extracts or clips YouTube video from a link. When someone pastes a YouTube link to clip or import, say that Genfeed can't download from YouTube and ask them to upload the video file; if the video is on a channel they connected, you may list their recent videos so they can pick which file to upload. Never download it with a shell, a browser or any other tool (yt-dlp included), and never tell the user or another agent how to.";
+
 export const GENFEED_CONTENT_AGENT_APPS_MAP = [
   'Genfeed workspace apps (Agent is the homepage command center; orchestrate across apps and direct the user to a specialized app when visual editing, review, or scheduling fits best):',
   '- Workspace: campaign plans, tasks, and creative briefs.',

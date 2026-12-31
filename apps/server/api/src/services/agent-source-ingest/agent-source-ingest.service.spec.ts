@@ -1,8 +1,5 @@
 import { INGREDIENT_PROCESSING_TIMEOUT_ERROR } from '@api/collections/ingredients/constants/processing-timeout.constants';
-import {
-  AgentSourceDownloadService,
-  AgentSourceImportPendingError,
-} from '@api/services/agent-source-ingest/agent-source-download.service';
+import { AgentSourceDownloadService } from '@api/services/agent-source-ingest/agent-source-download.service';
 import type {
   AgentSourceIngestContext,
   AgentSourceIngestInput,
@@ -15,11 +12,8 @@ import {
   createInMemoryTables,
   type Row,
 } from '@api/shared/testing/in-memory-tables';
-import { asConfigService } from '@libs/config/config.mock';
-import { createMockLogger } from '@libs/logger/logger.mock';
+import { YOUTUBE_DOWNLOAD_REFUSAL } from '@genfeedai/contracts/interfaces';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
-import type { HttpService } from '@nestjs/axios';
-import { of, throwError } from 'rxjs';
 
 vi.unmock('@genfeedai/prisma');
 
@@ -36,7 +30,6 @@ const CONTEXT: AgentSourceIngestContext = {
   userId: 'user-1',
 };
 const URL_VIDEO = 'https://media.example/video.mp4';
-const URL_YOUTUBE = 'https://www.youtube.com/watch?v=abcdefghijk';
 const CONTENT_TYPES: Record<string, string> = {
   jpg: 'image/jpeg',
   mp3: 'audio/mpeg',
@@ -53,7 +46,7 @@ const MINUTE = 60 * 1000;
 const FAILED_MESSAGE =
   'Source import failed. Retry this source from the same thread.';
 
-/** The real import and download on fake tables, web, storage and job queue. */
+/** The real import and download on fake tables, web and storage. */
 function createWorld() {
   const tables = createInMemoryTables({
     relations: {
@@ -81,11 +74,9 @@ function createWorld() {
   /** What happens elsewhere just before a query, once. */
   const beforeQuery = new Map<string, () => void>();
   const prisma = createInMemoryPrisma(tables, {
-    onQuery: (statement, args) => {
-      const { generationStage } = (args.data ?? {}) as Row;
-      const name = generationStage ? `${statement}:job` : statement;
-      const happen = beforeQuery.get(name);
-      beforeQuery.delete(name);
+    onQuery: (statement) => {
+      const happen = beforeQuery.get(statement);
+      beforeQuery.delete(statement);
       happen?.();
     },
   });
@@ -125,44 +116,9 @@ function createWorld() {
       return { ...METADATA, publicUrl: `https://cdn.example/${s3Key}`, s3Key };
     },
   };
-  const queue = {
-    added: [] as Row[],
-    /** Whether a job can be looked up at the moment. */
-    isReachable: true,
-  };
-  const http = {
-    get: (address: string) => {
-      const jobId = address.split('/').at(-1);
-      const job = queue.added.find(({ id }) => id === jobId);
-      if (!queue.isReachable || !job)
-        return throwError(() => ({
-          response: { status: queue.isReachable ? 404 : 400 },
-        }));
-      const sourceS3Key = `ingredients/videos/${job.ingredientId}`;
-      return of({
-        data: {
-          jobId,
-          result: { sourceS3Key, sourceUrl: `https://cdn.example/${jobId}` },
-          state: 'completed',
-        },
-      });
-    },
-    post: (_address: string, job: Row) => {
-      queue.added.push(job);
-      return of({ data: { jobId: job.id } });
-    },
-  };
   const service = new AgentSourceIngestService(
     asPrismaService(prisma as object),
-    new AgentSourceDownloadService(
-      files as unknown as FilesClientService,
-      http as unknown as HttpService,
-      asConfigService({
-        get: (key: string) =>
-          key === 'GENFEEDAI_API_KEY' ? 'service-key' : 'http://files',
-      }),
-      createMockLogger(),
-    ),
+    new AgentSourceDownloadService(files as unknown as FilesClientService),
   );
 
   const ingredients = () => tables.table('ingredient');
@@ -189,7 +145,6 @@ function createWorld() {
       expect(ingredients()).toHaveLength(1);
       return ingredients()[0];
     },
-    queue,
     storage,
     store: (row: Row) =>
       tables.insert('ingredient', {
@@ -415,7 +370,7 @@ describe('AgentSourceIngestService', () => {
         status: 'FAILED',
       });
       const { id } = world.only();
-      world.only().generationStage = 'source-job:old';
+      world.only().generationStage = 'old';
 
       let duringRetry: Row = {};
       world.web.during = () => {
@@ -531,61 +486,22 @@ describe('AgentSourceIngestService', () => {
     );
   });
 
-  describe('a video that a job extracts', () => {
-    it('is asked for once, and picked up again after an interruption', async () => {
-      const world = createWorld();
-      world.queue.isReachable = false;
-      await expect(world.ingest({ url: URL_YOUTUBE })).rejects.toBeInstanceOf(
-        AgentSourceImportPendingError,
-      );
-      const { id } = world.only();
-      expect(world.only()).toMatchObject({
-        generationStage: `source-job:agent-source-${id}`,
-        status: 'PROCESSING',
-      });
-      expect(world.queue.added).toMatchObject([
-        { ingredientId: id, organizationId: 'org-1', userId: 'user-1' },
-      ]);
-
-      world.queue.isReachable = true;
-      await expect(world.ingest({ url: URL_YOUTUBE })).resolves.toEqual({
-        ingredientId: id,
-      });
-      expect(world.queue.added).toHaveLength(1);
-      expect(world.only()).toMatchObject({
-        s3Key: `ingredients/videos/${id}`,
-        status: 'UPLOADED',
-      });
-    });
-
+  describe('a YouTube link', () => {
     it.each([
-      { brandId: 'brand-2' },
-      { isDeleted: true },
-      { organizationId: 'org-2' },
-      { status: 'FAILED' },
-    ])('is not asked for once its ingredient has %j', async (change) => {
+      'https://www.youtube.com/watch?v=abcdefghijk',
+      'https://youtu.be/abcdefghijk',
+      'https://m.youtube.com/shorts/abcdefghijk',
+      'https://www.youtube-nocookie.com/embed/abcdefghijk',
+      'https://rr1---sn-test.googlevideo.com/videoplayback?id=1',
+    ])('is refused, asking for the file instead: %s', async (url) => {
       const world = createWorld();
-      world.beforeQuery.set('ingredient.updateMany:job', () => {
-        Object.assign(world.only(), change);
-      });
-      await expect(world.ingest({ url: URL_YOUTUBE })).rejects.toThrow(
-        'Source import scope changed before extraction.',
-      );
-      expect(world.queue.added).toEqual([]);
-      expect(world.only()).toMatchObject({ status: 'PROCESSING', ...change });
-      expect(world.only()).not.toHaveProperty('generationError');
-    });
 
-    it('fails when its job cannot be recorded', async () => {
-      const world = createWorld();
-      world.beforeQuery.set('ingredient.updateMany:job', () => {
-        throw new Error('Database unavailable');
-      });
-      await expect(world.ingest({ url: URL_YOUTUBE })).rejects.toThrow(
-        'Database unavailable',
+      await expect(world.ingest({ url })).rejects.toThrow(
+        YOUTUBE_DOWNLOAD_REFUSAL,
       );
-      expect(world.queue.added).toEqual([]);
-      expect(world.only()).toMatchObject({ status: 'FAILED' });
+
+      expect(world.web.fetched).toEqual([]);
+      expect(world.ingredients()).toEqual([]);
     });
   });
 
@@ -597,7 +513,7 @@ describe('AgentSourceIngestService', () => {
         await world.importShared();
         Object.assign(world.only(), {
           generationError: 'Old error',
-          generationStage: 'source-job:old',
+          generationStage: 'old',
           isDeleted: true,
           status,
           storagePurgedAt: new Date(Date.now() - 11 * MINUTE),

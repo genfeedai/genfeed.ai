@@ -1,8 +1,5 @@
 import { Timeframe } from '@genfeedai/contracts';
-import type {
-  IDiscoveryTrendFilters,
-  ITrendVideo,
-} from '@genfeedai/contracts/interfaces';
+import type { IDiscoveryTrendFilters } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import {
   isBrandResourceReady,
@@ -58,23 +55,18 @@ export function useDiscoveryTrends(initialPlatform = '') {
     platform: hashtagPlatform,
     hashtag: selectedHashtag,
   } = activeFilters;
-  const [remixVideo, setRemixVideo] = useState<ITrendVideo | null>(null);
   if (filters.scopeKey !== scopeKey) {
     setFilters(initialFilters);
-    setRemixVideo(null);
   }
   function setRelevance(value: 'market' | 'brand') {
     setRelevanceParam(value);
     setFilters({ ...activeFilters, hashtag: '' });
-    setRemixVideo(null);
   }
   function setVideoTimeframe(value: ViralVideoTimeframe) {
     setFilters({ ...activeFilters, timeframe: value, hashtag: '' });
-    setRemixVideo(null);
   }
   function setHashtagPlatform(value: string) {
     setFilters({ ...activeFilters, platform: value, hashtag: '' });
-    setRemixVideo(null);
   }
   function setSelectedHashtag(value: string) {
     setFilters({ ...activeFilters, hashtag: value });
@@ -346,9 +338,6 @@ export function useDiscoveryTrends(initialPlatform = '') {
     setVideoTimeframe,
     hashtagPlatform,
     setHashtagPlatform,
-    remixVideo: filters.scopeKey === scopeKey ? remixVideo : null,
-    handleRemixClose: () => setRemixVideo(null),
-    handleVideoClick: setRemixVideo,
     reload: () =>
       Promise.all([
         topics.refetch(),

@@ -121,7 +121,7 @@ export const AGENT_WORK_OBJECT_TOOLS: SourceTool[] = [
     creditCost: 0,
     requiredRole: 'user',
     description:
-      'Import a source URL or attach an existing canonical Library image, audio or video to this session. This creates a scoped Library asset with extracted metadata before generation. Failed imports are recoverable; do not generate until source ingest succeeds.',
+      'Import a direct file URL or attach an existing canonical Library image, audio or video to this session. This creates a scoped Library asset with extracted metadata before generation. YouTube links are refused: ask the person to upload the file. Failed imports are recoverable; do not generate until source ingest succeeds.',
     parameters: {
       type: 'object',
       properties: {

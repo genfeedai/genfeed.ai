@@ -7,7 +7,6 @@ import type {
 interface ViralVideoLeaderboardProps {
   videos: ITrendVideo[];
   isLoading?: boolean;
-  onVideoClick?: (video: ITrendVideo) => void;
   className?: string;
 }
 

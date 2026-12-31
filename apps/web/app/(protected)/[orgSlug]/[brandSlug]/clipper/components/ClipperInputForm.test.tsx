@@ -87,14 +87,10 @@ function renderForm(
     onSetMaxClips: vi.fn(),
     onSetMinViralityScore: vi.fn(),
     onSetSourceFile: vi.fn(),
-    onSetSourceKind: vi.fn(),
-    onSetYoutubeUrl: vi.fn(),
     onStartQuick: vi.fn(),
     quickStartHint: 'Uses saved brand avatar and voice defaults.',
-    sourceFile: null,
-    sourceKind: 'youtube' as const,
+    sourceFile: new File(['clip'], 'talk.mp4', { type: 'video/mp4' }),
     uploadProgress: 0,
-    youtubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
     ...overrides,
   };
 
@@ -128,7 +124,7 @@ describe('ClipperInputForm', () => {
   it('requires a source and prevents another import while submitting', () => {
     const { rerender, props } = renderForm({
       sourceOnly: true,
-      youtubeUrl: '',
+      sourceFile: null,
     });
     expect(
       screen.getByRole('button', { name: /import & transcribe/i }),
@@ -136,7 +132,7 @@ describe('ClipperInputForm', () => {
     rerender(
       <ClipperInputForm
         {...props}
-        youtubeUrl="https://youtu.be/dQw4w9WgXcQ"
+        sourceFile={new File(['clip'], 'talk.mp4', { type: 'video/mp4' })}
         isSubmitting
       />,
     );
@@ -171,12 +167,14 @@ describe('ClipperInputForm', () => {
     expect(props.onStartQuick).not.toHaveBeenCalled();
   });
 
-  it('says a YouTube link needs a connected channel, and only for a link', () => {
-    const { props, rerender } = renderForm();
-    const hint = /only videos from a youtube channel you connected/i;
-    expect(screen.getByText(hint)).toBeVisible();
-    rerender(<ClipperInputForm {...props} sourceKind="upload" />);
-    expect(screen.queryByText(hint)).toBeNull();
+  it('takes a file, not a link, and says why', () => {
+    renderForm();
+
+    expect(screen.queryByLabelText('YouTube URL')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(
+      screen.getByText(/genfeed can't download from youtube/i),
+    ).toBeVisible();
   });
 
   it('shows the saved-defaults readiness hint', () => {
@@ -200,29 +198,21 @@ describe('ClipperInputForm', () => {
     expect(props.onModeChange).toHaveBeenCalledWith('raw-cut');
   });
 
-  it('switches to a long-form upload and accepts an audio file', () => {
-    const { props } = renderForm();
-    fireEvent.click(
-      screen.getByRole('radio', { name: /upload audio or video/i }),
-    );
-    expect(props.onSetSourceKind).toHaveBeenCalledWith('upload');
-
+  it('accepts an audio file', () => {
+    const { props } = renderForm({ sourceFile: null });
     const file = new File(['audio'], 'podcast.mp3', { type: 'audio/mpeg' });
-    const { props: uploadProps } = renderForm({
-      sourceKind: 'upload',
-      youtubeUrl: '',
-    });
+
     fireEvent.change(screen.getByLabelText('Audio or video file'), {
       target: { files: [file] },
     });
-    expect(uploadProps.onSetSourceFile).toHaveBeenCalledWith(file);
+
+    expect(props.onSetSourceFile).toHaveBeenCalledWith(file);
   });
 
   it('asks for the restored upload file again by name', () => {
     renderForm({
       draftFilename: 'podcast.mp4',
-      sourceKind: 'upload',
-      youtubeUrl: '',
+      sourceFile: null,
     });
 
     expect(
@@ -268,7 +258,9 @@ describe('ClipperInputForm', () => {
     const bar = screen.getByTestId('clipper-prompt-bar');
 
     expect(bar).toHaveAttribute('data-prompt-bar-composer');
-    expect(within(bar).getByLabelText('YouTube URL')).toBeInTheDocument();
+    expect(
+      within(bar).getByLabelText('Audio or video file'),
+    ).toBeInTheDocument();
     expect(
       within(bar).getByText('Uses saved brand avatar and voice defaults.'),
     ).toBeInTheDocument();
@@ -284,22 +276,6 @@ describe('ClipperInputForm', () => {
     ).toBeInTheDocument();
     // No text floats outside the bar.
     expect(container.textContent).toBe(bar.textContent);
-  });
-
-  it('starts from the keyboard when the YouTube field is submitted', () => {
-    const { props } = renderForm();
-
-    fireEvent.keyDown(screen.getByLabelText('YouTube URL'), { key: 'Enter' });
-
-    expect(props.onStartQuick).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not submit from the keyboard without a source', () => {
-    const { props } = renderForm({ youtubeUrl: '' });
-
-    fireEvent.keyDown(screen.getByLabelText('YouTube URL'), { key: 'Enter' });
-
-    expect(props.onStartQuick).not.toHaveBeenCalled();
   });
 
   it('opens max clips and virality from the toolbar settings', () => {

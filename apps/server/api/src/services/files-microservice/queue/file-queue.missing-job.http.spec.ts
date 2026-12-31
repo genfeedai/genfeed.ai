@@ -8,7 +8,6 @@ import { FileQueueService as FilesFileQueueService } from '@files/queues/file-qu
 import { ImageQueueService } from '@files/queues/image-queue.service';
 import { VideoQueueService } from '@files/queues/video-queue.service';
 import { YoutubeQueueService } from '@files/queues/youtube-queue.service';
-import { HookRemixService } from '@files/services/hook-remix/hook-remix.service';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -58,7 +57,6 @@ describe('files job status over HTTP', () => {
           useValue: queueWith({ 'editor-export-1': editorJob }),
         },
         { provide: FilesFileQueueService, useValue: queueWith({}) },
-        { provide: HookRemixService, useValue: {} },
         { provide: ImageQueueService, useValue: queueWith({}) },
         {
           provide: LoggerService,

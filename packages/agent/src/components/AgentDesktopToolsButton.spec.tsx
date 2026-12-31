@@ -51,9 +51,9 @@ describe('AgentDesktopToolsButton', () => {
     installBridge([
       tool({ key: 'ffmpeg' }),
       tool({
-        installCommand: 'brew install yt-dlp',
-        key: 'yt-dlp',
-        label: 'yt-dlp',
+        installCommand: 'brew install python',
+        key: 'python',
+        label: 'Python 3',
         path: null,
         status: 'missing',
         version: null,
@@ -71,8 +71,8 @@ describe('AgentDesktopToolsButton', () => {
     expect(
       await screen.findByText('One is missing.', { exact: false }),
     ).toBeInTheDocument();
-    const row = screen.getByTestId('agent-tool-yt-dlp');
-    expect(row).toHaveTextContent('brew install yt-dlp');
+    const row = screen.getByTestId('agent-tool-python');
+    expect(row).toHaveTextContent('brew install python');
     expect(row).toHaveTextContent('Missing');
     expect(screen.getByTestId('agent-tool-ffmpeg')).toHaveTextContent('Ready');
   });

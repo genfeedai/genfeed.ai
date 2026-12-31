@@ -14,7 +14,6 @@ import type { TrendVideoGalleryProps } from '@/props/analytics/trends.props';
 export default function TrendVideoGallery({
   videos,
   isLoading,
-  onVideoClick,
   selectedHashtag,
   onClearHashtag,
 }: TrendVideoGalleryProps) {
@@ -95,15 +94,6 @@ export default function TrendVideoGallery({
                   ]}
                 />
               </div>
-              {onVideoClick && video.id ? (
-                <Button
-                  size={ButtonSize.SM}
-                  variant={ButtonVariant.SECONDARY}
-                  onClick={() => onVideoClick(video)}
-                >
-                  {translate('remix')}
-                </Button>
-              ) : null}
             </Card>
           ))}
         </CollectionGrid>

@@ -1,10 +1,7 @@
 import { createHash } from 'node:crypto';
 import { INGREDIENT_PROCESSING_TIMEOUT_ERROR } from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { resolveDefaultMediaScope } from '@api/collections/ingredients/utils/media-sharing.util';
-import {
-  AgentSourceDownloadService,
-  AgentSourceImportPendingError,
-} from '@api/services/agent-source-ingest/agent-source-download.service';
+import { AgentSourceDownloadService } from '@api/services/agent-source-ingest/agent-source-download.service';
 import type {
   AgentSourceIngestContext,
   AgentSourceIngestInput,
@@ -95,15 +92,10 @@ export class AgentSourceIngestService {
         brandId: scope.brandId ?? null,
         isDeleted: false,
       },
-      select: { id: true, status: true, generationStage: true },
+      select: { id: true, status: true },
     });
     if (existing?.status === IngredientStatus.UPLOADED) return { ingredientId };
-    const pendingJobId =
-      existing?.status === IngredientStatus.PROCESSING &&
-      existing.generationStage?.startsWith('source-job:')
-        ? existing.generationStage.slice('source-job:'.length)
-        : undefined;
-    if (existing && !pendingJobId) {
+    if (existing) {
       const claim = await this.prisma.ingredient.updateMany({
         where: {
           id: ingredientId,
@@ -130,24 +122,6 @@ export class AgentSourceIngestService {
         url,
         ingredientId,
         input.kind,
-        scope,
-        pendingJobId,
-        async (jobId) => {
-          const persisted = await this.prisma.ingredient.updateMany({
-            where: {
-              id: ingredientId,
-              organizationId: scope.organizationId,
-              brandId: scope.brandId ?? null,
-              isDeleted: false,
-              status: IngredientStatus.PROCESSING,
-            },
-            data: { generationStage: `source-job:${jobId}` },
-          });
-          if (persisted.count !== 1)
-            throw new ConflictException(
-              'Source import scope changed before extraction.',
-            );
-        },
       );
       await assertScope();
       await this.markUploaded(ingredientId, scope, {
@@ -168,7 +142,6 @@ export class AgentSourceIngestService {
       });
       return { ingredientId };
     } catch (error) {
-      if (error instanceof AgentSourceImportPendingError) throw error;
       await this.prisma.ingredient.updateMany({
         where: {
           id: ingredientId,

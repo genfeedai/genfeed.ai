@@ -4,10 +4,7 @@ import {
   type BreakoutWinnerDetectedEvent,
 } from '@api/collections/outliers/breakout-winner-detected.event';
 import { PostRepurposeService } from '@api/collections/posts/services/post-repurpose.service';
-import {
-  SourcePostLibraryService,
-  SourcePostMediaPendingError,
-} from '@api/collections/source-posts/services/source-post-library.service';
+import { SourcePostLibraryService } from '@api/collections/source-posts/services/source-post-library.service';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -187,22 +184,13 @@ export class BreakoutRepurposeDraftsListener {
         userId: event.userId,
       });
     } catch (error: unknown) {
-      if (!(error instanceof SourcePostMediaPendingError)) {
-        this.logger.warn('Breakout drafts were not created', {
-          ...this.context,
-          organizationId: event.organizationId,
-          sourcePostId: event.sourcePostId,
-          error: errorMessage(error),
-        });
-        await this.updateOffer(event, true);
-        return null;
-      }
-      this.logger.log('Breakout drafts wait for the post to be saved', {
+      this.logger.warn('Breakout drafts were not created', {
         ...this.context,
-        error: errorMessage(error),
         organizationId: event.organizationId,
         sourcePostId: event.sourcePostId,
+        error: errorMessage(error),
       });
+      await this.updateOffer(event, true);
       return null;
     }
     if (saved) await this.updateOffer(event, false);

@@ -89,13 +89,11 @@ function createProcessor(operation: typeof writeOutput | typeof fail) {
   );
   return new VideoProcessor(
     ffmpeg as never,
-    {} as never,
     merge,
     s3 as never,
     websocket as never,
     publisher as never,
     logger,
-    {} as never,
     {} as never,
     {} as never,
   );

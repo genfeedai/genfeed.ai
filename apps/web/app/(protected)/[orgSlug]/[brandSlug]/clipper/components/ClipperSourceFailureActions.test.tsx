@@ -54,21 +54,16 @@ function renderFailure(
 
 const refused = {
   failure: {
-    code: 'clip_source_youtube_refused',
+    code: 'clip_source_failed',
     message: 'stored text',
     retryable: false,
   },
 };
 
 describe('a source that failed', () => {
-  it('says YouTube refused and takes the file right there', () => {
+  it('asks for the file of an old YouTube-link project', () => {
     const onUploadInstead = renderFailure(refused);
 
-    expect(
-      screen.getByText(
-        'YouTube refused to let us download this video. Upload the video file instead.',
-      ),
-    ).toBeVisible();
     expect(
       screen.queryByRole('button', { name: 'Retry source processing' }),
     ).toBeNull();
@@ -104,10 +99,10 @@ describe('a source that failed', () => {
     );
   });
 
-  it('offers both ways on when a download may work next time', () => {
+  it('never retries a YouTube source, even one stored as retryable', () => {
     renderFailure({
       failure: {
-        code: 'clip_source_youtube_download_failed',
+        code: 'clip_source_failed',
         message: 'stored text',
         retryable: true,
       },
@@ -117,8 +112,8 @@ describe('a source that failed', () => {
       screen.getByRole('button', { name: 'Upload audio or video' }),
     ).toBeEnabled();
     expect(
-      screen.getByRole('button', { name: 'Retry source processing' }),
-    ).toBeEnabled();
+      screen.queryByRole('button', { name: 'Retry source processing' }),
+    ).toBeNull();
   });
 
   it('does not ask for the file of a video that is too long', () => {

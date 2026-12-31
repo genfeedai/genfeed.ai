@@ -4,7 +4,6 @@ import { GenerateClipsDto } from '@api/collections/clipper-projects/dto/generate
 import type { ClipperProjectDocument } from '@api/collections/clipper-projects/schemas/clipper-project.schema';
 import { ClipperClipEditService } from '@api/collections/clipper-projects/services/clipper-clip-edit.service';
 import { ClipperGenerationDispatchService } from '@api/collections/clipper-projects/services/clipper-generation-dispatch.service';
-import { ClipperProjectIngestionService } from '@api/collections/clipper-projects/services/clipper-project-ingestion.service';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { AgentEndpointInvoker } from '@api/services/agent-generation-gateway/agent-endpoint-invoker.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
@@ -178,8 +177,7 @@ function readTime(
  * captions rebuilt from the transcript for the new window.
  * `get_clip_context`: the read the agent does first, a clip and the transcript
  * around it, or the clips of a project.
- * `start_clip_analysis`: starts a free analysis of a YouTube video (audio,
- * transcript, highlights); `get_clip_highlights` reads what it found.
+ * `get_clip_highlights`: reads what a clip project's analysis found.
  * `run_clipper`: generates clips from the highlights the user picked, through
  * the same admission and validation as `POST /clipper-projects/:id/generate`;
  * avatar clips hold their own credits there. `get_clipper_projects` lists the
@@ -191,7 +189,6 @@ export class AgentClipperToolHandler {
   constructor(
     private readonly clipEditService: ClipperClipEditService,
     private readonly generationDispatchService: ClipperGenerationDispatchService,
-    private readonly ingestionService: ClipperProjectIngestionService,
     private readonly invoker: AgentEndpointInvoker,
     private readonly moduleAccess: OrganizationModuleAccessService,
     private readonly projectsService: ClipperProjectsService,
@@ -331,53 +328,6 @@ export class AgentClipperToolHandler {
       },
       success: true,
     };
-  }
-
-  async analyzeProject(
-    params: Record<string, unknown>,
-    ctx: ToolExecutionContext,
-  ): Promise<AgentToolResult> {
-    const youtubeUrl = readOptionalString(params.youtubeUrl);
-    if (!youtubeUrl) return failure('youtubeUrl is required');
-
-    try {
-      const maxClips = readOptionalNumber(params.maxClips);
-      const minViralityScore = readOptionalNumber(params.minViralityScore);
-      const language = readOptionalString(params.language);
-      const name = readOptionalString(params.name);
-      const result = await this.ingestionService.analyzeYoutube(
-        toClipperUser(ctx),
-        {
-          youtubeUrl,
-          ...(language ? { language } : {}),
-          ...(maxClips !== undefined
-            ? { maxClips: Math.min(30, Math.max(1, Math.round(maxClips))) }
-            : {}),
-          ...(minViralityScore !== undefined
-            ? {
-                minViralityScore: Math.min(100, Math.max(0, minViralityScore)),
-              }
-            : {}),
-          ...(name ? { name } : {}),
-        },
-      );
-      return {
-        creditsUsed: 0,
-        data: { projectId: result.projectId, status: result.status },
-        nextActions: [
-          clipperProjectCard({
-            facts: ['Finding the highlights'],
-            name: name ?? null,
-            projectId: result.projectId,
-            status: result.status,
-          }),
-        ],
-        success: true,
-      };
-    } catch (error: unknown) {
-      if (error instanceof HttpException) return failure(error.message);
-      throw error;
-    }
   }
 
   async getHighlights(

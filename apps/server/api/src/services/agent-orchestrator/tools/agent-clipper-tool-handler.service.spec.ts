@@ -2,7 +2,6 @@ import type { ClipperProjectsService } from '@api/collections/clipper-projects/c
 import { ClipperClipEditService } from '@api/collections/clipper-projects/services/clipper-clip-edit.service';
 import type { ClipperGenerationService } from '@api/collections/clipper-projects/services/clipper-generation.service';
 import type { ClipperGenerationDispatchService } from '@api/collections/clipper-projects/services/clipper-generation-dispatch.service';
-import type { ClipperProjectIngestionService } from '@api/collections/clipper-projects/services/clipper-project-ingestion.service';
 import type { ClipperResultsService } from '@api/collections/clipper-results/clipper-results.service';
 import type { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import type {
@@ -114,7 +113,6 @@ interface Harness {
   }>;
   isClipperSwitchedOff: { value: boolean };
   generated: Array<{ endTime: number; startTime: number; title: string }>;
-  analyzeYoutube: ReturnType<typeof vi.fn>;
   handler: AgentClipperToolHandler;
   patches: Array<{ id: string; patch: Record<string, unknown> }>;
   projectPatches: Array<Record<string, unknown>>;
@@ -220,11 +218,6 @@ function buildHarness(): Harness {
     generationService,
     createMockLogger(),
   );
-  const analyzeYoutube = vi.fn(async () => ({
-    identity: {},
-    projectId: 'project-new',
-    status: 'pending',
-  }));
   const generationDispatchService = {
     generateClips: vi.fn(
       async (
@@ -273,13 +266,11 @@ function buildHarness(): Harness {
   } as unknown as AgentEndpointInvoker;
   return {
     admissions,
-    analyzeYoutube,
     dispatched,
     generated,
     handler: new AgentClipperToolHandler(
       service,
       generationDispatchService,
-      { analyzeYoutube } as unknown as ClipperProjectIngestionService,
       invoker,
       moduleAccess,
       projectsService,
@@ -388,54 +379,6 @@ describe('AgentClipperToolHandler', () => {
 
       expect(result.success).toBe(false);
       expect(result.data).toBeUndefined();
-    });
-  });
-
-  describe('start_clip_analysis', () => {
-    it('starts the free analysis as the calling organization', async () => {
-      const result = await harness.handler.analyzeProject(
-        {
-          maxClips: 99,
-          youtubeUrl: 'https://www.youtube.com/watch?v=abc123def45',
-        },
-        { ...ctx, brandId: 'brand-1' },
-      );
-
-      expect(result).toEqual({
-        creditsUsed: 0,
-        data: { projectId: 'project-new', status: 'pending' },
-        nextActions: [
-          expect.objectContaining({
-            facts: ['Finding the highlights'],
-            openHref: '/clipper/project-new',
-            projectState: 'running',
-            title: 'Clip project',
-          }),
-        ],
-        success: true,
-      });
-      expect(harness.analyzeYoutube).toHaveBeenCalledWith(
-        {
-          brandId: 'brand-1',
-          id: 'user-1',
-          organizationId: 'org-1',
-          userId: 'user-1',
-        },
-        {
-          maxClips: 30,
-          youtubeUrl: 'https://www.youtube.com/watch?v=abc123def45',
-        },
-      );
-    });
-
-    it('needs a video link', async () => {
-      const result = await harness.handler.analyzeProject({}, ctx);
-
-      expect(result).toMatchObject({
-        error: 'youtubeUrl is required',
-        success: false,
-      });
-      expect(harness.analyzeYoutube).not.toHaveBeenCalled();
     });
   });
 

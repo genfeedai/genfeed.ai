@@ -7,7 +7,6 @@ import PublicOAuthLayout from '../app/(public)/oauth/layout';
 import PlatformOAuthLayout from '../app/oauth/layout';
 import AppPageIntlProvider from './AppPageIntlProvider';
 import { loadClientMessages } from './client-messages';
-import analyticsMessages from './page-scopes/analytics';
 import appsMessages from './page-scopes/apps';
 import automationMessages from './page-scopes/automation';
 import brandSettingsMessages from './page-scopes/brand-settings';
@@ -61,13 +60,7 @@ const ROUTES: Array<{
       ['discoveryTrends.desk.filters.origin', 'Paid / Organic'],
       ['discoveryTrends.card.actions.copyPrompt', 'Copy prompt'],
       ['discoveryTrends.outliers.empty', 'No outliers match these filters'],
-      ['discoveryTrends.hookRemix.create', 'Create Remix'],
     ],
-  },
-  {
-    route: 'analytics outliers',
-    wrap: scope(analyticsMessages),
-    copy: [['discoveryTrends.hookRemix.create', 'Create Remix']],
   },
   {
     route: 'apps',

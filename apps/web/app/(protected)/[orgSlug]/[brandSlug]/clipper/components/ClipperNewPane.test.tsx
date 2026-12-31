@@ -23,7 +23,7 @@ vi.mock('../useStudioClipperPage', () => ({
     handleAnalyze: () => {
       form.imports += 1;
     },
-    handleStartFromYoutube: vi.fn(),
+    handleStartClipper: vi.fn(),
     isSubmitting: false,
     maxClips: 10,
     minViralityScore: 50,
@@ -37,12 +37,8 @@ vi.mock('../useStudioClipperPage', () => ({
       form.settings.minViralityScore = value;
     },
     setSourceFile: vi.fn(),
-    setSourceKind: vi.fn(),
-    setYoutubeUrl: () => undefined,
-    sourceFile: null,
-    sourceKind: 'youtube',
+    sourceFile: new File(['clip'], 'talk.mp4', { type: 'video/mp4' }),
     uploadProgress: 0,
-    youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ',
   }),
 }));
 
@@ -61,7 +57,7 @@ describe('ClipperNewPane', () => {
     expect(
       screen.getByRole('button', { name: 'Podcast highlights' }),
     ).toBeVisible();
-    expect(screen.getByLabelText('YouTube URL')).toBeVisible();
+    expect(screen.getByLabelText('Audio or video file')).toBeVisible();
     expect(form.imports).toBe(0);
   });
 
@@ -75,8 +71,12 @@ describe('ClipperNewPane', () => {
       maxClips: 8,
       minViralityScore: 70,
     });
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Podcast highlights preset applied: up to 8 clips scoring 70 or higher.',
+    expect(
+      screen.getAllByRole('status').map((status) => status.textContent),
+    ).toContainEqual(
+      expect.stringContaining(
+        'Podcast highlights preset applied: up to 8 clips scoring 70 or higher.',
+      ),
     );
     expect(form.imports).toBe(0);
   });

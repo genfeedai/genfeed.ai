@@ -321,7 +321,6 @@
     "apps/web/src/features/trainings/list/useTrainingsList.ts": 3,
     "apps/web/src/features/trends/desk/desk-media-preview.tsx": 3,
     "apps/web/src/features/trends/desk/use-desk-keyboard.ts": 1,
-    "apps/web/src/features/trends/list/components/HookRemixModal.tsx": 1,
     "apps/web/src/features/voice-studio/voice-studio-recorder.tsx": 3,
     "apps/web/src/features/workflows/components/DesktopGate.tsx": 1,
     "apps/web/src/features/workflows/components/ExecutionPanel.tsx": 1,

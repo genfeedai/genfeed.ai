@@ -1,13 +1,7 @@
 import { VideoProcessor } from '@files/processors/video.processor';
 import { ChannelVideoJobService } from '@files/services/channel-video/channel-video-job.service';
 import type { ClipperReferenceFrameExtractionService } from '@files/services/clipper-reference-frames/clipper-reference-frame-extraction.service';
-import type {
-  HookRemixJobData,
-  HookRemixResult,
-} from '@files/services/hook-remix/hook-remix.interfaces';
-import type { HookRemixService } from '@files/services/hook-remix/hook-remix.service';
 import { VideoMergeJobService } from '@files/services/video-merge/video-merge-job.service';
-import type { YtDlpService } from '@files/services/ytdlp/ytdlp.service';
 import type {
   JobResult,
   VideoJobData,
@@ -17,6 +11,7 @@ import {
   createVideoJob,
   type MediaWorld,
 } from '@files/shared/testing/media-world.testing';
+import { YOUTUBE_DOWNLOAD_REFUSAL } from '@genfeedai/contracts/interfaces';
 import { FILE_JOB_TYPES as JOB_TYPES } from '@genfeedai/contracts/queue';
 import type { Job } from 'bullmq';
 
@@ -117,9 +112,6 @@ const givesUp = (message: string) => ({ message, name: 'UnrecoverableError' });
 describe('VideoProcessor', () => {
   let world: MediaWorld;
   let processor: VideoProcessor;
-  let hookRemixes: HookRemixJobData[];
-  let hookRemixResult: HookRemixResult;
-  let youtubeLimits: Array<number | undefined>;
 
   const run = (job: Job<VideoJobData>) =>
     processor.process(job) as Promise<JobResult>;
@@ -131,21 +123,11 @@ describe('VideoProcessor', () => {
     world = createMediaWorld();
     world.store(SOURCE.s3Key, 'clip');
     world.web.set(REMOTE_URL, 'remote clip');
-    world.web.set(YOUTUBE_URL, 'youtube clip');
-    hookRemixes = [];
-    hookRemixResult = { success: true };
-    youtubeLimits = [];
 
     const { completions, ffmpeg, logger, redis, s3, websocket } =
       world.services;
     processor = new VideoProcessor(
       ffmpeg,
-      {
-        processHookRemix: async (data: HookRemixJobData) => {
-          hookRemixes.push(data);
-          return hookRemixResult;
-        },
-      } as unknown as HookRemixService,
       new VideoMergeJobService(ffmpeg, s3, websocket, redis, logger),
       s3,
       websocket,
@@ -154,17 +136,6 @@ describe('VideoProcessor', () => {
       {
         extract: async (input: unknown) => ({ requested: input }),
       } as unknown as ClipperReferenceFrameExtractionService,
-      {
-        downloadVideo: async (
-          url: string,
-          destination: string,
-          options?: { maxDurationSeconds?: number },
-        ) => {
-          youtubeLimits.push(options?.maxDurationSeconds);
-          await s3.downloadFromUrl(url, destination);
-          return destination;
-        },
-      } as unknown as YtDlpService,
       new ChannelVideoJobService(ffmpeg, s3, websocket, completions, logger),
     );
   });
@@ -678,20 +649,17 @@ describe('VideoProcessor', () => {
       );
     });
 
-    it('keeps a copy of a YouTube source and reports its length', async () => {
-      world.probes.set('youtube clip', { duration: '10' });
-      const job = createJob({ inputPath: YOUTUBE_URL });
-      const key = `ingredients/videos/${job.data.ingredientId}`;
+    it.each([
+      YOUTUBE_URL,
+      'https://youtu.be/abcdefghijk',
+      'https://rr1---sn-test.googlevideo.com/videoplayback?id=1',
+    ])('refuses the YouTube source %s and fetches nothing', async (url) => {
+      await expect(run(createJob({ inputPath: url }))).rejects.toMatchObject(
+        givesUp(YOUTUBE_DOWNLOAD_REFUSAL),
+      );
 
-      await expect(run(job)).resolves.toMatchObject({
-        sourceDurationSeconds: 10,
-        sourceS3Key: key,
-        sourceUrl: `https://cdn.test/${key}`,
-      });
-
-      expect(output(job)).toBe('youtube clip');
-      expect(audio(job)).toContain('audio(youtube clip');
-      expect(youtubeLimits).toEqual([undefined]);
+      expect(world.fetched).toEqual([]);
+      expectNothingStored();
     });
 
     it('keeps a copy of a remote source under a key of its own when asked', async () => {
@@ -738,32 +706,6 @@ describe('VideoProcessor', () => {
       ]);
     });
 
-    it('refuses a YouTube source longer than six hours', async () => {
-      world.probes.set('youtube clip', { duration: String(6 * 60 * 60 + 1) });
-
-      await expect(
-        run(createJob({ inputPath: YOUTUBE_URL })),
-      ).rejects.toMatchObject(
-        givesUp('Clip sources may be up to 6 hours long.'),
-      );
-
-      expectNothingStored();
-    });
-
-    it('refuses a YouTube source over the limit the caller set', async () => {
-      world.probes.set('youtube clip', { duration: String(61 * 60) });
-
-      await expect(
-        run(createJob({ inputPath: YOUTUBE_URL, maxDurationSeconds: 60 * 60 })),
-      ).rejects.toMatchObject(
-        givesUp('This video is longer than 60 minutes. Pick a shorter one.'),
-      );
-
-      expectNothingStored();
-      // The downloader gets the limit too, and can refuse before it downloads.
-      expect(youtubeLimits).toEqual([60 * 60]);
-    });
-
     it.each([
       ['over the limit', String(61 * 60)],
       ['of unreadable length', undefined],
@@ -788,21 +730,15 @@ describe('VideoProcessor', () => {
       expect(audio(job)).toContain('audio(clip');
     });
 
-    it.each([
-      ['YouTube', { inputPath: YOUTUBE_URL }],
-      ['remote', { inputPath: REMOTE_URL, materializeSource: true }],
-    ])(
-      'deletes its copy of a %s source when the audio cannot be made',
-      async (_name, params) => {
-        world.fail('encode', 'Audio extraction failed');
-        const job = createJob(params);
+    it('deletes its copy of a remote source when the audio cannot be made', async () => {
+      world.fail('encode', 'Audio extraction failed');
+      const job = createJob({ inputPath: REMOTE_URL, materializeSource: true });
 
-        await expect(run(job)).rejects.toThrow('Audio extraction failed');
+      await expect(run(job)).rejects.toThrow('Audio extraction failed');
 
-        expectNothingStored();
-        expect(world.filesLeft('audio', job.data.ingredientId)).toEqual([]);
-      },
-    );
+      expectNothingStored();
+      expect(world.filesLeft('audio', job.data.ingredientId)).toEqual([]);
+    });
 
     it("leaves the user's own Library video alone when a remote run fails", async () => {
       world.fail('encode', 'Audio extraction failed');
@@ -821,12 +757,16 @@ describe('VideoProcessor', () => {
     it('keeps the original error when its copy cannot be deleted', async () => {
       world.fail('encode', 'Audio extraction failed');
       world.fail('delete', 'S3 unavailable');
-      const job = createJob({ inputPath: YOUTUBE_URL });
+      const job = createJob({ inputPath: REMOTE_URL, materializeSource: true });
 
       await expect(run(job)).rejects.toThrow('Audio extraction failed');
 
-      expect(world.errors).toContain(
-        `Failed to delete orphaned YouTube source ingredients/videos/${job.data.ingredientId}: S3 unavailable`,
+      expect(world.errors).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(
+            /^Failed to delete orphaned stored source .*: S3 unavailable$/,
+          ),
+        ]),
       );
     });
   });
@@ -848,71 +788,6 @@ describe('VideoProcessor', () => {
         },
       },
       success: true,
-    });
-  });
-
-  describe('hook remix', () => {
-    const params = {
-      duration: 4,
-      inputPath: 'https://cdn.test/cta.mp4',
-      s3Key: 'brand-1',
-      videoPath: YOUTUBE_URL,
-    };
-
-    it('remixes the hook for the owner and returns the stored file', async () => {
-      hookRemixResult = {
-        duration: 12,
-        height: 1920,
-        s3Key: 'remixes/1.mp4',
-        s3Url: 'https://cdn.test/remixes/1.mp4',
-        size: 2048,
-        success: true,
-        width: 1080,
-      };
-      const job = createVideoJob(JOB_TYPES.HOOK_REMIX, params);
-
-      await expect(run(job)).resolves.toEqual({
-        duration: 12,
-        height: 1920,
-        outputPath: 'https://cdn.test/remixes/1.mp4',
-        s3Key: 'remixes/1.mp4',
-        size: 2048,
-        success: true,
-        width: 1080,
-      });
-
-      expect(hookRemixes).toEqual([
-        {
-          brandId: 'brand-1',
-          ctaVideoUrl: 'https://cdn.test/cta.mp4',
-          hookDurationSeconds: 4,
-          jobId: job.data.ingredientId,
-          organizationId: 'org-1',
-          userId: 'user-1',
-          youtubeUrl: YOUTUBE_URL,
-        },
-      ]);
-    });
-
-    it('reports a failed remix on the last attempt only', async () => {
-      hookRemixResult = { error: 'ffprobe failed', success: false };
-
-      await expect(
-        run(createVideoJob(JOB_TYPES.HOOK_REMIX, params)),
-      ).rejects.toThrow('ffprobe failed');
-      expect(world.completions).toEqual([]);
-
-      const last = createVideoJob(JOB_TYPES.HOOK_REMIX, params, {
-        attemptsMade: 2,
-      });
-      await expect(run(last)).rejects.toThrow('ffprobe failed');
-      expect(world.completions).toMatchObject([
-        {
-          error: 'ffprobe failed',
-          ingredientId: last.data.ingredientId,
-          status: 'failed',
-        },
-      ]);
     });
   });
 

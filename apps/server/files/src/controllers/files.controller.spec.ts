@@ -17,7 +17,6 @@ import { VideoQueueService } from '@files/queues/video-queue.service';
 import { YoutubeQueueService } from '@files/queues/youtube-queue.service';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { FilesService } from '@files/services/files/files.service';
-import { HookRemixService } from '@files/services/hook-remix/hook-remix.service';
 import { ImagesSplitService } from '@files/services/images/images-split.service';
 import { S3Service } from '@files/services/s3/s3.service';
 import { VideoThumbnailService } from '@files/services/thumbnails/video-thumbnail.service';
@@ -252,10 +251,6 @@ describe('FilesController', () => {
     remove: vi.fn(),
   };
 
-  const mockHookRemixService = {
-    processHookRemix: vi.fn(),
-  };
-
   const mockLoggerService = {
     error: vi.fn(),
     log: vi.fn(),
@@ -400,7 +395,6 @@ describe('FilesController', () => {
         { provide: FileQueueService, useValue: mockFileQueueService },
         { provide: FFmpegService, useValue: mockFFmpegService },
         { provide: FilesService, useValue: mockFilesService },
-        { provide: HookRemixService, useValue: mockHookRemixService },
         { provide: ImageQueueService, useValue: mockImageQueueService },
         { provide: ImagesSplitService, useValue: mockImagesSplitService },
         { provide: LoggerService, useValue: mockLoggerService },
@@ -457,7 +451,6 @@ describe('FilesController', () => {
       getTempFile: metadataController.getTempFile.bind(metadataController),
       inspectVideoQa: videoQaController.inspectVideoQa.bind(videoQaController),
       processFile: jobsController.processFile.bind(jobsController),
-      processHookRemix: jobsController.processHookRemix.bind(jobsController),
       processImage: jobsController.processImage.bind(jobsController),
       prepareTrendPlayback: trendPlaybackController.prepareTrendPlayback.bind(
         trendPlaybackController,

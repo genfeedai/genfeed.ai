@@ -160,11 +160,6 @@ export const IMPLICIT_LOCALE_ALLOWANCES: ImplicitLocaleAllowance[] = [
     1,
   ),
   legacyUiAllowance(
-    'apps/web/src/features/trends/list/components/HookRemixModal.tsx',
-    'to-locale-string',
-    1,
-  ),
-  legacyUiAllowance(
     'apps/web/src/features/studio/components/articles/x-article/XArticleAssetsBar.tsx',
     'to-locale-string',
     1,

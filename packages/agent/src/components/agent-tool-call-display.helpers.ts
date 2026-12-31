@@ -60,7 +60,6 @@ export const TOOL_LABELS: Record<string, string> = {
   propose_page_changes: 'Propose changes',
   edit_clip: 'Edit Clip',
   prepare_clipper_workflow_run: 'Prepare Clip Run',
-  start_clip_analysis: 'Analyze Video',
   prepare_generation: 'Prepare Generation',
   prepare_workflow_trigger: 'Prepare Workflow Trigger',
   rate_content: 'Rate Content',
