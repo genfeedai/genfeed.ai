@@ -400,6 +400,7 @@
         "invalidHandle": "Das Handle muss aus 2–32 Zeichen bestehen: Kleinbuchstaben, Ziffern, Bindestriche oder Unterstriche.",
         "missingName": "Ein Name ist erforderlich.",
         "removeFailed": "Das Element konnte nicht entfernt werden. Versuchen Sie es erneut.",
+        "sourceNotValidated": "Validieren Sie dieses Bild zuerst. Nur validierte Bilder können ein Element werden.",
         "updateFailed": "Das Element konnte nicht gespeichert werden. Prüfen Sie, ob das Handle in dieser Marke eindeutig ist, und versuchen Sie es erneut."
       },
       "fields": {

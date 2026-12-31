@@ -7,6 +7,7 @@ import {
   type LibraryElementKind,
   PageScope,
 } from '@genfeedai/contracts';
+import { ELEMENT_SOURCE_PARAM } from '@genfeedai/contracts/constants';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import Card from '@ui/card/Card';
 import SearchField from '@ui/content/search-field/SearchField';
@@ -17,6 +18,7 @@ import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagina
 import { Button } from '@ui/primitives/button';
 import { Plus } from 'lucide-react';
 import dynamic from 'next/dynamic';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useRef, useState } from 'react';
 import type { CharacterLifecycleSession } from '@/props/characters/characters-page.props';
@@ -57,6 +59,11 @@ export default function LibraryCharactersPage({
     'pages.library.references.elements',
   );
   const { brandId } = useBrand();
+  const { replace } = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const latestSearchParams = useRef(searchParams);
+  latestSearchParams.current = searchParams;
   const [referencesCharacterId, setReferencesCharacterId] = useState<
     string | null
   >(null);
@@ -124,6 +131,21 @@ export default function LibraryCharactersPage({
     setElementDialog((current) =>
       current?.id === sessionId ? undefined : current,
     );
+
+  // "Create element" on a Library image opens this page with the image's id.
+  const sourceIngredientId = isOrganizationScope
+    ? null
+    : searchParams.get(ELEMENT_SOURCE_PARAM);
+  const closeSourceDialog = () => {
+    const params = new URLSearchParams(latestSearchParams.current);
+    // A save that settles late must not close the dialog of another image.
+    if (params.get(ELEMENT_SOURCE_PARAM) !== sourceIngredientId) {
+      return;
+    }
+    params.delete(ELEMENT_SOURCE_PARAM);
+    const rest = params.toString();
+    replace(rest ? `${pathname}?${rest}` : pathname, { scroll: false });
+  };
 
   const removeElement = async (element: ReferenceRow) => {
     if (await elementControls.remove(element)) {
@@ -244,6 +266,17 @@ export default function LibraryCharactersPage({
           onClose={() => closeElementDialog(elementDialog.id)}
           onCreate={elementControls.create}
           onUpdate={elementControls.update}
+        />
+      ) : null}
+
+      {sourceIngredientId ? (
+        <ElementDialog
+          isBusy={elementControls.isBusy}
+          key={sourceIngredientId}
+          onClose={closeSourceDialog}
+          onCreate={elementControls.create}
+          onUpdate={elementControls.update}
+          sourceIngredientId={sourceIngredientId}
         />
       ) : null}
 

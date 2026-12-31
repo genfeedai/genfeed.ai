@@ -6,9 +6,11 @@ import {
   INGREDIENT_READY_STATUSES,
   IngredientCategory,
   IngredientFormat,
+  IngredientStatus,
 } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
+  ELEMENT_SOURCE_PARAM,
   WATERMARK_EXPORT_ERROR_NAME,
 } from '@genfeedai/contracts/constants';
 import type {
@@ -39,7 +41,7 @@ import {
   QUICK_ACTION_TRIGGER_SIZE_CLASS,
 } from '@ui/quick-actions/quick-actions.constants';
 import { MEDIA_ACTION_GROUP } from '@ui/styles/media-actions';
-import { Download, Maximize2, Pencil } from 'lucide-react';
+import { Download, Maximize2, Pencil, Shapes } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -294,6 +296,25 @@ function IngredientQuickActionsContent(
               );
             },
             tooltip: translate('editImageDescription'),
+          },
+          {
+            icon: <Shapes className="size-4" />,
+            id: 'create-element',
+            label: translate('createElement'),
+            onClick: () => {
+              if (selectedIngredient.status !== IngredientStatus.VALIDATED) {
+                NotificationsService.getInstance().error(
+                  translate('createElementRefused'),
+                );
+                return;
+              }
+              push(
+                href(
+                  `${APP_ROUTES.LIBRARY.REFERENCES}?${ELEMENT_SOURCE_PARAM}=${encodeURIComponent(selectedIngredient.id)}`,
+                ),
+              );
+            },
+            tooltip: translate('createElementDescription'),
           },
         ]
       : [];

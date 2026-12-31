@@ -30,6 +30,9 @@ const server = vi.hoisted(() => ({
   /** Set to hold a save open until the test lets it finish. */
   pendingSave: undefined as Promise<void> | undefined,
   rows: [] as Row[],
+  /** Status of the Library image an element is made from. */
+  sourceStatus: 'VALIDATED',
+  sources: [] as Array<string | undefined>,
 }));
 
 const navigation = vi.hoisted(() => ({
@@ -106,7 +109,8 @@ vi.mock(
 );
 
 vi.mock('@/hooks/media/use-ingredients-by-id', () => ({
-  useIngredientsById: () => new Map(),
+  useIngredientsById: (ids: string[]) =>
+    new Map(ids.map((id) => [id, { id, status: server.sourceStatus }])),
 }));
 
 vi.mock('@/hooks/auth/use-user-role/use-user-role', () => ({
@@ -157,8 +161,13 @@ vi.mock('@services/content/library-elements.service', async (original) => ({
         }
         return readPage(query.page, query.q, query.kind);
       },
-      post: async (input: { handle: string; label: string }) => {
+      post: async (input: {
+        handle: string;
+        label: string;
+        sourceIngredientId?: string;
+      }) => {
         await server.pendingSave;
+        server.sources.push(input.sourceIngredientId);
         server.rows.unshift({
           ...element(input.label),
           handle: input.handle,
@@ -188,6 +197,17 @@ function renderPage() {
   return render(<LibraryCharactersPage />, { wrapper: queryClientWrapper() });
 }
 
+function fillElement(name: string, handle: string) {
+  const dialog = screen.getByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('Name'), {
+    target: { value: name },
+  });
+  fireEvent.change(within(dialog).getByLabelText('Handle'), {
+    target: { value: handle },
+  });
+  return within(dialog).getByRole('button', { name: 'Create element' });
+}
+
 function search(value: string) {
   fireEvent.change(screen.getByRole('textbox', { name: 'Search references' }), {
     target: { value },
@@ -200,6 +220,8 @@ describe('Library References search and pages', () => {
     server.rows = [character('Anna'), element('Loft'), character('Clara')];
     server.isListDown = false;
     server.pendingSave = undefined;
+    server.sourceStatus = 'VALIDATED';
+    server.sources = [];
   });
 
   it('lists characters and elements in one table with one total', async () => {
@@ -320,5 +342,55 @@ describe('Library References search and pages', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     expect(await screen.findByText('Attic')).toBeInTheDocument();
+  });
+
+  it('makes an element from the image it was opened with', async () => {
+    navigation.search = 'elementSource=room-1&page=2';
+    renderPage();
+    await screen.findByText('Clara');
+
+    expect(screen.getByTestId('element-reference-1')).toHaveTextContent(
+      'Cover',
+    );
+    fireEvent.click(fillElement('Green room', 'green-room'));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(server.sources).toEqual(['room-1']);
+    expect(navigation.search).toBe('page=2');
+  });
+
+  it('refuses an image that is not validated and says why', async () => {
+    server.sourceStatus = 'GENERATED';
+    navigation.search = 'elementSource=room-1';
+    renderPage();
+    await screen.findByText('Anna');
+
+    expect(screen.getByText(/Validate this image first/)).toBeInTheDocument();
+    expect(fillElement('Green room', 'green-room')).toBeDisabled();
+  });
+
+  it('keeps the dialog of a newer image open when an older save finishes', async () => {
+    let finishSave: () => void = () => undefined;
+    server.pendingSave = new Promise((resolve) => {
+      finishSave = resolve;
+    });
+    navigation.search = 'elementSource=room-1';
+    renderPage();
+    await screen.findByText('Anna');
+    fireEvent.click(fillElement('Green room', 'green-room'));
+
+    act(() => {
+      navigation.search = 'elementSource=room-2';
+      for (const listener of navigation.listeners) {
+        listener();
+      }
+    });
+    await act(async () => finishSave());
+
+    expect(await screen.findByText('Green room')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(navigation.search).toBe('elementSource=room-2');
   });
 });

@@ -12,6 +12,13 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // The source must be a reference file, and those are looked up in the
+      // caller's organization and brand: an image of another organization is
+      // refused and no element is stored.
+      fields: ['CreateLibraryElementDto.sourceIngredientId'],
+      spec: 'collections/library-elements/services/library-elements.service.postgres.spec.ts',
+    },
+    {
       // The brand is looked up in the caller's organization before the
       // suggestion is read: another organization's brand is not found and no
       // rule changes.

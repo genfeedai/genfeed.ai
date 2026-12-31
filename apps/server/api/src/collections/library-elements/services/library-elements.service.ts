@@ -22,6 +22,7 @@ import { ValidationException } from '@api/exceptions/validation.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
+  IngredientStatus,
   isPersonaHandle,
   type LibraryElementKind,
   normalizePersonaHandle,
@@ -222,8 +223,14 @@ export class LibraryElementsService {
   ): Promise<LibraryElementRow> {
     const handle = this.requireHandle(dto.handle);
     const description = dto.description?.trim() || null;
-    const referenceIds = dto.referenceIngredientIds ?? [];
+    const { sourceIngredientId } = dto;
+    const referenceIds =
+      dto.referenceIngredientIds ??
+      (sourceIngredientId ? [sourceIngredientId] : []);
     await this.assertReferenceImages(actor, actor.brandId, referenceIds);
+    if (sourceIngredientId) {
+      await this.assertValidatedSource(actor, sourceIngredientId, referenceIds);
+    }
     const availability = await this.resolveAvailability(
       actor,
       dto.availability,
@@ -435,6 +442,35 @@ export class LibraryElementsService {
       organizationId: actor.organizationId,
       owningBrandId: actor.brandId,
     });
+  }
+
+  /** Only a validated image may become an element, as one of its files. */
+  private async assertValidatedSource(
+    scope: LibraryElementReadScope,
+    sourceIngredientId: string,
+    referenceIds: readonly string[],
+  ): Promise<void> {
+    if (!referenceIds.includes(sourceIngredientId)) {
+      throw new ValidationException(
+        'Keep the source image in the reference files',
+        'sourceIngredientId',
+        sourceIngredientId,
+      );
+    }
+    const source = await this.prisma.ingredient.findFirst({
+      select: { status: true },
+      where: scopedWhere(scope.organizationId, {
+        brandId: scope.brandId,
+        id: sourceIngredientId,
+      }),
+    });
+    if (source?.status !== IngredientStatus.VALIDATED) {
+      throw new ValidationException(
+        'Validate this image first. Only validated images can become an element.',
+        'sourceIngredientId',
+        sourceIngredientId,
+      );
+    }
   }
 
   private async assertReferenceImages(

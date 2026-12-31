@@ -523,6 +523,9 @@
     }
   },
   "quickActions": {
+    "createElement": "Crear elemento",
+    "createElementDescription": "Crear una ubicación, un estilo o un accesorio reutilizable a partir de esta imagen",
+    "createElementRefused": "Valida primero esta imagen. Solo las imágenes validadas pueden convertirse en un elemento.",
     "editImage": "Editar imagen",
     "editImageDescription": "Cambiar esta imagen con una instrucción",
     "creationFailed": "No se pudo crear el storyboard. Inténtalo de nuevo.",
