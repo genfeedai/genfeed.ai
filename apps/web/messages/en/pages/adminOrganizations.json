@@ -10,7 +10,6 @@
   "libraryRetry": "Retry",
   "communityTab": "Community",
   "spendingTab": "Spending",
-  "missingId": "Organization ID is required. Open an organization from the organizations list.",
   "releaseAccess": "Release access",
   "releaseAccessLinkLabel": "Open release access for {name}",
   "ownerColumn": "Owner",
