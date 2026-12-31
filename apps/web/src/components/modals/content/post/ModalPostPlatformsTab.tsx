@@ -465,7 +465,14 @@ export default function ModalPostPlatformsTab({
       {youtubeConfigs.length > 0 ? (
         <YouTubeUploadDeclaration
           isDisabled={isLoading}
-          madeForKids={youtubeConfigs.some((config) => config.isMadeForKids)}
+          madeForKids={
+            youtubeConfigs.every(
+              (config) =>
+                config.isMadeForKids === youtubeConfigs[0]?.isMadeForKids,
+            )
+              ? youtubeConfigs[0]?.isMadeForKids
+              : undefined
+          }
           onMadeForKidsChange={(isMadeForKids) => {
             for (const config of youtubeConfigs) {
               updatePlatformConfig(config.credentialId, { isMadeForKids });

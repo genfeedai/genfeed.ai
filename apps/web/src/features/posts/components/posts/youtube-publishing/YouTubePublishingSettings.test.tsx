@@ -144,7 +144,7 @@ describe('YouTube publishing settings', () => {
       ).toHaveTextContent('Unlisted'),
     );
     expect(
-      screen.getByRole('checkbox', { name: 'Made for kids' }),
+      screen.getByRole('radio', { name: "Yes, it's made for kids" }),
     ).toBeChecked();
   });
 
@@ -164,13 +164,15 @@ describe('YouTube publishing settings', () => {
       screen.getByRole('combobox', { name: 'youtubePrivacy' }),
     ).toHaveTextContent('Private');
     expect(
-      screen.getByRole('checkbox', { name: 'Made for kids' }),
+      screen.getByRole('radio', { name: "Yes, it's made for kids" }),
     ).toBeChecked();
   });
 
   it('preserves an edited audience checkbox while adopting refreshed privacy', async () => {
     const { rerender } = render(<YouTubePublishingSettings post={post} />);
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Made for kids' }));
+    fireEvent.click(
+      screen.getByRole('radio', { name: "Yes, it's made for kids" }),
+    );
     rerender(
       <YouTubePublishingSettings
         post={{
@@ -185,7 +187,7 @@ describe('YouTube publishing settings', () => {
       ).toHaveTextContent('Unlisted'),
     );
     expect(
-      screen.getByRole('checkbox', { name: 'Made for kids' }),
+      screen.getByRole('radio', { name: "Yes, it's made for kids" }),
     ).toBeChecked();
   });
 
@@ -288,7 +290,6 @@ describe('YouTube publishing settings', () => {
           executionState: TargetExecutionState.DRAFT,
           settings: {
             aiGenerated: true,
-            madeForKids: false,
             privacyStatus: visibility,
           },
           visibility,
@@ -478,7 +479,6 @@ describe('YouTube publishing settings', () => {
           expect.objectContaining({
             settings: {
               aiGenerated: true,
-              madeForKids: false,
               privacyStatus: 'private',
               thumbnailFrameSeconds: '3',
               thumbnailText: 'Ship the studio',

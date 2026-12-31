@@ -22,14 +22,23 @@ describe('YouTubeUploadDeclaration', () => {
       screen.getByText(/you certify that the content you are uploading/),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Made for kids' }));
-    expect(onChange).toHaveBeenCalledWith(true);
+    const yes = screen.getByRole('radio', { name: "Yes, it's made for kids" });
+    const no = screen.getByRole('radio', {
+      name: "No, it's not made for kids",
+    });
+    expect(yes).not.toBeChecked();
+    expect(no).not.toBeChecked();
+
+    fireEvent.click(no);
+    expect(onChange).toHaveBeenLastCalledWith(false);
+    fireEvent.click(yes);
+    expect(onChange).toHaveBeenLastCalledWith(true);
   });
 
   it('shows only the notice where the choice is set elsewhere', () => {
     render(<YouTubeUploadDeclaration />);
 
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     expect(screen.getByRole('link')).toBeInTheDocument();
   });
 });

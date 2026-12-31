@@ -324,7 +324,7 @@ export interface ModalPostSimpleFieldsProps {
 export interface ModalPostSimpleActionsProps {
   /** Set when an upload to YouTube starts here. */
   youtubeUpload?: {
-    madeForKids: boolean;
+    madeForKids?: boolean;
     onMadeForKidsChange: (madeForKids: boolean) => void;
   };
   isSubmitting: boolean;

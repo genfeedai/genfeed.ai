@@ -407,7 +407,9 @@ export function useModalPostBatch(props: ModalPostBatchProps) {
             ...(config.platform === CredentialPlatform.YOUTUBE
               ? {
                   targetSettings: {
-                    madeForKids: config.isMadeForKids === true,
+                    ...(config.isMadeForKids === undefined
+                      ? {}
+                      : { madeForKids: config.isMadeForKids }),
                     privacyStatus: config.visibility,
                   },
                 }

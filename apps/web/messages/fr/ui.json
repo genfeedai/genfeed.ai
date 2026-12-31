@@ -2136,6 +2136,8 @@
   "youtubeUploadDeclaration": {
     "certify": "En cliquant pour publier ou programmer, vous certifiez que le contenu que vous mettez en ligne respecte les Conditions d'utilisation de YouTube (y compris le Règlement de la communauté YouTube) disponibles à l'adresse",
     "madeForKids": "Conçue pour les enfants",
-    "rights": "Veillez à ne pas enfreindre les droits d'auteur ou le droit à la vie privée d'autrui."
+    "no": "Non, elle n'est pas conçue pour les enfants",
+    "rights": "Veillez à ne pas enfreindre les droits d'auteur ou le droit à la vie privée d'autrui.",
+    "yes": "Oui, elle est conçue pour les enfants"
   }
 }

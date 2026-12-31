@@ -354,7 +354,7 @@ const channelCapabilities = [
         type: 'select',
       },
       {
-        defaultValue: false,
+        // No default: an audience nobody declared is never sent to YouTube.
         key: 'madeForKids',
         label: 'Made for kids',
         type: 'boolean',

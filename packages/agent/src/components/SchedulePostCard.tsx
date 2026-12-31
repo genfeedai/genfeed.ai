@@ -169,8 +169,18 @@ export function SchedulePostCard({
       targetProposals.filter((target) => selectedTargetIdSet.has(target.id)),
     [selectedTargetIdSet, targetProposals],
   );
-  const [isMadeForKids, setIsMadeForKids] = useState(() =>
-    targetProposals.some((target) => target.settings?.madeForKids === true),
+  // Undefined until chosen here: each target then keeps what it already had.
+  const [isMadeForKids, setIsMadeForKids] = useState<boolean | undefined>(
+    () => {
+      const saved = targetProposals.flatMap((target) =>
+        typeof target.settings?.madeForKids === 'boolean'
+          ? [target.settings.madeForKids]
+          : [],
+      );
+      return saved.length > 0 && saved.every((value) => value === saved[0])
+        ? saved[0]
+        : undefined;
+    },
   );
   const hasYoutubeTarget = selectedTargets.some(
     (target) => target.platform === CredentialPlatform.YOUTUBE,
@@ -323,7 +333,14 @@ export function SchedulePostCard({
         credentialId: target.credentialId,
         platform: target.platform,
         ...(target.platform === CredentialPlatform.YOUTUBE
-          ? { settings: { ...target.settings, madeForKids: isMadeForKids } }
+          ? {
+              settings: {
+                ...target.settings,
+                ...(isMadeForKids === undefined
+                  ? {}
+                  : { madeForKids: isMadeForKids }),
+              },
+            }
           : {}),
         ...(targetTime ? { scheduledAt: targetTime } : {}),
         ...(signatureIds.length > 0 ? { signatureIds } : {}),

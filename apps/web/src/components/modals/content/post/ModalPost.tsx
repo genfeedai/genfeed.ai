@@ -602,7 +602,7 @@ export default function ModalPost({
     setDestination(null);
     setIsThread(false);
     setComposerStep('channels');
-    onMadeForKidsChange(false);
+    onMadeForKidsChange(undefined);
     setOpenVersion((version) => version + 1);
   }, [form, onMadeForKidsChange]);
 

@@ -157,7 +157,7 @@ describe('getComposerTargetSettings', () => {
     [
       Platform.YOUTUBE,
       [IngredientCategory.VIDEO],
-      { targetSettings: { madeForKids: false, privacyStatus: 'unlisted' } },
+      { targetSettings: { privacyStatus: 'unlisted' } },
     ],
   ])('resolves %s media %j to %j', (platform, categories, expected) => {
     expect(
@@ -168,4 +168,20 @@ describe('getComposerTargetSettings', () => {
       ),
     ).toEqual(expected);
   });
+
+  it.each([true, false])(
+    'passes the declared audience %s through',
+    (answer) => {
+      expect(
+        getComposerTargetSettings(
+          Platform.YOUTUBE,
+          [],
+          PostVisibility.PUBLIC,
+          answer,
+        ),
+      ).toEqual({
+        targetSettings: { madeForKids: answer, privacyStatus: 'public' },
+      });
+    },
+  );
 });

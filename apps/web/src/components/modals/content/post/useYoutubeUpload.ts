@@ -2,10 +2,10 @@ import { useCallback, useRef, useState } from 'react';
 
 /** The composer's YouTube audience choice, readable from the submit handler. */
 export function useYoutubeUpload() {
-  const [madeForKids, setMadeForKids] = useState(false);
-  const madeForKidsRef = useRef(false);
+  const [madeForKids, setMadeForKids] = useState<boolean>();
+  const madeForKidsRef = useRef<boolean | undefined>(undefined);
 
-  const onMadeForKidsChange = useCallback((next: boolean) => {
+  const onMadeForKidsChange = useCallback((next: boolean | undefined) => {
     madeForKidsRef.current = next;
     setMadeForKids(next);
   }, []);

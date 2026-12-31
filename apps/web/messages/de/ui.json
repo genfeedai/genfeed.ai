@@ -2136,6 +2136,8 @@
   "youtubeUploadDeclaration": {
     "certify": "Mit dem Klick auf Veröffentlichen oder Planen bestätigst du, dass die hochgeladenen Inhalte den Nutzungsbedingungen von YouTube (einschließlich der YouTube-Community-Richtlinien) entsprechen:",
     "madeForKids": "Für Kinder gemacht",
-    "rights": "Bitte verletze keine Urheber- oder Datenschutzrechte anderer."
+    "no": "Nein, nicht speziell für Kinder",
+    "rights": "Bitte verletze keine Urheber- oder Datenschutzrechte anderer.",
+    "yes": "Ja, speziell für Kinder"
   }
 }

@@ -51,10 +51,16 @@ async function queuedJob(post: PostDocument): Promise<IYoutubeUploadData> {
 }
 
 describe('queueYoutubePostUpload YouTube disclosures', () => {
-  it('labels a post that never had settings as AI-generated and not for kids', async () => {
+  it('labels a post that never had settings as AI-generated and declares no audience', async () => {
     const job = await queuedJob(youtubePost(undefined));
 
     expect(job.containsSyntheticMedia).toBe(true);
+    expect(job).not.toHaveProperty('selfDeclaredMadeForKids');
+  });
+
+  it('keeps a "not made for kids" answer saved on an already scheduled post', async () => {
+    const job = await queuedJob(youtubePost({ madeForKids: false }));
+
     expect(job.selfDeclaredMadeForKids).toBe(false);
   });
 

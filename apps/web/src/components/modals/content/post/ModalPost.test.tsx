@@ -758,7 +758,7 @@ describe('ModalPost', () => {
         );
         await writeCaption(user, 'Watch this');
         await user.click(
-          screen.getByRole('checkbox', { name: 'Made for kids' }),
+          screen.getByRole('radio', { name: "Yes, it's made for kids" }),
         );
         await user.click(screen.getByRole('button', { name: 'Publish now' }));
 

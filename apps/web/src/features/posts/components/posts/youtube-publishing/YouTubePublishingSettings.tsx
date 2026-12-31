@@ -58,7 +58,10 @@ export default function YouTubePublishingSettings({
       post.visibility,
       post.targetSettings?.privacyStatus,
     ) ?? '';
-  const savedMadeForKids = post.targetSettings?.madeForKids === true;
+  const savedMadeForKids =
+    typeof post.targetSettings?.madeForKids === 'boolean'
+      ? post.targetSettings.madeForKids
+      : undefined;
   // On unless turned off: a post saved before this setting existed has none.
   const savedAiGenerated =
     post.targetSettings?.[YOUTUBE_AI_GENERATED_SETTING_KEY] !== false;
