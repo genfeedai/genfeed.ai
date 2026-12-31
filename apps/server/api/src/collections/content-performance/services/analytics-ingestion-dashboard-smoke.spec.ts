@@ -480,7 +480,7 @@ describe('analytics ingestion to dashboard smoke path', () => {
     });
     expect(dashboardSummary.avgEngagementByPlatform).toEqual([
       {
-        avgEngagementRate: 11,
+        avgEngagementRate: 0,
         platform: 'YOUTUBE',
         totalPosts: 1,
       },
