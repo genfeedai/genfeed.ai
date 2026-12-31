@@ -99,7 +99,7 @@ describe('DateRangeUtil.parseDateRange', () => {
 
   it('rejects a startDate clamped past the endDate ceiling', () => {
     expect(() =>
-      DateRangeUtil.parseDateRange('2026-08-09', '2026-12-31'),
+      DateRangeUtil.parseDateRange('2026-08-10', '2026-12-31'),
     ).toThrowError('startDate must not be after endDate');
   });
 });
