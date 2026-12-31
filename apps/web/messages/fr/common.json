@@ -530,6 +530,7 @@
     "connections": "Connexions"
   },
   "appSidebar": {
+    "assistant": "Assistant",
     "navigation": "Navigation principale",
     "calendar": "Calendrier",
     "more": "Plus",
@@ -1476,8 +1477,6 @@
     "unsnooze": "Réafficher",
     "waitForGeneration": "Attendre la fin de la génération",
     "untitled": "Sans titre",
-    "assistant": "Assistant",
-    "assistantHint": "Pilote tous vos fils",
     "title": "Fils"
   },
   "contextSidebar": {

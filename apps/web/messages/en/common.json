@@ -1028,8 +1028,6 @@
     "unsnooze": "Unsnooze",
     "waitForGeneration": "Wait for generation",
     "untitled": "Untitled",
-    "assistant": "Assistant",
-    "assistantHint": "Runs all your threads",
     "title": "Threads"
   },
   "contextSidebar": {
@@ -1937,6 +1935,7 @@
     }
   },
   "appSidebar": {
+    "assistant": "Assistant",
     "navigation": "Main navigation",
     "calendar": "Calendar",
     "more": "More",

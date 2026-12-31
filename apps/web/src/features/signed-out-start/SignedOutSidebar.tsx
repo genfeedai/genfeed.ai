@@ -15,6 +15,7 @@ import {
 import RailAccountFrame from '@/components/shell/app-rail/RailAccountFrame';
 import AppSidebarFrame from '@/components/shell/app-sidebar/AppSidebarFrame';
 import AppSidebarMore from '@/components/shell/app-sidebar/AppSidebarMore';
+import AssistantIcon from '@/components/shell/app-sidebar/AssistantIcon';
 import AgentThreadsPanelView from '@/components/workspace-shell/AgentThreadsPanelView';
 import {
   isSignedOutExampleSection,
@@ -103,11 +104,19 @@ export default function SignedOutSidebar({
           })}
         />
       }
-      pages={SHOWN_APPS.map(({ app, href }) => ({
-        ...toPage(app),
-        href,
-        isActive: pathname === href,
-      }))}
+      pages={[
+        {
+          href: signInHref,
+          icon: AssistantIcon,
+          id: 'assistant',
+          label: translate('assistant'),
+        },
+        ...SHOWN_APPS.map(({ app, href }) => ({
+          ...toPage(app),
+          href,
+          isActive: pathname === href,
+        })),
+      ]}
       search={
         onClose ? (
           <SidebarSearchTrigger label={translateSidebar('search')} />
@@ -115,7 +124,6 @@ export default function SignedOutSidebar({
       }
     >
       <AgentThreadsPanelView
-        assistantHref={signInHref}
         getThreadHref={() => signInHref}
         isNewThreadOpen={isNewThreadOpen}
         newThreadHref={APP_ROUTES.LOGIN_START}

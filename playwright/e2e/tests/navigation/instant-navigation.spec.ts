@@ -88,7 +88,7 @@ test('rail navigation paints without waiting for a server render', async ({
 // running even though the route was prefetched (Library did, while its page
 // read the query string).
 for (const testId of [
-  'agent-threads-panel-assistant',
+  'app-sidebar-page-assistant',
   'app-sidebar-page-library',
   'app-sidebar-page-publishing',
   'app-sidebar-page-analytics',
@@ -114,10 +114,7 @@ for (const testId of [
         );
 
         await openMainMenu(page);
-        // The id is on the link itself, or on the row around it (assistant).
-        const target = page
-          .getByTestId(testId)
-          .locator('xpath=descendant-or-self::a');
+        const target = page.getByTestId(testId);
         await expect(target).toBeVisible();
         const href = await target.getAttribute('href');
         await expect
@@ -209,18 +206,16 @@ test('an open shell popover closes on route change and stays closed on return', 
   const menu = page.getByRole('listbox');
   await expect(menu.first()).toBeVisible();
 
-  // With its brands closed, the open menu does not cover the Assistant link.
+  // With its brands closed, the open menu does not cover the New thread link.
   const organization = 'Test Organization';
   const brands = page.getByRole('group', { name: organization });
   await expect(brands).toBeVisible();
   await page.getByRole('option', { name: organization }).click();
   await expect(brands).toBeHidden();
   await expect(menu.first()).toBeVisible();
-  const assistant = page
-    .getByTestId('agent-threads-panel-assistant')
-    .getByRole('link');
-  const href = await assistant.getAttribute('href');
-  await assistant.click();
+  const newThread = page.getByTestId('agent-threads-panel-new-thread');
+  const href = await newThread.getAttribute('href');
+  await newThread.click();
   await page.waitForURL((url) => url.pathname === href);
   await expect(page.getByRole('listbox')).toHaveCount(0);
 

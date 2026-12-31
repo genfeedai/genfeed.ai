@@ -530,6 +530,7 @@
     "connections": "Conexiones"
   },
   "appSidebar": {
+    "assistant": "Asistente",
     "navigation": "Navegación principal",
     "calendar": "Calendario",
     "more": "Más",
@@ -1476,8 +1477,6 @@
     "unsnooze": "Mostrar ahora",
     "waitForGeneration": "Esperar a que termine la generación",
     "untitled": "Sin título",
-    "assistant": "Asistente",
-    "assistantHint": "Dirige todos tus hilos",
     "title": "Hilos"
   },
   "contextSidebar": {

@@ -1085,7 +1085,8 @@ stays for buttons, links and other non-field controls in content.
 The app's one navigation column (see Shell Layout). Below its header row and the
 brand and organization switcher, from the top:
 
-1. The pages the person keeps, in their order. Approvals,
+1. Assistant, the app's home, with the Genfeed mark as its icon. It is always first and
+   cannot be unpinned or moved. Then the pages the person keeps, in their order. Approvals,
    Library, Calendar and Analytics come first and are kept by default; the rest
    follow the registry. Approvals carries the number of pieces waiting for a yes or
    a no in the open brand, and the menu stays in place while it is open. Opening a
@@ -1094,8 +1095,8 @@ brand and organization switcher, from the top:
    that are not kept, by name, each with a pin on hover. It is highlighted while one
    of them is open. Customize sidebar, at its end, replaces 1 and 2 in place with
    every page: a round checkbox, its name and a drag handle, until Done.
-3. The body: the threads, under a header with Search, Filters and New thread as icons. The
-   assistant stays above one scrolling list ordered by Needs you, Working, Ready
+3. The body: the threads, under a header with Search, Filters and New thread as icons,
+   then one scrolling list ordered by Needs you, Working, Ready
    for review, then the rest. Each row names its own status. Filters also holds
    Row size, either Large (default) or Compact, saved on this device.
    Snoozed and Resolved hold the bottom, closed, each a full-width

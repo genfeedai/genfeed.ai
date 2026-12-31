@@ -478,7 +478,7 @@ function conversationPane(page: Page): Locator {
 test.describe('Agent assistant and thread list', () => {
   test.setTimeout(120_000);
 
-  test('pins the assistant above the threads and opens a picked thread on the full page', async ({
+  test('leads the menu with the assistant and opens a picked thread on the full page', async ({
     authenticatedPage: page,
   }, testInfo) => {
     const pageErrors: string[] = [];
@@ -508,8 +508,8 @@ test.describe('Agent assistant and thread list', () => {
     // One list, and one column that holds it.
     await expect(page.getByTestId('agent-threads-panel')).toHaveCount(1);
 
-    // The assistant is pinned above the threads and never listed as one.
-    const assistant = panel.getByTestId('agent-threads-panel-assistant');
+    // The assistant leads the menu, above the threads, and is never listed as one.
+    const assistant = list.getByTestId('app-sidebar-page-assistant');
     const workingRow = panel.getByTestId(
       `agent-threads-panel-thread-${WORKING_ID}`,
     );
@@ -550,7 +550,7 @@ test.describe('Agent assistant and thread list', () => {
     expect(mock.steers[0]).toMatchObject({ content: 'Make slide 3 shorter' });
     await expect(page).toHaveURL(new RegExp(`/agent/${REVIEW_ID}$`));
 
-    // The pinned row goes back to the assistant.
+    // The first menu row goes back to the assistant.
     await assistant.click();
     await expect(page).toHaveURL(/\/agent$/);
     await expect(conversation).not.toContainText(

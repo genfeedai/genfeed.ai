@@ -266,7 +266,7 @@ test.describe('Shell — navigation interactions', () => {
     await assertHealthy(authenticatedPage);
   });
 
-  test('sidebar leads the threads with the assistant and its pages navigate', async ({
+  test('sidebar leads with the assistant and its pages navigate', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.goto(`${BRAND_BASE}/workspace`, {
@@ -281,12 +281,12 @@ test.describe('Shell — navigation interactions', () => {
     });
     // The section's menu replaces the main menu until Back.
     await expect(sidebar.getByTestId('app-sidebar-back')).toBeVisible();
-    await expect(
-      sidebar.getByTestId('agent-threads-panel-assistant'),
-    ).toHaveCount(0);
+    await expect(sidebar.getByTestId('app-sidebar-page-assistant')).toHaveCount(
+      0,
+    );
     await openMainMenu(authenticatedPage);
     await expect(
-      sidebar.getByTestId('agent-threads-panel-assistant'),
+      sidebar.getByTestId('app-sidebar-page-assistant'),
     ).toBeVisible();
 
     const library = sidebar.getByTestId('app-sidebar-page-library');
@@ -318,6 +318,7 @@ test.describe('Shell — navigation interactions', () => {
         ),
       )
       .toEqual([
+        'app-sidebar-page-assistant',
         'app-sidebar-page-approvals',
         'app-sidebar-page-library',
         'app-sidebar-page-publishing',
@@ -434,6 +435,7 @@ test.describe('Shell — navigation interactions', () => {
 
     const pages = sidebar.getByTestId('app-sidebar-pages').getByRole('link');
     await expect(pages).toHaveText([
+      'Assistant',
       'Approvals',
       'Analytics',
       'Library',
@@ -443,6 +445,7 @@ test.describe('Shell — navigation interactions', () => {
     await authenticatedPage.reload({ waitUntil: 'domcontentloaded' });
     await openMainMenu(authenticatedPage);
     await expect(pages).toHaveText([
+      'Assistant',
       'Approvals',
       'Analytics',
       'Library',
@@ -502,7 +505,7 @@ test.describe('Shell — navigation interactions', () => {
       name: 'Navigation',
     });
     await openMainMenu(drawer);
-    const assistant = drawer.getByTestId('agent-threads-panel-assistant');
+    const assistant = drawer.getByTestId('app-sidebar-page-assistant');
     await expect(assistant).toBeVisible();
 
     // The drawer keeps its own width and leaves the close button's band clear.

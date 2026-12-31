@@ -255,7 +255,6 @@ function renderPanel() {
   return renderWithQuery(
     <AgentThreadsPanel
       apiService={apiService}
-      assistantHref="/acme/~/agent"
       getThreadHref={(threadId) => `/acme/~/agent/${threadId}`}
       threads={threads}
     />,
@@ -332,7 +331,6 @@ describe('AgentThreadsPanel sharing', () => {
     renderWithQuery(
       <AgentThreadsPanel
         apiService={apiService}
-        assistantHref="/acme/~/agent"
         getThreadHref={(threadId) => `/acme/~/agent/${threadId}`}
         threads={[
           owned('everyone', 'Org-wide recap', {
