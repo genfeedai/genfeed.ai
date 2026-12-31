@@ -25,6 +25,7 @@ import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/ser
 import type { WorkflowNodeContinuationService } from '@api/collections/workflows/services/workflow-node-continuation.service';
 import { WorkflowVideoDispatchService } from '@api/collections/workflows/services/workflow-video-dispatch.service';
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
+import { isMissingInputValue } from '@api/collections/workflows/utils/workflow-brand-input.util';
 import { captureWorkflowGenerationAdmissionSource } from '@api/collections/workflows/utils/workflow-generation-admission-capture.util';
 import { describeWorkflowStepError } from '@api/collections/workflows/utils/workflow-step-error.util';
 import {
@@ -75,8 +76,8 @@ import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
-export const RUN_ORG = 'org-1';
-export const RUN_BRAND = 'brand-1';
+const RUN_ORG = 'org-1';
+const RUN_BRAND = 'brand-1';
 const RUN_USER = 'user-1';
 const RUN_WORKFLOW = 'workflow-1';
 const RUN_VERSION = 'version-1';
@@ -277,9 +278,9 @@ const REAL_ACTIONS: ReadonlySet<string> = new Set([
  * optional field arrives as an empty text. `key` is a run by key over the API:
  * only the required inputs without a default are named, and never the brand.
  */
-export type CatalogStart = 'form' | 'key' | 'library' | 'uploaded';
+type CatalogStart = 'form' | 'key' | 'library' | 'uploaded';
 
-export interface CatalogProviderJob {
+interface CatalogProviderJob {
   input: Row;
   model: string;
   nodeId: string;
@@ -457,7 +458,7 @@ export async function createCatalogRunWorld() {
     const data: Row = {};
     for (const variable of template.inputVariables ?? []) {
       const { defaultValue, key: name, label, required, type } = variable;
-      const isEmpty = [undefined, null, ''].includes(defaultValue as never);
+      const isEmpty = isMissingInputValue(defaultValue);
       if (from === 'key' && (!isEmpty || !required || name === 'brandId'))
         continue;
       if (from === 'form' && isEmpty && !required) {
@@ -498,17 +499,14 @@ export async function createCatalogRunWorld() {
       version: 1,
       workflowId: RUN_WORKFLOW,
     });
-    const source = await captureWorkflowGenerationAdmissionSource(
-      prisma as never,
-      {
-        actorUserId: RUN_USER,
-        organizationId: RUN_ORG,
-        selection: { mode: 'full', respectLocks: false },
-        trigger: { data, platform: 'manual', type: 'manual' },
-        workflowId: RUN_WORKFLOW,
-        workflowVersionId: RUN_VERSION,
-      },
-    );
+    const source = await captureWorkflowGenerationAdmissionSource(prisma, {
+      actorUserId: RUN_USER,
+      organizationId: RUN_ORG,
+      selection: { mode: 'full', respectLocks: false },
+      trigger: { data, platform: 'manual', type: 'manual' },
+      workflowId: RUN_WORKFLOW,
+      workflowVersionId: RUN_VERSION,
+    });
     if (source?.state !== 'available') throw new Error('Nothing was captured');
     const execution = tables.insert('workflowExecution', {
       generationAdmissionSource: source,
