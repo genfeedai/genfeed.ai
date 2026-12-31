@@ -132,6 +132,7 @@ function setup(config: Row = {}) {
       });
     },
   } as unknown as HttpService;
+  const speech = { transcription: TRANSCRIPTION };
   const transcribed: string[][] = [];
   const publicPatches: Array<[string, Row]> = [];
   const settings = asConfigService({
@@ -153,7 +154,7 @@ function setup(config: Row = {}) {
     {
       transcribeUrl: async (url: string, language: string) => {
         transcribed.push([url, language]);
-        return TRANSCRIPTION;
+        return speech.transcription;
       },
     } as unknown as WhisperService,
     http,
@@ -201,6 +202,7 @@ function setup(config: Row = {}) {
     llm,
     prepare,
     publicPatches,
+    speech,
     step,
     transcribed,
   };
@@ -559,6 +561,34 @@ describe('ClipperAnalysisWorkflowService', () => {
       expect(world.project().status).toBe('pending');
     });
 
+    it('fails a video in which nobody speaks instead of showing an empty result', async () => {
+      const world = setup();
+      world.speech.transcription = {
+        duration: 0,
+        language: 'en',
+        segments: [],
+        srt: '',
+        text: '',
+      };
+
+      const reason = await world.analyze({ projectId: PUBLIC_PROJECT }).then(
+        () => 'analyzed',
+        (error: Error) => error.message,
+      );
+      await world.fail({ projectId: PUBLIC_PROJECT }, reason);
+
+      const statuses = world.publicPatches.map(([, patch]) => patch.status);
+      expect(statuses).not.toContain('ready');
+      expect(world.publicPatches).toContainEqual([
+        PUBLIC_PROJECT,
+        {
+          error:
+            'We found no speech in this video. Use one where someone talks.',
+          status: 'failed',
+        },
+      ]);
+    });
+
     it('records a failure on the session', async () => {
       const world = setup();
 
@@ -620,6 +650,12 @@ describe('ClipperAnalysisWorkflowService', () => {
         'Clip sources may be up to 6 hours long.',
         false,
         'Clip sources may be up to 6 hours long.',
+      ],
+      [
+        'clip_source_no_speech',
+        'We found no speech in this video. Use one where someone talks.',
+        false,
+        'We found no speech in this video. Use one where someone talks.',
       ],
       [
         'clip_source_youtube_download_failed',
