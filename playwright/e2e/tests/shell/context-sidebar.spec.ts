@@ -339,4 +339,45 @@ test.describe('Context sidebar — selection driven', () => {
     await expect(selectToggle).toHaveAttribute('aria-pressed', 'false');
     await expect(contextSidebar).toHaveCount(0);
   });
+
+  test('keeps the Details of a Library asset when the panel is reopened and on other pages', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    await mockLibraryData(page);
+    await page.route('**/ingredients/*/review-requests', (route) =>
+      route.fulfill({ json: { data: [] } }),
+    );
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await page.goto(brandPath(APP_ROUTES.LIBRARY.IMAGES), {
+      waitUntil: 'domcontentloaded',
+    });
+    await page.getByTestId('masonry-ingredient-ingredient-image-1').click();
+    const panel = page.getByRole('complementary', { name: 'Side Panel' });
+    const details = panel.getByLabel('Asset details');
+    await expect(details).toBeVisible();
+
+    await sidePanelToggle(page).click();
+    await expect(panel).toHaveCount(0);
+    await sidePanelToggle(page).click();
+    await expect(details).toBeVisible();
+
+    // A link inside the app: a full load would start without a selection.
+    await page
+      .locator(`a[href$="${brandPath(APP_ROUTES.LIBRARY.OVERVIEW)}"]`)
+      .first()
+      .click();
+    await page.waitForURL(`**${APP_ROUTES.LIBRARY.OVERVIEW}`);
+    await expect(details).toBeVisible();
+    await expect(
+      panel.getByRole('tab', { name: 'Product Photo' }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await testInfo.attach('details-on-library-overview', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await panel.getByRole('button', { name: 'Close Product Photo' }).click();
+    await expect(details).toHaveCount(0);
+    await expectNoErrorOverlay(page);
+  });
 });
