@@ -5,7 +5,7 @@ import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 /** Fails member-1's run of author-1's workflow, and returns what is recorded. */
-async function failRun(isSchedulePause?: boolean) {
+async function failRun(isSchedulePause?: boolean, logger = createMockLogger()) {
   const recorded: RecordActivityInput[] = [];
   const run = {
     id: 'run-1',
@@ -29,7 +29,7 @@ async function failRun(isSchedulePause?: boolean) {
       $transaction: async (work: (tx: typeof tables) => unknown) =>
         await work(tables),
     }),
-    createMockLogger() as never,
+    logger as never,
     { emitExecutionOutcome: async () => undefined } as never,
     {
       recordInTransaction: async (_tx: unknown, input: RecordActivityInput) => {
@@ -65,5 +65,19 @@ describe('the alert of a failed run', () => {
       value: 'Morning post',
     });
     expect(activity.alert?.isOwnerAlerted).toBeFalsy();
+  });
+
+  it('leaves the cause in the server log', async () => {
+    const logger = createMockLogger();
+    await failRun(false, logger);
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Workflow execution failed',
+      expect.objectContaining({
+        error: 'It was paused',
+        executionId: 'run-1',
+        workflowId: 'workflow-1',
+      }),
+    );
   });
 });
