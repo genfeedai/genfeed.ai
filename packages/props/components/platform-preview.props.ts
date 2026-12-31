@@ -183,6 +183,7 @@ export type PlatformPreviewCharacterCounterProps = {
   state: CaptionPreviewState;
 };
 export type PlatformPreviewCaptionProps = PlatformPreviewRendererProps & {
+  className?: string;
   emptyMessage?: string;
 };
 export type PlatformPreviewMediaTileProps = {

@@ -151,7 +151,10 @@ export function TextPreviewRenderer({ target }: PlatformPreviewRendererProps) {
         </h3>
       ) : null}
       <div className="mt-4">
-        <CaptionText target={target} />
+        <CaptionText
+          className="text-base leading-7 text-foreground"
+          target={target}
+        />
       </div>
       <div className="mt-1 flex justify-end empty:hidden">
         <CharacterCounter state={target.captionState} />

@@ -470,6 +470,14 @@ test.describe('Publishing: Approvals', () => {
         path: testInfo.outputPath(`picture-${viewport.width}.png`),
       });
     }
+
+    // The open side panel leaves less room, never a decision out of sight.
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await sidePanelToggle(page).click();
+    await expect(page.getByText('Review history')).toBeVisible();
+    for (const part of [picture, text, approve]) {
+      await expect(part).toBeInViewport({ ratio: 1 });
+    }
     await assertNoErrorBoundaryFallback(page, ROUTE);
   });
 

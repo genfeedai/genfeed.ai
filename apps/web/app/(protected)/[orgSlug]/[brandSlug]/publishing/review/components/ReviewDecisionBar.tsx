@@ -25,7 +25,7 @@ const TOUCH_CLASS = 'h-11 sm:h-9';
 
 /** Refuse and Approve share the row on a phone and beside a picture. */
 const DECISION_CLASS =
-  'flex-1 sm:flex-none sm:@4xl/piece:group-data-beside/piece:flex-1';
+  'flex-1 sm:flex-none sm:@2xl/piece:group-data-beside/piece:flex-1';
 
 /**
  * The decision, always in reach under the piece. Refusing asks why with one
@@ -101,7 +101,7 @@ export default function ReviewDecisionBar({
 
   return (
     <div
-      className="sticky bottom-0 z-10 mt-auto border-t border-border bg-background py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      className="sticky bottom-0 z-10 mt-auto border-t @2xl/piece:group-data-beside/piece:mt-0 border-border bg-background py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       data-testid="review-decision-bar"
       ref={keysRef}
     >
@@ -157,7 +157,7 @@ export default function ReviewDecisionBar({
                   withWrapper={false}
                 />
               ) : null}
-              <div className="flex w-full gap-2 sm:w-auto sm:@4xl/piece:group-data-beside/piece:order-first sm:@4xl/piece:group-data-beside/piece:w-full">
+              <div className="flex w-full gap-2 sm:w-auto sm:@2xl/piece:group-data-beside/piece:order-first sm:@2xl/piece:group-data-beside/piece:w-full">
                 <Button
                   className={`${TOUCH_CLASS} ${DECISION_CLASS}`}
                   icon={<X className="size-4" />}

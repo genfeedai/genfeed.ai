@@ -264,12 +264,12 @@ export default function ReviewDraftContent({
         className={cn(
           'group/piece mx-auto flex w-full max-w-2xl flex-1 flex-col',
           besidePreview &&
-            '@4xl/piece:max-w-none @4xl/piece:flex-row @4xl/piece:justify-center @4xl/piece:gap-10',
+            '@2xl/piece:max-w-none @2xl/piece:flex-row @2xl/piece:justify-center @2xl/piece:gap-6 @4xl/piece:gap-10',
         )}
         data-beside={besidePreview ? '' : undefined}
       >
         {besidePreview ? (
-          <div className="min-w-0 self-center pb-6 @4xl/piece:sticky @4xl/piece:top-0 @4xl/piece:self-start">
+          <div className="min-w-0 self-center pb-6 @2xl/piece:sticky @2xl/piece:top-0 @2xl/piece:self-start">
             <TargetPreview
               {...besidePreview}
               mediaMaxHeight={MEDIA_MAX_HEIGHT}
@@ -278,10 +278,13 @@ export default function ReviewDraftContent({
           </div>
         ) : null}
         <div
-          className={cn(
-            'flex min-w-0 flex-1 flex-col',
-            besidePreview && '@4xl/piece:w-100 @4xl/piece:flex-none',
-          )}
+          className={
+            besidePreview
+              ? // In one column the decision sticks to the window's bottom edge
+                // for as long as the picture above it is on screen.
+                'contents @2xl/piece:flex @2xl/piece:w-88 @2xl/piece:shrink-0 @2xl/piece:flex-col @4xl/piece:w-100'
+              : 'flex min-w-0 flex-1 flex-col'
+          }
         >
           {content}
           {children}
