@@ -7,6 +7,7 @@ import { VoiceGenerationService } from '@api/collections/voices/services/voice-g
 import { VoicesService } from '@api/collections/voices/services/voices.service';
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { ElevenLabsError } from '@api/services/integrations/elevenlabs/elevenlabs-error';
 import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
 import type { ElevenLabsConnectionService } from '@api/services/integrations/elevenlabs/services/elevenlabs-connection.service';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
@@ -14,7 +15,6 @@ import { HeyGenSpeechVoicesService } from '@api/services/integrations/heygen/ser
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { RouterService } from '@api/services/router/router.service';
 import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
-import { ElevenLabsError } from '@elevenlabs/elevenlabs-js';
 import {
   ActivityKey,
   FileInputType,

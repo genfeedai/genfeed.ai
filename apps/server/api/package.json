@@ -8,7 +8,6 @@
     "@bull-board/api": "9.14.0",
     "@bull-board/express": "9.14.0",
     "@ip-location-db/dbip-city-mmdb": "2.3.2026060513",
-    "@elevenlabs/elevenlabs-js": "2.82.0",
     "@fal-ai/client": "1.11.0",
     "@googleapis/youtube": "40.1.1",
     "@genfeedai/actions": "workspace:*",
