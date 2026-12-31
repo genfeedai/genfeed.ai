@@ -365,9 +365,9 @@ test.describe('Context sidebar — selection driven', () => {
       .click();
     await page.waitForURL(`**${APP_ROUTES.LIBRARY.OVERVIEW}`);
     await expect(details).toBeVisible();
-    await expect(panel.getByTestId('context-sidebar-title')).toHaveText(
-      'Product Photo',
-    );
+    await expect(
+      panel.getByRole('tab', { name: 'Product Photo' }),
+    ).toHaveAttribute('aria-selected', 'true');
     await testInfo.attach('details-on-library-overview', {
       body: await page.screenshot(),
       contentType: 'image/png',
