@@ -36,7 +36,9 @@ describe('ReviewDraftContent', () => {
         }
         plan={null}
         post={null}
-      />,
+      >
+        <button type="button">Approve</button>
+      </ReviewDraftContent>,
     );
 
     expect(

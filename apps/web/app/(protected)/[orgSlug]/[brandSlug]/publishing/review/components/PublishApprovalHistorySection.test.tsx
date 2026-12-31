@@ -143,6 +143,7 @@ describe('ReviewDraftDetails publish approval', () => {
     renderEnglish(
       <ReviewDraftDetails
         canChange={false}
+        hasDatePicker
         isActioning={false}
         onAssign={vi.fn()}
         onPlanChange={vi.fn()}

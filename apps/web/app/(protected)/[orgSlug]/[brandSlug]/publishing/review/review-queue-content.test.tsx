@@ -164,6 +164,7 @@ vi.mock('@/features/posts/detail/components/PostDetailThreadPreview', () => ({
   }: {
     preview: {
       credential: { externalHandle?: string; externalName?: string };
+      presentation?: string;
       release: { baseContent: string };
       target: { platform: string };
     };
@@ -171,6 +172,7 @@ vi.mock('@/features/posts/detail/components/PostDetailThreadPreview', () => ({
   }) => (
     <div
       data-preview={`${preview.target.platform} ${preview.credential.externalHandle ?? preview.credential.externalName}`}
+      data-presentation={preview.presentation}
       data-testid="post-preview"
     >
       {preview.release.baseContent}
@@ -178,6 +180,11 @@ vi.mock('@/features/posts/detail/components/PostDetailThreadPreview', () => ({
         <p key={reply.id}>{reply.caption}</p>
       ))}
     </div>
+  ),
+}));
+vi.mock('@/components/previews/TargetPreview', () => ({
+  default: ({ release }: { release: { media: { url: string }[] } }) => (
+    <div data-testid="post-media">{release.media[0]?.url}</div>
   ),
 }));
 vi.mock('@ui/display/video-player/VideoPlayer', () => ({
@@ -1029,6 +1036,48 @@ describe('Approvals page', () => {
       ).toBeVisible();
       expect(button('Approve')).toBeDisabled();
       expect(actions()).toEqual([]);
+    });
+
+    it('puts the picture beside its text, date and decision, once for every account', async () => {
+      show(draft('a1', { mediaUrl: 'https://cdn/a1.png', postId: 'post-1' }));
+      await screen.findByText('Caption of a1');
+      await pick(LINKEDIN);
+
+      expect(screen.getByTestId('post-media')).toHaveTextContent(
+        'https://cdn/a1.png',
+      );
+      expect(
+        screen
+          .getAllByTestId('post-preview')
+          .map((preview) => preview.dataset.presentation),
+      ).toEqual(['text', 'text']);
+      expect(
+        within(screen.getByTestId('review-decision-bar')).getByText('Goes out'),
+      ).toBeVisible();
+      expect(details().queryByText('Goes out')).toBeNull();
+    });
+
+    it('keeps the whole post in one card, and the date in the details, on a phone', async () => {
+      vi.stubGlobal('matchMedia', (media: string) => ({
+        addEventListener: () => undefined,
+        matches: media === '(max-width: 767px)',
+        media,
+        removeEventListener: () => undefined,
+      }));
+      show(draft('a1', { mediaUrl: 'https://cdn/a1.png', postId: 'post-1' }));
+      await screen.findByText('Caption of a1');
+
+      expect(screen.queryByTestId('post-media')).toBeNull();
+      expect(screen.getByTestId('post-preview')).not.toHaveAttribute(
+        'data-presentation',
+      );
+      expect(
+        within(screen.getByTestId('review-decision-bar')).queryByText(
+          'Goes out',
+        ),
+      ).toBeNull();
+      expect(details().getByText('Goes out')).toBeVisible();
+      vi.unstubAllGlobals();
     });
 
     it('shows where a decided draft went, without a picker', async () => {

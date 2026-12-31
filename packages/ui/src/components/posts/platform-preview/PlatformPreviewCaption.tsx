@@ -155,6 +155,7 @@ export function CaptionBody({
 }
 
 export default function CaptionText({
+  className,
   target,
   emptyMessage,
 }: PlatformPreviewCaptionProps) {
@@ -169,7 +170,7 @@ export default function CaptionText({
     );
   }
 
-  return <CaptionBody text={text} />;
+  return <CaptionBody className={className} text={text} />;
 }
 
 export function ValidationIssues({ target }: PlatformPreviewRendererProps) {

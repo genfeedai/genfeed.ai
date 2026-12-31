@@ -9,10 +9,13 @@ import CaptionText, {
   ValidationIssues,
 } from '@ui/posts/platform-preview/PlatformPreviewCaption';
 import MediaGrid, {
+  MediaCarousel,
   MediaTile,
 } from '@ui/posts/platform-preview/PlatformPreviewMedia';
 import PreviewShell, {
   AuthorRow,
+  PreviewAccountHeader,
+  PreviewReplies,
 } from '@ui/posts/platform-preview/PlatformPreviewShell';
 import { getPreviewStatus } from '@ui/posts/platform-preview/platform-preview.helpers';
 import { Badge } from '@ui/primitives/badge';
@@ -94,6 +97,70 @@ export function CompactPreviewRenderer({
       <div className="line-clamp-3">
         <CaptionText target={target} />
       </div>
+    </article>
+  );
+}
+
+/** A slide's own shape, 4:5, as wide as its full height allows. */
+const SLIDE_ASPECT = 4 / 5;
+
+/** The post's pictures or video alone, whole. */
+export function MediaPreviewRenderer({ target }: PlatformPreviewRendererProps) {
+  const { mediaMaxHeight } = useContext(PreviewPresentation);
+  const [first] = target.media;
+  if (!first) return null;
+  return target.media.length === 1 ? (
+    <MediaTile fallbackAspect={1} index={0} intrinsic item={first} />
+  ) : (
+    <div
+      style={
+        mediaMaxHeight
+          ? {
+              maxWidth: '100%',
+              width: `calc(${mediaMaxHeight} * ${SLIDE_ASPECT})`,
+            }
+          : undefined
+      }
+    >
+      <MediaCarousel items={target.media} />
+    </div>
+  );
+}
+
+/** Networks that show a title apart from the text. */
+const TITLED_PLATFORMS: ReadonlySet<string> = new Set([
+  CredentialPlatform.PINTEREST,
+  CredentialPlatform.REDDIT,
+  CredentialPlatform.YOUTUBE,
+]);
+
+/** Everything but the post's own media, on the page itself without a card. */
+export function TextPreviewRenderer({ target }: PlatformPreviewRendererProps) {
+  const translate = useTranslations('ui.platformPreview');
+  return (
+    <article
+      aria-label={translate('platformLabel', {
+        platform: target.platformLabel,
+      })}
+    >
+      <PreviewAccountHeader target={target} />
+      {TITLED_PLATFORMS.has(target.platform) && target.title?.trim() ? (
+        <h3 className="mt-4 text-base font-semibold text-foreground">
+          {target.title}
+        </h3>
+      ) : null}
+      <div className="mt-4">
+        <CaptionText
+          className="text-base leading-7 text-foreground"
+          target={target}
+        />
+      </div>
+      <div className="mt-1 flex justify-end empty:hidden">
+        <CharacterCounter state={target.captionState} />
+      </div>
+      <LinkPreviewCard target={target} />
+      <ValidationIssues target={target} />
+      <PreviewReplies target={target} />
     </article>
   );
 }

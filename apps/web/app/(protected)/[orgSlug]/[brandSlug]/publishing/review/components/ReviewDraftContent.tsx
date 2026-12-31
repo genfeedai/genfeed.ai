@@ -6,11 +6,13 @@ import {
   parsePlatform,
   TurboRunItemStatus,
 } from '@genfeedai/contracts';
+import { isXArticleTargetSettings } from '@genfeedai/contracts/api-types/contracts';
 import type {
   ICredential,
   IPost,
   ITurboRunItem,
 } from '@genfeedai/contracts/interfaces';
+import { cn } from '@helpers/formatting/cn/cn.util';
 import { containsHtmlTag } from '@helpers/security/html-markup.helper';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import HtmlContent from '@ui/display/html-content/HtmlContent';
@@ -19,6 +21,8 @@ import { Badge } from '@ui/primitives/badge';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
+import TargetPreview from '@/components/previews/TargetPreview';
+import { useIsCompactViewport } from '@/components/workspace-shell/use-compact-viewport';
 import PostDetailThreadPreview from '@/features/posts/detail/components/PostDetailThreadPreview';
 import {
   buildPostMedia,
@@ -42,6 +46,9 @@ import { formatReviewDate, isLateDraft } from './review-schedule.helpers';
 import { isReadyToReview } from './review-state';
 
 const H1_PATTERN = /<h1[\s>]/i;
+
+/** What is left of the window under the page's header and toolbar. */
+const MEDIA_MAX_HEIGHT = 'max(20rem, 100dvh - 13rem)';
 
 /** The post as one account shows it, or as its network does without one. */
 function buildDraftPreview({
@@ -102,6 +109,7 @@ function buildDraftPreview({
 
 /** The draft as its reader will meet it: an article to read, or a post. */
 export default function ReviewDraftContent({
+  children,
   isActioning,
   isRewriting,
   onPlanChange,
@@ -112,6 +120,7 @@ export default function ReviewDraftContent({
   const translate = useTranslations('pages.publishing.review');
   const translateRewrite = useTranslations('common.turboRewrite');
   const { brands } = useBrand();
+  const isCompact = useIsCompactViewport();
   const { item, run } = piece;
   const text =
     post?.description?.trim() || item.caption?.trim() || item.prompt?.trim();
@@ -142,7 +151,20 @@ export default function ReviewDraftContent({
   const title = post?.label?.trim();
   const isReady = isReadyToReview(item);
 
-  return (
+  const [firstPreview] = previews;
+  // The media of one post is the same for every account it goes to.
+  const besidePreview =
+    !isCompact &&
+    firstPreview &&
+    firstPreview.preview.release.media.length > 0 &&
+    !isXArticleTargetSettings(
+      firstPreview.preview.target.platform,
+      firstPreview.preview.target.settings,
+    )
+      ? firstPreview.preview
+      : null;
+
+  const content = (
     <div className="flex flex-col gap-4 pb-6">
       <div className="flex flex-wrap items-center gap-2 empty:hidden">
         {plan ? (
@@ -194,7 +216,15 @@ export default function ReviewDraftContent({
 
       {previews.length > 0 ? (
         previews.map(({ id, ...preview }) => (
-          <PostDetailThreadPreview key={id} {...preview} />
+          <PostDetailThreadPreview
+            key={id}
+            {...preview}
+            preview={
+              besidePreview
+                ? { ...preview.preview, presentation: 'text' }
+                : preview.preview
+            }
+          />
         ))
       ) : (
         <>
@@ -225,6 +255,41 @@ export default function ReviewDraftContent({
           )}
         </>
       )}
+    </div>
+  );
+
+  return (
+    <div className="@container/piece flex flex-1 flex-col">
+      <article
+        className={cn(
+          'group/piece mx-auto flex w-full max-w-2xl flex-1 flex-col',
+          besidePreview &&
+            '@2xl/piece:max-w-none @2xl/piece:flex-row @2xl/piece:justify-center @2xl/piece:gap-6 @4xl/piece:gap-10',
+        )}
+        data-beside={besidePreview ? '' : undefined}
+      >
+        {besidePreview ? (
+          <div className="min-w-0 max-w-full self-center pb-6 @2xl/piece:sticky @2xl/piece:top-0 @2xl/piece:self-start">
+            <TargetPreview
+              {...besidePreview}
+              mediaMaxHeight={MEDIA_MAX_HEIGHT}
+              presentation="media"
+            />
+          </div>
+        ) : null}
+        <div
+          className={
+            besidePreview
+              ? // In one column the decision sticks to the window's bottom edge
+                // for as long as the picture above it is on screen.
+                'contents @2xl/piece:flex @2xl/piece:w-88 @2xl/piece:shrink-0 @2xl/piece:flex-col @4xl/piece:w-100'
+              : 'flex min-w-0 flex-1 flex-col'
+          }
+        >
+          {content}
+          {children}
+        </div>
+      </article>
     </div>
   );
 }

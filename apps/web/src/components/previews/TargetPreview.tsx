@@ -11,6 +11,7 @@ import { buildTargetPreview } from './preview.helpers';
 export default function TargetPreview({
   className,
   hasAccountLinks = false,
+  mediaMaxHeight,
   presentation,
   ...props
 }: TargetPreviewProps) {
@@ -35,6 +36,7 @@ export default function TargetPreview({
       accountLinks={hasAccountLinks ? accountLinks : undefined}
       className={className}
       isPublished={isPublished}
+      mediaMaxHeight={mediaMaxHeight}
       presentation={presentation}
       showValidation={!isPublished && !isDelivered}
       statusLabel={statusLabel}

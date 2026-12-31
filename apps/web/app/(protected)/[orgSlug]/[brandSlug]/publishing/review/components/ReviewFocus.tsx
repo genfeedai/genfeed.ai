@@ -106,71 +106,79 @@ export default function ReviewFocus({
     plan,
   };
   return (
-    <article className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
-      <ReviewDraftContent
-        {...sharedProps}
-        isRewriting={isRewriting}
-        key={key}
-        post={post}
-      />
-      {isPostDetailOpen ? null : (
-        <ContextSidebarPanel
-          selection={{
-            // One selection for the whole queue: the next draft fills the open
-            // tab, and a reviewer who closed it keeps it closed.
-            id: 'review-draft',
-            kind: 'review-draft',
-            // In front of the other tabs, but never a drawer over a phone.
-            origin: isCompact ? 'automatic' : 'user',
-            title: translate('detail.title'),
-          }}
-        >
-          <ReviewDraftDetails
-            {...sharedProps}
-            canChange={canDecide}
-            key={key}
-            onAssign={(assigneeId) => void queue.onAssign(piece, assigneeId)}
-            onUnassign={() => void queue.onUnassign(piece)}
-          />
-        </ContextSidebarPanel>
-      )}
-      <ReviewDecisionBar
-        {...navigation}
-        approveBlockedReason={approveBlockedReason}
-        canDecide={canDecide}
-        hasFeedback
-        isAccountMissing={plan?.picked.length === 0}
-        isBusy={isBusy || isRewriting}
-        isScheduling={plan !== null}
-        key={`bar-${key}`}
-        onApprove={(newDate) =>
-          queue.onApprove(
-            piece,
-            plan
-              ? {
-                  credentialIds: plan.picked.map((account) => account.id),
-                  scheduledDate: newDate ?? plan.scheduledDate,
-                }
-              : { scheduledDate: newDate },
-          )
-        }
-        onRefuse={(refusal) => queue.onRefuse(piece, refusal)}
-        onRequestChanges={(note) => queue.onRequestChanges(piece, note)}
-        plannedDate={
-          plan
-            ? plan.scheduledDate
-            : (post?.scheduledDate ?? item.scheduledDate)
-        }
-        status={translate(
-          isApproved(item)
-            ? 'decision.alreadyApproved'
-            : isChangesRequested(item)
-              ? 'decision.changesRequested'
-              : isRejected(item)
-                ? 'decision.alreadyRejected'
-                : 'decision.notActionable',
+    <ReviewDraftContent
+      {...sharedProps}
+      isRewriting={isRewriting}
+      key={key}
+      post={post}
+    >
+      <>
+        {isPostDetailOpen ? null : (
+          <ContextSidebarPanel
+            selection={{
+              // One selection for the whole queue: the next draft fills the open
+              // tab, and a reviewer who closed it keeps it closed.
+              id: 'review-draft',
+              kind: 'review-draft',
+              // Everything the decision needs is on the page.
+              isOpenByDefault: false,
+              origin: isCompact ? 'automatic' : 'user',
+              title: translate('detail.title'),
+            }}
+          >
+            <ReviewDraftDetails
+              {...sharedProps}
+              canChange={canDecide}
+              hasDatePicker={isCompact}
+              key={key}
+              onAssign={(assigneeId) => void queue.onAssign(piece, assigneeId)}
+              onUnassign={() => void queue.onUnassign(piece)}
+            />
+          </ContextSidebarPanel>
         )}
-      />
-    </article>
+        <ReviewDecisionBar
+          {...navigation}
+          approveBlockedReason={approveBlockedReason}
+          canDecide={canDecide}
+          hasFeedback
+          isAccountMissing={plan?.picked.length === 0}
+          isBusy={isBusy || isRewriting}
+          isScheduling={plan !== null}
+          key={`bar-${key}`}
+          onApprove={(newDate) =>
+            queue.onApprove(
+              piece,
+              plan
+                ? {
+                    credentialIds: plan.picked.map((account) => account.id),
+                    scheduledDate: newDate ?? plan.scheduledDate,
+                  }
+                : { scheduledDate: newDate },
+            )
+          }
+          onDateChange={
+            plan && !isCompact
+              ? (scheduledDate) => queue.onPlanChange(piece, { scheduledDate })
+              : undefined
+          }
+          onRefuse={(refusal) => queue.onRefuse(piece, refusal)}
+          onRequestChanges={(note) => queue.onRequestChanges(piece, note)}
+          plannedDate={
+            plan
+              ? plan.scheduledDate
+              : (post?.scheduledDate ?? item.scheduledDate)
+          }
+          status={translate(
+            isApproved(item)
+              ? 'decision.alreadyApproved'
+              : isChangesRequested(item)
+                ? 'decision.changesRequested'
+                : isRejected(item)
+                  ? 'decision.alreadyRejected'
+                  : 'decision.notActionable',
+          )}
+        />
+      </>
+    </ReviewDraftContent>
   );
 }

@@ -75,7 +75,11 @@ export type PlatformPreviewTarget = {
 };
 
 export type PlatformPreviewProps = {
-  presentation?: 'full' | 'compact';
+  /**
+   * `media` and `text` are the two halves of a post shown side by side: only
+   * its pictures or video, whole, and everything else without a card.
+   */
+  presentation?: 'full' | 'compact' | 'media' | 'text';
   /**
    * The post is live on its network: no character counter and no engagement
    * icon row, since the real numbers live in the post's Performance cards.
@@ -182,6 +186,7 @@ export type PlatformPreviewCharacterCounterProps = {
   state: CaptionPreviewState;
 };
 export type PlatformPreviewCaptionProps = PlatformPreviewRendererProps & {
+  className?: string;
   emptyMessage?: string;
 };
 export type PlatformPreviewMediaTileProps = {

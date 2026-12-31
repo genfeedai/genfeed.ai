@@ -21,6 +21,7 @@ import { formatReviewDate } from './review-schedule.helpers';
 /** The Details tab: where the draft goes, who decides, where it came from. */
 export default function ReviewDraftDetails({
   canChange,
+  hasDatePicker,
   isActioning,
   onAssign,
   onPlanChange,
@@ -90,7 +91,7 @@ export default function ReviewDraftDetails({
               />
             )}
           </DefinitionList>
-          {canChange ? (
+          {canChange && hasDatePicker ? (
             <DateTimePicker
               isDisabled={isActioning}
               label={translate('target.time')}
