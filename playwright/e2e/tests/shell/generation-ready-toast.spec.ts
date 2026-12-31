@@ -1,7 +1,7 @@
 import { ActionOrigin, ActivityKey } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { brandPath, openMainMenu } from '../../utils/app-chrome';
+import { brandPath } from '../../utils/app-chrome';
 import { assertRouteRenders } from '../../utils/route-assertions';
 
 /**
@@ -82,7 +82,6 @@ test.describe('Shell — generation ready toast', () => {
     );
     await assertRouteRenders(page, brandPath(APP_ROUTES.WORKSPACE.OVERVIEW));
     // A finished generation adds its news to the Library row's name.
-    await openMainMenu(page);
     const library = page.getByTestId('app-sidebar-page-library');
     await expect(library).toHaveAccessibleName('Library');
 
@@ -99,7 +98,6 @@ test.describe('Shell — generation ready toast', () => {
 
     await toast.getByRole('button', { name: 'Open' }).click();
     await expect(page).toHaveURL(/\/library\/assets/);
-    await openMainMenu(page);
     await expect(library).toHaveAccessibleName('Library');
   });
 });

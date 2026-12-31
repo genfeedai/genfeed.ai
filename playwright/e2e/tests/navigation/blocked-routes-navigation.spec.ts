@@ -3,7 +3,6 @@ import {
   mockLibraryData,
 } from '@e2e/fixtures/api-mocks.fixture';
 import { expect, test } from '@e2e/fixtures/auth.fixture';
-import { openMainMenu } from '@e2e/utils/app-chrome';
 import { expectCommitWithinBudget } from '@e2e/utils/navigation-budget';
 import { waitRealTime } from '@e2e/utils/real-time';
 import {

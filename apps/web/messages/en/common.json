@@ -1940,12 +1940,18 @@
     "calendar": "Calendar",
     "more": "More",
     "pinPage": "Pin {page} to sidebar",
-    "unpinPage": "Unpin {page} from sidebar",
-    "back": "Back",
     "customize": "Customize sidebar",
     "done": "Done",
     "reorderPage": "Reorder {page}",
     "approvalsBadge": "{count, plural, one {# piece waiting for your decision} other {# pieces waiting for your decision}}"
+  },
+  "accountMenu": {
+    "open": "Open account menu",
+    "personal": "Personal",
+    "organization": "Organization",
+    "brands": "Brands",
+    "help": "Help",
+    "signOut": "Sign out"
   },
   "appRail": {
     "apps": "Apps",

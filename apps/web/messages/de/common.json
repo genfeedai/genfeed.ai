@@ -535,12 +535,18 @@
     "calendar": "Kalender",
     "more": "Mehr",
     "pinPage": "{page} an die Seitenleiste anheften",
-    "unpinPage": "{page} von der Seitenleiste lösen",
-    "back": "Zurück",
     "customize": "Seitenleiste anpassen",
     "done": "Fertig",
     "reorderPage": "{page} verschieben",
     "approvalsBadge": "{count, plural, one {# Inhalt wartet auf Ihre Entscheidung} other {# Inhalte warten auf Ihre Entscheidung}}"
+  },
+  "accountMenu": {
+    "open": "Kontomenü öffnen",
+    "personal": "Persönlich",
+    "organization": "Organisation",
+    "brands": "Marken",
+    "help": "Hilfe",
+    "signOut": "Abmelden"
   },
   "appRail": {
     "apps": "Apps",

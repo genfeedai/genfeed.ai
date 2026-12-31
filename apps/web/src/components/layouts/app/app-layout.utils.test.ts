@@ -46,7 +46,7 @@ describe('app-layout.utils sidebar width', () => {
     persistSidebarWidth(900);
     expect(readPersistedSidebarWidth()).toBe(SIDEBAR_MAX_WIDTH);
 
-    persistSidebarWidth(250);
-    expect(readPersistedSidebarWidth()).toBe(250);
+    persistSidebarWidth(300);
+    expect(readPersistedSidebarWidth()).toBe(300);
   });
 });

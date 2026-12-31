@@ -1,13 +1,14 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { Library } from 'lucide-react';
-import { describe, expect, it, vi } from 'vitest';
-import { SIDEBAR_ROW_CLASS } from '@/components/menus/item/sidebar-row.constant';
+import { describe, expect, it } from 'vitest';
 import AppSidebarFrame from './AppSidebarFrame';
 
-vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
-});
+const LIBRARY = {
+  href: '/library',
+  icon: Library,
+  id: 'library',
+  label: 'Library',
+};
 
 describe('AppSidebarFrame', () => {
   it('draws signed out from props alone, without an account', () => {
@@ -16,10 +17,8 @@ describe('AppSidebarFrame', () => {
         label="Main navigation"
         pages={[
           {
+            ...LIBRARY,
             href: '/login',
-            icon: Library,
-            id: 'library',
-            label: 'Library',
             lockedLabel: 'Sign in to open Library',
           },
         ]}
@@ -29,10 +28,9 @@ describe('AppSidebarFrame', () => {
     );
 
     expect(
-      screen.getByRole('navigation', { name: 'Main navigation' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Sign in to open Library' }),
+      within(
+        screen.getByRole('navigation', { name: 'Main navigation' }),
+      ).getByRole('link', { name: 'Sign in to open Library' }),
     ).toHaveAttribute('href', '/login');
     expect(screen.getByTestId('app-sidebar-body')).toHaveTextContent(
       'Sign in to see your threads',
@@ -54,49 +52,60 @@ describe('AppSidebarFrame', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('unpins a page from its row', () => {
-    const onUnpinPage = vi.fn();
+  it('says the count of a page with its name', () => {
     render(
       <AppSidebarFrame
         label="Main navigation"
-        onUnpinPage={onUnpinPage}
-        pages={[
-          { href: '/lib', icon: Library, id: 'library', label: 'Library' },
-        ]}
+        pages={[{ ...LIBRARY, badge: { count: 120, label: '120 new' } }]}
       />,
     );
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Unpin Library from sidebar' }),
-    );
-    expect(onUnpinPage).toHaveBeenCalledExactlyOnceWith('library');
+    expect(
+      screen.getByRole('link', { name: 'Library, 120 new' }),
+    ).toHaveTextContent('99+');
   });
 
-  it('gives the column to the page menu, under Back and above the account', () => {
-    const onOpen = vi.fn();
+  it('keeps the rail beside the menu of the open page, with the switcher on top of the menu', () => {
     render(
       <AppSidebarFrame
-        back={{ label: 'Back', onOpen }}
         footer={<p>Account</p>}
+        header={<p>Switcher</p>}
         label="Main navigation"
+        menuLabel="Library"
         more={<p>More</p>}
-        pages={[
-          { href: '/lib', icon: Library, id: 'library', label: 'Library' },
-        ]}
+        pages={[{ ...LIBRARY, isActive: true }]}
       >
-        <p>Calendar</p>
+        <a href="/library/assets">Assets</a>
       </AppSidebarFrame>,
     );
 
-    const sidebar = screen.getByTestId('app-sidebar');
-    expect(sidebar).toHaveTextContent(/^BackCalendarAccount$/);
+    const rail = screen.getByTestId('app-sidebar-rail');
+    expect(within(rail).getByRole('link', { name: 'Library' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(rail).toHaveTextContent(/^MoreAccount$/);
+    expect(screen.getByTestId('app-sidebar-menu')).toHaveTextContent(
+      /^SwitcherAssets$/,
+    );
     expect(
-      screen.getByRole('navigation', { name: 'Main navigation' }),
-    ).toHaveTextContent(/^BackCalendar$/);
+      within(screen.getByRole('navigation', { name: 'Library' })).getByRole(
+        'link',
+        { name: 'Assets' },
+      ),
+    ).toBeInTheDocument();
+  });
 
-    const back = screen.getByRole('button', { name: 'Back' });
-    expect(back).toHaveClass(...SIDEBAR_ROW_CLASS.split(' '));
-    fireEvent.click(back);
-    expect(onOpen).toHaveBeenCalledOnce();
+  it('closes only the menu: the rail still opens pages', () => {
+    render(
+      <AppSidebarFrame isMenuClosed label="Main navigation" pages={[LIBRARY]}>
+        <p>Threads</p>
+      </AppSidebarFrame>,
+    );
+
+    expect(screen.getByTestId('app-sidebar-menu')).toHaveAttribute('inert');
+    expect(
+      screen.getByRole('link', { name: 'Library' }).closest('[inert]'),
+    ).toBeNull();
   });
 });
