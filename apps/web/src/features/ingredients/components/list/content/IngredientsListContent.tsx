@@ -80,6 +80,7 @@ import IngredientStatusCell from '@/features/ingredients/components/list/content
 import IngredientTableVideoPreview from '@/features/ingredients/components/list/content/IngredientTableVideoPreview';
 import IngredientVideoHoverPreview from '@/features/ingredients/components/list/content/IngredientVideoHoverPreview';
 import { useInspectedIngredientUrl } from '@/features/ingredients/hooks/use-inspected-ingredient-url/use-inspected-ingredient-url';
+import { useScopedLibraryAsset } from '@/features/ingredients/hooks/use-library-asset/use-scoped-library-asset';
 import type { IngredientsListContentProps } from '@/features/ingredients/props/ingredients-list.props';
 import type { IngredientTimeGroupHeadingProps } from '@/props/content/ingredient.props';
 
@@ -411,14 +412,28 @@ export default function IngredientsListContent({
   const isWorkspaceScope = !isAdminScope;
 
   const revealInspector = useContextSidebar()?.reveal;
-  const inspectedUrl = useInspectedIngredientUrl();
+  const {
+    pendingId: addressedId,
+    remember,
+    resolve,
+  } = useInspectedIngredientUrl();
+  // The list loads a page at a time, so the asset the address names can be
+  // further down: once the list is here without it, look it up by its id.
+  const { ingredient: linked, isInScope } = useScopedLibraryAsset(addressedId, {
+    isEnabled:
+      isWorkspaceScope &&
+      !isLoading &&
+      !inspected &&
+      !filteredIngredients.some(({ id }) => id === addressedId),
+  });
+  const linkedIngredient = linked && isInScope ? linked : null;
   const inspectIngredient = useCallback(
     (ingredient: IIngredient) => {
-      inspectedUrl.remember(ingredient.id);
+      remember(ingredient.id);
       setSelectedAsset(ingredient);
       revealInspector?.();
     },
-    [inspectedUrl, revealInspector, setSelectedAsset],
+    [remember, revealInspector, setSelectedAsset],
   );
 
   const columns = useMemo(
@@ -908,9 +923,20 @@ export default function IngredientsListContent({
   // Also reopens the asset the address names (`?selected=`) once it has loaded.
   // use-effect-audit: ignore mirrors edits into the shared selection store
   useEffect(() => {
-    const next = inspectedUrl.resolve(filteredIngredients, inspected);
+    const next = resolve(
+      linkedIngredient
+        ? [...filteredIngredients, linkedIngredient]
+        : filteredIngredients,
+      inspected,
+    );
     if (next) setSelectedAsset(next);
-  }, [filteredIngredients, inspectedUrl, inspected, setSelectedAsset]);
+  }, [
+    filteredIngredients,
+    inspected,
+    linkedIngredient,
+    resolve,
+    setSelectedAsset,
+  ]);
 
   // The sidebar preview asks for the lightbox by bumping a counter; a request
   // that predates this grid's mount is not ours to honor.
