@@ -8,7 +8,6 @@ import { AdsResearchService } from '@services/ads/ads-research.service';
 import { PostAnalyticsService } from '@services/analytics/publication-analytics.service';
 import { AuthService } from '@services/auth/auth.service';
 import { StreaksService } from '@services/engagement/streaks.service';
-import { HookRemixService } from '@services/hook-remix/hook-remix.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@services/core/logger.service', () => ({
@@ -211,81 +210,6 @@ describe('AuthService', () => {
     expect(http.get).toHaveBeenCalledWith('bootstrap/overview', {
       params: { brandId: 'brand-1' },
     });
-  });
-});
-
-describe('HookRemixService', () => {
-  let service: HookRemixService;
-  let http: MockHttpInstance;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    service = new HookRemixService('hook-remix-token');
-    http = installMockHttp(service);
-  });
-
-  it('getInstance caches per token', () => {
-    const first = HookRemixService.getInstance('tok');
-    expect(HookRemixService.getInstance('tok')).toBe(first);
-  });
-
-  it('createHookRemix POSTs the remix payload', async () => {
-    const created = { id: 'job_1', status: 'queued' };
-    http.post.mockResolvedValue(axiosResponse(created));
-
-    const data = { videoId: 'video_1' } as Parameters<
-      HookRemixService['createHookRemix']
-    >[0];
-    const result = await service.createHookRemix(data);
-
-    expect(http.post).toHaveBeenCalledWith('/', data);
-    expect(result).toEqual(created);
-  });
-
-  it('createHookRemix rethrows failures', async () => {
-    http.post.mockRejectedValue(new Error('down'));
-
-    const data = { videoId: 'video_1' } as Parameters<
-      HookRemixService['createHookRemix']
-    >[0];
-    await expect(service.createHookRemix(data)).rejects.toThrow('down');
-  });
-
-  it('createBatchHookRemix POSTs to /batch', async () => {
-    const created = { jobs: [], queued: 2 };
-    http.post.mockResolvedValue(axiosResponse(created));
-
-    const data = { videoIds: ['v1', 'v2'] } as Parameters<
-      HookRemixService['createBatchHookRemix']
-    >[0];
-    const result = await service.createBatchHookRemix(data);
-
-    expect(http.post).toHaveBeenCalledWith('/batch', data);
-    expect(result).toEqual(created);
-  });
-
-  it('createBatchHookRemix rethrows failures', async () => {
-    http.post.mockRejectedValue(new Error('down'));
-
-    const data = { videoIds: [] } as unknown as Parameters<
-      HookRemixService['createBatchHookRemix']
-    >[0];
-    await expect(service.createBatchHookRemix(data)).rejects.toThrow('down');
-  });
-
-  it('getJobStatus GETs the job', async () => {
-    const job = { id: 'job_1', progress: 40, status: 'processing' };
-    http.get.mockResolvedValue(axiosResponse(job));
-
-    const result = await service.getJobStatus('job_1');
-
-    expect(http.get).toHaveBeenCalledWith('/job_1');
-    expect(result).toEqual(job);
-  });
-
-  it('getJobStatus rethrows failures', async () => {
-    http.get.mockRejectedValue(new Error('down'));
-    await expect(service.getJobStatus('job_1')).rejects.toThrow('down');
   });
 });
 

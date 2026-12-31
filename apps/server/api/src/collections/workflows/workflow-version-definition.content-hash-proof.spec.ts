@@ -235,7 +235,6 @@ const EXPECTED_SYSTEM_WORKFLOW_IDS: readonly string[] = [
   'agent.tool.star_asset',
   'agent.tool.start_ad_versions',
   'agent.tool.start_brand_interview',
-  'agent.tool.start_clip_analysis',
   'agent.tool.start_editor_render',
   'agent.tool.start_outreach_sequence',
   'agent.tool.start_storyboard_long_form',

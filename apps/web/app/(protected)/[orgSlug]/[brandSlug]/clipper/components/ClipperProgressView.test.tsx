@@ -74,7 +74,7 @@ describe('ClipperProgressView hook approval', () => {
             status: 'failed',
             source: {
               schemaVersion: 1,
-              kind: 'youtube',
+              kind: 'upload',
               flow: 'review',
               status: 'failed',
               fingerprint: 'source-budget-fingerprint',

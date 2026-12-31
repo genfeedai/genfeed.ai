@@ -736,8 +736,7 @@
       "ffprobe": "Read video length and size",
       "genfeed-cli": "Library, drafts and scheduling",
       "python": "Run scripts",
-      "speech-to-text": "Captions from the audio",
-      "yt-dlp": "Bring in a reference video from a link"
+      "speech-to-text": "Captions from the audio"
     }
   },
   "localRunCard": {

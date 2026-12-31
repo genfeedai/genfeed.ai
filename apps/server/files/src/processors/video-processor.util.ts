@@ -7,14 +7,6 @@ import type {
 import { RAW_CUT_JOB_PREFIX } from '@genfeedai/contracts/interfaces';
 import type { Job } from 'bullmq';
 
-const YOUTUBE_HOSTS = new Set([
-  'm.youtube.com',
-  'music.youtube.com',
-  'www.youtube.com',
-  'youtu.be',
-  'youtube.com',
-]);
-
 export interface VideoCompletionResult {
   duration?: number;
   endTime?: number;
@@ -27,6 +19,12 @@ export interface VideoCompletionResult {
   url?: string;
 }
 
+/** The sentence a person reads when a source is over a tool's length limit. */
+export function sourceTooLongMessage(maxDurationSeconds: number): string {
+  const minutes = Math.floor(maxDurationSeconds / 60);
+  return `This video is longer than ${minutes} minutes. Pick a shorter one.`;
+}
+
 export function toJobProgress(ffmpegProgress: FFmpegProgress): JobProgress {
   return {
     fps: ffmpegProgress.fps,
@@ -36,22 +34,6 @@ export function toJobProgress(ffmpegProgress: FFmpegProgress): JobProgress {
     speed: ffmpegProgress.speed,
     time: ffmpegProgress.time,
   };
-}
-
-export function isYoutubeUrl(value: string | undefined): value is string {
-  if (!value) return false;
-
-  try {
-    const url = new URL(value);
-    return (
-      url.protocol === 'https:' &&
-      url.username.length === 0 &&
-      url.password.length === 0 &&
-      YOUTUBE_HOSTS.has(url.hostname.toLowerCase())
-    );
-  } catch {
-    return false;
-  }
 }
 
 /**

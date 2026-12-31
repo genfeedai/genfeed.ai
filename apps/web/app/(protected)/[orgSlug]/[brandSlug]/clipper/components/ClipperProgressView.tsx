@@ -9,6 +9,10 @@ import type {
   HookClipApprovalAction,
   HookClipApprovalStatus,
 } from '@genfeedai/contracts/interfaces';
+import {
+  CLIPPER_SOURCE_NO_SPEECH_FAILURE,
+  CLIPPER_SOURCE_TOO_LONG_CODE,
+} from '@genfeedai/contracts/interfaces';
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import Card from '@ui/card/Card';
 import CollectionGrid from '@ui/collection/CollectionGrid';
@@ -22,7 +26,6 @@ import { Check, Film, Scissors, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { ClipperProgressViewProps } from '@/props/studio/clipper.props';
-import { clipperSourceFailureKey } from '../utils/clipper-source-failure-key';
 import ClipperResultCard from './ClipperResultCard';
 import ClipperSourceFailureActions from './ClipperSourceFailureActions';
 
@@ -46,9 +49,6 @@ export default function ClipperProgressView({
     sourceState?: HookClipApprovalStatus['state'];
     status: HookClipApprovalStatus;
   } | null>(null);
-  const sourceFailureKey = clipperSourceFailureKey(
-    project.source?.failure?.code,
-  );
   const serverApproval = project.hookApproval;
   const approval =
     submittedApproval &&
@@ -184,8 +184,11 @@ export default function ClipperProgressView({
               {t('sourceProcessingFailed')}
             </h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              {sourceFailureKey
-                ? t(sourceFailureKey)
+              {project.source.kind === 'youtube' &&
+              project.source.failure?.code !== CLIPPER_SOURCE_TOO_LONG_CODE &&
+              project.source.failure?.code !==
+                CLIPPER_SOURCE_NO_SPEECH_FAILURE.code
+                ? t('youtubeSourceUnsupported')
                 : project.source.failure.message}
             </p>
           </div>

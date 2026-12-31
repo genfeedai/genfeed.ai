@@ -60,7 +60,7 @@ export class ClipperProjectClientSourceService {
       (suppliedUrl && !this.sameMediaUrl(suppliedUrl, canonicalUrl))
     ) {
       throw new BadRequestException(
-        'A source must identify an owned Library video. Use the upload, YouTube or Library ingestion routes.',
+        'A source must identify an owned Library video. Use the upload or Library ingestion routes.',
       );
     }
     return {

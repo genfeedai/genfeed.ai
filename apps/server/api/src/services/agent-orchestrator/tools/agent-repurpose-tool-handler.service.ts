@@ -1,10 +1,7 @@
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { PostRepurposeService } from '@api/collections/posts/services/post-repurpose.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
-import {
-  SourcePostLibraryService,
-  SourcePostMediaPendingError,
-} from '@api/collections/source-posts/services/source-post-library.service';
+import { SourcePostLibraryService } from '@api/collections/source-posts/services/source-post-library.service';
 import { AgentScopeContextService } from '@api/index';
 import { authorizeSourceDraft } from '@api/services/agent-orchestrator/tools/agent-publish-mcp-draft-only.util';
 import { readRepurposeErrorDetail } from '@api/services/agent-orchestrator/tools/agent-repurpose-error.util';
@@ -221,18 +218,11 @@ export class AgentRepurposeToolHandler {
       };
     }
     await authorizeSourceDraft(this.agentScopeContextService, ctx, brandId);
-    try {
-      const saved = await this.sourcePostLibraryService.saveAsPost(
-        sourcePostId,
-        { brandId, organizationId: ctx.organizationId, userId: ctx.userId },
-      );
-      return { postId: saved.postId, success: true };
-    } catch (error: unknown) {
-      if (!(error instanceof SourcePostMediaPendingError)) throw error;
-      return {
-        result: { creditsUsed: 0, error: error.message, success: false },
-        success: false,
-      };
-    }
+    const saved = await this.sourcePostLibraryService.saveAsPost(sourcePostId, {
+      brandId,
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+    });
+    return { postId: saved.postId, success: true };
   }
 }

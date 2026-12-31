@@ -2340,14 +2340,6 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'brand',
   },
   {
-    actionClass: 'credit-spending',
-    category: 'other',
-    mutationPolicy: 'direct',
-    name: 'start_clip_analysis',
-    surfaces: ['agent'],
-    toolset: 'clipper',
-  },
-  {
     annotationHint: 'non-destructive-write',
     category: 'other',
     mcpCardKind: 'summary',

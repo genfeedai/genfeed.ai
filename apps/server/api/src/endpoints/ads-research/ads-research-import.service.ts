@@ -1,17 +1,13 @@
 import { createHash } from 'node:crypto';
 import { AdsResearchService } from '@api/endpoints/ads-research/ads-research.service';
-import { AgentSourceImportPendingError } from '@api/services/agent-source-ingest/agent-source-download.service';
 import { AgentSourceIngestService } from '@api/services/agent-source-ingest/agent-source-ingest.service';
 import type {
   AdsResearchDetail,
   AdsResearchImportResult,
 } from '@genfeedai/contracts/interfaces/integrations/ads-research.interface';
+import { isYouTubeSourceUrl } from '@helpers/utm/youtube-url.helper';
 import { Traced } from '@libs/tracing/traced';
-import {
-  BadRequestException,
-  Injectable,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 
 const MAX_IMPORTED_MEDIA = 10;
 const RETRY_HINT = 'Import the ad again from Ads research.';
@@ -21,9 +17,6 @@ const PLATFORM_LABELS: Record<string, string> = {
   tiktok: 'TikTok',
   x: 'X',
 };
-
-/** A video still being copied: safe to show, and worth retrying shortly. */
-export class AdsResearchImportPendingError extends ServiceUnavailableException {}
 
 /**
  * Copies a public ad's media into the brand's Library so it can be reversed
@@ -87,11 +80,6 @@ export class AdsResearchImportService {
         );
         ingredientIds.push(ingredientId);
       } catch (error) {
-        if (error instanceof AgentSourceImportPendingError)
-          throw new AdsResearchImportPendingError(
-            'The ad video is still being copied to your Library. Import it again in a minute.',
-            { cause: error },
-          );
         if (error instanceof BadRequestException)
           throw new BadRequestException(
             `Couldn't copy this ad's media: its links may have expired. Refresh the ad in Ads research, then import it again.`,
@@ -112,7 +100,10 @@ export class AdsResearchImportService {
   ): Array<{ url: string; kind: 'video' | 'image' }> {
     const clean = (urls?: string[]) =>
       (urls ?? []).map((url) => url.trim()).filter(Boolean);
-    const videos = clean(ad.creative.videoUrls);
+    // A Google ad's video lives on YouTube, which Genfeed never downloads.
+    const videos = clean(ad.creative.videoUrls).filter(
+      (url) => !isYouTubeSourceUrl(url),
+    );
     const media = videos.length
       ? videos.map((url) => ({ url, kind: 'video' as const }))
       : clean(ad.creative.imageUrls).map((url) => ({

@@ -19,45 +19,6 @@ import {
 describe('Clip Projects split controllers', () => {
   it.each([
     [
-      'createFromYoutube',
-      'from-youtube',
-      'ClipperProjectsController.createFromYoutube',
-      'YouTube → Clip Factory',
-      'Create a clip project from a YouTube URL. Downloads audio, transcribes, detects highlights, and generates avatar or raw-cut clips asynchronously.',
-    ],
-    [
-      'analyzeYoutube',
-      'analyze',
-      'ClipperProjectsController.analyzeYoutube',
-      'Analyze YouTube video for highlights',
-      'Analyze a YouTube URL: download audio, transcribe, detect highlights. Analysis does not charge credits. Returns projectId to poll for results.',
-    ],
-  ] as const)(
-    'preserves %s ingestion route and metadata',
-    (methodName, path, operationId, summary, description) => {
-      const handler = Reflect.get(
-        ClipperProjectIngestionController.prototype,
-        methodName,
-      ) as object;
-
-      expect(
-        Reflect.getMetadata(PATH_METADATA, ClipperProjectIngestionController),
-      ).toBe('clipper-projects');
-      expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe(path);
-      expect(Reflect.getMetadata(METHOD_METADATA, handler)).toBe(
-        RequestMethod.POST,
-      );
-      expect(Reflect.getMetadata(HTTP_CODE_METADATA, handler)).toBe(
-        HttpStatus.ACCEPTED,
-      );
-      expect(
-        Reflect.getMetadata('swagger/apiOperation', handler),
-      ).toMatchObject({ description, operationId, summary });
-    },
-  );
-
-  it.each([
-    [
       'getHighlights',
       ':projectId/highlights',
       RequestMethod.GET,
@@ -215,12 +176,6 @@ describe('Clip Projects split controllers', () => {
   });
 
   it('removes the moved handlers from the wildcard CRUD controller', () => {
-    expect(ClipperProjectsController.prototype).not.toHaveProperty(
-      'createFromYoutube',
-    );
-    expect(ClipperProjectsController.prototype).not.toHaveProperty(
-      'analyzeYoutube',
-    );
     expect(ClipperProjectsController.prototype).not.toHaveProperty(
       'getHighlights',
     );

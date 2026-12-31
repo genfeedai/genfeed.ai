@@ -9,6 +9,10 @@ import {
 } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { CreativeAppAgentContext } from '@genfeedai/contracts/interfaces';
+import {
+  CLIPPER_SOURCE_NO_SPEECH_FAILURE,
+  CLIPPER_SOURCE_TOO_LONG_CODE,
+} from '@genfeedai/contracts/interfaces';
 import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import Card from '@ui/card/Card';
 import Container from '@ui/layout/container/Container';
@@ -45,7 +49,6 @@ import ClipperSourceFailureActions from './components/ClipperSourceFailureAction
 import ClipperSourcePreview from './components/ClipperSourcePreview';
 import HighlightReviewCard from './components/HighlightReviewCard';
 import { useStudioClipperPage } from './useStudioClipperPage';
-import { clipperSourceFailureKey } from './utils/clipper-source-failure-key';
 
 const PROVIDER_OPTIONS: Array<
   Omit<ProviderOption, 'description'> & {
@@ -142,7 +145,7 @@ function ClipperProjectDetail(props: ReturnType<typeof useStudioClipperPage>) {
       <div className="min-w-0">
         <ClipperSourcePreview
           name={props.project.name}
-          sourceVideoUrl={props.project.sourceVideoUrl || props.youtubeUrl}
+          sourceVideoUrl={props.project.sourceVideoUrl}
           transcriptText={props.project.transcriptText}
           source={props.project.source}
         />
@@ -182,7 +185,7 @@ function ClipperProjectControls({
   handleRetryFailedClips,
   handleRetrySource,
   handleSelectReferenceFrame,
-  handleStartFromYoutube,
+  handleStartClipper,
   handleUploadInstead,
   identityDefaults,
   isHydrating,
@@ -201,18 +204,14 @@ function ClipperProjectControls({
   setMaxClips,
   setMinViralityScore,
   setSourceFile,
-  setSourceKind,
   setVoiceId,
-  setYoutubeUrl,
   sourceFile,
-  sourceKind,
   step,
   toggleHighlight,
   updateHighlightScript,
   updateHighlightTitle,
   uploadProgress,
   voiceId,
-  youtubeUrl,
 }: ReturnType<typeof useStudioClipperPage>) {
   const selectionLabels = useTranslations('ui.selectionGroups');
   const t = useTranslations('pages.studioClipper');
@@ -236,19 +235,16 @@ function ClipperProjectControls({
         draftFilename={draftFilename}
         draftSaveState={draftSaveState}
         generationMode={generationMode}
-        youtubeUrl={youtubeUrl}
-        onSetYoutubeUrl={setYoutubeUrl}
         maxClips={maxClips}
         onSetMaxClips={setMaxClips}
         minViralityScore={minViralityScore}
         onSetMinViralityScore={setMinViralityScore}
         onSetSourceFile={setSourceFile}
-        onSetSourceKind={setSourceKind}
         error={error}
         isSubmitting={isSubmitting}
         onAnalyze={handleAnalyze}
         onModeChange={setGenerationMode}
-        onStartQuick={handleStartFromYoutube}
+        onStartQuick={handleStartClipper}
         quickStartHint={
           generationMode === 'raw-cut'
             ? t('quickStartHintRawCut')
@@ -257,7 +253,6 @@ function ClipperProjectControls({
               : t('quickStartHintNoDefaults')
         }
         sourceFile={sourceFile}
-        sourceKind={sourceKind}
         uploadProgress={uploadProgress}
       />
     );
@@ -283,9 +278,6 @@ function ClipperProjectControls({
     const isAnalyzing =
       project.status !== 'analyzed' && project.status !== 'failed';
     const isManagedProvider = avatarProvider === 'genfeedai';
-    const sourceFailureKey = clipperSourceFailureKey(
-      project.source?.failure?.code,
-    );
     const hasSelectedReference = Boolean(
       project.referenceFrames?.selectedCandidateId,
     );
@@ -324,8 +316,11 @@ function ClipperProjectControls({
         ) : project.status === 'failed' ? (
           <div className="space-y-3">
             <Alert variant="destructive">
-              {sourceFailureKey
-                ? t(sourceFailureKey)
+              {project.source?.kind === 'youtube' &&
+              project.source?.failure?.code !== CLIPPER_SOURCE_TOO_LONG_CODE &&
+              project.source?.failure?.code !==
+                CLIPPER_SOURCE_NO_SPEECH_FAILURE.code
+                ? t('youtubeSourceUnsupported')
                 : (project.source?.failure?.message ??
                   project.error ??
                   t('sourceProcessingFailed'))}

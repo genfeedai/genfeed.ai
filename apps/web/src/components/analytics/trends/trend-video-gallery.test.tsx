@@ -34,7 +34,6 @@ describe('TrendVideoGallery', () => {
       <TrendVideoGallery
         isLoading={false}
         onClearHashtag={vi.fn()}
-        onVideoClick={vi.fn()}
         selectedHashtag=""
         videos={[video('a', 'https://cdn.example.com/a.jpg'), video('b')]}
       />,
@@ -54,7 +53,6 @@ describe('TrendVideoGallery', () => {
         {...legacyTimeframeProps}
         isLoading={false}
         onClearHashtag={vi.fn()}
-        onVideoClick={vi.fn()}
         selectedHashtag=""
         videos={[video('a', 'https://cdn.example.com/a.jpg')]}
       />,
@@ -68,7 +66,6 @@ describe('TrendVideoGallery', () => {
       <TrendVideoGallery
         isLoading={false}
         onClearHashtag={vi.fn()}
-        onVideoClick={vi.fn()}
         selectedHashtag=""
         videos={[video('a', 'https://cdn.example.com/a.jpg')]}
       />,
@@ -85,7 +82,6 @@ describe('TrendVideoGallery', () => {
       <TrendVideoGallery
         isLoading={false}
         onClearHashtag={vi.fn()}
-        onVideoClick={vi.fn()}
         selectedHashtag=""
         videos={[video('b')]}
       />,

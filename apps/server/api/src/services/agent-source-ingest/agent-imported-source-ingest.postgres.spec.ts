@@ -101,7 +101,6 @@ describe.skipIf(!connectionString)(
     const downloader = {
       normalizeUrl: vi.fn(async (url: string) => url),
       download: vi.fn(),
-      observeQueuedSource: vi.fn(),
     };
     let user: AuthenticatedUser;
     let scope: AgentImportedSourceIngestScope;

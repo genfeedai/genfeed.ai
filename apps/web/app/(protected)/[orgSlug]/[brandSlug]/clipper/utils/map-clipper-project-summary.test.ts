@@ -47,14 +47,11 @@ describe('mapClipperProjectSummary', () => {
     });
   });
 
-  it('marks drafts and previews the YouTube link saved in the draft', () => {
+  it('marks drafts, which have no source yet', () => {
     expect(
       mapClipperProjectSummary({
         attributes: {
-          draft: {
-            sourceKind: 'youtube',
-            youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ',
-          },
+          draft: { updatedAt: '2026-09-28T12:00:00.000Z' },
           name: 'Clip draft — 2026-09-28',
           status: 'draft',
         },
@@ -64,7 +61,6 @@ describe('mapClipperProjectSummary', () => {
       id: 'draft-1',
       isDraft: true,
       name: 'Clip draft — 2026-09-28',
-      sourceVideoUrl: 'https://youtu.be/dQw4w9WgXcQ',
       status: 'draft',
     });
   });

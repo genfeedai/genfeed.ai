@@ -50,10 +50,10 @@ describe('findRequiredEditingTools', () => {
     expect(
       findRequiredEditingTools({
         defaultInstructions: undefined,
-        description: 'Download with yt-dlp',
+        description: 'Transcribe with whisper',
         systemPromptTemplate: undefined,
       }),
-    ).toEqual(['yt-dlp']);
+    ).toEqual(['speech-to-text']);
   });
 });
 
@@ -62,20 +62,20 @@ describe('findBlockingEditingTools', () => {
     tools: [
       tool('ffmpeg', 'missing'),
       tool('bun', 'too-old'),
-      tool('yt-dlp', 'found'),
+      tool('python', 'found'),
     ],
   };
 
   it('names each needed tool that is missing or too old', () => {
     expect(
-      findBlockingEditingTools(['ffmpeg', 'bun', 'yt-dlp'], readiness).map(
+      findBlockingEditingTools(['ffmpeg', 'bun', 'python'], readiness).map(
         (blocking) => blocking.key,
       ),
     ).toEqual(['ffmpeg', 'bun']);
   });
 
   it('lets a skill start when what it needs is there, or when it needs nothing', () => {
-    expect(findBlockingEditingTools(['yt-dlp'], readiness)).toEqual([]);
+    expect(findBlockingEditingTools(['python'], readiness)).toEqual([]);
     expect(findBlockingEditingTools([], readiness)).toEqual([]);
   });
 });

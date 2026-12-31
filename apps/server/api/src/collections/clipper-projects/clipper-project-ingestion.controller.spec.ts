@@ -1,8 +1,6 @@
 import { ClipperProjectIngestionController } from '@api/collections/clipper-projects/clipper-project-ingestion.controller';
 import type { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
-import { AnalyzeYoutubeDto } from '@api/collections/clipper-projects/dto/analyze-youtube.dto';
 import { CreateClipperProjectFromIngredientDto } from '@api/collections/clipper-projects/dto/create-clipper-project-from-ingredient.dto';
-import { CreateClipperProjectFromYoutubeDto } from '@api/collections/clipper-projects/dto/create-clipper-project-from-youtube.dto';
 import { PrepareClipperUploadDto } from '@api/collections/clipper-projects/dto/prepare-clipper-upload.dto';
 import { UpdateClipperProjectDto } from '@api/collections/clipper-projects/dto/update-clipper-project.dto';
 import { UpdateClipperProjectDraftDto } from '@api/collections/clipper-projects/dto/update-clipper-project-draft.dto';
@@ -22,9 +20,7 @@ describe('ClipperProjectIngestionController', () => {
   let clipperProjectsService: { saveDraft: ReturnType<typeof vi.fn> };
   let librarySourceService: { createFromIngredient: ReturnType<typeof vi.fn> };
   let ingestionService: {
-    analyzeYoutube: ReturnType<typeof vi.fn>;
     createDraft: ReturnType<typeof vi.fn>;
-    createFromYoutube: ReturnType<typeof vi.fn>;
     finalizeUpload: ReturnType<typeof vi.fn>;
     prepareUpload: ReturnType<typeof vi.fn>;
     retrySource: ReturnType<typeof vi.fn>;
@@ -33,7 +29,7 @@ describe('ClipperProjectIngestionController', () => {
   beforeEach(() => {
     clipperProjectsService = {
       saveDraft: vi.fn().mockResolvedValue({
-        draft: { sourceKind: 'youtube', youtubeUrl: 'https://youtu.be/x' },
+        draft: { filename: 'x.mp4' },
         id: 'draft-1',
         status: 'draft',
       }),
@@ -46,21 +42,10 @@ describe('ClipperProjectIngestionController', () => {
       }),
     };
     ingestionService = {
-      analyzeYoutube: vi.fn().mockResolvedValue({
-        identity: { source: 'missing' },
-        projectId: 'project-1',
-        status: 'analyzing',
-      }),
       createDraft: vi.fn().mockResolvedValue({
-        draft: { sourceKind: 'youtube' },
+        draft: { filename: 'x.mp4' },
         id: 'draft-1',
         status: 'draft',
-      }),
-      createFromYoutube: vi.fn().mockResolvedValue({
-        batchJobId: 'clipper-factory-project-1',
-        estimatedClips: 10,
-        projectId: 'project-1',
-        status: 'processing',
       }),
       finalizeUpload: vi.fn().mockResolvedValue({
         batchJobId: 'clipper-analysis-project-1',
@@ -105,7 +90,7 @@ describe('ClipperProjectIngestionController', () => {
     expect(response).toMatchObject({
       data: {
         attributes: expect.objectContaining({
-          draft: { sourceKind: 'youtube' },
+          draft: { filename: 'x.mp4' },
           status: 'draft',
         }),
         id: 'draft-1',
@@ -115,7 +100,7 @@ describe('ClipperProjectIngestionController', () => {
 
   it('autosaves a draft within the caller organization', async () => {
     const dto: UpdateClipperProjectDraftDto = {
-      youtubeUrl: 'https://youtu.be/x',
+      filename: 'x.mp4',
     };
 
     const response = await controller.saveDraft(
@@ -151,23 +136,16 @@ describe('ClipperProjectIngestionController', () => {
     it('accepts partial form autosaves and rejects out-of-range settings', () => {
       const valid = plainToInstance(UpdateClipperProjectDraftDto, {
         filename: 'podcast.mp4',
-        sourceKind: 'upload',
       });
       const invalid = plainToInstance(UpdateClipperProjectDraftDto, {
         maxClips: 31,
         minViralityScore: -1,
         mode: 'unknown',
-        sourceKind: 'library',
       });
 
       expect(validateSync(valid)).toEqual([]);
       expect(validateSync(invalid).map((error) => error.property)).toEqual(
-        expect.arrayContaining([
-          'maxClips',
-          'minViralityScore',
-          'mode',
-          'sourceKind',
-        ]),
+        expect.arrayContaining(['maxClips', 'minViralityScore', 'mode']),
       );
     });
 
@@ -192,58 +170,6 @@ describe('ClipperProjectIngestionController', () => {
         'ingredientId',
       );
     });
-  });
-
-  it('delegates YouTube factory ingestion with the authenticated user and DTO', async () => {
-    const dto: CreateClipperProjectFromYoutubeDto = {
-      avatarId: 'avatar-1',
-      voiceId: 'voice-1',
-      youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ',
-    };
-
-    await expect(
-      controller.createFromYoutube(currentUser as never, dto),
-    ).resolves.toEqual({
-      batchJobId: 'clipper-factory-project-1',
-      estimatedClips: 10,
-      projectId: 'project-1',
-      status: 'processing',
-    });
-    expect(ingestionService.createFromYoutube).toHaveBeenCalledWith(
-      currentUser,
-      dto,
-    );
-  });
-
-  it('delegates YouTube analysis with the authenticated user and DTO', async () => {
-    const dto: AnalyzeYoutubeDto = {
-      brandId: 'brand-1',
-      youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ',
-    };
-
-    await expect(
-      controller.analyzeYoutube(currentUser as never, dto),
-    ).resolves.toMatchObject({
-      projectId: 'project-1',
-      status: 'analyzing',
-    });
-    expect(ingestionService.analyzeYoutube).toHaveBeenCalledWith(
-      currentUser,
-      dto,
-    );
-  });
-
-  it('preserves ingestion service errors', async () => {
-    const error = new Error('Queue unavailable');
-    ingestionService.createFromYoutube.mockRejectedValue(error);
-
-    await expect(
-      controller.createFromYoutube(currentUser as never, {
-        avatarId: 'avatar-1',
-        voiceId: 'voice-1',
-        youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ',
-      }),
-    ).rejects.toBe(error);
   });
 
   it('delegates authenticated upload preparation and finalization', async () => {
@@ -297,63 +223,5 @@ describe('ClipperProjectIngestionController', () => {
         expect.arrayContaining(['contentType', 'sizeBytes']),
       );
     });
-  });
-
-  describe('CreateClipperProjectFromYoutubeDto validation', () => {
-    it('allows saved avatar defaults and raw-cut requests to omit credentials', () => {
-      const avatar = plainToInstance(CreateClipperProjectFromYoutubeDto, {
-        youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ',
-      });
-      const rawCut = plainToInstance(CreateClipperProjectFromYoutubeDto, {
-        mode: 'raw-cut',
-        youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ',
-      });
-
-      expect(validateSync(avatar)).toEqual([]);
-      expect(validateSync(rawCut)).toEqual([]);
-    });
-
-    it('validates optional raw-cut credentials and the generation mode', () => {
-      const invalid = plainToInstance(CreateClipperProjectFromYoutubeDto, {
-        avatarId: 123,
-        mode: 'unknown',
-        voiceId: false,
-        youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ',
-      });
-
-      expect(validateSync(invalid).map((error) => error.property)).toEqual(
-        expect.arrayContaining(['avatarId', 'mode', 'voiceId']),
-      );
-    });
-
-    it('rejects non-YouTube URLs', () => {
-      const dto = plainToInstance(CreateClipperProjectFromYoutubeDto, {
-        youtubeUrl: 'https://example.com/not-youtube',
-      });
-      const messages = validateSync(dto).flatMap((error) =>
-        Object.values(error.constraints ?? {}),
-      );
-
-      expect(messages).toContain('Must be a valid YouTube URL');
-    });
-
-    it.each(['did', 'tavus', 'musetalk'] as const)(
-      'rejects unsupported avatar provider %s',
-      (avatarProvider) => {
-        const dto = plainToInstance(CreateClipperProjectFromYoutubeDto, {
-          avatarId: 'avatar-1',
-          avatarProvider,
-          voiceId: 'voice-1',
-          youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ',
-        });
-        const messages = validateSync(dto).flatMap((error) =>
-          Object.values(error.constraints ?? {}),
-        );
-
-        expect(messages).toContain(
-          'avatarProvider must be one of the following values: heygen, argil, genfeedai',
-        );
-      },
-    );
   });
 });

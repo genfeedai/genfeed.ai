@@ -25,9 +25,16 @@ import type {
   IBrandAgentConfig,
   SupportedAvatarVideoProviderName,
 } from '@genfeedai/contracts/interfaces';
+import { YOUTUBE_DOWNLOAD_REFUSAL } from '@genfeedai/contracts/interfaces';
+import { isYouTubeSourceUrl } from '@helpers/utm/youtube-url.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable, type OnModuleInit, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  type OnModuleInit,
+  Optional,
+} from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { generateClipSrt, type TranscriptSegment } from './clip-srt.util';
 import {
@@ -193,6 +200,11 @@ export class ClipperGenerationService implements OnModuleInit {
   ): Promise<ClipperGenerationResult> {
     if (input.highlights.length === 0) {
       throw new Error('Clip generation requires at least one highlight');
+    }
+    // Projects made from a YouTube link before link sources were removed keep
+    // that link; no clip is cut from them.
+    if (isYouTubeSourceUrl(input.sourceVideoUrl)) {
+      throw new BadRequestException(YOUTUBE_DOWNLOAD_REFUSAL);
     }
     if (input.mode !== 'raw-cut') {
       await this.generationKinds.assertGenerationKindAllowed(

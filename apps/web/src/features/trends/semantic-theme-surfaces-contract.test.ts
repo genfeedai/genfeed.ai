@@ -15,7 +15,6 @@ describe('trends semantic theme surfaces', () => {
     ['detail/trend-detail-analysis-card.tsx', 'border-white', 'border-border'],
     // Its hint and source surfaces delegate to `@ui/primitives/alert` and
     // `@ui/primitives/definition-list`.
-    ['list/components/HookRemixModal.tsx', 'bg-white/5', null],
   ])(
     'removes fixed dark-only chrome from %s',
     (relativePath, forbiddenToken, semanticToken: string | null) => {

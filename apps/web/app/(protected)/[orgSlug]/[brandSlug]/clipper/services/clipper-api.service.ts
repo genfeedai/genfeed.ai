@@ -13,13 +13,10 @@ import type {
   ClipperResult,
 } from '@/props/studio/clipper.props';
 import type {
-  AnalyzeVideoPayload,
   AnalyzeVideoResponse,
   ClipperApiClient,
   ClipperResultRawItem,
   CreateFromIngredientPayload,
-  CreateFromYoutubePayload,
-  CreateFromYoutubeResponse,
   EditorHandoffResponse,
   EditorProjectResponse,
   GenerateClipsPayload,
@@ -31,6 +28,7 @@ import type {
   RewriteHighlightPayload,
   RewriteHighlightResponse,
   SaveClipperDraftPayload,
+  StartClipperSourceResponse,
   SubmitHookApprovalPayload,
 } from '@/props/studio/clipper-api.props';
 
@@ -152,18 +150,6 @@ export class ClipperApiService implements ClipperApiClient {
 
   // Public API Methods
 
-  async analyzeVideo(
-    payload: AnalyzeVideoPayload,
-  ): Promise<AnalyzeVideoResponse> {
-    return this.fetchJson<AnalyzeVideoResponse>(
-      `${this.apiEndpoint}/clipper-projects/analyze`,
-      {
-        body: JSON.stringify(payload),
-        method: 'POST',
-      },
-    );
-  }
-
   async createDraft(brandId?: string): Promise<string> {
     const data = await this.fetchJson<{ data?: { id?: string } }>(
       `${this.apiEndpoint}/clipper-projects/drafts`,
@@ -231,18 +217,6 @@ export class ClipperApiService implements ClipperApiClient {
     );
   }
 
-  async createFromYoutube(
-    payload: CreateFromYoutubePayload,
-  ): Promise<CreateFromYoutubeResponse> {
-    return this.fetchJson<CreateFromYoutubeResponse>(
-      `${this.apiEndpoint}/clipper-projects/from-youtube`,
-      {
-        body: JSON.stringify(payload),
-        method: 'POST',
-      },
-    );
-  }
-
   async prepareUpload(
     payload: PrepareUploadPayload,
   ): Promise<PrepareUploadResponse> {
@@ -293,8 +267,8 @@ export class ClipperApiService implements ClipperApiClient {
   async finalizeUpload(
     projectId: string,
     ingredientId: string,
-  ): Promise<CreateFromYoutubeResponse> {
-    return this.fetchJson<CreateFromYoutubeResponse>(
+  ): Promise<StartClipperSourceResponse> {
+    return this.fetchJson<StartClipperSourceResponse>(
       `${this.apiEndpoint}/clipper-projects/${projectId}/source/finalize`,
       {
         body: JSON.stringify({ ingredientId }),
@@ -303,8 +277,8 @@ export class ClipperApiService implements ClipperApiClient {
     );
   }
 
-  async retrySource(projectId: string): Promise<CreateFromYoutubeResponse> {
-    return this.fetchJson<CreateFromYoutubeResponse>(
+  async retrySource(projectId: string): Promise<StartClipperSourceResponse> {
+    return this.fetchJson<StartClipperSourceResponse>(
       `${this.apiEndpoint}/clipper-projects/${projectId}/source/retry`,
       { method: 'POST' },
     );

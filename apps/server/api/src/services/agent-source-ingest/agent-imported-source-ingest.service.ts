@@ -12,10 +12,7 @@ import {
   projectImportedSourceMediaView,
   sourceCaptureLeaseExpired,
 } from '@api/services/agent-source-ingest/agent-imported-source-ingest.state';
-import {
-  AgentSourceDownloadService,
-  AgentSourceExtractionFailedError,
-} from '@api/services/agent-source-ingest/agent-source-download.service';
+import { AgentSourceDownloadService } from '@api/services/agent-source-ingest/agent-source-download.service';
 import type {
   AgentImportedMediaRecord,
   AgentImportedSourceAttemptState,
@@ -352,30 +349,6 @@ export class AgentImportedSourceIngestService {
     if (!state.binding || !state.media || !state.ingest) throw this.conflict();
     assertSourceCaptureAttemptMatch(state.ingest, attempt);
   }
-  private async persistQueued(
-    input: AgentImportedSourceIngestInput,
-    scope: AgentImportedSourceIngestScope,
-    attempt: SourceCaptureIngest,
-    jobId: string,
-  ): Promise<void> {
-    if (jobId !== `agent-source-${attempt.storageId}`) throw this.conflict();
-    await this.prisma.$transaction(
-      async (tx) => {
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`imported-source:v1:${input.sourceIdentityDigest}`}, 0))::text`;
-        const state = await this.requireState(tx, input, scope);
-        this.sameAttempt(state, attempt);
-        if (sourceCaptureLeaseExpired(attempt)) throw this.conflict();
-        await this.updateAttempt(
-          tx,
-          state,
-          scope,
-          { ...attempt, state: 'submitted', jobId },
-          { generationStage: `source-job:${jobId}` },
-        );
-      },
-      { isolationLevel: 'ReadCommitted', maxWait: 5000, timeout: 10000 },
-    );
-  }
   private async lockActiveSourceForCompletion(
     tx: Prisma.TransactionClient,
     input: AgentImportedSourceIngestInput,
@@ -636,10 +609,6 @@ export class AgentImportedSourceIngestService {
         url,
         attempt.storageId,
         attempt.mediaKind,
-        { organizationId: scope.organizationId, userId: attempt.actorUserId },
-        undefined,
-        (jobId) => this.persistQueued(input, scope, attempt, jobId),
-        { requeueMissingJob: false, requireJobIdentity: true },
       );
       return this.projectView(
         await this.finalizeArtifact(
@@ -657,9 +626,7 @@ export class AgentImportedSourceIngestService {
         error instanceof NotFoundException
       )
         throw error;
-      const failed =
-        error instanceof BadRequestException ||
-        error instanceof AgentSourceExtractionFailedError;
+      const failed = error instanceof BadRequestException;
       return this.projectView(
         await this.recordAttemptFailure(input, scope, attempt, failed),
         scope,
@@ -704,59 +671,6 @@ export class AgentImportedSourceIngestService {
     if (!state.media || !state.ingest) return this.unavailable(state, scope);
     if (['ready', 'failed'].includes(state.ingest.state))
       return this.projectView(state, scope);
-    if (state.ingest.jobId) {
-      let url: string;
-      try {
-        url = await this.downloader.normalizeUrl(
-          state.envelope.snapshot.selectedMedia?.url ?? '',
-        );
-      } catch {
-        return this.projectView(
-          await this.recordAttemptFailure(input, scope, state.ingest, false),
-          scope,
-        );
-      }
-      if (importedSourceMediaUrlDigest(url) !== state.binding.mediaUrlDigest)
-        throw this.conflict();
-      const current = await this.requireState(this.prisma, input, scope);
-      this.sameAttempt(current, state.ingest);
-      const observation = await this.downloader.observeQueuedSource(
-        state.ingest.storageId,
-        state.ingest.jobId,
-        {
-          organizationId: scope.organizationId,
-          userId: state.ingest.actorUserId,
-        },
-        url,
-      );
-      if (observation.state === 'ready')
-        return this.projectView(
-          await this.finalizeArtifact(
-            input,
-            scope,
-            state.ingest,
-            observation.artifact,
-            state,
-          ),
-          scope,
-        );
-      if (observation.state === 'failed')
-        return this.projectView(
-          await this.recordAttemptFailure(input, scope, state.ingest, true),
-          scope,
-        );
-      if (observation.state === 'pending')
-        return {
-          ...this.projectView(state, scope),
-          state: 'processing',
-          canRetry: false,
-          errorCode: undefined,
-        };
-      return this.projectView(
-        await this.recordAttemptFailure(input, scope, state.ingest, false),
-        scope,
-      );
-    }
     if (
       sourceCaptureLeaseExpired(state.ingest) &&
       state.ingest.state !== 'uncertain'

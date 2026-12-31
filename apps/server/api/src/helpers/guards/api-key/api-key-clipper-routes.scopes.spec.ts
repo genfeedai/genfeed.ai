@@ -67,11 +67,6 @@ const GEN_ROUTES: readonly ScopedRoute[] = [
     ClipperProjectIngestionController.prototype.createFromIngredient,
   ],
   [
-    'POST /clipper-projects/from-youtube',
-    ClipperProjectIngestionController,
-    ClipperProjectIngestionController.prototype.createFromYoutube,
-  ],
-  [
     'POST /clipper-projects/from-upload',
     ClipperProjectIngestionController,
     ClipperProjectIngestionController.prototype.prepareUpload,
@@ -85,11 +80,6 @@ const GEN_ROUTES: readonly ScopedRoute[] = [
     'POST /clipper-projects/:projectId/source/retry',
     ClipperProjectIngestionController,
     ClipperProjectIngestionController.prototype.retrySource,
-  ],
-  [
-    'POST /clipper-projects/analyze',
-    ClipperProjectIngestionController,
-    ClipperProjectIngestionController.prototype.analyzeYoutube,
   ],
   [
     'POST /clipper-projects/public-tool/claim',

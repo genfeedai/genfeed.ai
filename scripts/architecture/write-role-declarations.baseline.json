@@ -228,7 +228,6 @@
   "apps/server/api/src/endpoints/public/controllers/youtube-clipper/public-youtube-clipper.controller.ts": 2,
   "apps/server/api/src/endpoints/public/controllers/youtube-long-form/public-youtube-long-form.controller.ts": 3,
   "apps/server/api/src/endpoints/public/controllers/youtube-outliers/public-youtube-outliers.controller.ts": 1,
-  "apps/server/api/src/endpoints/v1/hook-remix/hook-remix.controller.ts": 2,
   "apps/server/api/src/endpoints/v1/managed-inference/managed-inference.controller.ts": 1,
   "apps/server/api/src/endpoints/v1/models3d/models3d.controller.ts": 2,
   "apps/server/api/src/endpoints/webhooks/argil/webhooks.argil.controller.ts": 1,

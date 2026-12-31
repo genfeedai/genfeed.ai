@@ -17,10 +17,8 @@ import {
   CollapsibleTrigger,
 } from '@ui/primitives/collapsible';
 import { Text } from '@ui/typography/text';
-import { Repeat2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
-import HookRemixModal from '@/features/trends/list/components/HookRemixModal';
+import { useMemo } from 'react';
 import { useClientPagination } from '@/hooks/data/pagination/use-client-pagination/use-client-pagination';
 
 import { useBrandTopVideos } from './use-brand-top-videos';
@@ -34,7 +32,6 @@ const PAGE_SIZE = 10;
 export default function BrandTopVideosSection() {
   const translate = useTranslations('ui.analyticsTrends');
   const metricLabels = useTranslations('pages.analytics.postCard');
-  const quickActions = useTranslations('ui.quickActions');
   const translateCommon = useTranslations('common.errors');
   const translateTopVideos = useTranslations('pages.analytics.topVideos');
   const translateTotal = useTranslations('ui.listTotals');
@@ -47,7 +44,6 @@ export default function BrandTopVideosSection() {
     timeframe,
     videos,
   } = useBrandTopVideos();
-  const [remixVideo, setRemixVideo] = useState<ITrendVideo | null>(null);
 
   const rankedVideos = useMemo(
     () => videos.toSorted((a, b) => b.viralScore - a.viralScore),
@@ -90,14 +86,6 @@ export default function BrandTopVideosSection() {
         items={pageItems}
         isLoading={isLoading}
         emptyLabel={translateTopVideos('empty')}
-        actions={[
-          {
-            icon: <Repeat2 className="size-4" />,
-            tooltip: quickActions('remixThisVideo'),
-            isVisible: (video) => Boolean(video.id),
-            onClick: setRemixVideo,
-          },
-        ]}
         rowSidebar={{
           kind: 'post',
           getId: (video) => video.id,
@@ -242,12 +230,6 @@ export default function BrandTopVideosSection() {
         totalItems={rankedVideos.length}
         totalLabel={translateTotal('videos', { count: rankedVideos.length })}
         totalPages={totalPages}
-      />
-
-      <HookRemixModal
-        video={remixVideo}
-        isOpen={remixVideo !== null}
-        onClose={() => setRemixVideo(null)}
       />
     </div>
   );

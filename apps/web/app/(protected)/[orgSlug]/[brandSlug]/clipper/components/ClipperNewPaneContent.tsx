@@ -45,14 +45,10 @@ export default function ClipperNewPaneContent() {
           onSetMaxClips={clips.setMaxClips}
           onSetMinViralityScore={clips.setMinViralityScore}
           onSetSourceFile={clips.setSourceFile}
-          onSetSourceKind={clips.setSourceKind}
-          onSetYoutubeUrl={clips.setYoutubeUrl}
-          onStartQuick={clips.handleStartFromYoutube}
+          onStartQuick={clips.handleStartClipper}
           quickStartHint=""
           sourceFile={clips.sourceFile}
-          sourceKind={clips.sourceKind}
           uploadProgress={clips.uploadProgress}
-          youtubeUrl={clips.youtubeUrl}
         />
       }
       title={t('heroTitle')}

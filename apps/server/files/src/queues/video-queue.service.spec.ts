@@ -96,7 +96,6 @@ describe('VideoQueueService', () => {
       2,
       1000,
     ],
-    ['addHookRemixJob', JOB_TYPES.HOOK_REMIX, 2, 2000],
   ] as const)(
     '%s queues a %s job with %i attempts',
     async (method, name, attempts, delay) => {

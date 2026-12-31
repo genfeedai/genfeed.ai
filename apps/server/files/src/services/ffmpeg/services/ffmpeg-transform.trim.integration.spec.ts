@@ -158,7 +158,6 @@ describeRealFFmpeg('FFmpegTransformService trim with real FFmpeg', () => {
           {} as never,
         ),
         {} as never,
-        {} as never,
         {
           downloadFile: async (_key: string, target: string) =>
             fs.copyFile(source, target),
@@ -170,7 +169,6 @@ describeRealFFmpeg('FFmpegTransformService trim with real FFmpeg', () => {
         { emitError: async () => undefined, emitProgress } as never,
         { publishOutcome: async () => undefined } as never,
         createMockLogger(),
-        {} as never,
         {} as never,
         {} as never,
       );

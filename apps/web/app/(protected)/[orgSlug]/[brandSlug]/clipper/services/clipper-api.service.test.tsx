@@ -213,8 +213,6 @@ describe('ClipperApiService', () => {
       maxClips: 12,
       minViralityScore: 40,
       mode: 'raw-cut' as const,
-      sourceKind: 'youtube' as const,
-      youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ',
     };
 
     await service.saveDraft('draft-1', payload, controller.signal);
@@ -295,108 +293,6 @@ describe('ClipperApiService', () => {
     await expect(
       service.finalizeUpload('project-1', 'ingredient-1'),
     ).rejects.toThrow(expected);
-  });
-
-  it('starts the one-click YouTube clip factory path', async () => {
-    const getToken = vi.fn().mockResolvedValue('token-1');
-    const service = new ClipperApiService(getToken);
-
-    await expect(
-      service.createFromYoutube({
-        avatarId: 'avatar-1',
-        avatarProvider: 'heygen',
-        brandId: 'brand-1',
-        language: 'en',
-        maxClips: 4,
-        minViralityScore: 60,
-        mode: 'avatar',
-        voiceId: 'voice-1',
-        youtubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-      }),
-    ).resolves.toEqual({
-      batchJobId: 'clipper-factory-project-1',
-      estimatedClips: 4,
-      projectId: 'clipper-project-1',
-      status: 'processing',
-    });
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.test/v1/clipper-projects/from-youtube',
-      expect.objectContaining({
-        body: JSON.stringify({
-          avatarId: 'avatar-1',
-          avatarProvider: 'heygen',
-          brandId: 'brand-1',
-          language: 'en',
-          maxClips: 4,
-          minViralityScore: 60,
-          mode: 'avatar',
-          voiceId: 'voice-1',
-          youtubeUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-        }),
-        headers: {
-          Authorization: 'Bearer token-1',
-          'Content-Type': 'application/json',
-        },
-        method: 'POST',
-      }),
-    );
-  });
-
-  it('starts a raw-cut project without avatar identity fields', async () => {
-    const service = new ClipperApiService(
-      vi.fn().mockResolvedValue('token-raw-cut'),
-    );
-
-    await service.createFromYoutube({
-      language: 'en',
-      maxClips: 3,
-      minViralityScore: 70,
-      mode: 'raw-cut',
-      youtubeUrl: 'https://www.youtube.com/watch?v=rawCut123',
-    });
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.test/v1/clipper-projects/from-youtube',
-      expect.objectContaining({
-        body: JSON.stringify({
-          language: 'en',
-          maxClips: 3,
-          minViralityScore: 70,
-          mode: 'raw-cut',
-          youtubeUrl: 'https://www.youtube.com/watch?v=rawCut123',
-        }),
-        method: 'POST',
-      }),
-    );
-  });
-
-  it('sends the selected brand when analyzing before reviewed generation', async () => {
-    const service = new ClipperApiService(
-      vi.fn().mockResolvedValue('token-analysis'),
-    );
-
-    await service.analyzeVideo({
-      brandId: 'brand-2',
-      language: 'en',
-      maxClips: 6,
-      minViralityScore: 55,
-      youtubeUrl: 'https://www.youtube.com/watch?v=analyze123',
-    });
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.test/v1/clipper-projects/analyze',
-      expect.objectContaining({
-        body: JSON.stringify({
-          brandId: 'brand-2',
-          language: 'en',
-          maxClips: 6,
-          minViralityScore: 55,
-          youtubeUrl: 'https://www.youtube.com/watch?v=analyze123',
-        }),
-        method: 'POST',
-      }),
-    );
   });
 
   it('prepares and finalizes a durable uploaded source', async () => {

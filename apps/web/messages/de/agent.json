@@ -736,8 +736,7 @@
       "ffprobe": "Länge und Größe eines Videos lesen",
       "genfeed-cli": "Bibliothek, Entwürfe und Planung",
       "python": "Skripte ausführen",
-      "speech-to-text": "Untertitel aus dem Ton",
-      "yt-dlp": "Ein Referenzvideo über einen Link holen"
+      "speech-to-text": "Untertitel aus dem Ton"
     }
   },
   "localRunCard": {

@@ -10,8 +10,6 @@ import { FileQueueService } from '@files/queues/file-queue.service';
 import { ImageQueueService } from '@files/queues/image-queue.service';
 import { VideoQueueService } from '@files/queues/video-queue.service';
 import { YoutubeQueueService } from '@files/queues/youtube-queue.service';
-import type { HookRemixJobData } from '@files/services/hook-remix/hook-remix.interfaces';
-import { HookRemixService } from '@files/services/hook-remix/hook-remix.service';
 import type {
   FileJobData,
   ImageJobData,
@@ -43,8 +41,6 @@ export class FilesController {
     private readonly editorRenderQueueService: EditorRenderQueueService,
     @Inject(FileQueueService)
     private readonly fileQueueService: FileQueueService,
-    @Inject(HookRemixService)
-    private readonly hookRemixService: HookRemixService,
     @Inject(ImageQueueService)
     private readonly imageQueueService: ImageQueueService,
     private readonly logger: LoggerService,
@@ -126,10 +122,6 @@ export class FilesController {
         case JOB_TYPES.EXTRACT_REFERENCE_FRAMES:
           job =
             await this.videoQueueService.addExtractReferenceFramesJob(jobData);
-          break;
-
-        case JOB_TYPES.HOOK_REMIX:
-          job = await this.videoQueueService.addHookRemixJob(jobData);
           break;
         case JOB_TYPES.RENDER_EDITOR_COMPOSITION:
           job =
@@ -317,47 +309,6 @@ export class FilesController {
         getErrorMessage(error, {
           emptyMessage: 'fallback',
           fallback: () => 'Failed to process YouTube upload',
-        }),
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-    }
-  }
-
-  @Post('process/hook-remix')
-  async processHookRemix(@Body() body: HookRemixJobData) {
-    try {
-      if (!body.youtubeUrl || !body.ctaVideoUrl || !body.hookDurationSeconds) {
-        throw new HttpException(
-          'youtubeUrl, ctaVideoUrl, and hookDurationSeconds are required',
-          HttpStatus.BAD_REQUEST,
-        );
-      }
-
-      const jobId = body.jobId || `hook-remix-${Date.now()}`;
-      this.logger.log(
-        `[HookRemix] Processing request: ${body.youtubeUrl}, hook=${body.hookDurationSeconds}s`,
-      );
-
-      const result = await this.hookRemixService.processHookRemix({
-        ...body,
-        jobId,
-      });
-
-      return {
-        jobId,
-        ...result,
-      };
-    } catch (error: unknown) {
-      this.logger.error('Failed to process hook remix:', error);
-
-      if (error instanceof HttpException) {
-        throw error;
-      }
-
-      throw new HttpException(
-        getErrorMessage(error, {
-          emptyMessage: 'fallback',
-          fallback: () => 'Failed to process hook remix',
         }),
         HttpStatus.INTERNAL_SERVER_ERROR,
       );

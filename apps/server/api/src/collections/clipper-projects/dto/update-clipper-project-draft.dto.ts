@@ -1,7 +1,5 @@
 import {
-  CLIPPER_DRAFT_SOURCE_KINDS,
   CLIPPER_RESULT_MODES,
-  type ClipperDraftSourceKind,
   type ClipperResultMode,
 } from '@genfeedai/contracts/interfaces';
 import { ApiProperty } from '@nestjs/swagger';
@@ -17,24 +15,6 @@ import {
 
 /** Autosaved new-project form fields. Absent fields keep their saved value. */
 export class UpdateClipperProjectDraftDto {
-  @IsOptional()
-  @IsIn(CLIPPER_DRAFT_SOURCE_KINDS)
-  @ApiProperty({
-    enum: CLIPPER_DRAFT_SOURCE_KINDS,
-    enumName: 'ClipperDraftSourceKind',
-    required: false,
-  })
-  readonly sourceKind?: ClipperDraftSourceKind;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(2048)
-  @ApiProperty({
-    description: 'YouTube URL as typed; validated only when the project starts',
-    required: false,
-  })
-  readonly youtubeUrl?: string;
-
   @IsOptional()
   @IsString()
   @MaxLength(255)
