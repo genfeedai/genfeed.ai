@@ -104,6 +104,14 @@ export class FFmpegCoreService implements OnModuleInit {
     await this.binaryValidationService.validateBinaries();
   }
 
+  /** Arguments that read a `-filter_complex` graph from a file. */
+  filterGraphFileArgs(filterGraphPath: string): string[] {
+    return [
+      this.binaryValidationService.getFilterGraphFileOption(),
+      filterGraphPath,
+    ];
+  }
+
   /**
    * Execute ffmpeg command with arguments. Spawning is bounded by a
    * process-wide semaphore (FFMPEG_MAX_CONCURRENCY, default 4) so an

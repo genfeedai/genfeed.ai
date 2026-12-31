@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { filterGraphFileOption } from '@files/services/ffmpeg/helpers/filter-graph-file.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Injectable } from '@nestjs/common';
 import ffmpegPath from 'ffmpeg-static';
@@ -12,6 +13,7 @@ export class BinaryValidationService {
     ffmpegPath: string;
     ffprobePath: string;
   } | null = null;
+  private static filterGraphFileOption: string | null = null;
 
   constructor(private readonly loggerService: LoggerService) {}
 
@@ -48,6 +50,12 @@ export class BinaryValidationService {
       ffmpegPath: this.resolveExecutable(ffmpegPath, 'ffmpeg'),
       ffprobePath: this.resolveExecutable(ffprobeStatic.path, 'ffprobe'),
     };
+    BinaryValidationService.filterGraphFileOption = filterGraphFileOption(
+      execFileSync(paths.ffmpegPath, ['-version'], {
+        encoding: 'utf8',
+        timeout: 5_000,
+      }),
+    );
     BinaryValidationService.binaryPaths = paths;
     this.loggerService.log(
       `${constructorName} Binary validation successful`,
@@ -91,5 +99,16 @@ export class BinaryValidationService {
     }
 
     return BinaryValidationService.binaryPaths;
+  }
+
+  /** The option with which this ffmpeg reads a filtergraph from a file. */
+  getFilterGraphFileOption(): string {
+    if (!BinaryValidationService.filterGraphFileOption) {
+      throw new Error(
+        'Binaries not validated yet. Call validateBinaries() first.',
+      );
+    }
+
+    return BinaryValidationService.filterGraphFileOption;
   }
 }

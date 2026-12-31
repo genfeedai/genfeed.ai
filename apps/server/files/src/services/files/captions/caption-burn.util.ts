@@ -331,7 +331,7 @@ function ffmpegColor(hex: string, opacity?: number): string {
 }
 
 export interface CaptionBurnFilterScript {
-  /** A `-filter_complex_script` body that ends in the `[vFinal]` label. */
+  /** A `-filter_complex` graph, read from a file, that ends in the `[vFinal]` label. */
   script: string;
   groupCount: number;
   fontSize: number;
