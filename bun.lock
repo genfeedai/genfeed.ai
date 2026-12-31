@@ -10,7 +10,6 @@
         "@aws-sdk/s3-request-presigner": "3.1188.0",
         "@bull-board/api": "9.14.0",
         "@bull-board/express": "9.14.0",
-        "@elevenlabs/elevenlabs-js": "2.82.0",
         "@fal-ai/client": "1.11.0",
         "@googleapis/youtube": "40.1.1",
         "@nestjs/axios": "12.0.2",
@@ -316,7 +315,6 @@
         "@better-auth/infra": "0.4.35",
         "@bull-board/api": "9.14.0",
         "@bull-board/express": "9.14.0",
-        "@elevenlabs/elevenlabs-js": "2.82.0",
         "@fal-ai/client": "1.11.0",
         "@genfeedai/actions": "workspace:*",
         "@genfeedai/agent": "workspace:*",
@@ -1898,8 +1896,6 @@
     "@electron/universal": ["@electron/universal@2.0.3", "", { "dependencies": { "@electron/asar": "^3.3.1", "@malept/cross-spawn-promise": "^2.0.0", "debug": "^4.3.1", "dir-compare": "^4.2.0", "fs-extra": "^11.1.1", "minimatch": "^9.0.3", "plist": "^3.1.0" } }, "sha512-Wn9sPYIVFRFl5HmwMJkARCCf7rqK/EurkfQ/rJZ14mHP3iYTjZSIOSVonEAnhWeAXwtw7zOekGRlc6yTtZ0t+g=="],
 
     "@electron/windows-sign": ["@electron/windows-sign@1.2.2", "", { "dependencies": { "cross-dirname": "^0.1.0", "debug": "^4.3.4", "fs-extra": "^11.1.1", "minimist": "^1.2.8", "postject": "^1.0.0-alpha.6" }, "bin": { "electron-windows-sign": "bin/electron-windows-sign.js" } }, "sha512-dfZeox66AvdPtb2lD8OsIIQh12Tp0GNCRUDfBHIKGpbmopZto2/A8nSpYYLoedPIHpqkeblZ/k8OV0Gy7PYuyQ=="],
-
-    "@elevenlabs/elevenlabs-js": ["@elevenlabs/elevenlabs-js@2.82.0", "", { "dependencies": { "ws": "^8.18.3" } }, "sha512-dK5uWXE3wYot4nQ2LR1cPJsqNYRVeCzdqSzJ1S25PXUW+cplrt3rTknN6RHwXQRyQQjauTTeOdxYdG3ajWAbQw=="],
 
     "@eloqnt/config": ["@eloqnt/config@0.1.2", "", {}, "sha512-0pdjiCFur3M1fxuoPIoLS/ElTNerOdmkjToiLi399ITOLE/HRvHxJ5OjuOPQqPIZcbYXr2+WAWu3dnXMjt/WZg=="],
 

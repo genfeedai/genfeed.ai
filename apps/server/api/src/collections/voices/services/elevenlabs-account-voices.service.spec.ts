@@ -2,10 +2,10 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { ElevenLabsAccountVoicesService } from '@api/collections/voices/services/elevenlabs-account-voices.service';
 import type { ExternalVoiceCatalogService } from '@api/collections/voices/services/external-voice-catalog.service';
 import type { VoicesService } from '@api/collections/voices/services/voices.service';
+import { ElevenLabsError } from '@api/services/integrations/elevenlabs/elevenlabs-error';
 import type { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
 import type { ElevenLabsConnectionService } from '@api/services/integrations/elevenlabs/services/elevenlabs-connection.service';
 import type { SharedService } from '@api/shared/services/shared/shared.service';
-import { ElevenLabsError } from '@elevenlabs/elevenlabs-js';
 import {
   IngredientCategory,
   IngredientOrigin,
