@@ -97,7 +97,7 @@
     "test:cov": "vitest run --coverage",
     "test:watch": "vitest"
   },
-  "version": "1.1.0",
+  "version": "1.1.1",
   "alias": {
     "@sentry/browser": "./dist/sentry-browser.js",
     "react": "./node_modules/react/index.js",

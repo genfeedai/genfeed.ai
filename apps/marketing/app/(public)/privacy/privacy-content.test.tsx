@@ -239,12 +239,22 @@ describe('PrivacyContent browser extension disclosure', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /On X and YouTube the score is worked out in your browser .* nothing is sent to show it/,
+        /On X, and on YouTube in versions before 1\.1\.1, the score is worked out in your browser .* nothing is sent to show it/,
       ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
         /post details read for X scores are held in the page’s memory only, unless you choose to save a post/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('limits the YouTube score to versions before 1.1.1', () => {
+    render(<PrivacyContent />);
+
+    expect(
+      screen.getByText(
+        /on an Instagram profile’s Reels tab and a TikTok profile it reads the view counts .* Versions before 1\.1\.1 also do this on a YouTube channel’s Videos tab\./,
       ),
     ).toBeInTheDocument();
   });
