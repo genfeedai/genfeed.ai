@@ -28,6 +28,13 @@ function createWorld(mate?: Mate) {
         role: { from: 'roleId', table: 'role', to: 'id' },
         user: { from: 'userId', table: 'user', to: 'id' },
       },
+      credential: {
+        organization: {
+          from: 'organizationId',
+          table: 'organization',
+          to: 'id',
+        },
+      },
       organization: {
         members: {
           from: 'id',
@@ -42,6 +49,12 @@ function createWorld(mate?: Mate) {
     tables.insert('role', { id: key, key });
   tables.insert('user', { id: 'owner' });
   tables.insert('organization', { id: 'org', userId: 'owner' });
+  tables.insert('credential', {
+    dataDeletionDueAt: null,
+    id: 'channel',
+    organizationId: 'org',
+    platform: 'YOUTUBE',
+  });
   tables.insert('member', {
     id: 'm-owner',
     organizationId: 'org',
@@ -64,7 +77,9 @@ function createWorld(mate?: Mate) {
   );
   const requestedAt = (id: string) =>
     tables.table('user').find((user) => user.id === id)?.deletionRequestedAt;
-  return { requestedAt, service, tables };
+  const channelDeletedOn = () =>
+    tables.table('credential')[0]?.dataDeletionDueAt;
+  return { channelDeletedOn, requestedAt, service, tables };
 }
 
 describe('UsersService account deletion requests', () => {
@@ -114,6 +129,18 @@ describe('UsersService account deletion requests', () => {
     expect(requestedAt('owner')).toBeNull();
     expect(tables.table('user').every((user) => !user.isDeleted)).toBe(true);
   });
+
+  it.each<[string, Mate | undefined, Date | null]>([
+    ['nobody else uses', undefined, new Date('2027-01-03T09:00:00Z')],
+    ['another owner keeps', { role: MemberRole.OWNER }, null],
+  ])(
+    'dates the YouTube data of a workspace %s',
+    async (_name, mate, expected) => {
+      const { channelDeletedOn, service } = createWorld(mate);
+      await service.requestAccountDeletion('owner');
+      expect(channelDeletedOn()).toEqual(expected);
+    },
+  );
 
   it('keeps the date of the first request', async () => {
     const { requestedAt, service } = createWorld();

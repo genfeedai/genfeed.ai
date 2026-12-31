@@ -85,7 +85,7 @@ export class PlatformPublishingTaskHandlers {
       [PLATFORM_SCHEDULED_TASKS.YOUTUBE_MESSAGES]: () =>
         this.youtubeMessages.syncYoutubeMessages(),
       [PLATFORM_SCHEDULED_TASKS.YOUTUBE_DATA_RETENTION]: () =>
-        this.youtubeRetention.runDaily(),
+        this.youtubeRetention.sweep(),
       [PLATFORM_SCHEDULED_TASKS.YOUTUBE_STATUS]: () =>
         this.youtubeStatus.checkScheduledYoutubeVideos(),
     } satisfies Partial<Record<SystemSweepTaskName, PlatformTaskHandler>>;

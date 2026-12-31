@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { YoutubeDataRetentionService } from '@api/collections/credentials/services/youtube-data-retention.service';
+import {
+  keepReauthorizedYoutubeData,
+  scheduleYoutubeDataDeletion,
+} from '@api/collections/credentials/utils/youtube-data-deletion-schedule.util';
 import { PrismaClient } from '@genfeedai/prisma';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -24,8 +28,16 @@ const connection = process.env.WORKFLOW_BILLING_TEST_DATABASE_URL;
 const TABLES = [
   'AccountAnalyticsSnapshot',
   'BotActivity',
+  'BreakoutBaselineReceipt',
+  'BreakoutResponse',
+  'ContentLearningBaseline',
+  'ContentLearningCheckpoint',
+  'ContentLearningReward',
   'ContentPerformance',
   'Credential',
+  'ListeningEvidence',
+  'OutlierBaselineSnapshot',
+  'OutlierPostPerformance',
   'Post',
   'PostAnalytics',
   'PostExposureObservation',
@@ -47,6 +59,8 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
   const brandId = 'brand-1';
   const dispatch = vi.fn();
   const fetchMock = vi.fn();
+  const deleteStoredObject = vi.fn();
+  const settings = { isConfigured: true };
   let pool: Pool;
   let prisma: PrismaClient;
   let service: YoutubeDataRetentionService;
@@ -81,12 +95,16 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
       ),
     });
     vi.spyOn(EncryptionUtil, 'decrypt').mockImplementation((value) => value);
+    vi.spyOn(EncryptionUtil, 'encrypt').mockImplementation((value) => value);
     vi.stubGlobal('fetch', fetchMock);
     service = new YoutubeDataRetentionService(
       prisma as never,
       { dispatch } as never,
       { error: vi.fn(), log: vi.fn(), warn: vi.fn() } as never,
-      { get: () => 'configured' } as never,
+      {
+        get: () => (settings.isConfigured ? 'configured' : undefined),
+      } as never,
+      { deleteStoredObject } as never,
     );
   }, 60_000);
 
@@ -100,8 +118,20 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
 
   beforeEach(async () => {
     dispatch.mockReset();
-    fetchMock.mockReset();
-    fetchMock.mockResolvedValue(new Response('{}', { status: 200 }));
+    deleteStoredObject.mockReset();
+    settings.isConfigured = true;
+    google({});
+    await prisma.user.deleteMany({});
+    await prisma.user.create({
+      data: {
+        email: 'operator@example.test',
+        id: 'operator-1',
+        platformRole: 'SUPERADMIN',
+      } as never,
+    });
+    await prisma.outlierPostPerformance.deleteMany({});
+    await prisma.outlierBaselineSnapshot.deleteMany({});
+    await prisma.contentLearningBaseline.deleteMany({});
     await prisma.credential.deleteMany({});
     await prisma.post.deleteMany({});
     await prisma.postAnalytics.deleteMany({});
@@ -110,6 +140,40 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
     await prisma.socialConversation.deleteMany({});
     await prisma.socialMessage.deleteMany({});
   });
+
+  /** What Google answers, by token; anything else is accepted. */
+  function google(answers: Record<string, 'down' | 'removed' | 'refused'>) {
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(
+      async (url: string, init: { body: URLSearchParams }) => {
+        const token =
+          init.body.get('token') ?? init.body.get('refresh_token') ?? '';
+        const answer = answers[token] ?? answers['*'];
+        if (answer === 'down') return new Response('{}', { status: 503 });
+        if (answer === 'refused')
+          return new Response('{"error":"invalid_client"}', { status: 401 });
+        if (answer === 'removed')
+          return new Response(
+            url.endsWith('/revoke')
+              ? '{"error":"invalid_token"}'
+              : '{"error":"invalid_grant"}',
+            { status: 400 },
+          );
+        return new Response('{"access_token":"fresh"}', { status: 200 });
+      },
+    );
+  }
+
+  const revokedTokens = () =>
+    fetchMock.mock.calls
+      .filter(([url]) => String(url).endsWith('/revoke'))
+      .map(([, init]) => init.body.get('token'));
+
+  const alertKeys = () =>
+    dispatch.mock.calls.map(([call]) => String(call.deduplicationKey));
+
+  const credential = (id: string) =>
+    prisma.credential.findUniqueOrThrow({ where: { id } });
 
   const seedCredential = (id: string, data: Record<string, unknown> = {}) =>
     prisma.credential.create({
@@ -122,6 +186,7 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
         organizationId,
         platform: 'YOUTUBE',
         refreshToken: `refresh-${id}`,
+        userId: 'user-1',
         ...data,
       } as never,
     });
@@ -204,48 +269,342 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
   const dueDate = async (id: string) =>
     (await prisma.credential.findUnique({ where: { id } }))?.dataDeletionDueAt;
 
-  it('revokes at once and dates the deletion on day 6', async () => {
-    await seedCredential('credential-1');
+  describe('a disconnect in Genfeed', () => {
+    it('revokes at once and dates the deletion a day inside the limit', async () => {
+      await seedCredential('credential-1');
 
-    await service.prepareDisconnect({ credentialId: 'credential-1' }, now);
+      await service.prepareDisconnect({ credentialId: 'credential-1' }, now);
 
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      'https://oauth2.googleapis.com/revoke',
-    );
-    expect(await dueDate('credential-1')).toEqual(inDays(6));
+      expect(revokedTokens()).toEqual(['refresh-credential-1']);
+      expect(await dueDate('credential-1')).toEqual(inDays(6));
+    });
+
+    it('stands when Google cannot be told, and is revoked by a later sweep', async () => {
+      await seedCredential('credential-1');
+      google({ '*': 'down' });
+
+      await expect(
+        service.prepareDisconnect({ credentialId: 'credential-1' }, now),
+      ).rejects.toThrow('Genfeed keeps trying');
+      expect(await dueDate('credential-1')).toEqual(inDays(6));
+
+      await service.sweep(inDays(0.5));
+      expect(await credential('credential-1')).toMatchObject({
+        refreshToken: 'refresh-credential-1',
+      });
+
+      google({});
+      await service.sweep(inDays(1));
+      expect(revokedTokens()).toEqual(['refresh-credential-1']);
+      expect(await credential('credential-1')).toMatchObject({
+        dataDeletionDueAt: inDays(6),
+        isConnected: false,
+        isDeleted: true,
+        refreshToken: null,
+      });
+    });
+
+    it('does not push back the date of an earlier disconnect in the brand', async () => {
+      await seedCredential('credential-1', {
+        dataDeletionDueAt: inDays(1),
+        isConnected: false,
+        isDeleted: true,
+        refreshToken: null,
+      });
+      await seedCredential('credential-2', { userId: 'user-2' });
+
+      await service.prepareDisconnect({ credentialId: 'credential-2' }, now);
+
+      expect(await dueDate('credential-1')).toEqual(inDays(1));
+      expect(await dueDate('credential-2')).toEqual(inDays(6));
+    });
   });
 
-  it('keeps the grant while the channel is connected elsewhere', async () => {
+  describe('sweeps that are late, missed or failing', () => {
+    const seedDisconnected = async () => {
+      await seedCredential('credential-1');
+      await service.prepareDisconnect({ credentialId: 'credential-1' }, now);
+      await prisma.credential.update({
+        data: { isConnected: false, isDeleted: true, refreshToken: null },
+        where: { id: 'credential-1' },
+      });
+      await seedChannelData('credential-1');
+    };
+
+    it('keeps the data until the date, then deletes it on the next sweep', async () => {
+      await seedDisconnected();
+
+      await service.sweep(inDays(5.99));
+      expect(await prisma.postAnalytics.count()).toBe(1);
+
+      await service.sweep(inDays(6.01));
+      expect(await prisma.postAnalytics.count()).toBe(0);
+    });
+
+    it('is inside seven days when most of the sweeps after it were missed', async () => {
+      await seedDisconnected();
+
+      await service.sweep(inDays(6.9));
+
+      expect(await prisma.postAnalytics.count()).toBe(0);
+    });
+
+    it('tries a failed deletion again and escalates before the limit', async () => {
+      await seedDisconnected();
+      await prisma.credential.update({
+        data: {
+          externalAvatar: '/local/ingredients/social-avatars/credential-1-9',
+        },
+        where: { id: 'credential-1' },
+      });
+      deleteStoredObject.mockRejectedValue(new Error('storage is down'));
+
+      await service.sweep(inDays(6));
+      expect(await prisma.postAnalytics.count()).toBe(1);
+      expect(await dueDate('credential-1')).toEqual(inDays(6));
+      expect(alertKeys()).toEqual([
+        'youtube-deletion-failed/credential-1/2027-01-06',
+      ]);
+
+      await service.sweep(inDays(6.25));
+      expect(alertKeys()).toContain('youtube-deletion-overdue/2027-01-06');
+
+      deleteStoredObject.mockResolvedValue(undefined);
+      await service.sweep(inDays(6.3));
+      expect(await prisma.postAnalytics.count()).toBe(0);
+    });
+  });
+
+  describe('access removed at Google', () => {
+    it('is found by the next sweep and gives 25 days to reconnect', async () => {
+      await seedCredential('credential-1', { isConnected: false });
+      google({ '*': 'removed' });
+
+      await service.sweep(now);
+
+      expect(await credential('credential-1')).toMatchObject({
+        dataDeletionDueAt: inDays(25),
+        refreshToken: null,
+      });
+      expect(alertKeys()).toEqual([
+        'youtube-access-removed/credential-1/2026-12-31',
+      ]);
+    });
+
+    it.each(['down', 'refused'] as const)(
+      'dates nothing when Google is %s',
+      async (answer) => {
+        await seedCredential('credential-1', { isConnected: false });
+        google({ '*': answer });
+
+        await service.sweep(now);
+
+        expect(await dueDate('credential-1')).toBeNull();
+        expect(alertKeys()).toEqual([
+          'youtube-connection-check-failed/credential-1',
+        ]);
+      },
+    );
+
+    it('dates nothing without a refresh token to ask Google with', async () => {
+      await seedCredential('credential-1', {
+        isConnected: false,
+        refreshToken: null,
+      });
+
+      await service.sweep(now);
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(await dueDate('credential-1')).toBeNull();
+    });
+
+    it('dates nothing when the Google client is not configured', async () => {
+      await seedCredential('credential-1', { isConnected: false });
+      google({ '*': 'removed' });
+      settings.isConfigured = false;
+
+      await service.sweep(now);
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(await dueDate('credential-1')).toBeNull();
+    });
+
+    it('leaves connected channels alone', async () => {
+      await seedCredential('credential-1');
+      google({ '*': 'removed' });
+
+      await service.sweep(now);
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(await dueDate('credential-1')).toBeNull();
+    });
+  });
+
+  it('does not revoke while the channel is connected somewhere else', async () => {
     await seedCredential('credential-1');
-    await seedCredential('credential-2', { brandId: 'brand-2' });
+    await seedCredential('credential-2', {
+      brandId: 'brand-2',
+      organizationId: 'org-2',
+    });
 
     await service.prepareDisconnect({ credentialId: 'credential-1' }, now);
 
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(revokedTokens()).toEqual([]);
+    expect(await dueDate('credential-1')).toEqual(inDays(6));
     expect(await dueDate('credential-2')).toBeNull();
   });
 
-  it('changes nothing and alerts when Google cannot be told', async () => {
-    await seedCredential('credential-1');
-    fetchMock.mockResolvedValue(new Response('{}', { status: 500 }));
-    await prisma.user.deleteMany({});
+  describe('a reconnect', () => {
+    const reconnect = (
+      data: Partial<Parameters<typeof keepReauthorizedYoutubeData>[1]> = {},
+    ) =>
+      keepReauthorizedYoutubeData(prisma as never, {
+        brandId,
+        externalId: 'channel-1',
+        id: 'credential-2',
+        organizationId,
+        ...data,
+      });
 
-    await expect(
-      service.prepareDisconnect({ credentialId: 'credential-1' }, now),
-    ).rejects.toThrow('Try again');
+    beforeEach(async () => {
+      await seedCredential('credential-1', {
+        dataDeletionDueAt: now,
+        isConnected: false,
+        isDeleted: true,
+        refreshToken: null,
+      });
+      await seedChannelData('credential-1');
+    });
+
+    it('in the same brand keeps the data', async () => {
+      await reconnect();
+      await service.deleteDueData(now);
+
+      expect(await prisma.socialMessage.count()).toBe(1);
+      expect(await dueDate('credential-1')).toBeNull();
+    });
+
+    it.each([
+      ['another brand', { brandId: 'brand-2' }],
+      ['another organization', { organizationId: 'org-2' }],
+      ['another channel', { externalId: 'channel-2' }],
+    ])('by %s does not save it', async (_name, data) => {
+      await reconnect(data);
+      await seedCredential('credential-2', data);
+      await service.deleteDueData(now);
+
+      expect(await prisma.socialMessage.count()).toBe(0);
+      expect(await credential('credential-2')).toMatchObject({
+        isConnected: true,
+      });
+    });
+  });
+
+  it('keeps the data while a colleague still has the channel in the brand', async () => {
+    await seedCredential('credential-1');
+    await seedCredential('credential-2', { userId: 'user-2' });
+    await seedChannelData('credential-1');
+
+    await service.prepareDisconnect({ credentialId: 'credential-1' }, now);
+    await prisma.credential.update({
+      data: { isConnected: false, isDeleted: true, refreshToken: null },
+      where: { id: 'credential-1' },
+    });
+    await service.sweep(inDays(6));
+
+    expect(await prisma.socialMessage.count()).toBe(1);
     expect(await dueDate('credential-1')).toBeNull();
   });
 
-  it('deletes what YouTube gave on the due date and keeps the written post', async () => {
+  it('revokes and deletes the channels of a deleted brand only', async () => {
+    await seedCredential('credential-1');
+    await seedChannelData('credential-1');
+    await seedCredential('credential-2', { brandId: 'brand-2' });
+
+    await scheduleYoutubeDataDeletion(
+      prisma as never,
+      { brandId, organizationId },
+      now,
+    );
+    await service.sweep(now);
+
+    expect(revokedTokens()).toEqual(['refresh-credential-1']);
+    expect(await dueDate('credential-1')).toEqual(inDays(6));
+    expect(await dueDate('credential-2')).toBeNull();
+
+    await service.sweep(inDays(6));
+    expect(await prisma.postAnalytics.count()).toBe(0);
+  });
+
+  it('deletes what YouTube gave, the picture and what was calculated, and keeps the written post', async () => {
     await seedCredential('credential-1', {
       dataDeletionDueAt: now,
+      externalAvatar:
+        'https://cdn.example.test/ingredients/social-avatars/credential-1-9',
       isConnected: false,
       isDeleted: true,
+      refreshToken: null,
     });
     await seedChannelData('credential-1');
+    const derived = {
+      brandId,
+      organizationId,
+      platform: 'youtube',
+      contentType: 'video',
+      accountType: 'owned',
+    };
+    for (const accountId of ['credential-1', 'credential-of-instagram']) {
+      await prisma.outlierBaselineSnapshot.create({
+        data: {
+          ...derived,
+          accountId,
+          breakoutThreshold: 5,
+          computedAt: now,
+          exclusions: {},
+          id: `snapshot-${accountId}`,
+          idempotencyKey: accountId,
+          inputFingerprint: accountId,
+          maturityMs: 1,
+          medianViews: 100,
+          minimumSampleSize: 5,
+          outlierThreshold: 2,
+          sampleSize: 9,
+          status: 'ready',
+          unknownEligibility: {},
+          windowSize: 20,
+        },
+      });
+    }
+    await prisma.contentLearningBaseline.create({
+      data: {
+        brandId,
+        configVersion: 'v1',
+        count: 3,
+        credentialId: 'credential-1',
+        cutoff: now,
+        fingerprint: 'baseline-1',
+        id: 'baseline-1',
+        medianExposure: 500,
+        organizationId,
+        samples: [500],
+        scopeKey: 'scope',
+        validity: 'valid',
+      } as never,
+    });
 
     await service.deleteDueData(now);
 
+    expect(deleteStoredObject).toHaveBeenCalledExactlyOnceWith(
+      'ingredients/social-avatars/credential-1-9',
+    );
+    expect(
+      (await prisma.outlierBaselineSnapshot.findMany()).map(({ id }) => id),
+    ).toEqual(['snapshot-credential-of-instagram']);
+    expect(await prisma.contentLearningBaseline.findFirst()).toMatchObject({
+      isDeleted: true,
+      medianExposure: 0,
+      samples: [],
+    });
     expect(await prisma.postAnalytics.count()).toBe(0);
     expect(await prisma.socialMessage.count()).toBe(0);
     expect(await prisma.socialConversation.count()).toBe(0);
@@ -259,49 +618,11 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
       externalId: null,
       url: null,
     });
-    expect(
-      await prisma.credential.findUnique({ where: { id: 'credential-1' } }),
-    ).toMatchObject({
+    expect(await credential('credential-1')).toMatchObject({
       dataDeletionDueAt: null,
+      externalAvatar: null,
       externalHandle: null,
       externalId: null,
     });
-  });
-
-  it('cancels the deletion when the channel was reconnected', async () => {
-    await seedCredential('credential-1', {
-      dataDeletionDueAt: now,
-      isConnected: false,
-      isDeleted: true,
-    });
-    await seedChannelData('credential-1');
-    await seedCredential('credential-2');
-
-    await service.deleteDueData(now);
-
-    expect(await prisma.socialMessage.count()).toBe(1);
-    expect(await dueDate('credential-1')).toBeNull();
-  });
-
-  it('dates the deletion when Google says access was removed', async () => {
-    await seedCredential('credential-1', { isConnected: false });
-    fetchMock.mockResolvedValue(
-      new Response('{"error":"invalid_grant"}', { status: 400 }),
-    );
-
-    await service.checkLostConnections(now);
-
-    expect(await dueDate('credential-1')).toEqual(inDays(25));
-  });
-
-  it('deletes nothing when the check itself fails', async () => {
-    await seedCredential('credential-1', { isConnected: false });
-    fetchMock.mockResolvedValue(
-      new Response('{"error":"invalid_client"}', { status: 401 }),
-    );
-
-    await service.checkLostConnections(now);
-
-    expect(await dueDate('credential-1')).toBeNull();
   });
 });

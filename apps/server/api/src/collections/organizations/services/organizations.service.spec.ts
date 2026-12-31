@@ -485,6 +485,23 @@ describe('OrganizationsService', () => {
       expect(validity()).toEqual([false, true]);
     });
 
+    it('dates the YouTube data of its channels only', async () => {
+      for (const organizationId of ['org_1', 'org_2'])
+        t.seed('credential', {
+          dataDeletionDueAt: null,
+          id: `channel-${organizationId}`,
+          organizationId,
+          platform: 'YOUTUBE',
+        });
+
+      await t.service.patch('org_1', { isDeleted: true });
+
+      expect(t.rows('credential').map((row) => row.dataDeletionDueAt)).toEqual([
+        expect.any(Date),
+        null,
+      ]);
+    });
+
     it('keeps the organization when its dependencies cannot be read', async () => {
       t.world.onQuery = (statement) => {
         if (statement === 'contentLearningDependency.findMany')

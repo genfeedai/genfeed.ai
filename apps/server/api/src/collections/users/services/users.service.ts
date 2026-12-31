@@ -1,3 +1,4 @@
+import { scheduleYoutubeDataDeletion } from '@api/collections/credentials/utils/youtube-data-deletion-schedule.util';
 import type { AdminUpdateUserProfileDto } from '@api/collections/users/dto/admin-update-user-profile.dto';
 import { CreateUserDto } from '@api/collections/users/dto/create-user.dto';
 import { UpdateUserDto } from '@api/collections/users/dto/update-user.dto';
@@ -113,9 +114,32 @@ export class UsersService extends BaseService<
       throw new ConflictException(
         'Transfer ownership of shared workspaces before requesting deletion.',
       );
-    await this.prisma.user.updateMany({
-      where: { id: userId, isDeleted: false, deletionRequestedAt: null },
-      data: { deletionRequestedAt: new Date() },
+    const requestedAt = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.user.updateMany({
+        where: { id: userId, isDeleted: false, deletionRequestedAt: null },
+        data: { deletionRequestedAt: requestedAt },
+      });
+      if (count === 0) return;
+      // Workspaces nobody else uses end with the account. YouTube allows 7 days
+      // from this request, so their channels do not wait for the operator.
+      await scheduleYoutubeDataDeletion(
+        tx,
+        {
+          organization: {
+            members: {
+              none: {
+                userId: { not: userId },
+                isDeleted: false,
+                isActive: true,
+                user: { isDeleted: false, deletionRequestedAt: null },
+              },
+              some: { userId, isDeleted: false },
+            },
+          },
+        },
+        requestedAt,
+      );
     });
     return { requested: true };
   }
