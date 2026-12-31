@@ -1,3 +1,7 @@
+import {
+  emptyListeningEvidenceRow,
+  emptySourcePostRow,
+} from '@api/collections/source-posts/utils/youtube-collected-data-deletion.util';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import {
   Prisma,
@@ -210,16 +214,7 @@ async function emptyListeningEvidence(
     for (const { id } of evidence) {
       // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
       await tx.listeningEvidence.update({
-        data: {
-          authorExternalId: null,
-          authorHandle: null,
-          contentExcerpt: null,
-          externalId: `deleted:${id}`,
-          isDeleted: true,
-          metadata: {},
-          metrics: {},
-          sourceUrl: null,
-        },
+        data: emptyListeningEvidenceRow(id),
         where: { id, organizationId },
       });
     }
@@ -249,25 +244,7 @@ async function emptyImportedPosts(
     for (const { id } of posts) {
       // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
       await tx.sourcePost.update({
-        data: {
-          authorAvatarUrl: null,
-          authorDisplayName: null,
-          authorFollowersCount: null,
-          authorHandle: null,
-          authorId: null,
-          externalId: `deleted:${id}`,
-          hashtags: [],
-          inReplyToExternalId: null,
-          isDeleted: true,
-          mediaUrls: [],
-          metrics: {},
-          publishedAt: null,
-          quotedExternalId: null,
-          raw: {},
-          sourceUrl: null,
-          text: null,
-          thumbnailUrl: null,
-        },
+        data: emptySourcePostRow(id),
         where: { id, organizationId },
       });
     }
