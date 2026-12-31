@@ -319,6 +319,28 @@ describe('IngredientQuickActions', () => {
     expect(params.handlers.onUsePrompt).toBe(onReprompt);
   });
 
+  it('passes on the way to add captions, with its name', () => {
+    const onAddCaptions = vi.fn();
+    mocks.useQuickActions.mockClear();
+
+    render(
+      <IngredientQuickActions
+        selectedIngredient={{
+          ...ingredient,
+          category: IngredientCategory.VIDEO,
+        }}
+        onAddCaptions={onAddCaptions}
+      />,
+    );
+
+    const params = mocks.useQuickActions.mock.calls.at(-1)?.[0] as {
+      copy: { addCaptions?: { label: string } };
+      handlers: { onAddCaptions?: (ingredient: IIngredient) => void };
+    };
+    expect(params.handlers.onAddCaptions).toBe(onAddCaptions);
+    expect(params.copy.addCaptions?.label).toBe('ui.quickActions.addCaptions');
+  });
+
   it('forwards isReversing loading state and treats VIDEO_EDIT as video', () => {
     mocks.useQuickActions.mockClear();
 

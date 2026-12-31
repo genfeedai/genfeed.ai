@@ -117,6 +117,11 @@ function UnavailableShellProbe() {
   );
 }
 
+function CaptionsProbe() {
+  const translate = useTranslations('pages.ingredientTabs');
+  return <span>{translate('addCaptions')}</span>;
+}
+
 function CommonProbe() {
   const translate = useTranslations('common.actions');
   return <span>{translate('save')}</span>;
@@ -187,6 +192,24 @@ describe('host global modal catalog boundary', () => {
       expect(onError).not.toHaveBeenCalled();
     },
   );
+
+  it('carries the captions dialog of an asset opened from another area', async () => {
+    navigation.pathname = '/acme/brand/workspace/overview';
+    const onError = vi.fn();
+    render(
+      hostTree(
+        <AppGlobalModalIntlBoundary kind="gallery">
+          <CaptionsProbe />
+        </AppGlobalModalIntlBoundary>,
+        onError,
+      ),
+    );
+
+    expect(
+      await screen.findByText(pages.ingredientTabs.addCaptions),
+    ).toBeTruthy();
+    expect(onError).not.toHaveBeenCalled();
+  });
 
   it.each(['brand', 'gallery'] as const)(
     'adds the bounded asset catalog to %s opened from another area',
