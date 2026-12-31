@@ -94,16 +94,20 @@ const NO_OPAQUE_ATTRIBUTE_KEYS: ReadonlySet<string> = new Set();
 
 /**
  * Attributes whose inner keys are data, not field names: a model's
- * `inputControls` (provider schema keys) and a platform setting's `flags`
- * (keys such as `seasonal_christmas`). They are cloned as received; camelCasing
- * them would rename `seasonal_christmas` to `seasonalChristmas`, which no
- * flag lookup finds.
+ * `inputControls` (provider schema keys), a platform setting's `flags` (keys
+ * such as `seasonal_christmas`), a workflow's `nodes` (step settings such as
+ * `generate_audio`) and a run's `inputValues` (names people give their inputs).
+ * They are cloned as received; camelCasing them would rename
+ * `seasonal_christmas` to `seasonalChristmas`, which no flag lookup finds, and
+ * the editor would save `generateAudio`, which the video step refuses.
  */
 const OPAQUE_ATTRIBUTE_KEYS_BY_TYPE: Readonly<
   Record<string, ReadonlySet<string>>
 > = {
   model: new Set(['inputControls']),
   platformsetting: new Set(['flags']),
+  workflow: new Set(['nodes']),
+  workflowexecution: new Set(['inputValues']),
 };
 
 function opaqueAttributeKeysOf(type: unknown): ReadonlySet<string> {
