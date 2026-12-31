@@ -72,7 +72,7 @@ export default function ClipperInputForm({
     : isSubmitting
       ? t('starting')
       : t('startClipperFactory');
-  const hint = sourceOnly ? t('importCreditsNotice') : quickStartHint;
+  const hint = sourceOnly ? t('importNotice') : quickStartHint;
   // A saved draft stays silent; only a failed save is worth interrupting for.
   const isDraftSaveFailed = draftSaveState === 'error';
 

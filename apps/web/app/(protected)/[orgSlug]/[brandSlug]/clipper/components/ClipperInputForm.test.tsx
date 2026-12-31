@@ -114,7 +114,7 @@ describe('ClipperInputForm', () => {
     expect(screen.queryByLabelText('Max clips')).toBeNull();
     expect(
       screen.getByText(
-        'Uses credits to transcribe and find highlights. No avatar videos are generated.',
+        'Transcribes the source and finds highlights. No avatar videos are generated.',
       ),
     ).toBeVisible();
     expect(props.onAnalyze).not.toHaveBeenCalled();
