@@ -83,6 +83,7 @@ vi.mock(
 
 vi.mock('@ui/quick-actions/actions/IngredientQuickActions', () => ({
   default: ({
+    onAddCaptions,
     onDelete,
     onDownload,
     onPublish,
@@ -92,6 +93,7 @@ vi.mock('@ui/quick-actions/actions/IngredientQuickActions', () => ({
     onUsePrompt,
     selectedIngredient,
   }: {
+    onAddCaptions?: (ingredient: IIngredient) => void;
     onDelete?: (ingredient: IIngredient) => void;
     onDownload?: (ingredient: IIngredient) => Promise<undefined>;
     onPublish?: (ingredient: IIngredient, platform: string) => void;
@@ -102,6 +104,12 @@ vi.mock('@ui/quick-actions/actions/IngredientQuickActions', () => ({
     selectedIngredient: IIngredient;
   }) => (
     <div>
+      <input
+        aria-label="captions-action"
+        disabled={!onAddCaptions}
+        onClick={() => onAddCaptions?.(selectedIngredient)}
+        type="checkbox"
+      />
       <input
         aria-label="delete-action"
         disabled={!onDelete}
@@ -204,6 +212,14 @@ vi.mock('@/features/library/review/ingredient-review-panel', () => ({
     </section>
   ),
 }));
+vi.mock(
+  '@/features/ingredients/components/tabs/captions/IngredientTabsCaptions',
+  () => ({
+    default: ({ ingredient: video }: { ingredient: IIngredient }) => (
+      <p>{`Captions of ${video.id}`}</p>
+    ),
+  }),
+);
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
@@ -744,6 +760,35 @@ describe('IngredientInspectorRail', () => {
     expect(refreshed).toHaveBeenCalledTimes(1);
     expect(onDeleted).toHaveBeenCalledWith(trashed);
     window.removeEventListener(LIBRARY_ASSETS_REFRESH_EVENT, refreshed);
+  });
+
+  it('opens the captions of the inspected video from its actions', async () => {
+    const video = {
+      ...ingredient,
+      category: IngredientCategory.VIDEO,
+      id: 'video-1',
+      ingredientUrl: 'https://cdn.genfeed.ai/talk.mp4',
+    } as IIngredient;
+    render(<IngredientInspectorRail ingredient={video} />);
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'captions-action' }));
+
+    expect(await screen.findByText('Captions of video-1')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText('Captions of video-1')).toBeNull();
+  });
+
+  it('leaves captions to the page of an asset in the admin', () => {
+    render(
+      <IngredientInspectorRail
+        detailHref="/admin/content/ingredients/asset-1?type=video"
+        ingredient={ingredient}
+      />,
+    );
+
+    expect(
+      screen.getByRole('checkbox', { name: 'captions-action' }),
+    ).toBeDisabled();
   });
 
   it('links See details to the asset page only when it has one', () => {

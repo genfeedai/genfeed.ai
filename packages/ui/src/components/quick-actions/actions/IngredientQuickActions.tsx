@@ -70,6 +70,7 @@ function pickActionHandlers(
   createStoryboardFromAsset: IActionHandlers['onRemixVideo'],
 ): Exhaustive<IActionHandlers> {
   return {
+    onAddCaptions: props.onAddCaptions,
     onAddTextOverlay: props.onAddTextOverlay,
     onClone: props.onClone,
     onConvertToGif: props.onConvertToGif,
@@ -258,6 +259,10 @@ function IngredientQuickActionsContent(
       translate: {
         label: translate('translate'),
         tooltip: translate('translateTooltip'),
+      },
+      addCaptions: {
+        label: translate('addCaptions'),
+        tooltip: translate('addCaptionsTooltip'),
       },
       multiply: {
         label: translate('multiply'),

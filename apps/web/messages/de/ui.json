@@ -541,6 +541,8 @@
     "repostVariantTooltip": "Eine neue Version zum erneuten Posten erstellen",
     "translate": "Übersetzen",
     "translateTooltip": "Dieses Video in andere Sprachen synchronisieren",
+    "addCaptions": "Untertitel hinzufügen",
+    "addCaptionsTooltip": "Eine Kopie mit den gesprochenen Worten im Bild erstellen",
     "multiply": "Vervielfältigen",
     "multiplyTooltip": "Versionen mit anderen Avataren und Sprachen erstellen und vergleichen",
     "resizeFormats": {

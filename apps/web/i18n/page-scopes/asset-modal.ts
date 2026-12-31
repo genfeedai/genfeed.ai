@@ -4,6 +4,7 @@ import brandDetailOverview from '../../messages/en/pages/brandDetailOverview.jso
 import brandLinks from '../../messages/en/pages/brandLinks.json';
 import brandSocialMedia from '../../messages/en/pages/brandSocialMedia.json';
 import credentialPostingTimes from '../../messages/en/pages/credentialPostingTimes.json';
+import ingredientTabs from '../../messages/en/pages/ingredientTabs.json';
 import library from '../../messages/en/pages/library.json';
 import socialWarmup from '../../messages/en/pages/socialWarmup.json';
 import studioPlayground from '../../messages/en/pages/studioPlayground.json';
@@ -15,6 +16,7 @@ const messages = {
   brandLinks,
   brandSocialMedia,
   credentialPostingTimes,
+  ingredientTabs,
   library,
   socialWarmup,
   studioPlayground,

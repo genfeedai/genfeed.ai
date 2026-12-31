@@ -541,6 +541,8 @@
     "repostVariantTooltip": "Crear una versión nueva para republicar",
     "translate": "Traducir",
     "translateTooltip": "Doblar este vídeo a otros idiomas",
+    "addCaptions": "Añadir subtítulos",
+    "addCaptionsTooltip": "Crear una copia con las palabras habladas sobre la imagen",
     "multiply": "Multiplicar",
     "multiplyTooltip": "Crear versiones con otros avatares e idiomas y compararlas",
     "resizeFormats": {

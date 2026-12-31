@@ -12,6 +12,8 @@
   "createdBy": "Created By",
   "someMetadataValuesAreMissing": "Some metadata values are missing or zero. Please refresh the data to update the metadata information.",
   "refreshMetadata": "Refresh metadata",
+  "addCaptions": "Add captions",
+  "addCaptionsDescription": "Make a copy of this video with the spoken words on the picture. The original stays as it is.",
   "generateCaption": "Generate Caption",
   "language": "Language",
   "selectLanguage": "Select language",
