@@ -161,35 +161,24 @@ export interface ApifyInstagramPost {
   url?: string;
 }
 
-/**
- * LinkedIn profile post from Apify's `curious_coder/linkedin-profile-scraper`.
- *
- * The actor's exact output schema has not been confirmed against a live run
- * from this repo, so every field is optional and the caller (ApifySocialProvider)
- * reads through defensive helpers rather than trusting any single field name.
- */
+/** A post from Apify's `harvestapi/linkedin-profile-posts`. */
 export interface ApifyLinkedInPost {
-  id?: string;
-  urn?: string;
-  url?: string;
-  postUrl?: string;
-  text?: string;
-  commentary?: string;
-  postedAt?: string;
-  date?: string;
-  publishedAt?: string;
-  likesCount?: number;
-  numLikes?: number;
-  commentsCount?: number;
-  numComments?: number;
-  sharesCount?: number;
-  numShares?: number;
-  authorName?: string;
-  authorFullName?: string;
-  authorUrl?: string;
-  imageUrl?: string;
-  images?: string[];
-  videoUrl?: string;
+  id: string;
+  linkedinUrl?: string;
+  content?: string | null;
+  author?: {
+    name?: string;
+    /** The profile headline. */
+    info?: string;
+    avatar?: { url?: string } | null;
+  };
+  /** `date` is an ISO string. */
+  postedAt?: { date?: string };
+  postImages?: Array<{ url?: string }>;
+  postVideo?: { thumbnailUrl?: string; videoUrl?: string };
+  article?: { image?: { url?: string } | null };
+  document?: { coverPages?: Array<{ imageUrls?: string[] }> };
+  engagement?: { likes?: number; comments?: number; shares?: number };
 }
 
 /**

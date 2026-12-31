@@ -10,18 +10,18 @@ import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 const BRAND_READ_PREFIX = 'trends:brand-read';
 const BRAND_NICHE_CLAIM_PREFIX = 'trends:brand-niche-claim';
 
-/** A brand that read its trends this recently is still worth a daily niche search. */
+/** A brand that read its trends this recently is still worth a scheduled niche search. */
 export const BRAND_READ_WINDOW_SECONDS = 7 * 24 * 60 * 60;
 /**
  * One niche search per brand in this window, scheduled or on demand, even when
  * it finds nothing: a brand whose search comes back empty cannot start a paid
- * run on every read, and a retried daily refresh does not buy it twice. Half a
- * day, so the next daily refresh always finds the claim expired.
+ * run on every read, and a retried refresh does not buy it twice. Half a
+ * day, so the next scheduled refresh always finds the claim expired.
  */
 export const BRAND_NICHE_CLAIM_SECONDS = 12 * 60 * 60;
 
 /**
- * Remembers which brands looked at their Trends feed lately. The daily niche
+ * Remembers which brands looked at their Trends feed lately. The niche
  * search is billed per run, so it only runs for brands that read, and the first
  * read of a brand with no niche videos claims one search for it.
  */
@@ -85,14 +85,19 @@ export class TrendBrandReadService {
 
   /**
    * A person (or an agent over MCP or the API) looked at this brand's Trends.
-   * Remembers it, so the daily niche search keeps running for the brand, and
+   * Remembers it, so the scheduled niche search keeps running for the brand, and
    * when the brand has no niche videos yet claims one search for it. The read
-   * serves the shared feed meanwhile and never waits for the search. Never
-   * throws: a read must not fail because of this.
+   * serves the shared feed meanwhile and never waits for the search. A brand
+   * with no terms to search claims nothing, so its first terms are searched on
+   * the next read. Never throws: a read must not fail because of this.
    */
   async noteRead(
     organizationId: string | undefined,
     brandId: string | undefined,
+    hasNicheTerms: (
+      organizationId: string,
+      brandId: string,
+    ) => Promise<boolean>,
     refreshNiche: (organizationId: string, brandId: string) => Promise<number>,
   ): Promise<void> {
     if (!organizationId || !brandId) return;
@@ -100,6 +105,7 @@ export class TrendBrandReadService {
       await this.recordRead(organizationId, brandId);
       if (await this.nicheVideoService.hasSnapshot(organizationId, brandId))
         return;
+      if (!(await hasNicheTerms(organizationId, brandId))) return;
       if (!(await this.claimNicheRefresh(organizationId, brandId))) return;
       void runWithApifyCaller('trends.niche-on-read', () =>
         this.scanNicheOnRead(organizationId, brandId, refreshNiche),

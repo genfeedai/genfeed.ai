@@ -42,6 +42,7 @@ import { TrendReferenceCorpusService } from '@api/collections/trends/services/tr
 import {
   brandNicheInputFrom,
   buildBrandNicheMatchTerms,
+  buildBrandNichePaidQueries,
   buildBrandNicheQueries,
   countNicheTermMatches,
   isWithinTimeframe,
@@ -803,6 +804,8 @@ export class TrendsService {
     return this.trendBrandReadService.noteRead(
       organizationId,
       brandId,
+      async (org, brand) =>
+        (await this.readPaidNicheQueries(org, brand)).length > 0,
       (org, brand) => this.fetchAndCacheBrandNicheVideos(org, brand),
     );
   }
@@ -811,7 +814,13 @@ export class TrendsService {
     return this.trendBrandReadService.hasReadRecently(organizationId, brandId);
   }
 
-  claimBrandNicheRefresh(organizationId: string, brandId: string) {
+  /** A brand with nothing to search claims nothing, so its first terms never wait. */
+  async claimBrandNicheRefresh(
+    organizationId: string,
+    brandId: string,
+  ): Promise<boolean> {
+    const queries = await this.readPaidNicheQueries(organizationId, brandId);
+    if (queries.length === 0) return false;
     return this.trendBrandReadService.claimNicheRefresh(
       organizationId,
       brandId,
@@ -820,13 +829,26 @@ export class TrendsService {
 
   /**
    * Refresh the niche videos for one brand from its keywords, hashtags and
-   * categories. Runs from the daily niche refresh for brands that read
-   * their trends, and once from the first read of a brand with none.
+   * categories. A brand with none of them is not searched. Runs on every
+   * refresh day for brands that read their trends, and once from the first
+   * read of a brand with no videos yet.
    */
   async fetchAndCacheBrandNicheVideos(
     organizationId: string,
     brandId: string,
   ): Promise<number> {
+    return this.trendBrandNicheVideoService.fetchAndCache(
+      organizationId,
+      brandId,
+      await this.readPaidNicheQueries(organizationId, brandId),
+    );
+  }
+
+  /** Empty when the brand set no terms, or does not follow TikTok trends. */
+  private async readPaidNicheQueries(
+    organizationId: string,
+    brandId: string,
+  ): Promise<string[]> {
     const [brand, preferences] = await Promise.all([
       this.brandsService.findOne({
         id: brandId,
@@ -836,20 +858,13 @@ export class TrendsService {
       this.trendPreferencesService.getPreferences(organizationId, brandId),
     ]);
     if (!brand) throw new NotFoundException('Brand');
-    const queries = buildBrandNicheQueries(
-      brandNicheInputFrom(brand, preferences),
-    );
     if (
       preferences?.platforms?.length &&
       !preferences.platforms.includes('tiktok')
     ) {
-      return 0;
+      return [];
     }
-    return this.trendBrandNicheVideoService.fetchAndCache(
-      organizationId,
-      brandId,
-      queries,
-    );
+    return buildBrandNichePaidQueries(brandNicheInputFrom(brand, preferences));
   }
 
   /**

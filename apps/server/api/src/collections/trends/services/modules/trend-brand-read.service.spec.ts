@@ -88,7 +88,31 @@ describe('TrendBrandReadService', () => {
   });
 });
 
+const hasTerms = async () => true;
+
 describe('TrendBrandReadService.noteRead', () => {
+  it('searches a brand on the first read after it set its first terms', async () => {
+    const { service } = setup();
+    const searched: string[] = [];
+    let terms: string[] = [];
+    const read = () =>
+      service.noteRead(
+        'org-1',
+        'brand-1',
+        async () => terms.length > 0,
+        async () => searched.push(...terms),
+      );
+
+    await read();
+    await settle();
+    expect(searched).toEqual([]);
+
+    terms = ['ai video'];
+    await read();
+    await settle();
+    expect(searched).toEqual(['ai video']);
+  });
+
   it('remembers the read and starts one niche search for a brand with none', async () => {
     const { service } = setup();
     const searched: string[] = [];
@@ -97,8 +121,8 @@ describe('TrendBrandReadService.noteRead', () => {
       return 12;
     };
 
-    await service.noteRead('org-1', 'brand-1', search);
-    await service.noteRead('org-1', 'brand-1', search);
+    await service.noteRead('org-1', 'brand-1', hasTerms, search);
+    await service.noteRead('org-1', 'brand-1', hasTerms, search);
     await settle();
 
     expect(searched).toEqual(['org-1/brand-1']);
@@ -111,7 +135,7 @@ describe('TrendBrandReadService.noteRead', () => {
     const { service } = setup(true, true);
     const searched: string[] = [];
 
-    await service.noteRead('org-1', 'brand-1', async (org, brand) => {
+    await service.noteRead('org-1', 'brand-1', hasTerms, async (org, brand) => {
       searched.push(`${org}/${brand}`);
       return 1;
     });
@@ -127,7 +151,7 @@ describe('TrendBrandReadService.noteRead', () => {
     const { service } = setup(false);
     const searched: string[] = [];
 
-    await service.noteRead('org-1', 'brand-1', async (org, brand) => {
+    await service.noteRead('org-1', 'brand-1', hasTerms, async (org, brand) => {
       searched.push(`${org}/${brand}`);
       return 1;
     });
@@ -139,8 +163,8 @@ describe('TrendBrandReadService.noteRead', () => {
   it('does nothing without an organization and a brand', async () => {
     const { service } = setup();
 
-    await service.noteRead('org-1', undefined, async () => 1);
-    await service.noteRead(undefined, 'brand-1', async () => 1);
+    await service.noteRead('org-1', undefined, hasTerms, async () => 1);
+    await service.noteRead(undefined, 'brand-1', hasTerms, async () => 1);
 
     await expect(service.hasReadRecently('org-1', 'brand-1')).resolves.toBe(
       false,
@@ -151,7 +175,7 @@ describe('TrendBrandReadService.noteRead', () => {
     const { service, warnings } = setup();
 
     await expect(
-      service.noteRead('org-1', 'brand-1', async () => {
+      service.noteRead('org-1', 'brand-1', hasTerms, async () => {
         throw new Error('no paid plan');
       }),
     ).resolves.toBeUndefined();

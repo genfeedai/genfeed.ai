@@ -37,35 +37,14 @@ interface ScrapedCreatorProfile {
   displayName: string;
   avatarUrl?: string;
   bio?: string;
-  followerCount: number;
-  followingCount: number;
+  /** Unset when the platform read does not report it. */
+  followerCount?: number;
+  followingCount?: number;
 }
 
 export interface ScrapeResult {
   profile: ScrapedCreatorProfile;
   posts: ScrapedPost[];
-}
-
-/** Apify curious_coder/linkedin-profile-scraper profile result */
-interface LinkedInProfileResult {
-  fullName?: string;
-  firstName?: string;
-  headline?: string;
-  profilePicture?: string;
-  followersCount?: number;
-  connectionsCount?: number;
-  posts?: LinkedInPostData[];
-}
-
-/** Apify curious_coder/linkedin-profile-scraper post data */
-interface LinkedInPostData {
-  text?: string;
-  postUrl?: string;
-  postedAt?: string;
-  reactionCount?: number;
-  commentCount?: number;
-  shareCount?: number;
-  impressionCount?: number;
 }
 
 interface InstagramPostData {
@@ -368,52 +347,45 @@ export class CreatorScraperService {
     });
 
     try {
-      const results = await runWithDefaultApifyCaller(
+      const rows = await runWithDefaultApifyCaller(
         'content-intelligence.creator-scraper',
         () =>
-          this.apifyService.runActor<LinkedInProfileResult>(
-            'curious_coder/linkedin-profile-scraper',
-            {
-              maxPosts,
-              profileUrls: [`https://linkedin.com/in/${handle}`],
-              proxyConfiguration: { useApifyProxy: true },
-            },
+          this.apifyService.getLinkedInProfilePosts(
+            `https://www.linkedin.com/in/${handle}`,
+            { limit: maxPosts },
           ),
       );
 
-      const profileData = results[0];
+      const author = rows[0]?.author;
       const profile: ScrapedCreatorProfile = {
-        avatarUrl: profileData?.profilePicture,
-        bio: profileData?.headline,
-        displayName: profileData?.fullName || handle,
-        followerCount: profileData?.followersCount || 0,
-        followingCount: profileData?.connectionsCount || 0,
+        avatarUrl: author?.avatar?.url,
+        bio: author?.info,
+        displayName: author?.name || handle,
         handle,
       };
 
-      const scrapedPosts: ScrapedPost[] = (profileData?.posts || []).map(
-        (post: LinkedInPostData) => {
-          const likes = post.reactionCount || 0;
-          const comments = post.commentCount || 0;
-          const shares = post.shareCount || 0;
-          const views = post.impressionCount || likes * 20;
-          const engagementRate =
-            views > 0 ? ((likes + comments + shares) / views) * 100 : 0;
+      const scrapedPosts: ScrapedPost[] = rows.map((post) => {
+        const likes = post.engagement?.likes || 0;
+        const comments = post.engagement?.comments || 0;
+        const shares = post.engagement?.shares || 0;
+        // LinkedIn shows impressions to the author only.
+        const views = likes * 20;
+        const engagementRate =
+          views > 0 ? ((likes + comments + shares) / views) * 100 : 0;
 
-          return {
-            comments,
-            engagementRate: Math.round(engagementRate * 100) / 100,
-            hashtags: extractHashtags(post.text || ''),
-            id: post.postUrl || String(Date.now()),
-            likes,
-            publishedAt: new Date(post.postedAt || Date.now()),
-            shares,
-            text: post.text || '',
-            url: post.postUrl,
-            views,
-          };
-        },
-      );
+        return {
+          comments,
+          engagementRate: Math.round(engagementRate * 100) / 100,
+          hashtags: extractHashtags(post.content || ''),
+          id: post.id,
+          likes,
+          publishedAt: new Date(post.postedAt?.date || Date.now()),
+          shares,
+          text: post.content || '',
+          url: post.linkedinUrl,
+          views,
+        };
+      });
 
       return { posts: scrapedPosts, profile };
     } catch (error) {
