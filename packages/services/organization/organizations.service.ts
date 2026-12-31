@@ -5,6 +5,7 @@ import {
   type OrganizationCategory,
 } from '@genfeedai/contracts';
 import { API_ENDPOINTS } from '@genfeedai/contracts/constants';
+import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
   IActivity,
   IAnalytics,
@@ -59,6 +60,18 @@ const ORGANIZATION_LIST_PAGE_SIZE = 100;
 const MEMBERSHIP_CHECK_REQUEST: AxiosRequestConfig & IHttpRequestOptions = {
   exemptFromOrganizationGate: true,
 };
+
+/**
+ * How long one read of the member's organizations may stay unanswered. Two
+ * attempts fit inside the 20 seconds a page waits for its organization; the
+ * client's own 30 seconds would outlast that wait, and Retry would join the
+ * same stuck request.
+ */
+const MY_ORGANIZATIONS_TIMEOUT_MS = 8_000;
+
+function isUnanswered(error: unknown): boolean {
+  return isRecord(error) && error.isTimeout === true;
+}
 
 /**
  * Cross-org membership summary returned by `GET /organizations?mine=true`. A bespoke
@@ -446,10 +459,17 @@ export class OrganizationsService extends BaseService<Organization> {
       return this.myOrganizationsInFlight;
     }
 
-    const request = this.instance
-      .get<MyOrganizationSummary[]>('', {
+    const read = () =>
+      this.instance.get<MyOrganizationSummary[]>('', {
         ...MEMBERSHIP_CHECK_REQUEST,
         params: { mine: true },
+        timeout: MY_ORGANIZATIONS_TIMEOUT_MS,
+      });
+    const request = read()
+      .catch((error: unknown) => {
+        // Never answered: ask once more. A refusal is not repeated.
+        if (isUnanswered(error)) return read();
+        throw error;
       })
       .then((res) =>
         // Defensive dedup by org id: a duplicate entry here renders twice in

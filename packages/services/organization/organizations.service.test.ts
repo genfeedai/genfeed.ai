@@ -1,5 +1,10 @@
 import type { JsonApiResponseDocument } from '@services/core/base.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
+import {
+  AxiosError,
+  type AxiosInstance,
+  type InternalAxiosRequestConfig,
+} from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type OrganizationListItem = {
@@ -89,6 +94,91 @@ describe('OrganizationsService', () => {
     });
   });
 
+  describe('getMyOrganizations on a connection that does not answer', () => {
+    /** The page gives up on confirming its organization after this long. */
+    const PAGE_WAIT_MS = 20_000;
+    const organization = { id: 'org_1', label: 'Org 1', slug: 'org-1' };
+
+    type Answer = (config: InternalAxiosRequestConfig) => Promise<unknown>;
+
+    /** How long the page has waited for requests nobody answered. */
+    let waitedMs = 0;
+
+    /** Ends at the request's own time limit, as a browser ends it. */
+    const neverAnswers: Answer = async (config) => {
+      waitedMs += config.timeout ?? Number.POSITIVE_INFINITY;
+      throw new AxiosError(
+        `timeout of ${config.timeout}ms exceeded`,
+        'ECONNABORTED',
+        config,
+      );
+    };
+    const answers: Answer = async (config) => ({
+      config,
+      data: [organization],
+      headers: {},
+      status: 200,
+      statusText: 'OK',
+    });
+
+    /** Answers each request in turn; the last answer repeats. */
+    function connect(...inTurn: Answer[]): { sent: () => number } {
+      let sent = 0;
+      const { instance } = service as unknown as { instance: AxiosInstance };
+      instance.defaults.adapter = (config) => {
+        const answer = inTurn[Math.min(sent, inTurn.length - 1)];
+        sent += 1;
+        return answer(config) as ReturnType<
+          Extract<
+            typeof instance.defaults.adapter,
+            (...args: never[]) => unknown
+          >
+        >;
+      };
+      return { sent: () => sent };
+    }
+
+    beforeEach(() => {
+      waitedMs = 0;
+    });
+
+    it('asks once more and returns the list while the page still waits', async () => {
+      connect(neverAnswers, answers);
+
+      await expect(service.getMyOrganizations()).resolves.toEqual([
+        organization,
+      ]);
+      expect(waitedMs).toBeLessThan(PAGE_WAIT_MS);
+    });
+
+    it('fails while the page still waits, and the next read is a new request', async () => {
+      connect(neverAnswers, neverAnswers, answers);
+
+      await expect(service.getMyOrganizations()).rejects.toMatchObject({
+        isTimeout: true,
+      });
+      expect(waitedMs).toBeLessThan(PAGE_WAIT_MS);
+      await expect(service.getMyOrganizations()).resolves.toEqual([
+        organization,
+      ]);
+    });
+
+    it('does not repeat a read the server refused', async () => {
+      const connection = connect(async (config) => {
+        throw new AxiosError('Forbidden', 'ERR_BAD_REQUEST', config, null, {
+          config,
+          data: {},
+          headers: {},
+          status: 403,
+          statusText: 'Forbidden',
+        });
+      });
+
+      await expect(service.getMyOrganizations()).rejects.toBeDefined();
+      expect(connection.sent()).toBe(1);
+    });
+  });
+
   describe('getMyOrganizations', () => {
     it('coalesces concurrent callers onto a single GET ?mine=true request', async () => {
       const { http } = installHttp(service);
@@ -142,6 +232,7 @@ describe('OrganizationsService', () => {
       expect(get).toHaveBeenCalledWith('', {
         exemptFromOrganizationGate: true,
         params: { mine: true },
+        timeout: 8_000,
       });
       expect(result.map((org) => org.id)).toEqual(['org_1', 'org_2']);
     });
