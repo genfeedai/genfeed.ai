@@ -12,13 +12,18 @@ import { brandPath } from '../../utils/app-chrome';
 
 const runsPath = brandPath(APP_ROUTES.AUTOMATION.RUNS);
 
+// The runs sit at "now", hours before the 12:00 UTC schedule. On the real clock
+// they overlap it around noon, and three events in one day column leave no
+// room for a name.
+const NOW = new Date('2026-03-25T09:00:00.000Z');
+
 const calendarRuns = [
   { id: 'run-failed', label: 'Podcast clips', status: 'FAILED' },
   { id: 'run-done', label: 'Trend scan', status: 'COMPLETED' },
 ];
 
 function buildRun({ id, label, status }: (typeof calendarRuns)[number]) {
-  const createdAt = new Date().toISOString();
+  const createdAt = NOW.toISOString();
   return buildExecutionJsonApiResource(id, {
     createdAt,
     metadata: { label },
@@ -39,7 +44,7 @@ async function fulfillRunsInWindow(route: Route): Promise<void> {
     await route.fallback();
     return;
   }
-  const createdAt = new Date().toISOString();
+  const createdAt = NOW.toISOString();
   const isInWindow = createdAt >= from && createdAt < to;
 
   await route.fulfill({
@@ -49,6 +54,7 @@ async function fulfillRunsInWindow(route: Route): Promise<void> {
 
 test.describe('Runs calendar', () => {
   test.beforeEach(async ({ authenticatedPage }) => {
+    await authenticatedPage.clock.setFixedTime(NOW);
     await mockActiveSubscription(authenticatedPage, {
       credits: 1000,
       plan: 'pro',
@@ -60,7 +66,7 @@ test.describe('Runs calendar', () => {
         id: 'workflow-reel',
         isScheduleEnabled: true,
         label: 'Clip to Reel',
-        nextRunAt: new Date(Date.now() + 3_600_000).toISOString(),
+        nextRunAt: '2026-03-25T12:00:00.000Z',
         schedule: '0 12 * * *',
         timezone: 'UTC',
       },
