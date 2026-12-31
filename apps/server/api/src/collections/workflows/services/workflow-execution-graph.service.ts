@@ -4,11 +4,10 @@ import {
   type ExecutableEdge,
   type ExecutableNode,
   type ExecutionRunResult,
+  gatherNodeInputs,
   getExecutableNodeOperationId,
-  isWorkflowEdgeActive,
   isWorkflowNodeReachable,
   type NodeExecutionResult,
-  resolveConditionBranchOutput,
   topologicalSort,
 } from '@genfeedai/workflows/engine';
 import { mapEngineNodeStatus } from './workflow-execution-status.util';
@@ -54,65 +53,7 @@ export class WorkflowExecutionGraphService {
     cache: Map<string, unknown>,
     results: NodeExecutionStates,
   ): Map<string, unknown> {
-    const inputs = new Map<string, unknown>();
-
-    for (const edge of edges) {
-      if (edge.target !== node.id || !this.isEdgeActive(edge, results)) {
-        continue;
-      }
-
-      const sourceOutput = cache.get(edge.source);
-      if (sourceOutput === undefined) {
-        continue;
-      }
-
-      const handleKey = edge.targetHandle ?? edge.source;
-      const branch = resolveConditionBranchOutput(
-        edge.sourceHandle,
-        sourceOutput,
-      );
-      if (branch.isBranch) {
-        if (branch.isTaken) {
-          this.addInput(inputs, handleKey, branch.value);
-        }
-        continue;
-      }
-      // Locked workflow inputs cache the scalar itself. Their editor handle
-      // is named value, even though there is no object property to unwrap.
-      if (
-        edge.sourceHandle === 'value' &&
-        sourceOutput !== null &&
-        typeof sourceOutput !== 'object'
-      ) {
-        this.addInput(inputs, handleKey, sourceOutput);
-        continue;
-      }
-      const sourceKey = edge.sourceHandle ?? edge.targetHandle;
-      if (
-        edge.sourceHandle !== undefined &&
-        (!sourceOutput ||
-          typeof sourceOutput !== 'object' ||
-          !(edge.sourceHandle in (sourceOutput as Record<string, unknown>)))
-      ) {
-        continue;
-      }
-      if (
-        sourceKey &&
-        sourceOutput &&
-        typeof sourceOutput === 'object' &&
-        sourceKey in (sourceOutput as Record<string, unknown>)
-      ) {
-        this.addInput(
-          inputs,
-          handleKey,
-          (sourceOutput as Record<string, unknown>)[sourceKey],
-        );
-      } else {
-        this.addInput(inputs, handleKey, sourceOutput);
-      }
-    }
-
-    return inputs;
+    return gatherNodeInputs(node, edges, cache, results);
   }
 
   getNodeDependencies(nodeId: string, edges: ExecutableEdge[]): string[] {
@@ -302,29 +243,6 @@ export class WorkflowExecutionGraphService {
       }
     }
     return undefined;
-  }
-
-  private isEdgeActive(
-    edge: ExecutableEdge,
-    results: NodeExecutionStates,
-  ): boolean {
-    return isWorkflowEdgeActive(edge, results);
-  }
-
-  private addInput(
-    inputs: Map<string, unknown>,
-    handle: string,
-    value: unknown,
-  ): void {
-    if (!inputs.has(handle)) {
-      inputs.set(handle, value);
-      return;
-    }
-    const existing = inputs.get(handle);
-    inputs.set(
-      handle,
-      Array.isArray(existing) ? [...existing, value] : [existing, value],
-    );
   }
 
   private pruneEdges(

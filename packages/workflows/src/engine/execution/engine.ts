@@ -38,12 +38,12 @@ import {
   type EngineExecutionOptions,
   type VideoGenerationGateConfig,
 } from '../video-generation-lineage';
-import { resolveConditionBranchOutput } from './branch-routing';
 import { WorkflowExecutionError } from './execution-error';
 import {
   isFailureControlledNode,
   isWorkflowEdgeActive,
 } from './failure-routing';
+import { gatherNodeInputs } from './node-inputs';
 import { planPartialExecution } from './partial-execution';
 import {
   type ReadySetInput,
@@ -348,8 +348,7 @@ export class WorkflowEngine {
     return runReadySetScheduler({
       ...input,
       callbacks: {
-        gatherInputs: (node, edges, cache, results) =>
-          this.gatherInputs(node, edges, cache, results),
+        gatherInputs: gatherNodeInputs,
         runNode: (node, inputs, executionContext, executionOptions) =>
           this.runNode(
             node,
@@ -667,80 +666,6 @@ export class WorkflowEngine {
       completedAt: undefined,
       status: 'running',
     };
-  }
-
-  private gatherInputs(
-    node: ExecutableNode,
-    edges: ExecutableWorkflow['edges'],
-    cache: Map<string, unknown>,
-    results: ReadonlyMap<string, Pick<NodeExecutionResult, 'status'>>,
-  ): Map<string, unknown> {
-    const inputs = new Map<string, unknown>();
-
-    for (const edge of edges) {
-      if (edge.target === node.id && isWorkflowEdgeActive(edge, results)) {
-        const sourceOutput = cache.get(edge.source);
-        if (sourceOutput !== undefined) {
-          const handleKey = edge.targetHandle ?? edge.source;
-          const branch = resolveConditionBranchOutput(
-            edge.sourceHandle,
-            sourceOutput,
-          );
-          if (branch.isBranch) {
-            if (branch.isTaken) {
-              this.addInput(inputs, handleKey, branch.value);
-            }
-            continue;
-          }
-          const sourceKey = edge.sourceHandle ?? edge.targetHandle;
-          // A named source handle that an object output does not carry is a
-          // mis-wired multi-output node, so the edge stays closed. A scalar
-          // output has no keys to name at all — the editor still stamps a
-          // handle id on it, so the whole value is delivered instead.
-          if (
-            edge.sourceHandle !== undefined &&
-            sourceOutput &&
-            typeof sourceOutput === 'object' &&
-            !(edge.sourceHandle in (sourceOutput as Record<string, unknown>))
-          ) {
-            continue;
-          }
-          if (
-            sourceKey &&
-            sourceOutput &&
-            typeof sourceOutput === 'object' &&
-            sourceKey in (sourceOutput as Record<string, unknown>)
-          ) {
-            this.addInput(
-              inputs,
-              handleKey,
-              (sourceOutput as Record<string, unknown>)[sourceKey],
-            );
-          } else {
-            this.addInput(inputs, handleKey, sourceOutput);
-          }
-        }
-      }
-    }
-
-    return inputs;
-  }
-
-  private addInput(
-    inputs: Map<string, unknown>,
-    handle: string,
-    value: unknown,
-  ): void {
-    if (!inputs.has(handle)) {
-      inputs.set(handle, value);
-      return;
-    }
-
-    const existing = inputs.get(handle);
-    inputs.set(
-      handle,
-      Array.isArray(existing) ? [...existing, value] : [existing, value],
-    );
   }
 
   estimateCredits(
