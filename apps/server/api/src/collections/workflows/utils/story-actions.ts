@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { readStreamCapped } from '@api/collections/workflows/utils/annotation-image-render.util';
-import { saveStoryAsset } from '@api/collections/workflows/utils/story-asset';
-import type { StoryAssetWrite } from '@api/collections/workflows/utils/story-asset.types';
+import {
+  type StoryAssetWrite,
+  saveStoryAsset,
+} from '@api/collections/workflows/utils/story-asset';
 import {
   generateSong,
   radioMix,
