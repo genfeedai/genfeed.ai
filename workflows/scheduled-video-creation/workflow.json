@@ -4,6 +4,15 @@
   "category": "generation",
   "description": "Generate AI videos on a schedule",
   "icon": "video",
+  "inputVariables": [
+    {
+      "key": "prompt",
+      "label": "Video prompt",
+      "description": "What happens in the video. Save it as a default to run on a schedule.",
+      "type": "text",
+      "required": true
+    }
+  ],
   "nodes": [
     {
       "id": "generate-video",
@@ -20,11 +29,13 @@
             "duration": 5,
             "fps": 30,
             "model": "kwaivgi/kling-v4-flash",
-            "prompt": "${prompt}",
             "resolution": "720p",
             "style": "cinematic"
           }
-        }
+        },
+        "inputVariableKeys": [
+          "prompt"
+        ]
       }
     }
   ],

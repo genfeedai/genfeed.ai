@@ -56,14 +56,14 @@
     {
       "id": "edge-virtual-staging-cleanup-output",
       "source": "ai-generate-image-cleanup",
-      "sourceHandle": "image",
+      "sourceHandle": "imageUrl",
       "target": "workflow-output-listing-ready",
       "targetHandle": "value"
     },
     {
       "id": "edge-virtual-staging-premium-output",
       "source": "ai-generate-image-premium",
-      "sourceHandle": "image",
+      "sourceHandle": "imageUrl",
       "target": "workflow-output-premium-staged",
       "targetHandle": "value"
     }

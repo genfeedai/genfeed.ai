@@ -100,9 +100,57 @@
     {
       "data": {
         "config": {
+          "inputName": "sourceHeadline",
+          "inputType": "text",
+          "required": false
+        },
+        "label": "Source Headline"
+      },
+      "id": "workflow-input-source-headline",
+      "position": {
+        "x": 0,
+        "y": 460
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "sourceBody",
+          "inputType": "text",
+          "required": false
+        },
+        "label": "Source Body"
+      },
+      "id": "workflow-input-source-body",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
+          "inputName": "sourceCta",
+          "inputType": "text",
+          "required": false
+        },
+        "label": "Source CTA"
+      },
+      "id": "workflow-input-source-cta",
+      "position": {
+        "x": 0,
+        "y": 740
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Analyze the source ad angle. Preserve the conversion mechanics, simplify the promise, adapt the offer to {{brandName}}, and rewrite it for a {{industry}} audience with a {{objective}} objective. Use the source signals as inspiration, not as copy.",
+            "template": "Analyze the source ad angle. Preserve the conversion mechanics, simplify the promise, adapt the offer to {{brandName}}, and rewrite it for a {{industry}} audience with a {{objective}} objective. Use the source signals as inspiration, not as copy.\n\nSource headline: {{sourceHeadline}}\nSource body: {{sourceBody}}\nSource call to action: {{sourceCta}}\n\nReturn an ad pack: three headlines, two primary texts, one call to action, and a short note on why the angle should work. If a source line is empty, do not invent what it said.",
             "variables": {}
           }
         },
@@ -119,6 +167,46 @@
     {
       "data": {
         "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 1400,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0.7
+          }
+        },
+        "inputVariableKeys": [],
+        "label": "Draft Ad Pack"
+      },
+      "id": "llm-ad-pack",
+      "position": {
+        "x": 720,
+        "y": 180
+      },
+      "type": "genfeedAction"
+    },
+    {
+      "data": {
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        },
+        "label": "Review Ad Pack"
+      },
+      "id": "review-ad-pack",
+      "position": {
+        "x": 1080,
+        "y": 180
+      },
+      "type": "reviewGate"
+    },
+    {
+      "data": {
+        "config": {
           "actionId": "workflow.collect-output",
           "parameters": {
             "outputName": "adPack"
@@ -129,7 +217,7 @@
       },
       "id": "workflow-output-ad-pack",
       "position": {
-        "x": 720,
+        "x": 1440,
         "y": 120
       },
       "type": "genfeedAction"
@@ -147,10 +235,82 @@
       },
       "id": "workflow-output-launch-prep",
       "position": {
-        "x": 720,
+        "x": 1440,
         "y": 280
       },
       "type": "genfeedAction"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-brand-name-to-prompt",
+      "source": "workflow-input-brand-name",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-ad-pattern",
+      "targetHandle": "brandName"
+    },
+    {
+      "id": "edge-industry-to-prompt",
+      "source": "workflow-input-industry",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-ad-pattern",
+      "targetHandle": "industry"
+    },
+    {
+      "id": "edge-objective-to-prompt",
+      "source": "workflow-input-objective",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-ad-pattern",
+      "targetHandle": "objective"
+    },
+    {
+      "id": "edge-source-headline-to-prompt",
+      "source": "workflow-input-source-headline",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-ad-pattern",
+      "targetHandle": "sourceHeadline"
+    },
+    {
+      "id": "edge-source-body-to-prompt",
+      "source": "workflow-input-source-body",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-ad-pattern",
+      "targetHandle": "sourceBody"
+    },
+    {
+      "id": "edge-source-cta-to-prompt",
+      "source": "workflow-input-source-cta",
+      "sourceHandle": "value",
+      "target": "ai-prompt-constructor-ad-pattern",
+      "targetHandle": "sourceCta"
+    },
+    {
+      "id": "edge-prompt-to-llm",
+      "source": "ai-prompt-constructor-ad-pattern",
+      "sourceHandle": "prompt",
+      "target": "llm-ad-pack",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-llm-to-review",
+      "source": "llm-ad-pack",
+      "sourceHandle": "text",
+      "target": "review-ad-pack",
+      "targetHandle": "caption"
+    },
+    {
+      "id": "edge-review-to-ad-pack",
+      "source": "review-ad-pack",
+      "sourceHandle": "caption",
+      "target": "workflow-output-ad-pack",
+      "targetHandle": "value"
+    },
+    {
+      "id": "edge-review-to-launch-prep",
+      "source": "review-ad-pack",
+      "sourceHandle": "caption",
+      "target": "workflow-output-launch-prep",
+      "targetHandle": "value"
     }
   ]
 }

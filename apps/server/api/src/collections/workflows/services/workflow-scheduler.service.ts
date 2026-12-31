@@ -15,6 +15,10 @@ import {
   isSchedulableTimezone,
 } from '@api/collections/workflows/utils/cron-schedule.util';
 import { retryAbortedTransaction } from '@api/collections/workflows/utils/serializable-retry.util';
+import {
+  isMissingInputValue,
+  withWorkflowBrandInput,
+} from '@api/collections/workflows/utils/workflow-brand-input.util';
 import { hasStoredWorkflowGenerationBrandSource } from '@api/collections/workflows/utils/workflow-generation-actor-admission.util';
 import {
   isCanonicalPlatformSeed,
@@ -385,7 +389,7 @@ export class WorkflowSchedulerService implements OnModuleInit {
     const defaultInputValues = this.getDefaultInputValues(workflowDocument);
     const missingRequiredInputs = this.getMissingRequiredInputKeys(
       workflowDocument,
-      defaultInputValues,
+      withWorkflowBrandInput(workflowDocument, defaultInputValues),
     );
 
     if (missingRequiredInputs.length > 0) {
@@ -642,14 +646,6 @@ export class WorkflowSchedulerService implements OnModuleInit {
     }
   }
 
-  private isMissingInputValue(value: unknown): boolean {
-    return (
-      value === undefined ||
-      value === null ||
-      (typeof value === 'string' && value.trim().length === 0)
-    );
-  }
-
   /**
    * Get default input values for a workflow
    */
@@ -679,7 +675,7 @@ export class WorkflowSchedulerService implements OnModuleInit {
           return false;
         }
 
-        return this.isMissingInputValue(inputValues[variable.key]);
+        return isMissingInputValue(inputValues[variable.key]);
       })
       .map((variable) => variable.key);
   }

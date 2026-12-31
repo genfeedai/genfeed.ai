@@ -91,9 +91,25 @@
     {
       "data": {
         "config": {
+          "inputName": "primaryChannel",
+          "inputType": "text",
+          "required": true
+        },
+        "label": "Primary Channel"
+      },
+      "id": "workflow-input-primary-channel",
+      "position": {
+        "x": 0,
+        "y": 460
+      },
+      "type": "workflowInput"
+    },
+    {
+      "data": {
+        "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Create a daily release loop brief for {{releaseName}}. Audience: {{audience}}. Notes: {{releaseNotes}}. Return: launch angle, social draft, newsletter blurb, review checklist, and next tracking task.",
+            "template": "Create a daily release loop brief for {{releaseName}}. Audience: {{audience}}. Main channel: {{primaryChannel}}. Notes: {{releaseNotes}}. Return: launch angle, social draft, newsletter blurb, review checklist, and next tracking task.",
             "variables": {}
           }
         },
@@ -187,6 +203,13 @@
       "sourceHandle": "value",
       "target": "prompt-constructor-release-loop",
       "targetHandle": "releaseNotes"
+    },
+    {
+      "id": "edge-channel-to-prompt",
+      "source": "workflow-input-primary-channel",
+      "sourceHandle": "value",
+      "target": "prompt-constructor-release-loop",
+      "targetHandle": "primaryChannel"
     },
     {
       "id": "edge-prompt-to-llm",

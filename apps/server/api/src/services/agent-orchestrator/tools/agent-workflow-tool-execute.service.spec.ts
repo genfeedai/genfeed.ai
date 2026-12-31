@@ -455,6 +455,55 @@ describe('AgentWorkflowToolExecuteService list / execute / inputs (tenant + cont
     ).not.toHaveBeenCalled();
   });
 
+  it('runs without the required inputs that have a default or are the brand', async () => {
+    workflowsService.findOne.mockResolvedValue({
+      brandId: 'brand-1',
+      id: 'wf-1',
+      inputVariables: [
+        { defaultValue: 'instagram', key: 'platform', required: true },
+        { key: 'brandId', required: true },
+        { key: 'topic', required: true },
+      ],
+    });
+    workflowExecutorService.executeManualWorkflow.mockResolvedValue({
+      executionId: 'exec-1',
+      status: 'RUNNING',
+    });
+
+    const result = await handler.executeWorkflow(
+      { inputs: { topic: 'launch' }, workflowId: 'wf-1' },
+      ctx,
+    );
+
+    expect(result).toEqual({
+      creditsUsed: 0,
+      data: { id: 'exec-1', status: 'RUNNING', workflowId: 'wf-1' },
+      success: true,
+    });
+  });
+
+  it.each([
+    [{ topic: ' ' }, 'topic'],
+    [{ platform: '', topic: 'launch' }, 'platform'],
+  ])('refuses the blank required input in %j', async (inputs, missing) => {
+    workflowsService.findOne.mockResolvedValue({
+      id: 'wf-1',
+      inputVariables: [
+        { defaultValue: 'instagram', key: 'platform', required: true },
+        { key: 'topic', required: true },
+      ],
+    });
+
+    const result = await handler.executeWorkflow(
+      { inputs, workflowId: 'wf-1' },
+      ctx,
+    );
+
+    expect(result.error).toContain(
+      `Missing required workflow inputs: ${missing}.`,
+    );
+  });
+
   it('executes a manual workflow with org/user and accepts inputs alias', async () => {
     workflowsService.findOne.mockResolvedValue({
       id: 'wf-1',

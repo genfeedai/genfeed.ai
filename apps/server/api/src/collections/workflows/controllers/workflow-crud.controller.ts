@@ -9,6 +9,7 @@ import {
 } from '@api/collections/workflows/services/system-workflow-catalog.service';
 import { WorkflowSchedulerService } from '@api/collections/workflows/services/workflow-scheduler.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
+import { assertCatalogWorkflowHasBrand } from '@api/collections/workflows/utils/catalog-workflow-brand.util';
 import { buildWorkflowListOrderBy } from '@api/collections/workflows/utils/workflow-list-order.util';
 import { buildWorkflowListWhere } from '@api/collections/workflows/utils/workflow-list-where.util';
 import { withNextRunAt } from '@api/collections/workflows/utils/workflow-next-run.util';
@@ -99,6 +100,7 @@ export class WorkflowCrudController {
     @CurrentUser() user: User,
   ): Promise<JsonApiSingleResponse> {
     return wrapError(async () => {
+      assertCatalogWorkflowHasBrand(createWorkflowDto, user.brandId);
       const workflow = await this.workflowsService.createWorkflow(
         user.userId ?? user.id,
         user.organizationId,

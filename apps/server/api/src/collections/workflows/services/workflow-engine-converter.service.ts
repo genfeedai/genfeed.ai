@@ -8,6 +8,7 @@ import {
   isHiddenSystemWorkflowMetadata,
   SYSTEM_WORKFLOW_PRINCIPAL_ID,
 } from '@api/collections/workflows/system-workflow.contract';
+import { withWorkflowBrandInput } from '@api/collections/workflows/utils/workflow-brand-input.util';
 import { resolveWorkflowCreditCosts } from '@api/collections/workflows/utils/workflow-credit-estimate.util';
 import { isWorkflowInputNodeType } from '@api/collections/workflows/workflow-node-predicates';
 import { isPersistableWorkflowNodeType } from '@api/collections/workflows/workflow-version-definition';
@@ -418,13 +419,14 @@ export function prepareWorkflowRunGraph(
   options?: { selectedNodeIds?: readonly string[] },
 ) {
   const definition = converter.convertToExecutableWorkflow(document);
+  const runInputs = withWorkflowBrandInput(document, inputValues);
   try {
-    const plan = planWorkflowInputVariations(definition, inputValues);
+    const plan = planWorkflowInputVariations(definition, runInputs);
     return {
       workflow: converter.applyRuntimeInputValues(
         document,
         plan.workflow,
-        inputValues,
+        runInputs,
         options,
       ),
       skippedNodes: definition.nodes.filter((node) =>

@@ -872,6 +872,19 @@ describe('WorkflowSchedulerService', () => {
       expect(world.failedRuns).toEqual([]);
     });
 
+    it('runs a workflow that only lacks its brand input, as its own brand', async () => {
+      const world = createWorld();
+      world.addWorkflow({
+        brandId: 'brand-1',
+        inputVariables: [{ key: 'brandId', required: true }],
+      });
+
+      await world.fire();
+
+      expect(world.runs).toHaveLength(1);
+      expect(world.workflows).toMatchObject([{ isScheduleEnabled: true }]);
+    });
+
     it.each([
       ['was deleted', { isDeleted: true }],
       ['was paused', { isScheduleEnabled: false }],

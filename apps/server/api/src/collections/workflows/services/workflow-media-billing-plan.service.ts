@@ -87,6 +87,19 @@ function referenceQuoteEvidence(
     ? (prepared.referenceQuoteEvidence ?? {})
     : {};
 }
+/**
+ * A few image models have a prompt builder of their own instead of a brief
+ * compiler. Their input is bound to the reviewed provider contract. A model
+ * nobody registered is exempted for another reason and stays refused.
+ */
+function hasOwnPromptBuilder(prepared: WorkflowMediaProviderPlan): boolean {
+  const brief = prepared.generationBriefEvidence;
+  return (
+    prepared.actionId === 'imageGen' &&
+    brief.status === 'exempted' &&
+    brief.reason === 'legacy_prompt_builder'
+  );
+}
 function preparationContract(
   prepared: WorkflowMediaProviderPlan,
   output: WorkflowReviewedOutputContract,
@@ -95,6 +108,7 @@ function preparationContract(
   if (
     brief.modelKey !== prepared.model ||
     (brief.status !== 'compiled' &&
+      !hasOwnPromptBuilder(prepared) &&
       !(prepared.provider === 'fal' && brief.status === 'exempted')) ||
     (prepared.provider === 'fal' &&
       quoteSnapshotHash(output) !==
@@ -123,7 +137,13 @@ function preparationContract(
           }
         : prepared.provider === 'fal'
           ? prepared.schemaPreparation
-          : unavailable('Workflow generation brief contract is unresolved'),
+          : {
+              kind: 'provider-prompt-builder',
+              modelKey: prepared.model,
+              mediaKind: 'image',
+              schemaVersion: output.version,
+              adapterVersion: 1,
+            },
     reviewedOutput: output,
   };
 }
@@ -154,6 +174,7 @@ export class WorkflowMediaBillingPlanService {
     if (
       prepared.generationBriefEvidence.modelKey !== prepared.model ||
       (prepared.generationBriefEvidence.status !== 'compiled' &&
+        !hasOwnPromptBuilder(prepared) &&
         !(
           prepared.provider === 'fal' &&
           prepared.generationBriefEvidence.status === 'exempted'

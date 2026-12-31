@@ -268,9 +268,19 @@ export class InstagramInspirationService {
           {
             id: 'edge-generate-review',
             source: 'generate-instagram-remix',
-            sourceHandle: 'video',
+            sourceHandle: 'videoUrl',
             target: 'review-instagram-remix',
             targetHandle: 'media',
+          },
+        ],
+        // The template asks a customer for the idea; here it is written already.
+        inputVariables: [
+          {
+            defaultValue: prompt,
+            key: 'prompt',
+            label: 'Reel idea',
+            required: true,
+            type: 'text',
           },
         ],
         isScheduleEnabled: false,
@@ -298,6 +308,7 @@ export class InstagramInspirationService {
                 model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
                 prompt,
               },
+              inputVariableKeys: ['prompt'],
               label: 'Generate Original Reel',
             },
             id: 'generate-instagram-remix',

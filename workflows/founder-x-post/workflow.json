@@ -65,13 +65,15 @@
       "key": "proofPoint",
       "label": "Proof Point",
       "required": false,
-      "type": "text"
+      "type": "text",
+      "defaultValue": ""
     },
     {
       "key": "cta",
       "label": "CTA",
       "required": false,
-      "type": "text"
+      "type": "text",
+      "defaultValue": ""
     }
   ],
   "nodes": [
