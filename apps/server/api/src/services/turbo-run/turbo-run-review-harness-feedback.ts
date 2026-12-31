@@ -1,5 +1,6 @@
 import type { HarnessReviewFeedbackService } from '@api/services/harness/harness-review-feedback.service';
 import type { TurboRunItemFull } from '@api/services/turbo-run/turbo-run.types';
+import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
 import {
   ReviewDecision,
   ReviewRejectionReason,
@@ -49,7 +50,8 @@ export function recordTurboReviewFeedback(
   }
 
   for (const item of items) {
-    const content = item.caption ?? item.prompt;
+    // The post editor stores markup; the brand learns the words.
+    const content = htmlToText(item.caption ?? item.prompt);
     if (!content) {
       continue;
     }

@@ -46,52 +46,54 @@ export default function ReviewLineagePanel({ item }: ReviewLineagePanelProps) {
         <ReviewDetailRow label={translate('workflow')} value={workflowName} />
       </DefinitionList>
 
-      {item.opportunitySourceUrl ? (
-        <Button
-          asChild
-          size={ButtonSize.INLINE}
-          variant={ButtonVariant.LINK}
-          withWrapper={false}
-        >
-          <a
-            href={item.opportunitySourceUrl}
-            rel="noopener noreferrer"
-            target="_blank"
+      <div className="flex flex-wrap gap-x-4 gap-y-2 empty:hidden">
+        {item.opportunitySourceUrl ? (
+          <Button
+            asChild
+            size={ButtonSize.INLINE}
+            variant={ButtonVariant.LINK}
+            withWrapper={false}
           >
-            {translate('openSourceStory')}
-          </a>
-        </Button>
-      ) : null}
+            <a
+              href={item.opportunitySourceUrl}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              {translate('openSourceStory')}
+            </a>
+          </Button>
+        ) : null}
 
-      {hasRunLink ? (
-        <Button
-          asChild
-          size={ButtonSize.INLINE}
-          variant={ButtonVariant.LINK}
-          withWrapper={false}
-        >
-          <NextLink
-            href={href(
-              `${APP_ROUTES.AUTOMATION.RUNS}/${item.workflowExecutionId}`,
-            )}
+        {hasRunLink ? (
+          <Button
+            asChild
+            size={ButtonSize.INLINE}
+            variant={ButtonVariant.LINK}
+            withWrapper={false}
           >
-            {translate('openWorkflowRun')}
-          </NextLink>
-        </Button>
-      ) : null}
+            <NextLink
+              href={href(
+                `${APP_ROUTES.AUTOMATION.RUNS}/${item.workflowExecutionId}`,
+              )}
+            >
+              {translate('openWorkflowRun')}
+            </NextLink>
+          </Button>
+        ) : null}
 
-      {item.postId ? (
-        <Button
-          asChild
-          size={ButtonSize.INLINE}
-          variant={ButtonVariant.LINK}
-          withWrapper={false}
-        >
-          <NextLink href={href(getPublishingPostHref(item.postId))}>
-            {translate('openDraft')}
-          </NextLink>
-        </Button>
-      ) : null}
+        {item.postId ? (
+          <Button
+            asChild
+            size={ButtonSize.INLINE}
+            variant={ButtonVariant.LINK}
+            withWrapper={false}
+          >
+            <NextLink href={href(getPublishingPostHref(item.postId))}>
+              {translate('openDraft')}
+            </NextLink>
+          </Button>
+        ) : null}
+      </div>
     </ReviewDetailSection>
   );
 }
