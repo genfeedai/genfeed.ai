@@ -41,6 +41,7 @@
   "goLive": "Passer en direct",
   "disconnectAccountError": "Échec de la déconnexion du compte",
   "disconnectAccountDescription": "{account} cesse de publier pour cette marque. Les autres comptes sur {platform} ne sont pas affectés, et vous pourrez le reconnecter plus tard.",
+  "disconnectYoutubeAccountDescription": "{account} cesse de publier pour cette marque. L’accès Google est révoqué peu après, et les statistiques, commentaires et vidéos importées enregistrés sont supprimés au bout de 6 jours, sauf si vous le reconnectez. Les publications rédigées dans Genfeed sont conservées et les autres comptes sur {platform} ne sont pas affectés.",
   "dmReconnectBadge": "Messages privés : reconnexion requise",
   "dmReconnectHint": "Ce compte X n’a pas accès aux messages privés. Cliquez pour le reconnecter et les activer.",
   "emptyAccountsDescription": "Connectez un compte social pour publier et suivre cette marque depuis un seul endroit.",

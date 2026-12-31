@@ -1,6 +1,11 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CredentialPlatform,
+  formatPlatformLabel,
+} from '@genfeedai/contracts';
 import { isAdsOnlyConnection } from '@genfeedai/helpers/oauth/ads-only-connection.helper';
 import type {
   AccountSettingsPageProps,
@@ -152,10 +157,17 @@ export default function AccountSettingsPage({
         <Alert variant="destructive">
           <div className="flex flex-col gap-3">
             <p className="text-sm">
-              {translate('disconnectAccountDescription', {
-                account: getConnectionLabel(connection),
-                platform: connection.platform,
-              })}
+              {translate(
+                connection.platform === CredentialPlatform.YOUTUBE
+                  ? 'disconnectYoutubeAccountDescription'
+                  : 'disconnectAccountDescription',
+                {
+                  account: getConnectionLabel(connection),
+                  platform:
+                    formatPlatformLabel(connection.platform) ??
+                    connection.platform,
+                },
+              )}
             </p>
             <div className="flex justify-end gap-2">
               <Button
