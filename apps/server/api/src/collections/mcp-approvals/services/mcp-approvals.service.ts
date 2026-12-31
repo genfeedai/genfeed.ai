@@ -190,16 +190,6 @@ export class McpApprovalsService extends BaseService<
       return existing;
     }
 
-    const pendingCount = await this.delegate.count({
-      where: scopedWhere(organizationId, { status: McpApprovalStatus.PENDING }),
-    });
-
-    if (pendingCount >= MAX_PENDING_APPROVALS_PER_ORG) {
-      throw new BadRequestException(
-        `Organization has reached the maximum of ${MAX_PENDING_APPROVALS_PER_ORG} pending MCP approvals. Resolve existing requests before queueing more.`,
-      );
-    }
-
     if (needsGenerationQuote && !this.pricing) {
       throw new BadRequestException(
         'Model-specific approval pricing is unavailable.',
@@ -212,17 +202,15 @@ export class McpApprovalsService extends BaseService<
     });
     let approval: McpApproval;
     try {
-      approval = (await this.delegate.create({
-        data: {
-          arguments: args,
-          idempotencyKey,
-          organizationId,
-          status: McpApprovalStatus.PENDING,
-          toolName,
-          userId,
-          ...(pricingQuote ? { pricingQuote: toPrismaJson(pricingQuote) } : {}),
-        },
-      })) as McpApproval;
+      approval = await this.createWithinPendingCap(organizationId, {
+        arguments: toPrismaJson(args),
+        idempotencyKey,
+        organizationId,
+        status: McpApprovalStatus.PENDING,
+        toolName,
+        userId,
+        ...(pricingQuote ? { pricingQuote: toPrismaJson(pricingQuote) } : {}),
+      });
     } catch (error: unknown) {
       if (
         error !== null &&
@@ -251,6 +239,33 @@ export class McpApprovalsService extends BaseService<
 
     await this.notifyRequested(approval);
     return approval;
+  }
+
+  /**
+   * Counts and creates as one step per organization, so requests that arrive
+   * together cannot all see room for one more.
+   */
+  private createWithinPendingCap(
+    organizationId: string,
+    data: Prisma.McpApprovalUncheckedCreateInput,
+  ): Promise<McpApproval> {
+    return this.prisma.$transaction(async (transaction) => {
+      // sql-risk-audit: ignore raw-sql-review -- advisory lock only: no table or tenant data is read or written.
+      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`mcp-approvals:${organizationId}`}, 0))`;
+      const pendingCount = await transaction.mcpApproval.count({
+        where: {
+          isDeleted: false,
+          organizationId,
+          status: McpApprovalStatus.PENDING,
+        },
+      });
+      if (pendingCount >= MAX_PENDING_APPROVALS_PER_ORG) {
+        throw new BadRequestException(
+          `Organization has reached the maximum of ${MAX_PENDING_APPROVALS_PER_ORG} pending MCP approvals. Resolve existing requests before queueing more.`,
+        );
+      }
+      return await transaction.mcpApproval.create({ data });
+    });
   }
 
   /** The alert policy puts the request in the requester's bell. */
