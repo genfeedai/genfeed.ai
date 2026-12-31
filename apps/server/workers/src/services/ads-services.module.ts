@@ -1,5 +1,6 @@
 import { AdCreativeMappingsService } from '@api/collections/ad-creative-mappings/services/ad-creative-mappings.service';
 import { AdPerformanceService } from '@api/collections/ad-performance/services/ad-performance.service';
+import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { SERVER_TOKENS } from '@api/server.dependencies';
 import { MetaAdsService } from '@api/services/integrations/meta-ads/services/meta-ads.service';
 import { LoggerModule } from '@libs/logger/logger.module';
@@ -17,7 +18,11 @@ const ADS_SERVICES = [
 
 @Module({
   exports: [...ADS_SERVICES],
-  imports: [HttpModule, LoggerModule, PrismaModule],
+  imports: [
+    HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS }),
+    LoggerModule,
+    PrismaModule,
+  ],
   providers: [
     ...ADS_SERVICES,
     { provide: SERVER_TOKENS.logger, useExisting: LoggerService },

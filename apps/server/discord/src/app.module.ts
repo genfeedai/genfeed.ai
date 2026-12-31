@@ -7,6 +7,7 @@ import {
   type HealthContributor,
 } from '@libs/health/health-contributor.interface';
 import { RedisModule } from '@libs/redis/redis.module';
+import { BOT_HTTP_TIMEOUT_MS } from '@libs/utils/http/promise-http-adapter.util';
 import { HttpModule } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 import { SentryModule } from '@sentry/nestjs/setup';
@@ -16,7 +17,7 @@ import { SentryModule } from '@sentry/nestjs/setup';
   imports: [
     SentryModule.forRoot(),
     ConfigModule,
-    HttpModule,
+    HttpModule.register({ timeout: BOT_HTTP_TIMEOUT_MS }),
     RedisModule.forRoot({
       configModule: ConfigModule,
       configService: ConfigService,
