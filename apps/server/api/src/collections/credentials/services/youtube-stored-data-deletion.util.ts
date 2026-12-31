@@ -12,8 +12,8 @@ const BATCH_SIZE = 500;
  * Runs in the caller's transaction, so a failure deletes nothing.
  *
  * Posts written in Genfeed stay, without their YouTube ids and numbers.
- * Imported posts and exposure readings keep an emptied row, because other
- * records require them to exist.
+ * Imported posts, exposure readings and what was calculated from them keep an
+ * emptied row where other records require it to exist.
  */
 export const deleteStoredYoutubeData = traced(
   'deleteStoredYoutubeData',
@@ -34,6 +34,7 @@ export const deleteStoredYoutubeData = traced(
     await emptyImportedPosts(tx, organizationId, sourceIds);
     await deleteComments(tx, organizationId, credentialIds, sourceIds);
     await emptyExposureReadings(tx, organizationId, credentialIds);
+    await deleteDerivedRows(tx, organizationId, credentialIds, sourceIds);
 
     // sql-risk-audit: ignore bulk-write-tenant-review -- Erasure bound to the organizationId in the where clause; must include soft-deleted rows.
     // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
@@ -117,6 +118,115 @@ export const deleteStoredYoutubeData = traced(
     });
   },
 );
+
+/** Baselines, scores, breakouts and learning evidence made from the channel. */
+async function deleteDerivedRows(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  credentialIds: string[],
+  sourceIds: string[],
+): Promise<void> {
+  const accounts = {
+    accountId: { in: [...credentialIds, ...sourceIds] },
+    organizationId,
+  };
+  const owned = { credentialId: { in: credentialIds }, organizationId };
+  // sql-risk-audit: ignore bulk-write-tenant-review -- Erasure bound to the organizationId in the where clause; must include soft-deleted rows.
+  // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
+  await tx.outlierPostPerformance.deleteMany({ where: accounts });
+  // sql-risk-audit: ignore bulk-write-tenant-review -- Erasure bound to the organizationId in the where clause; must include soft-deleted rows.
+  // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
+  await tx.outlierBaselineSnapshot.deleteMany({ where: accounts });
+  // sql-risk-audit: ignore bulk-write-tenant-review -- Erasure bound to the organizationId in the where clause; must include soft-deleted rows.
+  // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
+  await tx.breakoutBaselineReceipt.updateMany({
+    data: { evaluation: {}, isDeleted: true },
+    where: owned,
+  });
+  // sql-risk-audit: ignore bulk-write-tenant-review -- Erasure bound to the organizationId in the where clause; must include soft-deleted rows.
+  // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
+  await tx.contentLearningCheckpoint.updateMany({
+    data: { isDeleted: true, measurement: {} },
+    where: owned,
+  });
+  // sql-risk-audit: ignore bulk-write-tenant-review -- Erasure bound to the organizationId in the where clause; must include soft-deleted rows.
+  // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
+  await tx.contentLearningBaseline.updateMany({
+    data: { count: 0, isDeleted: true, medianExposure: 0, samples: [] },
+    where: owned,
+  });
+  // sql-risk-audit: ignore bulk-write-tenant-review -- Erasure bound to the organizationId in the where clause; must include soft-deleted rows.
+  // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
+  await tx.contentLearningReward.updateMany({
+    data: {
+      boundedComponents: {},
+      composite: null,
+      confidence: {},
+      isDeleted: true,
+      rawComponents: {},
+    },
+    where: owned,
+  });
+  await emptyListeningEvidence(tx, organizationId, sourceIds);
+  let afterId: string | undefined;
+  for (;;) {
+    // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
+    const responses = await tx.breakoutResponse.findMany({
+      orderBy: { id: 'asc' },
+      select: { id: true },
+      take: BATCH_SIZE,
+      where: { ...owned, ...(afterId ? { id: { gt: afterId } } : {}) },
+    });
+    for (const { id } of responses) {
+      // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
+      await tx.breakoutResponse.update({
+        data: { externalId: `deleted:${id}`, isDeleted: true },
+        where: { id, organizationId },
+      });
+    }
+    afterId = responses.at(-1)?.id;
+    if (responses.length < BATCH_SIZE) return;
+  }
+}
+
+async function emptyListeningEvidence(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  sourceIds: string[],
+): Promise<void> {
+  let afterId: string | undefined;
+  for (;;) {
+    // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
+    const evidence = await tx.listeningEvidence.findMany({
+      orderBy: { id: 'asc' },
+      select: { id: true },
+      take: BATCH_SIZE,
+      where: {
+        organizationId,
+        sourcePost: { sourceId: { in: sourceIds } },
+        ...(afterId ? { id: { gt: afterId } } : {}),
+      },
+    });
+    for (const { id } of evidence) {
+      // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
+      await tx.listeningEvidence.update({
+        data: {
+          authorExternalId: null,
+          authorHandle: null,
+          contentExcerpt: null,
+          externalId: `deleted:${id}`,
+          isDeleted: true,
+          metadata: {},
+          metrics: {},
+          sourceUrl: null,
+        },
+        where: { id, organizationId },
+      });
+    }
+    afterId = evidence.at(-1)?.id;
+    if (evidence.length < BATCH_SIZE) return;
+  }
+}
 
 async function emptyImportedPosts(
   tx: Prisma.TransactionClient,

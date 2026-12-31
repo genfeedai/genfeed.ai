@@ -90,6 +90,8 @@ export const MCP_STANDARD_OPT_IN_SCOPES: readonly string[] = [
   ApiKeyScope.ORGANIZATION_SETTINGS_WRITE,
   ApiKeyScope.BRAND_SETTINGS_WRITE,
   ApiKeyScope.ADS_READ,
+  ApiKeyScope.POSTS_READ,
+  ApiKeyScope.CREDENTIALS_READ,
   ...MCP_MODULE_SCOPES,
 ];
 

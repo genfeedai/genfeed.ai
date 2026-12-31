@@ -90,21 +90,21 @@ export class SeparateToolRegistry {
   }
 
   /**
-   * The workflow reads show what this connection can run here, the same list the
-   * `run_` tools come from, and nothing else in the catalog.
+   * The workflow reads show the workflows this address has a `run_` tool for and
+   * nothing else in the catalog. A connection that may only read sees them too.
    */
   private async workflowScope(name: string, args: Record<string, unknown>) {
     const operation = this.executedTool(name);
     if (WORKFLOW_LIST_OPERATIONS.has(operation)) {
-      const runnable = await this.readRunnableWorkflows();
-      return { runnableWorkflows: new Set(runnable.map(({ id }) => id)) };
+      const listed = await this.readListedWorkflows();
+      return { runnableWorkflows: new Set(listed.map(({ id }) => id)) };
     }
     // It looks a catalog workflow up by the key in `workflowId`.
     if (operation !== 'inspect_workflow') return undefined;
     const { workflowId } = args;
     const isHidden =
       (await this.readCatalog()).some(({ id }) => id === workflowId) &&
-      !(await this.readRunnableWorkflows()).some(({ id }) => id === workflowId);
+      !(await this.readListedWorkflows()).some(({ id }) => id === workflowId);
     if (isHidden) {
       throw new McpToolInputError(
         `No workflow ${String(workflowId)} can be run here.`,
@@ -116,7 +116,13 @@ export class SeparateToolRegistry {
 
   /** The catalog workflows that have a `run_` tool for this connection. */
   private async readRunnableWorkflows(): Promise<McpWorkflowToolSource[]> {
-    if (!canRunCatalogWorkflows(this.options.listStandardTools())) return [];
+    return canRunCatalogWorkflows(this.options.listStandardTools())
+      ? this.readListedWorkflows()
+      : [];
+  }
+
+  /** The catalog workflows that have a `run_` tool on this address. */
+  private async readListedWorkflows(): Promise<McpWorkflowToolSource[]> {
     return (await this.readCatalog()).filter(
       (entry) => toSeparateWorkflowTools([entry]).length > 0,
     );

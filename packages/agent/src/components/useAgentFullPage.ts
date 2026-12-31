@@ -93,7 +93,7 @@ const DEFAULT_AGENT_ACTIONS: SuggestedAction[] = [
   },
   {
     description:
-      'Turn a YouTube video, article, or URL into 3 hooks, a LinkedIn post, and visuals.',
+      'Turn an article, URL, or uploaded video into 3 hooks, a LinkedIn post, and visuals.',
     icon: createElement(Repeat2, { className: 'size-5 text-foreground/60' }),
     label: 'Repurpose a URL',
     prompt:

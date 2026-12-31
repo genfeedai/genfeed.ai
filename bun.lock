@@ -177,7 +177,7 @@
     },
     "apps/extension": {
       "name": "@genfeedai/extension",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": {
         "@genfeedai/actions": "workspace:*",
         "@genfeedai/agent": "workspace:*",
@@ -810,7 +810,7 @@
     },
     "packages/cli": {
       "name": "@genfeedai/cli",
-      "version": "0.9.9",
+      "version": "0.9.10",
       "bin": {
         "genfeed": "dist/index.js",
         "gf": "dist/index.js",

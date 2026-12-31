@@ -41,6 +41,20 @@ const termsOfService = [
     shortLabel: 'Responsibilities',
     title: 'User Brands and Responsibilities',
   },
+  {
+    content: [
+      'Genfeed’s YouTube features use YouTube API Services. By using Genfeed’s YouTube features you agree to be bound by the YouTube Terms of Service.',
+      'Genfeed does not download, extract or clip video from YouTube links. To work on a video, upload a file that you own or may use.',
+    ],
+    links: [
+      {
+        href: 'https://www.youtube.com/t/terms',
+        label: 'YouTube Terms of Service',
+      },
+    ],
+    shortLabel: 'YouTube',
+    title: 'YouTube features',
+  },
 ];
 
 const legalInfo = [
@@ -119,6 +133,17 @@ export default function TermsPage() {
                           ))}
                         </ul>
                       ) : null}
+                      {term.links?.map((link) => (
+                        <a
+                          className="mt-4 inline-block text-sm underline"
+                          href={link.href}
+                          key={link.href}
+                          rel="noreferrer"
+                          target="_blank"
+                        >
+                          {link.label}
+                        </a>
+                      ))}
                     </GridFrameCell>
                   ))}
                 </GridFrameRow>

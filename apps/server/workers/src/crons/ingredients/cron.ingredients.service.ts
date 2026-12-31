@@ -812,7 +812,7 @@ export class CronIngredientsService {
             };
 
             // Update size for both videos and images
-            if (uploadMeta.size !== undefined) {
+            if (uploadMeta.size) {
               updateData.size = uploadMeta.size;
             }
 

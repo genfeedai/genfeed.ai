@@ -1,4 +1,5 @@
 import { UsersService } from '@api/collections/users/services/users.service';
+import { guardTenant } from '@api/shared/testing/guard-tenant';
 import {
   createInMemoryPrisma,
   createInMemoryTables,
@@ -7,6 +8,7 @@ import {
 import { MemberRole } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.unmock('@genfeedai/prisma');
@@ -28,6 +30,13 @@ function createWorld(mate?: Mate) {
         role: { from: 'roleId', table: 'role', to: 'id' },
         user: { from: 'userId', table: 'user', to: 'id' },
       },
+      credential: {
+        organization: {
+          from: 'organizationId',
+          table: 'organization',
+          to: 'id',
+        },
+      },
       organization: {
         members: {
           from: 'id',
@@ -42,6 +51,12 @@ function createWorld(mate?: Mate) {
     tables.insert('role', { id: key, key });
   tables.insert('user', { id: 'owner' });
   tables.insert('organization', { id: 'org', userId: 'owner' });
+  tables.insert('credential', {
+    dataDeletionDueAt: null,
+    id: 'channel',
+    organizationId: 'org',
+    platform: 'YOUTUBE',
+  });
   tables.insert('member', {
     id: 'm-owner',
     organizationId: 'org',
@@ -59,12 +74,16 @@ function createWorld(mate?: Mate) {
     });
   }
   const service = new UsersService(
-    asPrismaService(createInMemoryPrisma(tables) as object),
+    asPrismaService(
+      createInMemoryPrisma(tables, { onQuery: guardTenant }) as object,
+    ),
     createMockLogger(),
   );
   const requestedAt = (id: string) =>
     tables.table('user').find((user) => user.id === id)?.deletionRequestedAt;
-  return { requestedAt, service, tables };
+  const channelDeletedOn = () =>
+    tables.table('credential')[0]?.dataDeletionDueAt;
+  return { channelDeletedOn, requestedAt, service, tables };
 }
 
 describe('UsersService account deletion requests', () => {
@@ -113,6 +132,47 @@ describe('UsersService account deletion requests', () => {
     expect(requestedAt('mate')).toEqual(NOW);
     expect(requestedAt('owner')).toBeNull();
     expect(tables.table('user').every((user) => !user.isDeleted)).toBe(true);
+  });
+
+  it.each<[string, Mate | undefined, Date | null]>([
+    ['nobody else uses', undefined, new Date('2027-01-04T09:00:00Z')],
+    ['another owner keeps', { role: MemberRole.OWNER }, null],
+  ])(
+    'dates the YouTube data of a workspace %s',
+    async (_name, mate, expected) => {
+      const { channelDeletedOn, service } = createWorld(mate);
+      await service.requestAccountDeletion('owner');
+      expect(channelDeletedOn()).toEqual(expected);
+    },
+  );
+
+  it('covers every workspace that ends, from whichever one is open', async () => {
+    const { service, tables } = createWorld();
+    tables.insert('organization', { id: 'second', userId: 'owner' });
+    tables.insert('member', {
+      id: 'm-second',
+      organizationId: 'second',
+      roleId: MemberRole.OWNER,
+      userId: 'owner',
+    });
+    tables.insert('credential', {
+      // Access removed at Google allows longer than an account deletion does.
+      dataDeletionDueAt: new Date('2027-01-20T09:00:00Z'),
+      id: 'second-channel',
+      organizationId: 'second',
+      platform: 'YOUTUBE',
+    });
+
+    await runWithTenantContext({ organizationId: 'org' }, () =>
+      service.requestAccountDeletion('owner'),
+    );
+
+    expect(
+      tables.table('credential').map((row) => row.dataDeletionDueAt),
+    ).toEqual([
+      new Date('2027-01-04T09:00:00Z'),
+      new Date('2027-01-04T09:00:00Z'),
+    ]);
   });
 
   it('keeps the date of the first request', async () => {

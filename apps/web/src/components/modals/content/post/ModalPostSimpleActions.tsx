@@ -5,6 +5,7 @@ import type { ModalPostSimpleActionsProps } from '@genfeedai/props/modals/modal.
 import ModalActions from '@ui/modals/actions/ModalActions';
 import { Button } from '@ui/primitives/button';
 import FormDateTimePicker from '@ui/primitives/date-time-picker';
+import YouTubeUploadDeclaration from '@ui/publisher/YouTubeUploadDeclaration';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -32,6 +33,7 @@ export default function ModalPostSimpleActions({
   onViewDetails,
   onViewDetailsClick,
   onCancel,
+  youtubeUpload,
 }: ModalPostSimpleActionsProps) {
   const translateText = useTranslations('ui.modalPostFields');
 
@@ -76,6 +78,13 @@ export default function ModalPostSimpleActions({
         <p className="w-full text-xs text-foreground/60">
           {translate('scheduleNeedsAccount')}
         </p>
+      ) : null}
+      {youtubeUpload && hasPublishChoices && !isHandoff && !isChannelsStep ? (
+        <YouTubeUploadDeclaration
+          isDisabled={isSubmitting}
+          madeForKids={youtubeUpload.madeForKids}
+          onMadeForKidsChange={youtubeUpload.onMadeForKidsChange}
+        />
       ) : null}
       <div className="flex justify-between w-full">
         <div className="flex gap-2">

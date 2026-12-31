@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DownloadNode } from './OutputNode';
 
@@ -38,6 +38,11 @@ vi.mock('../BaseNode', () => ({
       {children}
     </div>
   ),
+}));
+
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string) =>
+    ({ failed: 'The download failed.', openFile: 'Open the file' })[key] ?? key,
 }));
 
 vi.mock('next/image', () => ({
@@ -159,6 +164,21 @@ describe('DownloadNode', () => {
       render(<DownloadNode {...imageProps} />);
 
       expect(screen.getByText('.png')).toBeInTheDocument();
+    });
+
+    it('offers the file as a link when the download fails', async () => {
+      vi.stubGlobal('fetch', () => Promise.reject(new Error('blocked')));
+      const openWindow = vi.spyOn(window, 'open').mockReturnValue(null);
+      render(<DownloadNode {...imageProps} />);
+
+      fireEvent.click(screen.getByTestId('download-button'));
+
+      expect(
+        await screen.findByRole('link', { name: 'Open the file' }),
+      ).toHaveAttribute('href', 'https://example.com/image.png');
+      expect(openWindow).not.toHaveBeenCalled();
+      openWindow.mockRestore();
+      vi.unstubAllGlobals();
     });
   });
 

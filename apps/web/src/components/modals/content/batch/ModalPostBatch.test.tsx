@@ -29,6 +29,11 @@ vi.mock('next-intl', async () => {
   };
 });
 
+// The results view needs the real dialog that the Modal mock replaces.
+vi.mock('@/components/modals/content/batch/ModalPostBatchResultsView', () => ({
+  default: () => <p>Publish results</p>,
+}));
+
 vi.mock('@ui/modals/modal/Modal', () => ({
   default: ({
     children,
@@ -78,6 +83,11 @@ vi.mock('@genfeedai/services/organization/organizations.service', () => ({
   OrganizationsService: {
     getInstance: () => ({ getSettings: mockGetSettings }),
   },
+}));
+
+const createPost = vi.hoisted(() => vi.fn(async () => ({ id: 'post-1' })));
+vi.mock('@genfeedai/services/content/posts.service', () => ({
+  PostsService: { getInstance: () => ({ post: createPost }) },
 }));
 
 const { refreshedCredentialIds } = vi.hoisted(() => ({
@@ -465,4 +475,60 @@ describe('ModalPostBatch', () => {
       screen.queryByRole('button', { name: /^Connect/ }),
     ).not.toBeInTheDocument();
   });
+
+  it.each([
+    ["Yes, it's made for kids", { madeForKids: true }],
+    ["No, it's not made for kids", { madeForKids: false }],
+    [null, {}],
+  ])(
+    'schedules a YouTube video declaring only the answer %s',
+    async (answer, declared) => {
+      createPost.mockClear();
+      render(
+        <ModalPostBatch
+          {...defaultProps}
+          ingredient={createIngredientFixture({
+            category: IngredientCategory.VIDEO,
+            id: 'yt-video',
+          })}
+          credentials={[
+            {
+              accessTokenExpiry: new Date(
+                Date.now() + 60 * 60 * 1000,
+              ).toISOString(),
+              externalHandle: 'acme',
+              id: 'yt-account',
+              isConnected: true,
+              platform: CredentialPlatform.YOUTUBE,
+            } as unknown as ICredential,
+          ]}
+        />,
+      );
+
+      const yes = await screen.findByRole('radio', {
+        name: "Yes, it's made for kids",
+      });
+      expect(yes).not.toBeChecked();
+      if (answer) {
+        fireEvent.click(screen.getByRole('radio', { name: answer }));
+      }
+      // A channel needs a title and caption before Schedule opens up.
+      fireEvent.click(screen.getByRole('button', { name: /edit/i }));
+      fireEvent.change(screen.getByPlaceholderText('Enter title'), {
+        target: { value: 'Teaser' },
+      });
+      fireEvent.change(screen.getByPlaceholderText('Enter description'), {
+        target: { value: 'Watch this' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /^Schedule/ }));
+
+      await waitFor(() =>
+        expect(createPost).toHaveBeenCalledWith(
+          expect.objectContaining({
+            targetSettings: { privacyStatus: expect.any(String), ...declared },
+          }),
+        ),
+      );
+    },
+  );
 });

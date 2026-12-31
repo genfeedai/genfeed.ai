@@ -3,6 +3,7 @@
 import { CardPadding, CardVariant, ComponentSize } from '@genfeedai/contracts';
 import type { DownloadNodeData } from '@genfeedai/contracts/types';
 import { Button } from '@genfeedai/ui/primitives/button';
+import { InlineMessage } from '@genfeedai/ui/primitives/inline-message';
 import { Input } from '@genfeedai/ui/primitives/input';
 import LoadingOverlay from '@genfeedai/ui/primitives/loading-overlay';
 import Spinner from '@genfeedai/ui/primitives/spinner';
@@ -11,6 +12,7 @@ import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import type { NodeProps } from '@xyflow/react';
 import { Clock, Download } from 'lucide-react';
 import Image from 'next/image';
+import { useTranslations } from 'next-intl';
 import { memo, useCallback, useState } from 'react';
 import { useExecutionStore } from '../../stores/execution';
 import { useWorkflowStore } from '../../stores/workflow';
@@ -44,11 +46,13 @@ function getExtensionFromUrl(url: string, inputType: string): string {
 
 function DownloadNodeComponent(props: NodeProps) {
   const { id, data } = props;
+  const translate = useTranslations('pages.workflows.downloadNode');
   const nodeData = data as DownloadNodeData;
   const updateNodeData = useWorkflowStore((state) => state.updateNodeData);
   const edges = useWorkflowStore((state) => state.edges);
   const isRunning = useExecutionStore((state) => state.isRunning);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [failedMedia, setFailedMedia] = useState<string | null>(null);
   const isConnected = edges.some((edge) => edge.target === id);
 
   // Determine active input (image or video, whichever is connected)
@@ -74,6 +78,7 @@ function DownloadNodeComponent(props: NodeProps) {
     if (!activeMedia || isDownloading) return;
 
     setIsDownloading(true);
+    setFailedMedia(null);
     try {
       // Fetch the file as a blob to bypass cross-origin restrictions
       const response = await fetch(activeMedia);
@@ -90,8 +95,8 @@ function DownloadNodeComponent(props: NodeProps) {
       // Clean up the blob URL
       URL.revokeObjectURL(blobUrl);
     } catch (_error) {
-      // Fallback: open in new tab if fetch fails
-      window.open(activeMedia, '_blank');
+      // A tab opened after the fetch is blocked, so offer the file as a link.
+      setFailedMedia(activeMedia);
     } finally {
       setIsDownloading(false);
     }
@@ -181,6 +186,19 @@ function DownloadNodeComponent(props: NodeProps) {
               )}
               {isDownloading ? 'Downloading…' : 'Download'}
             </Button>
+            {failedMedia === activeMedia && (
+              <InlineMessage size="xs" tone="error">
+                {translate('failed')}{' '}
+                <a
+                  className="underline"
+                  href={activeMedia}
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  {translate('openFile')}
+                </a>
+              </InlineMessage>
+            )}
           </>
         ) : isConnected && isRunning ? (
           <div

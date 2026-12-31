@@ -13,6 +13,9 @@ export interface ApiRequestOptions {
   signal?: AbortSignal;
 }
 
+/** A request the server never answers must end; writing text can take minutes. */
+const REQUEST_TIMEOUT_MS = 5 * 60_000;
+
 async function createClient() {
   const baseURL = await getApiUrl();
   const apiKey = await getApiKey();
@@ -57,6 +60,7 @@ async function createClient() {
         response.status
       );
     },
+    timeout: REQUEST_TIMEOUT_MS,
   });
 }
 

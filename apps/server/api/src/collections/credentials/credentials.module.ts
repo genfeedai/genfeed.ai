@@ -10,7 +10,6 @@ import { CredentialsPublishingController } from '@api/collections/credentials/co
 import { CredentialsCoreModule } from '@api/collections/credentials/credentials-core.module';
 import { CredentialPublishingOperationsService } from '@api/collections/credentials/services/credential-publishing-operations.service';
 import { CredentialRefresherRegistry } from '@api/collections/credentials/services/credential-refresher.registry';
-import { YoutubeDataRetentionModule } from '@api/collections/credentials/youtube-data-retention.module';
 import { OrganizationsModule } from '@api/collections/organizations/organizations.module';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { ChannelVideoModule } from '@api/services/channel-video/channel-video.module';
@@ -57,7 +56,6 @@ import { Module } from '@nestjs/common';
     ThreadsModule,
     TiktokModule,
     TwitterModule,
-    YoutubeDataRetentionModule,
     YoutubeModule,
   ],
   providers: [

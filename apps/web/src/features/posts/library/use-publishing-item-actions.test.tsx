@@ -6,12 +6,13 @@ import type { PublishingContentLibraryItem } from '@/features/posts/library/publ
 import { usePublishingItemActions } from './use-publishing-item-actions';
 
 const viewer = vi.hoisted(() => ({ memberRole: 'user' }));
+const openConfirm = vi.hoisted(() => vi.fn());
 vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
   useOptionalUser: () => viewer,
 }));
 vi.mock(
   '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
-  () => ({ useConfirmModal: () => ({ openConfirm: vi.fn() }) }),
+  () => ({ useConfirmModal: () => ({ openConfirm }) }),
 );
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => path }),
@@ -36,8 +37,10 @@ const item: PublishingContentLibraryItem = {
   type: 'post',
 };
 
-function canPublishNow(role: string, post: Partial<IPost>): boolean {
-  viewer.memberRole = role;
+function overflowActions(
+  post: Partial<IPost>,
+  listed: PublishingContentLibraryItem = item,
+) {
   const { result } = renderHook(() =>
     usePublishingItemActions({
       getPostsService: vi.fn(),
@@ -50,10 +53,15 @@ function canPublishNow(role: string, post: Partial<IPost>): boolean {
       setPendingAction: vi.fn(),
     }),
   );
-  const { overflow } = result.current.renderItemActions(item).props as {
-    overflow: { id: string }[];
+  const { overflow } = result.current.renderItemActions(listed).props as {
+    overflow: { id: string; onSelect: () => void }[];
   };
-  return overflow.some(({ id }) => id === 'publish-now:release-1');
+  return overflow;
+}
+
+function canPublishNow(role: string, post: Partial<IPost>): boolean {
+  viewer.memberRole = role;
+  return overflowActions(post).some(({ id }) => id === 'publish-now:release-1');
 }
 
 describe('Publish now in the Posts list', () => {
@@ -76,5 +84,27 @@ describe('Publish now in the Posts list', () => {
 
   it('stays there for a plain member on an ordinary draft', () => {
     expect(canPublishNow('user', {})).toBe(true);
+  });
+
+  it('certifies against the YouTube Terms before publishing to YouTube', () => {
+    viewer.memberRole = 'creator';
+    overflowActions(
+      {},
+      {
+        ...item,
+        release: {
+          id: 'release-1',
+          targets: [{ id: 'post-1', platform: 'youtube' }],
+        } as unknown as IReleaseGroup,
+      },
+    )
+      .find(({ id }) => id === 'publish-now:release-1')
+      ?.onSelect();
+
+    expect(openConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining('https://www.youtube.com/t/terms'),
+      }),
+    );
   });
 });

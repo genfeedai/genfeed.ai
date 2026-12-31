@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A request the server never answers ends after five minutes instead of hanging.
 - `gf keys create` works again. It sent a key category the API rejects, so every attempt failed with a 400.
 - `genfeed admin logout` now ends the session on the server. Before, the server refused the request and the session stayed valid until it expired. If ending it fails, the command says why.
 

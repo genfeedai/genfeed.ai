@@ -1,7 +1,7 @@
 const SIDEBAR_COLLAPSED_STORAGE_PREFIX = 'genfeed:sidebar:collapsed';
 const SIDEBAR_WIDTH_STORAGE_KEY = 'genfeed:sidebar:width';
-/** Left nav rail — matches workspace density; inspector uses 256–480. */
-export const SIDEBAR_MIN_WIDTH = 220;
+/** The app rail and the menu beside it, which keeps at least 220px. */
+export const SIDEBAR_MIN_WIDTH = 268;
 export const SIDEBAR_MAX_WIDTH = 420;
 export const SIDEBAR_DEFAULT_WIDTH = 280;
 

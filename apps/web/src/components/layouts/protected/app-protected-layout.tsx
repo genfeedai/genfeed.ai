@@ -34,6 +34,7 @@ import { PageCommandsBridge } from '@/components/command-palette/page-commands-b
 import ConsentSlot from '@/components/consent/ConsentSlot';
 import OnboardingGuard from '@/components/guards/onboarding/OnboardingGuard';
 import AppLayout from '@/components/layouts/app/AppLayout';
+import { APP_RAIL_WIDTH } from '@/components/layouts/app/useAppLayout';
 import ScopeSwitcher from '@/components/menus/scope-switcher/ScopeSwitcher';
 import AppProtectedTopbar from '@/components/shell/AppProtectedTopbar';
 import AppProtectedSidebar from '@/components/shell/app-sidebar/AppProtectedSidebar';
@@ -343,7 +344,7 @@ function AppLayoutWithDynamicMenu({
     () => (
       <AppProtectedSidebar
         brandSlug={brandSlug}
-        collapsedSidebarWidth={0}
+        collapsedSidebarWidth={APP_RAIL_WIDTH}
         isAdminRoute={isAdminRoute}
         moduleMenu={moduleMenu}
         orgSlug={orgSlug}

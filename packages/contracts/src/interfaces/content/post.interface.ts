@@ -200,6 +200,8 @@ export interface IPostPlatformConfig {
   targetExecutionState: TargetExecutionState;
   visibility: PostVisibility;
   enabled: boolean;
+  /** YouTube only: the audience declaration. */
+  isMadeForKids?: boolean;
   isCredentialValid?: boolean;
   category?: PostCategory;
   isShareToFeedSelected?: boolean;

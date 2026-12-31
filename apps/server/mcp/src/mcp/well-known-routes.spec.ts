@@ -88,6 +88,8 @@ describe('registerWellKnownRoutes', () => {
         'organization-settings:write',
         'brand-settings:write',
         'ads:read',
+        'posts:read',
+        'credentials:read',
         ...MCP_MODULE_SCOPES,
       ],
     });

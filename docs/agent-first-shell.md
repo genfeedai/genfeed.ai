@@ -12,24 +12,25 @@ protected application routes use the same agent-first shell.
 ## Navigation
 
 One sidebar (`app-sidebar/AppSidebarFrame`) carries the whole app, on desktop
-and in the phone drawer. There is no app rail and no app switcher.
+and in the phone drawer: a rail with the pages, and beside it a menu. Opening a
+page changes the menu and never the rail.
 
 - The pages the person keeps come first, then More.
-- More lists the pages that are not kept, and a pin moves one into the sidebar.
-  A kept page unpins from its own row. Customize sidebar, at the end of More,
-  replaces the pages in the sidebar with a list of all of them: a checkbox
+- More lists the pages that are not kept, and a pin moves one onto the rail.
+  Customize sidebar, at the end of More, replaces that list with all of them: a checkbox
   keeps a page and its handle moves it by drag, touch or the arrow keys. The
   Apps page pins into the same list. The choice and the order are per device.
   Library, Calendar and Analytics are kept by default; Messages is not.
 - Opening a page never adds, removes or moves a row. While a page that is not
   kept is open, More is highlighted. Unpinning the open page does not leave it.
 - Until the organization's settings are read, a kept page that depends on them
-  holds its place with a placeholder that opens nothing, so the rows under it
+  holds its place with a placeholder that opens nothing, so the icons under it
   do not move. A page the organization does not have, or a failed read, closes
   the gap.
-- The threads fill the rest. Their header holds Search, Filters and New thread,
+- The menu shows the threads on the assistant, Approvals and every page without a
+  menu of its own. Their header holds Search, Filters and New thread,
   and the assistant is the first row. Snoozed and Resolved stay at the foot of the
-  list, above the account, while the other threads scroll.
+  list, while the other threads scroll.
 - A thread row leads with what the thread made last, its brand's logo when it
   made words only, or the initials of its title, and names its status under the
   title. Filters → Row size changes Large to Compact on this device. Compact
@@ -37,9 +38,8 @@ and in the phone drawer. There is no app rail and no app switcher.
   filters keeps the size. Select in a row menu starts a selection on touch.
   The toolbar checkbox selects all loaded matches in the main list. Each
   folded group has its own checkbox. Shift-click selects a range.
-- A page with its own menu replaces the whole main menu: Back on top, then the
-  section's name, its action and its items. The account row stays. Back returns
-  to the main menu.
+- A page with its own menu shows it beside the rail: the section's name, its action
+  and its items. The sidebar toggle closes the menu and leaves the rail.
 - Opening a thread scrolls its row into view once, unless it is already visible
   or the person is using the list.
 - Threads needing input come first, then work in progress, work ready for
@@ -50,9 +50,9 @@ and in the phone drawer. There is no app rail and no app switcher.
   buttons through `useSidebarClose`.
 - Search lists the sidebar's pages as "Go to …" at every width, whether the
   phone drawer is open or closed.
-- The account, by name, sits at the foot, with Settings beside it. Its menu holds
+- The account sits at the foot of the rail, under Settings. Its menu holds
   the Mac app, and Admin for superadmins.
-- Back, the pages and More are the same row. One row is highlighted at a time: in
+- One page is highlighted on the rail and one row in the menu: in
   the Library an open folder, otherwise its page.
 - Notifications and Chat keep their places in the top bar while the side panel
   loads. The bell cannot be used until the panel is ready.

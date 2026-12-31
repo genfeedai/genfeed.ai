@@ -58,6 +58,10 @@
     "undo": "Deshacer",
     "undoHint": "Deshacer (Ctrl+Z)"
   },
+  "downloadNode": {
+    "failed": "La descarga ha fallado.",
+    "openFile": "Abrir el archivo"
+  },
   "nodePalette": {
     "image": {
       "description": "Elige una imagen de la biblioteca",

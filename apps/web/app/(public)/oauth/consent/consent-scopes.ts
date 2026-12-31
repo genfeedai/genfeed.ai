@@ -12,6 +12,7 @@ import {
   Coins,
   Image as ImageIcon,
   Inbox,
+  Link2,
   type LucideIcon,
   Megaphone,
   MessageSquareText,
@@ -20,6 +21,7 @@ import {
   PenLine,
   Scissors,
   Settings,
+  StickyNote,
   SwatchBook,
   TrendingUp,
   Video,
@@ -50,14 +52,31 @@ const BEYOND_DRAFTS_SCOPES: readonly string[] = [
   'workflows:write',
 ];
 
-/** What the server would grant: the request, under the endpoint's own list. */
+/** Scopes that write posts. The API lets each one read posts and accounts. */
+const POSTING_SCOPES: readonly string[] = [
+  'posts:draft',
+  'posts:schedule',
+  'posts:approve',
+  'posts:publish',
+];
+const POSTING_READ_SCOPES: readonly string[] = [
+  'posts:read',
+  'credentials:read',
+];
+
+/**
+ * What the server would grant: the request, under the endpoint's own list. The
+ * reads that come with posting are named, so read-only access keeps them.
+ */
 export function getRequestedScopes(
   scope: string | null,
   accessMode: ReturnType<typeof resolveMcpAccessModeForResource>,
 ): string[] {
   const ceiling = getMcpSupportedScopes(accessMode);
-  return (
-    scope?.split(WHITESPACE_RUN_PATTERN).filter(Boolean) ?? ceiling
+  const requested = scope?.split(WHITESPACE_RUN_PATTERN) ?? ceiling;
+  const isPosting = requested.some((name) => POSTING_SCOPES.includes(name));
+  return Array.from(
+    new Set([...requested, ...(isPosting ? POSTING_READ_SCOPES : [])]),
   ).filter((candidate) => ceiling.includes(candidate));
 }
 
@@ -91,6 +110,7 @@ export function getAvailableAccessLevels(
 }
 
 export type ConsentTileKey =
+  | 'accounts'
   | 'ads'
   | 'analytics'
   | 'articles'
@@ -104,6 +124,7 @@ export type ConsentTileKey =
   | 'inbox'
   | 'knowledge'
   | 'motion'
+  | 'posts'
   | 'prompts'
   | 'publishing'
   | 'scheduling'
@@ -143,6 +164,8 @@ export const CONSENT_TILES: {
     key: 'articles',
     scopes: ['articles:read', 'articles:create'],
   },
+  { icon: StickyNote, key: 'posts', scopes: ['posts:read'] },
+  { icon: Link2, key: 'accounts', scopes: ['credentials:read'] },
   { icon: PenLine, key: 'drafts', scopes: ['posts:draft'] },
   { icon: CalendarClock, key: 'scheduling', scopes: ['posts:schedule'] },
   {

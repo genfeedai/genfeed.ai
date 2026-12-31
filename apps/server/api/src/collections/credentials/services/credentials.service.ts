@@ -29,7 +29,6 @@ import {
   refuseHiddenOnlyMatch,
 } from '@api/collections/credentials/utils/connected-handle-match.util';
 import { patchCredentialIfUnchanged } from '@api/collections/credentials/utils/credential-conditional-patch.util';
-import { announceCredentialDisconnect } from '@api/collections/credentials/utils/credential-disconnect.event';
 import {
   accountlessConnectionData,
   canRestartSignIn,
@@ -358,7 +357,6 @@ export class CredentialsService
 
   override async remove(id: string): Promise<CredentialDocument | null> {
     if (!id) throw new ValidationException('Document ID is required');
-    await announceCredentialDisconnect(this.eventEmitter, id);
     const removed = await runFencedLearningMutation(this.prisma, (tx, scope) =>
       removeCredentialWithLearning(
         tx,

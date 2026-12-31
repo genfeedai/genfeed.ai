@@ -74,6 +74,14 @@ describe('MCP permissions', () => {
       permissionDenial('get_insights', { scopes: ['analytics:read'] }),
     ).toBeUndefined();
   });
+  it('offers channel readiness only to a connection the API answers', () => {
+    const code = (scope: string) =>
+      permissionDenial('get_brand_publishing_readiness', { scopes: [scope] })
+        ?.code;
+    expect(code('brands:read')).toBe('insufficient_scope');
+    expect(code('credentials:read')).toBeUndefined();
+    expect(code('posts:draft')).toBeUndefined();
+  });
   it('removes gated operations and their input schemas without mutating the catalog', () => {
     const source = tools.find((t) => t.name === 'save_post');
     if (!source) throw Error('Missing save_post');

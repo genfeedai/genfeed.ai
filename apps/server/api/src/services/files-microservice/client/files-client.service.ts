@@ -230,7 +230,8 @@ export class FilesClientService {
         duration: Number(metadata.format?.duration) || 0,
         hasAudio: !!audioStream,
         height: videoStream?.height || 0,
-        size: metadata.format?.size || 0,
+        // ffprobe reports the size as text; the stored column is a whole number.
+        size: Math.round(Number(metadata.format?.size)) || 0,
         width: videoStream?.width || 0,
       };
     } catch (error: unknown) {

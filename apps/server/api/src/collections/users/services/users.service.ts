@@ -1,7 +1,9 @@
+import { scheduleYoutubeDataDeletion } from '@api/collections/credentials/utils/youtube-data-deletion-schedule.util';
 import type { AdminUpdateUserProfileDto } from '@api/collections/users/dto/admin-update-user-profile.dto';
 import { CreateUserDto } from '@api/collections/users/dto/create-user.dto';
 import { UpdateUserDto } from '@api/collections/users/dto/update-user.dto';
 import { lookupSignupIpLocation } from '@api/collections/users/utils/signup-ip-location.util';
+import { runSerializableWithRetry } from '@api/collections/workflows/utils/serializable-retry.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   BaseService,
@@ -17,6 +19,7 @@ import type {
 import type { User } from '@genfeedai/prisma';
 import type { AggregationOptions } from '@libs/interfaces/query.interface';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { ConflictException, Injectable } from '@nestjs/common';
 
@@ -113,9 +116,36 @@ export class UsersService extends BaseService<
       throw new ConflictException(
         'Transfer ownership of shared workspaces before requesting deletion.',
       );
-    await this.prisma.user.updateMany({
-      where: { id: userId, isDeleted: false, deletionRequestedAt: null },
-      data: { deletionRequestedAt: new Date() },
+    const requestedAt = new Date();
+    // Serializable: of two owners leaving at once, the second sees the first.
+    await runSerializableWithRetry(this.prisma, async (tx) => {
+      const { count } = await tx.user.updateMany({
+        where: { id: userId, isDeleted: false, deletionRequestedAt: null },
+        data: { deletionRequestedAt: requestedAt },
+      });
+      if (count === 0) return;
+      // Workspaces nobody else uses end with the account. YouTube allows 7 days
+      // from this request, so their channels do not wait for the operator.
+      // sql-risk-audit: ignore unbounded-read -- one person's own workspaces; a cap would leave some of their channels without a deletion date
+      const ending = await tx.organization.findMany({
+        select: { id: true },
+        where: {
+          members: {
+            none: {
+              userId: { not: userId },
+              isDeleted: false,
+              isActive: true,
+              user: { isDeleted: false, deletionRequestedAt: null },
+            },
+            some: { userId, isDeleted: false },
+          },
+        },
+      });
+      // The request runs in one workspace; each write names its own.
+      for (const { id: organizationId } of ending)
+        await runWithTenantContext({ organizationId }, () =>
+          scheduleYoutubeDataDeletion(tx, { organizationId }, requestedAt),
+        );
     });
     return { requested: true };
   }

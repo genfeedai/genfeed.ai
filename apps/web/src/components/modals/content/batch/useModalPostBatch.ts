@@ -404,6 +404,16 @@ export function useModalPostBatch(props: ModalPostBatchProps) {
             isShareToFeedSelected: config.isShareToFeedSelected,
             label: resolveChannelLabel(config, globalTitle),
             scheduledDate,
+            ...(config.platform === CredentialPlatform.YOUTUBE
+              ? {
+                  targetSettings: {
+                    ...(config.isMadeForKids === undefined
+                      ? {}
+                      : { madeForKids: config.isMadeForKids }),
+                    privacyStatus: config.visibility,
+                  },
+                }
+              : {}),
             ...(config.isStory
               ? {
                   targetSettings: resolveChannelTargetSettings(

@@ -6,14 +6,12 @@ import { expectConversationOutputLayout } from '../../utils/agent-output-layout'
 import { skipIfPlaywrightAuthBypassed } from '../../utils/playwright-auth-bypass';
 
 /**
- * E2E Tests for YouTube → AI Clip Factory (/clipper)
+ * E2E Tests for upload → AI Clip Factory (/clipper)
  *
  * All clipper-project and clipper-result API requests are mocked.
  */
 
 const CLIPPER_URL = brandPath(APP_ROUTES.STUDIO.CLIPPER);
-const API_ANALYZE = '**/clipper-projects/analyze';
-const API_CREATE_FROM_YOUTUBE = '**/clipper-projects/from-youtube';
 const API_PREPARE_UPLOAD = '**/clipper-projects/from-upload';
 const API_GENERATE = '**/clipper-projects/*/generate';
 const API_HIGHLIGHTS = '**/clipper-projects/*/highlights';
@@ -26,11 +24,8 @@ const API_CLIP_RESULTS = '**/clipper-results**';
 const API_CREATE_DRAFT = '**/clipper-projects/drafts';
 const API_SAVE_DRAFT = '**/clipper-projects/*/draft';
 const API_FROM_INGREDIENT = '**/clipper-projects/from-ingredient';
-const API_START_PATHS = [
-  API_ANALYZE,
-  API_CREATE_FROM_YOUTUBE,
-  API_PREPARE_UPLOAD,
-];
+const SOURCE_UPLOAD_URL =
+  'https://genfeed-e2e-uploads.s3.us-west-1.amazonaws.com/podcast.mp4';
 
 function isClipperProjectCollectionUrl(url: string): boolean {
   try {
@@ -167,10 +162,42 @@ async function mockProjectList(page: Page, projects: unknown[] = []) {
   );
 }
 
-async function mockAnalyzeRequest(page: Page) {
-  await page.route(API_ANALYZE, async (route) => {
+/** Accepts an uploaded source: prepare, storage PUT, then finalize. */
+async function mockSourceUpload(page: Page) {
+  const upload: {
+    finalizeBody: Record<string, unknown> | null;
+    isStored: boolean;
+    prepareBody: Record<string, unknown> | null;
+  } = { finalizeBody: null, isStored: false, prepareBody: null };
+
+  await page.route(API_PREPARE_UPLOAD, async (route) => {
+    upload.prepareBody = JSON.parse(route.request().postData() ?? '{}');
     await route.fulfill({
       body: JSON.stringify({
+        expiresIn: 900,
+        ingredientId: 'ingredient-upload-1',
+        projectId: MOCK_PROJECT_ID,
+        publicUrl: 'https://cdn.genfeed.ai/uploads/podcast.mp4',
+        uploadUrl: SOURCE_UPLOAD_URL,
+      }),
+      contentType: 'application/json',
+      status: 201,
+    });
+  });
+  await page.route(SOURCE_UPLOAD_URL, async (route) => {
+    upload.isStored = true;
+    await route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      status: 200,
+    });
+  });
+  await page.route(API_FINALIZE_UPLOAD, async (route) => {
+    expect(upload.isStored).toBe(true);
+    upload.finalizeBody = JSON.parse(route.request().postData() ?? '{}');
+    await route.fulfill({
+      body: JSON.stringify({
+        batchJobId: 'clipper-analysis-upload-1',
+        estimatedClips: 3,
         projectId: MOCK_PROJECT_ID,
         status: 'analyzing',
       }),
@@ -178,6 +205,21 @@ async function mockAnalyzeRequest(page: Page) {
       status: 202,
     });
   });
+
+  return upload;
+}
+
+async function chooseSourceFile(page: Page) {
+  await page.getByLabel(/audio or video file/i).setInputFiles({
+    buffer: Buffer.from('fixture-video'),
+    mimeType: 'video/mp4',
+    name: 'podcast.mp4',
+  });
+}
+
+async function importSourceFile(page: Page) {
+  await chooseSourceFile(page);
+  await page.getByRole('button', { name: /import & transcribe/i }).click();
 }
 
 async function mockHighlightsPolling(
@@ -243,7 +285,7 @@ function jsonApiDraft(saved: Record<string, unknown>) {
 async function mockDraftProject(page: Page): Promise<DraftSession> {
   const session: DraftSession = {
     isOpen: true,
-    saved: { sourceKind: 'youtube', youtubeUrl: '' },
+    saved: {},
   };
 
   await page.route(API_CREATE_DRAFT, async (route) => {
@@ -271,12 +313,10 @@ async function mockDraftProject(page: Page): Promise<DraftSession> {
       status: 200,
     });
   });
-  for (const startPath of API_START_PATHS) {
-    await page.route(startPath, async (route) => {
-      session.isOpen = false;
-      await route.fallback();
-    });
-  }
+  await page.route(API_PREPARE_UPLOAD, async (route) => {
+    session.isOpen = false;
+    await route.fallback();
+  });
   await page.route(API_PROJECT, async (route) => {
     const pathname = new URL(route.request().url()).pathname;
     if (
@@ -302,7 +342,7 @@ async function openNewProject(page: Page): Promise<DraftSession> {
   const session = await mockDraftProject(page);
 
   await page.goto(CLIPPER_URL);
-  await expect(page.getByLabel(/youtube url/i)).toBeVisible();
+  await expect(page.getByLabel(/audio or video file/i)).toBeVisible();
 
   return session;
 }
@@ -319,18 +359,17 @@ test.describe('Clip Factory', () => {
     await authenticatedPage.waitForLoadState('networkidle');
 
     await expect(authenticatedPage).toHaveURL(new RegExp(CLIPPER_URL));
-    await expect(authenticatedPage.getByLabel(/youtube url/i)).toBeVisible();
-    await expect(authenticatedPage.getByLabel(/youtube url/i)).toHaveAttribute(
-      'type',
-      'url',
-    );
+    await expect(
+      authenticatedPage.getByLabel(/audio or video file/i),
+    ).toHaveAttribute('type', 'file');
+    await expect(authenticatedPage.getByLabel(/youtube url/i)).toHaveCount(0);
     await expect(authenticatedPage.locator('#max-clips')).toHaveCount(0);
     await expect(authenticatedPage.locator('#min-virality')).toHaveCount(0);
     await expect(
       authenticatedPage.getByRole('button', {
         name: /import & transcribe/i,
       }),
-    ).toBeVisible();
+    ).toBeDisabled();
   });
 
   test('lists split videos and opens generated clips', async ({
@@ -396,7 +435,7 @@ test.describe('Clip Factory', () => {
     await expect(
       authenticatedPage
         .getByTestId('conversation-output')
-        .getByLabel(/youtube url/i),
+        .getByLabel(/audio or video file/i),
     ).toBeVisible();
   });
 
@@ -429,22 +468,25 @@ test.describe('Clip Factory', () => {
     await expectConversationOutputLayout(authenticatedPage);
   });
 
-  test('restores a pasted YouTube URL after reload', async ({
+  test('asks for a draft source file again after reload', async ({
     authenticatedPage,
   }) => {
     const session = await mockDraftProject(authenticatedPage);
     session.saved.mode = 'raw-cut';
     await authenticatedPage.goto(`${CLIPPER_URL}/${MOCK_PROJECT_ID}`);
 
-    await authenticatedPage.getByLabel(/youtube url/i).fill(MOCK_YOUTUBE_URL);
+    await chooseSourceFile(authenticatedPage);
 
-    await expect.poll(() => session.saved.youtubeUrl).toBe(MOCK_YOUTUBE_URL);
+    await expect.poll(() => session.saved.filename).toBe('podcast.mp4');
     await expect.poll(() => session.saved.mode).toBe('raw-cut');
     await authenticatedPage.reload();
 
-    await expect(authenticatedPage.getByLabel(/youtube url/i)).toHaveValue(
-      MOCK_YOUTUBE_URL,
-    );
+    await expect(
+      authenticatedPage.getByText(/choose podcast\.mp4 again to continue/i),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole('button', { name: /import & transcribe/i }),
+    ).toBeDisabled();
     await expect(
       authenticatedPage.getByRole('radio', { name: /raw cut/i }),
     ).toHaveCount(0);
@@ -520,14 +562,11 @@ test.describe('Clip Factory', () => {
   test('should move into review mode and render analyzed highlights', async ({
     authenticatedPage,
   }) => {
-    await mockAnalyzeRequest(authenticatedPage);
+    await mockSourceUpload(authenticatedPage);
     await mockHighlightsPolling(authenticatedPage);
 
     await openNewProject(authenticatedPage);
-    await authenticatedPage.getByLabel(/youtube url/i).fill(MOCK_YOUTUBE_URL);
-    await authenticatedPage
-      .getByRole('button', { name: /import & transcribe/i })
-      .click();
+    await importSourceFile(authenticatedPage);
 
     await expect(
       authenticatedPage.getByRole('heading', { name: /review highlights/i }),
@@ -546,53 +585,7 @@ test.describe('Clip Factory', () => {
   test('uploads a durable source and restores its review project after reload', async ({
     authenticatedPage,
   }) => {
-    let prepareBody: Record<string, unknown> | null = null;
-    let uploadCompleted = false;
-
-    await authenticatedPage.route(API_PREPARE_UPLOAD, async (route) => {
-      prepareBody = JSON.parse(route.request().postData() ?? '{}') as Record<
-        string,
-        unknown
-      >;
-      await route.fulfill({
-        body: JSON.stringify({
-          expiresIn: 900,
-          ingredientId: 'ingredient-upload-1',
-          projectId: MOCK_PROJECT_ID,
-          publicUrl: 'https://cdn.genfeed.ai/uploads/podcast.mp4',
-          uploadUrl:
-            'https://genfeed-e2e-uploads.s3.us-west-1.amazonaws.com/podcast.mp4',
-        }),
-        contentType: 'application/json',
-        status: 201,
-      });
-    });
-    await authenticatedPage.route(
-      'https://genfeed-e2e-uploads.s3.us-west-1.amazonaws.com/podcast.mp4',
-      async (route) => {
-        uploadCompleted = true;
-        await route.fulfill({
-          headers: { 'Access-Control-Allow-Origin': '*' },
-          status: 200,
-        });
-      },
-    );
-    await authenticatedPage.route(API_FINALIZE_UPLOAD, async (route) => {
-      expect(uploadCompleted).toBe(true);
-      expect(JSON.parse(route.request().postData() ?? '{}')).toEqual({
-        ingredientId: 'ingredient-upload-1',
-      });
-      await route.fulfill({
-        body: JSON.stringify({
-          batchJobId: 'clipper-analysis-upload-1',
-          estimatedClips: 3,
-          projectId: MOCK_PROJECT_ID,
-          status: 'analyzing',
-        }),
-        contentType: 'application/json',
-        status: 202,
-      });
-    });
+    const upload = await mockSourceUpload(authenticatedPage);
     await authenticatedPage.route(API_PROJECT, async (route) => {
       if (route.request().method() !== 'GET') {
         await route.fallback();
@@ -630,20 +623,13 @@ test.describe('Clip Factory', () => {
     await mockHighlightsPolling(authenticatedPage);
 
     await openNewProject(authenticatedPage);
-    await authenticatedPage
-      .getByRole('radio', { name: /upload audio or video/i })
-      .click();
-    await authenticatedPage.getByLabel(/audio or video file/i).setInputFiles({
-      buffer: Buffer.from('fixture-video'),
-      mimeType: 'video/mp4',
-      name: 'podcast.mp4',
-    });
-    await authenticatedPage
-      .getByRole('button', { name: /import & transcribe/i })
-      .click();
+    await importSourceFile(authenticatedPage);
 
-    await expect.poll(() => prepareBody).not.toBeNull();
-    expect(prepareBody).toMatchObject({
+    await expect.poll(() => upload.finalizeBody).not.toBeNull();
+    expect(upload.finalizeBody).toEqual({
+      ingredientId: 'ingredient-upload-1',
+    });
+    expect(upload.prepareBody).toMatchObject({
       contentType: 'video/mp4',
       filename: 'podcast.mp4',
       flow: 'review',
@@ -750,7 +736,7 @@ test.describe('Clip Factory', () => {
     let generateRequestBody: Record<string, unknown> | null = null;
     let generateRequestCount = 0;
 
-    await mockAnalyzeRequest(authenticatedPage);
+    await mockSourceUpload(authenticatedPage);
     await mockHighlightsPolling(authenticatedPage);
 
     let hasRequestedGeneration = false;
@@ -814,10 +800,7 @@ test.describe('Clip Factory', () => {
     });
 
     await openNewProject(authenticatedPage);
-    await authenticatedPage.getByLabel(/youtube url/i).fill(MOCK_YOUTUBE_URL);
-    await authenticatedPage
-      .getByRole('button', { name: /import & transcribe/i })
-      .click();
+    await importSourceFile(authenticatedPage);
 
     await expect(authenticatedPage).toHaveURL(
       new RegExp(`${CLIPPER_URL}/${MOCK_PROJECT_ID}`),
@@ -899,7 +882,7 @@ test.describe('Clip Factory', () => {
     let projectPollCount = 0;
     let clipPollCount = 0;
 
-    await mockAnalyzeRequest(authenticatedPage);
+    await mockSourceUpload(authenticatedPage);
     await mockHighlightsPolling(authenticatedPage);
 
     await authenticatedPage.route(API_GENERATE, async (route) => {
@@ -962,10 +945,7 @@ test.describe('Clip Factory', () => {
     });
 
     await openNewProject(authenticatedPage);
-    await authenticatedPage.getByLabel(/youtube url/i).fill(MOCK_YOUTUBE_URL);
-    await authenticatedPage
-      .getByRole('button', { name: /import & transcribe/i })
-      .click();
+    await importSourceFile(authenticatedPage);
 
     // Import resets the avatar and voice ids when it resolves, so fill them
     // only once the review step is up.
@@ -1015,7 +995,7 @@ test.describe('Clip Factory', () => {
   test('should rewrite the selected highlight script in place', async ({
     authenticatedPage,
   }) => {
-    await mockAnalyzeRequest(authenticatedPage);
+    await mockSourceUpload(authenticatedPage);
     await mockHighlightsPolling(authenticatedPage);
 
     await authenticatedPage.route(API_REWRITE, async (route) => {
@@ -1031,10 +1011,7 @@ test.describe('Clip Factory', () => {
     });
 
     await openNewProject(authenticatedPage);
-    await authenticatedPage.getByLabel(/youtube url/i).fill(MOCK_YOUTUBE_URL);
-    await authenticatedPage
-      .getByRole('button', { name: /import & transcribe/i })
-      .click();
+    await importSourceFile(authenticatedPage);
 
     await authenticatedPage
       .getByRole('button', { name: /make it viral/i })
@@ -1046,10 +1023,10 @@ test.describe('Clip Factory', () => {
     );
   });
 
-  test('should stay usable when analyze fails', async ({
+  test('should stay usable when the import fails', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.route(API_ANALYZE, async (route) => {
+    await authenticatedPage.route(API_PREPARE_UPLOAD, async (route) => {
       await route.fulfill({
         body: JSON.stringify({ message: 'Internal server error' }),
         contentType: 'application/json',
@@ -1058,34 +1035,22 @@ test.describe('Clip Factory', () => {
     });
 
     await openNewProject(authenticatedPage);
-    await authenticatedPage.getByLabel(/youtube url/i).fill(MOCK_YOUTUBE_URL);
-    await authenticatedPage
-      .getByRole('button', { name: /import & transcribe/i })
-      .click();
+    await importSourceFile(authenticatedPage);
 
     await expect(
       authenticatedPage.getByText(/internal server error/i),
     ).toBeVisible();
-    await expect(authenticatedPage.getByLabel(/youtube url/i)).toBeVisible();
+    await expect(
+      authenticatedPage.getByLabel(/audio or video file/i),
+    ).toBeVisible();
   });
 
   test('imports and generates a raw-cut project without avatar identity', async ({
     authenticatedPage,
   }) => {
     let createRequestBody: Record<string, unknown> | null = null;
-    let analyzeRequestBody: Record<string, unknown> | null = null;
     let hasGenerated = false;
-    await authenticatedPage.route(API_ANALYZE, async (route) => {
-      analyzeRequestBody = JSON.parse(route.request().postData() ?? '{}');
-      await route.fulfill({
-        body: JSON.stringify({
-          projectId: MOCK_PROJECT_ID,
-          status: 'analyzing',
-        }),
-        contentType: 'application/json',
-        status: 202,
-      });
-    });
+    const upload = await mockSourceUpload(authenticatedPage);
     await mockHighlightsPolling(authenticatedPage);
 
     await authenticatedPage.route(API_GENERATE, async (route) => {
@@ -1159,10 +1124,7 @@ test.describe('Clip Factory', () => {
     );
 
     await openNewProject(authenticatedPage);
-    await authenticatedPage.getByLabel(/youtube url/i).fill(MOCK_YOUTUBE_URL);
-    await authenticatedPage
-      .getByRole('button', { name: /import & transcribe/i })
-      .click();
+    await importSourceFile(authenticatedPage);
     await authenticatedPage.getByRole('radio', { name: /raw cut/i }).click();
     await authenticatedPage
       .getByRole('button', { name: /generate 3 raw cuts/i })
@@ -1173,7 +1135,7 @@ test.describe('Clip Factory', () => {
       mode: 'raw-cut',
       selectedHighlightIds: ['h1', 'h2', 'h3'],
     });
-    expect(analyzeRequestBody).toMatchObject({ youtubeUrl: MOCK_YOUTUBE_URL });
+    expect(upload.prepareBody).toMatchObject({ filename: 'podcast.mp4' });
     expect(createRequestBody).not.toHaveProperty('avatarId');
     expect(createRequestBody).not.toHaveProperty('voiceId');
     // The project list stays mounted behind the opened project while the route

@@ -62,6 +62,7 @@ import {
   isYoutubeImagePost,
   mergePostMedia,
 } from './post-media.helper';
+import { getPostModalCopy } from './post-modal-copy.helper';
 import {
   isXPlatform,
   type PostSubmitIntent,
@@ -69,6 +70,7 @@ import {
 } from './post-submit.helper';
 import { usePublishCreatedPosts } from './usePublishCreatedPosts';
 import { useSlackChannelTargets } from './useSlackChannelTargets';
+import { useYoutubeUpload } from './useYoutubeUpload';
 
 const EMPTY_ARRAY: never[] = [];
 
@@ -221,6 +223,8 @@ export default function ModalPost({
   const submitIntentRef = useRef<PostSubmitIntent>('draft');
   const isIntentArmedRef = useRef(false);
   const publishNowOrKeepDraft = usePublishCreatedPosts();
+  const youtubeUpload = useYoutubeUpload();
+  const { isMadeForKids, onMadeForKidsChange } = youtubeUpload;
 
   const customSubmitHandler = useCallback(
     async (
@@ -352,6 +356,7 @@ export default function ModalPost({
                 platform,
                 selectedMediaRef.current,
                 formData.visibility,
+                isMadeForKids(),
               ),
               ...slackTargets.getTargetSettings(target),
               ...(category ? { category } : {}),
@@ -462,6 +467,7 @@ export default function ModalPost({
                 formData.platform,
                 selectedMediaRef.current,
                 formData.visibility,
+                isMadeForKids(),
               ),
               ...(formData.scheduledDate
                 ? { scheduledDate: formData.scheduledDate }
@@ -498,6 +504,7 @@ export default function ModalPost({
       publishNowOrKeepDraft,
       composerTranslate,
       slackTargets.getTargetSettings,
+      isMadeForKids,
     ],
   );
 
@@ -595,8 +602,9 @@ export default function ModalPost({
     setDestination(null);
     setIsThread(false);
     setComposerStep('channels');
+    onMadeForKidsChange(undefined);
     setOpenVersion((version) => version + 1);
-  }, [form]);
+  }, [form, onMadeForKidsChange]);
 
   const handleViewDetails = useCallback(() => {
     closeModal();
@@ -857,33 +865,14 @@ export default function ModalPost({
   const isTitleError =
     isTitleRequired && (!titleValue || titleValue.trim() === '');
 
-  const getModalContent = () => {
-    if (isEditMode) {
-      return {
-        description: composerTranslate('editDescription'),
-        title: composerTranslate('editTitle'),
-      };
-    }
-    if (isThreadReply) {
-      return {
-        description: composerTranslate('threadReplyDescription'),
-        title: composerTranslate('threadReplyTitle'),
-      };
-    }
-    if (isDestinationComposer) {
-      return {
-        description: composerTranslate('createDescription'),
-        title: composerTranslate('createTitle'),
-      };
-    }
-    return {
-      description: composerTranslate('draftDescription'),
-      title: composerTranslate('draftTitle'),
-    };
-  };
-
-  const { title: modalTitle, description: modalDescription } =
-    getModalContent();
+  const { title: modalTitle, description: modalDescription } = getPostModalCopy(
+    composerTranslate,
+    {
+      isDestinationComposer,
+      isEditMode,
+      isThreadReply,
+    },
+  );
 
   return (
     <Modal
@@ -990,6 +979,9 @@ export default function ModalPost({
           onViewDetails={onViewDetails}
           onViewDetailsClick={handleViewDetails}
           onCancel={handleCancel}
+          youtubeUpload={
+            selectedPlatform === Platform.YOUTUBE ? youtubeUpload : undefined
+          }
         />
       </Form>
     </Modal>

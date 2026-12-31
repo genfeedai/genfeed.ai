@@ -764,6 +764,16 @@ describe('filling in missing media dimensions', () => {
     expect(world.metadataOf('row')).toMatchObject(isReplaced ? size : metadata);
   });
 
+  it('keeps the stored file size when the new read has none', async () => {
+    const world = createWorld();
+    addMedia(world, {}, { size: 2048 });
+    world.files.set(VIDEO_URL, { ...size, size: 0 });
+
+    await world.service.refreshMissingMetadataDimensions();
+
+    expect(world.metadataOf('row')).toMatchObject({ ...size, size: 2048 });
+  });
+
   it.each([
     [{ status: PROCESSING }],
     [{ isDeleted: true }],

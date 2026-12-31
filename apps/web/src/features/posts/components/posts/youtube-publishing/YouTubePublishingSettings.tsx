@@ -21,11 +21,11 @@ import { VideosService } from '@genfeedai/services/ingredients/videos.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { Button } from '@ui/primitives/button';
-import { Checkbox } from '@ui/primitives/checkbox';
 import FormControl from '@ui/primitives/field';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { SelectField } from '@ui/primitives/select';
+import YouTubeUploadDeclaration from '@ui/publisher/YouTubeUploadDeclaration';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
@@ -58,7 +58,10 @@ export default function YouTubePublishingSettings({
       post.visibility,
       post.targetSettings?.privacyStatus,
     ) ?? '';
-  const savedMadeForKids = post.targetSettings?.madeForKids === true;
+  const savedMadeForKids =
+    typeof post.targetSettings?.madeForKids === 'boolean'
+      ? post.targetSettings.madeForKids
+      : undefined;
   // On unless turned off: a post saved before this setting existed has none.
   const savedAiGenerated =
     post.targetSettings?.[YOUTUBE_AI_GENERATED_SETTING_KEY] !== false;
@@ -347,11 +350,10 @@ export default function YouTubePublishingSettings({
           onClick={() => void playlistQuery.refetch()}
         />
       ) : null}
-      <Checkbox
-        label={translate('madeForKids')}
-        isChecked={madeForKids}
+      <YouTubeUploadDeclaration
+        madeForKids={madeForKids}
         isDisabled={isSaving}
-        onChange={(event) => setMadeForKids(event.target.checked)}
+        onMadeForKidsChange={setMadeForKids}
       />
       <AiGeneratedLabelField
         isChecked={isAiGenerated}

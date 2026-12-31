@@ -9,7 +9,7 @@ import { expect, test } from '../../fixtures/auth.fixture';
 import { generateMockBrand } from '../../utils/api-interceptor';
 import { brandPath } from '../../utils/app-chrome';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
-import { sidePanelToggle } from '../../utils/side-panel';
+import { openSidePanelDetails, sidePanelToggle } from '../../utils/side-panel';
 
 /**
  * Approvals (#14782): one piece at a time, readable in full, with the decision
@@ -344,7 +344,7 @@ test.describe('Publishing: Approvals', () => {
   }, testInfo) => {
     await openApprovals(page);
     await page.goto(`${ROUTE}/run-1/post-1`, { waitUntil: 'domcontentloaded' });
-    await sidePanelToggle(page).click();
+    await openSidePanelDetails(page);
     const receipt = page.getByText(
       'Written with 6 approved drafts and 3 refusals from earlier reviews.',
     );

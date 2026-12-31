@@ -182,6 +182,8 @@
         "inbox": "Inbox",
         "knowledge": "Knowledge",
         "motion": "Motion",
+        "accounts": "Connected accounts",
+        "posts": "Posts",
         "prompts": "Prompts",
         "publishing": "Publishing",
         "scheduling": "Scheduling",

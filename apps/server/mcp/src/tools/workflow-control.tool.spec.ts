@@ -1,3 +1,4 @@
+import { testId } from '@helpers/testing/test-id.helper';
 import type { ClientService } from '@mcp/services/client.service';
 import { handleWorkflowControlTool } from '@mcp/tools/workflow-control.tool';
 
@@ -109,5 +110,35 @@ describe('handleWorkflowControlTool system workflow catalog', () => {
     );
 
     expect(result).toHaveProperty('structuredContent.data', template);
+  });
+});
+
+describe('a workflow whose last run failed', () => {
+  const workflowId = testId('failed-workflow');
+  const failed = { id: workflowId, name: 'Shorts cover', status: 'failed' };
+
+  it('is still read without an error', async () => {
+    const client = { inspectWorkflow: vi.fn().mockResolvedValue(failed) };
+    const result = await handleWorkflowControlTool(
+      client as unknown as ClientService,
+      'inspect_workflow',
+      { workflowId },
+    );
+    expect(result).not.toHaveProperty('isError');
+    expect(result).toMatchObject({ structuredContent: { data: failed } });
+  });
+
+  it('keeps the error on the failed run itself', async () => {
+    const client = {
+      getWorkflowRun: vi
+        .fn()
+        .mockResolvedValue({ id: 'run-1', status: 'FAILED' }),
+    };
+    const result = await handleWorkflowControlTool(
+      client as unknown as ClientService,
+      'get_workflow_run',
+      { runId: 'run-1' },
+    );
+    expect(result).toMatchObject({ isError: true });
   });
 });

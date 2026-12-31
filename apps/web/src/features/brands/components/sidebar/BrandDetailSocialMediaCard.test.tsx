@@ -858,7 +858,7 @@ describe('BrandDetailSocialMediaCard', () => {
     // The confirmation has to say the other account survives — that is the
     // whole difference from the old one-account-per-platform behaviour.
     expect(
-      screen.getByText(/other accounts on twitter are untouched/i),
+      screen.getByText(/other accounts on (x|twitter)\b.* are untouched/i),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
@@ -870,6 +870,35 @@ describe('BrandDetailSocialMediaCard', () => {
       // agent sidebar would keep the disconnected account without this.
       expect(refreshBrands).toHaveBeenCalled();
     });
+  });
+
+  it('warns that disconnecting YouTube revokes access and deletes stored data', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <BrandDetailSocialMediaCard
+        brandId="brand-1"
+        connections={[
+          {
+            credentialId: 'credential-youtube',
+            handle: 'genfeed',
+            name: 'Genfeed',
+            platform: CredentialPlatform.YOUTUBE,
+          },
+        ]}
+      />,
+    );
+
+    openAccountSettings('Genfeed');
+    await requestDisconnect(user);
+
+    const warning = screen.getByText(/google access is revoked/i);
+    expect(warning).toHaveTextContent(
+      'analytics, comments and imported videos are deleted after 6 days unless you reconnect it',
+    );
+    expect(warning).toHaveTextContent(
+      'other accounts on YouTube are untouched',
+    );
   });
 
   it("keeps another account's page open when an earlier disconnect finishes", async () => {
