@@ -132,16 +132,17 @@ export default function AdMultiplierPicker({
     video: measured,
   } = checkAdMultiplierVideo(video, picks.modelKey);
   const limitText =
-    problem === 'length'
-      ? translate('videoLength', {
+    problem === 'long' || problem === 'short'
+      ? translate(problem === 'long' ? 'videoLong' : 'videoShort', {
           max: limits.seconds.max,
           min: limits.seconds.min,
-          seconds: Math.round((measured.duration ?? 0) * 10) / 10,
+          // Not rounded: 30.04 seconds is refused, and must not read as 30.
+          seconds: measured.duration ?? 0,
         })
-      : problem === 'size'
-        ? translate('videoSize', {
+      : problem
+        ? translate(problem === 'small' ? 'videoSmall' : 'videoLarge', {
             height: String(measured.height),
-            side: limits.sidePx.min,
+            side: problem === 'small' ? limits.sidePx.min : limits.sidePx.max,
             width: String(measured.width),
           })
         : translate('videoLimits', {

@@ -31,16 +31,16 @@ vi.mock('@/features/ad-multiplier/hooks/use-ad-multiplier-options', () => ({
     voices: [],
   }),
 }));
-// A price is answered whenever one is asked, so a missing one was not asked.
+const quote = vi.hoisted(() => ({ isAsked: false }));
 vi.mock('@/features/ad-multiplier/hooks/use-ad-multiplier-quote', () => ({
   useAdMultiplierQuote: (
     _brandId: string,
     _selection: unknown,
     isEnabled: boolean,
-  ) => ({
-    error: isEnabled ? 'A price was asked for' : null,
-    isLoading: false,
-  }),
+  ) => {
+    quote.isAsked = isEnabled;
+    return { error: null, isLoading: false };
+  },
 }));
 
 function renderPicker(metadata: {
@@ -79,7 +79,7 @@ describe('AdMultiplierPicker', () => {
       ),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Maya' }));
-    expect(screen.getByText('A price was asked for')).toBeInTheDocument();
+    expect(quote.isAsked).toBe(true);
   });
 
   it('says why a long video is refused, and prices only its languages', () => {
@@ -90,20 +90,37 @@ describe('AdMultiplierPicker', () => {
     expect(screen.getByText(reason)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Maya' }));
     expect(screen.getAllByText(reason)).toHaveLength(2);
-    expect(screen.queryByText('A price was asked for')).not.toBeInTheDocument();
+    expect(quote.isAsked).toBe(false);
 
     fireEvent.click(screen.getByRole('button', { name: 'Maya' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Spanish' }));
-    expect(screen.getByText('A price was asked for')).toBeInTheDocument();
+    expect(quote.isAsked).toBe(true);
   });
 
-  it('says why a small video is refused', () => {
-    renderPicker({ duration: 15, height: 854, width: 480 });
+  it.each([
+    [
+      'barely too long',
+      { duration: 30.04, height: 1280, width: 720 },
+      'This video is 30.04 seconds long. Avatars and changes need 3 to 30 seconds. Trim it or pick another video.',
+    ],
+    [
+      'too short',
+      { duration: 2, height: 1280, width: 720 },
+      'This video is 2 seconds long. Avatars and changes need 3 to 30 seconds. Pick a longer video.',
+    ],
+    [
+      'too small',
+      { duration: 15, height: 854, width: 480 },
+      'This video is 480 × 854 pixels. Avatars and changes need at least 700 pixels on each side. Pick a larger video.',
+    ],
+    [
+      'too large',
+      { duration: 15, height: 4320, width: 7680 },
+      'This video is 7680 × 4320 pixels. Avatars and changes need at most 4553 pixels on each side. Scale it down or pick another video.',
+    ],
+  ])('says why a video that is %s is refused', (_name, metadata, reason) => {
+    renderPicker(metadata);
 
-    expect(
-      screen.getByText(
-        'This video is 480 × 854 pixels. Avatars and changes need at least 700 pixels on each side. Pick a larger video.',
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText(reason)).toBeInTheDocument();
   });
 });

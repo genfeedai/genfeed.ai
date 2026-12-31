@@ -58,7 +58,7 @@ export interface AdMultiplierDialogProps {
 /** What an avatar or a change needs of the video, and what is wrong with it. */
 export interface AdMultiplierVideoCheck {
   limits: SourceVideoEditLimits;
-  problem?: 'length' | 'size';
+  problem?: 'large' | 'long' | 'short' | 'small';
   video: { duration?: number; height?: number; width?: number };
 }
 

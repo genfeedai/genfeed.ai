@@ -61,9 +61,10 @@ function checkVideo(
   { seconds: length, sidePx }: SourceVideoEditLimits,
   { duration, height, width }: AdMultiplierVideoCheck['video'],
 ): AdMultiplierVideoCheck['problem'] {
-  if (duration && (duration < length.min || duration > length.max))
-    return 'length';
-  if (width && height && Math.min(width, height) < sidePx.min) return 'size';
+  if (duration && duration < length.min) return 'short';
+  if (duration && duration > length.max) return 'long';
+  if (width && height && Math.min(width, height) < sidePx.min) return 'small';
+  if (width && height && Math.max(width, height) > sidePx.max) return 'large';
   return undefined;
 }
 

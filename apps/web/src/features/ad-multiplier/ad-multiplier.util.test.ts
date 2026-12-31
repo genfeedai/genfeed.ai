@@ -324,8 +324,10 @@ describe('the limits of the video', () => {
 
   it.each([
     ['takes a clip of 30 seconds', { ...hd, duration: 30 }, undefined],
-    ['refuses 45 seconds', { ...hd, duration: 45 }, 'length'],
-    ['refuses 480 pixels', { duration: 10, height: 854, width: 480 }, 'size'],
+    ['refuses 45 seconds', { ...hd, duration: 45 }, 'long'],
+    ['refuses 2 seconds', { ...hd, duration: 2 }, 'short'],
+    ['refuses 480 pixels', { duration: 10, height: 854, width: 480 }, 'small'],
+    ['refuses 8K', { duration: 10, height: 4320, width: 7680 }, 'large'],
     ['leaves an unknown size to the API', { duration: 10 }, undefined],
   ])('%s', (_name, metadata, problem) => {
     const result = check(metadata);
@@ -336,7 +338,7 @@ describe('the limits of the video', () => {
 
   it('goes on to Kling 4.0 when the model of the original cannot take it', () => {
     expect(check({ ...hd, duration: 25 }, FLASH).problem).toBeUndefined();
-    expect(check({ ...hd, duration: 25 }, FLASH, FLASH).problem).toBe('length');
+    expect(check({ ...hd, duration: 25 }, FLASH, FLASH).problem).toBe('long');
   });
 
   it('takes a small video that its own model can edit', () => {
