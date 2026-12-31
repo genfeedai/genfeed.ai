@@ -107,7 +107,12 @@ See [MULTI-PLATFORM-SUPPORT.md](./MULTI-PLATFORM-SUPPORT.md) for detailed docume
 
 The store package was numbered from 1.0.0 when it was first published in November 2026. The v2.0.0 entry below is from 2025, before the store listing.
 
-### v1.1.0 (not yet submitted to the store)
+### v1.1.1
+
+- Replaces 1.1.0 in the store
+- No outlier scores, badges or profile overlay on YouTube, because Google does not allow metrics calculated from YouTube data (#15340). X, Instagram and TikTok keep them
+
+### v1.1.0
 
 - Remix opens with the post you are on, and a finished copy variation can be inserted into the composer (#13527)
 - Save source also works on LinkedIn, Threads, Instagram and TikTok posts (#13527)
