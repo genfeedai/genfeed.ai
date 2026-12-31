@@ -11,6 +11,8 @@ import { Injectable, Optional } from '@nestjs/common';
 import axios from 'axios';
 import { type Credentials, OAuth2Client } from 'google-auth-library';
 
+const INGREDIENTS_PREFIX = 'ingredients/';
+
 @Injectable()
 export class YoutubeService {
   constructor(
@@ -81,7 +83,14 @@ export class YoutubeService {
       const youtubeAPI = this.createYoutubeAPI(credential);
 
       // Download video file
-      let videoUrl = `${this.configService.ingredientsEndpoint}/videos/${ingredientId}`;
+      const storedPath = params.sourceStorageKey?.startsWith(INGREDIENTS_PREFIX)
+        ? params.sourceStorageKey
+            .slice(INGREDIENTS_PREFIX.length)
+            .split('/')
+            .map(encodeURIComponent)
+            .join('/')
+        : `videos/${ingredientId}`;
+      let videoUrl = `${this.configService.ingredientsEndpoint}/${storedPath}`;
       if (this.configService.isAuthorizedMediaDeliveryEnabled) {
         if (!params.sourceStorageKey || !this.s3Service)
           throw new Error('YouTube source has no authorized stored key');

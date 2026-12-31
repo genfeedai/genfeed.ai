@@ -369,6 +369,24 @@ describe('PublicImagesController', () => {
       expect(recorded.body).toBe('jpeg-bytes');
     });
 
+    it('streams the stored file when it is not named after the image', async () => {
+      imagesService.findOne.mockResolvedValue(
+        createIngredientDocumentFixture({
+          id: imageId,
+          s3Key: 'ingredients/images/stored-name',
+        }),
+      );
+      filesClientService.getFileFromS3.mockImplementation(async (key, type) =>
+        Readable.from([`${type}/${key}`]),
+      );
+      const { recorded, res } = createRecordedResponse();
+
+      await controller.getImage(imageId, res);
+      await finished(res as unknown as Writable);
+
+      expect(recorded.body).toBe('images/stored-name');
+    });
+
     it('should return 404 for non-existent image', async () => {
       imagesService.findOne.mockResolvedValue(null);
 

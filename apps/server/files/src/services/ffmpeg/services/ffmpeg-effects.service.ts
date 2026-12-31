@@ -610,8 +610,7 @@ export class FFmpegEffectsService {
     const args = [
       '-i',
       inputPath,
-      '-filter_complex_script',
-      filterScriptPath,
+      ...this.core.filterGraphFileArgs(filterScriptPath),
       '-map',
       '[vFinal]',
       '-c:v',

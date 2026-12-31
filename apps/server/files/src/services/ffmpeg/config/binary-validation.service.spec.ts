@@ -57,6 +57,14 @@ describe('BinaryValidationService', () => {
     });
   });
 
+  it('names the filtergraph file option of the ffmpeg it found', async () => {
+    vi.mocked(execFileSync).mockReturnValue(
+      'ffmpeg version 5.1.9-0+deb12u1 Copyright (c) 2000-2026',
+    );
+    await service.validateBinaries();
+    expect(service.getFilterGraphFileOption()).toBe('-filter_complex_script');
+  });
+
   it('uses the installed native probe when the bundled probe cannot execute', async () => {
     vi.mocked(execFileSync).mockImplementation((binary) => {
       if (binary === '/usr/local/bin/ffprobe')

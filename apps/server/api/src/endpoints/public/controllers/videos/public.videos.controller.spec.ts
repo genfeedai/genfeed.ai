@@ -19,7 +19,8 @@ vi.mock('@api/services/files-microservice/client/files-client.service', () => ({
   FilesClientService: class {},
 }));
 
-import { Readable } from 'node:stream';
+import { Readable, Writable } from 'node:stream';
+import { finished } from 'node:stream/promises';
 import { VideosService } from '@api/collections/videos/services/videos.service';
 import { PublicVideosController } from '@api/endpoints/public/controllers/videos/public.videos.controller';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -290,6 +291,32 @@ describe('PublicVideosController', () => {
     expect(mockRes.set).toHaveBeenCalledWith(
       expect.objectContaining({ 'Content-Type': 'video/mp4' }),
     );
+  });
+
+  it('streams the stored file when it is not named after the video', async () => {
+    mockVideosService.findOne.mockResolvedValue({
+      id: videoId,
+      s3Key: 'ingredients/videos/stored-name',
+      scope: PRISMA_SCOPE_PUBLIC,
+    });
+    mockFilesClientService.getFileFromS3.mockImplementation(
+      async (key: string, type: string) => Readable.from([`${type}/${key}`]),
+    );
+    const chunks: string[] = [];
+    const res = Object.assign(
+      new Writable({
+        write(chunk, _encoding, done) {
+          chunks.push(String(chunk));
+          done();
+        },
+      }),
+      { set: vi.fn() },
+    );
+
+    await controller.getVideo(videoId, res as unknown as ExpressResponse);
+    await finished(res);
+
+    expect(chunks.join('')).toBe('videos/stored-name');
   });
 
   it('should not stream a private video', async () => {

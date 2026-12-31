@@ -20,7 +20,10 @@ import {
   generationPlaceholderWhere,
 } from '@api/collections/posts/services/post-generation-placeholder.util';
 import { readPostGenerationReceipts } from '@api/collections/posts/services/post-generation-receipts.read';
-import { preparePostPatchWrite } from '@api/collections/posts/services/post-patch-write.util';
+import {
+  assertPatchedPostsMutable,
+  preparePostPatchWrite,
+} from '@api/collections/posts/services/post-patch-write.util';
 import { withPublishedAtFromPublicationDate } from '@api/collections/posts/services/post-published-at.util';
 import { assertPublishingPaymentAdmission } from '@api/collections/posts/services/post-publishing-payment-admission.util';
 import {
@@ -685,17 +688,13 @@ export async function patchPostWithLearning(
     logs: PostLearningPatchResult['logs'] = [],
     afterCommit: (() => void)[] = [];
   const currentSource = plan.rows.find((row) => row.id === id);
-  for (const row of plan.rows)
-    if (
-      (row.id === id || plan.childIds.includes(row.id)) &&
-      row.publishApprovalId &&
-      context.publishApprovalsService
-    )
-      await context.publishApprovalsService.assertPostMutable(
-        plan.organizationId,
-        row.id,
-        tx,
-      );
+  await assertPatchedPostsMutable(
+    context.publishApprovalsService,
+    plan,
+    [id, ...plan.childIds],
+    dto,
+    tx,
+  );
   const prepared = await preparePostPatchWrite(
     {
       prisma: tx,

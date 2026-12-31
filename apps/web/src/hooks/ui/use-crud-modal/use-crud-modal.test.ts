@@ -1,4 +1,5 @@
 import { ModalEnum } from '@genfeedai/contracts';
+import { logger } from '@genfeedai/services/core/logger.service';
 import { isModalOpen, openModal } from '@helpers/ui/modal/modal.helper';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { act, renderHook } from '@testing-library/react';
@@ -99,6 +100,7 @@ function openCrudModal(overrides: Partial<CrudModalOptions<Row, Fields>> = {}) {
 
 describe('useCrudModal', () => {
   beforeEach(() => {
+    vi.mocked(logger.error).mockClear();
     world.errors = [];
     world.isApiDown = false;
     world.rows = [{ ...existing }];
@@ -205,6 +207,25 @@ describe('useCrudModal', () => {
 
     expect(world.rows).toEqual([{ id: 'brand-1', name: 'Acme -> Renamed' }]);
     expect(modal.outcomes).toEqual(['saved, refresh']);
+  });
+
+  it('stays open without a second message when a custom handler already said what is missing', async () => {
+    const modal = openCrudModal({
+      customSubmitHandler: async () => {
+        world.errors.push('Add an image or video');
+        return null;
+      },
+    });
+
+    modal.type('Globex');
+    await modal.submit();
+
+    expect(world.errors).toEqual(['Add an image or video']);
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(isModalOpen(ModalEnum.BRAND)).toBe(true);
+    expect(modal.outcomes).toEqual([]);
+    expect(modal.result.current.form.getValues('name')).toBe('Globex');
+    expect(modal.result.current.isSubmitting).toBe(false);
   });
 
   describe('deleting', () => {

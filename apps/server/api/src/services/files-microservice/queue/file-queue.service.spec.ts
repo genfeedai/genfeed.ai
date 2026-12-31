@@ -445,66 +445,74 @@ describe('FileQueueService', () => {
     expect(httpService.post).not.toHaveBeenCalled();
   });
 
-  it('derives queued YouTube identity from the scoped record, ignoring supplied key fields', async () => {
-    const canonicalKey = 'ingredients/videos/canonical%2F?.mp4';
-    const readSources = vi
-      .fn()
-      .mockResolvedValue([
-        { id: 'video', category: 'VIDEO', s3Key: canonicalKey },
-      ]);
-    const findOne = vi.fn().mockResolvedValue({
-      id: 'credential',
-      refreshToken: 'encrypted-fixture',
-      accessToken: 'encrypted-fixture',
-    });
-    Object.defineProperty(service, 'configService', {
-      value: { isAuthorizedMediaDeliveryEnabled: true, get: vi.fn() },
-    });
-    Object.defineProperty(service, 'authorizedMediaUrls', {
-      value: { readSources },
-    });
-    Object.defineProperty(service, 'credentialsService', {
-      value: { findOne, findOneSelect: delegateFindOneSelect() },
-    });
-    Object.defineProperty(service, 'refreshYoutubeToken', {
-      value: vi.fn().mockResolvedValue({}),
-    });
-    const decrypt = vi
-      .spyOn(EncryptionUtil, 'decrypt')
-      .mockReturnValue('fixture-token');
-    vi.mocked(httpService.post).mockReturnValue(httpResponse(mockJobResponse));
-    try {
-      await service.uploadYoutube({
-        postId: 'post',
-        credentialId: 'credential',
-        ingredientId: 'video',
-        organizationId: 'org',
-        brandId: 'brand',
-        userId: 'user',
-        title: 'Video',
-        description: '',
-        visibility: PostVisibility.PUBLIC,
-        sourceStorageKey: 'ingredients/videos/foreign-key.mp4',
-      } as never);
-      expect(readSources).toHaveBeenCalledWith('org', ['video']);
-      expect(findOne).toHaveBeenCalledWith({
+  it.each([
+    ['on', true],
+    ['off', false],
+  ])(
+    'derives queued YouTube identity from the scoped record with authorized delivery %s, ignoring supplied key fields',
+    async (_state, isAuthorizedMediaDeliveryEnabled) => {
+      const canonicalKey = 'ingredients/videos/canonical%2F?.mp4';
+      const readSources = vi
+        .fn()
+        .mockResolvedValue([
+          { id: 'video', category: 'VIDEO', s3Key: canonicalKey },
+        ]);
+      const findOne = vi.fn().mockResolvedValue({
         id: 'credential',
-        organizationId: 'org',
-        isDeleted: false,
-        isConnected: true,
+        refreshToken: 'encrypted-fixture',
+        accessToken: 'encrypted-fixture',
       });
-      expect(httpService.post).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          organizationId: 'org',
-          sourceStorageKey: canonicalKey,
-        }),
-        expect.objectContaining({ timeout: expect.any(Number) }),
+      Object.defineProperty(service, 'configService', {
+        value: { isAuthorizedMediaDeliveryEnabled, get: vi.fn() },
+      });
+      Object.defineProperty(service, 'authorizedMediaUrls', {
+        value: { readSources },
+      });
+      Object.defineProperty(service, 'credentialsService', {
+        value: { findOne, findOneSelect: delegateFindOneSelect() },
+      });
+      Object.defineProperty(service, 'refreshYoutubeToken', {
+        value: vi.fn().mockResolvedValue({}),
+      });
+      const decrypt = vi
+        .spyOn(EncryptionUtil, 'decrypt')
+        .mockReturnValue('fixture-token');
+      vi.mocked(httpService.post).mockReturnValue(
+        httpResponse(mockJobResponse),
       );
-    } finally {
-      decrypt.mockRestore();
-    }
-  });
+      try {
+        await service.uploadYoutube({
+          postId: 'post',
+          credentialId: 'credential',
+          ingredientId: 'video',
+          organizationId: 'org',
+          brandId: 'brand',
+          userId: 'user',
+          title: 'Video',
+          description: '',
+          visibility: PostVisibility.PUBLIC,
+          sourceStorageKey: 'ingredients/videos/foreign-key.mp4',
+        } as never);
+        expect(readSources).toHaveBeenCalledWith('org', ['video']);
+        expect(findOne).toHaveBeenCalledWith({
+          id: 'credential',
+          organizationId: 'org',
+          isDeleted: false,
+          isConnected: true,
+        });
+        expect(httpService.post).toHaveBeenCalledWith(
+          expect.any(String),
+          expect.objectContaining({
+            organizationId: 'org',
+            sourceStorageKey: canonicalKey,
+          }),
+          expect.objectContaining({ timeout: expect.any(Number) }),
+        );
+      } finally {
+        decrypt.mockRestore();
+      }
+    },
+  );
   describe('refreshYoutubeToken concurrent refresh', () => {
     it('keeps the channel connected when a peer refreshed only the access token', async () => {
       const sameRefreshToken = EncryptionUtil.encrypt('same-refresh');
