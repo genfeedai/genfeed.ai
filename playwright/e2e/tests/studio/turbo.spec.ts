@@ -3,6 +3,7 @@ import { playwrightApiEndpoint } from '../../config/environment';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { mockTurboProject } from '../../fixtures/turbo-projects.fixture';
 import { expectConversationOutputLayout } from '../../utils/agent-output-layout';
+import { openSidePanelDetails } from '../../utils/side-panel';
 import { expectStarterThumbnails } from '../../utils/starter-cards';
 
 const base = '/test-org/brand-1/turbo';
@@ -120,10 +121,11 @@ test.describe('Persisted Turbo projects', () => {
     ).toBeVisible();
     await page.getByRole('link', { name: 'Open review inbox' }).click();
     await expect(page).toHaveURL(/publishing\/approvals/);
+    // The Details tab holds the draft's prompt and names where it came from.
+    await openSidePanelDetails(page);
     await expect(
       page.getByText('Saved project output', { exact: true }).first(),
     ).toBeVisible();
-    // The Details tab opens by itself and names where the draft came from.
     await expect(
       page.getByText('Saved workflow', { exact: true }),
     ).toBeVisible();
