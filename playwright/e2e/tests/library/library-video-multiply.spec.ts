@@ -38,6 +38,7 @@ function ingredient(
   id: string,
   category: IngredientCategory,
   label: string,
+  duration = 15,
 ): Record<string, unknown> {
   const isVideo = category === IngredientCategory.VIDEO;
   return {
@@ -49,7 +50,7 @@ function ingredient(
       height: 1280,
       language: isVideo ? 'en' : undefined,
       metadata: {
-        duration: 15,
+        duration,
         height: 1280,
         label,
         model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
@@ -140,7 +141,12 @@ function toRun(selection: AdMultiplierSelection): AdMultiplierRun {
   };
 }
 
-async function mockMultiplier(page: Page, isConnected = true) {
+async function mockMultiplier(
+  page: Page,
+  isConnected = true,
+  original = INGREDIENTS.get(VIDEO_ID),
+) {
+  const quotes: AdMultiplierSelection[] = [];
   const starts: { inputHash: string; selection: AdMultiplierSelection }[] = [];
   const keeps: unknown[] = [];
   let run: AdMultiplierRun | null = null;
@@ -178,10 +184,10 @@ async function mockMultiplier(page: Page, isConnected = true) {
           )
         : [],
     );
-    const asked = [...INGREDIENTS.values(), ...versions].filter(({ id }) =>
-      query.includes(String(id)),
-    );
-    const data = asked.length > 0 ? asked : [INGREDIENTS.get(VIDEO_ID)];
+    const asked = [...INGREDIENTS.values(), ...versions]
+      .filter(({ id }) => query.includes(String(id)))
+      .map((resource) => (resource.id === VIDEO_ID ? original : resource));
+    const data = asked.length > 0 ? asked : [original];
     await route.fulfill({
       json: { data, meta: { page: 1, pageSize: 100, totalCount: data.length } },
     });
@@ -254,6 +260,7 @@ async function mockMultiplier(page: Page, isConnected = true) {
     }
     const body = request.postDataJSON();
     if (pathname.endsWith('/quote')) {
+      quotes.push(body);
       const versions = planVersions(body);
       await route.fulfill({
         json: {
@@ -283,7 +290,7 @@ async function mockMultiplier(page: Page, isConnected = true) {
     await route.fulfill({ json: { data: run ? document(run) : null } });
   });
 
-  return { keeps, starts };
+  return { keeps, quotes, starts };
 }
 
 async function openMultiply(page: Page): Promise<Locator> {
@@ -322,6 +329,11 @@ test.describe('Library video — Multiply', () => {
     const { keeps, starts } = await mockMultiplier(page);
     const dialog = await openMultiply(page);
 
+    await expect(
+      dialog.getByText(
+        'Avatars and changes need a video of 3 to 30 seconds, at least 700 pixels on each side.',
+      ),
+    ).toBeVisible();
     // Nothing is picked, so there is nothing to price or start.
     await expect(
       dialog.getByRole('button', { name: /^Generate/ }),
@@ -412,6 +424,35 @@ test.describe('Library video — Multiply', () => {
     await expect.poll(() => starts.length).toBe(1);
     expect(starts[0]?.selection.avatars).toEqual([{ imageId: MAYA_IMAGE_ID }]);
     expect(starts[0]?.selection.languages).toEqual([]);
+  });
+
+  test('states the limits, and why this video is outside them', async ({
+    authenticatedPage: page,
+  }) => {
+    const { quotes } = await mockMultiplier(
+      page,
+      true,
+      ingredient(VIDEO_ID, IngredientCategory.VIDEO, 'Long interview', 45),
+    );
+    const dialog = await openMultiply(page);
+    const reason =
+      'This video is 45 seconds long. Avatars and changes need 3 to 30 seconds. Trim it or pick another video.';
+    await expect(dialog.getByText(reason)).toHaveCount(1);
+
+    await dialog.getByRole('button', { exact: true, name: 'Maya' }).click();
+    // At the top, and beside the button it keeps off.
+    await expect(dialog.getByRole('alert')).toHaveText([reason, reason]);
+    await expect(
+      dialog.getByRole('button', { name: /^Generate/ }),
+    ).toBeDisabled();
+
+    // A language keeps the footage, so it is still priced.
+    await dialog.getByRole('button', { exact: true, name: 'Maya' }).click();
+    await dialog.getByRole('checkbox', { name: 'Spanish' }).click();
+    await expect(
+      dialog.getByRole('button', { name: 'Generate 1 version' }),
+    ).toBeEnabled();
+    expect(quotes.map(({ avatars }) => avatars)).toEqual([[]]);
   });
 
   test('refuses more versions than one run makes', async ({
