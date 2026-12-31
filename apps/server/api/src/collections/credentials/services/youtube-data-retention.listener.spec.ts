@@ -28,7 +28,7 @@ describe('YouTube disconnect listener', () => {
           provide: PrismaService,
           useValue: {
             credential: {
-              count: async () => 0,
+              findMany: async () => [],
               findFirst: async () => ({
                 brandId: 'brand-1',
                 externalId: 'channel-1',

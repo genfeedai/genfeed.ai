@@ -44,8 +44,9 @@ export const scheduleYoutubeDataDeletion = traced(
 );
 
 /**
- * Connecting a channel again in the same brand keeps its data. Another brand
- * connecting that channel is a separate consent and saves nothing of this one.
+ * A new authorization keeps the data of the connection it replaces: the same
+ * person, the same brand and the same channel. A colleague or another brand
+ * connecting that channel is a separate consent and saves nothing of theirs.
  */
 export const keepReauthorizedYoutubeData = traced(
   'keepReauthorizedYoutubeData',
@@ -56,9 +57,10 @@ export const keepReauthorizedYoutubeData = traced(
       externalId: string;
       id: string;
       organizationId: string;
+      userId: string | null;
     },
   ): Promise<void> => {
-    const { brandId, externalId, id, organizationId } = connected;
+    const { brandId, externalId, id, organizationId, userId } = connected;
     // tenant-scope-ignore: bound to one organization and must include disconnected rows
     await tx.credential.updateMany({
       data: { dataDeletionDueAt: null },
@@ -66,7 +68,10 @@ export const keepReauthorizedYoutubeData = traced(
         dataDeletionDueAt: { not: null },
         organizationId,
         platform: CredentialPlatform.YOUTUBE,
-        OR: [{ id }, ...(brandId ? [{ brandId, externalId }] : [])],
+        OR: [
+          { id },
+          ...(brandId && userId ? [{ brandId, externalId, userId }] : []),
+        ],
       },
     });
   },
