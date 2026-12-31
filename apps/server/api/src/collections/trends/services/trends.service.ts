@@ -814,7 +814,13 @@ export class TrendsService {
     return this.trendBrandReadService.hasReadRecently(organizationId, brandId);
   }
 
-  claimBrandNicheRefresh(organizationId: string, brandId: string) {
+  /** A brand with nothing to search claims nothing, so its first terms never wait. */
+  async claimBrandNicheRefresh(
+    organizationId: string,
+    brandId: string,
+  ): Promise<boolean> {
+    const queries = await this.readPaidNicheQueries(organizationId, brandId);
+    if (queries.length === 0) return false;
     return this.trendBrandReadService.claimNicheRefresh(
       organizationId,
       brandId,
