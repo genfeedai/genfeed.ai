@@ -460,6 +460,22 @@ async function buildCatalogRunWorld() {
         const inputNode = template.nodes?.find(
           ({ data }) => data?.config?.inputName === name,
         );
+        const each = (template.edges ?? []).find(
+          ({ source, targetHandle }) =>
+            source === inputNode?.id && targetHandle === 'items',
+        );
+        const { itemInputKey } = readRecord(
+          template.nodes?.find(({ id }) => id === each?.target)?.data?.config
+            ?.parameters,
+        );
+        if (itemInputKey === 'item') return ['Line 1', 'Line 2'];
+        if (each)
+          return [1, 2].map((scene) => ({
+            imagePrompt: `Picture ${scene}`,
+            imageUrl: url,
+            motionPrompt: `Motion ${scene}`,
+            narration: `Line ${scene}`,
+          }));
         // Every field a step reads out of the object, plus a picture.
         return {
           imageUrl: url,
@@ -726,6 +742,7 @@ async function buildCatalogRunWorld() {
         );
     const ran: string[] = [];
     const outputs: Record<string, Row> = {};
+    const received: Record<string, Row> = {};
     const accept = (provider: string, model: string, input: Row) => {
       jobs.push({ input, model, nodeId: running, provider });
       return `job-${jobs.length}`;
@@ -874,8 +891,12 @@ async function buildCatalogRunWorld() {
         actionId,
         async (node: ExecutableNode, inputs) => {
           ran.push(node.id);
-          if (actionId === 'workflow.collect-output')
-            outputs[node.id] = Object.fromEntries(inputs);
+          const input = buildActionExecutionInput(node.config, inputs);
+          received[node.id] = input;
+          if (actionId === 'workflow.collect-output') {
+            outputs[node.id] = input;
+            return input;
+          }
           const { id, url: video } = store(IngredientCategory.VIDEO);
           return sampleOutput(getActionDefinition(actionId)?.outputSchema, {
             audio: store(IngredientCategory.MUSIC).url,
@@ -926,6 +947,7 @@ async function buildCatalogRunWorld() {
       jobs,
       outputs,
       ran,
+      received,
       status,
     };
   }

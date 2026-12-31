@@ -2,6 +2,7 @@ import {
   executeAwaitedForEach,
   parseForEachOptions,
 } from '@api/collections/workflows/system-workflow-for-each.util';
+import { STORY_INNER_WORKFLOWS } from '@api/collections/workflows/utils/inner-workflow-steps.util';
 import {
   WORKFLOW_CATALOG_DATA,
   WORKFLOW_CATALOG_SOURCE,
@@ -27,11 +28,6 @@ export type FilmAction = (request: {
   values: Values;
 }) => Promise<unknown>;
 
-const CHILDREN = new Set([
-  'story-film-illustration',
-  'story-film-motion',
-  'story-film-speech',
-]);
 const ACTIONS = [
   'llm',
   'imageGen',
@@ -127,7 +123,10 @@ export const runFilmWorkflow = traced(
       return Object.fromEntries(inputs);
     });
     async function child(childKey: string, index: number, args: Values) {
-      if (!CHILDREN.has(childKey) || CHILDREN.has(key))
+      if (
+        !STORY_INNER_WORKFLOWS.has(childKey) ||
+        STORY_INNER_WORKFLOWS.has(key)
+      )
         throw new Error('Unexpected story child workflow');
       const executionId = `${runId}/${childKey}/${index}`;
       const result = await runFilmWorkflow(

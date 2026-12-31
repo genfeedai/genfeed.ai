@@ -224,4 +224,32 @@ describe('WorkflowRunPanel', () => {
       ]),
     );
   });
+
+  it('runs with the list a JSON field holds, and refuses text that is none', async () => {
+    const { onRun, runs } = recordRuns();
+    renderInSidebar(
+      <WorkflowRunPanel
+        inputVariables={[
+          { key: 'scenes', label: 'Scenes', required: true, type: 'json' },
+          { key: 'extras', label: 'Extras', type: 'json' },
+        ]}
+        isRunning={false}
+        onClose={vi.fn()}
+        onRun={onRun}
+      />,
+    );
+    const field = screen.getByRole('textbox', { name: /Scenes/ });
+    const run = screen.getByRole('button', { name: 'Run' });
+
+    fireEvent.change(field, { target: { value: '[{"narration": "Hi"' } });
+    fireEvent.click(run);
+    expect(await screen.findByText('Scenes is not valid JSON')).toBeVisible();
+    expect(runs).toEqual([]);
+
+    fireEvent.change(field, { target: { value: '[{"narration": "Hi"}]' } });
+    fireEvent.click(run);
+    await waitFor(() => expect(runs).toHaveLength(1));
+    expect(runs[0].values.scenes).toEqual([{ narration: 'Hi' }]);
+    expect(runs[0].values.extras).toBeUndefined();
+  });
 });

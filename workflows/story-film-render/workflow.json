@@ -7,22 +7,49 @@
   "inputVariables": [
     {
       "key": "scenes",
-      "label": "Ordered approved scenes with imageUrl, imagePrompt and motionPrompt",
+      "label": "Approved scenes",
       "type": "json",
-      "required": true
+      "required": true,
+      "description": "Paste the illustrations that Story Film Scenes returned: scenes with narration, imageUrl, imagePrompt and motionPrompt."
     },
     {
       "key": "lines",
-      "label": "Approved lines in scene order, followed only by a purchased adult letter of up to 400 characters",
+      "label": "Lines to read",
       "type": "json",
-      "required": true
+      "required": false,
+      "description": "A list of texts in scene order. Leave it empty to read the narration of each scene. A purchased adult letter of up to 400 characters may follow the last scene."
     },
     {
-      "key": "voice",
-      "label": "Narrator settings",
-      "type": "json",
+      "key": "voiceId",
+      "label": "Narrator voice ID",
+      "type": "text",
       "required": true,
-      "description": "An object with brandId, voiceId, language, speed and settings from the locale preset."
+      "description": "The ElevenLabs voice that reads the story."
+    },
+    {
+      "key": "speed",
+      "label": "Reading speed",
+      "type": "number",
+      "required": false,
+      "defaultValue": 0.95,
+      "description": "1 is the normal pace of the voice."
+    },
+    {
+      "key": "settings",
+      "label": "Voice settings",
+      "type": "json",
+      "required": false,
+      "defaultValue": {
+        "stability": 0.62,
+        "similarityBoost": 0.75
+      }
+    },
+    {
+      "key": "brandId",
+      "label": "Brand",
+      "type": "text",
+      "required": true,
+      "description": "The brand this story belongs to."
     },
     {
       "key": "musicUrl",
@@ -86,7 +113,7 @@
         "y": -170
       },
       "data": {
-        "label": "Ordered approved scenes with imageUrl, imagePrompt and motionPrompt",
+        "label": "Approved scenes",
         "config": {
           "inputName": "scenes",
           "inputType": "json",
@@ -96,7 +123,7 @@
     },
     {
       "id": "voice",
-      "type": "workflowInput",
+      "type": "genfeedAction",
       "position": {
         "x": 0,
         "y": 165
@@ -104,9 +131,8 @@
       "data": {
         "label": "Narrator settings",
         "config": {
-          "inputName": "voice",
-          "inputType": "json",
-          "required": true
+          "actionId": "workflow.collect-output",
+          "parameters": {}
         }
       }
     },
@@ -118,11 +144,11 @@
         "y": 330
       },
       "data": {
-        "label": "Approved lines in scene order, followed only by a purchased adult letter of up to 400 characters",
+        "label": "Lines to read",
         "config": {
           "inputName": "lines",
           "inputType": "json",
-          "required": true
+          "required": false
         }
       }
     },
@@ -210,7 +236,8 @@
             "itemInputKey": "item",
             "mode": "await",
             "failureMode": "fail-fast",
-            "maxConcurrency": 3
+            "maxConcurrency": 3,
+            "itemsFallback": "scenes.narration"
           }
         }
       }
@@ -287,6 +314,91 @@
           "parameters": {}
         }
       }
+    },
+    {
+      "id": "voiceId",
+      "type": "workflowInput",
+      "position": {
+        "x": -350,
+        "y": 165
+      },
+      "data": {
+        "label": "Narrator voice ID",
+        "config": {
+          "inputName": "voiceId",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "speed",
+      "type": "workflowInput",
+      "position": {
+        "x": -350,
+        "y": 315
+      },
+      "data": {
+        "label": "Reading speed",
+        "config": {
+          "inputName": "speed",
+          "inputType": "number",
+          "required": false,
+          "defaultValue": 0.95
+        }
+      }
+    },
+    {
+      "id": "settings",
+      "type": "workflowInput",
+      "position": {
+        "x": -350,
+        "y": 465
+      },
+      "data": {
+        "label": "Voice settings",
+        "config": {
+          "inputName": "settings",
+          "inputType": "json",
+          "required": false,
+          "defaultValue": {
+            "stability": 0.62,
+            "similarityBoost": 0.75
+          }
+        }
+      }
+    },
+    {
+      "id": "locale",
+      "type": "workflowInput",
+      "position": {
+        "x": -350,
+        "y": 615
+      },
+      "data": {
+        "label": "Narration language",
+        "config": {
+          "inputName": "locale",
+          "inputType": "select",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "brandId",
+      "type": "workflowInput",
+      "position": {
+        "x": -350,
+        "y": 765
+      },
+      "data": {
+        "label": "Brand",
+        "config": {
+          "inputName": "brandId",
+          "inputType": "text",
+          "required": true
+        }
+      }
     }
   ],
   "edges": [
@@ -297,9 +409,8 @@
       "targetHandle": "items"
     },
     {
-      "id": "voice-brandId-shot-brandId",
-      "source": "voice",
-      "sourceHandle": "brandId",
+      "id": "brandId-shot-brandId",
+      "source": "brandId",
       "target": "shot",
       "targetHandle": "brandId"
     },
@@ -366,6 +477,36 @@
       "sourceHandle": "videoUrl",
       "target": "output",
       "targetHandle": "videoUrl"
+    },
+    {
+      "id": "voiceId-voice-voiceId",
+      "source": "voiceId",
+      "target": "voice",
+      "targetHandle": "voiceId"
+    },
+    {
+      "id": "speed-voice-speed",
+      "source": "speed",
+      "target": "voice",
+      "targetHandle": "speed"
+    },
+    {
+      "id": "settings-voice-settings",
+      "source": "settings",
+      "target": "voice",
+      "targetHandle": "settings"
+    },
+    {
+      "id": "locale-voice-language",
+      "source": "locale",
+      "target": "voice",
+      "targetHandle": "language"
+    },
+    {
+      "id": "brandId-voice-brandId",
+      "source": "brandId",
+      "target": "voice",
+      "targetHandle": "brandId"
     }
   ]
 }

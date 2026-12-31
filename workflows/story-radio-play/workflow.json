@@ -26,11 +26,36 @@
       }
     },
     {
-      "key": "voice",
-      "label": "Narrator settings",
-      "type": "json",
+      "key": "voiceId",
+      "label": "Narrator voice ID",
+      "type": "text",
       "required": true,
-      "description": "An object with brandId, voiceId, language, speed and settings from the locale preset."
+      "description": "The ElevenLabs voice that reads the story."
+    },
+    {
+      "key": "speed",
+      "label": "Reading speed",
+      "type": "number",
+      "required": false,
+      "defaultValue": 0.95,
+      "description": "1 is the normal pace of the voice."
+    },
+    {
+      "key": "settings",
+      "label": "Voice settings",
+      "type": "json",
+      "required": false,
+      "defaultValue": {
+        "stability": 0.62,
+        "similarityBoost": 0.75
+      }
+    },
+    {
+      "key": "brandId",
+      "label": "Brand",
+      "type": "text",
+      "required": true,
+      "description": "The brand this story belongs to."
     },
     {
       "key": "musicUrl",
@@ -111,7 +136,7 @@
     },
     {
       "id": "voice",
-      "type": "workflowInput",
+      "type": "genfeedAction",
       "position": {
         "x": 680,
         "y": 315
@@ -119,9 +144,8 @@
       "data": {
         "label": "Narrator settings",
         "config": {
-          "inputName": "voice",
-          "inputType": "json",
-          "required": true
+          "actionId": "workflow.collect-output",
+          "parameters": {}
         }
       }
     },
@@ -211,6 +235,75 @@
           "parameters": {}
         }
       }
+    },
+    {
+      "id": "voiceId",
+      "type": "workflowInput",
+      "position": {
+        "x": -350,
+        "y": 315
+      },
+      "data": {
+        "label": "Narrator voice ID",
+        "config": {
+          "inputName": "voiceId",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "speed",
+      "type": "workflowInput",
+      "position": {
+        "x": -350,
+        "y": 465
+      },
+      "data": {
+        "label": "Reading speed",
+        "config": {
+          "inputName": "speed",
+          "inputType": "number",
+          "required": false,
+          "defaultValue": 0.95
+        }
+      }
+    },
+    {
+      "id": "settings",
+      "type": "workflowInput",
+      "position": {
+        "x": -350,
+        "y": 615
+      },
+      "data": {
+        "label": "Voice settings",
+        "config": {
+          "inputName": "settings",
+          "inputType": "json",
+          "required": false,
+          "defaultValue": {
+            "stability": 0.62,
+            "similarityBoost": 0.75
+          }
+        }
+      }
+    },
+    {
+      "id": "brandId",
+      "type": "workflowInput",
+      "position": {
+        "x": -350,
+        "y": 915
+      },
+      "data": {
+        "label": "Brand",
+        "config": {
+          "inputName": "brandId",
+          "inputType": "text",
+          "required": true
+        }
+      }
     }
   ],
   "edges": [
@@ -271,6 +364,36 @@
       "sourceHandle": "audioUrl",
       "target": "output",
       "targetHandle": "audioUrl"
+    },
+    {
+      "id": "voiceId-voice-voiceId",
+      "source": "voiceId",
+      "target": "voice",
+      "targetHandle": "voiceId"
+    },
+    {
+      "id": "speed-voice-speed",
+      "source": "speed",
+      "target": "voice",
+      "targetHandle": "speed"
+    },
+    {
+      "id": "settings-voice-settings",
+      "source": "settings",
+      "target": "voice",
+      "targetHandle": "settings"
+    },
+    {
+      "id": "locale-voice-language",
+      "source": "locale",
+      "target": "voice",
+      "targetHandle": "language"
+    },
+    {
+      "id": "brandId-voice-brandId",
+      "source": "brandId",
+      "target": "voice",
+      "targetHandle": "brandId"
     }
   ]
 }

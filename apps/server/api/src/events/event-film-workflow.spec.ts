@@ -163,7 +163,7 @@ describe('pinned story workflows', () => {
           case 'musicSource':
             return { sourceType: 'upload', musicUrl: input.uploadUrl };
           case 'textToSpeech':
-            expect(input.voiceId).toBe(base.voice.voiceId);
+            expect(input.voiceId).toBe(base.voiceId);
             expect(typeof input.text).toBe('string');
             return {
               id: 'voice',
