@@ -214,6 +214,45 @@ describe('YoutubeDataRetentionService', () => {
     });
   });
 
+  it('removes the video id from the listening evidence of a deleted channel only', async () => {
+    const { service, tables } = createWorld();
+    for (const id of ['due', 'kept']) {
+      tables.insert('socialSource', {
+        credentialId: id,
+        id: `source-${id}`,
+        organizationId: 'org-1',
+      });
+      tables.insert('sourcePost', {
+        id: `post-${id}`,
+        organizationId: 'org-1',
+        sourceId: `source-${id}`,
+      });
+      tables.insert('listeningEvidence', {
+        contentExcerpt: 'A comment',
+        externalId: `video-${id}`,
+        id: `evidence-${id}`,
+        isDeleted: false,
+        organizationId: 'org-1',
+        sourcePostId: `post-${id}`,
+      });
+    }
+
+    await service.deleteDueData(NOW);
+
+    expect(tables.table('listeningEvidence')).toMatchObject([
+      {
+        contentExcerpt: null,
+        externalId: 'deleted:evidence-due',
+        isDeleted: true,
+      },
+      {
+        contentExcerpt: 'A comment',
+        externalId: 'video-kept',
+        isDeleted: false,
+      },
+    ]);
+  });
+
   it('keeps the date and the rows when the picture cannot be deleted', async () => {
     const { baselines, channel, service } = createWorld(() => {
       throw new Error('storage is down');
