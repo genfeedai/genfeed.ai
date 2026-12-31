@@ -83,9 +83,25 @@ describe('WorkflowMediaProcessingExecutorRegistrarService brandCover', () => {
       variant: 'live',
       width: 3840,
     };
+    const statuses = new Map<string, string>();
     const helper = {
+      buildImageIngredientUrl: (id: string) => `https://cdn/images/${id}`,
+      completeOutput: async (id: string) => {
+        statuses.set(id, 'GENERATED');
+      },
+      createWorkflowOutputIngredient: async (args: {
+        brandId: string;
+        parentIngredientId: string;
+      }) => {
+        const ingredientId = `cover-of-${args.parentIngredientId}-${args.brandId}`;
+        statuses.set(ingredientId, 'PROCESSING');
+        return { ingredientId, metadataId: 'metadata-1' };
+      },
       extractIngredientId: (value: unknown) =>
         typeof value === 'string' ? value : undefined,
+      failOutput: async (id: string) => {
+        statuses.set(id, 'FAILED');
+      },
       getOptionalNumberConfig: (
         source: Record<string, unknown>,
         key: string,
@@ -96,12 +112,14 @@ describe('WorkflowMediaProcessingExecutorRegistrarService brandCover', () => {
         return typeof value === 'string' && value ? value : undefined;
       },
       getRequiredBrandId: () => 'brand-1',
+      patchMetadata: async () => undefined,
       requireMediaAsset: vi.fn(
         async (id: string, organizationId: string, categories: string[]) => {
           if (organizationId !== 'org-1') {
             throw new Error('Library media asset not found');
           }
           return {
+            brandId: 'brand-1',
             category: categories[0],
             id,
             storageKey: id,
@@ -119,6 +137,11 @@ describe('WorkflowMediaProcessingExecutorRegistrarService brandCover', () => {
         .fn()
         .mockResolvedValue({ thumbnailUrl: 'https://cdn/cover.jpg' }),
       getPresignedDownloadUrl: vi.fn().mockResolvedValue('https://cdn/in.png'),
+      uploadToS3: vi.fn().mockResolvedValue({
+        height: 1080,
+        s3Key: 'ingredients/images/stored-cover',
+        width: 1920,
+      }),
     };
     const brandCoverStyle = {
       resolveCoverStyle: vi.fn().mockResolvedValue({
@@ -144,11 +167,12 @@ describe('WorkflowMediaProcessingExecutorRegistrarService brandCover', () => {
       undefined,
       brandCoverStyle as never,
     ).register(engine);
-    return { brandCoverStyle, config, engine, files };
+    return { brandCoverStyle, config, engine, files, statuses };
   }
 
   it('covers the source image with the brand title style, signature and configured placement', async () => {
-    const { brandCoverStyle, config, engine, files } = registerBrandCover();
+    const { brandCoverStyle, config, engine, files, statuses } =
+      registerBrandCover();
 
     const result = await getActionExecutor(engine, 'brandCover')?.(
       {
@@ -162,11 +186,19 @@ describe('WorkflowMediaProcessingExecutorRegistrarService brandCover', () => {
       context,
     );
 
+    // The cover is its own Library image, not the plain source or a link that
+    // expires.
+    const coverId = 'cover-of-image-asset-brand-1';
     expect(result).toEqual({
-      id: 'image-asset',
-      image: 'https://cdn/cover.jpg',
-      status: 'generated',
+      id: coverId,
+      image: `https://cdn/images/${coverId}`,
+      status: 'GENERATED',
     });
+    expect(files.uploadToS3).toHaveBeenCalledWith(coverId, 'images', {
+      type: 'url',
+      url: 'https://cdn/cover.jpg',
+    });
+    expect(statuses).toEqual(new Map([[coverId, 'GENERATED']]));
     expect(brandCoverStyle.resolveCoverStyle).toHaveBeenCalledWith(
       'brand-1',
       'org-1',
@@ -188,6 +220,26 @@ describe('WorkflowMediaProcessingExecutorRegistrarService brandCover', () => {
         },
       },
     );
+  });
+
+  it('marks the cover failed when it cannot be stored', async () => {
+    const { config, engine, files, statuses } = registerBrandCover();
+    files.uploadToS3.mockRejectedValue(new Error('storage down'));
+
+    await expect(
+      getActionExecutor(engine, 'brandCover')?.(
+        {
+          config,
+          id: 'cover-1',
+          inputs: [],
+          label: 'Cover',
+          type: 'brandCover',
+        },
+        new Map([['image', 'image-asset']]),
+        context,
+      ),
+    ).rejects.toThrow('storage down');
+    expect(statuses.get('cover-of-image-asset-brand-1')).toBe('FAILED');
   });
 
   it('prefers a title wired in from an upstream node over the configured one', async () => {
