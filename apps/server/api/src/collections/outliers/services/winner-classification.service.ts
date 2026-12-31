@@ -1,7 +1,6 @@
 import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { mapPostCategoryToContentType } from '@api/collections/content-performance/utils/content-performance-category.util';
 import { OutlierConfigurationService } from '@api/collections/outliers/services/outlier-configuration.service';
-import { normalizeOutlierContentType } from '@api/collections/outliers/services/outlier-inputs.service';
 import { latestWinnerAnalyticsIds } from '@api/collections/outliers/services/winner-latest-analytics.query';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -17,7 +16,10 @@ import type {
   WinnerPostMedia,
   WinnerPostsQuery,
 } from '@genfeedai/contracts/interfaces';
-import { classifyWinners } from '@genfeedai/helpers';
+import {
+  classifyWinners,
+  normalizeOutlierContentType,
+} from '@genfeedai/helpers';
 import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';

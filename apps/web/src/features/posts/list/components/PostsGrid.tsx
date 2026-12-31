@@ -453,6 +453,7 @@ const PostsGrid = memo(
                     />
                   ) : (
                     <Badge
+                      shape="text"
                       status={statusPresentation.canonicalStatus}
                       variant={statusPresentation.variant}
                     >

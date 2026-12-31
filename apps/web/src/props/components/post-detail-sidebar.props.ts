@@ -1,8 +1,8 @@
 import type { ReviewDecision } from '@genfeedai/contracts';
 import type { ICredential, IPost } from '@genfeedai/contracts/interfaces';
 import type { AnalyticsStat } from '@genfeedai/contracts/interfaces/analytics/analytics-ui.interface';
+import type { ContextSidebarView } from '@genfeedai/props/ui/context-sidebar.props';
 import type { ReactNode } from 'react';
-import type { SidebarView } from '@/features/posts/props/sidebar-view-switcher.props';
 
 export interface PostReviewSummary {
   generationId?: string;
@@ -47,9 +47,9 @@ export interface PostSidebarPublishedPage {
   platformEdit?: PostDetailPlatformEditProps;
 }
 
-/** One section of the inspector, opened from its icon in the sidebar header. */
-export interface PostInspectorView
-  extends SidebarView<'publish' | 'checks' | 'engagement' | 'details'> {
+/** One section of the inspector, a tab of the side panel. */
+export interface PostInspectorView extends ContextSidebarView {
+  id: 'publish' | 'schedule' | 'checks' | 'performance' | 'details';
   content: ReactNode;
   /** Keep the section mounted (hidden) while another one is open. */
   isKeptMounted?: boolean;

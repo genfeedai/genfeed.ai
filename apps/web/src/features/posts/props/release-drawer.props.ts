@@ -5,15 +5,8 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import type { ReleaseDetailDrawerProps } from '@/props/publisher/release-calendar.props';
 
-/** The views the post context drawer swaps between from its header icons. */
+/** The views the post context drawer swaps between, each a tab of the side panel. */
 export type ReleaseDrawerView = 'analytics' | 'details' | 'history' | 'preview';
-
-export interface ReleaseViewSwitcherProps {
-  activeView: ReleaseDrawerView;
-  /** The post's own page; the "Open post" button is hidden without one. */
-  editorHref: string | null;
-  onViewChange: (view: ReleaseDrawerView) => void;
-}
 
 export interface ReleasePreviewPanelProps {
   release: IReleaseGroup;

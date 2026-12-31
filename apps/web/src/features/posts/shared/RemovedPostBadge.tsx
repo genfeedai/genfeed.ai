@@ -32,7 +32,11 @@ export default function RemovedPostBadge({
   const locale = useLocale();
   const translate = useTranslations('ui.postDetailInspector');
   const [isOpen, setIsOpen] = useState(false);
-  const badge = <Badge variant="warning">{translate('removed.label')}</Badge>;
+  const badge = (
+    <Badge shape="text" variant="warning">
+      {translate('removed.label')}
+    </Badge>
+  );
   const platformLabel = formatPlatformLabel(platform);
 
   if (!platformLabel) {

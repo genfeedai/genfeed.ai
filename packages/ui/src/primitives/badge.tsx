@@ -60,6 +60,10 @@ function getToneIcon(variant: BadgeProps['variant']): LucideIcon | undefined {
   }
 }
 
+/** Follows the status classes, which paint a fill and a border of their own. */
+const TEXT_SHAPE_CLASS =
+  'inline-block h-auto border-0 bg-transparent px-0 text-xs first-letter:uppercase';
+
 function isNumericContent(node: ReactNode): boolean {
   return (
     typeof node === 'number' ||
@@ -127,7 +131,8 @@ function Badge({
       ? getToneIcon(variant)
       : undefined;
   const LeadingIcon = StatusIcon ?? ToneIcon;
-  const resolvedIcon = LeadingIcon ? <LeadingIcon /> : icon;
+  const resolvedIcon =
+    shape === 'text' ? undefined : LeadingIcon ? <LeadingIcon /> : icon;
 
   let content: ReactNode = EMPTY_BADGE_LABEL;
   if (value !== undefined) {
@@ -156,6 +161,7 @@ function Badge({
           variant: statusConfig?.variant ?? variant,
         }),
         statusConfig?.className,
+        shape === 'text' && TEXT_SHAPE_CLASS,
         isTruncated && 'min-w-0 max-w-full',
         className,
       )}

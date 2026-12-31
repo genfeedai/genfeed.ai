@@ -76,12 +76,12 @@ test.describe('Playground asset context panel', () => {
     });
   });
 
-  test('a failed generation offers Remove in the header and no preview', async ({
+  test('a failed generation offers Remove and no preview', async ({
     authenticatedPage: page,
   }) => {
     await page.getByTestId('studio-asset-failed-video').click();
 
-    const actions = page.getByTestId('context-sidebar-header-actions');
+    const actions = page.getByTestId('studio-playground-inspector');
     await expect(
       actions.getByRole('button', { name: /^Remove/ }),
     ).toBeVisible();
@@ -98,7 +98,7 @@ test.describe('Playground asset context panel', () => {
   }) => {
     await page.getByTestId('studio-asset-failed-video').click();
     await page
-      .getByTestId('context-sidebar-header-actions')
+      .getByTestId('studio-playground-inspector')
       .getByRole('button', { name: /^Remove/ })
       .click();
 
@@ -110,24 +110,20 @@ test.describe('Playground asset context panel', () => {
     await expect(page.getByTestId('studio-asset-ready-image')).toBeVisible();
   });
 
-  test('a finished asset puts Preview and the section menu in the header', async ({
+  test('a finished asset puts Preview in the body and its sections in the tab row', async ({
     authenticatedPage: page,
   }) => {
     await page.getByTestId('studio-asset-ready-image').click();
 
     await expect(
       page
-        .getByTestId('context-sidebar-header-actions')
+        .getByTestId('studio-playground-inspector')
         .getByRole('button', { name: 'Open preview' }),
     ).toBeVisible();
-    const actions = page.getByTestId('context-sidebar-header-actions');
-    // The one tab is the panel's own: the sections are in the menu.
-    await expect(page.getByRole('tab')).toHaveText(['Image']);
-    await actions.getByRole('button', { name: 'View: Recipe' }).click();
-    await expect(page.getByRole('menuitemradio')).toHaveText([
-      'Recipe',
-      'Used in',
-      'History',
-    ]);
+    for (const name of ['Recipe', 'Used in', 'History']) {
+      const tab = page.getByRole('tab', { name });
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+    }
   });
 });

@@ -50,7 +50,7 @@ export default function ReleaseTargetStateBadge({
 
   if (isProviderDraft) {
     return (
-      <Badge className={className} variant="info">
+      <Badge shape="text" className={className} variant="info">
         {providerDraftLabel(platform)}
       </Badge>
     );
@@ -79,7 +79,7 @@ export default function ReleaseTargetStateBadge({
 
   if (isConvertingVideo) {
     return (
-      <Badge className={className} variant="info">
+      <Badge shape="text" className={className} variant="info">
         {translateVideo('convertingBadge')}
       </Badge>
     );
@@ -87,7 +87,11 @@ export default function ReleaseTargetStateBadge({
 
   const badge = targetStateBadge(executionState);
   return (
-    <Badge className={className} variant={badgeVariantForTone(badge.tone)}>
+    <Badge
+      shape="text"
+      className={className}
+      variant={badgeVariantForTone(badge.tone)}
+    >
       {badge.label}
     </Badge>
   );

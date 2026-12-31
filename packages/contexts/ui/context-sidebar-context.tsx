@@ -2,19 +2,16 @@
 
 import type {
   ContextSidebarContextValue,
-  ContextSidebarHeaderOutletProps,
-  ContextSidebarHeaderSlotProps,
-  ContextSidebarHeaderTargets,
   ContextSidebarOutletProps,
   ContextSidebarPanelProps,
   ContextSidebarProviderProps,
   ContextSidebarRegistration,
   ContextSidebarSelection,
   ContextSidebarSelectionOrigin,
+  ContextSidebarViews,
 } from '@props/ui/context-sidebar.props';
 import {
   createContext,
-  type ReactNode,
   type ReactPortal,
   use,
   useCallback,
@@ -28,11 +25,6 @@ import { createPortal } from 'react-dom';
 
 /** Below `md` (phones) the rail is display:none and the sidebar renders as a drawer. */
 export const CONTEXT_SIDEBAR_COMPACT_QUERY = '(max-width: 767px)';
-
-const EMPTY_HEADER_TARGETS: ContextSidebarHeaderTargets = {
-  desktop: null,
-  mobile: null,
-};
 
 const ContextSidebarContext = createContext<ContextSidebarContextValue | null>(
   null,
@@ -72,8 +64,7 @@ export function ContextSidebarProvider({
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [desktopTarget, setDesktopTarget] = useState<HTMLElement | null>(null);
   const [mobileTarget, setMobileTarget] = useState<HTMLElement | null>(null);
-  const [headerTargets, setHeaderTargets] =
-    useState<ContextSidebarHeaderTargets>(EMPTY_HEADER_TARGETS);
+  const [views, setViews] = useState<ContextSidebarViews | null>(null);
   const activeRef = useRef<ActiveRegistration | null>(null);
   const isAutomaticHeldRef = useRef(isHoldingAutomaticSelections);
   const openedRef = useRef<{
@@ -170,14 +161,10 @@ export function ContextSidebarProvider({
     isAutomaticHeldRef.current = isHeld;
   }, []);
 
-  const setHeaderTarget = useCallback(
-    (mode: 'desktop' | 'mobile', element: HTMLElement | null) => {
-      setHeaderTargets((current) =>
-        current[mode] === element ? current : { ...current, [mode]: element },
-      );
-    },
-    [],
-  );
+  const registerViews = useCallback((next: ContextSidebarViews) => {
+    setViews(next);
+    return () => setViews((current) => (current === next ? null : current));
+  }, []);
 
   const portalTarget =
     isMobileOpen && mobileTarget ? mobileTarget : desktopTarget;
@@ -186,31 +173,31 @@ export function ContextSidebarProvider({
     () => ({
       close,
       collapse,
-      headerTargets,
       holdAutomaticSelections,
       isMobileOpen,
       isOpen,
       portalTarget,
       registerSelection,
+      registerViews,
       reveal,
       selection,
       setDesktopTarget,
-      setHeaderTarget,
       setIsMobileOpen,
       setMobileTarget,
+      views,
     }),
     [
       close,
       collapse,
-      headerTargets,
       holdAutomaticSelections,
       isMobileOpen,
       isOpen,
       portalTarget,
       registerSelection,
+      registerViews,
       reveal,
       selection,
-      setHeaderTarget,
+      views,
     ],
   );
 
@@ -242,7 +229,6 @@ export function ContextSidebarPanel({
     onCloseRef.current = onClose;
   }, [onClose]);
 
-  const hasOwnTitle = selection?.hasOwnTitle;
   const id = selection?.id;
   const isOpenByDefault = selection?.isOpenByDefault;
   const kind = selection?.kind;
@@ -258,7 +244,6 @@ export function ContextSidebarPanel({
     return registerSelection({
       onClose: () => onCloseRef.current?.(),
       selection: {
-        hasOwnTitle,
         id,
         isOpenByDefault,
         kind,
@@ -267,16 +252,7 @@ export function ContextSidebarPanel({
         title,
       },
     });
-  }, [
-    hasOwnTitle,
-    id,
-    isOpenByDefault,
-    kind,
-    origin,
-    registerSelection,
-    subtitle,
-    title,
-  ]);
+  }, [id, isOpenByDefault, kind, origin, registerSelection, subtitle, title]);
 
   if (!selection || !contextSidebar?.portalTarget) {
     return null;
@@ -304,40 +280,4 @@ export function ContextSidebarOutlet({
       }
     />
   );
-}
-
-/**
- * Puts controls in the sidebar header's title row instead of the scrolling
- * body. Renders in the page's React tree, so menu and button state keep every
- * provider the page has.
- */
-export function ContextSidebarHeaderSlot({
-  children,
-}: ContextSidebarHeaderSlotProps): ReactNode {
-  const contextSidebar = use(ContextSidebarContext);
-  // Outside the protected frame there is no header to move into: render in place.
-  if (!contextSidebar) {
-    return children;
-  }
-
-  const { desktop, mobile } = contextSidebar.headerTargets;
-  const target = contextSidebar.isMobileOpen && mobile ? mobile : desktop;
-
-  return target ? createPortal(children, target) : null;
-}
-
-/** The DOM node a selected page's header controls are portaled into. */
-export function ContextSidebarHeaderOutlet({
-  className,
-  target = 'desktop',
-  testId,
-}: ContextSidebarHeaderOutletProps) {
-  const contextSidebar = use(ContextSidebarContext);
-  const setHeaderTarget = contextSidebar?.setHeaderTarget;
-  const ref = useCallback(
-    (element: HTMLDivElement | null) => setHeaderTarget?.(target, element),
-    [setHeaderTarget, target],
-  );
-
-  return <div className={className} data-testid={testId} ref={ref} />;
 }

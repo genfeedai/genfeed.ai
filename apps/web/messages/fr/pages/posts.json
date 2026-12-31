@@ -501,13 +501,6 @@
     "theScheduleGridCouldNot": "La grille de planification n’a pas pu démarrer. Réessayez ou ouvrez la vue en liste.",
     "calendarFailedToLoad": "Échec du chargement du calendrier"
   },
-  "engagementPreview": {
-    "estimatedEngagement": "Engagement estimé",
-    "reach": "Portée",
-    "likes": "J’aime",
-    "comments": "Commentaires",
-    "basedOnPlatformAveragesActual": "Basé sur les moyennes de la plateforme · Les résultats réels peuvent varier"
-  },
   "threadPreview": {
     "emptyPost": "Publication vide",
     "threadPreview": "Aperçu du fil",

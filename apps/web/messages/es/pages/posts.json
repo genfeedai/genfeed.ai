@@ -501,13 +501,6 @@
     "theScheduleGridCouldNot": "No se pudo iniciar la cuadrícula de programación. Inténtalo de nuevo o abre la vista de lista.",
     "calendarFailedToLoad": "No se pudo cargar el calendario"
   },
-  "engagementPreview": {
-    "estimatedEngagement": "Interacción estimada",
-    "reach": "Alcance",
-    "likes": "Me gusta",
-    "comments": "Comentarios",
-    "basedOnPlatformAveragesActual": "Basado en promedios de la plataforma · Los resultados reales pueden variar"
-  },
   "threadPreview": {
     "emptyPost": "Publicación vacía",
     "threadPreview": "Vista previa del hilo",

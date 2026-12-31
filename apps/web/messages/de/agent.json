@@ -347,15 +347,14 @@
     "publishViaTikTokAppDescription": "Fügen Sie von TikTok lizenzierte Musik hinzu oder nehmen Sie vor der Veröffentlichung letzte Änderungen vor.",
     "published": "Veröffentlicht",
     "publishing": "Wird veröffentlicht…",
-    "ready": "Bereit",
     "reconnectChannel": "Kanal erneut verbinden, um zu veröffentlichen",
     "reconnectChannelAction": "Kanal erneut verbinden",
     "saving": "Wird gespeichert…",
     "schedule": "Planen",
-    "scheduledTime": "Geplante Zeit",
     "view": "Ansehen",
     "viewOn": "Auf {platform} ansehen",
-    "when": "Wann"
+    "when": "Wann",
+    "reschedule": "Neu planen"
   },
   "publishPostCard": {
     "awaitingResult": "Wird noch veröffentlicht. Diese Karte aktualisiert sich, sobald es fertig ist.",

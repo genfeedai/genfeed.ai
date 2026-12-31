@@ -172,7 +172,7 @@ test.describe('Calendar — Scheduling', () => {
     // Each post must render as a real, named event -- not merely "some
     // element with a calendar-event class" exists somewhere on the page --
     // scoped inside the FullCalendar day column matching its own scheduled
-    // date, at its own scheduled time.
+    // date, at the hour it is planned for.
     const mondayColumn = dayColumn(authenticatedPage, dates.mondayDateKey);
     const wednesdayColumn = dayColumn(
       authenticatedPage,
@@ -337,7 +337,7 @@ test.describe('Calendar — Scheduling', () => {
     await calendarPage.getEventByText('Clickable Post').click();
 
     await expect(calendarPage.postModal).toBeVisible();
-    await expect(calendarPage.postSidebarTitle).toHaveText('Clickable Post');
+    await expect(calendarPage.closePostButton('Clickable Post')).toBeVisible();
 
     // The context sidebar's own close control deselects the post.
     await calendarPage.closeModal();
@@ -573,7 +573,7 @@ test.describe('Calendar — Scheduling', () => {
     // A link with the post in it opens its panel.
     await calendarPage.gotoPost('cal-deep-001');
     await expect(calendarPage.postModal).toBeVisible();
-    await expect(calendarPage.postSidebarTitle).toHaveText('Deep Link Post');
+    await expect(calendarPage.closePostButton('Deep Link Post')).toBeVisible();
 
     // Closing the panel takes the post out of the URL.
     await calendarPage.closeModal();

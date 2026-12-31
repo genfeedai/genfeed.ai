@@ -55,4 +55,21 @@ describe('OutlierBaselinesService', () => {
     expect(http.get).toHaveBeenCalledWith('s1', { signal: undefined });
     expect(result).toMatchObject({ medianViews: 30000, status: 'ready' });
   });
+
+  it('listSnapshots GETs the baselines of one account and format', async () => {
+    const http = installMockHttp(service);
+    http.get.mockResolvedValue(
+      axiosResponse(collectionDocument([{ id: 's1', medianViews: 420 }])),
+    );
+    const params = {
+      accountId: 'credential-1',
+      accountType: 'credential' as const,
+      brandId: 'brand',
+      contentType: 'caption',
+      limit: 1,
+    };
+    const result = await service.listSnapshots(params);
+    expect(http.get).toHaveBeenCalledWith('', { params, signal: undefined });
+    expect(result).toEqual([expect.objectContaining({ medianViews: 420 })]);
+  });
 });

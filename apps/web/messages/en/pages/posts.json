@@ -501,13 +501,6 @@
     "theScheduleGridCouldNot": "The schedule grid could not start. Try again, or open the list view.",
     "calendarFailedToLoad": "Calendar failed to load"
   },
-  "engagementPreview": {
-    "estimatedEngagement": "Estimated Engagement",
-    "reach": "Reach",
-    "likes": "Likes",
-    "comments": "Comments",
-    "basedOnPlatformAveragesActual": "Based on platform averages · Actual results may vary"
-  },
   "threadPreview": {
     "emptyPost": "Empty post",
     "threadPreview": "Thread Preview",

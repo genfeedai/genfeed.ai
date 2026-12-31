@@ -158,14 +158,11 @@ test.describe('Context sidebar — selection driven', () => {
 
     await expect(contextSidebar).toBeVisible();
     await expect(card).toHaveAttribute('data-selected', 'true');
-    await expect(
-      contextSidebar.getByTestId('context-sidebar-title'),
-    ).toHaveText('Image');
     const panel = contextSidebar.getByTestId('studio-playground-inspector');
     await expect(panel).toBeVisible();
     await expect(
-      contextSidebar.getByRole('button', { name: 'View: Recipe' }),
-    ).toBeVisible();
+      contextSidebar.getByRole('tab', { name: 'Recipe' }),
+    ).toHaveAttribute('aria-selected', 'true');
     await expect(
       panel
         .getByRole('group', { name: 'Asset actions' })
@@ -176,9 +173,9 @@ test.describe('Context sidebar — selection driven', () => {
       authenticatedPage.getByTestId('studio-playground-inspector'),
     ).toHaveCount(1);
 
-    // Its tab carries the selection's name; the top bar's toggle closes it.
+    // Closing any of its tabs closes the asset; so does the top bar's toggle.
     await expect(
-      contextSidebar.getByRole('tab', { name: 'Image' }),
+      contextSidebar.getByRole('button', { name: 'Close Image' }),
     ).toBeVisible();
     await sidePanelToggle(authenticatedPage).click();
 
@@ -246,11 +243,12 @@ test.describe('Context sidebar — selection driven', () => {
 
     const panel = page.getByRole('complementary', { name: 'Side Panel' });
     const tab = (name: string) => panel.getByRole('tab', { exact: true, name });
-    await expect(panel.getByRole('tab')).toHaveCount(3);
-    await expect(tab('Image')).toHaveAttribute('aria-selected', 'true');
+    // The asset's three views lead, then the two open tools.
+    await expect(panel.getByRole('tab')).toHaveCount(5);
+    await expect(tab('Recipe')).toHaveAttribute('aria-selected', 'true');
     await expect(panel.getByTestId('side-panel-details')).toBeVisible();
     // Only the tab in front shows its name.
-    await expect(tab('Image')).toHaveText('Image');
+    await expect(tab('Recipe')).toHaveText('Recipe');
     await expect(tab('Chat')).toHaveText('');
 
     await tab('Chat').click();
@@ -281,7 +279,7 @@ test.describe('Context sidebar — selection driven', () => {
       name: 'Side Panel',
     });
     await expect(drawer).toBeVisible();
-    await expect(drawer.getByRole('tab')).toHaveCount(1);
+    await expect(drawer.getByRole('tab')).toHaveCount(3);
     await expect(
       drawer.getByTestId('studio-playground-inspector'),
     ).toBeVisible();
@@ -328,8 +326,8 @@ test.describe('Context sidebar — selection driven', () => {
     await expect(contextSidebar).toBeVisible();
     await expect(contextSidebar.getByLabel('Asset details')).toBeVisible();
     await expect(
-      contextSidebar.getByTestId('context-sidebar-title'),
-    ).toHaveText('Product Photo');
+      contextSidebar.getByRole('button', { name: 'Close Product Photo' }),
+    ).toBeVisible();
     await expect(selectToggle).toHaveAttribute('aria-pressed', 'true');
 
     await sidePanelToggle(authenticatedPage).click();

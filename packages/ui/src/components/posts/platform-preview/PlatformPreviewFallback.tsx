@@ -1,7 +1,6 @@
 'use client';
 
 import { CredentialPlatform } from '@genfeedai/contracts';
-import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { PlatformPreviewRendererProps } from '@genfeedai/props/components/platform-preview.props';
 import { PreviewPresentation } from '@ui/posts/platform-preview/PlatformPreview.context';
 import CaptionText, {
@@ -72,7 +71,7 @@ export function CompactPreviewRenderer({
       <div className="flex items-center justify-between gap-3">
         <AuthorRow target={target} />
         {showValidation !== false && status ? (
-          <Badge variant="outline" className={cn('shrink-0', status.className)}>
+          <Badge shape="text" variant={status.variant} className="shrink-0">
             {translate(status.messageKey)}
           </Badge>
         ) : null}

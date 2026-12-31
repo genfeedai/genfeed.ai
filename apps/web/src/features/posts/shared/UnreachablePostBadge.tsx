@@ -38,7 +38,11 @@ export default function UnreachablePostBadge({
   const translate = useTranslations('ui.postDetailInspector.unreachable');
   const [isOpen, setIsOpen] = useState(false);
   const [pendingAnswer, setPendingAnswer] = useState<boolean | null>(null);
-  const badge = <Badge variant="warning">{translate('label')}</Badge>;
+  const badge = (
+    <Badge shape="text" variant="warning">
+      {translate('label')}
+    </Badge>
+  );
 
   if (!onAnswer) {
     return <span className={cn('inline-flex', className)}>{badge}</span>;
