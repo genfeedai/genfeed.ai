@@ -13,7 +13,7 @@ const UPLOAD_ERROR =
  * prompt bar under it. The bar is capped at 70% of the pane and scrolls
  * inside that, so a tall bar on a short window still reaches its input and
  * send button. Clipper's upload source makes the tallest bar: the file
- * status, the source limits, the credits hint and an upload error together.
+ * status, the source limits, the import note and an upload error together.
  */
 const VIEWPORTS = [
   { height: 320, name: 'short landscape', width: 568 },
@@ -84,7 +84,7 @@ for (const viewport of VIEWPORTS) {
     await expectReachable(
       bar.getByRole('status').filter({ hasText: 'podcast.mp4' }),
     );
-    await expectReachable(bar.getByText(/uses credits to transcribe/i));
+    await expectReachable(bar.getByText(/transcribes the source/i));
     const send = bar.getByRole('button', { name: /import & transcribe/i });
     await expectReachable(send);
     await send.click({ trial: true });
