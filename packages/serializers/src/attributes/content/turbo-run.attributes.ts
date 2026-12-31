@@ -3,10 +3,12 @@ import { createEntityAttributes } from '@genfeedai/helpers';
 export const turboRunAttributes = createEntityAttributes([
   'organization',
   'brand',
+  'brandId',
   'status',
   'totalCount',
   'completedCount',
   'failedCount',
+  'pendingCount',
   'contentMix',
   'platforms',
   'topics',
@@ -17,4 +19,5 @@ export const turboRunAttributes = createEntityAttributes([
   'source',
   'agentStrategy',
   'completedAt',
+  'learningSignals',
 ]);

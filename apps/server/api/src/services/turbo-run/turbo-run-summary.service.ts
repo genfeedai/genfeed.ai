@@ -241,6 +241,7 @@ export class TurboRunSummaryService {
                 ? undefined
                 : (linkedPost?.reviewVersionPinId ?? undefined)),
             variantId: item.variantId,
+            workflowExecutionId: item.workflowExecutionId,
           };
         }),
         pendingCount,
