@@ -12,6 +12,7 @@ import {
   mockReviewQueue,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { openSidePanelDetails } from '../../utils/side-panel';
 
 const BRAND_BASE = '/test-org/brand-1';
 const FIXED_TIME = '2026-08-20T10:00:00.000Z';
@@ -478,6 +479,7 @@ test.describe('Discovery prefilled remix handoff', () => {
       /\/publishing\/approvals\/review-batch-1$/,
     );
     await reviewLink.click();
+    await openSidePanelDetails(authenticatedPage);
     await expect(
       authenticatedPage.getByText('Brand Remix Review Handoff'),
     ).toBeVisible();
@@ -1110,6 +1112,7 @@ test.describe('Discovery prefilled remix handoff', () => {
     await expect(panel).toBeVisible();
     await panel.getByRole('button', { name: 'Send 1 to Review' }).click();
     await panel.getByRole('link', { name: 'Open Review' }).click();
+    await openSidePanelDetails(authenticatedPage);
     await expect(
       authenticatedPage.getByText('Brand Remix Review Handoff'),
     ).toBeVisible();

@@ -1,3 +1,4 @@
+import { derivedPerformanceWhere } from '@api/analytics/derived-metrics.policy';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { isContentEngineOptedIn } from '@api/collections/workflows/autonomous-producers/content-engine-opt-in.util';
@@ -508,6 +509,7 @@ export class ContentProductionWorkflowService {
     const rows = await this.prisma.contentPerformance.findMany({
       where: scopedWhere(persona.organizationId, {
         ...(persona.brandId ? { brandId: persona.brandId } : {}),
+        ...derivedPerformanceWhere(),
         views: { gt: 0 },
         post: scopedWhere(persona.organizationId, { personaId: persona.id }),
       }),

@@ -10,14 +10,17 @@ builds included.
 Policies III.D.2.3 and III.E.4.g). The sweep runs every 15 minutes.
 
 - Disconnecting the channel, or deleting its brand, workspace or account, dates the
-  deletion 6 days ahead. YouTube allows 7. The token is revoked at Google, and the sweep
-  tries again when Google does not confirm.
+  deletion 6 days ahead. YouTube allows 7. The next sweep revokes the token at Google,
+  and tries again when Google does not confirm.
+- A request to delete an account covers the workspaces nobody else uses. A workspace with
+  another active member keeps its channels.
 - When Google answers `invalid_grant`, the deletion is dated 25 days ahead, and never more
   than 28 days after Google last accepted the token. YouTube allows 30 from the removal,
   not from the day Genfeed notices, so connected channels nobody used are checked daily.
   A channel already past that limit is deleted a day later.
-- Any other failure dates nothing: Google being down, a missing token or a missing client
-  setting. Operators are emailed.
+- Any other failure of that check dates nothing: Google being down, a missing token or a
+  missing client setting. Operators are emailed. A disconnect keeps its date whatever
+  Google answers.
 - The same person connecting the channel again in the same brand clears the date at once.
   Another person or brand is a separate consent, and revoking one leaves the other alone
   unless Google ended both.
@@ -36,6 +39,26 @@ back, not even behind a flag.
   It does not reach for another tool or tell someone else how to download it.
 
 Publishing, analytics, comments and embedded players use the official API and stay.
+
+## No metrics of our own from YouTube data
+
+Google does not let an API client create metrics from YouTube data (Developer Policies
+III.E.4.h) without the audited Analytics & Reporting amendment (III.L, #11639). A member
+signing in with Google is not that permission.
+
+- `areDerivedMetricsPermitted` in `@genfeedai/contracts/analytics` is the one switch. For
+  YouTube it turns off engagement rate, typical views, outlier multiples, winners,
+  breakouts, performance and virality scores, engagement per hour and content learning.
+  Database reads use the matching filters in the API's `derived-metrics.policy.ts`.
+- Values stored before the rule are not served either.
+- YouTube's own counters, their sums, and lists sorted by views or likes stay.
+- Turn it on only when the signed amendment is on file.
+
+## The browser extension
+
+The extension reads no YouTube video tiles and puts no badges on YouTube. The release
+workflow opens the packed extension on synthetic YouTube, X, Instagram and TikTok pages
+(`apps/extension/scripts/verify-store-package.mjs`) and stops if it does.
 
 [terms]: https://developers.google.com/youtube/terms/api-services-terms-of-service
 [policies]: https://developers.google.com/youtube/terms/developer-policies

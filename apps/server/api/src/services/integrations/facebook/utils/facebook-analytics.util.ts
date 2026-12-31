@@ -37,6 +37,19 @@ type FacebookAnalyticsResponse = {
   video_insights?: { data?: FacebookInsight[] };
 };
 
+const REEL_VIEW_METRIC = 'fb_reels_total_plays';
+
+/** Meta counts a Reel's views apart from an ordinary video's. */
+function resolveViewMetric(
+  insights: FacebookInsight[],
+  isVideo: boolean,
+): string {
+  if (!isVideo) return 'post_media_view';
+  return insights.some((insight) => insight.name === REEL_VIEW_METRIC)
+    ? REEL_VIEW_METRIC
+    : 'total_video_views';
+}
+
 export function parseFacebookAnalytics(
   data: FacebookAnalyticsResponse,
   postId: string,
@@ -51,7 +64,7 @@ export function parseFacebookAnalytics(
   )
     throw new Error('malformed_provider_response');
   const insights = (isVideo ? data.video_insights : data.insights)?.data || [];
-  const viewMetric = isVideo ? 'total_video_views' : 'post_media_view';
+  const viewMetric = resolveViewMetric(insights, isVideo);
   const likes = isVideo ? data.likes : data.reactions;
   const likeSource = isVideo
     ? 'likes.summary.total_count'

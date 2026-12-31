@@ -48,7 +48,9 @@ export default function DesktopSidebar({
   width = SIDEBAR_DEFAULT_WIDTH,
 }: DesktopSidebarProps) {
   const canResize = Boolean(onResizeStart) && !isCollapsed;
-  // Collapsed: fixed 0. Expanded: CSS var so drag only mutates the var.
+  // A menu with a rail folds to the rail, which stays in use.
+  const isHidden = isCollapsed && collapsedWidth === 0;
+  // Collapsed: fixed. Expanded: CSS var so drag only mutates the var.
   const widthStyle = isCollapsed
     ? collapsedWidth
     : 'var(--desktop-sidebar-width)';
@@ -65,6 +67,8 @@ export default function DesktopSidebar({
         // Clip the divider with the menu so it disappears at zero width.
         'hidden flex-col overflow-hidden bg-menu md:flex',
         'after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:z-10 after:w-px after:bg-border',
+        // The rail draws its own line, under the header row's controls.
+        isCollapsed && 'after:hidden',
         embedded ? 'relative h-full min-h-0 shrink-0' : 'fixed bottom-0 z-30',
       )}
       style={{
@@ -74,7 +78,7 @@ export default function DesktopSidebar({
         ...(embedded
           ? {}
           : {
-              left: 'var(--desktop-rail-width, 0px)',
+              left: 0,
               top: 'var(--desktop-titlebar-height)',
             }),
       }}
@@ -82,9 +86,9 @@ export default function DesktopSidebar({
       <div
         className="flex h-full min-h-0 shrink-0 flex-col"
         data-testid="desktop-sidebar-content"
-        inert={isCollapsed}
+        inert={isHidden}
         style={{
-          opacity: isCollapsed ? 0 : 1,
+          opacity: isHidden ? 0 : 1,
           width: contentWidth,
         }}
       >

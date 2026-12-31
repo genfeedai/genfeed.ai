@@ -1,3 +1,4 @@
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import type { ITurboRunItem } from '@genfeedai/contracts/interfaces';
 import type { useTranslations } from 'next-intl';
 
@@ -10,7 +11,10 @@ export type ReviewPerformanceSignal =
 export function getReviewPerformanceSignal(
   item: ITurboRunItem,
 ): ReviewPerformanceSignal {
-  if (!item.postStatus || item.postStatus !== 'public') {
+  if (
+    item.postStatus !== 'public' ||
+    !areDerivedMetricsPermitted(item.postPlatform ?? item.platform)
+  ) {
     return null;
   }
 

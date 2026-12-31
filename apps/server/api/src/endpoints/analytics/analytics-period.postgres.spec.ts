@@ -294,7 +294,7 @@ describe.skipIf(!connectionString)('period measurements on PostgreSQL', () => {
     ]);
   });
 
-  it('rates X posts by impressions everywhere and YouTube by views', async () => {
+  it('rates X posts by impressions everywhere and gives YouTube no rate', async () => {
     for (const id of ['x-video', 'x-text', 'youtube']) {
       await post(id, '2026-01-02');
     }
@@ -313,7 +313,7 @@ describe.skipIf(!connectionString)('period measurements on PostgreSQL', () => {
           Number(row.engagement_rate ?? row.avg_engagement_rate),
         ]),
       );
-    const expected = { 'x-text': 20, 'x-video': 5, youtube: 10 };
+    const expected = { 'x-text': 20, 'x-video': 5, youtube: 0 };
 
     expect(
       rates(await run(analyticsAccountTopPostsSql(account)), 'post_id'),
@@ -335,7 +335,7 @@ describe.skipIf(!connectionString)('period measurements on PostgreSQL', () => {
     ).toEqual(expected);
     expect(
       rates(await run(analyticsPeriodPlatformComparisonSql(scope)), 'platform'),
-    ).toEqual({ TWITTER: 8, YOUTUBE: 10 });
+    ).toEqual({ TWITTER: 8, YOUTUBE: 0 });
     const [brand] = await run(
       analyticsEntityCurrentSql({
         ...dates,
@@ -344,9 +344,9 @@ describe.skipIf(!connectionString)('period measurements on PostgreSQL', () => {
         includePlatforms: false,
       }),
     );
-    expect(Number(brand.avg_engagement_rate)).toBe(9);
+    expect(Number(brand.avg_engagement_rate)).toBe(8);
     const [totals] = await run(analyticsPeriodTotalsSql(scope));
-    expect(Number(totals.rate_exposures)).toBe(200);
+    expect(Number(totals.rate_exposures)).toBe(100);
     expect(Number(totals.total_views)).toBe(112);
   });
 

@@ -1015,7 +1015,8 @@ describe('PerformanceSummaryService', () => {
     });
   });
 
-  describe('YouTube is available only in the Genfeed app', () => {
+  // Every section ranks or averages by engagement rate.
+  describe('YouTube stays out for every caller', () => {
     const analyticsRows = [
       makeAnalytics({ id: 'yt', platform: 'YOUTUBE', postId: 'post-yt' }),
       makeAnalytics({ id: 'ig', platform: 'INSTAGRAM', postId: 'post-ig' }),
@@ -1027,7 +1028,7 @@ describe('PerformanceSummaryService', () => {
       );
     });
 
-    it.each(OUTSIDE_CALLERS)(
+    it.each([...OUTSIDE_CALLERS, ...IN_APP_CALLERS])(
       'ranks only non-YouTube content for %s',
       async (_caller, context) => {
         const items = await runWithActionOrigin(context, () =>
@@ -1037,17 +1038,7 @@ describe('PerformanceSummaryService', () => {
       },
     );
 
-    it.each(IN_APP_CALLERS)(
-      'still ranks YouTube content for %s',
-      async (_caller, context) => {
-        const items = await runWithActionOrigin(context, () =>
-          service.getTopPerformers('org-1', 'brand-1'),
-        );
-        expect(items.map((item) => item.id)).toEqual(['yt', 'ig']);
-      },
-    );
-
-    it.each(OUTSIDE_CALLERS)(
+    it.each([...OUTSIDE_CALLERS, ...IN_APP_CALLERS])(
       'keeps YouTube out of every section of the weekly summary for %s',
       async (_caller, context) => {
         await runWithActionOrigin(context, () =>
@@ -1065,22 +1056,14 @@ describe('PerformanceSummaryService', () => {
           expect(query.sql).toContain(`<> 'youtube'`);
         }
         expect(postCount.mock.calls[0][0].where.AND).toEqual([
-          { OR: [{ platform: null }, { platform: { not: 'youtube' } }] },
+          {
+            OR: [
+              { platform: null },
+              { platform: { notIn: ['youtube', 'YOUTUBE'] } },
+            ],
+          },
         ]);
       },
     );
-
-    it('does not filter the weekly summary for a caller inside the app', async () => {
-      await runWithActionOrigin(IN_APP_CALLERS[0][1], () =>
-        service.getWeeklySummary('org-1', 'brand-1'),
-      );
-
-      for (const [{ where }] of analyticsFindMany.mock.calls) {
-        expect(where.platform).toBeUndefined();
-      }
-      for (const [query] of queryRaw.mock.calls) {
-        expect(query.sql).not.toContain(`'youtube'`);
-      }
-    });
   });
 });

@@ -11,6 +11,7 @@ import { BrandMemoryService } from '@api/collections/brand-memory/services/brand
 import type { DailyMemoryAudience } from '@api/collections/brand-memory/utils/daily-memory.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -43,6 +44,7 @@ type MeasuredPerformanceRow = {
   data: unknown;
   engagementRate: number | null;
   likes: number | null;
+  platform: string | null;
   postId: string | null;
   saves: number | null;
   shares: number | null;
@@ -100,13 +102,16 @@ export class BrandMemorySyncService {
     const platform = performance.platform ?? data.platform;
     const contentType = performance.contentType ?? data.contentType;
     const platformLabel = platform ? ` on ${platform}` : '';
-    const rateLabel =
-      engagementRate === undefined
-        ? 'no reported views'
-        : `${engagementRate.toFixed(2)}% engagement rate`;
+    const views = performance.views ?? data.views ?? 0;
+    const reachLabel =
+      engagementRate !== undefined
+        ? `${engagementRate.toFixed(2)}% engagement rate`
+        : views > 0
+          ? `${views} views`
+          : 'no reported views';
 
     const entry = {
-      content: `Post ${postId}${platformLabel} reached ${totalEngagement} engagements with ${rateLabel}.`,
+      content: `Post ${postId}${platformLabel} reached ${totalEngagement} engagements with ${reachLabel}.`,
       key: `post_performance:${postId}`,
       metadata: {
         contentType,
@@ -344,7 +349,10 @@ export class BrandMemorySyncService {
         },
         audience,
       )
-    ).filter((row) => row.postId !== postId);
+    ).filter(
+      (row) =>
+        row.postId !== postId && this.observedEngagementRate(row) !== undefined,
+    );
     if (baseline.length < MIN_WINNER_BASELINE_POSTS) return;
     const baselineAverage = this.averageRate(baseline);
     if (baselineAverage === undefined || baselineAverage <= 0) return;
@@ -396,11 +404,20 @@ export class BrandMemorySyncService {
     return audience === 'app' ? {} : { platform: { notIn: YOUTUBE_SPELLINGS } };
   }
 
-  /** Engagement rate only when views were reported; never a fabricated 0. */
+  /**
+   * Engagement rate only when the platform allows one and views were reported;
+   * never a fabricated 0.
+   */
   private observedEngagementRate(
-    row: Pick<MeasuredPerformanceRow, 'data' | 'engagementRate' | 'views'>,
+    row: Pick<
+      MeasuredPerformanceRow,
+      'data' | 'engagementRate' | 'platform' | 'views'
+    >,
   ): number | undefined {
     const data = this.readData(row.data);
+    if (!areDerivedMetricsPermitted(row.platform ?? data.platform)) {
+      return undefined;
+    }
     const views = row.views ?? data.views;
     if (typeof views !== 'number' || views <= 0) return undefined;
     const rate = row.engagementRate ?? data.engagementRate;

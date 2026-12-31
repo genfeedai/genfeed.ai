@@ -1,10 +1,7 @@
 import { deleteStoredYoutubeData } from '@api/collections/credentials/services/youtube-stored-data-deletion.util';
 import {
-  CREDENTIAL_DISCONNECTING_EVENT,
-  type CredentialDisconnectingEvent,
-} from '@api/collections/credentials/utils/credential-disconnect.event';
-import {
   addDays,
+  dateYoutubeDeletion,
   disconnectDeletionDate,
 } from '@api/collections/credentials/utils/youtube-data-deletion-schedule.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
@@ -24,8 +21,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { OnEvent } from '@nestjs/event-emitter';
+import { Injectable } from '@nestjs/common';
 
 const GOOGLE_REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -75,6 +71,11 @@ type TokenCheck =
   | { isRemoved: true }
   | { accessToken?: string; expiresAt: Date; isRemoved: false };
 
+/** Google answers nobody right now, whichever channel is asked about. */
+class GoogleUnavailableError extends Error {}
+
+type RevokeOutcome = 'refused' | 'revoked' | 'unavailable';
+
 /** No token is left, and the channel has to be authorized again. */
 const DISCONNECTED = {
   accessToken: null,
@@ -90,7 +91,9 @@ const DISCONNECTED = {
  * when Google answers `invalid_grant`. Any other failure deletes nothing and
  * alerts the operators.
  *
- * A dated channel that still holds a token is waiting to be revoked at Google.
+ * Only the sweep talks to Google: revoking can end a connection in another
+ * workspace, which a member's request may not touch. A dated channel that still
+ * holds a token is waiting to be revoked.
  * Only a reconnect removes the date (`keepReauthorizedYoutubeData`).
  */
 @Traced()
@@ -105,35 +108,6 @@ export class YoutubeDataRetentionService {
     private readonly config: ConfigService,
     private readonly files: FilesClientService,
   ) {}
-
-  /**
-   * Runs before a disconnect clears the tokens. The deletion is dated first, so
-   * the disconnect stands whatever Google answers; when Google cannot be told,
-   * the token is kept for the sweep to revoke and the member is told so.
-   */
-  @OnEvent(CREDENTIAL_DISCONNECTING_EVENT, { suppressErrors: false })
-  async prepareDisconnect(
-    { credentialId }: CredentialDisconnectingEvent,
-    now = new Date(),
-  ): Promise<void> {
-    // tenant-scope-ignore: the disconnect's caller authorized this credential id
-    const channel = await this.prisma.credential.findFirst({
-      select: CHANNEL_SELECT,
-      where: {
-        id: credentialId,
-        isDeleted: false,
-        platform: PrismaPlatform.YOUTUBE,
-      },
-    });
-    if (!channel) return;
-
-    await this.dateDeletion(channel, disconnectDeletionDate(now));
-    if (!(await this.revokeChannel(channel, now))) {
-      throw new ServiceUnavailableException(
-        'YouTube did not confirm the disconnect yet. Genfeed keeps trying and deletes the data it stored from this channel within 7 days.',
-      );
-    }
-  }
 
   /** One run: revoke what is waiting, delete what is due, then ask Google. */
   async sweep(now = new Date()): Promise<void> {
@@ -158,23 +132,27 @@ export class YoutubeDataRetentionService {
     });
     let failures = 0;
     for (const channel of waiting) {
-      if (!(await this.revokeChannel(channel, now))) {
-        failures += 1;
-        if (failures >= MAX_CONSECUTIVE_FAILURES) return;
-        continue;
-      }
-      failures = 0;
+      const stillWaiting = {
+        accessToken: channel.accessToken,
+        dataDeletionDueAt: { not: null },
+        id: channel.id,
+        refreshToken: channel.refreshToken,
+      };
+      // A reconnect in the meantime shares the grant a revoke would end.
+      // tenant-scope-ignore: platform retention sweep; one credential by id
+      const isWaiting = await this.prisma.credential.count({
+        where: { ...stillWaiting, organizationId: channel.organizationId },
+      });
+      if (isWaiting === 0) continue;
+      const outcome = await this.revokeChannel(channel, now);
+      failures = outcome === 'unavailable' ? failures + 1 : 0;
+      if (failures >= MAX_CONSECUTIVE_FAILURES) return;
+      if (outcome !== 'revoked') continue;
       // A reconnect in the meantime brought a new token: leave that one alone.
       // tenant-scope-ignore: platform retention sweep; one credential by id
       await this.prisma.credential.updateMany({
         data: { ...DISCONNECTED, grantedScopes: [], isDeleted: true },
-        where: {
-          accessToken: channel.accessToken,
-          dataDeletionDueAt: { not: null },
-          id: channel.id,
-          organizationId: channel.organizationId,
-          refreshToken: channel.refreshToken,
-        },
+        where: { ...stillWaiting, organizationId: channel.organizationId },
       });
     }
   }
@@ -284,7 +262,7 @@ export class YoutubeDataRetentionService {
     );
   }
 
-  /** False when Google gave no answer. */
+  /** False when Google is unavailable, not when only this token fails. */
   private async checkChannel(channel: ChannelRow, now: Date): Promise<boolean> {
     try {
       if (!channel.refreshToken) {
@@ -329,8 +307,7 @@ export class YoutubeDataRetentionService {
           error,
         );
       }
-      // Without a token there was nothing to ask, which says nothing of Google.
-      return !channel.refreshToken;
+      return !(error instanceof GoogleUnavailableError);
     }
   }
 
@@ -351,19 +328,24 @@ export class YoutubeDataRetentionService {
     now: Date,
   ): Promise<void> {
     const dueAt = removedAccessDeletionDate(lastAcceptedAt(channel), now);
-    // A refresh or reconnect in the meantime brought a new token.
-    // tenant-scope-ignore: platform retention sweep; one credential by id
-    const lost = await this.prisma.credential.updateMany({
-      data: { ...DISCONNECTED, dataDeletionDueAt: dueAt },
-      where: {
-        dataDeletionDueAt: null,
-        id: channel.id,
-        organizationId: channel.organizationId,
-        refreshToken: channel.refreshToken,
-      },
+    // One transaction: a reconnect waits for both writes, then clears the date.
+    const isLost = await this.prisma.$transaction(async (tx) => {
+      // A refresh or reconnect in the meantime brought a new token.
+      // tenant-scope-ignore: platform retention sweep; one credential by id
+      const lost = await tx.credential.updateMany({
+        data: { ...DISCONNECTED, dataDeletionDueAt: dueAt },
+        where: {
+          dataDeletionDueAt: null,
+          id: channel.id,
+          organizationId: channel.organizationId,
+          refreshToken: channel.refreshToken,
+        },
+      });
+      if (lost.count === 0) return false;
+      await dateYoutubeDeletion(tx, channel, dueAt);
+      return true;
     });
-    if (lost.count === 0) return;
-    await this.dateDeletion(channel, dueAt);
+    if (!isLost) return;
     await this.alert(
       `youtube-access-removed/${channel.id}/${dayOf(now)}`,
       'YouTube access was removed at Google',
@@ -371,46 +353,16 @@ export class YoutubeDataRetentionService {
     );
   }
 
-  /** Dates a channel and its earlier connections in the brand; keeps earlier dates. */
-  private async dateDeletion(channel: ChannelRow, dueAt: Date): Promise<void> {
-    const { brandId, externalId, id, organizationId } = channel;
-    // sql-risk-audit: ignore bulk-write-tenant-review -- Bound to one organization, brand and channel; must include disconnected rows.
-    // tenant-scope-ignore: bound to organizationId and must include disconnected rows
-    await this.prisma.credential.updateMany({
-      data: { dataDeletionDueAt: dueAt },
-      where: {
-        organizationId,
-        platform: PrismaPlatform.YOUTUBE,
-        AND: [
-          {
-            OR: [
-              { id },
-              ...(brandId && externalId
-                ? [{ brandId, externalId, isDeleted: true }]
-                : []),
-            ],
-          },
-          {
-            OR: [
-              { dataDeletionDueAt: null },
-              { dataDeletionDueAt: { gt: dueAt } },
-            ],
-          },
-        ],
-      },
-    });
-  }
-
   /**
    * Revokes the channel's own token, always: another connection to the same
-   * channel says nothing about this consent. False when Google gave no answer.
+   * channel says nothing about this consent.
    */
   private async revokeChannel(
     channel: ChannelRow,
     now: Date,
-  ): Promise<boolean> {
+  ): Promise<RevokeOutcome> {
     const stored = channel.refreshToken ?? channel.accessToken;
-    if (!stored) return true;
+    if (!stored) return 'revoked';
     let token: string;
     try {
       token = EncryptionUtil.decrypt(stored);
@@ -422,7 +374,9 @@ export class YoutubeDataRetentionService {
         'A member ended access to a channel and Google did not confirm the revoke. Genfeed tries again within 15 minutes; the data is deleted on its date either way.',
         error,
       );
-      return false;
+      return error instanceof GoogleUnavailableError
+        ? 'unavailable'
+        : 'refused';
     }
     try {
       await this.settleOtherConnections(channel, token, now);
@@ -434,7 +388,7 @@ export class YoutubeDataRetentionService {
         error: getErrorMessage(error),
       });
     }
-    return true;
+    return 'revoked';
   }
 
   /**
@@ -469,15 +423,18 @@ export class YoutubeDataRetentionService {
         await this.checkChannel(other, now);
         continue;
       }
-      await this.dateDeletion(other, disconnectDeletionDate(now));
-      // tenant-scope-ignore: one credential by id, resting on the revoked token
-      await this.prisma.credential.updateMany({
-        data: DISCONNECTED,
-        where: {
-          id: other.id,
-          organizationId: other.organizationId,
-          refreshToken: other.refreshToken,
-        },
+      await this.prisma.$transaction(async (tx) => {
+        // tenant-scope-ignore: one credential by id, resting on the revoked token
+        const ended = await tx.credential.updateMany({
+          data: DISCONNECTED,
+          where: {
+            id: other.id,
+            organizationId: other.organizationId,
+            refreshToken: other.refreshToken,
+          },
+        });
+        if (ended.count === 0) return;
+        await dateYoutubeDeletion(tx, other, disconnectDeletionDate(now));
       });
     }
   }
@@ -496,7 +453,7 @@ export class YoutubeDataRetentionService {
     const clientId = this.config.get('GOOGLE_OAUTH_CLIENT_ID');
     const clientSecret = this.config.get('GOOGLE_OAUTH_CLIENT_SECRET');
     if (!clientId || !clientSecret) {
-      throw new Error('Google OAuth is not configured');
+      throw new GoogleUnavailableError('Google OAuth is not configured');
     }
     const response = await this.postToGoogle(GOOGLE_TOKEN_URL, {
       client_id: String(clientId),
@@ -514,21 +471,31 @@ export class YoutubeDataRetentionService {
         isRemoved: false,
       };
     }
-    if ((await readError(response)) === 'invalid_grant') {
-      return { isRemoved: true };
+    const reason = await readError(response);
+    if (reason === 'invalid_grant') return { isRemoved: true };
+    if (reason === 'invalid_client') {
+      throw new GoogleUnavailableError('Google refused the OAuth client');
     }
     throw new Error(`Google token check returned HTTP ${response.status}`);
   }
 
-  private postToGoogle(
+  private async postToGoogle(
     url: string,
     form: Record<string, string>,
   ): Promise<Response> {
-    return fetch(url, {
+    const response = await fetch(url, {
       body: new URLSearchParams(form),
       method: 'POST',
       signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS),
+    }).catch((error: unknown) => {
+      throw new GoogleUnavailableError(getErrorMessage(error));
     });
+    if (response.status === 429 || response.status >= 500) {
+      throw new GoogleUnavailableError(
+        `Google returned HTTP ${response.status}`,
+      );
+    }
+    return response;
   }
 
   /** Emails the platform operators once per `deduplicationKey`. */

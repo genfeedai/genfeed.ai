@@ -1,4 +1,4 @@
-import { hiddenYoutubeSql } from '@api/action-origin/youtube-app-only.policy';
+import { derivedMetricsSql } from '@api/analytics/derived-metrics.policy';
 import { type CredentialPlatform, Prisma } from '@genfeedai/prisma';
 import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 
@@ -38,7 +38,7 @@ export function latestWinnerAnalyticsIds({
         ${brandFilter}
         ${brandLimitSql('pa."brandId"')}
         ${platformFilter}
-        ${hiddenYoutubeSql('pa.platform')}
+        AND ${derivedMetricsSql('pa.platform')}
       ORDER BY pa."postId", pa.platform, pa."updatedAt" DESC, pa.date DESC, pa.id ASC
     ) latest
     ORDER BY latest.date DESC, latest.id DESC

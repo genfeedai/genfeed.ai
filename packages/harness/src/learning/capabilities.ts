@@ -1,3 +1,4 @@
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import type {
   LearningCellDescriptor,
   LearningFormat,
@@ -126,12 +127,14 @@ export function learningRegisteredProfiles(
     },
   }));
 }
+/** What a new measurement is scored by, or null when it may not be scored. */
 export function learningCapability(
   platform: string,
   format: string,
   objective: RewardObjective,
   available: readonly string[],
 ): LearningCapability | null {
+  if (!areDerivedMetricsPermitted(platform)) return null;
   return (
     learningRegisteredProfiles(platform, format, objective).find(
       (profile) =>

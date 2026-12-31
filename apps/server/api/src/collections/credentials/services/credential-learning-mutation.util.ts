@@ -10,7 +10,10 @@ import { learningPublicationCredentialSelect } from '@api/collections/content-le
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
 import { pickCarriedConnectionColumns } from '@api/collections/credentials/utils/credential-persistence.util';
 import { carriedOAuthState } from '@api/collections/credentials/utils/oauth-verify-claim.util';
-import { keepReauthorizedYoutubeData } from '@api/collections/credentials/utils/youtube-data-deletion-schedule.util';
+import {
+  dateYoutubeDeletion,
+  keepReauthorizedYoutubeData,
+} from '@api/collections/credentials/utils/youtube-data-deletion-schedule.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { CredentialPlatform, Prisma } from '@genfeedai/prisma';
@@ -484,10 +487,16 @@ export async function removeCredentialWithLearning(
   if (!plan.rows.length) return null;
   const before = plannedCredentialSnapshots(plan),
     row = plan.rows[0];
+  // YouTube keeps its token until the retention sweep has revoked it at Google.
+  const { accessToken, refreshToken, ...withoutTokens } = data;
+  const isYoutube = row.platform === CredentialPlatform.YOUTUBE;
   const deleted = await tx.credential.update({
     where: { id, organizationId: row.organizationId, isDeleted: false },
-    data,
+    data: isYoutube
+      ? withoutTokens
+      : { ...withoutTokens, accessToken, refreshToken },
   });
+  if (isYoutube) await dateYoutubeDeletion(tx, row);
   await finishCredentialMutation(tx, plan, before, [
     credentialSnapshot(deleted),
   ]);
@@ -531,6 +540,8 @@ async function settleCredentialReconciliation(
 ): Promise<CredentialDocument> {
   const source = plan.rows.find((row) => row.id === input.id);
   if (!source) throw new NotFoundException('Credential', input.id);
+  // Read first: normalizing rewrites the row's platform in place.
+  const isYoutube = source.platform === CredentialPlatform.YOUTUBE;
   const { count } = await tx.credential.updateMany({
     data: { oauthState: null },
     where: {
@@ -604,7 +615,7 @@ async function settleCredentialReconciliation(
         isDeleted: true,
       },
     });
-  if (source.platform === CredentialPlatform.YOUTUBE) {
+  if (isYoutube) {
     await keepReauthorizedYoutubeData(tx, {
       brandId: source.brandId,
       externalId: input.externalId,

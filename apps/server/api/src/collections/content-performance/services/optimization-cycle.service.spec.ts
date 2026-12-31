@@ -222,6 +222,7 @@ describe('OptimizationCycleService', () => {
             organizationId: 'org-1',
             brandId: 'brand-1',
             isDeleted: false,
+            OR: expect.any(Array),
             cycleNumber: 0,
             measuredAt: {
               gte: new Date(options.startDate),
@@ -336,6 +337,7 @@ describe('OptimizationCycleService', () => {
             organizationId: 'org-1',
             brandId: 'brand-1',
             isDeleted: false,
+            OR: expect.any(Array),
           },
         }),
       );
@@ -382,7 +384,8 @@ describe('OptimizationCycleService', () => {
       );
     }
 
-    it.each(OUTSIDE_CALLERS)(
+    // Every figure here is a rate or a score.
+    it.each([...OUTSIDE_CALLERS, ...IN_APP_CALLERS])(
       'leaves YouTube results out for %s',
       async (_caller, origin) => {
         const wheres = await wheresRead(origin);
@@ -391,15 +394,6 @@ describe('OptimizationCycleService', () => {
           expect(rowsMatchingPlatformWhere(STORED, where)).toEqual(
             WITHOUT_YOUTUBE,
           );
-        }
-      },
-    );
-
-    it.each(IN_APP_CALLERS)(
-      'keeps YouTube results for %s',
-      async (_caller, origin) => {
-        for (const where of await wheresRead(origin)) {
-          expect(rowsMatchingPlatformWhere(STORED, where)).toEqual(STORED);
         }
       },
     );

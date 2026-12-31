@@ -16,6 +16,7 @@ import {
   type WinnerContentSignal,
 } from '@api/services/content-optimization/content-optimization.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import type {
   ContentRunAnalyticsSummary,
   ContentRunRecommendation,
@@ -138,6 +139,8 @@ export class ContentRunRecommendationsService {
     const groups = new Map<string, VariantAccumulator>();
 
     for (const row of rows) {
+      // A variant is scored against the others, which needs permission.
+      if (!areDerivedMetricsPermitted(row.platform)) continue;
       const variantId = this.getVariantId(row);
       const variant = variantLookup.get(variantId);
       const totalEngagements =

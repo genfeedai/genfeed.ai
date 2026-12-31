@@ -352,7 +352,8 @@ describe('PostAnalyticsService provider metric mapping', () => {
 
   it.each([
     ['TWITTER', 5],
-    ['YOUTUBE', 40],
+    // Genfeed calculates no rate from YouTube data.
+    ['YOUTUBE', 0],
   ])(
     'divides a %s video rate by the right exposure',
     async (platform, rate) => {

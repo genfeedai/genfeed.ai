@@ -5,6 +5,9 @@ An account is either a connected credential or an external account SocialSource.
 Own-account SocialSources resolve to their connected credential and combine with
 published-post analytics. Single-post import containers are excluded.
 
+YouTube accounts get no baseline, and stored ones are not served: see
+[youtube-api-compliance.md](youtube-api-compliance.md).
+
 ## Rollout and refresh
 
 Apply the additive migration before deploying the API. It creates empty outlier

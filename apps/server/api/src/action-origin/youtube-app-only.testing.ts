@@ -50,3 +50,10 @@ export const IN_APP_CALLERS: ReadonlyArray<
     },
   ],
 ];
+
+/**
+ * SQL that leaves YouTube rows out of a read. A rate or score that skips YouTube
+ * tests the platform inside a `CASE` or `FILTER` instead, and keeps the row.
+ */
+export const YOUTUBE_ROWS_LEFT_OUT =
+  /AND lower\(COALESCE\(\([^)]*\)::text, ''\)\) <> 'youtube'/;

@@ -280,7 +280,11 @@ function buildHarness() {
     },
   });
 
+  const revokedGrants: unknown[] = [];
   const refreshTokenService = {
+    revokeGrant: vi.fn(async (grant: unknown) => {
+      revokedGrants.push(grant);
+    }),
     issue: vi
       .fn()
       .mockResolvedValue({ id: 'refresh-1', refreshToken: 'refresh-plain' }),
@@ -294,6 +298,7 @@ function buildHarness() {
     organizations,
     prisma,
     refreshTokenService,
+    revokedGrants,
     users,
     service: new OAuthAuthorizeService(
       apiKeysService,
@@ -624,6 +629,13 @@ describe('OAuthAuthorizeService', () => {
       ]);
     });
 
+    it('can read posts and connected accounts with no write access', async () => {
+      expect(await reconnect('posts:read credentials:read')).toEqual([
+        'posts:read',
+        'credentials:read',
+      ]);
+    });
+
     it('is not capped at registration when consent adds workflows', async () => {
       expect(
         await reconnect(`${oldRequest} workflows:read workflows:write`),
@@ -764,6 +776,40 @@ describe('OAuthAuthorizeService', () => {
     expect(target).toContain(
       `resource=${encodeURIComponent('https://mcp.genfeed.ai/mcp')}`,
     );
+  });
+
+  it('ends the session of a used code that is presented again by its own client', async () => {
+    const { revokedGrants, service } = buildHarness();
+    const authorization = await service.decideAuthorization(
+      makeUser(),
+      decision(),
+    );
+    const exchange = {
+      client_id: clientId,
+      code: new URL(authorization.redirectUrl).searchParams.get(
+        'code',
+      ) as string,
+      code_verifier: verifier,
+      grant_type: 'authorization_code' as const,
+      redirect_uri: redirectUri,
+      resource,
+    };
+    await service.exchangeToken(exchange);
+
+    await expect(
+      service.exchangeToken({ ...exchange, code_verifier: 'x'.repeat(64) }),
+    ).rejects.toThrow();
+    expect(revokedGrants).toEqual([]);
+
+    await expect(service.exchangeToken(exchange)).rejects.toThrow();
+    expect(revokedGrants).toEqual([
+      {
+        clientId,
+        grantId: 'code-1',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      },
+    ]);
   });
 
   it('clamps scopes, creates a single-use code, and mints a resource-bound key', async () => {
@@ -1247,6 +1293,8 @@ describe('Admin endpoint grant', () => {
         'organization-settings:write',
         'brand-settings:write',
         'ads:read',
+        'posts:read',
+        'credentials:read',
         ...MCP_MODULE_SCOPES,
       ]);
       expect(key.metadata).toMatchObject({ mcpAccessMode: 'standard' });

@@ -17,7 +17,6 @@ import {
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import {
   Building2,
-  ChevronsUpDown,
   CircleQuestionMark,
   Download,
   LogIn,
@@ -59,8 +58,6 @@ interface UserDropdownProps {
   settingsScope?: 'all' | 'user';
   /** Nobody is signed in: the menu holds the ways into an account. */
   signedOut?: SignedOutAccount;
-  /** Shows the name beside the avatar, for a full-width sidebar. */
-  showName?: boolean;
   side?: 'top' | 'bottom' | 'right';
 }
 
@@ -70,12 +67,13 @@ interface UserDropdownProps {
  * ahead of a request would leave the whole menu out of the HTML.
  */
 function SettingsItems({ scope }: { scope: 'all' | 'user' }) {
+  const translate = useTranslations('common.accountMenu');
   const settingsHref = useSettingsHref();
   const items: DropdownItem[] = [
     {
       href: settingsHref(APP_ROUTES.SETTINGS.PERSONAL),
       icon: User,
-      label: 'Personal',
+      label: translate('personal'),
     },
     ...(scope === 'user'
       ? []
@@ -83,18 +81,18 @@ function SettingsItems({ scope }: { scope: 'all' | 'user' }) {
           {
             href: settingsHref(APP_ROUTES.SETTINGS.GENERAL),
             icon: Building2,
-            label: 'Organization',
+            label: translate('organization'),
           },
           {
             href: settingsHref(APP_ROUTES.SETTINGS.BRANDS),
             icon: Tag,
-            label: 'Brands',
+            label: translate('brands'),
           },
         ]),
     {
       href: settingsHref(APP_ROUTES.SETTINGS.HELP),
       icon: CircleQuestionMark,
-      label: 'Help',
+      label: translate('help'),
     },
   ];
 
@@ -115,10 +113,10 @@ export default function UserDropdown({
   isOnboarding = false,
   settingsScope = 'all',
   signedOut,
-  showName = false,
   side = 'top',
   userName,
 }: UserDropdownProps) {
+  const translate = useTranslations('common.accountMenu');
   const translateStart = useTranslations('common.signedOutStart');
   const isDesktopClient = useIsDesktopClient();
   const isMacBrowser = useIsMacBrowser();
@@ -136,15 +134,10 @@ export default function UserDropdown({
           withWrapper={false}
           textTransform="none"
           className={cn(
-            'cursor-pointer',
-            showName
-              ? 'flex h-8 w-full min-w-0 items-center gap-2 rounded px-1 text-left hover:bg-foreground/5'
-              : 'shrink-0 rounded-full transition-opacity hover:opacity-90',
+            'shrink-0 cursor-pointer rounded-full transition-opacity hover:opacity-90',
             SHELL_CHROME_FOCUS_CLASS,
           )}
-          ariaLabel={
-            showName ? `${userName}, Open account menu` : 'Open account menu'
-          }
+          ariaLabel={translate('open')}
         >
           <Avatar
             alt={userName}
@@ -157,21 +150,10 @@ export default function UserDropdown({
             size="md"
             src={imageUrl}
           />
-          {showName ? (
-            <>
-              <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground/90">
-                {userName}
-              </span>
-              <ChevronsUpDown
-                aria-hidden="true"
-                className="size-3.5 shrink-0 text-muted-foreground"
-              />
-            </>
-          ) : null}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        align={showName ? 'start' : 'end'}
+        align="end"
         className="w-64"
         side={side}
         sideOffset={side === 'right' ? 12 : 4}
@@ -224,7 +206,7 @@ export default function UserDropdown({
           <DropdownMenuItem asChild>
             <Link href={APP_ROUTES.LOGOUT} className="cursor-pointer">
               <LogOut className="size-4" />
-              Sign out
+              {translate('signOut')}
             </Link>
           </DropdownMenuItem>
         )}

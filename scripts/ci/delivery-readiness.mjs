@@ -21,6 +21,11 @@ const REMOTE_CODE_CHECKS = [
   [REMOTE_LOAD_PATTERN, 'remote import'],
 ];
 
+// YouTube's video tiles. The extension may fill a YouTube comment box, but it may
+// not read or score the videos on a page (YouTube Developer Policies III.E.4.h).
+const YOUTUBE_TILE_PATTERN =
+  /\byt-(?:lockup|content-metadata|thumbnail)-view-model\b|\bytd-(?:rich-item|grid-video|video)-renderer\b/;
+
 function validateVersion(version, ref, prefix) {
   if (!STRICT_SEMVER_PATTERN.test(version ?? '')) {
     throw new Error(
@@ -113,6 +118,12 @@ export function auditBrowserStoreBundle(root) {
           `Remote executable reference in ${relative(root, file)} (${reason}: ${match}).`,
         );
       }
+    }
+    const tile = content.match(YOUTUBE_TILE_PATTERN)?.[0];
+    if (tile) {
+      throw new Error(
+        `YouTube video tiles are read in ${relative(root, file)} (${tile}).`,
+      );
     }
   }
 }

@@ -535,12 +535,18 @@
     "calendar": "Calendrier",
     "more": "Plus",
     "pinPage": "Épingler {page} dans la barre latérale",
-    "unpinPage": "Désépingler {page} de la barre latérale",
-    "back": "Retour",
     "customize": "Personnaliser la barre latérale",
     "done": "Terminé",
     "reorderPage": "Réorganiser {page}",
     "approvalsBadge": "{count, plural, one {# contenu attend votre décision} other {# contenus attendent votre décision}}"
+  },
+  "accountMenu": {
+    "open": "Ouvrir le menu du compte",
+    "personal": "Personnel",
+    "organization": "Organisation",
+    "brands": "Marques",
+    "help": "Aide",
+    "signOut": "Se déconnecter"
   },
   "appRail": {
     "apps": "Applications",

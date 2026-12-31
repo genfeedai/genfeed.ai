@@ -8,6 +8,7 @@ import {
   PostCategory,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import {
   ACCOUNT_GENERATION_POST_SOURCE,
   GENERATION_PLACEHOLDER_TEXT,
@@ -393,7 +394,7 @@ export function usePostDetailState({
             label: 'Shares',
             value: formatCompactNumber(shares),
           },
-      engagementRate === undefined
+      engagementRate === undefined || !areDerivedMetricsPermitted(post.platform)
         ? null
         : {
             accent: 'text-success',

@@ -4,6 +4,7 @@ import {
   CardVariant,
   ComponentSize,
 } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import type { TrendItem } from '@genfeedai/props/trends/trends-page.props';
 import Card from '@ui/card/Card';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
@@ -105,7 +106,9 @@ export function OverviewTrendsPanel({
               </SimpleTooltip>
 
               <Text variant="eyebrow" className="shrink-0">
-                {formatViralityScore(trend.viralityScore)}
+                {areDerivedMetricsPermitted(trend.platform)
+                  ? formatViralityScore(trend.viralityScore)
+                  : '—'}
               </Text>
             </Card>
           ))}

@@ -104,6 +104,34 @@ describe('ContentPerformanceService persistence boundary', () => {
     });
   });
 
+  it.each([
+    ['youtube', { engagementRate: null, performanceScore: null }],
+    ['tiktok', { engagementRate: 5, performanceScore: 70 }],
+  ])(
+    'stores and returns the calculated metrics %s allows',
+    async (platform, metrics) => {
+      const result = await service.createPerformance(
+        {
+          brandId: 'brand-1',
+          contentType: 'video',
+          engagementRate: 5,
+          measuredAt: '2026-08-05T09:00:00.000Z',
+          performanceScore: 70,
+          platform,
+          views: 100,
+        } as unknown as CreateContentPerformanceDto,
+        'organization-1',
+        'user-1',
+      );
+
+      expect(create.mock.calls[0]?.[0]?.data).toMatchObject({
+        ...metrics,
+        views: 100,
+      });
+      expect(result).toMatchObject({ ...metrics, views: 100 });
+    },
+  );
+
   it('applies the same canonical persistence mapping to bulk manual entries', async () => {
     await service.bulkManualImport(
       {

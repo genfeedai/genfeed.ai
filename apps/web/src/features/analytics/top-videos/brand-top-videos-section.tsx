@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonVariant } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import type { ITrendVideo } from '@genfeedai/contracts/interfaces';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import { AnalyticsMetricLabel } from '@ui/analytics/metric-definition/AnalyticsMetricInfo';
@@ -156,7 +157,8 @@ export default function BrandTopVideosSection() {
             key: 'engagementRate',
             render: (video) => (
               <span className="font-semibold text-foreground">
-                {!Number.isFinite(video.engagementRate) ||
+                {!areDerivedMetricsPermitted(video.platform) ||
+                !Number.isFinite(video.engagementRate) ||
                 (video.views == null && video.engagementRate === 0)
                   ? '—'
                   : `${video.engagementRate.toFixed(2)}%`}

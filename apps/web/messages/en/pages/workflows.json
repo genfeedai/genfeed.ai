@@ -58,6 +58,10 @@
     "undo": "Undo",
     "undoHint": "Undo (Ctrl+Z)"
   },
+  "downloadNode": {
+    "failed": "The download failed.",
+    "openFile": "Open the file"
+  },
   "nodePalette": {
     "image": {
       "description": "Pick an image from the library",

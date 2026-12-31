@@ -1,3 +1,4 @@
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import { Prisma, type PrismaClient } from '@genfeedai/prisma';
 import { traced } from '@libs/tracing/traced';
 
@@ -35,8 +36,8 @@ export function withPublicPostMetricsApplied<T extends object>(post: T): T {
 
 /** A post's totals as of its latest analytics day. */
 export interface PublicPostMetrics {
-  /** Percent of views that engaged, as stored on the analytics row. */
-  avgEngagementRate: number;
+  /** Percent of views that engaged. Absent where no rate may be derived. */
+  avgEngagementRate?: number;
   totalComments: number;
   totalLikes: number;
   totalSaves: number;
@@ -82,10 +83,14 @@ export const loadPublicPostMetrics = traced(
     }
     // sql-risk-audit: ignore raw-sql-review -- Primary-key lookup of the post ids of one public page, already filtered to public, undeleted posts of public brands with Public analytics on; reads only totals from rows with isDeleted = false.
     const rows = await prisma.$queryRaw<
-      (PublicPostMetrics & { engagementRate: number; postId: string })[]
+      (PublicPostMetrics & {
+        engagementRate: number;
+        platform: string;
+        postId: string;
+      })[]
     >(Prisma.sql`
     SELECT DISTINCT ON ("postId")
-           "postId", "totalViews", "totalLikes", "totalComments",
+           "postId", "platform"::text AS "platform", "totalViews", "totalLikes", "totalComments",
            "totalShares", "totalSaves", "engagementRate"
     FROM "post_analytics"
     WHERE "postId" IN (${Prisma.join(ids)})
@@ -95,7 +100,9 @@ export const loadPublicPostMetrics = traced(
       rows.map((row) => [
         row.postId,
         {
-          avgEngagementRate: row.engagementRate,
+          ...(areDerivedMetricsPermitted(row.platform)
+            ? { avgEngagementRate: row.engagementRate }
+            : {}),
           totalComments: row.totalComments,
           totalLikes: row.totalLikes,
           totalSaves: row.totalSaves,
@@ -135,20 +142,27 @@ export function combineGroupMetrics(
   }
   const sum = (field: keyof Omit<PublicPostMetrics, 'avgEngagementRate'>) =>
     measured.reduce((total, metrics) => total + metrics[field], 0);
-  const totalViews = sum('totalViews');
-  const weightedRate = measured.reduce(
-    (total, metrics) => total + metrics.avgEngagementRate * metrics.totalViews,
+  const rated = measured.flatMap(({ avgEngagementRate, totalViews }) =>
+    avgEngagementRate === undefined ? [] : [{ avgEngagementRate, totalViews }],
+  );
+  const ratedViews = rated.reduce((total, post) => total + post.totalViews, 0);
+  const weightedRate = rated.reduce(
+    (total, post) => total + post.avgEngagementRate * post.totalViews,
     0,
   );
   return {
-    avgEngagementRate:
-      totalViews > 0
-        ? weightedRate / totalViews
-        : (measured[0]?.avgEngagementRate ?? 0),
+    ...(rated.length > 0
+      ? {
+          avgEngagementRate:
+            ratedViews > 0
+              ? weightedRate / ratedViews
+              : rated[0].avgEngagementRate,
+        }
+      : {}),
     totalComments: sum('totalComments'),
     totalLikes: sum('totalLikes'),
     totalSaves: sum('totalSaves'),
     totalShares: sum('totalShares'),
-    totalViews,
+    totalViews: sum('totalViews'),
   };
 }

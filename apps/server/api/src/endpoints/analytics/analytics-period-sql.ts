@@ -3,6 +3,7 @@ import {
   hiddenYoutubePostRowSql,
   hiddenYoutubeSql,
 } from '@api/action-origin/youtube-app-only.policy';
+import { derivedMetricsSql } from '@api/analytics/derived-metrics.policy';
 import { AnalyticsMetric } from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
 import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
@@ -51,12 +52,21 @@ function gainExpression(column: string, previous: string): Prisma.Sql {
 
 /**
  * What engagement rates divide by, the SQL side of `engagementExposure`:
- * impressions gained on X, where views count only video plays, views elsewhere.
+ * impressions gained on X, where views count only video plays, views elsewhere,
+ * and nothing for a platform we may not derive a rate for.
  */
 const RATE_EXPOSURE_GAIN = Prisma.sql`CASE
+  WHEN NOT (${derivedMetricsSql('"platform"')}) THEN NULL
   WHEN lower("platform"::text) = 'twitter' AND "impressions" > 0
     THEN ${gainExpression('impressions', 'prev_impressions')}
   ELSE ${gainExpression('totalViews', 'prev_views')} END`;
+
+/** Engagement that may count toward a rate, summed over the same rows. */
+const RATE_ENGAGEMENT_GAIN = Prisma.sql`CASE WHEN ${derivedMetricsSql('"platform"')} THEN
+  COALESCE(${gainExpression('totalLikes', 'prev_likes')}, 0) +
+  COALESCE(${gainExpression('totalComments', 'prev_comments')}, 0) +
+  COALESCE(${gainExpression('totalShares', 'prev_shares')}, 0) +
+  COALESCE(${gainExpression('totalSaves', 'prev_saves')}, 0) END`;
 
 /** Legacy positive counts are evidence; a legacy zero alone is not. */
 const OBSERVED_VIEWS_SQL = `CASE
@@ -234,6 +244,7 @@ export function analyticsPeriodTotalsSql(options: {
       COALESCE(SUM(${gainExpression('totalViews', 'prev_views')}), 0) AS total_views,
       SUM(${gainExpression('impressions', 'prev_impressions')}) AS total_impressions,
       COALESCE(SUM(${RATE_EXPOSURE_GAIN}), 0) AS rate_exposures,
+      COALESCE(SUM(${RATE_ENGAGEMENT_GAIN}), 0) AS rate_engagement,
       COUNT(DISTINCT ("postId", "platform")) AS covered_destinations,
       COUNT(DISTINCT ("postId", "platform")) FILTER (WHERE ${gainExpression('totalViews', 'prev_views')} IS NOT NULL) AS view_destinations,
       0 AS total_engagement
@@ -424,7 +435,8 @@ export function analyticsEntityCurrentSql(options: {
     })}
     SELECT ${options.column} AS entity_id,
       CASE WHEN SUM(g."rateExposures") > 0 THEN
-        (SUM(g."totalLikes" + g."totalComments" + g."totalShares" + g."totalSaves")::float / SUM(g."rateExposures")) * 100
+        (SUM(g."totalLikes" + g."totalComments" + g."totalShares" + g."totalSaves")
+          FILTER (WHERE ${derivedMetricsSql('g."platform"')})::float / SUM(g."rateExposures")) * 100
         ELSE 0 END AS avg_engagement_rate,
       SUM(g."totalViews") AS total_views,
       SUM(g.impressions) AS total_impressions,

@@ -8,6 +8,7 @@ import {
   PostCategory,
   PostStatus,
 } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import type { IIngredient, IPost } from '@genfeedai/contracts/interfaces';
 import { formatMinutesSeconds } from '@helpers/formatting/duration/duration.helper';
 import { formatNumberWithCommas } from '@helpers/formatting/format/format.helper';
@@ -294,7 +295,9 @@ export function buildPostsTableColumns({
             key: 'engagement',
             render: (post: IPost) => (
               <span className="font-mono">
-                {(post.avgEngagementRate || 0).toFixed(1)}%
+                {areDerivedMetricsPermitted(post.platform)
+                  ? `${(post.avgEngagementRate || 0).toFixed(1)}%`
+                  : '—'}
               </span>
             ),
           },

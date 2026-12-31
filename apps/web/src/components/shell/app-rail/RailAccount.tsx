@@ -1,6 +1,5 @@
 'use client';
 
-import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthUser } from '@genfeedai/hooks/auth/use-auth-user/use-auth-user';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
@@ -36,15 +35,12 @@ interface RailAccountProps {
   /** Admin, in the account menu of the people who have it. */
   admin?: AccountAdminLink;
   isOnboarding?: boolean;
-  /** `row`: side by side, for the foot of a full-width sidebar. */
-  orientation?: 'column' | 'row';
 }
 
 interface RailAccountAvatarProps {
   admin?: AccountAdminLink;
   isOnboarding?: boolean;
-  showName?: boolean;
-  side: 'bottom' | 'right' | 'top';
+  side: 'bottom' | 'right';
 }
 
 /**
@@ -55,7 +51,6 @@ interface RailAccountAvatarProps {
 export function RailAccountAvatar({
   admin,
   isOnboarding = false,
-  showName = false,
   side,
 }: RailAccountAvatarProps) {
   const { isSignedIn } = useAuthIdentity();
@@ -63,18 +58,12 @@ export function RailAccountAvatar({
   if (!user || !isSignedIn) return null;
 
   return (
-    <div
-      className={cn(
-        'flex h-8 items-center',
-        showName ? 'min-w-0 flex-1' : 'w-8 justify-center',
-      )}
-    >
+    <div className="flex size-8 items-center justify-center">
       <UserDropdown
         admin={admin}
         credits={<AccountCredits />}
         imageUrl={user.imageUrl}
         isOnboarding={isOnboarding}
-        showName={showName}
         side={side}
         userName={resolveDisplayName(
           user.fullName,
@@ -91,15 +80,12 @@ export function RailAccountAvatar({
  * Bottom of the app rail, Codex-style: Settings and the signed-in avatar. The
  * Apps page is linked from the More menu's header. The avatar opens the account
  * menu. During onboarding every link shows but stays off; only the avatar menu
- * (Sign out) works. In a `row` the account comes first, with its name.
+ * (Sign out) works.
  */
 export default function RailAccount({
   admin,
   isOnboarding = false,
-  orientation = 'column',
 }: RailAccountProps = {}) {
-  const isRow = orientation === 'row';
-  const side = isRow ? 'top' : 'right';
   const { orgSlug } = useOrgUrl();
   const settings = useSettingsModal();
   const closeSidebar = useSidebarClose();
@@ -112,21 +98,12 @@ export default function RailAccount({
         settings.open(orgSlug ? 'organization/general' : 'personal/personal');
         closeSidebar?.();
       }}
-      orientation={orientation}
-      start={
-        isRow ? (
-          <RailAccountAvatar
-            admin={admin}
-            isOnboarding={isOnboarding}
-            showName
-            side={side}
-          />
-        ) : undefined
-      }
       end={
-        isRow ? null : (
-          <RailAccountAvatar isOnboarding={isOnboarding} side={side} />
-        )
+        <RailAccountAvatar
+          admin={admin}
+          isOnboarding={isOnboarding}
+          side="right"
+        />
       }
     />
   );

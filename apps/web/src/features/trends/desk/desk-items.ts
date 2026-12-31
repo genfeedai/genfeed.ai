@@ -1,3 +1,4 @@
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import {
   type AdsResearchItem,
   type ISourcePost,
@@ -47,8 +48,12 @@ function sumMetrics(metrics: DiscoveryDeskItemMetrics): number {
   );
 }
 
-function computeVelocity(engagement: number, publishedAt?: string): number {
-  if (!publishedAt) {
+function computeVelocity(
+  platform: string,
+  engagement: number,
+  publishedAt?: string,
+): number {
+  if (!publishedAt || !areDerivedMetricsPermitted(platform)) {
     return 0;
   }
 
@@ -122,7 +127,7 @@ export function toDeskItemFromTrend(item: TrendContentItem): DiscoveryDeskItem {
     thumbnailUrl: item.thumbnailUrl,
     title: item.title,
     trendTopic: item.trendTopic,
-    velocity: computeVelocity(engagement, item.publishedAt),
+    velocity: computeVelocity(item.platform, engagement, item.publishedAt),
     virality: item.trendViralityScore,
   };
 }
@@ -189,7 +194,11 @@ export function toDeskItemFromSourcePost(
     text: post.text ?? undefined,
     thumbnailUrl: post.thumbnailUrl ?? undefined,
     title: undefined,
-    velocity: computeVelocity(engagement, post.publishedAt ?? undefined),
+    velocity: computeVelocity(
+      post.platform,
+      engagement,
+      post.publishedAt ?? undefined,
+    ),
     virality: 0,
   };
 }
@@ -232,8 +241,8 @@ export function toDeskItemFromViralVideo(
     thumbnailUrl: video.thumbnailUrl,
     title: video.title,
     trendTopic: video.topic,
-    velocity: computeVelocity(engagement, video.publishedAt),
-    virality: video.viralScore,
+    velocity: computeVelocity(video.platform, engagement, video.publishedAt),
+    virality: video.viralScore ?? 0,
   };
 }
 

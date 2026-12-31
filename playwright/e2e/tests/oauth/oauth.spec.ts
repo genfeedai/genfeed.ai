@@ -106,8 +106,11 @@ test.describe('OAuth Routes', () => {
     await authenticatedPage.getByRole('button', { name: 'Authorize' }).click();
     await authenticatedPage.waitForURL('http://localhost:9999/**');
 
+    // Drafting posts comes with reading posts and accounts, named in the grant.
     expect(grantedScope?.split(' ').sort()).toEqual([
+      'credentials:read',
       'posts:draft',
+      'posts:read',
       'videos:read',
       'workflows:read',
       'workflows:write',

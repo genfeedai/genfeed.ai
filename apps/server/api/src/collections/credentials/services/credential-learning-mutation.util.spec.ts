@@ -5,11 +5,13 @@ import {
   reconcileCredentialWithLearning,
   removeCredentialWithLearning,
 } from '@api/collections/credentials/services/credential-learning-mutation.util';
+import { guardTenant } from '@api/shared/testing/guard-tenant';
 import {
   createInMemoryPrisma,
   createInMemoryTables,
 } from '@api/shared/testing/in-memory-tables';
-import { describe, expect, it, vi } from 'vitest';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const GLOBAL_EXCLUSIVE = 'pg_advisory_xact_lock(5728, 1)';
 const GLOBAL_SHARED = 'pg_advisory_xact_lock_shared(5728, 1)';
@@ -126,9 +128,14 @@ describe('credential learning mutation fence scope (#6158)', () => {
     tables.insert('credential', {
       ...channel,
       id: 'colleague',
+      refreshToken: 'colleague',
       userId: 'colleague',
     });
-    tables.insert('credential', { ...channel, id: 'earlier' });
+    tables.insert('credential', {
+      ...channel,
+      id: 'earlier',
+      refreshToken: 'old',
+    });
     tables.insert('credential', {
       ...channel,
       brandId: 'other',
@@ -147,7 +154,13 @@ describe('credential learning mutation fence scope (#6158)', () => {
       createInMemoryPrisma(tables, {
         methods: { $queryRaw: async () => [{ id: 'locked' }] },
       }) as never,
-      context,
+      // The credentials service rewrites the platform of the row it is given.
+      {
+        logger: { debug: vi.fn() },
+        normalizeData: (value: unknown) => value,
+        normalizeDocument: (row: { platform: string }) =>
+          Object.assign(row, { platform: row.platform.toLowerCase() }),
+      } as never,
       {
         connectionUpdate: {},
         externalId: 'channel',
@@ -169,6 +182,106 @@ describe('credential learning mutation fence scope (#6158)', () => {
       cred: null,
       earlier: null,
       'other-brand': dueAt,
+    });
+    expect(
+      tables.table('credential').find((row) => row.id === 'earlier'),
+    ).toMatchObject({ refreshToken: null });
+    // Its own sweep still has to revoke it.
+    expect(
+      tables.table('credential').find((row) => row.id === 'colleague'),
+    ).toMatchObject({ refreshToken: 'colleague' });
+  });
+
+  describe('disconnecting an account in the hosted product', () => {
+    const NOW = new Date('2027-01-06T12:00:00.000Z');
+    const DUE = new Date('2027-01-12T12:00:00.000Z');
+
+    beforeEach(() => {
+      vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** The tenant guard judges every query, as in production. */
+    async function disconnect(platform: string, earlierDueAt?: Date) {
+      const tables = createInMemoryTables();
+      tables.insert('brand', {
+        id: 'brand',
+        isDeleted: false,
+        organizationId: 'org',
+      });
+      const account = {
+        accessToken: 'access',
+        brandId: 'brand',
+        dataDeletionDueAt: null,
+        externalId: 'channel',
+        isConnected: true,
+        isDeleted: false,
+        organizationId: 'org',
+        platform,
+        refreshToken: 'refresh',
+      };
+      tables.insert('credential', { ...account, id: 'cred' });
+      tables.insert('credential', {
+        ...account,
+        id: 'other-workspace',
+        organizationId: 'org-2',
+      });
+      if (earlierDueAt)
+        tables.insert('credential', {
+          ...account,
+          dataDeletionDueAt: earlierDueAt,
+          id: 'earlier',
+          isConnected: false,
+          isDeleted: true,
+        });
+      await runWithTenantContext({ organizationId: 'org' }, () =>
+        removeCredentialWithLearning(
+          createInMemoryPrisma(tables, {
+            methods: { $queryRaw: async () => [{ id: 'locked' }] },
+            onQuery: guardTenant,
+          }) as never,
+          context,
+          'cred',
+          'organization',
+        ),
+      );
+      return (id: string) =>
+        tables.table('credential').find((row) => row.id === id);
+    }
+
+    it('dates a YouTube channel and leaves its token for the sweep to revoke', async () => {
+      const account = await disconnect('YOUTUBE');
+
+      expect(account('cred')).toMatchObject({
+        dataDeletionDueAt: DUE,
+        isConnected: false,
+        isDeleted: true,
+        refreshToken: 'refresh',
+      });
+      expect(account('other-workspace')).toMatchObject({
+        dataDeletionDueAt: null,
+        isConnected: true,
+      });
+    });
+
+    it('keeps the earlier date of a former connection', async () => {
+      const earlier = new Date('2027-01-08T12:00:00.000Z');
+      const account = await disconnect('YOUTUBE', earlier);
+
+      expect(account('earlier')?.dataDeletionDueAt).toEqual(earlier);
+    });
+
+    it('clears the token of any other platform at once', async () => {
+      const account = await disconnect('INSTAGRAM');
+
+      expect(account('cred')).toMatchObject({
+        accessToken: null,
+        dataDeletionDueAt: null,
+        isDeleted: true,
+        refreshToken: null,
+      });
     });
   });
 

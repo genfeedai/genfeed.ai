@@ -394,14 +394,7 @@ export class TrendFetchService {
           : await this.youtubeService.getTrends('US', 20);
         return trends.map((trend) => ({
           createdAt: trend.publishedAt,
-          growthRate:
-            trend.viewCount > 0
-              ? Math.min(
-                  100,
-                  ((trend.likeCount + trend.commentCount) / trend.viewCount) *
-                    100,
-                )
-              : 0,
+          growthRate: 0,
           mentions: trend.viewCount,
           metadata: {
             commentCount: trend.commentCount,

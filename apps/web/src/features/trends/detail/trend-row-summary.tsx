@@ -1,6 +1,7 @@
 'use client';
 
 import { ComponentSize } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import TableRowSummary from '@ui/display/table/TableRowSummary';
@@ -17,8 +18,9 @@ export default function TrendRowSummary({
   const translate = useTranslations('pages.analytics.trends');
   const discovery = useTranslations('ui.discovery');
   const metadata = trend.metadata;
+  const isScored = areDerivedMetricsPermitted(trend.platform);
   const growth =
-    metadata?.growthMeasured === true
+    isScored && metadata?.growthMeasured === true
       ? `${trend.growthRate > 0 ? '+' : ''}${trend.growthRate}%`
       : discovery('notMeasured');
   const hashtags = metadata?.hashtags ?? [];
@@ -42,13 +44,13 @@ export default function TrendRowSummary({
         {
           id: 'virality',
           label: translate('detail.metrics.viralityScore.label'),
-          value: Math.round(trend.viralityScore),
+          value: isScored ? Math.round(trend.viralityScore) : undefined,
         },
         {
           id: 'engagementRate',
           label: translate('detail.metrics.engagementRate.label'),
           value:
-            metadata?.engagementRate === undefined
+            !isScored || metadata?.engagementRate === undefined
               ? undefined
               : `${metadata.engagementRate}%`,
         },

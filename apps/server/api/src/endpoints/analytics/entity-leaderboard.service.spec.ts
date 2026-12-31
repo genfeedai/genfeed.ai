@@ -30,6 +30,7 @@ import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import {
   IN_APP_CALLERS,
   OUTSIDE_CALLERS,
+  YOUTUBE_ROWS_LEFT_OUT,
 } from '@api/action-origin/youtube-app-only.testing';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { OrganizationLogoService } from '@api/collections/organizations/services/organization-logo.service';
@@ -1850,7 +1851,7 @@ describe('EntityLeaderboardService', () => {
         );
         expect(analyticsQueries.length).toBeGreaterThan(0);
         for (const query of analyticsQueries) {
-          expect(query.sql).not.toContain('youtube');
+          expect(query.sql).not.toMatch(YOUTUBE_ROWS_LEFT_OUT);
         }
       },
     );
@@ -1885,8 +1886,8 @@ describe('EntityLeaderboardService', () => {
 
       await service.getOrganizationsLeaderboard(...range);
 
-      expect(capturedQueries.map((q) => q.sql).join(' ')).not.toContain(
-        'youtube',
+      expect(capturedQueries.map((q) => q.sql).join(' ')).not.toMatch(
+        YOUTUBE_ROWS_LEFT_OUT,
       );
     });
   });

@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { DateRangeUtil } from './date-range.util';
 
 const NOW = new Date('2026-08-10T12:34:56.789Z');
@@ -74,19 +75,32 @@ describe('DateRangeUtil.parseDateRange', () => {
   it('rejects a startDate after the endDate', () => {
     expect(() =>
       DateRangeUtil.parseDateRange('2026-07-20', '2026-07-10'),
-    ).toThrowError('startDate must be before endDate');
+    ).toThrowError('startDate must not be after endDate');
   });
 
-  it('rejects a single-day range', () => {
+  it('accepts a single day and compares it with the day before', () => {
+    const range = DateRangeUtil.parseDateRange('2026-07-10', '2026-07-10');
+
+    expect(range.startDate.toISOString()).toBe('2026-07-10T00:00:00.000Z');
+    expect(range.endDate.toISOString()).toBe('2026-07-10T23:59:59.999Z');
+    expect(range.previousStartDate.toISOString()).toBe(
+      '2026-07-09T00:00:00.000Z',
+    );
+    expect(range.previousEndDate.toISOString()).toBe(
+      '2026-07-09T23:59:59.999Z',
+    );
+  });
+
+  it('answers a reversed range as a bad request, not a server error', () => {
     expect(() =>
-      DateRangeUtil.parseDateRange('2026-07-10', '2026-07-10'),
-    ).toThrowError('startDate must be before endDate');
+      DateRangeUtil.parseDateRange('2026-07-20', '2026-07-10'),
+    ).toThrowError(BadRequestException);
   });
 
   it('rejects a startDate clamped past the endDate ceiling', () => {
     expect(() =>
-      DateRangeUtil.parseDateRange('2026-08-09', '2026-12-31'),
-    ).toThrowError('startDate must be before endDate');
+      DateRangeUtil.parseDateRange('2026-08-10', '2026-12-31'),
+    ).toThrowError('startDate must not be after endDate');
   });
 });
 

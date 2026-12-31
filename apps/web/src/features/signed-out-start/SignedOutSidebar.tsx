@@ -51,6 +51,8 @@ const MORE_APPS = APP_RAIL_REGISTRY.filter(
 
 /** The app's own sidebar with no threads in it. Its pages show examples. */
 export default function SignedOutSidebar({
+  header,
+  isCollapsed,
   isNewThreadOpen,
   onClose,
   onNewThread,
@@ -78,12 +80,10 @@ export default function SignedOutSidebar({
       footer={
         <RailAccountFrame
           onOpenSettings={onSignIn}
-          orientation="row"
-          start={
-            <div className="flex h-8 min-w-0 flex-1 items-center">
+          end={
+            <div className="flex size-8 items-center justify-center">
               <UserDropdown
-                showName
-                side="top"
+                side="right"
                 signedOut={{ signInHref, signUpHref }}
                 userName={translateRail('account')}
               />
@@ -91,6 +91,8 @@ export default function SignedOutSidebar({
           }
         />
       }
+      header={header}
+      isMenuClosed={isCollapsed}
       label={translate('navigation')}
       more={
         <AppSidebarMore

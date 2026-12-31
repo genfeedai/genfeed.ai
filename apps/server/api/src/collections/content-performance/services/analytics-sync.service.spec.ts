@@ -331,6 +331,30 @@ describe('AnalyticsSyncService action operations', () => {
     },
   );
 
+  it("stores YouTube's own counters without a rate or score of ours", async () => {
+    await service.persistItem('org-1', {
+      brandId: 'brand-1',
+      clicks: 0,
+      comments: 5,
+      likes: 10,
+      measuredAt: NOW.toISOString(),
+      organizationId: 'org-1',
+      platform: 'youtube',
+      postId: 'post-1',
+      saves: 2,
+      shares: 3,
+      sourceAnalyticsId: 'analytics-1',
+      views: 1000,
+    });
+
+    expect(performanceUpsert.mock.calls[0]?.[0]?.create).toMatchObject({
+      engagementRate: null,
+      likes: 10,
+      performanceScore: null,
+      views: 1000,
+    });
+  });
+
   it('runs memory sync and alert detection as separate fail-closed operations', async () => {
     const persisted = {
       contentPerformanceId: 'performance-1',

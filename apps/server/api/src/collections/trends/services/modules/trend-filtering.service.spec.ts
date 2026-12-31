@@ -81,6 +81,20 @@ describe('TrendFilteringService', () => {
       expect(service.calculateViralityScore(trend)).toBe(100);
     });
 
+    it('scores Instagram and never YouTube, on the same numbers', () => {
+      const score = (platform: string) =>
+        service.calculateViralityScore({
+          createdAt: new Date(),
+          growthRate: 40,
+          mentions: 5_000_000,
+          platform,
+          topic: 'same topic',
+        } as never);
+
+      expect(score('instagram')).toBeGreaterThan(0);
+      expect(score('youtube')).toBe(0);
+    });
+
     it('should weight mentions at 0.5, growthRate at 0.3, recency at 0.2', () => {
       const trend: TrendData = {
         createdAt: new Date().toISOString(),

@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { buildProtectedAppBootstrapPayload } from '../../utils/api-interceptor';
-import { openMainMenu } from '../../utils/app-chrome';
 import { expectNoErrorOverlay, tryClick } from '../../utils/route-assertions';
 
 /**
@@ -279,12 +278,8 @@ test.describe('Shell — navigation interactions', () => {
     await expect(sidebar, 'app sidebar should be visible').toBeVisible({
       timeout: 10_000,
     });
-    // The section's menu replaces the main menu until Back.
-    await expect(sidebar.getByTestId('app-sidebar-back')).toBeVisible();
-    await expect(sidebar.getByTestId('app-sidebar-page-assistant')).toHaveCount(
-      0,
-    );
-    await openMainMenu(authenticatedPage);
+    // The rail stays beside the section's own menu.
+    await expect(sidebar.getByTestId('sidebar-shell')).toBeVisible();
     await expect(
       sidebar.getByTestId('app-sidebar-page-assistant'),
     ).toBeVisible();
@@ -292,8 +287,6 @@ test.describe('Shell — navigation interactions', () => {
     const library = sidebar.getByTestId('app-sidebar-page-library');
     await library.click();
     await authenticatedPage.waitForURL(/\/library\//, { timeout: 30_000 });
-    await expect(library).toHaveCount(0);
-    await openMainMenu(authenticatedPage);
     await expect(library).toHaveAttribute('aria-current', 'page');
 
     await assertHealthy(authenticatedPage);
@@ -307,7 +300,7 @@ test.describe('Shell — navigation interactions', () => {
     });
     await settle(authenticatedPage);
 
-    const sidebar = await openMainMenu(authenticatedPage);
+    const sidebar = authenticatedPage.getByTestId('app-sidebar');
     const pages = sidebar.getByTestId('app-sidebar-pages').getByRole('link');
 
     // Workspace is not a default page: while it is open, More is marked.
@@ -328,12 +321,6 @@ test.describe('Shell — navigation interactions', () => {
       'aria-current',
       'true',
     );
-    await expect(
-      sidebar
-        .getByTestId('agent-threads-panel')
-        .getByRole('link', { name: 'New thread' }),
-    ).toBeVisible();
-
     const settings = sidebar
       .getByTestId('app-rail-account')
       .getByRole('button', { name: 'Settings' });
@@ -351,7 +338,7 @@ test.describe('Shell — navigation interactions', () => {
     await assertHealthy(authenticatedPage);
   });
 
-  test('More pins a page, its row unpins it, and a short window keeps Settings visible', async ({
+  test('More pins a page to the rail, and a short window keeps Settings visible', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.setViewportSize({ height: 440, width: 1280 });
@@ -360,7 +347,7 @@ test.describe('Shell — navigation interactions', () => {
     });
     await settle(authenticatedPage);
 
-    const sidebar = await openMainMenu(authenticatedPage);
+    const sidebar = authenticatedPage.getByTestId('app-sidebar');
     const messages = sidebar.getByTestId('app-sidebar-page-messages');
     const menu = authenticatedPage.getByTestId('app-sidebar-more-menu');
     await expect(
@@ -380,30 +367,27 @@ test.describe('Shell — navigation interactions', () => {
     await authenticatedPage.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
 
-    await messages.hover();
-    await sidebar.getByRole('button', { name: /^Unpin Messages/ }).click();
-    await expect(messages).toHaveCount(0);
-
     await assertHealthy(authenticatedPage);
   });
 
   test('Customize sidebar chooses the pages and drags them into order', async ({
     authenticatedPage,
   }) => {
+    // Short enough that the list of pages scrolls inside its popover.
+    await authenticatedPage.setViewportSize({ height: 480, width: 1280 });
     await authenticatedPage.goto(`${BRAND_BASE}/workspace`, {
       waitUntil: 'domcontentloaded',
     });
     await settle(authenticatedPage);
 
-    const sidebar = await openMainMenu(authenticatedPage);
+    const sidebar = authenticatedPage.getByTestId('app-sidebar');
     await sidebar.getByTestId('app-sidebar-more').click();
     await authenticatedPage
       .getByTestId('app-sidebar-more-menu')
       .getByRole('button', { name: 'Customize sidebar' })
       .click();
-    const panel = sidebar.getByTestId('app-sidebar-customize');
+    const panel = authenticatedPage.getByTestId('app-sidebar-customize');
     await expect(panel.getByRole('button', { name: 'Done' })).toBeFocused();
-    await expect(sidebar.getByTestId('app-sidebar-pages')).toHaveCount(0);
 
     await panel.getByRole('checkbox', { name: 'Messages' }).click();
     await panel.getByRole('checkbox', { name: 'Calendar' }).click();
@@ -424,33 +408,35 @@ test.describe('Shell — navigation interactions', () => {
     const ads = panel.getByRole('button', { name: 'Reorder Ads' });
     await expect(ads).not.toBeInViewport();
     await ads.hover();
-    await expect(panel.getByRole('button', { name: 'Done' })).toBeInViewport();
+    const done = panel.getByRole('button', { name: 'Done' });
+    await expect(done).toBeInViewport();
+    // Above the list is the first place, also while the top is scrolled away.
+    const header = await done.boundingBox();
+    if (!header) throw new Error('The panel header has no layout box');
     await mouse.down();
-    await mouse.move(from.x, 70, { steps: 40 });
+    await mouse.move(from.x, header.y + 4, { steps: 40 });
     await expect(rows.first()).toHaveText('Ads');
     await expect(ads).toBeInViewport();
     await mouse.up();
 
     await panel.getByRole('button', { name: 'Done' }).click();
+    await authenticatedPage.keyboard.press('Escape');
 
-    const pages = sidebar.getByTestId('app-sidebar-pages').getByRole('link');
-    await expect(pages).toHaveText([
-      'Assistant',
-      'Approvals',
-      'Analytics',
-      'Library',
-      'Messages',
-    ]);
+    const pageNames = () =>
+      sidebar
+        .getByTestId('app-sidebar-pages')
+        .getByRole('link')
+        .evaluateAll((links) =>
+          links.map((link) => link.getAttribute('aria-label')),
+        );
+    await expect
+      .poll(pageNames)
+      .toEqual(['Assistant', 'Approvals', 'Analytics', 'Library', 'Messages']);
 
     await authenticatedPage.reload({ waitUntil: 'domcontentloaded' });
-    await openMainMenu(authenticatedPage);
-    await expect(pages).toHaveText([
-      'Assistant',
-      'Approvals',
-      'Analytics',
-      'Library',
-      'Messages',
-    ]);
+    await expect
+      .poll(pageNames)
+      .toEqual(['Assistant', 'Approvals', 'Analytics', 'Library', 'Messages']);
 
     await assertHealthy(authenticatedPage);
   });
@@ -463,7 +449,7 @@ test.describe('Shell — navigation interactions', () => {
     });
     await settle(authenticatedPage);
 
-    const sidebar = await openMainMenu(authenticatedPage);
+    const sidebar = authenticatedPage.getByTestId('app-sidebar');
     const pages = sidebar.getByTestId('app-sidebar-pages');
     const highlight = pages.locator('[data-sidebar-active-highlight]');
     await expect(highlight).toHaveCount(1);
@@ -475,8 +461,6 @@ test.describe('Shell — navigation interactions', () => {
 
     await pages.getByTestId('app-sidebar-page-analytics').click();
     await authenticatedPage.waitForURL(/\/analytics/, { timeout: 30_000 });
-    await expect(pages).toHaveCount(0);
-    await openMainMenu(authenticatedPage);
 
     await expect(highlight).toHaveCount(1);
     await expect(
@@ -504,7 +488,6 @@ test.describe('Shell — navigation interactions', () => {
     const drawer = authenticatedPage.getByRole('dialog', {
       name: 'Navigation',
     });
-    await openMainMenu(drawer);
     const assistant = drawer.getByTestId('app-sidebar-page-assistant');
     await expect(assistant).toBeVisible();
 
@@ -513,6 +496,10 @@ test.describe('Shell — navigation interactions', () => {
     const sidebarBox = await drawer.getByTestId('app-sidebar').boundingBox();
     expect(drawerBox?.width).toBeGreaterThanOrEqual(280);
     expect(sidebarBox?.y).toBeGreaterThanOrEqual(48);
+    // It fills the drawer, so the account sits at the foot.
+    expect((sidebarBox?.y ?? 0) + (sidebarBox?.height ?? 0)).toBeGreaterThan(
+      800,
+    );
 
     // A real click (no force): fails if the fixed topbar still covers it.
     await assistant.click();

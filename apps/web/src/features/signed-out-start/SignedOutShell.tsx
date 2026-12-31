@@ -18,6 +18,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { type MouseEvent, useRef, useState } from 'react';
 import ConsentSlot from '@/components/consent/ConsentSlot';
 import AppLayout from '@/components/layouts/app/AppLayout';
+import { APP_RAIL_WIDTH } from '@/components/layouts/app/useAppLayout';
 import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
 import { resolveWorkspaceShellRoute } from '@/lib/workspace-shell/workspace-shell-registry';
 import { SIGNED_OUT_EXAMPLE_SECTIONS } from './examples/signed-out-example-sections';
@@ -152,7 +153,7 @@ export default function SignedOutShell({ children }: SignedOutShellProps) {
               lockViewportHeight
               menuComponent={
                 <SignedOutSidebar
-                  collapsedSidebarWidth={0}
+                  collapsedSidebarWidth={APP_RAIL_WIDTH}
                   isNewThreadOpen={isThreadPage && threadMessages.length === 0}
                   onNewThread={() => setThreadStart(messages.length)}
                 />

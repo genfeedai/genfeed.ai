@@ -1,5 +1,6 @@
 'use client';
 
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import type { TrendItem } from '@props/trends/trends-page.props';
 import type { TableRowLink } from '@props/ui/display/table.props';
@@ -75,22 +76,30 @@ export default function TrendDetailRelatedTable({
             {
               header: translate('columns.growth'),
               key: 'growthRate',
-              render: (item) => (
-                // ui-guard-allow:inline-message-hand-built -- growth percentage is a tinted metric, not a message
-                <span
-                  className={
-                    item.growthRate > 0 ? 'text-success' : 'text-destructive'
-                  }
-                >
-                  {item.growthRate > 0 ? '+' : ''}
-                  {item.growthRate}%
-                </span>
-              ),
+              render: (item) =>
+                areDerivedMetricsPermitted(item.platform) ? (
+                  // ui-guard-allow:inline-message-hand-built -- growth percentage is a tinted metric, not a message
+                  <span
+                    className={
+                      item.growthRate > 0 ? 'text-success' : 'text-destructive'
+                    }
+                  >
+                    {item.growthRate > 0 ? '+' : ''}
+                    {item.growthRate}%
+                  </span>
+                ) : (
+                  '—'
+                ),
             },
             {
               header: translate('columns.virality'),
               key: 'viralityScore',
-              render: (item) => <Badge value={item.viralityScore} />,
+              render: (item) =>
+                areDerivedMetricsPermitted(item.platform) ? (
+                  <Badge value={item.viralityScore} />
+                ) : (
+                  '—'
+                ),
             },
           ]}
         />

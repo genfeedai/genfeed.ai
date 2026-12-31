@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { YoutubeDataRetentionService } from '@api/collections/credentials/services/youtube-data-retention.service';
 import {
+  dateYoutubeDeletion,
   keepReauthorizedYoutubeData,
   scheduleYoutubeDataDeletion,
 } from '@api/collections/credentials/utils/youtube-data-deletion-schedule.util';
@@ -137,6 +138,7 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
     await prisma.post.deleteMany({});
     await prisma.postAnalytics.deleteMany({});
     await prisma.socialSource.deleteMany({});
+    await prisma.listeningEvidence.deleteMany({});
     await prisma.sourcePost.deleteMany({});
     await prisma.socialConversation.deleteMany({});
     await prisma.socialMessage.deleteMany({});
@@ -191,6 +193,15 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
         ...data,
       } as never,
     });
+
+  /** What removing a credential leaves behind. */
+  const disconnect = async (id: string) => {
+    const channel = await prisma.credential.update({
+      data: { isConnected: false, isDeleted: true },
+      where: { id },
+    });
+    await dateYoutubeDeletion(prisma, channel, inDays(6));
+  };
 
   const seedChannelData = async (credentialId: string) => {
     await prisma.post.create({
@@ -271,24 +282,24 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
     (await prisma.credential.findUnique({ where: { id } }))?.dataDeletionDueAt;
 
   describe('a disconnect in Genfeed', () => {
-    it('revokes at once and dates the deletion a day inside the limit', async () => {
+    it('is revoked by the next sweep, a day inside the limit', async () => {
       await seedCredential('credential-1');
 
-      await service.prepareDisconnect({ credentialId: 'credential-1' }, now);
+      await disconnect('credential-1');
+      await service.sweep(now);
 
       expect(revokedTokens()).toEqual(['refresh-credential-1']);
-      expect(await dueDate('credential-1')).toEqual(inDays(6));
+      expect(await credential('credential-1')).toMatchObject({
+        dataDeletionDueAt: inDays(6),
+        refreshToken: null,
+      });
     });
 
-    it('stands when Google cannot be told, and is revoked by a later sweep', async () => {
+    it('is revoked by a later sweep when Google cannot be told', async () => {
       await seedCredential('credential-1');
       google({ '*': 'down' });
 
-      await expect(
-        service.prepareDisconnect({ credentialId: 'credential-1' }, now),
-      ).rejects.toThrow('Genfeed keeps trying');
-      expect(await dueDate('credential-1')).toEqual(inDays(6));
-
+      await disconnect('credential-1');
       await service.sweep(inDays(0.5));
       expect(await credential('credential-1')).toMatchObject({
         refreshToken: 'refresh-credential-1',
@@ -299,8 +310,6 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
       expect(revokedTokens()).toEqual(['refresh-credential-1']);
       expect(await credential('credential-1')).toMatchObject({
         dataDeletionDueAt: inDays(6),
-        isConnected: false,
-        isDeleted: true,
         refreshToken: null,
       });
     });
@@ -314,7 +323,7 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
       });
       await seedCredential('credential-2', { userId: 'user-2' });
 
-      await service.prepareDisconnect({ credentialId: 'credential-2' }, now);
+      await disconnect('credential-2');
 
       expect(await dueDate('credential-1')).toEqual(inDays(1));
       expect(await dueDate('credential-2')).toEqual(inDays(6));
@@ -324,11 +333,7 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
   describe('sweeps that are late, missed or failing', () => {
     const seedDisconnected = async () => {
       await seedCredential('credential-1');
-      await service.prepareDisconnect({ credentialId: 'credential-1' }, now);
-      await prisma.credential.update({
-        data: { isConnected: false, isDeleted: true, refreshToken: null },
-        where: { id: 'credential-1' },
-      });
+      await disconnect('credential-1');
       await seedChannelData('credential-1');
     };
 
@@ -501,7 +506,8 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
         organizationId: 'org-2',
       });
 
-      await service.prepareDisconnect({ credentialId: 'credential-1' }, now);
+      await disconnect('credential-1');
+      await service.revokeWaiting(now);
 
       expect(revokedTokens()).toEqual(['refresh-credential-1']);
       expect(await credential('credential-2')).toMatchObject({
@@ -518,7 +524,8 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
         refreshToken: 'refresh-credential-1',
       });
 
-      await service.prepareDisconnect({ credentialId: 'credential-1' }, now);
+      await disconnect('credential-1');
+      await service.revokeWaiting(now);
 
       expect(await credential('credential-2')).toMatchObject({
         dataDeletionDueAt: inDays(6),
@@ -535,7 +542,8 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
       });
       google({ 'refresh-credential-2': 'removed' });
 
-      await service.prepareDisconnect({ credentialId: 'credential-1' }, now);
+      await disconnect('credential-1');
+      await service.revokeWaiting(now);
 
       expect(await credential('credential-2')).toMatchObject({
         dataDeletionDueAt: inDays(25),
@@ -616,6 +624,23 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
     expect(await prisma.postAnalytics.count()).toBe(0);
   });
 
+  it('brings a later date forward when the brand is deleted, and keeps an earlier one', async () => {
+    await seedCredential('credential-1', { dataDeletionDueAt: inDays(25) });
+    await seedCredential('credential-2', {
+      dataDeletionDueAt: inDays(1),
+      externalId: 'channel-2',
+    });
+
+    await scheduleYoutubeDataDeletion(
+      prisma as never,
+      { brandId, organizationId },
+      now,
+    );
+
+    expect(await dueDate('credential-1')).toEqual(inDays(6));
+    expect(await dueDate('credential-2')).toEqual(inDays(1));
+  });
+
   it('deletes what YouTube gave, the picture and what was calculated, and keeps the written post', async () => {
     await seedCredential('credential-1', {
       dataDeletionDueAt: now,
@@ -672,8 +697,28 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
       } as never,
     });
 
+    await prisma.listeningEvidence.create({
+      data: {
+        brandId,
+        eventType: 'post',
+        externalId: 'video-0',
+        freshnessExpiresAt: now,
+        id: 'evidence-1',
+        occurredAt: now,
+        organizationId,
+        platform: 'youtube',
+        sourcePostId: 'source-post-1',
+        topicId: 'topic-1',
+        topicSourceId: 'topic-source-1',
+      },
+    });
+
     await service.deleteDueData(now);
 
+    expect(await prisma.listeningEvidence.findFirst()).toMatchObject({
+      externalId: 'deleted:evidence-1',
+      isDeleted: true,
+    });
     expect(deleteStoredObject).toHaveBeenCalledExactlyOnceWith(
       'ingredients/social-avatars/credential-1-9',
     );

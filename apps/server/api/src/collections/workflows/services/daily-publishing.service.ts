@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { AnalyticsCollectionAuthorization } from '@api/analytics/analytics-collection-action.types';
 import { resolveDailyPublishingAuthorization } from '@api/analytics/analytics-collection-actor';
 import { isAnalyticsCollectionAuthorizationFailure } from '@api/analytics/analytics-collection-authorization';
+import { derivedMetricsWhere } from '@api/analytics/derived-metrics.policy';
 import { AnalyticsSocialCollectionService } from '@api/analytics/services/analytics-social-collection.service';
 import { AnalyticsTwitterCollectionService } from '@api/analytics/services/analytics-twitter-collection.service';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
@@ -475,11 +476,10 @@ export class DailyPublishingService implements OnModuleInit {
           .filter((text) => text !== existing.description),
       };
     const analytics = await this.prisma.postAnalytics.findMany({
-      where: {
-        organizationId: scope.organizationId,
+      where: scopedWhere(scope.organizationId, {
         brandId: scope.brandId,
         credentialId: scope.credentialId,
-        isDeleted: false,
+        ...derivedMetricsWhere('YOUTUBE'),
         date: { gte: new Date(Date.now() - 30 * 86400000) },
         post: {
           is: {
@@ -487,7 +487,7 @@ export class DailyPublishingService implements OnModuleInit {
             targetExecutionState: TargetExecutionState.PUBLISHED,
           },
         },
-      },
+      }),
       orderBy: [{ engagementRate: 'desc' }, { date: 'desc' }],
       take: 20,
       select: { postId: true, post: { select: { description: true } } },

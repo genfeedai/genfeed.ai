@@ -12,6 +12,7 @@ interface CapturedResponseErrorContext {
 
 interface CapturedClientOptions {
   baseURL?: string;
+  timeout?: number;
   onRequest?: (context: CapturedRequestContext) => Promise<void>;
   onResponseError?: (context: CapturedResponseErrorContext) => Promise<void>;
 }
@@ -47,6 +48,12 @@ describe('api/client', () => {
     vi.clearAllMocks();
     mockApiUrl.mockReturnValue('https://api.genfeed.ai/v1');
     mockApiKey.mockReturnValue(undefined);
+  });
+
+  it('gives up on a request the server never answers', async () => {
+    await get('/anything');
+
+    expect(lastClientOptions().timeout).toBe(300_000);
   });
 
   describe('requireAuth', () => {

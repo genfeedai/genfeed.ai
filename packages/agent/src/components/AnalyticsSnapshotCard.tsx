@@ -135,7 +135,10 @@ function buildMetrics(data: Record<string, unknown> | undefined): MetricData[] {
       change: data?.engagementChange as number | undefined,
       icon: ChartColumn,
       label: 'Engagement',
-      value: `${((data?.engagementRate as number) ?? 0).toFixed(1)}%`,
+      value:
+        typeof data?.engagementRate === 'number'
+          ? `${data.engagementRate.toFixed(1)}%`
+          : '—',
     },
   ];
 }

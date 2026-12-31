@@ -19,6 +19,7 @@ import { validLearningCheckpointPublicationV1 } from '@api/collections/content-l
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { uniqueViolationIndex } from '@api/shared/utils/unique-violation.util';
 import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import type {
   LearningCellDescriptor,
   LearningDependencyRefV1,
@@ -108,6 +109,7 @@ export class LearningBaselineMaterializationService {
     cutoff: Date,
   ): Promise<ContentLearningBaseline | null> {
     const request = this.validateRequest(scope, descriptor, cutoff);
+    if (!areDerivedMetricsPermitted(descriptor.platform)) return null;
     const options = { maxWait: 5000, timeout: 30000 };
     try {
       return await this.prisma.$transaction(

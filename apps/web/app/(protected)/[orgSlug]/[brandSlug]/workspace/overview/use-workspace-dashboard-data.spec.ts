@@ -25,6 +25,23 @@ describe('workspace dashboard live-data normalization', () => {
     ]);
   });
 
+  it('keeps YouTube counters but leaves them out of the engagement rate', () => {
+    const [row] = normalizeTimeSeries([
+      {
+        date: '2026-08-08',
+        instagram: { comments: 2, likes: 5, saves: 1, shares: 2, views: 50 },
+        youtube: { comments: 30, likes: 60, saves: 0, shares: 0, views: 100 },
+      },
+    ]);
+
+    expect(row).toMatchObject({
+      engagementRate: 20,
+      instagram: 50,
+      views: 150,
+      youtube: 100,
+    });
+  });
+
   it('aggregates brand-scoped platform time series into chart-ready live rows', () => {
     expect(
       normalizeTimeSeries([

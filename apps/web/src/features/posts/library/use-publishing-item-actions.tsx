@@ -57,6 +57,7 @@ export function usePublishingItemActions({
   setPendingAction,
 }: PublishingItemActionsOptions) {
   const translate = useTranslations('pages.posts.list.collection');
+  const translateUpload = useTranslations('ui.youtubeUploadDeclaration');
   const canApprove = useCanApprovePosts();
   const { href } = useOrgUrl();
   const { openConfirm } = useConfirmModal();
@@ -195,7 +196,16 @@ export function usePublishingItemActions({
     openConfirm({
       confirmLabel: translate('publishNow'),
       label: translate('publishNowTitle'),
-      message: translate('publishNowMessage', { title: item.title }),
+      message: [
+        translate('publishNowMessage', { title: item.title }),
+        ...(item.release?.targets?.some(
+          (target) => target.platform === CredentialPlatform.YOUTUBE,
+        )
+          ? [
+              `${translateUpload('certify')} https://www.youtube.com/t/terms. ${translateUpload('rights')}`,
+            ]
+          : []),
+      ].join(' '),
       onConfirm: async () => {
         await publishItemNow(item);
       },

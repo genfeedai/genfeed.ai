@@ -47,39 +47,7 @@ export type WindowOpenOptions = {
   sourceGlobs?: string[];
 };
 
-const EXTENSION_TAB_FALLBACK =
-  'Fallback that runs only after `chrome.tabs.create` rejected; there is no earlier tab to open and `chrome.tabs.create` is not subject to the popup blocker. Delete the fallback.';
-
-/** Remaining sites, with their fixes, are tracked in #10857. */
-export const WINDOW_OPEN_ALLOWANCES: readonly WindowOpenAllowance[] = [
-  {
-    count: 1,
-    file: 'apps/extension/src/components/pages/ImportedSourcesPage.tsx',
-    reason: EXTENSION_TAB_FALLBACK,
-  },
-  {
-    count: 1,
-    file: 'apps/extension/src/components/pages/LoginPage.tsx',
-    reason: EXTENSION_TAB_FALLBACK,
-  },
-  {
-    count: 1,
-    file: 'apps/extension/src/sidepanel.tsx',
-    reason: EXTENSION_TAB_FALLBACK,
-  },
-  {
-    count: 4,
-    file: 'apps/extension/src/platforms/reply-media.ts',
-    reason:
-      'The content script opens the generated media 30 to 60 seconds after the click, so the browser always blocks it. Route it through the background script (`chrome.tabs.create`).',
-  },
-  {
-    count: 1,
-    file: 'packages/workflows/src/ui/nodes/output/OutputNode.tsx',
-    reason:
-      'Last-resort open after the download fetch failed; the fetch of one file usually finishes inside the click. Replace it with a visible "open file" link.',
-  },
-];
+export const WINDOW_OPEN_ALLOWANCES: readonly WindowOpenAllowance[] = [];
 
 const DEFAULT_SOURCE_GLOBS = ['{apps,packages}/**/*.{ts,tsx}'];
 

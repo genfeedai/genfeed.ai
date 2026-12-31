@@ -1,4 +1,3 @@
-import { withoutHiddenYoutube } from '@api/action-origin/youtube-app-only.policy';
 import {
   type PerformanceContentItem,
   PerformanceSummaryService,
@@ -13,6 +12,7 @@ import {
   PERFORMANCE_WINNER_SOURCE,
 } from '@api/services/harness/harness-context-sources.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import { isXPlatform, scoreXPublicMetricsPer1k } from '@genfeedai/harness';
 import type { Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
@@ -263,7 +263,8 @@ export class HarnessWinnerPromotionService {
           promotedAt <= params.to
         );
       });
-    return withoutHiddenYoutube(winners, (winner) => winner.platform)
+    return winners
+      .filter((winner) => areDerivedMetricsPermitted(winner.platform))
       .sort((a, b) => (b.engagementRate ?? 0) - (a.engagementRate ?? 0))
       .slice(0, limit);
   }

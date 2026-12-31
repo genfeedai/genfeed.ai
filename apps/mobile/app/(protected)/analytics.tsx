@@ -1,3 +1,4 @@
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import type { NativeThemeColors } from '@genfeedai/ui/semantic/mobile';
 import { memo, type ReactNode, useMemo } from 'react';
 import {
@@ -85,7 +86,11 @@ function PlatformCard({
         </Text>
       </View>
       <View style={styles.platformEngagement}>
-        <Text style={styles.engagementValue}>{engagementRate.toFixed(1)}%</Text>
+        <Text style={styles.engagementValue}>
+          {areDerivedMetricsPermitted(platform)
+            ? `${engagementRate.toFixed(1)}%`
+            : '—'}
+        </Text>
         <Text style={styles.engagementLabel}>Eng.</Text>
       </View>
     </View>

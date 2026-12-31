@@ -413,7 +413,8 @@ describe('BrandMemorySyncService measured performance', () => {
         measure('photo', { engagementRate: 4, likes: 5 });
         await service.syncPostPerformance('org-1', 'brand-1', 'photo');
         expect(metrics).toMatchObject({
-          avgEngagementRate: 22,
+          // Genfeed calculates no rate from YouTube data.
+          avgEngagementRate: platform ? 4 : 22,
           postsPublished: 2,
           totalEngagement: 505,
         });
@@ -425,28 +426,28 @@ describe('BrandMemorySyncService measured performance', () => {
       },
     );
 
-    it('compares a winner with the baseline its audience may see', async () => {
+    it('leaves YouTube out of the baseline a winner is compared with', async () => {
       measurePeers([{}, {}, {}]);
       measure('video', { engagementRate: 30, platform: 'YOUTUBE' });
       measure('winner', { engagementRate: 20 });
       await service.syncPostPerformance('org-1', 'brand-1', 'winner');
       expect(insights.get('analytics-winner:winner')?.insight).toContain(
-        '9.00% baseline across 4',
+        '2.00% baseline across 3',
       );
       expect(outside.insights.map(({ insight }) => insight)).toEqual([
         expect.stringContaining('2.00% baseline across 3'),
       ]);
     });
 
-    it('keeps a winning video in the app', async () => {
+    it('names no YouTube winner', async () => {
       measurePeers([{}, {}, {}]);
       measure('video', { engagementRate: 30, platform: 'YOUTUBE' });
       await service.syncPostPerformance('org-1', 'brand-1', 'video');
-      expect(insights.has('analytics-winner:video')).toBe(true);
+      expect(insights.has('analytics-winner:video')).toBe(false);
       expect(outside.insights).toEqual([]);
     });
 
-    it('raises a threshold insight only for the figures that moved', async () => {
+    it('raises no threshold insight from a YouTube rate', async () => {
       measure('old-photo', { measuredAt: daysAgo(6) });
       measure('new-photo', { measuredAt: daysAgo(1) });
       measure('new-video', {
@@ -456,8 +457,8 @@ describe('BrandMemorySyncService measured performance', () => {
       });
       await expect(
         service.detectThresholdAlerts('org-1', 'brand-1'),
-      ).resolves.toHaveLength(1);
-      expect(insights.size).toBe(1);
+      ).resolves.toEqual([]);
+      expect(insights.size).toBe(0);
       expect(outside.insights).toEqual([]);
     });
   });

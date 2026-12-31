@@ -465,6 +465,41 @@ export class OAuthRefreshTokenService {
     return true;
   }
 
+  /**
+   * Ends the session an authorization code opened. Rotation mints new keys, but
+   * every key of the session carries the same `grantId`.
+   */
+  async revokeGrant(grant: {
+    clientId: string;
+    grantId: string;
+    organizationId: string;
+    userId: string;
+  }): Promise<void> {
+    this.logger.warn('MCP OAuth authorization code presented again', grant);
+    // sql-risk-audit: ignore unbounded-read -- only the live keys of one session; each rotation revokes the key it replaces
+    const keys = await this.prisma.apiKey.findMany({
+      select: { id: true },
+      where: {
+        isRevoked: false,
+        metadata: { equals: grant.grantId, path: ['grantId'] },
+        organizationId: grant.organizationId,
+        userId: grant.userId,
+      },
+    });
+    for (const { id } of keys) {
+      await this.prisma.mcpOAuthRefreshToken.updateMany({
+        data: { revokedAt: new Date() },
+        where: {
+          apiKeyId: id,
+          organizationId: grant.organizationId,
+          revokedAt: null,
+          userId: grant.userId,
+        },
+      });
+      await this.apiKeysService.revoke(id);
+    }
+  }
+
   private async revokeRecord(record: McpOAuthRefreshToken): Promise<void> {
     await this.prisma.mcpOAuthRefreshToken.updateMany({
       data: { revokedAt: new Date() },

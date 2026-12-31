@@ -29,6 +29,7 @@ import { normalizeTrendSourceClassification } from '@api/collections/trends/util
 import { normalizeTrendSourceUrl } from '@api/collections/trends/utils/trend-source-url.util';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
@@ -485,9 +486,9 @@ export class TrendReferenceCorpusService {
         const key: AccountKey = `${row.platform}:${row.authorHandle}`;
         return {
           authorHandle: String(row.authorHandle),
-          avgTrendViralityScore: Math.round(
-            Number(row._avg?.latestTrendViralityScore ?? 0),
-          ),
+          avgTrendViralityScore: areDerivedMetricsPermitted(row.platform)
+            ? Math.round(Number(row._avg?.latestTrendViralityScore ?? 0))
+            : 0,
           brandRemixCount: brandRemixCounts.get(key) || 0,
           lastSeenAt: row._max?.lastSeenAt?.toISOString(),
           platform: String(row.platform),
@@ -759,7 +760,9 @@ export class TrendReferenceCorpusService {
       id,
       lastSeenAt: data.lastSeenAt,
       latestTrendMentions: data.latestTrendMentions,
-      latestTrendViralityScore: data.latestTrendViralityScore,
+      latestTrendViralityScore: areDerivedMetricsPermitted(data.platform)
+        ? data.latestTrendViralityScore
+        : 0,
       matchedTrendTopics: data.matchedTrendTopics,
       mediaUrl: data.mediaUrl,
       platform: data.platform,

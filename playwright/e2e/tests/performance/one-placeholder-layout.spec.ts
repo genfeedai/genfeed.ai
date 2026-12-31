@@ -5,7 +5,6 @@ import {
   buildProtectedAppBootstrapPayload,
   generateMockOrganizationSettings,
 } from '../../utils/api-interceptor';
-import { openMainMenu } from '../../utils/app-chrome';
 import {
   BLOCK_SHIFT_BUDGET_PX,
   holdRequests,
@@ -65,7 +64,7 @@ async function expectHeldPlaces(sidebar: Locator): Promise<void> {
 const pageLink = (sidebar: Locator, name: string) =>
   sidebar.getByTestId('app-sidebar-pages').getByRole('link', { name });
 
-/** Where the rows below Calendar and Analytics start. */
+/** Where More, below Calendar and Analytics, and the menu start. */
 async function rowsBelow(sidebar: Locator): Promise<number[]> {
   return Promise.all(
     ['app-sidebar-more', 'app-sidebar-body'].map(async (testId) => {
@@ -216,9 +215,9 @@ test.describe('Workspace overview — one placeholder layout', () => {
           .getByRole('button', { name: 'Open navigation menu' })
           .click();
       }
-      const sidebar = await openMainMenu(
-        viewport ? page.getByRole('dialog', { name: 'Navigation' }) : page,
-      );
+      const sidebar = (
+        viewport ? page.getByRole('dialog', { name: 'Navigation' }) : page
+      ).getByTestId('app-sidebar');
       await expect(sidebar.getByTestId('app-sidebar-more')).toBeVisible();
       await expect(pageLink(sidebar, 'Calendar')).toHaveCount(0);
       const before = await rowsBelow(sidebar);
@@ -253,7 +252,7 @@ test.describe('Workspace overview — one placeholder layout', () => {
       }),
     );
     const held = await openWithSettingsHeld(page);
-    const sidebar = await openMainMenu(page);
+    const sidebar = page.getByTestId('app-sidebar');
     await expectHeldPlaces(sidebar);
 
     held.release();
@@ -274,7 +273,7 @@ test.describe('Workspace overview — one placeholder layout', () => {
       );
     }
     const held = await openWithSettingsHeld(page);
-    const sidebar = await openMainMenu(page);
+    const sidebar = page.getByTestId('app-sidebar');
     await expectHeldPlaces(sidebar);
 
     held.release();

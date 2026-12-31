@@ -1,3 +1,4 @@
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import type { PostAnalytics, Prisma } from '@genfeedai/prisma';
 
 type AnalyticsSummaryRow = Pick<
@@ -76,7 +77,9 @@ export function summarizePostAnalytics(
         comments: doc.totalComments,
         // Snapshots are cumulative and sorted newest first: the first one
         // carries the current rate, and averaging in older days skews it.
-        engagementRate: doc.engagementRate,
+        engagementRate: areDerivedMetricsPermitted(doc.platform)
+          ? doc.engagementRate
+          : 0,
         impressions: doc.impressions ?? null,
         likes: doc.totalLikes,
         saves: doc.totalSaves,
@@ -129,7 +132,10 @@ export function summarizePostAnalytics(
     totalEngagement += data.engagementRate;
   }
 
-  const platformCount = platformMap.size;
+  // A platform without a rate must not pull the average down as a zero.
+  const ratedCount = [...platformMap.keys()].filter(
+    areDerivedMetricsPermitted,
+  ).length;
   const redditUpvoteRatio = rows.find(
     (row) => row.platform === 'REDDIT',
   )?.redditUpvoteRatio;
@@ -140,7 +146,7 @@ export function summarizePostAnalytics(
   return {
     ...(redditUpvoteRatio != null ? { redditUpvoteRatio } : {}),
     ...(linkedInMemberStatistics ? { linkedInMemberStatistics } : {}),
-    avgEngagementRate: platformCount > 0 ? totalEngagement / platformCount : 0,
+    avgEngagementRate: ratedCount > 0 ? totalEngagement / ratedCount : 0,
     platforms,
     totalComments,
     totalImpressions,

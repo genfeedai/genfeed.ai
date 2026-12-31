@@ -1,3 +1,4 @@
+import { derivedPerformanceWhere } from '@api/analytics/derived-metrics.policy';
 import type { AgentStrategyDocument } from '@api/collections/agent-strategies/schemas/agent-strategy.schema';
 import type { AgentStrategyOpportunityDocument } from '@api/collections/agent-strategies/schemas/agent-strategy-opportunity.schema';
 import { AgentStrategyReportType } from '@api/collections/agent-strategies/schemas/agent-strategy-policy.schema';
@@ -37,6 +38,7 @@ import {
   PostCategory,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import {
   resolveMonthlyCreditBudget,
@@ -284,6 +286,7 @@ export class AgentStrategyAutopilotPerformanceService {
       { format: string; platform: string; score: number }
     >();
     for (const item of performance) {
+      if (!areDerivedMetricsPermitted(item.platform)) continue;
       const key = `${item.platform}:${item.contentType}`;
       const existing = pairScores.get(key) ?? {
         format: String(item.contentType),
@@ -333,6 +336,7 @@ export class AgentStrategyAutopilotPerformanceService {
         orderBy: [{ measuredAt: 'desc' }, { id: 'desc' }],
         where: scopedWhere(organizationId, {
           engagementRate: { not: null },
+          ...derivedPerformanceWhere(),
           measuredAt: { not: null },
           postId: { in: postPage.docs.map((post) => post.id) },
         }),

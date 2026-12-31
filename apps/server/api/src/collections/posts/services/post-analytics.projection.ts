@@ -1,13 +1,11 @@
 import type {
   AnalyticsAggregateResult,
-  AnalyticsDateRow,
   AnalyticsPlatformDateRow,
   EngagementBreakdown,
   GrowthTrends,
   OverviewMetrics,
   PlatformComparisonRow,
   PlatformMetrics,
-  TimeSeriesDataPoint,
   TimeSeriesDataPointWithPlatforms,
   TopContent,
   TopContentAnalyticsRow,
@@ -19,7 +17,10 @@ import {
   AnalyticsMetric,
   fromPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
-import { sumEngagement } from '@genfeedai/contracts/analytics';
+import {
+  areDerivedMetricsPermitted,
+  sumEngagement,
+} from '@genfeedai/contracts/analytics';
 import type { IPlatformComparison } from '@genfeedai/contracts/interfaces';
 
 type TimeSeriesGroup = 'day' | 'week';
@@ -101,64 +102,6 @@ export class PostAnalyticsProjection {
     };
   }
 
-  buildTimeSeries(
-    rows: AnalyticsDateRow[],
-    groupBy: TimeSeriesGroup,
-  ): TimeSeriesDataPoint[] {
-    const grouped = new Map<
-      string,
-      {
-        comments: number;
-        engagementRate: number;
-        likes: number;
-        rowCount: number;
-        saves: number;
-        shares: number;
-        views: number;
-      }
-    >();
-
-    for (const row of rows) {
-      const dateKey = this.readDateKey(row.date, groupBy);
-      const sums = row._sum ?? {};
-      const engagementRate = this.readNumber(row._avg?.engagementRate);
-      const existing = grouped.get(dateKey);
-      if (existing) {
-        existing.views += this.readNumber(sums.totalViews);
-        existing.likes += this.readNumber(sums.totalLikes);
-        existing.comments += this.readNumber(sums.totalComments);
-        existing.shares += this.readNumber(sums.totalShares);
-        existing.saves += this.readNumber(sums.totalSaves);
-        existing.engagementRate += engagementRate;
-        existing.rowCount += 1;
-      } else {
-        grouped.set(dateKey, {
-          comments: this.readNumber(sums.totalComments),
-          engagementRate,
-          likes: this.readNumber(sums.totalLikes),
-          rowCount: 1,
-          saves: this.readNumber(sums.totalSaves),
-          shares: this.readNumber(sums.totalShares),
-          views: this.readNumber(sums.totalViews),
-        });
-      }
-    }
-
-    return Array.from(grouped.entries())
-      .sort((left, right) => left[0].localeCompare(right[0]))
-      .map(([date, data]) => ({
-        comments: data.comments,
-        date,
-        engagementRate:
-          data.rowCount > 0 ? data.engagementRate / data.rowCount : 0,
-        likes: data.likes,
-        saves: data.saves,
-        shares: data.shares,
-        totalEngagement: sumEngagement(data),
-        views: data.views,
-      }));
-  }
-
   buildTimeSeriesWithPlatforms(
     rows: AnalyticsPlatformDateRow[],
     startDate: Date,
@@ -179,11 +122,14 @@ export class PostAnalyticsProjection {
         existing.comments += this.readNumber(sums.totalComments);
         existing.shares += this.readNumber(sums.totalShares);
         existing.saves += this.readNumber(sums.totalSaves);
-        existing.engagementRate = this.readNumber(row._avg?.engagementRate);
+        existing.engagementRate = this.readRate(
+          row.platform,
+          row._avg?.engagementRate,
+        );
       } else {
         platformMap.set(row.platform, {
           comments: this.readNumber(sums.totalComments),
-          engagementRate: this.readNumber(row._avg?.engagementRate),
+          engagementRate: this.readRate(row.platform, row._avg?.engagementRate),
           likes: this.readNumber(sums.totalLikes),
           saves: this.readNumber(sums.totalSaves),
           shares: this.readNumber(sums.totalShares),
@@ -236,7 +182,7 @@ export class PostAnalyticsProjection {
       return {
         avgViewsPerPost: postCount > 0 ? views / postCount : 0,
         comments,
-        engagementRate: this.readNumber(row.engagement_rate),
+        engagementRate: this.readRate(row.platform, row.engagement_rate),
         likes,
         platform: fromPrismaCredentialPlatform(label) ?? label,
         postCount,
@@ -259,7 +205,7 @@ export class PostAnalyticsProjection {
       const shares = this.readNumber(row.max_shares);
       const saves = this.readNumber(row.max_saves);
       return {
-        avgEngagementRate: this.readNumber(row.avg_engagement_rate),
+        avgEngagementRate: this.readRate(row.platform, row.avg_engagement_rate),
         comments,
         likes,
         platform: fromPrismaCredentialPlatform(row.platform) ?? row.platform,
@@ -401,6 +347,11 @@ export class PostAnalyticsProjection {
       totalShares,
       totalViews: this.readNumber(sums.totalViews),
     };
+  }
+
+  /** A stored rate, or 0 where the platform does not allow one to be derived. */
+  private readRate(platform: string | null, value: unknown): number {
+    return areDerivedMetricsPermitted(platform) ? this.readNumber(value) : 0;
   }
 
   private calculateGrowthPercentage(current: number, previous: number): number {

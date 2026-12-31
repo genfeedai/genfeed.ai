@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { derivedPerformanceWhere } from '@api/analytics/derived-metrics.policy';
 import { CreativePatternsService } from '@api/collections/creative-patterns/creative-patterns.service';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import type { SystemWorkflowActionRequest } from '@api/collections/workflows/system-workflow-runner.service';
@@ -306,6 +307,7 @@ export class PatternExtractionWorkflowService implements OnModuleInit {
           AND: [
             { isDeleted: false },
             { organizationId: state.organizationId },
+            derivedPerformanceWhere(),
             {
               OR: [
                 { performanceScore: { gte: PATTERN_EXTRACTION_MIN_SCORE } },

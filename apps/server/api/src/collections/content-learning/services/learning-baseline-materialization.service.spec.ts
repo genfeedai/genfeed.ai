@@ -1375,6 +1375,42 @@ describe('immutable materializer with real selector/publication proof and explic
   it('T2 retention descriptor with missing watch is excluded by the unchanged real selector', async () => {
     const f = await fixture(1);
     const profile = learningRegisteredProfiles(
+      'tiktok',
+      'video',
+      'retention-watch',
+    )[0];
+    if (!profile) throw new Error('Missing retention profile');
+    const cell = profile.descriptor;
+    const scope: LearningScope = {
+      ...f.scope,
+      platform: 'tiktok',
+      format: 'video',
+      objective: 'retention-watch',
+      rewardProfileId: learningHash(learningDescriptorTuple(cell)),
+    };
+    Object.assign(f.stateRow, {
+      scopeKey: learningScopeKey(scope),
+      cellDescriptor: { ...structuredClone(cell) },
+      descriptorHash: scope.rewardProfileId,
+    });
+    f.credential.platform = 'TIKTOK';
+    f.publications[0].checkpoint.format = 'video';
+    f.publications[0].checkpoint.measurement = {
+      collection: { version: 1, outcome: 'observed', reasonCode: null },
+      profiles: [
+        {
+          profileId: scope.rewardProfileId,
+          descriptor: { ...structuredClone(cell) },
+          measurement: { exposure: 1000, weightedActions: 0 },
+        },
+      ],
+    };
+    expect((await f.service.materialize(scope, cell, cutoff))?.count).toBe(0);
+    expect(f.boundary.valid).not.toHaveBeenCalled();
+  });
+  it('stores no baseline for YouTube, whatever was measured', async () => {
+    const f = await fixture(1);
+    const profile = learningRegisteredProfiles(
       'youtube',
       'video',
       'retention-watch',
@@ -1405,7 +1441,9 @@ describe('immutable materializer with real selector/publication proof and explic
         },
       ],
     };
-    expect((await f.service.materialize(scope, cell, cutoff))?.count).toBe(0);
+    await expect(
+      f.service.materialize(scope, cell, cutoff),
+    ).resolves.toBeNull();
     expect(f.boundary.valid).not.toHaveBeenCalled();
   });
   it('T3 conflicts when original selected physical observation changes before final proof', async () => {

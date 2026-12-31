@@ -106,6 +106,13 @@ const operationScopes: Readonly<Record<string, readonly string[]>> = {
   manage_channel_settings: ['brand-settings:write'],
   set_generation_settings: ['brand-settings:write'],
   get_inbox: ['social-inbox:read'],
+  get_brand_publishing_readiness: [
+    'credentials:read',
+    'posts:draft',
+    'posts:schedule',
+    'posts:approve',
+    'posts:publish',
+  ],
 };
 const modules: Readonly<Record<string, string>> = {
   ads: 'ads',

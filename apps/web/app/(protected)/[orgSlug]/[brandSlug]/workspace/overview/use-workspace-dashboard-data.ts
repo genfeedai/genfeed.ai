@@ -1,5 +1,6 @@
 import { useAnalyticsContext } from '@contexts/analytics/analytics-context';
 import { AnalyticsMetric, PageScope } from '@genfeedai/contracts';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import type {
   DashboardPresetData,
   IPlatformComparison,
@@ -24,6 +25,15 @@ function readFiniteNumber(
 ): number {
   const value = source[key];
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function readEngagement(metrics: Record<string, unknown>): number {
+  return (
+    readFiniteNumber(metrics, 'likes') +
+    readFiniteNumber(metrics, 'comments') +
+    readFiniteNumber(metrics, 'shares') +
+    readFiniteNumber(metrics, 'saves')
+  );
 }
 
 function toDashboardRows(
@@ -65,19 +75,26 @@ export function normalizeTimeSeries(
       0,
     );
     const totalEngagement = platformMetrics.reduce(
-      (total, { metrics }) =>
-        total +
-        readFiniteNumber(metrics, 'likes') +
-        readFiniteNumber(metrics, 'comments') +
-        readFiniteNumber(metrics, 'shares') +
-        readFiniteNumber(metrics, 'saves'),
+      (total, { metrics }) => total + readEngagement(metrics),
+      0,
+    );
+    const rated = platformMetrics.filter(({ platform }) =>
+      areDerivedMetricsPermitted(platform),
+    );
+    const ratedViews = rated.reduce(
+      (total, { metrics }) => total + readFiniteNumber(metrics, 'views'),
+      0,
+    );
+    const ratedEngagement = rated.reduce(
+      (total, { metrics }) => total + readEngagement(metrics),
       0,
     );
 
     return [
       {
         date: row.date,
-        engagementRate: views > 0 ? (totalEngagement / views) * 100 : 0,
+        engagementRate:
+          ratedViews > 0 ? (ratedEngagement / ratedViews) * 100 : 0,
         totalEngagement,
         views,
         ...Object.fromEntries(

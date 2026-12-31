@@ -20,20 +20,26 @@ function getConsentCard(page: Page): Locator {
 
 async function expectClear(card: Locator, control: Locator): Promise<void> {
   await expect(control).toBeInViewport({ ratio: 1 });
-  const cardBox = await card.boundingBox();
-  const controlBox = await control.boundingBox();
-  if (!(cardBox && controlBox)) {
-    throw new Error('The card and the control must both be on screen.');
-  }
-  const isApart =
-    cardBox.x + cardBox.width <= controlBox.x ||
-    controlBox.x + controlBox.width <= cardBox.x ||
-    cardBox.y + cardBox.height <= controlBox.y ||
-    controlBox.y + controlBox.height <= cardBox.y;
-  expect(
-    isApart,
-    `card ${JSON.stringify(cardBox)} covers control ${JSON.stringify(controlBox)}`,
-  ).toBe(true);
+  // The page can replace either element while it loads, so measure until both
+  // are there and apart.
+  await expect(async () => {
+    const [cardBox, controlBox] = await Promise.all([
+      card.boundingBox(),
+      control.boundingBox(),
+    ]);
+    if (!(cardBox && controlBox)) {
+      throw new Error('The card and the control must both be on screen.');
+    }
+    const isApart =
+      cardBox.x + cardBox.width <= controlBox.x ||
+      controlBox.x + controlBox.width <= cardBox.x ||
+      cardBox.y + cardBox.height <= controlBox.y ||
+      controlBox.y + controlBox.height <= cardBox.y;
+    expect(
+      isApart,
+      `card ${JSON.stringify(cardBox)} covers control ${JSON.stringify(controlBox)}`,
+    ).toBe(true);
+  }).toPass({ timeout: 10_000 });
 }
 
 test.describe('Privacy choice card (Cloud)', () => {

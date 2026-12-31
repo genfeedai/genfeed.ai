@@ -1,11 +1,11 @@
 # Chrome Web Store Submission
 
-Everything the Developer Dashboard asks for, ready to paste, plus the order to do it in. Google removed the published [item](https://chromewebstore.google.com/detail/genfeedai/pelohjljpeloeegeldcdeejlkdogkpnd) on December 28, 2026 for remotely hosted code (violation reference Blue Argon: a Sentry CDN URL in the bundle). Version 1.1.0 is the replacement and has not been submitted from this repository. Upload it to the same item, so the extension ID does not change. Items marked **Owner** need the Genfeed Google account, a payment card or a reviewer account, and cannot be done from CI.
+Everything the Developer Dashboard asks for, ready to paste, plus the order to do it in. Google removed the published [item](https://chromewebstore.google.com/detail/genfeedai/pelohjljpeloeegeldcdeejlkdogkpnd) on December 28, 2026 for remotely hosted code (violation reference Blue Argon: a Sentry CDN URL in the bundle). Version 1.1.1 is the replacement, and takes the place of 1.1.0, which still calculated outlier scores on YouTube. Upload it to the same item, so the extension ID does not change. Items marked **Owner** need the Genfeed Google account, a payment card or a reviewer account, and cannot be done from CI.
 
 ## Order of work
 
-1. Try 1.1.0 in normal browsing before anything is uploaded. The performance fix in #13649 passed automated tests and a benchmark, but has not been checked in a live browser.
-2. **Owner**: open the item in the [developer dashboard](https://chrome.google.com/webstore/devconsole) and check for a draft, a pending review or reviewer feedback. If 1.1.0 was already uploaded there, bump `package.json` to the next patch version first: the store needs a higher version for each upload.
+1. Try 1.1.1 in normal browsing before anything is uploaded. The performance fix in #13649 passed automated tests and a benchmark, but has not been checked in a live browser.
+2. **Owner**: open the item in the [developer dashboard](https://chrome.google.com/webstore/devconsole) and check for a draft, a pending review or reviewer feedback. Cancel a pending review first (Store listing tab, menu, **Cancel review**): publishing fails while one is open. If the version in `package.json` was already uploaded there, bump it to the next patch version first: the store needs a higher version for each upload.
 3. Package a build without submitting. Run the `Browser Extension - Package and Submit` workflow from `master` with `submit` off, and download the `browser-extension-build` artifact (`chrome-mv3-prod.zip`).
 4. **Owner**: update the Store listing, Privacy and Test instructions tabs from this page. The outlier score answers must match <https://genfeed.ai/privacy>, which is published from another repository.
 5. **Owner**: if the `EXTENSION_SUBMIT_KEYS` secret is not set, create it (see [Publishing keys](#publishing-keys)).
@@ -89,7 +89,7 @@ Genfeed is an independent product and is not affiliated with or endorsed by any 
 
 - Personally identifiable information: yes. Name and email from the user's Genfeed account.
 - Authentication information: yes. The Genfeed session token.
-- Website content: yes. The text of the post the user replies to or remixes, the draft they ask Genfeed to rewrite, and posts, pages or selections they choose to save. With outlier scores on, opening an Instagram Reels tab or a TikTok profile also sends the creator's handle and the platform to look up their typical views. X and YouTube scores are worked out in the browser and send nothing.
+- Website content: yes. The text of the post the user replies to or remixes, the draft they ask Genfeed to rewrite, and posts, pages or selections they choose to save. With outlier scores on, opening an Instagram Reels tab or a TikTok profile also sends the creator's handle and the platform to look up their typical views. X scores are worked out in the browser and send nothing. YouTube has no scores.
 - User activity: yes. On X and LinkedIn, a post or reply the user publishes (its text, link, author handle and date) is recorded in their Genfeed workspace so publication analytics can find it.
 - Not collected: health, financial, location, personal communications, web history.
 
@@ -158,4 +158,4 @@ Source: the [Plasmo token guide](https://github.com/PlasmoHQ/chrome-webstore-api
 - **Broad host access.** Eight social platforms plus the Genfeed hosts. Each is justified above. Outlier scores are on by default and read counts on creator profiles without a click, so the listing, the privacy answers and the published privacy policy must all say so.
 - **Selectors on live pages.** Threads, Instagram, TikTok, YouTube and Facebook have not been checked on live pages. Run the platform checks in [`TESTING-GUIDE.md`](./TESTING-GUIDE.md) before submitting.
 - **Performance.** An earlier 1.1.0 build slowed the browser. #13649 fixed the cause found, and the live check in step 1 is still owed.
-- **Version.** The package version is `1.1.0`, so the next tag is `extension-browser-v1.1.0`. It is independent of the product release tags.
+- **Version.** The package version is `1.1.1`, so the next tag is `extension-browser-v1.1.1`. It is independent of the product release tags.
