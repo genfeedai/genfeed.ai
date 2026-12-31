@@ -1,4 +1,4 @@
-import { withoutUnpriceableModels } from '@api/collections/models/utils/model-pricing-attention.util';
+import { findUnpriceableModelIds } from '@api/collections/models/utils/model-pricing-attention.util';
 import { findPublicModelCreditRates } from '@api/collections/models/utils/public-credit-rates.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
@@ -141,25 +141,33 @@ export const findPublicModelDetailBySlug = traced(
     const normalized = slugOrKey.trim().toLowerCase();
     if (!normalized) return null;
 
-    const where = await withoutUnpriceableModels(prisma, {
+    const where = {
       isActive: true,
       isDeleted: false,
       isLegacy: false,
       isProviderVariant: false,
       isPublic: true,
       organizationId: null,
-    });
+    };
     // tenant-scope-ignore: anonymous detail lookup is restricted to active global public models in `where`
     const candidates = await prisma.model.findMany({
       select: { id: true, key: true },
       take: PUBLIC_CATALOG_MODEL_LIMIT,
       where,
     });
-    const matched = candidates.find(
+    const matches = candidates.filter(
       (candidate) =>
         candidate.key.toLowerCase() === normalized ||
         modelSlugFromKey(candidate.key) === normalized,
     );
+    if (!matches.length) return null;
+    // Classify only the requested model: the check loads the provider schema
+    // and the contracts of every row it gets.
+    const unpriceableIds = await findUnpriceableModelIds(prisma, {
+      ...where,
+      id: { in: matches.map(({ id }) => id) },
+    });
+    const matched = matches.find(({ id }) => !unpriceableIds.includes(id));
     if (!matched) return null;
 
     // tenant-scope-ignore: exact active public global model id resolved above
