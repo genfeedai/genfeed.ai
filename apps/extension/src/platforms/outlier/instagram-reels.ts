@@ -1,7 +1,7 @@
 import { Platform } from '@genfeedai/contracts';
+import { parseCompactViews } from './compact-views';
 import type { CreatorTile, CreatorTileAdapter } from './creator-tile-overlay';
 import { tilePreview } from './tile-source';
-import { parseCompactViews } from './youtube-channel-scan';
 
 /** A creator's Reels tab: /<handle>/reels/. The profile grid shows no views, only this tab does. */
 const REELS_TAB_PATH = /^\/([A-Za-z0-9._]+)\/reels\/?$/;

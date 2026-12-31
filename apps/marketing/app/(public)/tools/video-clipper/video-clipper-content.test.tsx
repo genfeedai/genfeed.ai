@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import YoutubeClipperContent from './youtube-clipper-content';
+import VideoClipperContent from './video-clipper-content';
 
 const mocks = vi.hoisted(() => ({
   capture: vi.fn(),
@@ -80,7 +80,7 @@ function chooseVideo(name = 'talk.mp4', type = 'video/mp4'): void {
   });
 }
 
-describe('YoutubeClipperContent', () => {
+describe('VideoClipperContent', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.uploads.length = 0;
@@ -97,7 +97,7 @@ describe('YoutubeClipperContent', () => {
   });
 
   it('delivers a useful result before signup and hands off only the token', async () => {
-    render(<YoutubeClipperContent />);
+    render(<VideoClipperContent />);
     chooseVideo();
     fireEvent.click(screen.getByRole('button', { name: 'Analyze video' }));
 
@@ -123,7 +123,7 @@ describe('YoutubeClipperContent', () => {
   });
 
   it('enforces one preview choice in the client after the server reserves it', async () => {
-    render(<YoutubeClipperContent />);
+    render(<VideoClipperContent />);
     chooseVideo();
     fireEvent.click(screen.getByRole('button', { name: 'Analyze video' }));
     fireEvent.click(
@@ -154,7 +154,7 @@ describe('YoutubeClipperContent', () => {
       ...readySession,
       preview: { recommendationId: 'moment-1', status: 'generating' },
     });
-    render(<YoutubeClipperContent />);
+    render(<VideoClipperContent />);
     chooseVideo();
     fireEvent.click(screen.getByRole('button', { name: 'Analyze video' }));
     fireEvent.click(
@@ -172,7 +172,7 @@ describe('YoutubeClipperContent', () => {
   });
 
   it('refuses a file that is not a video without uploading it', () => {
-    render(<YoutubeClipperContent />);
+    render(<VideoClipperContent />);
     chooseVideo('notes.pdf', 'application/pdf');
     fireEvent.click(screen.getByRole('button', { name: 'Analyze video' }));
 
@@ -183,7 +183,7 @@ describe('YoutubeClipperContent', () => {
   });
 
   it('offers no field for a pasted link', () => {
-    render(<YoutubeClipperContent />);
+    render(<VideoClipperContent />);
 
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });

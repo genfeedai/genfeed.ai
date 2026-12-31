@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import YoutubeLongFormContent from './youtube-long-form-content';
+import VideoToArticleContent from './video-to-article-content';
 
 type TransformRequest = {
   channel: 'authenticated' | 'public';
@@ -102,7 +102,7 @@ function submit(): void {
   fireEvent.click(screen.getByRole('button', { name: 'Transform video' }));
 }
 
-describe('YoutubeLongFormContent', () => {
+describe('VideoToArticleContent', () => {
   beforeEach(() => {
     backend.isSignedIn = false;
     backend.requests = [];
@@ -110,7 +110,7 @@ describe('YoutubeLongFormContent', () => {
   });
 
   it('keeps the free preview on the public workflow entry', async () => {
-    render(<YoutubeLongFormContent />);
+    render(<VideoToArticleContent />);
     submit();
 
     expect(await screen.findByText('Long-form body')).toBeInTheDocument();
@@ -128,7 +128,7 @@ describe('YoutubeLongFormContent', () => {
 
   it('saves a signed-in run to the workspace', async () => {
     backend.isSignedIn = true;
-    render(<YoutubeLongFormContent />);
+    render(<VideoToArticleContent />);
     submit();
 
     expect(await screen.findByText('Long-form body')).toBeInTheDocument();
@@ -145,7 +145,7 @@ describe('YoutubeLongFormContent', () => {
   });
 
   it('writes a second format from the same upload', async () => {
-    render(<YoutubeLongFormContent />);
+    render(<VideoToArticleContent />);
     submit();
     await screen.findByText('Long-form body');
 

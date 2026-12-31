@@ -75,7 +75,7 @@ const DEFERRED_IMPORTS: ReadonlyArray<readonly [string, RegExp]> = [
     /from '@services\/external\/public\.service'/,
   ],
   [
-    'app/(public)/tools/youtube-clipper/youtube-clipper-content.tsx',
+    'app/(public)/tools/video-clipper/video-clipper-content.tsx',
     /from '@services\/external\/public\.service'/,
   ],
   [
@@ -84,7 +84,7 @@ const DEFERRED_IMPORTS: ReadonlyArray<readonly [string, RegExp]> = [
   ],
   // The API services and the Better Auth client.
   [
-    'app/(public)/tools/youtube-long-form/youtube-long-form-content.tsx',
+    'app/(public)/tools/video-to-article/video-to-article-content.tsx',
     /from '@services\/(?:content|external)\/|from '@genfeedai\/hooks\/auth\//,
   ],
   // The clipboard service loads the toast library only after its write, so

@@ -19,7 +19,7 @@ const READY = {
 const input = {
   ageText: '3d ago',
   creator: 'MKBHD',
-  note: 'Calculated by Genfeed from the numbers on this page, not provided by YouTube.',
+  note: 'Calculated by Genfeed from the numbers on this page, not provided by X.',
   noun: 'video',
   score: READY,
   views: 420_000,
@@ -98,7 +98,7 @@ describe('buildOutlierCard', () => {
     expect(card.textContent).toContain('4.2x the typical video of MKBHD');
     expect(card.textContent).toContain('420K views');
     expect(card.textContent).toContain('median of 12');
-    expect(card.textContent).toContain('not provided by YouTube');
+    expect(card.textContent).toContain('not provided by X');
   });
 
   it('leaves out the age when the page shows none, and names the post kind', () => {
@@ -129,11 +129,11 @@ describe('buildOutlierCard', () => {
 describe('outlier source actions', () => {
   const source = {
     ...input,
-    platform: 'youtube' as const,
-    url: 'https://www.youtube.com/watch?v=abc123',
+    platform: 'instagram' as const,
+    url: 'https://www.instagram.com/reel/abc123/',
     externalIdentity: 'abc123',
     title: 'A new idea',
-    thumbnailUrl: 'https://i.ytimg.com/preview.jpg',
+    thumbnailUrl: 'https://cdn.example.com/preview.jpg',
   };
   it('omits both actions without a link', () => {
     expect(buildOutlierCard(input).querySelector('button')).toBeNull();

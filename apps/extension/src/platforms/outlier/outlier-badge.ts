@@ -87,7 +87,7 @@ type OutlierBadgeScore = OutlierMultiple & {
 
 export interface OutlierBadgeInput extends TileSource {
   authorHandle?: string;
-  platform?: 'twitter' | 'youtube' | 'instagram' | 'tiktok';
+  platform?: 'twitter' | 'instagram' | 'tiktok';
   /** What the page says about the age, such as "3d ago"; null when the page shows none. */
   ageText: string | null;
   creator: string;
@@ -107,7 +107,7 @@ const TIER_LABEL = {
   outlier: 'Outlier',
 } as const;
 
-/** Views the way YouTube writes them: 420K, 1.2M. */
+/** Views in their short form: 420K, 1.2M. */
 function formatViews(views: number): string {
   if (views >= 1_000_000) {
     return `${Number((views / 1_000_000).toFixed(1))}M`;
@@ -207,12 +207,7 @@ function cardActions(input: OutlierBadgeInput, url: string): HTMLElement {
       authorHandle,
       canonicalUrl: url,
       externalIdentity,
-      host:
-        platform === 'twitter'
-          ? 'x'
-          : platform === 'youtube'
-            ? 'youtube'
-            : 'social',
+      host: platform === 'twitter' ? 'x' : 'social',
       isSelection: false,
       media:
         platform === 'twitter'

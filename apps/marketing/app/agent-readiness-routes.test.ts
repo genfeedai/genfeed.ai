@@ -58,6 +58,17 @@ describe('website discovery routes', () => {
     expect(await response.text()).toContain('# Genfeed.ai');
   });
 
+  it('tells agents what Genfeed does not do with YouTube', async () => {
+    const markdown = await getAgentContent().text();
+
+    expect(markdown).toContain(
+      'Connected YouTube channels work only in the Genfeed app.',
+    );
+    expect(markdown).toContain(
+      'Genfeed does not download YouTube video from links.',
+    );
+  });
+
   it('serves the Agent Skills v0.2 discovery index', async () => {
     const response = getAgentSkillsIndex();
     const body = await response.json();

@@ -1,7 +1,7 @@
 import { Platform } from '@genfeedai/contracts';
+import { parseCompactViews } from './compact-views';
 import type { CreatorTile, CreatorTileAdapter } from './creator-tile-overlay';
 import { tilePreview } from './tile-source';
-import { parseCompactViews } from './youtube-channel-scan';
 
 /** A creator's profile: /@<handle>. The grid shows each video's views. */
 const PROFILE_PATH = /^\/@[^/]+\/?$/;

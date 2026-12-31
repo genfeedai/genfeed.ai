@@ -18,7 +18,7 @@ describe.runIf(IS_YOUTUBE_OUTLIERS_PAUSED)('paused outlier finder', () => {
       screen.queryByRole('textbox', { name: /YouTube channel/ }),
     ).toBeNull();
     expect(
-      container.querySelector('a[href="/tools/youtube-clipper"]'),
+      container.querySelector('a[href="/tools/video-clipper"]'),
     ).not.toBeNull();
   });
 
@@ -31,7 +31,7 @@ describe.runIf(IS_YOUTUBE_OUTLIERS_PAUSED)('paused outlier finder', () => {
       SITE_DIRECTORY.flatMap(({ links }) => links.map(({ href }) => href)),
     ).not.toContain(PATH);
     expect(
-      getToolRelatedLinks('/tools/youtube-clipper').map(({ href }) => href),
+      getToolRelatedLinks('/tools/video-clipper').map(({ href }) => href),
     ).not.toContain(PATH);
     expect(FREE_PUBLIC_TOOLS.map(({ path }) => path)).not.toContain(PATH);
   });
