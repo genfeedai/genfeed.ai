@@ -13,10 +13,6 @@ import { ModelCatalogSerializer } from '@genfeedai/serializers';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@api/collections/models/utils/model-pricing-attention.util', () => ({
-  withoutUnpriceableModels: vi.fn(async (_prisma, where) => where),
-}));
-
 /** Our cost and margin, chosen so that none of them can appear by chance. */
 const CONTRACT_USD = 0.0371;
 const CATALOG_USD = 0.0419;
@@ -188,6 +184,59 @@ describe('findPublicModelDetailBySlug', () => {
     ]);
     expect(detail?.sampleOutputs?.[0]).not.toHaveProperty('s3Key');
     expect(detail?.sampleOutputs?.[0]).not.toHaveProperty('thumbnailKey');
+  });
+});
+
+describe('which models the detail lookup prices', () => {
+  type ModelQuery = {
+    select?: Record<string, unknown>;
+    where: { id?: { in: string[] } };
+  };
+
+  /** A registry of several models that answers `id: { in }` like the database. */
+  function buildCatalog(overrides: Record<string, unknown> = {}) {
+    const { modelRow, prisma } = buildMockPrisma();
+    const rows = [
+      ...['a', 'b', 'c'].map((name) => ({
+        ...modelRow,
+        id: `model-${name}`,
+        key: `vendor/${name}`,
+      })),
+      { ...modelRow, ...overrides },
+    ];
+    const schemasLoadedFor: string[] = [];
+    vi.mocked(prisma.model.findMany).mockImplementation(((
+      query: ModelQuery,
+    ) => {
+      const ids = query.where.id?.in;
+      const found = rows.filter((row) => !ids || ids.includes(row.id));
+      if (query.select?.providerInputSchema) {
+        schemasLoadedFor.push(...found.map(({ id }) => id));
+      }
+      return Promise.resolve(found);
+    }) as never);
+    return { modelRow, prisma, schemasLoadedFor };
+  }
+
+  it('loads the provider schema of the requested model only', async () => {
+    const { modelRow, prisma, schemasLoadedFor } = buildCatalog();
+
+    const detail = await findPublicModelDetailBySlug(prisma, modelRow.key);
+
+    expect(detail?.id).toBe(modelRow.id);
+    expect(new Set(schemasLoadedFor)).toEqual(new Set([modelRow.id]));
+  });
+
+  it('still hides a model that cannot be priced', async () => {
+    const { modelRow, prisma } = buildCatalog({
+      cost: 0,
+      providerCostUsd: null,
+      providerSyncStatus: 'FAILED',
+      reviewedProviderContractVersion: null,
+    });
+    vi.mocked(prisma.modelProviderContract.findMany).mockResolvedValue([]);
+
+    expect(await findPublicModelDetailBySlug(prisma, modelRow.key)).toBeNull();
   });
 });
 
