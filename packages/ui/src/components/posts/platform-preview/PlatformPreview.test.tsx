@@ -705,6 +705,46 @@ describe('PlatformPreview', () => {
     expect(screen.queryByText('Blocked')).not.toBeInTheDocument();
   });
 
+  it('splits a post into its media and everything else', () => {
+    const target = {
+      author: { handle: 'acme', name: 'Acme' },
+      caption: 'First post',
+      media: [
+        {
+          height: 1000,
+          id: 'photo',
+          kind: 'image' as const,
+          url: 'https://cdn.example.com/photo.jpg',
+          width: 800,
+        },
+      ],
+      platform: CredentialPlatform.TWITTER,
+      threadSegments: [
+        { caption: 'First post', id: 'one' },
+        { caption: 'The reply', id: 'two' },
+      ],
+    };
+    const { unmount } = render(
+      <PlatformPreview
+        mediaMaxHeight="40rem"
+        presentation="media"
+        target={target}
+      />,
+    );
+    expect(screen.getByTestId('platform-preview-media-photo')).toHaveStyle({
+      aspectRatio: '0.8',
+      maxWidth: '100%',
+    });
+    expect(screen.queryByText('First post')).toBeNull();
+    unmount();
+
+    render(<PlatformPreview presentation="text" target={target} />);
+    expect(screen.queryByTestId('platform-preview-media-photo')).toBeNull();
+    expect(screen.getByText('First post')).toBeVisible();
+    expect(screen.getByText('The reply')).toBeVisible();
+    expect(screen.getAllByText('Acme')[0]).toBeVisible();
+  });
+
   it('shows a vertical video whole inside the media height cap', () => {
     const { container } = render(
       <PlatformPreview

@@ -9,6 +9,7 @@ import { expect, test } from '../../fixtures/auth.fixture';
 import { generateMockBrand } from '../../utils/api-interceptor';
 import { brandPath } from '../../utils/app-chrome';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
+import { sidePanelToggle } from '../../utils/side-panel';
 
 /**
  * Approvals (#14782): one piece at a time, readable in full, with the decision
@@ -343,6 +344,7 @@ test.describe('Publishing: Approvals', () => {
   }, testInfo) => {
     await openApprovals(page);
     await page.goto(`${ROUTE}/run-1/post-1`, { waitUntil: 'domcontentloaded' });
+    await sidePanelToggle(page).click();
     const receipt = page.getByText(
       'Written with 6 approved drafts and 3 refusals from earlier reviews.',
     );
@@ -384,6 +386,90 @@ test.describe('Publishing: Approvals', () => {
       credentialIds: ['account-twitter', 'account-linkedin'],
       itemIds: ['draft'],
     });
+    await assertNoErrorBoundaryFallback(page, ROUTE);
+  });
+
+  test('shows a whole picture with its text, date and decision beside it', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
+    await mockSelectedBrand(
+      page,
+      generateMockBrand({
+        credentials: [
+          {
+            brandId: 'brand-1',
+            externalHandle: 'northstar',
+            externalId: 'twitter-user-1',
+            externalName: 'Northstar',
+            id: 'account-twitter',
+            isConnected: true,
+            isDeleted: false,
+            label: 'Northstar',
+            platform: 'twitter',
+          },
+        ],
+      }),
+    );
+    await page.route(/portrait\.png/, (route) =>
+      route.fulfill({
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="1122" height="1402"><rect width="100%" height="100%" fill="#8a6f4d"/></svg>',
+        contentType: 'image/svg+xml',
+      }),
+    );
+    await mockApprovals(page, [
+      buildItem('picture', {
+        caption: POSTS[2],
+        mediaUrl: 'https://cdn.genfeed.ai/ingredients/images/portrait.png',
+        postId: 'post-of-picture',
+      }),
+    ]);
+    await page.route(/\/v1\/posts\/post-of-picture(\?|$)/, (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            attributes: {
+              description: POSTS[2],
+              ingredients: [
+                {
+                  category: 'image',
+                  cdnUrl:
+                    'https://cdn.genfeed.ai/ingredients/images/portrait.png',
+                  id: 'portrait',
+                },
+              ],
+              platform: 'twitter',
+              scheduledDate: daysFromNow(2),
+              status: 'draft',
+            },
+            id: 'post-of-picture',
+            type: 'post',
+          },
+        },
+      }),
+    );
+    await page.goto(ROUTE, { waitUntil: 'domcontentloaded' });
+
+    const picture = page.getByTestId(/^platform-preview-media-/);
+    const text = page.getByText(POSTS[2], { exact: true }).first();
+    const approve = page.getByRole('button', { name: /^Approve for / });
+    for (const viewport of [
+      { height: 900, width: 1440 },
+      { height: 946, width: 2458 },
+    ]) {
+      await page.setViewportSize(viewport);
+      for (const part of [picture, text, page.getByText('Goes out'), approve]) {
+        await expect(part).toBeInViewport({ ratio: 1 });
+      }
+      const pictureBox = await picture.boundingBox();
+      const textBox = await text.boundingBox();
+      if (!pictureBox || !textBox) throw new Error('expected both halves');
+      expect(pictureBox.width / pictureBox.height).toBeCloseTo(1122 / 1402, 1);
+      expect(textBox.x).toBeGreaterThan(pictureBox.x + pictureBox.width);
+      await page.screenshot({
+        path: testInfo.outputPath(`picture-${viewport.width}.png`),
+      });
+    }
     await assertNoErrorBoundaryFallback(page, ROUTE);
   });
 

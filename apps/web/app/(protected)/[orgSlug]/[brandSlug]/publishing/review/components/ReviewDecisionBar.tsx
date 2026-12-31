@@ -4,7 +4,9 @@ import {
   REVIEW_REFUSAL_REASONS,
   ReviewRejectionReason,
 } from '@genfeedai/contracts';
+import { getBrowserTimezone } from '@helpers/formatting/timezone/timezone.helper';
 import { Button } from '@ui/primitives/button';
+import DateTimePicker from '@ui/primitives/date-time-picker';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Textarea } from '@ui/primitives/textarea';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
@@ -21,6 +23,10 @@ import { formatReviewDate, isPastDate } from './review-schedule.helpers';
 /** A thumb needs 44px on a phone; a pointer does not. */
 const TOUCH_CLASS = 'h-11 sm:h-9';
 
+/** Refuse and Approve share the row on a phone and beside a picture. */
+const DECISION_CLASS =
+  'flex-1 sm:flex-none sm:@4xl/piece:group-data-beside/piece:flex-1';
+
 /**
  * The decision, always in reach under the piece. Refusing asks why with one
  * tap, because the reason is what the next drafts can learn from.
@@ -35,6 +41,7 @@ export default function ReviewDecisionBar({
   isScheduling = false,
   notice,
   onApprove,
+  onDateChange,
   onNext,
   onPrevious,
   onRefuse,
@@ -99,6 +106,19 @@ export default function ReviewDecisionBar({
       ref={keysRef}
     >
       {notice}
+      {step === 'decide' && canDecide && onDateChange ? (
+        <div className="mb-3">
+          <DateTimePicker
+            isDisabled={isDisabled}
+            label={translate('target.time')}
+            onChange={(date) => {
+              if (date) onDateChange(date.toISOString());
+            }}
+            timezone={getBrowserTimezone()}
+            value={plannedDate ?? ''}
+          />
+        </div>
+      ) : null}
       {step === 'decide' ? (
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button
@@ -137,9 +157,9 @@ export default function ReviewDecisionBar({
                   withWrapper={false}
                 />
               ) : null}
-              <div className="flex w-full gap-2 sm:w-auto">
+              <div className="flex w-full gap-2 sm:w-auto sm:@4xl/piece:group-data-beside/piece:order-first sm:@4xl/piece:group-data-beside/piece:w-full">
                 <Button
-                  className={`${TOUCH_CLASS} flex-1 sm:flex-none`}
+                  className={`${TOUCH_CLASS} ${DECISION_CLASS}`}
                   icon={<X className="size-4" />}
                   isDisabled={isDisabled}
                   onClick={refuse}
@@ -152,7 +172,7 @@ export default function ReviewDecisionBar({
                 {approveLink ? (
                   <Button
                     asChild
-                    className={`${TOUCH_CLASS} flex-1 sm:flex-none`}
+                    className={`${TOUCH_CLASS} ${DECISION_CLASS}`}
                     withWrapper={false}
                   >
                     <NextLink href={approveLink.href}>
@@ -163,7 +183,7 @@ export default function ReviewDecisionBar({
                 ) : (
                   <Button
                     action="publishing.review-approve"
-                    className={`${TOUCH_CLASS} flex-1 sm:flex-none`}
+                    className={`${TOUCH_CLASS} ${DECISION_CLASS}`}
                     icon={<Check className="size-4" />}
                     isDisabled={!canApprove}
                     onClick={approve}
