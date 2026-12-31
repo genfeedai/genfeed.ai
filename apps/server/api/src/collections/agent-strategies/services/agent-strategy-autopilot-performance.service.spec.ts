@@ -140,6 +140,25 @@ describe('the strategy report', () => {
     ]);
   });
 
+  it('scores platform and format pairs without YouTube', async () => {
+    const world = createAutopilotWorld();
+    measure(world, 'video', {
+      contentType: 'video',
+      performanceScore: 90,
+      platform: 'youtube',
+    });
+    measure(world, 'text', { performanceScore: 40 });
+
+    const snapshot = await world.performance.getPerformanceSnapshot(
+      STRATEGY,
+      ORG,
+    );
+
+    expect(snapshot.bestPlatformFormatPairs).toEqual([
+      { format: 'text', platform: 'twitter', score: 40 },
+    ]);
+  });
+
   it('marks totals as sampled when there is more than it reads', async () => {
     const world = createAutopilotWorld();
     for (let index = 0; index < 251; index++)
