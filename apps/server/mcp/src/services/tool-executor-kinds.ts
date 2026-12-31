@@ -8,6 +8,7 @@ export const AGENT_EXECUTOR_TOOL_NAMES: ReadonlySet<string> = new Set<string>(
 
 export const AGENT_CHAT_TOOL_NAMES: ReadonlySet<string> = new Set<string>([
   'create_chat',
+  'get_chat_reply',
   'send_chat_message',
 ]);
 

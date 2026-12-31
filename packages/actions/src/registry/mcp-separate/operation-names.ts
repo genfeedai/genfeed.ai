@@ -8,6 +8,7 @@ export const SEPARATE_EXCLUDED_OPERATIONS: ReadonlySet<string> = new Set([
   'create_chat',
   'execute_workflow',
   'find_tools',
+  'get_chat_reply',
   'install_system_workflow',
   'send_chat_message',
 ]);

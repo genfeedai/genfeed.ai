@@ -972,6 +972,12 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'core',
   },
   {
+    category: 'agent-control',
+    name: 'get_chat_reply',
+    surfaces: ['mcp'],
+    toolset: 'agent-chat',
+  },
+  {
     category: 'other',
     mcpCardKind: 'summary',
     name: 'get_clip_context',

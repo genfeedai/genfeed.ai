@@ -576,6 +576,7 @@ export class AgentThreadAccessService {
         id: true,
         kind: true,
         organizationId: true,
+        source: true,
         status: true,
         userId: true,
       },

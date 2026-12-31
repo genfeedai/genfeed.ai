@@ -14,6 +14,8 @@ export interface AgentThreadAccessRow {
   id: string;
   kind: AgentThreadKind | string;
   organizationId: string;
+  /** The host that opened it, such as `web` or `mcp`. */
+  source: string | null;
   status: string | null;
   userId: string;
 }

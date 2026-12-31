@@ -472,6 +472,7 @@ describe('curated action catalog', () => {
       ['search_knowledge', 'knowledge'],
       ['create_chat', 'agent-chat'],
       ['send_chat_message', 'agent-chat'],
+      ['get_chat_reply', 'agent-chat'],
       ['verify_skills_pro_entitlement', 'skills-pro'],
       ['install_skills_pro_skill', 'skills-pro'],
       ['create_scheduled_release', 'scheduler'],

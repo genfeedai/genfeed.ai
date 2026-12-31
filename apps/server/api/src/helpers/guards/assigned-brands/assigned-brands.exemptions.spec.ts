@@ -100,6 +100,8 @@ const EXEMPT: Record<BrandLimitExemption, ExemptRoutes> = {
       'respondToInputRequest',
       'branchThread',
     ],
+    // Only the caller's own run, in a thread their key's brands reach.
+    'services/agent-threading/controllers/agent-turn-reply': 'every route',
   },
   'organization-directory': {
     'collections/members/controllers/members': 'every route',
