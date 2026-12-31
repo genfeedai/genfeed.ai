@@ -13,10 +13,12 @@ import {
   IngredientCategory,
 } from '@genfeedai/contracts';
 import { createLibraryAssetRoute } from '@genfeedai/contracts/constants';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Button } from '@ui/primitives/button';
 import LoadingOverlay from '@ui/primitives/loading-overlay';
+import { SELECTED_SURFACE_CLASS } from '@ui/styles/card-surface';
 import { Expand, Image, RefreshCw, Video } from 'lucide-react';
 import { type ReactElement, useCallback, useRef, useState } from 'react';
 
@@ -156,11 +158,13 @@ export function IngredientAlternativesCard({
             return (
               <div
                 key={alt.label}
-                className={`relative border p-2.5 text-left transition-all ${
+                className={cn(
+                  'relative border border-border p-2.5 text-left transition-all',
                   isSelected && status !== 'idle'
-                    ? 'border-primary bg-primary/5'
-                    : 'border-border hover:border-primary/50 hover:bg-accent'
-                } ${isDimmed ? 'opacity-40' : ''}`}
+                    ? SELECTED_SURFACE_CLASS
+                    : 'hover:border-primary/50 hover:bg-accent',
+                  isDimmed && 'opacity-40',
+                )}
               >
                 {isGeneratingThis && <LoadingOverlay message="Generating…" />}
                 <Button

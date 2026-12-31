@@ -153,7 +153,7 @@ describe('PlatformComparisonChart', () => {
       render(<PlatformComparisonChart data={mockData} isLoading />);
       const buttons = screen.getAllByRole('button');
       buttons.forEach((button) => {
-        expect(button).toBeDisabled();
+        expect(button).toHaveAttribute('aria-disabled', 'true');
       });
     });
   });
@@ -185,7 +185,7 @@ describe('PlatformComparisonChart', () => {
       render(<PlatformComparisonChart data={[]} />);
       const buttons = screen.getAllByRole('button');
       buttons.forEach((button) => {
-        expect(button).toBeDisabled();
+        expect(button).toHaveAttribute('aria-disabled', 'true');
       });
     });
 
@@ -207,33 +207,33 @@ describe('PlatformComparisonChart', () => {
   describe('Metric Toggle Buttons', () => {
     it('renders all four metric buttons', () => {
       render(<PlatformComparisonChart data={mockData} />);
-      expect(screen.getByText('views')).toBeInTheDocument();
-      expect(screen.getByText('likes')).toBeInTheDocument();
-      expect(screen.getByText('comments')).toBeInTheDocument();
-      expect(screen.getByText('shares')).toBeInTheDocument();
+      expect(screen.getByText('Views')).toBeInTheDocument();
+      expect(screen.getByText('Likes')).toBeInTheDocument();
+      expect(screen.getByText('Comments')).toBeInTheDocument();
+      expect(screen.getByText('Shares')).toBeInTheDocument();
     });
 
     it('defaults to views and likes active', () => {
       render(<PlatformComparisonChart data={mockData} />);
-      const viewsButton = screen.getByText('views').closest('button');
-      const likesButton = screen.getByText('likes').closest('button');
+      const viewsButton = screen.getByText('Views').closest('button');
+      const likesButton = screen.getByText('Likes').closest('button');
       expect(viewsButton).toHaveAttribute('aria-pressed', 'true');
       expect(likesButton).toHaveAttribute('aria-pressed', 'true');
     });
 
     it('comments and shares are inactive by default', () => {
       render(<PlatformComparisonChart data={mockData} />);
-      const commentsButton = screen.getByText('comments').closest('button');
-      const sharesButton = screen.getByText('shares').closest('button');
+      const commentsButton = screen.getByText('Comments').closest('button');
+      const sharesButton = screen.getByText('Shares').closest('button');
       expect(commentsButton).toHaveAttribute('aria-pressed', 'false');
       expect(sharesButton).toHaveAttribute('aria-pressed', 'false');
     });
 
     it('renders color indicator for each metric', () => {
       const { container } = render(<PlatformComparisonChart data={mockData} />);
-      // Color indicators are small circles (size-3) inside buttons, one per metric
+      // Color indicators are small circles (size-2) inside buttons, one per metric
       const colorIndicators = container.querySelectorAll(
-        '.size-3.rounded-full',
+        '.size-2.rounded-full',
       );
       expect(colorIndicators.length).toBe(4);
     });
@@ -243,7 +243,7 @@ describe('PlatformComparisonChart', () => {
     it('can toggle on comments metric', () => {
       render(<PlatformComparisonChart data={mockData} />);
 
-      const commentsButton = getMetricButton('comments');
+      const commentsButton = getMetricButton('Comments');
       fireEvent.click(commentsButton);
 
       expect(commentsButton).toHaveAttribute('aria-pressed', 'true');
@@ -252,7 +252,7 @@ describe('PlatformComparisonChart', () => {
     it('can toggle off views metric', () => {
       render(<PlatformComparisonChart data={mockData} />);
 
-      const viewsButton = getMetricButton('views');
+      const viewsButton = getMetricButton('Views');
       fireEvent.click(viewsButton);
 
       expect(viewsButton).toHaveAttribute('aria-pressed', 'false');
@@ -262,10 +262,10 @@ describe('PlatformComparisonChart', () => {
       render(<PlatformComparisonChart data={mockData} />);
 
       // Toggle off views
-      fireEvent.click(getMetricButton('views'));
+      fireEvent.click(getMetricButton('Views'));
 
       // Try to toggle off likes (should fail - it's the last one)
-      const likesButton = getMetricButton('likes');
+      const likesButton = getMetricButton('Likes');
       fireEvent.click(likesButton);
 
       expect(likesButton).toHaveAttribute('aria-pressed', 'true');
@@ -274,7 +274,7 @@ describe('PlatformComparisonChart', () => {
     it('can toggle a metric back on', () => {
       render(<PlatformComparisonChart data={mockData} />);
 
-      const viewsButton = getMetricButton('views');
+      const viewsButton = getMetricButton('Views');
 
       // Toggle off
       fireEvent.click(viewsButton);
@@ -310,7 +310,7 @@ describe('PlatformComparisonChart', () => {
     it('renders comments bar when toggled on', () => {
       render(<PlatformComparisonChart data={mockData} />);
 
-      fireEvent.click(getMetricButton('comments'));
+      fireEvent.click(getMetricButton('Comments'));
 
       expect(screen.getByTestId('bar-comments')).toBeInTheDocument();
     });
@@ -318,7 +318,7 @@ describe('PlatformComparisonChart', () => {
     it('removes views bar when toggled off', () => {
       render(<PlatformComparisonChart data={mockData} />);
 
-      fireEvent.click(getMetricButton('views'));
+      fireEvent.click(getMetricButton('Views'));
 
       expect(screen.queryByTestId('bar-views')).not.toBeInTheDocument();
     });
@@ -340,7 +340,7 @@ describe('PlatformComparisonChart', () => {
     it('uses the theme-aware neutral series color for comments', () => {
       render(<PlatformComparisonChart data={mockData} />);
 
-      fireEvent.click(getMetricButton('comments'));
+      fireEvent.click(getMetricButton('Comments'));
 
       const commentsBar = screen.getByTestId('bar-comments');
       expect(commentsBar).toHaveAttribute('data-fill', 'var(--gray-alpha-700)');
@@ -349,7 +349,7 @@ describe('PlatformComparisonChart', () => {
     it('uses accent-orange color for shares', () => {
       render(<PlatformComparisonChart data={mockData} />);
 
-      fireEvent.click(getMetricButton('shares'));
+      fireEvent.click(getMetricButton('Shares'));
 
       const sharesBar = screen.getByTestId('bar-shares');
       expect(sharesBar).toHaveAttribute('data-fill', 'var(--accent-orange)');
@@ -397,13 +397,13 @@ describe('PlatformComparisonChart', () => {
   describe('Button Styling States', () => {
     it('applies active styling to selected metrics', () => {
       render(<PlatformComparisonChart data={mockData} />);
-      const activeButton = screen.getByText('views').closest('button');
+      const activeButton = screen.getByText('Views').closest('button');
       expect(activeButton).toHaveAttribute('aria-pressed', 'true');
     });
 
     it('applies inactive styling to unselected metrics', () => {
       render(<PlatformComparisonChart data={mockData} />);
-      const inactiveButton = screen.getByText('comments').closest('button');
+      const inactiveButton = screen.getByText('Comments').closest('button');
       expect(inactiveButton).toHaveAttribute('aria-pressed', 'false');
     });
 
@@ -411,7 +411,7 @@ describe('PlatformComparisonChart', () => {
       render(<PlatformComparisonChart data={mockData} isLoading />);
       const buttons = screen.getAllByRole('button');
       buttons.forEach((button) => {
-        expect(button).toBeDisabled();
+        expect(button).toHaveAttribute('aria-disabled', 'true');
       });
     });
 
@@ -419,7 +419,7 @@ describe('PlatformComparisonChart', () => {
       render(<PlatformComparisonChart data={mockData} isLoading />);
       const buttons = screen.getAllByRole('button');
       buttons.forEach((button) => {
-        expect(button).toBeDisabled();
+        expect(button).toHaveAttribute('aria-disabled', 'true');
       });
     });
   });
@@ -428,8 +428,8 @@ describe('PlatformComparisonChart', () => {
     it('can have all four metrics active', () => {
       render(<PlatformComparisonChart data={mockData} />);
 
-      fireEvent.click(getMetricButton('comments'));
-      fireEvent.click(getMetricButton('shares'));
+      fireEvent.click(getMetricButton('Comments'));
+      fireEvent.click(getMetricButton('Shares'));
 
       expect(screen.getByTestId('bar-views')).toBeInTheDocument();
       expect(screen.getByTestId('bar-likes')).toBeInTheDocument();
@@ -440,7 +440,7 @@ describe('PlatformComparisonChart', () => {
     it('can have exactly one metric active', () => {
       render(<PlatformComparisonChart data={mockData} />);
 
-      fireEvent.click(getMetricButton('views'));
+      fireEvent.click(getMetricButton('Views'));
 
       expect(screen.queryByTestId('bar-views')).not.toBeInTheDocument();
       expect(screen.getByTestId('bar-likes')).toBeInTheDocument();

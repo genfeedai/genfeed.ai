@@ -259,6 +259,30 @@ describe('AnalyticsOrganizationOverview', () => {
     });
   });
 
+  it('hands the brand chart each brand with its logo', async () => {
+    getBrandsWithStatsMock.mockResolvedValue({
+      data: [{ ...brandFixture, logo: 'https://cdn.example.com/acme.png' }],
+    });
+
+    render(<AnalyticsOrganizationOverview />);
+
+    await waitFor(() => {
+      const charts = screen
+        .getAllByTestId('analytics-chart')
+        .map((chart) => JSON.parse(chart.getAttribute('data-chart') ?? '[]'));
+      expect(charts).toContainEqual([
+        {
+          engagement: 900,
+          id: 'brand-1',
+          logo: 'https://cdn.example.com/acme.png',
+          name: 'Acme',
+          posts: 12,
+          views: 4200,
+        },
+      ]);
+    });
+  });
+
   it('renders the four-card organization metric strip without a redundant page title', async () => {
     render(<AnalyticsOrganizationOverview />);
 

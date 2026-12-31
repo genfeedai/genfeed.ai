@@ -10,7 +10,7 @@ import { ChartContainer, ChartTooltipContent } from '@ui/charts';
 import { ChartEmptyState } from '@ui/primitives/chart-empty-state';
 import { ColorSwatch } from '@ui/primitives/color-swatch';
 import LoadingOverlay from '@ui/primitives/loading-overlay';
-import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -82,7 +82,7 @@ export function PlatformComparisonChart({
 
   return (
     <div className={className}>
-      <OptionTileGroup
+      <SegmentedControl
         ariaLabel={selectionLabels('metrics')}
         className="mb-4"
         isDisabled={isLoading || isEmpty}
@@ -91,22 +91,16 @@ export function PlatformComparisonChart({
             setActiveMetrics(metrics);
           }
         }}
+        options={(
+          Object.keys(METRIC_COLORS) as PlatformComparisonMetricType[]
+        ).map((metric) => ({
+          icon: <ColorSwatch color={METRIC_COLORS[metric]} size="2xs" />,
+          label: chartConfig[metric].label,
+          value: metric,
+        }))}
         type="multiple"
         value={activeMetrics}
-      >
-        {(Object.keys(METRIC_COLORS) as PlatformComparisonMetricType[]).map(
-          (metric) => (
-            <OptionTile
-              className="w-auto"
-              icon={<ColorSwatch color={METRIC_COLORS[metric]} />}
-              key={metric}
-              size="sm"
-              title={<span className="capitalize">{metric}</span>}
-              value={metric}
-            />
-          ),
-        )}
-      </OptionTileGroup>
+      />
 
       {/* Chart */}
       <div className="relative" style={{ height }}>

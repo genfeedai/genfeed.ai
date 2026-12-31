@@ -1,69 +1,11 @@
 import { PlatformBreakdownChart } from '@/features/analytics/components/analytics/charts/platform-breakdown/platform-breakdown-chart';
 import '@testing-library/jest-dom/vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
-});
-
-vi.mock('@ui/charts', () => ({
-  ChartContainer: ({
-    children,
-    className,
-    height,
-    style,
-  }: {
-    children: React.ReactNode;
-    className?: string;
-    height?: number | string;
-    style?: React.CSSProperties;
-  }) => (
-    <div
-      data-testid="responsive-container"
-      className={className}
-      style={{ ...style, height }}
-    >
-      {children}
-    </div>
-  ),
-  ChartTooltipContent: () => <div data-testid="chart-tooltip-content" />,
-}));
-
-vi.mock('recharts', () => ({
-  Cell: ({ fill }: { fill: string }) => (
-    <div data-testid="cell" data-fill={fill} />
-  ),
-  Pie: ({
-    data,
-    children,
-  }: {
-    data: Array<{ platform: string; value: number }>;
-    children: React.ReactNode;
-  }) => (
-    <div data-testid="pie">
-      {data?.map((item) => (
-        <span key={item.platform} data-testid={`pie-segment-${item.platform}`}>
-          {item.platform}: {item.value}
-        </span>
-      ))}
-      {children}
-    </div>
-  ),
-  PieChart: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="pie-chart">{children}</div>
-  ),
-  Tooltip: () => <div data-testid="tooltip" />,
-}));
-
-vi.mock('next/dynamic', async () => {
-  const { PlatformBreakdownChartCanvas } = await import(
-    './platform-breakdown-chart-canvas'
-  );
-  return {
-    default: () => PlatformBreakdownChartCanvas,
-  };
 });
 
 const mockData = [
@@ -72,22 +14,43 @@ const mockData = [
   { platform: 'youtube', value: 2000 },
 ];
 
+function rowTexts(): string[] {
+  const list = screen.getByRole('list', { name: 'Platform Distribution' });
+  return within(list)
+    .getAllByRole('listitem')
+    .map((row) => row.textContent ?? '');
+}
+
+function barColor(container: HTMLElement): string | undefined {
+  return container.querySelector<HTMLElement>('[role="progressbar"]')
+    ?.parentElement?.style.color;
+}
+
 describe('PlatformBreakdownChart', () => {
   describe('Basic Rendering', () => {
-    it('renders the chart container', () => {
-      render(<PlatformBreakdownChart data={mockData} />);
-      expect(screen.getByTestId('responsive-container')).toBeInTheDocument();
+    it('names each platform with its share and views, largest first', () => {
+      render(<PlatformBreakdownChart data={[...mockData].reverse()} />);
+      expect(rowTexts()).toEqual([
+        'Instagram50.0%5000 views',
+        'TikTok30.0%3000 views',
+        'YouTube20.0%2000 views',
+      ]);
     });
 
-    it('gives the chart the full height of its frame', () => {
-      render(<PlatformBreakdownChart data={mockData} />);
-      // The chart's own height is 100%, which is 0 unless the wrapper fills the frame.
-      expect(screen.getByTestId('responsive-container')).toHaveClass('h-full');
-    });
-
-    it('renders the pie chart', () => {
-      render(<PlatformBreakdownChart data={mockData} />);
-      expect(screen.getByTestId('pie-chart')).toBeInTheDocument();
+    it('never shows a platform with views as 0.0%', () => {
+      const { container } = render(
+        <PlatformBreakdownChart
+          data={[
+            { platform: 'instagram', value: 9999 },
+            { platform: 'facebook', value: 1 },
+          ]}
+        />,
+      );
+      expect(rowTexts()[1]).toBe('Facebook<0.1%1 view');
+      const bars = container.querySelectorAll<HTMLElement>(
+        '[role="progressbar"] > *',
+      );
+      expect(bars[1].style.transform).toBe('translateX(-99%)');
     });
 
     it('renders default title', () => {
@@ -149,67 +112,31 @@ describe('PlatformBreakdownChart', () => {
       ];
       render(<PlatformBreakdownChart data={dataWithZero} />);
 
-      expect(screen.getByTestId('pie-segment-instagram')).toBeInTheDocument();
-      expect(screen.getByTestId('pie-segment-youtube')).toBeInTheDocument();
-      expect(
-        screen.queryByTestId('pie-segment-tiktok'),
-      ).not.toBeInTheDocument();
+      expect(rowTexts()).toHaveLength(2);
+      expect(screen.queryByText('TikTok')).not.toBeInTheDocument();
     });
   });
 
   describe('Platform Colors', () => {
-    it('renders cells for each platform', () => {
-      render(<PlatformBreakdownChart data={mockData} />);
-      const cells = screen.getAllByTestId('cell');
-      expect(cells.length).toBe(3);
-    });
-
-    it('applies Instagram color', () => {
-      const instagramData = [{ platform: 'instagram', value: 1000 }];
-      render(<PlatformBreakdownChart data={instagramData} />);
-      const cell = screen.getByTestId('cell');
-      expect(cell).toHaveAttribute('data-fill', 'var(--platform-instagram)');
-    });
-
-    it('applies YouTube color', () => {
-      const youtubeData = [{ platform: 'youtube', value: 1000 }];
-      render(<PlatformBreakdownChart data={youtubeData} />);
-      const cell = screen.getByTestId('cell');
-      expect(cell).toHaveAttribute('data-fill', 'hsl(var(--destructive))');
-    });
-
-    it('applies TikTok color', () => {
-      const tiktokData = [{ platform: 'tiktok', value: 1000 }];
-      render(<PlatformBreakdownChart data={tiktokData} />);
-      const cell = screen.getByTestId('cell');
-      expect(cell).toHaveAttribute('data-fill', 'var(--platform-tiktok)');
-    });
-
-    it('applies Facebook color', () => {
-      const facebookData = [{ platform: 'facebook', value: 1000 }];
-      render(<PlatformBreakdownChart data={facebookData} />);
-      const cell = screen.getByTestId('cell');
-      expect(cell).toHaveAttribute('data-fill', 'var(--platform-facebook)');
-    });
-
     it('applies fallback color for unknown platform', () => {
       const unknownData = [{ platform: 'unknown', value: 1000 }];
-      render(<PlatformBreakdownChart data={unknownData} />);
-      const cell = screen.getByTestId('cell');
-      expect(cell).toHaveAttribute('data-fill', 'hsl(var(--muted-foreground))');
+      const { container } = render(
+        <PlatformBreakdownChart data={unknownData} />,
+      );
+      expect(barColor(container)).toBe('hsl(var(--muted-foreground))');
     });
   });
 
   describe('Height Configuration', () => {
     it('uses default height of 300', () => {
-      const { container } = render(<PlatformBreakdownChart data={mockData} />);
+      const { container } = render(<PlatformBreakdownChart data={[]} />);
       const chartContainer = container.querySelector('[style*="height"]');
       expect(chartContainer).toHaveStyle({ height: '300px' });
     });
 
     it('accepts custom height', () => {
       const { container } = render(
-        <PlatformBreakdownChart data={mockData} height={400} />,
+        <PlatformBreakdownChart data={[]} height={400} />,
       );
       const chartContainer = container.querySelector('[style*="height"]');
       expect(chartContainer).toHaveStyle({ height: '400px' });
@@ -268,9 +195,10 @@ describe('PlatformBreakdownChart', () => {
     it.each(allPlatforms)(
       'renders $platform with correct color',
       ({ platform, value, expectedColor }) => {
-        render(<PlatformBreakdownChart data={[{ platform, value }]} />);
-        const cell = screen.getByTestId('cell');
-        expect(cell).toHaveAttribute('data-fill', expectedColor);
+        const { container } = render(
+          <PlatformBreakdownChart data={[{ platform, value }]} />,
+        );
+        expect(barColor(container)).toBe(expectedColor);
       },
     );
   });
@@ -278,16 +206,14 @@ describe('PlatformBreakdownChart', () => {
   describe('Case Insensitivity', () => {
     it('handles uppercase platform names', () => {
       const upperData = [{ platform: 'INSTAGRAM', value: 1000 }];
-      render(<PlatformBreakdownChart data={upperData} />);
-      const cell = screen.getByTestId('cell');
-      expect(cell).toHaveAttribute('data-fill', 'var(--platform-instagram)');
+      const { container } = render(<PlatformBreakdownChart data={upperData} />);
+      expect(barColor(container)).toBe('var(--platform-instagram)');
     });
 
     it('handles mixed case platform names', () => {
       const mixedData = [{ platform: 'TikTok', value: 1000 }];
-      render(<PlatformBreakdownChart data={mixedData} />);
-      const cell = screen.getByTestId('cell');
-      expect(cell).toHaveAttribute('data-fill', 'var(--platform-tiktok)');
+      const { container } = render(<PlatformBreakdownChart data={mixedData} />);
+      expect(barColor(container)).toBe('var(--platform-tiktok)');
     });
   });
 });

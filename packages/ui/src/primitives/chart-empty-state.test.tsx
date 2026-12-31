@@ -12,7 +12,7 @@ describe('ChartEmptyState', () => {
       <ChartEmptyState
         action={{ label: 'Connect accounts', onClick }}
         description="Views split by platform once an account reports them."
-        shape="donut"
+        shape="bars"
         title="No platform distribution yet"
       />,
     );
@@ -27,7 +27,7 @@ describe('ChartEmptyState', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['area', 'bars', 'donut', 'line'] as const)(
+  it.each(['area', 'bars', 'line'] as const)(
     'keeps the %s preview out of the accessibility tree',
     (shape) => {
       render(<ChartEmptyState shape={shape} title="No data yet" />);
