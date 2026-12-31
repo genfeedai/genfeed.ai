@@ -2072,6 +2072,32 @@ describe('post owner learning mutation protocol', () => {
       revision,
     };
   }
+  it('stores the provider draft id while the post is being published, and still refuses an edit', async () => {
+    const value = await fixture();
+    value.rows[0].targetExecutionState = TargetExecutionState.PUBLISHING;
+    value.approvals.assertPostMutable.mockRejectedValue(
+      new Error('provider execution is in flight'),
+    );
+    const patch = (dto: Record<string, unknown>) =>
+      value.patchPostWithLearning(
+        value.tx as never,
+        value.context as never,
+        { id: 'post', dto: dto as never, populate: [] },
+        'organization',
+      );
+
+    await patch({ externalShortcode: '189000123456' });
+    await expect(
+      patch({ description: 'edited', externalShortcode: '189000999999' }),
+    ).rejects.toThrow('provider execution is in flight');
+
+    expect(value.rows[0]).toMatchObject({
+      description: 'original',
+      externalShortcode: '189000123456',
+      publishApprovalId: 'approval',
+    });
+  });
+
   it('keeps approval and schedule when autosave repeats the approved content', async () => {
     const value = await fixture();
     value.rows[0].targetExecutionState = TargetExecutionState.SCHEDULED;
