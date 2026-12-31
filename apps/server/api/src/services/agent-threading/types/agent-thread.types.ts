@@ -1,3 +1,5 @@
+import type { BrandAccessActor } from '@api/authorization/brand-access/brand-access.service';
+import type { AgentRuntimeState } from '@genfeedai/contracts';
 import type {
   AgentDashboardOperation,
   AgentInputRequestQuestion,
@@ -141,4 +143,32 @@ export interface AgentThreadTimelineEntry {
   payload?: Record<string, unknown>;
   createdAt: string;
   sequence: number;
+}
+
+export interface AgentTurnReplyQuery {
+  actor: BrandAccessActor;
+  runId: string;
+  threadId: string;
+}
+
+/** One request; a grouped one lists every question under `questions`. */
+interface AgentTurnQuestion {
+  allowFreeText?: boolean;
+  isMultiSelect?: boolean;
+  maxSelections?: number;
+  options: AgentPendingInputRequest['options'];
+  prompt: string;
+  questions?: AgentInputRequestQuestion[];
+  requestId: string;
+  title: string;
+}
+
+/** Where one turn stands, and its answer once it has one. */
+export interface AgentTurnReply {
+  answer: string | null;
+  error: string | null;
+  questions: AgentTurnQuestion[];
+  runId: string;
+  status: 'queued' | AgentRuntimeState;
+  threadId: string;
 }

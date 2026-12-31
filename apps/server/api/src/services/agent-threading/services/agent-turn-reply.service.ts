@@ -9,7 +9,8 @@ import { AgentThreadEngineService } from '@api/services/agent-threading/services
 import type {
   AgentTurnReply,
   AgentTurnReplyQuery,
-} from '@api/services/agent-threading/types/agent-turn-reply.types';
+} from '@api/services/agent-threading/types/agent-thread.types';
+import { readAgentRunRequest } from '@api/services/agent-threading/utils/agent-run-request.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
@@ -20,18 +21,21 @@ import {
 } from '@genfeedai/contracts';
 import { parseGenerationEntry } from '@genfeedai/contracts/interfaces/content/generation-entry.interface';
 import { WorkflowExecutionStatus } from '@genfeedai/prisma';
-import { readRecordOrNull } from '@genfeedai/utils/data/extract.util';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
-/** The thread source of a conversation opened over MCP. */
-const MCP_THREAD_SOURCE = 'mcp';
-
-/** The channel a stored turn entered through, or undefined for the app. */
-function readEntryChannel(result: unknown): string | undefined {
-  const inputValues = readRecordOrNull(readRecordOrNull(result)?.inputValues);
-  const request = readRecordOrNull(inputValues?.request);
-  return parseGenerationEntry(request?.generationEntry)?.channel;
+/**
+ * A turn can repeat what the member's app turns read, so one that names YouTube
+ * is withheld from an outside client wherever its conversation was opened.
+ */
+function withoutYoutube(reply: AgentTurnReply): AgentTurnReply {
+  const { answer, error, questions } = reply;
+  if (!isYoutubeHiddenFrom() || !namesYoutube([answer, error, questions])) {
+    return reply;
+  }
+  return error === null
+    ? { ...reply, answer: YOUTUBE_APP_ONLY_MESSAGE, questions: [] }
+    : { ...reply, error: YOUTUBE_APP_ONLY_MESSAGE };
 }
 
 /**
@@ -51,7 +55,11 @@ export class AgentTurnReplyService {
   async read(query: AgentTurnReplyQuery): Promise<AgentTurnReply> {
     const { actor, runId, threadId } = query;
     const { organizationId, userId } = actor;
-    const { thread } = await this.access.assertAccess(actor, threadId, 'view');
+    const { historyBrandIds, thread } = await this.access.assertAccess(
+      actor,
+      threadId,
+      'view',
+    );
     const run = await this.prisma.workflowExecution.findFirst({
       select: { error: true, result: true, status: true },
       where: scopedWhere(organizationId, { id: runId, threadId, userId }),
@@ -59,7 +67,13 @@ export class AgentTurnReplyService {
     const callerChannel = parseGenerationEntry(
       getActionOriginContext().generationEntry,
     )?.channel;
-    if (!run || readEntryChannel(run.result) !== callerChannel) {
+    const request = readAgentRunRequest(run?.result);
+    // A run keeps the brand it was asked under when its thread changes brand.
+    const isBrandHidden =
+      historyBrandIds !== undefined &&
+      request.brandId !== undefined &&
+      !historyBrandIds.includes(request.brandId);
+    if (!run || request.channel !== callerChannel || isBrandHidden) {
       throw new NotFoundException('Agent turn');
     }
 
@@ -68,7 +82,11 @@ export class AgentTurnReplyService {
       return { ...base, status: 'queued' };
     }
     if (run.status === WorkflowExecutionStatus.FAILED) {
-      return { ...base, error: run.error, status: AgentRuntimeState.FAILED };
+      return withoutYoutube({
+        ...base,
+        error: run.error,
+        status: AgentRuntimeState.FAILED,
+      });
     }
     if (run.status === WorkflowExecutionStatus.CANCELLED) {
       return { ...base, status: AgentRuntimeState.CANCELLED };
@@ -87,12 +105,16 @@ export class AgentTurnReplyService {
       }),
     ]);
     const questions = snapshot.pendingInputRequests
-      .filter((request) => request.runId === runId)
-      .map(({ options, prompt, requestId, title }) => ({
-        options,
-        prompt,
-        requestId,
-        title,
+      .filter((question) => question.runId === runId)
+      .map((question) => ({
+        allowFreeText: question.allowFreeText,
+        isMultiSelect: question.isMultiSelect,
+        maxSelections: question.maxSelections,
+        options: question.options,
+        prompt: question.prompt,
+        questions: question.questions,
+        requestId: question.requestId,
+        title: question.title,
       }));
     const status = resolveAgentRuntimeState({
       hasPendingConfirmation:
@@ -101,19 +123,12 @@ export class AgentTurnReplyService {
       pendingInputCount: questions.length,
       workflowStatus: run.status,
     });
-    const found = {
+    return withoutYoutube({
       ...base,
       answer:
         status === AgentRuntimeState.RUNNING ? null : (reply?.content ?? null),
       questions,
       status,
-    };
-    // A conversation from the app can hold YouTube data the turn repeats. One
-    // opened over MCP never had any.
-    return isYoutubeHiddenFrom() &&
-      thread.source !== MCP_THREAD_SOURCE &&
-      namesYoutube([found.answer, questions])
-      ? { ...found, answer: YOUTUBE_APP_ONLY_MESSAGE, questions: [] }
-      : found;
+    });
   }
 }
