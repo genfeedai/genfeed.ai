@@ -40,9 +40,7 @@ export function RankedBarRows({
           </span>
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="truncate text-foreground" title={label}>
-                {label}
-              </span>
+              <span className="truncate text-foreground">{label}</span>
               <span className="shrink-0 tabular-nums">
                 <span className="font-semibold text-foreground">{value}</span>
                 {detail ? (

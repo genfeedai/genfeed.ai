@@ -166,10 +166,10 @@ export function TurboRunCard({
             <Label
               key={platform}
               className={cn(
-                'inline-flex max-w-full shrink-0 cursor-pointer items-center gap-1.5 border px-2.5 py-1 text-xs font-normal leading-normal transition-colors',
+                'inline-flex max-w-full shrink-0 cursor-pointer items-center gap-1.5 border border-border px-2.5 py-1 text-xs font-normal leading-normal transition-colors',
                 selectedPlatforms.has(platform)
                   ? cn(SELECTED_SURFACE_CLASS, 'text-foreground')
-                  : 'border-border text-muted-foreground hover:border-primary/50',
+                  : 'text-muted-foreground hover:border-primary/50',
               )}
             >
               <Input

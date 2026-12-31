@@ -317,8 +317,8 @@ export function AgentOutputsPanel({
                 <div
                   key={variant.id}
                   className={cn(
-                    'gen-shell-surface flex flex-col gap-2 rounded-card border p-2',
-                    isSelected ? SELECTED_SURFACE_CLASS : 'border-border',
+                    'gen-shell-surface flex flex-col gap-2 rounded-card border border-border p-2',
+                    isSelected && SELECTED_SURFACE_CLASS,
                   )}
                 >
                   {variant.url ? (
