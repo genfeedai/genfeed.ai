@@ -367,7 +367,7 @@ export const appProducts: AppProduct[] = [
       },
       {
         description:
-          'Repurpose a long YouTube upload into Shorts, Reels and TikToks.',
+          'Upload the file of a long YouTube video and turn it into Shorts, Reels and TikToks.',
         title: 'Long-form YouTube',
       },
     ],
