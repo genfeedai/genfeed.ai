@@ -2,7 +2,13 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { ConfigService } from '@files/config/config.service';
 import { resolveFontFile } from '@files/helpers/utils/font/font-file.util';
+import { BinaryValidationService } from '@files/services/ffmpeg/config/binary-validation.service';
+import {
+  FFmpegCoreService,
+  FFmpegEffectsService,
+} from '@files/services/ffmpeg/services';
 import {
   buildCaptionBurnFilterScript,
   groupCaptionCues,
@@ -10,7 +16,9 @@ import {
   resolveCaptionBurnStyle,
 } from '@files/services/files/captions/caption-burn.util';
 import { measureTextWidth } from '@files/services/files/captions/font-metrics.util';
-import { afterAll, describe, expect, it } from 'vitest';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const SRT = [
   '1',
@@ -191,9 +199,18 @@ const hasDrawtext = ((): boolean => {
 
 describe.skipIf(!hasDrawtext)('burn-in render (real ffmpeg)', () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'caption-burn-'));
+  const config: ConfigService = asConfigService({ get: () => undefined });
+  const logger = createMockLogger();
+  const core = new FFmpegCoreService(
+    logger,
+    new BinaryValidationService(logger),
+    config,
+  );
+  const effects = new FFmpegEffectsService(core, logger);
+  beforeAll(() => core.onModuleInit());
   afterAll(() => fs.rmSync(directory, { force: true, recursive: true }));
 
-  it('draws visible captions only while they are spoken', () => {
+  it('draws visible captions only while they are spoken', async () => {
     const script = buildCaptionBurnFilterScript({
       height: 640,
       srt: SRT,
@@ -217,22 +234,7 @@ describe.skipIf(!hasDrawtext)('burn-in render (real ffmpeg)', () => {
       '-y',
       input,
     ]);
-    execFileSync('ffmpeg', [
-      '-v',
-      'error',
-      '-i',
-      input,
-      '-filter_complex_script',
-      scriptPath,
-      '-map',
-      '[vFinal]',
-      '-c:v',
-      'libx264',
-      '-pix_fmt',
-      'yuv420p',
-      '-y',
-      output,
-    ]);
+    await effects.burnCaptions(input, output, scriptPath);
 
     const darkPixelShare = (second: number): number => {
       const raw = execFileSync('ffmpeg', [
@@ -260,7 +262,7 @@ describe.skipIf(!hasDrawtext)('burn-in render (real ffmpeg)', () => {
     expect(darkPixelShare(4.5)).toBeLessThan(0.02);
   });
 
-  it('turns the spoken word red and the others white', () => {
+  it('turns the spoken word red and the others white', async () => {
     const script = buildCaptionBurnFilterScript({
       height: 640,
       srt: '1\n00:00:00,000 --> 00:00:04,000\nSELL EXECUTION\n',
@@ -288,22 +290,7 @@ describe.skipIf(!hasDrawtext)('burn-in render (real ffmpeg)', () => {
       '-y',
       input,
     ]);
-    execFileSync('ffmpeg', [
-      '-v',
-      'error',
-      '-i',
-      input,
-      '-filter_complex_script',
-      scriptPath,
-      '-map',
-      '[vFinal]',
-      '-c:v',
-      'libx264',
-      '-pix_fmt',
-      'yuv420p',
-      '-y',
-      output,
-    ]);
+    await effects.burnCaptions(input, output, scriptPath);
 
     // Share of strongly red / strongly white pixels in the left and right half
     // of the caption row at a given second.

@@ -35,11 +35,13 @@ export default function UserDetailPage() {
 
   const {
     data: user,
-    isLoading,
+    isPending,
     isFetching,
     error: userError,
     refetch,
   } = useQuery<IUser>({
+    // The prerendered shell has no id yet.
+    enabled: Boolean(userId),
     queryFn: async ({ signal }) => {
       const service = await getUsersService();
       return service.findOne(userId, {}, signal);
@@ -55,7 +57,7 @@ export default function UserDetailPage() {
   }, [userError]);
 
   const displayName = user ? getUserDisplayName(user) : undefined;
-  useRegisterBreadcrumbLeaf(userId ?? '', displayName);
+  useRegisterBreadcrumbLeaf(userId, displayName);
 
   return (
     <AdminPageShell
@@ -64,7 +66,7 @@ export default function UserDetailPage() {
       onRefresh={() => {
         void refetch();
       }}
-      isRefreshing={isFetching && !isLoading}
+      isRefreshing={isFetching && !isPending}
       primaryAction={
         user && user.platformRole !== PlatformRole.SUPERADMIN ? (
           <Button
@@ -119,7 +121,7 @@ export default function UserDetailPage() {
             }}
           />
         </div>
-      ) : isLoading ? (
+      ) : isPending ? (
         <LazyLoadingFallback className="min-h-0" />
       ) : (
         <EmptyState icon={Users} title={translate('notFound')} />

@@ -317,6 +317,21 @@ describe('YoutubeService', () => {
     expect(uploads()).toMatchObject([{ video: 'the private video' }]);
   });
 
+  it('reads the stored file of an upload, which is not named after its asset', async () => {
+    files.clear();
+    files.set(
+      `/ingredients/videos/${encodeURIComponent('raw%2Fsource?#.mp4')}`,
+      'the uploaded video',
+    );
+
+    await createService().uploadVideo({
+      ...REQUEST,
+      sourceStorageKey: STORED_KEY,
+    });
+
+    expect(uploads()).toMatchObject([{ video: 'the uploaded video' }]);
+  });
+
   it('uploads nothing when an authorized video has no stored key', async () => {
     await expect(createService(true).uploadVideo(REQUEST)).rejects.toThrow(
       'no authorized stored key',

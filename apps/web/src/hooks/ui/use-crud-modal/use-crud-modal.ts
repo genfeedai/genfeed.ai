@@ -29,11 +29,15 @@ export interface CrudModalOptions<T, Schema extends FieldValues> {
   onClose?: () => void;
   defaultValues?: DefaultValues<Schema>;
   transformSubmitData?: (formData: Schema) => unknown;
+  /**
+   * Saves in place of the default request. Answers null when it told the person
+   * what is missing and saved nothing: the modal stays open as it is.
+   */
   customSubmitHandler?: (
     service: BaseService<unknown, unknown, unknown>,
     entity: T | null,
     formData: Schema,
-  ) => Promise<T>;
+  ) => Promise<T | null>;
 }
 
 export interface CrudModalReturn<Schema extends FieldValues> {
@@ -115,7 +119,9 @@ export function useCrudModal<
       let result: T;
 
       if (customSubmitHandler) {
-        result = await customSubmitHandler(service, entity, formData);
+        const saved = await customSubmitHandler(service, entity, formData);
+        if (saved === null) return;
+        result = saved;
       } else if (isUpdate) {
         result = (await service.patch(entity.id, submitData)) as T;
       } else {

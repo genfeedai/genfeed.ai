@@ -10,8 +10,12 @@ const shell = vi.hoisted(() => ({
 }));
 
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+const route = vi.hoisted((): { id: string | undefined } => ({ id: 'org-1' }));
 vi.mock('@genfeedai/hooks/navigation/use-route-params', () => ({
-  useRouteParams: () => ({ id: 'org-1' }),
+  useRouteParams: () => ({ id: route.id }),
+}));
+vi.mock('@ui/loading/fallback/LazyLoadingFallback', () => ({
+  default: () => <div data-testid="loading" />,
 }));
 vi.mock('@contexts/analytics/analytics-context', () => ({
   AnalyticsProvider: ({ children }: { children: ReactNode }) => children,
@@ -89,6 +93,20 @@ vi.mock('@ui/layout/admin-page-shell/AdminPageShell', () => ({
 }));
 
 describe('OrganizationDetailPage', () => {
+  it('shows the loading placeholder, and no error, until the id is known', () => {
+    route.id = undefined;
+    const { rerender } = render(
+      <OrganizationDetailPage activeTab="analytics" />,
+    );
+
+    expect(screen.getByTestId('loading')).toBeInTheDocument();
+    expect(screen.queryByText('missingId')).not.toBeInTheDocument();
+
+    route.id = 'org-1';
+    rerender(<OrganizationDetailPage activeTab="analytics" />);
+    expect(screen.getByText('Analytics body')).toBeInTheDocument();
+  });
+
   it('hands its section tabs to the page header instead of the body', () => {
     render(<OrganizationDetailPage activeTab="analytics" />);
 

@@ -259,7 +259,7 @@ export default function ModalPost({
         notificationsService.error(
           'Choose a scheduled date before scheduling this post',
         );
-        throw new Error('Scheduled date required for scheduled posts');
+        return null;
       }
 
       const composerTargets = selectedCredentialsRef.current;
@@ -286,7 +286,7 @@ export default function ModalPost({
               requirement === 'video' ? 'videoRequired' : 'mediaRequired',
             ),
           );
-          throw new Error('Media required to publish or schedule this post');
+          return null;
         }
         if (requirement === 'video' && !isEditMode && !hasVideo) {
           notificationsService.error(
@@ -296,7 +296,7 @@ export default function ModalPost({
                 : 'videoRequired',
             ),
           );
-          throw new Error('Video required to publish or schedule this post');
+          return null;
         }
       }
 

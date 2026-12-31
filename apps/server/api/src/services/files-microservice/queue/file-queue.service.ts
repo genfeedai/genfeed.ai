@@ -393,14 +393,14 @@ export class FileQueueService {
 
   async uploadYoutube(data: IYoutubeUploadData): Promise<IJobResponse> {
     try {
-      let sourceStorageKey: string | undefined;
+      if (!this.authorizedMediaUrls)
+        throw new Error('Authorized media issuer is unavailable');
+      const [source] = await this.authorizedMediaUrls.readSources(
+        data.organizationId,
+        [data.ingredientId],
+      );
+      let sourceStorageKey = source?.s3Key ?? undefined;
       if (this.configService.isAuthorizedMediaDeliveryEnabled) {
-        if (!this.authorizedMediaUrls)
-          throw new Error('Authorized media issuer is unavailable');
-        const [source] = await this.authorizedMediaUrls.readSources(
-          data.organizationId,
-          [data.ingredientId],
-        );
         if (
           !source ||
           !['VIDEO', 'VIDEO_EDIT', 'AVATAR'].includes(source.category)
