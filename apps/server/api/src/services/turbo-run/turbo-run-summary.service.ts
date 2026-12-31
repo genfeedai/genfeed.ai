@@ -45,6 +45,7 @@ type PostAnalyticsSummary = {
 
 type LinkedPostAnalytics = {
   engagementRate: number;
+  platform: string;
   postId: string;
   totalComments: number;
   totalLikes: number;

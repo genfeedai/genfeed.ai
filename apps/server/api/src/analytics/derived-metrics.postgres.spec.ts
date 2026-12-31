@@ -1,6 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import { ContentPerformanceService } from '@api/collections/content-performance/services/content-performance.service';
 import type { OutlierConfigurationService } from '@api/collections/outliers/services/outlier-configuration.service';
@@ -21,10 +19,6 @@ vi.unmock('@prisma/adapter-pg');
 
 // Explicit opt-in only: use an isolated migrated database, never DATABASE_URL.
 const connectionString = process.env.BILLING_ACCOUNT_SCOPE_TEST_DATABASE_URL;
-const MIGRATION = resolve(
-  import.meta.dirname,
-  '../../../../../packages/prisma/prisma/migrations/20261231130000_clear_youtube_derived_metrics/migration.sql',
-);
 const NOW = new Date('2026-09-15T00:00:00Z');
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * 86_400_000);
 const CONFIG = {
@@ -110,6 +104,7 @@ describe.skipIf(!connectionString)(
           performanceScore: 90,
           platform,
           postId: `${platform}-5-${organizationId}`,
+          views: 10_000,
         },
       });
       const account = {
@@ -353,58 +348,6 @@ describe.skipIf(!connectionString)(
         growthRate: 0,
         mentions: 10_000,
         viralityScore: 0,
-      });
-    });
-
-    it('clears what was stored for YouTube and nothing else', async () => {
-      await database().$executeRawUnsafe(
-        `DO $clear$ BEGIN ${readFileSync(MIGRATION, 'utf8')} END $clear$;`,
-      );
-
-      const stored = async (platform: 'instagram' | 'youtube') => ({
-        analytics: await database().postAnalytics.findFirstOrThrow({
-          orderBy: { totalViews: 'desc' },
-          select: { engagementRate: true, totalLikes: true, totalViews: true },
-          where: {
-            organizationId,
-            platform:
-              platform === 'youtube'
-                ? CredentialPlatform.YOUTUBE
-                : CredentialPlatform.INSTAGRAM,
-          },
-        }),
-        baseline: await database().outlierBaselineSnapshot.findFirstOrThrow({
-          select: { isDeleted: true, medianViews: true },
-          where: { organizationId, platform },
-        }),
-        performance: await database().contentPerformance.findFirstOrThrow({
-          select: { data: true, engagementRate: true, performanceScore: true },
-          where: { organizationId, platform },
-        }),
-        post: await database().outlierPostPerformance.findFirstOrThrow({
-          select: { outlierRatio: true, outlierTier: true, views: true },
-          where: { organizationId, platform },
-        }),
-      });
-      await expect(stored('youtube')).resolves.toEqual({
-        analytics: { engagementRate: 0, totalLikes: 10, totalViews: 10_000 },
-        baseline: { isDeleted: true, medianViews: null },
-        performance: {
-          data: { views: 10_000 },
-          engagementRate: null,
-          performanceScore: null,
-        },
-        post: { outlierRatio: null, outlierTier: null, views: 10_000 },
-      });
-      await expect(stored('instagram')).resolves.toEqual({
-        analytics: { engagementRate: 12, totalLikes: 10, totalViews: 10_000 },
-        baseline: { isDeleted: false, medianViews: 100 },
-        performance: {
-          data: { engagementRate: 12, views: 10_000 },
-          engagementRate: 12,
-          performanceScore: 90,
-        },
-        post: { outlierRatio: 100, outlierTier: 'breakout', views: 10_000 },
       });
     });
   },

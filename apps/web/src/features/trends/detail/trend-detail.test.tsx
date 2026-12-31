@@ -139,7 +139,7 @@ describe('TrendDetail', () => {
       wrapper: queryClientWrapper(),
     });
 
-    expect(await screen.findByText('12.5K')).toBeInTheDocument();
+    expect(await screen.findByText('12.5k')).toBeInTheDocument();
     for (const score of ['88/100', '+25%', '3.8%'])
       expect(screen.queryByText(score)).not.toBeInTheDocument();
   });

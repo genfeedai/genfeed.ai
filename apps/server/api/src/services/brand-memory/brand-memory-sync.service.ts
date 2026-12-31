@@ -44,6 +44,7 @@ type MeasuredPerformanceRow = {
   data: unknown;
   engagementRate: number | null;
   likes: number | null;
+  platform: string | null;
   postId: string | null;
   saves: number | null;
   shares: number | null;
@@ -348,7 +349,10 @@ export class BrandMemorySyncService {
         },
         audience,
       )
-    ).filter((row) => row.postId !== postId);
+    ).filter(
+      (row) =>
+        row.postId !== postId && this.observedEngagementRate(row) !== undefined,
+    );
     if (baseline.length < MIN_WINNER_BASELINE_POSTS) return;
     const baselineAverage = this.averageRate(baseline);
     if (baselineAverage === undefined || baselineAverage <= 0) return;

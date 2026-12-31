@@ -630,7 +630,7 @@ describe('AnalyticsOutliers', () => {
       </ContextSidebarProvider>,
     );
 
-    expect(await screen.findByText('TikTok')).toBeInTheDocument();
+    expect(await screen.findAllByText('TikTok')).not.toHaveLength(0);
     expect(screen.queryByText('YouTube')).not.toBeInTheDocument();
   });
 

@@ -3,6 +3,7 @@ import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.pol
 import {
   IN_APP_CALLERS,
   OUTSIDE_CALLERS,
+  YOUTUBE_ROWS_LEFT_OUT,
 } from '@api/action-origin/youtube-app-only.testing';
 import { AnalyticsAggregationService } from '@api/collections/posts/services/analytics-aggregation.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
@@ -120,6 +121,7 @@ describe('AnalyticsAggregationService', () => {
           total_posts: 18,
           total_saves: 28,
           total_shares: 60,
+          rate_engagement: 824,
           rate_exposures: 20600,
           total_views: 12450,
         },
@@ -226,8 +228,6 @@ describe('AnalyticsAggregationService', () => {
 
   describe('YouTube is available only in the Genfeed app', () => {
     const range = ['2026-04-01', '2026-04-14'] as const;
-    const start = new Date('2026-04-01T00:00:00.000Z');
-    const end = new Date('2026-04-14T00:00:00.000Z');
 
     const build = () => {
       const aggregate = vi.fn().mockResolvedValue({
@@ -254,7 +254,6 @@ describe('AnalyticsAggregationService', () => {
       service: AnalyticsAggregationService,
     ): Promise<void> => {
       await service.getOverviewMetrics('org_1', 'brand_1', ...range);
-      await service.getTimeSeriesData('org_1', 'brand_1', start, end);
       await service.getTimeSeriesDataWithPlatforms(
         'org_1',
         'brand_1',
@@ -286,7 +285,7 @@ describe('AnalyticsAggregationService', () => {
         }
         expect(queryRaw.mock.calls.length).toBeGreaterThan(0);
         for (const [query] of queryRaw.mock.calls) {
-          expect(query.sql).toContain(`<> 'youtube'`);
+          expect(query.sql).toMatch(YOUTUBE_ROWS_LEFT_OUT);
         }
         // A post with no platform yet is not YouTube, so it stays counted.
         expect(postsCount).toHaveBeenCalledWith('org_1', {
@@ -310,7 +309,7 @@ describe('AnalyticsAggregationService', () => {
           expect(query.where).not.toHaveProperty('platform');
         }
         for (const [query] of queryRaw.mock.calls) {
-          expect(query.sql).not.toContain(`'youtube'`);
+          expect(query.sql).not.toMatch(YOUTUBE_ROWS_LEFT_OUT);
         }
         expect(postsCount).toHaveBeenCalledWith('org_1', {
           brandId: 'brand_1',

@@ -167,7 +167,8 @@ describe('Trends split controllers', () => {
       'brand-active',
     );
     expect(result.summary).toEqual({
-      avgViralScore: 41,
+      // YouTube has no score, so it does not pull the average down.
+      avgViralScore: 81,
       platforms: ['tiktok', 'youtube'],
       totalVideos: 2,
     });

@@ -99,7 +99,7 @@ export class ContentPerformanceService extends BaseService<
       ...(areDerivedMetricsPermitted(record.platform as string | null)
         ? {}
         : NO_DERIVED_METRICS),
-    } as ContentPerformanceDocument;
+    } as unknown as ContentPerformanceDocument;
   }
 
   private toPersistenceData(

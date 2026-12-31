@@ -458,7 +458,7 @@ describe('analytics ingestion to dashboard smoke path', () => {
     expect(postSummary).toMatchObject({
       platforms: {
         YOUTUBE: {
-          engagementRate: 11,
+          engagementRate: 0,
           totalComments: 30,
           totalLikes: 300,
           totalViews: 3000,
@@ -471,7 +471,7 @@ describe('analytics ingestion to dashboard smoke path', () => {
     expect(dashboardSummary.topPerformers[0]).toMatchObject({
       comments: 30,
       description: post.description,
-      engagementRate: 11,
+      engagementRate: 0,
       likes: 300,
       platform: 'YOUTUBE',
       postId,

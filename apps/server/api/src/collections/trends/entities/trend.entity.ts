@@ -9,7 +9,7 @@ import { type Trend } from '@genfeedai/prisma';
  */
 function withoutUnpermittedScores(partial: unknown): unknown {
   const trend = partial as Record<string, unknown>;
-  if (areDerivedMetricsPermitted(trend?.platform)) {
+  if (areDerivedMetricsPermitted(trend?.platform as string | null)) {
     return partial;
   }
   const { engagementRate: _rate, ...metadata } = (trend.metadata ??
