@@ -300,3 +300,16 @@ export function workflowCatalogProblems(
   }
   return problems;
 }
+
+/**
+ * Pinned workflows the app does not offer, because their music model is switched
+ * off. They stay pinned for the gift films that were already paid for.
+ */
+const WITHHELD_WORKFLOW_KEYS: ReadonlySet<string> = new Set([
+  'story-credits-song',
+]);
+
+/** Whether the app, the API, MCP and the store may offer a pinned workflow. */
+export function isOfferedCatalogWorkflow(key: string): boolean {
+  return !WITHHELD_WORKFLOW_KEYS.has(key);
+}

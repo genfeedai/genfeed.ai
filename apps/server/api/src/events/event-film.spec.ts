@@ -34,11 +34,11 @@ describe('story film contracts', () => {
       filmQuote(
         CHRISTMAS_FILM,
         film,
-        { tier: 'classic', addons: ['song'] },
+        { tier: 'classic', addons: ['book'] },
         'usd',
         true,
       ).amountCents,
-    ).toBe(2399);
+    ).toBe(1499);
     expect(() =>
       filmQuote(
         CHRISTMAS_FILM,
@@ -91,6 +91,33 @@ describe('story film contracts', () => {
         expect(() => quote(finished, 'eur', other)).toThrow();
     },
   );
+  it.each([
+    ['a new order', 'preview', false],
+    ['a paid order in the making', 'script', true],
+    ['a finished film', 'ready', true],
+  ] as const)('refuses the end-credits song for %s', (_, phase, paid) => {
+    for (const addons of [['song'], ['book', 'song']] as const)
+      expect(() =>
+        filmQuote(
+          CHRISTMAS_FILM,
+          { ...film, phase },
+          { tier: 'classic', addons: [...addons] },
+          'usd',
+          paid,
+        ),
+      ).toThrow('Unavailable film option');
+  });
+  it('still sells the other extras to an order that paid for a song', () => {
+    expect(
+      filmQuote(
+        CHRISTMAS_FILM,
+        { ...film, addons: ['song'], phase: 'script' },
+        { tier: 'classic', addons: ['book'] },
+        'usd',
+        true,
+      ),
+    ).toEqual({ amountCents: 1499, addons: ['book'] });
+  });
   it('sells nothing that goes into the film once it is finished', () => {
     for (const key of ['book', 'song', 'letter'] as const)
       expect(() =>

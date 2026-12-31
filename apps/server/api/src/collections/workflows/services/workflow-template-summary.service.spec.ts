@@ -107,7 +107,6 @@ describe('WorkflowTemplateSummaryService', () => {
       'localize-existing-ad',
       // It refreshes a saved source.
       'source-maintenance',
-      'story-credits-song',
       'story-film-render',
       'story-film-speech',
       'story-radio-play',

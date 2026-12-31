@@ -72,10 +72,13 @@ export const FILM_ORDER_ADDONS = [
   'letter',
   'radio',
   'book',
-  'song',
 ] as const;
-/** `format` films the finished story again in the other format, priced by its length. */
-export const FILM_ADDONS = [...FILM_ORDER_ADDONS, 'format'] as const;
+/**
+ * Every extra an order can hold. `format` films the finished story again in the
+ * other format, priced by its length. `song` is no longer sold; an order
+ * that paid for one keeps it.
+ */
+export const FILM_ADDONS = [...FILM_ORDER_ADDONS, 'song', 'format'] as const;
 export type FilmAddon = (typeof FILM_ADDONS)[number];
 /** Upright for phones or wide for TV: a film is drawn and filmed in one of them. */
 export const FILM_FORMATS = ['portrait', 'landscape'] as const;
@@ -102,10 +105,7 @@ export interface EventFilmConfig {
       formatPrices: Record<EventCurrency, number>;
     }
   >;
-  addons: Record<
-    (typeof FILM_ORDER_ADDONS)[number],
-    Record<EventCurrency, number>
-  >;
+  addons: Record<Exclude<FilmAddon, 'format'>, Record<EventCurrency, number>>;
   sampleUrl: string | null;
   /**
    * Orders paid before this arrive in time. Later orders are sold without that promise.
@@ -308,7 +308,9 @@ export function filmPrice(
 
 /** The other format is sold once the buyer has seen the film; everything else goes into it. */
 export function filmAddonOpen(key: FilmAddon, phase: string) {
-  return (key === 'format') === (phase === 'ready');
+  return key === 'format'
+    ? phase === 'ready'
+    : phase !== 'ready' && FILM_ORDER_ADDONS.some((sold) => sold === key);
 }
 
 export function filmAddonAllowed(key: FilmAddon, type: FilmType) {

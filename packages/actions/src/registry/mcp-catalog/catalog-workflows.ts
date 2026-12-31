@@ -2,6 +2,7 @@ import {
   IS_YOUTUBE_APP_ONLY,
   YOUTUBE_APP_ONLY_MESSAGE,
 } from '@genfeedai/contracts';
+import { isOfferedCatalogWorkflow } from '@genfeedai/contracts/constants/workflow-catalog.constant';
 import type { ToolParameterSchema } from '../../interfaces/tool-definition.interface';
 import { McpToolInputError } from '../mcp-tool-input-error';
 import { PINNED_CATALOG_WORKFLOWS } from './catalog-workflows.generated';
@@ -93,7 +94,11 @@ const YOUTUBE_INSTALLABLE_WORKFLOWS: Readonly<Record<string, string>> = {
 
 /** The catalog keys `manage_workflow(action=execute)` runs, as of this build. */
 export const MCP_RUNNABLE_WORKFLOWS: Readonly<Record<string, string>> = {
-  ...PINNED_CATALOG_WORKFLOWS,
+  ...Object.fromEntries(
+    Object.entries(PINNED_CATALOG_WORKFLOWS).filter(([key]) =>
+      isOfferedCatalogWorkflow(key),
+    ),
+  ),
   ...CODE_OWNED_RUNNABLE_WORKFLOWS,
 };
 

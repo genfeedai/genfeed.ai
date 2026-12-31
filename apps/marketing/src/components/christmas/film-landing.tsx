@@ -619,7 +619,7 @@ export function FilmOffer({ locale, recipient }: FilmLandingProps) {
           description={t('extrasLede')}
           title={t('extras')}
         />
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {FILM_ORDER_ADDONS.map((k) => (
             <Card
               as="li"
@@ -633,7 +633,7 @@ export function FilmOffer({ locale, recipient }: FilmLandingProps) {
                   alt=""
                   className="object-cover"
                   fill
-                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 20vw"
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                   src={addonImage(k)}
                 />
               </div>

@@ -717,6 +717,64 @@ describe('Christmas film', () => {
     expect(container).not.toHaveTextContent(claim);
   });
 
+  it('no longer sells the end-credits song, on the page or in an order', async () => {
+    const { t } = filmCopy('en');
+    const landing = render(<FilmOffer locale="en" />);
+    expect(landing.container).toHaveTextContent(t('book'));
+    expect(landing.container).not.toHaveTextContent(t('song'));
+    landing.unmount();
+    for (const order of [
+      { paid: false, phase: 'preview' },
+      { paid: true, phase: 'script' },
+    ]) {
+      get.mockResolvedValue({
+        slug: 'christmas',
+        names: ['Mia'],
+        tier: 'classic',
+        filmType: 'couple',
+        addons: [],
+        extraPeople: 0,
+        hasLetter: false,
+        files: {},
+        scenes: [],
+        regenerations: 0,
+        currency: 'usd',
+        ...order,
+      });
+      const { container, unmount } = render(
+        <FilmOrderPage slug="christmas" token="private" locale="en" />,
+      );
+      expect(
+        (await screen.findAllByText(t('book'), { exact: false })).length,
+      ).toBeGreaterThan(0);
+      expect(container).not.toHaveTextContent(t('song'));
+      unmount();
+    }
+  });
+
+  it('still hands a buyer the song they paid for', async () => {
+    get.mockResolvedValue({
+      slug: 'christmas',
+      names: ['Mia'],
+      paid: true,
+      tier: 'classic',
+      phase: 'ready',
+      filmType: 'couple',
+      addons: ['song'],
+      extraPeople: 0,
+      files: { song: 'https://test.invalid/song.mp3' },
+      scenes: [],
+      videoUrl: 'https://test.invalid/movie.mp4',
+      regenerations: 0,
+      currency: 'usd',
+    });
+    const { container } = render(
+      <FilmOrderPage slug="christmas" token="private" locale="en" />,
+    );
+    await screen.findByRole('button', { name: 'Play video' });
+    expect(container).toHaveTextContent(filmCopy('en').t('song'));
+  });
+
   it('offers playback when the finished film arrives', async () => {
     get.mockResolvedValue({
       slug: 'christmas',

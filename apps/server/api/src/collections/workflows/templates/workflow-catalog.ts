@@ -1,6 +1,7 @@
 import type { WorkflowTemplate } from '@api/collections/workflows/templates/workflow-templates';
 import { KNOWN_ACTION_IDS } from '@genfeedai/actions';
 import {
+  isOfferedCatalogWorkflow,
   type WorkflowCatalogWorkflow,
   workflowCatalogProblems,
 } from '@genfeedai/contracts/constants/workflow-catalog.constant';
@@ -29,7 +30,8 @@ function catalogWorkflowToTemplate(
 /**
  * The default workflows, keyed by id, from the pinned catalog. A workflow that
  * names a node type, an input type or an action this build does not know is
- * left out whole and logged; the other workflows still load.
+ * left out whole and logged; the other workflows still load. A withheld one is
+ * left out too.
  */
 export function loadCatalogWorkflowTemplates(
   data: readonly WorkflowCatalogWorkflow[] = WORKFLOW_CATALOG_DATA,
@@ -37,6 +39,7 @@ export function loadCatalogWorkflowTemplates(
 ): Record<string, WorkflowTemplate> {
   const templates: Record<string, WorkflowTemplate> = {};
   for (const workflow of data) {
+    if (workflow && !isOfferedCatalogWorkflow(workflow.key)) continue;
     const problems = catalogWorkflowProblems(workflow);
     if (problems.length > 0) {
       logger.warn(

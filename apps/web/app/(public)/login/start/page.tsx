@@ -1,3 +1,4 @@
+import { isOfferedCatalogWorkflow } from '@genfeedai/contracts/constants/workflow-catalog.constant';
 import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import PromptEarlySendScript from '@ui/prompt-editor/PromptEarlySendScript';
 import type { Metadata } from 'next';
@@ -18,7 +19,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 // The catalog is large, so it stays on the server; the page gets what it shows.
-const TECHNIQUES = pickCatalogTechniques(WORKFLOW_CATALOG_DATA);
+const TECHNIQUES = pickCatalogTechniques(
+  WORKFLOW_CATALOG_DATA.filter(({ key }) => isOfferedCatalogWorkflow(key)),
+);
 
 export default function SignedOutStartPage() {
   return (

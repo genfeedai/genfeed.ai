@@ -62,6 +62,17 @@ type LocalizedGift = NonNullable<
   GiftManifest['occasions'][number]['locales'][GiftLocale]
 >;
 
+/** The gift copy names no add-on keys; its picture says which one an item is. */
+const SONG_PICTURE = /\/addons\/song[-.]/;
+
+/** The add-ons on sale: the end-credits song is not, whatever the copy lists. */
+function soldAddOns(addOns: LocalizedGift['addOns']): LocalizedGift['addOns'] {
+  const items = addOns?.items.filter(
+    ({ image }) => !image || !SONG_PICTURE.test(image),
+  );
+  return addOns && items?.length ? { ...addOns, items } : undefined;
+}
+
 function pageSections(copy: LocalizedGift, isOrderable: boolean): GiftSections {
   const { hero, gallery, clips, cast, steps, recipientsHeading } = copy;
   const { tiers, addOns, photoPack, faq, guarantee } = copy;
@@ -74,7 +85,7 @@ function pageSections(copy: LocalizedGift, isOrderable: boolean): GiftSections {
     recipientsHeading,
     faq,
     guarantee,
-    ...(isOrderable && { tiers, addOns, photoPack }),
+    ...(isOrderable && { tiers, addOns: soldAddOns(addOns), photoPack }),
   };
 }
 

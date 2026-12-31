@@ -137,6 +137,33 @@ describe('optional display content', () => {
     }
     expect(pages.has('/valentines-day/film/key')).toBe(false);
   });
+  it('shows the add-ons on sale and never the end-credits song', () => {
+    const letter = {
+      name: 'Your letter',
+      price: '$9.99',
+      image: '/assets/gifts/addons/letter-v2.webp',
+    };
+    const song = {
+      name: 'Your song',
+      price: '$23.99',
+      image: '/assets/gifts/addons/song-v2.webp',
+    };
+    const sections = (items: unknown[]) => {
+      const copy = { ...en, addOns: { title: 'Make it yours', items } };
+      const pages = giftPages(
+        parse({ ...item, locales: { en: copy, fr: copy } }),
+      );
+      return [
+        '/valentines-day',
+        '/valentines-day/partner',
+        '/fr/valentines-day',
+      ].map((path) => pages.get(path)?.sections.addOns);
+    };
+    for (const addOns of sections([letter, song]))
+      expect(addOns).toEqual({ title: 'Make it yours', items: [letter] });
+    // An empty section would leave its title over nothing.
+    for (const addOns of sections([song])) expect(addOns).toBeUndefined();
+  });
   it('renders RTL with a localized date and no inferred narrator or purchase', () => {
     const pages = giftPages(parse(item));
     const page = pages.get('/ar/valentines-day');

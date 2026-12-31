@@ -6,7 +6,11 @@ import {
 } from '@api/collections/workflows/templates/workflow-template-example-outputs';
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import { MediaType } from '@genfeedai/contracts';
-import { WORKFLOW_PICTURE_SIZES } from '@genfeedai/contracts/constants';
+import {
+  isOfferedCatalogWorkflow,
+  WORKFLOW_CATALOG_DATA,
+  WORKFLOW_PICTURE_SIZES,
+} from '@genfeedai/contracts/constants';
 import {
   parseWorkflowTemplateExampleOutput,
   type WorkflowTemplateExampleOutput,
@@ -28,6 +32,11 @@ const SYSTEM_TEMPLATES = new Map<string, string>([
   ),
 ]);
 
+/** Not offered any more, but a workspace that added one still sees its picture. */
+const WITHHELD_WORKFLOWS = WORKFLOW_CATALOG_DATA.map(({ key }) => key).filter(
+  (key) => !isOfferedCatalogWorkflow(key),
+);
+
 const TEMPLATES_WITHOUT_EXAMPLE_OUTPUT = [...SYSTEM_TEMPLATES].filter(
   ([templateId]) => !getWorkflowTemplateExampleOutput(templateId),
 );
@@ -40,9 +49,9 @@ describe('workflow template example outputs', () => {
     expect(unknownIds).toEqual([]);
   });
 
-  it('gives every system template its own picture, and no picture a missing template', () => {
+  it('gives every shipped workflow its own picture, and no picture a missing workflow', () => {
     expect(Object.keys(WORKFLOW_PICTURE_SIZES).sort()).toEqual(
-      [...SYSTEM_TEMPLATES.keys()].sort(),
+      [...SYSTEM_TEMPLATES.keys(), ...WITHHELD_WORKFLOWS].sort(),
     );
   });
 

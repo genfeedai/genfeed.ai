@@ -41,9 +41,7 @@ it('quotes the published story lengths and add-ons in local cents', () => {
     expect(
       FILM_ORDER_ADDONS.map((key) => CHRISTMAS_FILM.addons[key][currency]),
     ).toEqual(
-      locale === 'en'
-        ? [499, 999, 1299, 1499, 2399]
-        : [490, 990, 1290, 1490, 2390],
+      locale === 'en' ? [499, 999, 1299, 1499] : [490, 990, 1290, 1490],
     );
   }
 });

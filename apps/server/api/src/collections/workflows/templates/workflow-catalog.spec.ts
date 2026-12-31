@@ -3,7 +3,11 @@ import {
   loadCatalogWorkflowTemplates,
 } from '@api/collections/workflows/templates/workflow-catalog';
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
-import type { WorkflowCatalogWorkflow } from '@genfeedai/contracts/constants/workflow-catalog.constant';
+import { MCP_RUNNABLE_WORKFLOWS } from '@genfeedai/actions';
+import {
+  isOfferedCatalogWorkflow,
+  type WorkflowCatalogWorkflow,
+} from '@genfeedai/contracts/constants/workflow-catalog.constant';
 import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -45,6 +49,7 @@ describe('pinned workflow catalog', () => {
 
   it('reaches the template list under the key and label of each file', () => {
     for (const workflow of WORKFLOW_CATALOG_DATA) {
+      if (!isOfferedCatalogWorkflow(workflow.key)) continue;
       expect(WORKFLOW_TEMPLATES[workflow.key]).toMatchObject({
         category: workflow.category,
         description: workflow.description,
@@ -72,6 +77,21 @@ describe('pinned workflow catalog', () => {
 });
 
 describe('loadCatalogWorkflowTemplates', () => {
+  it.each(['story-credits-song'])(
+    'keeps %s pinned for the gift films but offers it nowhere',
+    (key) => {
+      expect(WORKFLOW_CATALOG_DATA.some((entry) => entry.key === key)).toBe(
+        true,
+      );
+      expect(WORKFLOW_TEMPLATES).not.toHaveProperty(key);
+      expect(MCP_RUNNABLE_WORKFLOWS).not.toHaveProperty(key);
+      // Neither does a refreshed catalog bring it back.
+      expect(
+        loadCatalogWorkflowTemplates([{ ...WORKFLOW, key }, WORKFLOW]),
+      ).not.toHaveProperty(key);
+    },
+  );
+
   it('turns key and label into the id and name of a template', () => {
     const { 'one-image': template } = loadCatalogWorkflowTemplates([WORKFLOW]);
 
