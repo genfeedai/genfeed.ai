@@ -13,11 +13,13 @@ export default function RunThumbnail({
   const isPicture =
     category === IngredientCategory.IMAGE ||
     category === IngredientCategory.VIDEO;
-  const Icon = category
-    ? AudioLines
-    : (execution.nodeResults ?? []).some((step) => getStepText(step))
-      ? FileText
-      : Workflow;
+  const Icon =
+    category && category !== IngredientCategory.DOCUMENT
+      ? AudioLines
+      : category ||
+          (execution.nodeResults ?? []).some((step) => getStepText(step))
+        ? FileText
+        : Workflow;
 
   return (
     // Not positioned itself: a positioned box in a linked row would cover the

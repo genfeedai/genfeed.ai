@@ -2,11 +2,15 @@ import { randomUUID } from 'node:crypto';
 import type { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { readStreamCapped } from '@api/collections/workflows/utils/annotation-image-render.util';
 import {
+  type StoryAssetWrite,
+  saveStoryAsset,
+} from '@api/collections/workflows/utils/story-asset';
+import {
   generateSong,
   radioMix,
 } from '@api/collections/workflows/utils/story-audio';
 import { pictureBook } from '@api/collections/workflows/utils/story-book';
-import { exportStory } from '@api/collections/workflows/utils/story-export';
+import { renderStory } from '@api/collections/workflows/utils/story-export';
 import {
   FILM_ITEM_KINDS,
   type RenderStory,
@@ -21,6 +25,7 @@ import {
   ByokProvider,
   FileInputType,
   IngredientCategory,
+  MetadataExtension,
 } from '@genfeedai/contracts';
 import { FILM_ASPECT_RATIOS } from '@genfeedai/contracts/constants';
 import {
@@ -78,6 +83,7 @@ export function registerStoryActions(
       const input = buildActionExecutionInput(node.config, inputs);
       const { organizationId, userId, brandId } = context;
       if (!organizationId || !userId) throw new Error('Sign in to run a story');
+      const sources: { id: string; brandId: string }[] = [];
       const resolve = async (
         url: unknown,
         categories: IngredientCategory[],
@@ -89,6 +95,7 @@ export function registerStoryActions(
         );
         if (brandId && asset.brandId !== brandId)
           throw new Error('Story asset is outside this brand');
+        sources.push(asset);
         return asset;
       };
       const read = async (url: unknown, categories: IngredientCategory[]) => {
@@ -98,29 +105,60 @@ export function registerStoryActions(
           25 * 1024 * 1024,
         );
       };
-      const save = async (
-        data: Buffer,
-        type: string,
-        contentType: string,
-        ext: string,
-      ) => {
-        const uploaded = await files.uploadToS3(
-          `${randomUUID()}.${ext}`,
-          type,
-          { type: FileInputType.BUFFER, contentType, data },
-        );
-        if (!uploaded.s3Key) throw new Error('Story asset not stored');
-        return files.getPresignedDownloadUrlForObjectKey(uploaded.s3Key, 3600);
+      const requireBrand = () => {
+        const owner = brandId ?? sources[0]?.brandId;
+        if (!owner) throw new Error('Choose a brand to run this story step');
+        return owner;
       };
+      const keep = (
+        category: IngredientCategory,
+        extension: MetadataExtension,
+        write: StoryAssetWrite,
+        label?: string,
+      ) =>
+        saveStoryAsset(
+          helper,
+          { organizationId, userId },
+          {
+            brandId: requireBrand(),
+            category,
+            extension,
+            label,
+            sourceIds: sources.map(({ id }) => id),
+          },
+          write,
+        );
+      const upload =
+        (data: Buffer, type: string, contentType: string): StoryAssetWrite =>
+        (ingredientId) =>
+          files.uploadToS3(ingredientId, type, {
+            type: FileInputType.BUFFER,
+            contentType,
+            data,
+          });
+      const keepSound = (mp3: Buffer) =>
+        keep(
+          IngredientCategory.MUSIC,
+          MetadataExtension.MP3,
+          upload(mp3, 'musics', 'audio/mpeg'),
+        );
       switch (action) {
         case 'story.poster-overlay': {
+          const title = titleSchema.parse(input.title);
           const bytes = await renderFilmPoster(
             files,
             await read(input.imageUrl, image),
-            titleSchema.parse(input.title),
+            title,
+          );
+          const poster = await keep(
+            IngredientCategory.IMAGE,
+            MetadataExtension.JPG,
+            upload(bytes, 'images', 'image/jpeg'),
+            title,
           );
           return {
-            posterUrl: await save(bytes, 'images', 'image/jpeg', 'jpg'),
+            ...poster,
+            posterUrl: helper.buildImageIngredientUrl(poster.id),
           };
         }
         case 'story.picture-book': {
@@ -128,15 +166,23 @@ export function registerStoryActions(
             narration: s.narration,
             read: () => read(s.imageUrl, image),
           }));
+          const title = titleSchema.parse(input.title);
           const pdf = await pictureBook(
             files,
-            titleSchema.parse(input.title),
+            title,
             pages,
             Number(input.pageCount ?? 12),
             isWideSchema.parse(input.aspectRatio),
           );
+          const book = await keep(
+            IngredientCategory.DOCUMENT,
+            MetadataExtension.PDF,
+            upload(pdf, 'documents', 'application/pdf'),
+            title,
+          );
           return {
-            pdfUrl: await save(pdf, 'documents', 'application/pdf', 'pdf'),
+            ...book,
+            pdfUrl: helper.buildIngredientUrl(book.id, 'documents'),
           };
         }
         case 'story.generate-song': {
@@ -150,14 +196,11 @@ export function registerStoryActions(
           );
           if (!key?.apiKey || !fal)
             throw new Error('Connect a fal key to generate an original song');
-          return {
-            songUrl: await save(
-              await generateSong(fal, input, key.apiKey),
-              'musics',
-              'audio/mpeg',
-              'mp3',
-            ),
-          };
+          requireBrand();
+          const song = await keepSound(
+            await generateSong(fal, input, key.apiKey),
+          );
+          return { ...song, songUrl: helper.buildMusicIngredientUrl(song.id) };
         }
         case 'story.radio-mix': {
           const mp3 = await radioMix(
@@ -165,7 +208,8 @@ export function registerStoryActions(
             await read(input.musicUrl, audio),
             Number(input.durationSeconds ?? 600),
           );
-          return { audioUrl: await save(mp3, 'musics', 'audio/mpeg', 'mp3') };
+          const mix = await keepSound(mp3);
+          return { ...mix, audioUrl: helper.buildMusicIngredientUrl(mix.id) };
         }
         default: {
           const clips = shotsSchema.parse(input.clips);
@@ -242,25 +286,34 @@ export function registerStoryActions(
             );
           await add('music', 0, input.musicUrl, audio);
           if (input.songUrl) await add('song', 0, input.songUrl, audio, 30000);
-          const { storageKey } = await exportStory(
-            queue,
-            base,
-            context,
-            story,
-            {
-              kind: kinds.render,
-              id: randomUUID(),
-              attempts: 0,
-              predictionId: null,
+          const title = titleSchema.parse(input.title);
+          const film = await keep(
+            IngredientCategory.VIDEO,
+            MetadataExtension.MP4,
+            async (ingredientId) => {
+              const { durationSeconds, height, s3Key, width } =
+                await renderStory(
+                  queue,
+                  base,
+                  context,
+                  story,
+                  {
+                    kind: kinds.render,
+                    id: randomUUID(),
+                    attempts: 0,
+                    predictionId: null,
+                  },
+                  async () => {},
+                  title,
+                  ingredientId,
+                );
+              return { duration: durationSeconds, height, s3Key, width };
             },
-            async () => {},
-            titleSchema.parse(input.title),
+            title,
           );
           return {
-            videoUrl: await files.getPresignedDownloadUrlForObjectKey(
-              storageKey,
-              3600,
-            ),
+            ...film,
+            videoUrl: helper.buildVideoIngredientUrl(film.id),
           };
         }
       }

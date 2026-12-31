@@ -188,6 +188,23 @@ describe('hasStoredWorkflowGenerationBrandSource', () => {
     ).toBe(true);
   });
 
+  it('asks a brand for a song, which has no picture to take one from', () => {
+    const song = {
+      nodes: [
+        {
+          data: {
+            config: { actionId: 'story.generate-song', parameters: {} },
+            label: 'Sing',
+          },
+          id: 'sing',
+          type: 'genfeedAction',
+        },
+      ],
+    };
+    expect(hasStoredWorkflowGenerationBrandSource(null, song)).toBe(false);
+    expect(hasStoredWorkflowGenerationBrandSource('brand', song)).toBe(true);
+  });
+
   it('leaves a graph without image or video generation to run time', () => {
     const digest = {
       nodes: [

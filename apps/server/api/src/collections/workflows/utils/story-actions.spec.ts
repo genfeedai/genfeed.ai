@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { registerStoryActions } from '@api/collections/workflows/utils/story-actions';
 import {
   fitScore,
@@ -8,10 +9,22 @@ import {
 import { pictureBook } from '@api/collections/workflows/utils/story-book';
 import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
 import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
+import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import { EDITOR_RENDERER_VERSION } from '@genfeedai/contracts/interfaces';
 import { WorkflowEngine } from '@genfeedai/workflows/engine';
+import { asConfigService } from '@libs/config/config.mock';
 import sharp from 'sharp';
 import { describe, expect, it, vi } from 'vitest';
+
+vi.mock(
+  '@api/collections/workflows/utils/story-audio',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@api/collections/workflows/utils/story-audio')
+    >()),
+    generateSong: async () => Buffer.from('song'),
+  }),
+);
 
 const tone = (seconds: number): Buffer => {
   const rate = 44100;
@@ -37,6 +50,228 @@ const tone = (seconds: number): Buffer => {
   }
   return wav;
 };
+
+type Row = Record<string, unknown>;
+
+/** A Library in memory, behind the real helper the steps save through. */
+function buildLibrary(brandId = 'brand') {
+  const assets = new Map<string, Row>();
+  const labels = new Map<string, unknown>();
+  const files = new Map<string, Buffer>();
+  const add = (id: string, category: IngredientCategory, s3Key: string) =>
+    assets.set(id, {
+      brandId,
+      category,
+      id,
+      s3Key,
+      status: IngredientStatus.GENERATED,
+    });
+  const helper = new WorkflowEngineExecutorHelperService(
+    asConfigService({ ingredientsEndpoint: 'https://cdn.test/ingredients' }),
+    {
+      createMediaDocumentsInternal: async (document: Row) => {
+        const id = `made-${assets.size}`;
+        assets.set(id, { ...document, id });
+        return { ingredientData: { id }, metadataData: { id } };
+      },
+    } as never,
+    {
+      patch: async (id: string, { label }: Row) => labels.set(id, label),
+    } as never,
+    {
+      findOneSelect: async ({ id }: Row) => assets.get(String(id)) ?? null,
+      patchAll: async ({ id, status }: Row, data: Row) => {
+        const asset = assets.get(String(id));
+        if (asset?.status !== status) return { modifiedCount: 0 };
+        assets.set(String(id), { ...asset, ...data });
+        return { modifiedCount: 1 };
+      },
+    } as never,
+  );
+  const client = {
+    ...fakeFilesClient,
+    extractMetadataFromUrl: async (): Promise<{ duration?: number }> => ({}),
+    getFileFromS3: async (key: string) =>
+      Readable.from([files.get(key) ?? Buffer.alloc(0)]),
+    getPresignedDownloadUrlForObjectKey: async (key: string, seconds: number) =>
+      `https://signed.test/${key}?expires=${seconds}`,
+    uploadToS3: async (
+      key: string,
+      type: string,
+      { data }: { data: Buffer },
+    ) => {
+      files.set(key, data);
+      return { s3Key: `ingredients/${type}/${key}` };
+    },
+  };
+  /** The assets a step made, without the ones it was given. */
+  const made = () =>
+    [...assets.values()].filter(({ id }) => String(id).startsWith('made-'));
+  return { add, client, files, helper, labels, made };
+}
+
+async function runStoryStep(
+  library: ReturnType<typeof buildLibrary>,
+  actionId: string,
+  parameters: Row,
+  { brandId, queue = {} }: { brandId?: string; queue?: Row } = {},
+) {
+  const engine = new WorkflowEngine();
+  registerStoryActions(engine, {
+    base: 'https://test.invalid',
+    byok: { resolveApiKey: async () => ({ apiKey: 'key' }) } as never,
+    fal: {} as never,
+    files: library.client as never,
+    generationKinds: generationKindsWithOff(),
+    helper: library.helper,
+    queue: queue as never,
+  });
+  const run = await engine.execute(
+    {
+      id: 'workflow',
+      versionId: 'v1',
+      userId: 'owner',
+      organizationId: 'org',
+      ...(brandId ? { brandId } : {}),
+      lockedNodeIds: [],
+      edges: [],
+      nodes: [
+        {
+          id: 'step',
+          label: 'step',
+          type: 'genfeedAction',
+          inputs: [],
+          config: { actionId, parameters },
+        },
+      ],
+    },
+    { maxRetries: 0 },
+  );
+  const step = run.nodeResults.get('step');
+  return { error: step?.error ?? run.error, output: step?.output };
+}
+
+async function buildLibraryWithPicture() {
+  const library = buildLibrary();
+  library.add('art', IngredientCategory.IMAGE, 'ingredients/images/art');
+  library.files.set(
+    'art',
+    await sharp({
+      create: { background: 'red', channels: 3, height: 96, width: 54 },
+    })
+      .jpeg()
+      .toBuffer(),
+  );
+  return library;
+}
+
+describe('what a story step makes', () => {
+  it.each([
+    {
+      action: 'story.poster-overlay',
+      category: IngredientCategory.IMAGE,
+      folder: 'images',
+      link: 'posterUrl',
+      parameters: { imageUrl: 'art', title: 'Our story' },
+      sourceIds: ['art'],
+    },
+    {
+      action: 'story.picture-book',
+      category: IngredientCategory.DOCUMENT,
+      folder: 'documents',
+      link: 'pdfUrl',
+      parameters: {
+        pageCount: 12,
+        scenes: Array.from({ length: 12 }, () => ({
+          imageUrl: 'art',
+          narration: 'Snow fell.',
+        })),
+        title: 'Our story',
+      },
+      sourceIds: ['art'],
+    },
+    {
+      action: 'story.generate-song',
+      category: IngredientCategory.MUSIC,
+      folder: 'musics',
+      link: 'songUrl',
+      parameters: { lyrics: 'La la la' },
+      sourceIds: [],
+    },
+  ])(
+    'stays in the Library of the brand: $action',
+    async ({ action, category, folder, link, parameters, sourceIds }) => {
+      const library = await buildLibraryWithPicture();
+      const { error, output } = await runStoryStep(
+        library,
+        action,
+        parameters,
+        { brandId: 'brand' },
+      );
+
+      expect(error).toBeUndefined();
+      const [asset, ...others] = library.made();
+      expect(others).toEqual([]);
+      expect(asset).toMatchObject({
+        brandId: 'brand',
+        category,
+        organizationId: 'org',
+        s3Key: `ingredients/${folder}/${asset?.id}`,
+        sourceIds,
+        status: IngredientStatus.GENERATED,
+      });
+      expect(library.files.get(String(asset?.id))?.byteLength).toBeGreaterThan(
+        0,
+      );
+      // The asset's own link, which does not run out.
+      expect(output).toEqual({
+        id: asset?.id,
+        [link]: `https://cdn.test/ingredients/${folder}/${asset?.id}`,
+        status: IngredientStatus.GENERATED,
+      });
+    },
+    30000,
+  );
+
+  it('goes to the brand of the picture when the workflow has none', async () => {
+    const library = await buildLibraryWithPicture();
+    const { error } = await runStoryStep(library, 'story.poster-overlay', {
+      imageUrl: 'art',
+      title: 'Our story',
+    });
+
+    expect(error).toBeUndefined();
+    expect(library.made()).toEqual([
+      expect.objectContaining({ brandId: 'brand' }),
+    ]);
+  });
+
+  it('is not a song when no brand can keep it', async () => {
+    const library = buildLibrary();
+    const { error } = await runStoryStep(library, 'story.generate-song', {
+      lyrics: 'La la la',
+    });
+
+    expect(String(error)).toContain('Choose a brand');
+    expect(library.made()).toEqual([]);
+  });
+
+  it('is marked failed when its file could not be stored', async () => {
+    const library = await buildLibraryWithPicture();
+    library.client.uploadToS3 = async () => {
+      throw new Error('Storage is down');
+    };
+    const { error } = await runStoryStep(library, 'story.poster-overlay', {
+      imageUrl: 'art',
+      title: 'Our story',
+    });
+
+    expect(String(error)).toContain('Storage is down');
+    expect(library.made()).toEqual([
+      expect.objectContaining({ status: IngredientStatus.FAILED }),
+    ]);
+  });
+});
 
 describe('reusable story actions', () => {
   it.each([
@@ -175,90 +410,91 @@ describe('reusable story actions', () => {
   ])(
     'joins the shots of a %s film into one %s film and takes no picture',
     async (aspectRatio, format) => {
-      const engine = new WorkflowEngine();
       const films: Record<string, string[]> = {};
-      registerStoryActions(engine, {
-        generationKinds: generationKindsWithOff(),
-        helper: {
-          requireMediaAsset: async (url: string) => ({
-            brandId: 'brand',
-            objectKey: `ingredients/videos/${url}`,
-          }),
-        } as never,
-        files: {
-          extractMetadataFromUrl: async () => ({ duration: 7.04 }),
-          getPresignedDownloadUrlForObjectKey: async (key: string) =>
-            `https://signed.test/${key}`,
-        } as never,
-        base: 'https://test.invalid',
-        queue: {
-          processVideo: async ({
-            id,
-            params,
-          }: {
-            id: string;
-            params: {
-              assetManifest: { ingredientUrl: string; type: string }[];
-              snapshot: { settings: { format: string } };
-            };
-          }) => {
-            films[params.snapshot.settings.format] = params.assetManifest
-              .filter(({ type }) => type === 'video')
-              .map(
-                ({ ingredientUrl }) => ingredientUrl.split('/').at(-1) ?? '',
-              );
-            return { jobId: id };
-          },
-          waitForJob: async () => ({
-            durationFrames: 720,
-            durationSeconds: 30,
-            fps: 24,
-            height: 1920,
-            rendererVersion: EDITOR_RENDERER_VERSION,
-            s3Key: 'ingredients/videos/film.mp4',
-            size: 1,
-            url: 'https://test.invalid/film.mp4',
-            width: 1080,
-          }),
-        } as never,
-      });
+      const library = buildLibrary();
+      library.client.extractMetadataFromUrl = async () => ({ duration: 7.04 });
       const each = <T>(make: (index: number) => T) =>
         Array.from({ length: 2 }, (_, i) => make(i));
-      const result = await engine.execute(
-        {
-          id: 'workflow',
-          versionId: 'v1',
-          userId: 'owner',
-          organizationId: 'org',
-          brandId: 'brand',
-          lockedNodeIds: [],
-          edges: [],
-          nodes: [
-            {
-              id: 'film',
-              label: 'film',
-              type: 'genfeedAction',
-              inputs: [],
-              config: {
-                actionId: 'story.compose-film',
-                parameters: {
-                  musicUrl: 'score',
-                  names: 'Anna, Tom',
-                  narration: each((i) => ({
-                    result: { audioUrl: `voice-${i}`, duration: 4 },
-                  })),
-                  clips: each((i) => ({ result: { videoUrl: `shot-${i}` } })),
-                  title: 'Our story',
-                  ...(aspectRatio ? { aspectRatio } : {}),
-                },
-              },
-            },
-          ],
-        },
-        { maxRetries: 0 },
+      library.add(
+        'score',
+        IngredientCategory.MUSIC,
+        'ingredients/musics/score',
       );
-      expect(result.error).toBeUndefined();
+      each((i) => {
+        library.add(
+          `voice-${i}`,
+          IngredientCategory.VOICE,
+          `ingredients/voices/voice-${i}`,
+        );
+        library.add(
+          `shot-${i}`,
+          IngredientCategory.VIDEO,
+          `ingredients/videos/shot-${i}`,
+        );
+      });
+      let stored = '';
+      const queue = {
+        processVideo: async ({
+          id,
+          ingredientId,
+          params,
+        }: {
+          id: string;
+          ingredientId: string;
+          params: {
+            assetManifest: { ingredientUrl: string; type: string }[];
+            snapshot: { settings: { format: string } };
+          };
+        }) => {
+          stored = `ingredients/videos/${ingredientId}`;
+          films[params.snapshot.settings.format] = params.assetManifest
+            .filter(({ type }) => type === 'video')
+            .map(({ ingredientUrl }) => ingredientUrl.split('/').at(-1) ?? '');
+          return { jobId: id };
+        },
+        waitForJob: async () => ({
+          durationFrames: 720,
+          durationSeconds: 30,
+          fps: 24,
+          height: 1920,
+          rendererVersion: EDITOR_RENDERER_VERSION,
+          s3Key: stored,
+          size: 1,
+          url: 'https://test.invalid/film.mp4',
+          width: 1080,
+        }),
+      };
+      const { error, output } = await runStoryStep(
+        library,
+        'story.compose-film',
+        {
+          musicUrl: 'score',
+          names: 'Anna, Tom',
+          narration: each((i) => ({
+            result: { audioUrl: `voice-${i}`, duration: 4 },
+          })),
+          clips: each((i) => ({ result: { videoUrl: `shot-${i}` } })),
+          title: 'Our story',
+          ...(aspectRatio ? { aspectRatio } : {}),
+        },
+        { brandId: 'brand', queue },
+      );
+      expect(error).toBeUndefined();
       expect(films).toEqual({ [format]: each((i) => `shot-${i}`) });
+      const [film, ...others] = library.made();
+      expect(others).toEqual([]);
+      expect(film).toMatchObject({
+        category: IngredientCategory.VIDEO,
+        s3Key: `ingredients/videos/${film?.id}`,
+        sourceIds: ['voice-0', 'voice-1', 'shot-0', 'shot-1', 'score'],
+        status: IngredientStatus.GENERATED,
+      });
+      expect(library.labels.get(String(film?.id))).toBe('Our story');
+      expect(output).toEqual({
+        id: film?.id,
+        status: IngredientStatus.GENERATED,
+        videoUrl: `https://cdn.test/ingredients/videos/${film?.id}`,
+      });
     },
   );
 });

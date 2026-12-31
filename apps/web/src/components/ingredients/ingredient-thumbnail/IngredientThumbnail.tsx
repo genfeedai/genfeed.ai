@@ -1,5 +1,6 @@
 'use client';
 
+import { IngredientCategory } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useAuthorizedMediaPreview } from '@genfeedai/hooks/media/use-authorized-media-preview';
 import { canOptimizeImageSource } from '@genfeedai/utils/media/image-optimization.util';
@@ -12,7 +13,7 @@ import {
 import { isVideoIngredient } from '@genfeedai/utils/media/ingredient-type.util';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
-import { ImageOff } from 'lucide-react';
+import { FileText, ImageOff } from 'lucide-react';
 import Image from 'next/image';
 import { useState } from 'react';
 import type { IngredientThumbnailProps } from '@/props/content/ingredient.props';
@@ -30,6 +31,9 @@ export default function IngredientThumbnail({
 }: IngredientThumbnailProps) {
   const grant = useAuthorizedMediaPreview(ingredient ?? null);
   const isVideo = isVideoIngredient(ingredient ?? null);
+  // A PDF has no picture of its own, and that is not a broken one.
+  const isDocument = ingredient?.category === IngredientCategory.DOCUMENT;
+  const FallbackIcon = isDocument ? FileText : ImageOff;
   // A URL can resolve and still fail to load (a video file, an expired grant);
   // the browser would then print the alt text in place of the image.
   const [failedSrcs, setFailedSrcs] = useState<string[]>([]);
@@ -85,7 +89,7 @@ export default function IngredientThumbnail({
       ? undefined
       : rasterSrc;
 
-  if (src && !failedSrcs.includes(src)) {
+  if (!isDocument && src && !failedSrcs.includes(src)) {
     return (
       <Image
         alt={alt}
@@ -147,7 +151,10 @@ export default function IngredientThumbnail({
         data-testid={testId}
         role="img"
       >
-        <ImageOff aria-hidden="true" className="size-2/3 min-h-3 min-w-3" />
+        <FallbackIcon
+          aria-hidden="true"
+          className="size-2/3 max-h-24 min-h-3 min-w-3 max-w-24"
+        />
       </span>
     </SimpleTooltip>
   );

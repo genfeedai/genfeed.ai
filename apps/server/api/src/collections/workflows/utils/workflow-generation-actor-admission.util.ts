@@ -42,17 +42,21 @@ function hasWorkflowGenerationBrandSource(
   return brandIds.length > 0 || parentIngredientIds.length > 0;
 }
 
+/** Steps that make media with nothing to take a brand from but the workflow. */
 function isMediaGenerationNode(node: ExecutableNode): boolean {
   if (node.type !== 'genfeedAction') return false;
   const action = unwrapExecutableActionNode(node).type;
   return (
-    action === 'imageGen' || action === 'motionControl' || action === 'videoGen'
+    action === 'imageGen' ||
+    action === 'motionControl' ||
+    action === 'story.generate-song' ||
+    action === 'videoGen'
   );
 }
 
 /**
  * Same check on a stored version graph (visual nodes), for saving a schedule.
- * Only image/video generation is guarded: a graph without those nodes is left
+ * Only image, video and song generation is guarded: a graph without those nodes is left
  * to run time. Null when the graph cannot be read here, so a caller never
  * blocks a save on a guess.
  */
@@ -147,7 +151,8 @@ export async function assertWorkflowGenerationActorAdmission(
     brands.add(parent.brandId);
   }
   if (brands.size === 0) {
-    // A brand is needed to fund and authorize image/video generation. A graph
+    // A brand is needed to fund and authorize image/video generation,
+    // and to file a song. A graph
     // without those nodes (for example the seeded Daily Trends Digest) names
     // no brand and has none to check.
     if (!nodes.some(isMediaGenerationNode)) return;
