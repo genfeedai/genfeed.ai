@@ -1,3 +1,4 @@
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { AdsPlatform } from '@genfeedai/contracts/interfaces';
 import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { expect, test } from '../../fixtures/auth.fixture';
@@ -50,6 +51,35 @@ const RESULTS: Record<string, unknown[]> = {
 
 test.describe('ads recommendations @core', () => {
   test.use({ memberRole: 'admin', navigateOnSetup: false });
+
+  test('says these pages work with Facebook ads when only Google Ads is connected', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    await mockAdsLogins(page, [
+      {
+        adsCapability: 'ok',
+        adsEditCapability: 'ok',
+        id: 'google-login',
+        isConnected: true,
+        label: 'Demo Google Ads',
+        platform: 'google_ads',
+      },
+    ]);
+    for (const route of [
+      APP_ROUTES.ADS.RECOMMENDATIONS,
+      APP_ROUTES.ADS.CREATE,
+    ]) {
+      await assertRouteLoads(page, brandPath(route));
+      await expect(
+        page.getByText('Connect Facebook to use this page'),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Connect Facebook' }),
+      ).toBeVisible();
+    }
+    await attachPageScreenshot(page, testInfo, 'ads-create-google-only');
+    await expectNoErrorOverlay(page);
+  });
 
   test('raises a budget after showing both amounts', async ({
     authenticatedPage: page,
