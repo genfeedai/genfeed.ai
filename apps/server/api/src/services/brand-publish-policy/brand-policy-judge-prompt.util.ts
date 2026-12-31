@@ -1,9 +1,13 @@
 import { TEXT_GENERATION_LIMITS } from '@api/constants/text-generation-limits.constant';
 import type { OpenRouterMessage } from '@api/services/integrations/openrouter/dto/openrouter.dto';
+import { X_ARTICLE_MAX_LENGTH } from '@genfeedai/contracts/api-types/contracts';
 import { z } from 'zod';
 
-/** Longer captions are not judged: a partial reading cannot clear them. */
-export const MAX_POLICY_JUDGE_TEXT_LENGTH = 10_000;
+/**
+ * Longer text is not judged: a partial reading cannot clear it. No channel
+ * takes more text than an X Article, so every publishable draft fits.
+ */
+export const MAX_POLICY_JUDGE_TEXT_LENGTH = X_ARTICLE_MAX_LENGTH;
 export const POLICY_JUDGE_SCHEMA_NAME = 'brand_policy_judgment';
 export const POLICY_JUDGE_MAX_TOKENS =
   TEXT_GENERATION_LIMITS.brandPolicyJudgment;
