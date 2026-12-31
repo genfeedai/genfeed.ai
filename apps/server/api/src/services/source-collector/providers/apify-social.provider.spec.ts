@@ -76,6 +76,30 @@ describe('ApifySocialProvider', () => {
     expect(posts[1].thumbnailUrl).toBeUndefined();
   });
 
+  it('keeps the views and cover of an Instagram post', async () => {
+    apifyService.getInstagramUserPosts.mockResolvedValue([
+      {
+        displayUrl: 'https://cdn.test/cover.jpeg',
+        id: '1',
+        shortCode: 'abc',
+        videoPlayCount: 4200,
+        videoUrl: 'https://cdn.test/reel.mp4',
+      },
+    ]);
+
+    const { posts } = await provider.collectTimeline(
+      SocialSourcePlatform.INSTAGRAM,
+      'creator',
+      {},
+    );
+
+    expect(posts[0]).toMatchObject({
+      mediaUrls: ['https://cdn.test/reel.mp4', 'https://cdn.test/cover.jpeg'],
+      metrics: { views: 4200 },
+      thumbnailUrl: 'https://cdn.test/cover.jpeg',
+    });
+  });
+
   describe('LinkedIn', () => {
     it('maps profile posts by handle into collected posts', async () => {
       apifyService.getLinkedInProfilePosts.mockResolvedValue([

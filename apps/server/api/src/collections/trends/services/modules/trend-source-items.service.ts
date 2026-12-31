@@ -270,7 +270,7 @@ export class TrendSourceItemsService {
   ): TrendSourceItem | null {
     const sourceUrl = post.shortCode
       ? `https://www.instagram.com/p/${post.shortCode}/`
-      : post.videoUrl || post.imageUrl;
+      : post.videoUrl || post.displayUrl;
 
     if (!sourceUrl) {
       return null;
@@ -280,17 +280,17 @@ export class TrendSourceItemsService {
       authorHandle: post.ownerUsername || undefined,
       contentType: post.videoUrl ? 'video' : 'image',
       id: post.id,
-      mediaUrl: post.videoUrl || post.imageUrl,
+      mediaUrl: post.videoUrl || post.displayUrl,
       metrics: {
         comments: post.commentsCount,
         likes: post.likesCount,
-        views: post.videoViewCount,
+        views: post.videoPlayCount,
       },
       platform: 'instagram',
       publishedAt: post.timestamp || undefined,
       sourceUrl,
       text: post.caption,
-      thumbnailUrl: post.imageUrl,
+      thumbnailUrl: post.displayUrl,
       title: this.truncateText(post.caption, 100),
     };
   }
@@ -304,7 +304,7 @@ export class TrendSourceItemsService {
 
     return {
       authorHandle:
-        video.authorMeta?.name || video.authorMeta?.nickname || undefined,
+        video.authorMeta?.name || video.authorMeta?.nickName || undefined,
       contentType: 'video',
       id: video.id,
       mediaUrl: video.webVideoUrl,

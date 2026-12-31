@@ -963,7 +963,11 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
         posts.map(async (post) => {
           const rows = await this.socialMonitorService.getContentComments(
             platform,
-            post.id,
+            // The Instagram and TikTok comment scrapers take a post URL.
+            platform === ReplyBotPlatform.INSTAGRAM ||
+              platform === ReplyBotPlatform.TIKTOK
+              ? (post.contentUrl ?? post.id)
+              : post.id,
             {
               brandId:
                 typeof botConfig.brandId === 'string'

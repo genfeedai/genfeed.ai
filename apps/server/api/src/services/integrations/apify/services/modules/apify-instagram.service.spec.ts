@@ -27,12 +27,12 @@ describe('ApifyInstagramService', () => {
     commentsCount: 50,
     hashtags: ['trending', 'reels'],
     id: 'post-1',
-    imageUrl: 'https://instagram.com/img.jpg',
+    displayUrl: 'https://instagram.com/img.jpg',
     likesCount: 1000,
     ownerUsername: 'creator1',
     timestamp: '2024-01-15T10:00:00Z',
     videoUrl: 'https://instagram.com/video.mp4',
-    videoViewCount: 50000,
+    videoPlayCount: 50000,
   };
 
   const mockComment = {
@@ -231,7 +231,11 @@ describe('ApifyInstagramService', () => {
     expect(result).toEqual([mockPost]);
     expect(baseService.runActor).toHaveBeenCalledWith(
       'apify/instagram-scraper',
-      expect.objectContaining({ resultsLimit: 10, usernames: ['creator1'] }),
+      {
+        directUrls: ['https://www.instagram.com/creator1/'],
+        resultsLimit: 10,
+        resultsType: 'posts',
+      },
     );
   });
 
@@ -245,6 +249,30 @@ describe('ApifyInstagramService', () => {
   it('getInstagramUserPosts rethrows actor failures', async () => {
     baseService.runActor.mockRejectedValue(new Error('fail'));
     await expect(service.getInstagramUserPosts('user')).rejects.toThrow('fail');
+  });
+
+  it('scores trend virality from the play count the scraper returns', async () => {
+    baseService.runActor.mockResolvedValue([
+      { ...mockPost, hashtags: ['fitness'], videoPlayCount: 1234 },
+    ]);
+    await service.getInstagramTrends({ limit: 1 });
+    expect(baseService.calculateViralityScore).toHaveBeenCalledWith(1234, 1050);
+  });
+
+  it('reads mentions from the tagged posts of the profile, not from a hashtag', async () => {
+    baseService.runActor.mockResolvedValue([mockPost]);
+    await expect(
+      service.getInstagramMentions('@brand', { limit: 30 }),
+    ).resolves.toEqual([mockPost]);
+    expect(baseService.runActor).toHaveBeenCalledWith(
+      'apify/instagram-scraper',
+      {
+        directUrls: ['https://www.instagram.com/brand/'],
+        onlyPostsNewerThan: '7 days',
+        resultsLimit: 30,
+        resultsType: 'mentions',
+      },
+    );
   });
 
   it('searchInstagramByHashtag strips # prefix', async () => {
@@ -278,7 +306,11 @@ describe('ApifyInstagramService', () => {
     expect(researchRunner.run).toHaveBeenCalledWith(
       'org-1',
       baseService.ACTORS.INSTAGRAM_SCRAPER,
-      { usernames: ['creator'], resultsLimit: 7 },
+      {
+        directUrls: ['https://www.instagram.com/creator/'],
+        resultsLimit: 7,
+        resultsType: 'posts',
+      },
       { tokenMode: 'hosted-only', requestScope: 'social-source-hosted' },
     );
     expect(baseService.runActor).not.toHaveBeenCalled();

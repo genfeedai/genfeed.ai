@@ -12,6 +12,9 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 const LEADING_HASH_PATTERN = /^#/;
+const LEADING_AT_SIGN_PATTERN = /^@/;
+/** Each returned mention is billed, so old ones are not bought again. */
+const MENTIONS_MAX_AGE = '7 days';
 const TREND_POSTS_RUN_KEY = 'instagram-trend-posts';
 /** Four seeds at five posts each: the 20 posts the global trends read. */
 const TREND_POSTS_PER_SEED = 5;
@@ -45,6 +48,11 @@ const IGNORED_INSTAGRAM_TREND_HASHTAGS: ReadonlySet<string> = new Set([
   'viralreels',
   'viralvideos',
 ]);
+
+/** The scraper takes profile URLs only: a bare username is refused. */
+function instagramProfileUrl(username: string): string {
+  return `https://www.instagram.com/${username.trim().replace(LEADING_AT_SIGN_PATTERN, '')}/`;
+}
 
 /**
  * ApifyInstagramService
@@ -178,8 +186,9 @@ export class ApifyInstagramService {
 
     try {
       const input = {
+        directUrls: [instagramProfileUrl(username)],
         resultsLimit: options?.limit || 20,
-        usernames: [username],
+        resultsType: 'posts',
       };
 
       const rawPosts = await (researchContext
@@ -248,6 +257,32 @@ export class ApifyInstagramService {
   }
 
   /**
+   * Recent posts that tag an Instagram account.
+   */
+  async getInstagramMentions(
+    username: string,
+    options?: { limit?: number },
+  ): Promise<ApifyInstagramPost[]> {
+    try {
+      return await this.baseService.runActor<ApifyInstagramPost>(
+        this.baseService.ACTORS.INSTAGRAM_SCRAPER,
+        {
+          directUrls: [instagramProfileUrl(username)],
+          onlyPostsNewerThan: MENTIONS_MAX_AGE,
+          resultsLimit: options?.limit || 50,
+          resultsType: 'mentions',
+        },
+      );
+    } catch (error: unknown) {
+      this.baseService.logFailure(
+        `${this.constructorName}.getInstagramMentions failed for @${username}`,
+        error,
+      );
+      return [];
+    }
+  }
+
+  /**
    * Search Instagram posts by hashtag
    */
   async searchInstagramByHashtag(
@@ -313,7 +348,7 @@ export class ApifyInstagramService {
         stats.engagement += (post.likesCount || 0) + (post.commentsCount || 0);
         stats.postCount += 1;
         stats.sampleContent ??= post.caption?.substring(0, 280);
-        stats.views += post.videoViewCount || 0;
+        stats.views += post.videoPlayCount || 0;
         if (post.url) {
           stats.urls.push(post.url);
         }

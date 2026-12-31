@@ -33,7 +33,7 @@ function post(overrides: Partial<ApifyInstagramPost> = {}): ApifyInstagramPost {
     shortCode: 'ABC123',
     timestamp: '2026-07-21T12:00:00.000Z',
     videoUrl: 'https://cdn.example.com/video.mp4',
-    videoViewCount: 1000,
+    videoPlayCount: 1000,
     ...overrides,
   };
 }

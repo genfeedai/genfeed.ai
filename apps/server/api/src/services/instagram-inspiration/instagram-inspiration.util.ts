@@ -129,7 +129,7 @@ export function normalizeInstagramPost(
 
   const likes = Math.max(0, Number(post.likesCount ?? 0));
   const comments = Math.max(0, Number(post.commentsCount ?? 0));
-  const views = Math.max(0, Number(post.videoViewCount ?? 0));
+  const views = Math.max(0, Number(post.videoPlayCount ?? 0));
   const isVideo = Boolean(post.videoUrl);
   const publishedAt = toValidDate(post.timestamp)?.toISOString();
   const caption = normalizeWhitespace(post.caption ?? '');
@@ -141,7 +141,7 @@ export function normalizeInstagramPost(
     comments,
     engagement: likes + comments,
     id,
-    imageUrl: post.imageUrl,
+    imageUrl: post.displayUrl,
     isVideo,
     likes,
     matchedSeeds: uniqueSeeds(matchedSeeds),

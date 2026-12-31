@@ -76,7 +76,7 @@ interface InstagramPostData {
   likesCount?: number;
   timestamp?: string;
   url?: string;
-  videoViewCount?: number;
+  videoPlayCount?: number;
 }
 
 interface InstagramProfileResult {
@@ -468,7 +468,7 @@ export class CreatorScraperService {
         const likes = post.likesCount || 0;
         const comments = post.commentsCount || 0;
         const shares = 0;
-        const views = post.videoViewCount || likes * 15;
+        const views = post.videoPlayCount || likes * 15;
         const engagementRate =
           views > 0 ? ((likes + comments) / views) * 100 : 0;
 

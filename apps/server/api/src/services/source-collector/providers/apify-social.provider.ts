@@ -98,17 +98,17 @@ export class ApifySocialProvider implements SourceTimelineProvider {
               : undefined,
             createdAt: readDate(post.timestamp),
             id: post.id,
-            mediaUrls: [post.videoUrl, post.imageUrl].filter(
+            mediaUrls: [post.videoUrl, post.displayUrl].filter(
               (url): url is string => Boolean(url),
             ),
             metrics: {
               comments: post.commentsCount,
               likes: post.likesCount,
-              views: post.videoViewCount,
+              views: post.videoPlayCount,
             },
             platform: SocialSourcePlatform.INSTAGRAM,
             text: post.caption ?? '',
-            thumbnailUrl: post.imageUrl,
+            thumbnailUrl: post.displayUrl,
           }),
         ),
         provider: 'apify',
@@ -234,17 +234,17 @@ export class ApifySocialProvider implements SourceTimelineProvider {
               : reference.url,
             createdAt: readDate(post.timestamp),
             id: post.id,
-            mediaUrls: [post.videoUrl, post.imageUrl].filter(
+            mediaUrls: [post.videoUrl, post.displayUrl].filter(
               (url): url is string => Boolean(url),
             ),
             metrics: {
               comments: post.commentsCount,
               likes: post.likesCount,
-              views: post.videoViewCount,
+              views: post.videoPlayCount,
             },
             platform: SocialSourcePlatform.INSTAGRAM,
             text: post.caption ?? '',
-            thumbnailUrl: post.imageUrl,
+            thumbnailUrl: post.displayUrl,
           },
         ],
         provider: 'apify',

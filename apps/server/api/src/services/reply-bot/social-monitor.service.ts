@@ -582,7 +582,7 @@ export class SocialMonitorService {
     determineContentType = false,
   ): SocialContentData[] {
     return posts.map((post) => {
-      const mediaUrl = post.videoUrl ?? post.imageUrl;
+      const mediaUrl = post.videoUrl ?? post.displayUrl;
       return {
         authorId: post.ownerUsername || defaultUsername,
         authorUsername: post.ownerUsername || defaultUsername,
@@ -598,11 +598,11 @@ export class SocialMonitorService {
         metrics: {
           comments: post.commentsCount || 0,
           likes: post.likesCount || 0,
-          views: post.videoViewCount,
+          views: post.videoPlayCount,
         },
         platform: ReplyBotPlatform.INSTAGRAM,
         text: post.caption || '',
-        thumbnailUrl: post.imageUrl,
+        thumbnailUrl: post.displayUrl,
       };
     });
   }
@@ -612,7 +612,7 @@ export class SocialMonitorService {
     limit: number,
   ): Promise<SocialContentData[]> {
     const posts = await runWithDefaultApifyCaller('reply-bot.monitor', () =>
-      this.apifyService.searchInstagramByHashtag(`@${username}`, { limit }),
+      this.apifyService.getInstagramMentions(username, { limit }),
     );
     return this.convertInstagramPostsToSocialContent(posts);
   }
@@ -685,7 +685,7 @@ export class SocialMonitorService {
   ): SocialContentData[] {
     return videos.map((video) => ({
       authorAvatarUrl: video.authorMeta?.avatar,
-      authorDisplayName: video.authorMeta?.nickname,
+      authorDisplayName: video.authorMeta?.nickName,
       authorId: video.authorMeta?.id || 'unknown',
       authorUsername: video.authorMeta?.name || defaultUsername,
       contentType: SocialContentType.VIDEO,
@@ -747,7 +747,6 @@ export class SocialMonitorService {
   ): SocialContentData[] {
     return comments.map((comment) => ({
       authorAvatarUrl: comment.authorAvatarUrl,
-      authorDisplayName: comment.authorDisplayName,
       authorId: comment.authorId,
       authorUsername: comment.authorUsername,
       contentType: SocialContentType.COMMENT,

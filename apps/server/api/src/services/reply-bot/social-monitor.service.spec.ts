@@ -328,7 +328,7 @@ describe('SocialMonitorService', () => {
       {
         caption: 'Generated media workflow',
         id: 'instagram-1',
-        imageUrl: 'https://cdn.example.com/preview.jpg',
+        displayUrl: 'https://cdn.example.com/preview.jpg',
         ownerUsername: 'creator',
         shortCode: 'abc123',
         videoUrl: 'https://cdn.example.com/video.mp4',
