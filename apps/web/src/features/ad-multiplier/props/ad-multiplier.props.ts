@@ -128,6 +128,14 @@ export interface AdMultiplierModelFieldProps {
   quote?: AdMultiplierQuote;
 }
 
+/** Versions of one sort that cost the same, as one part of a price. */
+export interface AdMultiplierPricePart {
+  count: number;
+  /** What one of them can cost at most. */
+  credits: number;
+  sort: 'languages' | 'newAvatars' | 'originalEdits';
+}
+
 export interface AdMultiplierPriceProps {
   error: string | null;
   isLoading: boolean;

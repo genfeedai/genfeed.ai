@@ -68,7 +68,11 @@
   "pricing": "{count, plural, one {# Version} other {# Versionen}}, Preis wird ermittelt…",
   "priceFailed": "Der Preis konnte nicht ermittelt werden. Versuchen Sie es erneut.",
   "failedIsFree": "Eine fehlgeschlagene Version kostet nichts.",
-  "newAvatars": "{count, plural, one {# neuer Avatar} other {# neue Avatare}} × {credits, number}.",
+  "priceParts": {
+    "languages": "{count, plural, one {# Sprachversion} other {# Sprachversionen}} × {credits, number}",
+    "newAvatars": "{count, plural, one {# neuer Avatar} other {# neue Avatare}} × {credits, number}",
+    "originalEdits": "{count, plural, one {# Bearbeitung des Originals} other {# Bearbeitungen des Originals}} × {credits, number}"
+  },
   "ownAccounts": "Sprachen und neue Stimmen werden über {count, plural, one {Ihr eigenes Konto} other {Ihre eigenen Konten}} bei {suppliers} abgerechnet.",
   "generate": "{count, plural, =0 {Generieren} one {# Version generieren} other {# Versionen generieren}}",
   "startFailed": "Die Versionen konnten nicht gestartet werden. Versuchen Sie es erneut.",

@@ -68,7 +68,11 @@
   "pricing": "{count, plural, one {# versión} other {# versiones}}, consultando el precio…",
   "priceFailed": "No se pudo consultar el precio. Inténtalo de nuevo.",
   "failedIsFree": "Una versión fallida no cuesta nada.",
-  "newAvatars": "{count, plural, one {# avatar nuevo} other {# avatares nuevos}} × {credits, number}.",
+  "priceParts": {
+    "languages": "{count, plural, one {# versión en otro idioma} other {# versiones en otros idiomas}} × {credits, number}",
+    "newAvatars": "{count, plural, one {# avatar nuevo} other {# avatares nuevos}} × {credits, number}",
+    "originalEdits": "{count, plural, one {# edición del original} other {# ediciones del original}} × {credits, number}"
+  },
   "ownAccounts": "Los idiomas y las voces nuevas se facturan en {count, plural, one {tu propia cuenta} other {tus propias cuentas}} de {suppliers}.",
   "generate": "{count, plural, =0 {Generar} one {Generar # versión} other {Generar # versiones}}",
   "startFailed": "No se pudieron iniciar las versiones. Inténtalo de nuevo.",
