@@ -69,7 +69,9 @@ export async function createFixtureTables(
     }
     const table = match[2].match(/@@map\("([^"]+)"\)/)?.[1] ?? match[1];
     await pool.query(`CREATE TABLE ${quoted(table)} (${columns.join(',')})`);
-    for (const unique of match[2].matchAll(/@@unique\(\[([^\]]+)\]/g))
+    // A comment may quote an index the model no longer has.
+    const declarations = match[2].replace(/^\s*\/\/.*$/gm, '');
+    for (const unique of declarations.matchAll(/@@unique\(\[([^\]]+)\]/g))
       await pool.query(
         `CREATE UNIQUE INDEX ON ${quoted(table)} (${unique[1]
           .split(',')

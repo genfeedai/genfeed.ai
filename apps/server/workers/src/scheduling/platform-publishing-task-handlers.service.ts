@@ -1,3 +1,4 @@
+import { YoutubeDataRetentionService } from '@api/collections/credentials/services/youtube-data-retention.service';
 import { Injectable } from '@nestjs/common';
 import { CronBrandedDispatchRecoveryService } from '@workers/crons/branded-dispatch-recovery/cron.branded-dispatch-recovery.service';
 import { CronPatternExtractionService } from '@workers/crons/pattern-extraction/cron.pattern-extraction.service';
@@ -30,6 +31,7 @@ export class PlatformPublishingTaskHandlers {
     private readonly tiktok: CronTiktokStatusService,
     private readonly youtubeMessages: CronYoutubeMessagesService,
     private readonly youtubeStatus: CronYoutubeStatusService,
+    private readonly youtubeRetention: YoutubeDataRetentionService,
     private readonly xReplyWatch: CronXReplyWatchService,
     private readonly rss: CronRssAutopostService,
     private readonly socialSourceResync: CronSocialSourceResyncService,
@@ -82,6 +84,8 @@ export class PlatformPublishingTaskHandlers {
         this.xReplyWatch.watchRecentPostReplies(),
       [PLATFORM_SCHEDULED_TASKS.YOUTUBE_MESSAGES]: () =>
         this.youtubeMessages.syncYoutubeMessages(),
+      [PLATFORM_SCHEDULED_TASKS.YOUTUBE_DATA_RETENTION]: () =>
+        this.youtubeRetention.runDaily(),
       [PLATFORM_SCHEDULED_TASKS.YOUTUBE_STATUS]: () =>
         this.youtubeStatus.checkScheduledYoutubeVideos(),
     } satisfies Partial<Record<SystemSweepTaskName, PlatformTaskHandler>>;
