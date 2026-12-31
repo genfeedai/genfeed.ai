@@ -10,9 +10,10 @@ import { learningPublicationCredentialSelect } from '@api/collections/content-le
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
 import { pickCarriedConnectionColumns } from '@api/collections/credentials/utils/credential-persistence.util';
 import { carriedOAuthState } from '@api/collections/credentials/utils/oauth-verify-claim.util';
+import { keepReauthorizedYoutubeData } from '@api/collections/credentials/utils/youtube-data-deletion-schedule.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
-import { Prisma } from '@genfeedai/prisma';
+import { CredentialPlatform, Prisma } from '@genfeedai/prisma';
 import type { LoggerService } from '@libs/logger/logger.service';
 import {
   getTenantContext,
@@ -603,6 +604,14 @@ async function settleCredentialReconciliation(
         isDeleted: true,
       },
     });
+  if (source.platform === CredentialPlatform.YOUTUBE) {
+    await keepReauthorizedYoutubeData(tx, {
+      brandId: source.brandId,
+      externalId: input.externalId,
+      id: survivor.id,
+      organizationId: input.organizationId,
+    });
+  }
   return context.normalizeDocument(survivor);
 }
 export async function reconcileCredentialWithLearning(

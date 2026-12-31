@@ -1,6 +1,7 @@
 import { YoutubeDataRetentionService } from '@api/collections/credentials/services/youtube-data-retention.service';
 import { CREDENTIAL_DISCONNECTING_EVENT } from '@api/collections/credentials/utils/credential-disconnect.event';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -42,6 +43,7 @@ describe('YouTube disconnect listener', () => {
         },
         { provide: ActivityRecorderService, useValue: { dispatch: vi.fn() } },
         { provide: LoggerService, useValue: { error: vi.fn() } },
+        { provide: FilesClientService, useValue: {} },
         { provide: ConfigService, useValue: { get: () => undefined } },
       ],
     }).compile();
@@ -68,10 +70,10 @@ describe('YouTube disconnect listener', () => {
     expect(updateMany).toHaveBeenCalled();
   });
 
-  it('stops the disconnect when Google cannot be told', async () => {
+  it('tells the member when Google cannot be told, and still dates the deletion', async () => {
     fetchMock.mockResolvedValue(new Response('{}', { status: 500 }));
 
-    await expect(disconnect()).rejects.toThrow('Try again');
-    expect(updateMany).not.toHaveBeenCalled();
+    await expect(disconnect()).rejects.toThrow('keeps trying');
+    expect(updateMany).toHaveBeenCalledOnce();
   });
 });

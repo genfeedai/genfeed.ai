@@ -292,9 +292,40 @@ describe('BrandLifecycleService', () => {
       });
     });
 
+    it('dates the YouTube data of its channels and of no other brand', async () => {
+      for (const [id, brandId, platform] of [
+        ['channel', 'shop', 'YOUTUBE'],
+        ['photos', 'shop', 'INSTAGRAM'],
+        ['other-channel', 'blog', 'YOUTUBE'],
+      ])
+        world.seed('credential', {
+          brandId,
+          dataDeletionDueAt: null,
+          id,
+          isDeleted: false,
+          organizationId: 'acme',
+          platform,
+        });
+
+      await world.service.remove('acme', 'shop');
+
+      expect(
+        Object.fromEntries(
+          world
+            .snapshot('credential')[0]
+            .map((row) => [row.id, row.dataDeletionDueAt]),
+        ),
+      ).toEqual({
+        channel: expect.any(Date),
+        'other-channel': null,
+        photos: null,
+      });
+    });
+
     it.each([
       'contentLearningDependency.findMany',
       'libraryElement.updateMany',
+      'credential.updateMany',
     ])(
       'undoes everything and keeps the caches when %s fails',
       async (statement) => {

@@ -8,6 +8,7 @@ import {
   finishBrandLearningMutation,
   lockBrandLearningMutation,
 } from '@api/collections/brands/services/brand-learning-mutation.util';
+import { scheduleYoutubeDataDeletion } from '@api/collections/credentials/utils/youtube-data-deletion-schedule.util';
 import { lockPersonaHandleScope } from '@api/collections/personas/utils/persona-handle-lock.util';
 import {
   CACHE_PATTERNS,
@@ -158,6 +159,8 @@ export class BrandLifecycleService {
           data: { isDeleted: true },
           where: scopedWhere(organizationId, { brandId: id }),
         });
+
+        await scheduleYoutubeDataDeletion(tx, { brandId: id, organizationId });
 
         await finishBrandLearningMutation(tx, scope, deleted);
         return {

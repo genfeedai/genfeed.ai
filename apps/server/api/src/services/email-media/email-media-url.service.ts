@@ -54,6 +54,26 @@ const SOCIAL_AVATAR_STORAGE_PREFIX = 'ingredients/social-avatars/';
 /** A self-hosted URL is `/local/<key>`, with or without a host. */
 const STORED_PATH_PREFIX_PATTERN = /^\/(?:local\/)?/;
 
+/**
+ * The object key of a mirrored profile picture. Only the key is kept from the
+ * stored URL, so it always names our own copy and never another host's file.
+ */
+export function socialAvatarStorageKey(
+  avatarUrl: string | null | undefined,
+): string | null {
+  if (!avatarUrl) return null;
+  try {
+    const key = requireStoredMediaKey({
+      s3Key: decodeURIComponent(
+        new URL(avatarUrl, 'http://localhost').pathname,
+      ).replace(STORED_PATH_PREFIX_PATTERN, ''),
+    });
+    return key.startsWith(SOCIAL_AVATAR_STORAGE_PREFIX) ? key : null;
+  } catch {
+    return null;
+  }
+}
+
 interface EmailMediaSource {
   cacheKey: string;
   sourceId: string;
@@ -142,7 +162,7 @@ export class EmailMediaUrlService {
     organizationId: string,
     now = Date.now(),
   ): string | null {
-    const key = this.avatarStorageKey(account.externalAvatar);
+    const key = socialAvatarStorageKey(account.externalAvatar);
     if (!key) return null;
     if (!this.config.isAuthorizedMediaDeliveryEnabled) {
       // An email needs an absolute URL; a self-hosted avatar is stored without a host.
@@ -165,24 +185,6 @@ export class EmailMediaUrlService {
     return token
       ? `${this.config.apiUrl}/${EMAIL_MEDIA_ROUTE_PREFIX}/email-media/${encodeURIComponent(token)}`
       : null;
-  }
-
-  /**
-   * The object key of a mirrored profile picture. Only the key is kept from
-   * the stored URL, so a claim always opens our own CDN and never another host.
-   */
-  private avatarStorageKey(avatarUrl: string | null): string | null {
-    if (!avatarUrl) return null;
-    try {
-      const key = requireStoredMediaKey({
-        s3Key: decodeURIComponent(
-          new URL(avatarUrl, 'http://localhost').pathname,
-        ).replace(STORED_PATH_PREFIX_PATTERN, ''),
-      });
-      return key.startsWith(SOCIAL_AVATAR_STORAGE_PREFIX) ? key : null;
-    } catch {
-      return null;
-    }
   }
 
   private async lookup(token: string, now: number): Promise<EmailMediaSource> {
@@ -243,7 +245,7 @@ export class EmailMediaUrlService {
           where: scopedWhere(claim.o, { id: claim.i }),
         }),
     );
-    const key = this.avatarStorageKey(credential?.externalAvatar ?? null);
+    const key = socialAvatarStorageKey(credential?.externalAvatar ?? null);
     if (!credential || !key)
       throw new NotFoundException('Preview is unavailable');
     return {

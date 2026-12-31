@@ -4,6 +4,7 @@ import {
   learningFence,
 } from '@api/collections/content-learning/services/learning-dependency.service';
 import { learningPublicationOrganizationSelect } from '@api/collections/content-learning/services/learning-publication-source.types';
+import { scheduleYoutubeDataDeletion } from '@api/collections/credentials/utils/youtube-data-deletion-schedule.util';
 import { CreateOrganizationDto } from '@api/collections/organizations/dto/create-organization.dto';
 import { UpdateOrganizationDto } from '@api/collections/organizations/dto/update-organization.dto';
 import type { OrganizationDocument } from '@api/collections/organizations/schemas/organization.schema';
@@ -380,6 +381,8 @@ export class OrganizationsService extends BaseService<
                   'Learning account changed during organization invalidation.',
                 );
             }
+            if (updated.isDeleted)
+              await scheduleYoutubeDataDeletion(tx, { organizationId: id });
           }
           return this.normalizeDocument(updated);
         }),
