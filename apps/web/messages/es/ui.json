@@ -1245,7 +1245,7 @@
     "linkUniqueClicks": "Clics únicos",
     "linkStatsError": "No se pudieron cargar los clics de los enlaces.",
     "typicalViews": "Vistas habituales",
-    "typicalViewsBasis": "Mediana de {format, select, video {los últimos {count} vídeos} image {las últimas {count} publicaciones con imagen} article {los últimos {count} artículos} other {las últimas {count} publicaciones de texto}} de esta cuenta. Los resultados reales pueden variar."
+    "typicalViewsBasis": "Mediana de los últimos {count} contenidos de esta cuenta ({format, select, video {vídeos} image {publicaciones con imagen} article {artículos} other {publicaciones de texto}}). Los resultados reales pueden variar."
   },
   "generationFeedback": {
     "prompt": "¿Encaja con la marca?",

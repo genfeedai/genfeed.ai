@@ -1245,7 +1245,7 @@
     "linkUniqueClicks": "Clics uniques",
     "linkStatsError": "Impossible de charger les clics des liens.",
     "typicalViews": "Vues habituelles",
-    "typicalViewsBasis": "Médiane {format, select, video {des {count} dernières vidéos} image {des {count} dernières publications avec image} article {des {count} derniers articles} other {des {count} dernières publications texte}} de ce compte. Les résultats réels peuvent varier."
+    "typicalViewsBasis": "Médiane des {count} derniers contenus de ce compte ({format, select, video {vidéos} image {publications avec image} article {articles} other {publications texte}}). Les résultats réels peuvent varier."
   },
   "generationFeedback": {
     "prompt": "Est-ce conforme à la marque ?",
