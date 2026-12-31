@@ -589,7 +589,7 @@ describe('AnalyticsOutliers', () => {
     );
   });
 
-  it('labels a YouTube multiple as calculated by Genfeed, and no other platform', async () => {
+  it('leaves out a YouTube multiple the cache still holds, and shows TikTok', async () => {
     const doc = {
       baselineSnapshotId: 'snap-1',
       exclusionReasons: [],
@@ -630,11 +630,8 @@ describe('AnalyticsOutliers', () => {
       </ContextSidebarProvider>,
     );
 
-    await screen.findByRole('link', { name: 'YouTube · Video' });
-    expect(screen.getAllByText('calculatedByGenfeed')).toHaveLength(1);
-
-    fireEvent.click(screen.getByText('YouTube'));
-    expect(await screen.findByText('youtubeMultipleNote')).toBeInTheDocument();
+    expect(await screen.findByText('TikTok')).toBeInTheDocument();
+    expect(screen.queryByText('YouTube')).not.toBeInTheDocument();
   });
 
   it('shows insufficient-data empty copy when the ranked list is empty', async () => {

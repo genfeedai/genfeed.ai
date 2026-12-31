@@ -4,6 +4,7 @@ import {
   useAnalyticsContext,
   useAnalyticsToolbar,
 } from '@genfeedai/contexts/analytics/analytics-context';
+import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { useTranslations } from 'next-intl';
@@ -42,10 +43,12 @@ export default function OutliersContent() {
         key: 'platform',
         label: translate('platform'),
         onChange: (value) => setFilter('platform', value || undefined),
-        options: PLATFORM_VALUES.map((value) => ({
-          label: translate(value),
-          value,
-        })),
+        options: PLATFORM_VALUES.filter(areDerivedMetricsPermitted).map(
+          (value) => ({
+            label: translate(value),
+            value,
+          }),
+        ),
         selection: 'single',
         value: platform ?? '',
       },

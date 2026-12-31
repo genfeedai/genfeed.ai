@@ -95,13 +95,11 @@ export class BreakoutResponseReadsService {
       async (tx) => {
         await this.access.assertBrand(actor, tx);
         const row = await tx.breakoutResponse.findFirst({
-          where: {
+          where: scopedWhere(actor.organizationId, {
             id,
-            organizationId: actor.organizationId,
             brandId: actor.brandId,
-            isDeleted: false,
             ...derivedMetricsWhere('youtube'),
-          },
+          }),
         });
         if (!row) throw new NotFoundException('Breakout response');
         return this.project(tx, row, true, strategyId);

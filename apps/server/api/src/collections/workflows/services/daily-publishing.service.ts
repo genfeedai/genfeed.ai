@@ -476,11 +476,9 @@ export class DailyPublishingService implements OnModuleInit {
           .filter((text) => text !== existing.description),
       };
     const analytics = await this.prisma.postAnalytics.findMany({
-      where: {
-        organizationId: scope.organizationId,
+      where: scopedWhere(scope.organizationId, {
         brandId: scope.brandId,
         credentialId: scope.credentialId,
-        isDeleted: false,
         ...derivedMetricsWhere('YOUTUBE'),
         date: { gte: new Date(Date.now() - 30 * 86400000) },
         post: {
@@ -489,7 +487,7 @@ export class DailyPublishingService implements OnModuleInit {
             targetExecutionState: TargetExecutionState.PUBLISHED,
           },
         },
-      },
+      }),
       orderBy: [{ engagementRate: 'desc' }, { date: 'desc' }],
       take: 20,
       select: { postId: true, post: { select: { description: true } } },

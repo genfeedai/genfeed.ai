@@ -185,7 +185,6 @@
     "analyzeHook": "Hook analysieren",
     "baseline": "Basislinie",
     "breakoutTier": "Durchbruch (10x+)",
-    "calculatedByGenfeed": "Von Genfeed berechnet",
     "computed": "Berechnet",
     "contributingPosts": "Einbezogene Beiträge",
     "empty": "Keine Ausreißer-Beiträge für diese Filter",
@@ -221,7 +220,6 @@
     "unknownEligibilityReady": "Der Status „fixiert“ und „beworben“ war für dieses Konto verfügbar.",
     "views": "Aufrufe",
     "window": "Zeitfenster",
-    "youtubeMultipleNote": "Dieses Vielfache wird von Genfeed aus den YouTube-Aufrufzahlen berechnet. Es ist keine von YouTube bereitgestellte Kennzahl.",
     "postsLabel": "Ausreißer-Beiträge",
     "loadError": "Ausreißer-Beiträge konnten nicht geladen werden"
   },

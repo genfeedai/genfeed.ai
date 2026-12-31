@@ -130,6 +130,20 @@ describe('TrendDetail', () => {
     expect(screen.getByText('Virality Score')).toBeInTheDocument();
   });
 
+  it('shows the views of a YouTube trend and none of its stored scores', async () => {
+    getTrendByIdMock.mockResolvedValue({
+      ...trendDetailFixture,
+      trend: { ...trendDetailFixture.trend, platform: 'youtube' },
+    });
+    render(<TrendDetail trendId="trend-1" />, {
+      wrapper: queryClientWrapper(),
+    });
+
+    expect(await screen.findByText('12.5K')).toBeInTheDocument();
+    for (const score of ['88/100', '+25%', '3.8%'])
+      expect(screen.queryByText(score)).not.toBeInTheDocument();
+  });
+
   it('prefixes a positive growth rate', async () => {
     render(<TrendDetail trendId="trend-1" />, {
       wrapper: queryClientWrapper(),

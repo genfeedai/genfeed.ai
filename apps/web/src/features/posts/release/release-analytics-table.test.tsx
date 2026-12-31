@@ -78,6 +78,18 @@ function comparison(state: Comparison['state']): Comparison {
 }
 
 describe('ReleaseAnalyticsTable', () => {
+  it.each([
+    [CredentialPlatform.INSTAGRAM, 1],
+    [CredentialPlatform.YOUTUBE, 0],
+  ])('shows the %s counters and %i engagement rates', (platform, rates) => {
+    const ready = comparison('ready');
+    ready.targets[0].platform = platform;
+    render(<ReleaseAnalyticsTable comparison={ready} />);
+
+    expect(screen.getByText('100')).toBeInTheDocument();
+    expect(screen.queryAllByText('14%')).toHaveLength(rates);
+  });
+
   it.each(['ready', 'mixed', 'stale'] as const)(
     'renders named target metrics for the %s state',
     (state) => {

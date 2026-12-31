@@ -185,7 +185,6 @@
     "analyzeHook": "Analizar el gancho",
     "baseline": "Línea base",
     "breakoutTier": "Éxito viral (10x+)",
-    "calculatedByGenfeed": "Calculado por Genfeed",
     "computed": "Calculado",
     "contributingPosts": "Publicaciones incluidas",
     "empty": "Sin publicaciones atípicas para estos filtros",
@@ -221,7 +220,6 @@
     "unknownEligibilityReady": "El estado de anclado y promocionado estaba disponible para esta cuenta.",
     "views": "Visualizaciones",
     "window": "Ventana",
-    "youtubeMultipleNote": "Este múltiplo lo calcula Genfeed a partir de las visualizaciones de YouTube. No es una métrica proporcionada por YouTube.",
     "postsLabel": "Publicaciones atípicas",
     "loadError": "No se pudieron cargar las publicaciones atípicas"
   },

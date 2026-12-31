@@ -146,10 +146,12 @@ describe('usePostDetailState', () => {
 
   async function renderWithEngagementRate(
     avgEngagementRate: number | undefined,
+    platform = 'instagram',
   ) {
     mockFindOne.mockResolvedValue({
       avgEngagementRate,
       category: PostCategory.VIDEO,
+      platform,
       children: [],
       id: 'post-1',
       ingredients: [],
@@ -189,6 +191,14 @@ describe('usePostDetailState', () => {
     expect(
       result.current.analyticsStats.find((stat) => stat.label === 'Engagement'),
     ).toMatchObject({ value: '13.0%' });
+  });
+
+  it('omits a stored engagement percentage for YouTube and keeps its views', async () => {
+    const { result } = await renderWithEngagementRate(13, 'youtube');
+    const labels = result.current.analyticsStats.map((stat) => stat.label);
+
+    expect(labels).not.toContain('Engagement');
+    expect(labels).toContain('Views');
   });
 
   it('displays a zero API engagement percentage', async () => {
