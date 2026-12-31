@@ -329,6 +329,7 @@ export * from './models/model-scan-report.interface';
 export * from './models/models-context.interface';
 export * from './models/trainings-context.interface';
 export * from './notifications/activity-alert-policy.interface';
+export * from './notifications/agent-wake.interface';
 export * from './notifications/notification-inbox.interface';
 export * from './notifications/notification-preference.interface';
 export * from './notifications/system-notification-destination.interface';

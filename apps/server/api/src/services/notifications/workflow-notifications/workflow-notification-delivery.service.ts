@@ -2,6 +2,8 @@ import { isHeldToAssignedBrands } from '@api/authorization/brand-access/held-to-
 import { AgentReportDeliveryService } from '@api/services/agent-reports/agent-report-delivery.service';
 import { EmailMediaUrlService } from '@api/services/email-media/email-media-url.service';
 import { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
+import { AgentWakeDeliveryError } from '@api/services/notifications/agent-wake/agent-wake-delivery.error';
+import { AgentWakeDeliveryService } from '@api/services/notifications/agent-wake/agent-wake-delivery.service';
 import {
   ChannelDeliveryError,
   EmailDeliveryError,
@@ -83,6 +85,8 @@ export class WorkflowNotificationDeliveryService {
     private readonly pushDelivery?: PushDeliveryService,
     @Optional()
     private readonly emailMedia?: EmailMediaUrlService,
+    @Optional()
+    private readonly agentWakes?: AgentWakeDeliveryService,
   ) {}
 
   /**
@@ -228,6 +232,10 @@ export class WorkflowNotificationDeliveryService {
       await this.deliverPush(deliveryId, recipient);
       return;
     }
+    if (recipient.channel === 'agent') {
+      await this.deliverAgentWake(deliveryId, recipient);
+      return;
+    }
     if (await this.deliverAgentMessagingReport(deliveryId, recipient)) return;
     if (
       recipient.topic === COLLABORATION_NOTIFICATION_TOPIC ||
@@ -342,6 +350,41 @@ export class WorkflowNotificationDeliveryService {
       await this.recordFailure(
         deliveryId,
         recipient.organizationId,
+        recipient.attemptCount,
+        error,
+      );
+    }
+  }
+
+  /** Wakes the member's own agent through the link they connected. */
+  private async deliverAgentWake(
+    deliveryId: string,
+    recipient: RecipientDelivery,
+  ): Promise<void> {
+    const { organizationId } = recipient;
+    if (!this.agentWakes) {
+      await this.skip(deliveryId, organizationId, 'agent_wake_unavailable');
+      return;
+    }
+    try {
+      const outcome = await this.agentWakes.deliver(recipient);
+      if (outcome.status === 'skipped') {
+        await this.skip(deliveryId, organizationId, outcome.reason);
+        return;
+      }
+      await this.markDelivered(
+        deliveryId,
+        organizationId,
+        recipient.idempotencyKey,
+      );
+    } catch (error: unknown) {
+      if (error instanceof AgentWakeDeliveryError && !error.retryable) {
+        await this.failPermanently(deliveryId, organizationId, error.message);
+        return;
+      }
+      await this.recordFailure(
+        deliveryId,
+        organizationId,
         recipient.attemptCount,
         error,
       );

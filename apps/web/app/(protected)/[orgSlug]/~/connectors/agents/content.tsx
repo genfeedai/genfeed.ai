@@ -16,6 +16,7 @@ import ConnectSetupGuide from '@ui/feedback/connect-setup-guide/ConnectSetupGuid
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { SettingsModalTrail } from '@/features/settings/modal/settings-modal-trail.context';
 import ConnectorsAgentList from './agent-list';
+import AgentWakeSection from './agent-wake-section';
 
 /**
  * The agents Genfeed connects to as a list; picking one opens its setup
@@ -43,7 +44,12 @@ export default function ConnectorsAgentsContent() {
   };
 
   if (!client) {
-    return <ConnectorsAgentList onSelect={setClient} />;
+    return (
+      <div className="flex flex-col gap-6">
+        <ConnectorsAgentList onSelect={setClient} />
+        <AgentWakeSection />
+      </div>
+    );
   }
 
   const guide = buildConnectSetupGuide(client.id, {

@@ -66,5 +66,29 @@
     "lastDelivery": "Dernier envoi {date} · {status}",
     "nothingSentYet": "Rien n’a encore été envoyé",
     "sendTest": "Envoyer un test"
+  },
+  "agentWake": {
+    "title": "Réveiller mon agent",
+    "description": "Genfeed prévient votre propre agent quand un chat qu’il a lancé se termine, échoue ou attend une réponse, et quand une publication attend votre validation ou n’a pas pu être publiée. Il envoie un titre, un statut et un lien, jamais votre contenu.",
+    "link": "Lien privé",
+    "linkHelp": "Dans Grok Bot, ajoutez un déclencheur webhook à une routine et copiez son lien. Les autres agents fonctionnent s’ils acceptent un webhook avec une clé.",
+    "key": "Clé",
+    "keyHelp": "Enregistrée chiffrée et jamais réaffichée.",
+    "connect": "Connecter",
+    "replace": "Remplacer",
+    "connected": "Connecté",
+    "notReached": "Injoignable",
+    "sendTest": "Envoyer un test",
+    "disconnect": "Déconnecter",
+    "done": {
+      "save": "Votre agent est connecté. Envoyez un test pour le vérifier.",
+      "test": "Votre agent a accepté le test.",
+      "disconnect": "Votre agent est déconnecté."
+    },
+    "failed": {
+      "save": "L’agent n’a pas pu être connecté. Vérifiez le lien et la clé.",
+      "test": "Votre agent n’a pas accepté le test. Vérifiez le lien et la clé.",
+      "disconnect": "L’agent n’a pas pu être déconnecté. Réessayez."
+    }
   }
 }

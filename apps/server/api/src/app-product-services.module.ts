@@ -23,6 +23,7 @@ import { ContentOrchestrationModule } from '@api/services/content-orchestration/
 import { ExpertPathModule } from '@api/services/expert-path/expert-path.module';
 import { HiggsFieldModule } from '@api/services/integrations/higgsfield/higgsfield.module';
 import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
+import { AgentWakeModule } from '@api/services/notifications/agent-wake/agent-wake.module';
 import { PushDevicesModule } from '@api/services/notifications/push-devices/push-devices.module';
 import { SeoModule } from '@api/services/seo/seo.module';
 import { SkillWorkflowModule } from '@api/services/skill-executor/skill-executor.module';
@@ -53,6 +54,7 @@ import { Module } from '@nestjs/common';
     AiActionsModule,
     CoreModule,
     OpenRouterModule,
+    AgentWakeModule,
     PushDevicesModule,
     TwitterPipelineModule,
     XMentionAgentModule,

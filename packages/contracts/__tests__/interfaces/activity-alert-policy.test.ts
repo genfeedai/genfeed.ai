@@ -26,7 +26,10 @@ describe('activity alert policy map (#5197)', () => {
     expect(getActivityAlertPolicy(ActivityKey.POST_FAILED)).toEqual(
       expect.objectContaining({
         recipients: [
-          { channels: ['in_app', 'push', 'email'], recipient: 'actor' },
+          {
+            channels: ['in_app', 'push', 'email', 'agent'],
+            recipient: 'actor',
+          },
         ],
         topic: 'publishing.status',
       }),
@@ -161,6 +164,25 @@ describe('activity alert policy map (#5197)', () => {
     );
   });
 
+  it("wakes a member's agent only for work that waits for that member", () => {
+    const waking = Object.entries(ACTIVITY_ALERT_POLICIES).flatMap(
+      ([key, policy]) =>
+        policy.recipients
+          .filter((route) =>
+            (route.channels as readonly string[]).includes('agent'),
+          )
+          .map((route) => [key, route.recipient]),
+    );
+    expect(waking.sort()).toEqual(
+      [
+        [ActivityKey.DRAFTS_READY_FOR_REVIEW, 'actor'],
+        [ActivityKey.MCP_APPROVAL_REQUESTED, 'actor'],
+        [ActivityKey.POST_FAILED, 'actor'],
+        [ActivityKey.WORKFLOW_REVIEW_REQUESTED, 'actor'],
+      ].sort(),
+    );
+  });
+
   it('uses only known topics and channels', () => {
     for (const policy of Object.values(ACTIVITY_ALERT_POLICIES)) {
       expect(NOTIFICATION_TOPICS).toContain(policy.topic);
@@ -265,7 +287,7 @@ describe('activity alert policy map (#5197)', () => {
     expect(getActivityAlertPolicy(ActivityKey.DRAFTS_READY_FOR_REVIEW)).toEqual(
       {
         recipients: [
-          { channels: ['in_app', 'push'], recipient: 'actor' },
+          { channels: ['in_app', 'push', 'agent'], recipient: 'actor' },
           { channels: ['in_app', 'push'], recipient: 'organization-owner' },
         ],
         severity: 'info',

@@ -1,3 +1,4 @@
+import { CredentialCryptoService } from '@api/collections/credentials/services/credential-crypto.service';
 import { NewsletterProviderEventsService } from '@api/collections/newsletter-sends/services/newsletter-provider-events.service';
 import { SERVER_TOKENS } from '@api/server.dependencies';
 import { ActivityRecordingModule } from '@api/services/activity-recording/activity-recording.module';
@@ -8,6 +9,8 @@ import { EmailPerformanceService } from '@api/services/email-performance/email-p
 import { EmailPerformanceReportService } from '@api/services/email-performance/email-performance-report.service';
 import { LifecycleEmailDeliveryService } from '@api/services/lifecycle-emails/lifecycle-email-delivery.service';
 import { SystemEmailEligibilityService } from '@api/services/lifecycle-emails/system-email-eligibility.service';
+import { AgentWakeDeliveryService } from '@api/services/notifications/agent-wake/agent-wake-delivery.service';
+import { AgentWakeTargetsService } from '@api/services/notifications/agent-wake/agent-wake-targets.service';
 import { NotificationInboxService } from '@api/services/notifications/inbox/notification-inbox.service';
 import { NotificationsService } from '@api/services/notifications/notifications.service';
 import { PushDevicesService } from '@api/services/notifications/push-devices/push-devices.service';
@@ -23,6 +26,7 @@ import { ConfigModule } from '@libs/config/config.module';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerModule } from '@libs/logger/logger.module';
 import { LoggerService } from '@libs/logger/logger.service';
+import { HttpModule } from '@nestjs/axios';
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 
@@ -42,8 +46,11 @@ import { Module } from '@nestjs/common';
     SocialReplyNotificationService,
     WorkflowNotificationDeliveryService,
     WorkflowNotificationQueueService,
+    AgentWakeDeliveryService,
+    AgentWakeTargetsService,
   ],
   imports: [
+    HttpModule,
     ActivityRecordingModule,
     AgentReportDeliveryModule,
     ConfigModule,
@@ -59,6 +66,9 @@ import { Module } from '@nestjs/common';
     }),
   ],
   providers: [
+    AgentWakeDeliveryService,
+    AgentWakeTargetsService,
+    CredentialCryptoService,
     EmailPerformanceService,
     NewsletterProviderEventsService,
     EmailPerformanceReportService,

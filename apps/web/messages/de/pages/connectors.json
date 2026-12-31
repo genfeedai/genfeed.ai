@@ -66,5 +66,29 @@
     "lastDelivery": "Letzte Zustellung {date} · {status}",
     "nothingSentYet": "Noch nichts gesendet",
     "sendTest": "Test senden"
+  },
+  "agentWake": {
+    "title": "Meinen Agenten wecken",
+    "description": "Genfeed meldet Ihrem eigenen Agenten, wenn ein von ihm gestarteter Chat fertig ist, fehlschlägt oder eine Antwort braucht, und wenn ein Beitrag auf Ihre Freigabe wartet oder nicht veröffentlicht werden konnte. Gesendet werden Titel, Status und Link, nie Ihre Inhalte.",
+    "link": "Privater Link",
+    "linkHelp": "Fügen Sie in Grok Bot einer Routine einen Webhook-Auslöser hinzu und kopieren Sie den Link. Andere Agenten funktionieren, wenn sie einen Webhook mit Schlüssel annehmen.",
+    "key": "Schlüssel",
+    "keyHelp": "Wird verschlüsselt gespeichert und nie wieder angezeigt.",
+    "connect": "Verbinden",
+    "replace": "Ersetzen",
+    "connected": "Verbunden",
+    "notReached": "Nicht erreicht",
+    "sendTest": "Test senden",
+    "disconnect": "Trennen",
+    "done": {
+      "save": "Ihr Agent ist verbunden. Senden Sie einen Test, um ihn zu prüfen.",
+      "test": "Ihr Agent hat den Test angenommen.",
+      "disconnect": "Ihr Agent ist getrennt."
+    },
+    "failed": {
+      "save": "Der Agent konnte nicht verbunden werden. Prüfen Sie Link und Schlüssel.",
+      "test": "Ihr Agent hat den Test nicht angenommen. Prüfen Sie Link und Schlüssel.",
+      "disconnect": "Der Agent konnte nicht getrennt werden. Versuchen Sie es erneut."
+    }
   }
 }
