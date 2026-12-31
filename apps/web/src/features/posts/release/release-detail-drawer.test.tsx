@@ -1,5 +1,4 @@
 import {
-  ContextSidebarHeaderOutlet,
   ContextSidebarOutlet,
   ContextSidebarProvider,
   useContextSidebar,
@@ -26,6 +25,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
+import SidebarViewSwitcher from '@/components/sidebar-views/SidebarViewSwitcher';
 import {
   RELEASE_RESCHEDULE_ACTION,
   RELEASE_RESUME_ACTION,
@@ -144,11 +144,17 @@ function CloseControl() {
   );
 }
 
+/** Stands in for the side panel's tab row. */
+function HostViews() {
+  const views = useContextSidebar()?.views;
+  return views ? <SidebarViewSwitcher {...views} /> : null;
+}
+
 function SidebarFrame({ children }: { children: ReactElement }) {
   return (
     <ContextSidebarProvider>
       <CloseControl />
-      <ContextSidebarHeaderOutlet testId="context-sidebar-header-actions" />
+      <HostViews />
       <ContextSidebarOutlet testId="context-sidebar-outlet" />
       {children}
     </ContextSidebarProvider>
@@ -635,7 +641,7 @@ describe('ReleaseDetailDrawer', () => {
     expect(screen.getByText('Series slot')).toBeInTheDocument();
   });
 
-  it('keeps History behind the more-actions menu', async () => {
+  it('gives History a view of its own', async () => {
     const user = userEvent.setup();
     renderDrawer(
       {
@@ -658,8 +664,7 @@ describe('ReleaseDetailDrawer', () => {
       'preview',
     );
 
-    await user.click(screen.getByRole('button', { name: 'More actions' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'History' }));
+    await user.click(screen.getByRole('button', { name: 'History' }));
 
     const history = screen.getByTestId('release-history-view');
     expect(history).toHaveTextContent('Instagram');
@@ -667,7 +672,7 @@ describe('ReleaseDetailDrawer', () => {
     expect(history).toHaveTextContent('Retry 1');
   });
 
-  it('offers Open post as a button beside the view switcher', () => {
+  it('offers Open post beside the status', () => {
     renderDrawer({}, null, 'preview');
 
     expect(screen.getByRole('link', { name: 'Open post' })).toHaveAttribute(

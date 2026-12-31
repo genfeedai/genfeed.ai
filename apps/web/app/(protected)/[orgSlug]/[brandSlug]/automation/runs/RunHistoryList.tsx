@@ -216,7 +216,6 @@ export default function RunHistoryList({
             : {
                 getId: (execution) => execution.id,
                 getTitle: getRunLabel,
-                hasOwnTitle: true,
                 kind: 'run',
                 render: (execution) => (
                   <RunInspector

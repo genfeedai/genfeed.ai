@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 
 /** What a page can put in the shell's context sidebar. */
 export type ContextSidebarSelectionKind =
@@ -36,8 +36,6 @@ export type ContextSidebarSelectionKind =
 export type ContextSidebarSelectionOrigin = 'automatic' | 'user';
 
 export interface ContextSidebarSelection {
-  /** The page's own content starts with the title, so the panel adds none. */
-  readonly hasOwnTitle?: boolean;
   readonly id: string;
   /** `false` keeps the desktop sidebar closed until the topbar toggle opens it. */
   readonly isOpenByDefault?: boolean;
@@ -52,13 +50,21 @@ export interface ContextSidebarRegistration {
   readonly selection: ContextSidebarSelection;
 }
 
-/**
- * Where a selected page puts controls in the sidebar header: the title row
- * (section menu, Preview, Remove), one node per rail or drawer.
- */
-export type ContextSidebarHeaderTargets = Readonly<
-  Record<'desktop' | 'mobile', HTMLElement | null>
->;
+/** One view of the selected record, a tab of the side panel's top row. */
+export interface ContextSidebarView {
+  readonly icon: ComponentType<{ className?: string }>;
+  readonly id: string;
+  readonly label: string;
+}
+
+export interface ContextSidebarViews {
+  readonly activeView: string;
+  /** Names the group for screen readers. */
+  readonly label: string;
+  readonly onViewChange: (view: string) => void;
+  readonly testId?: string;
+  readonly views: readonly ContextSidebarView[];
+}
 
 export interface ContextSidebarContextValue {
   /** Closes the sidebar and hands the close to the page (usually a deselect). */
@@ -73,12 +79,9 @@ export interface ContextSidebarContextValue {
     registration: ContextSidebarRegistration,
   ) => () => void;
   readonly selection: ContextSidebarSelection | null;
-  /** Header nodes the selected page portals its controls into, per rail or drawer. */
-  readonly headerTargets: ContextSidebarHeaderTargets;
-  readonly setHeaderTarget: (
-    mode: 'desktop' | 'mobile',
-    element: HTMLElement | null,
-  ) => void;
+  /** The selected record's views, or `null` when it has only one. */
+  readonly views: ContextSidebarViews | null;
+  readonly registerViews: (views: ContextSidebarViews) => () => void;
   readonly setDesktopTarget: (element: HTMLElement | null) => void;
   readonly setIsMobileOpen: (isMobileOpen: boolean) => void;
   readonly setMobileTarget: (element: HTMLElement | null) => void;
@@ -108,16 +111,6 @@ export interface ContextSidebarPanelProps {
 export interface ContextSidebarOutletProps {
   readonly className?: string;
   /** The rail outlet, or the drawer outlet used below `md`. */
-  readonly target?: 'desktop' | 'mobile';
-  readonly testId?: string;
-}
-
-export interface ContextSidebarHeaderSlotProps {
-  readonly children: ReactNode;
-}
-
-export interface ContextSidebarHeaderOutletProps {
-  readonly className?: string;
   readonly target?: 'desktop' | 'mobile';
   readonly testId?: string;
 }

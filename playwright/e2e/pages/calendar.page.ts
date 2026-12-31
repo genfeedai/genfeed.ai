@@ -39,11 +39,9 @@ export class CalendarPage {
 
   // Modal
   readonly postModal: Locator;
-  readonly postSidebarTitle: Locator;
   readonly modalCloseButton: Locator;
   readonly viewDetailsButton: Locator;
-  readonly postMoreActionsButton: Locator;
-  readonly postDetailsViewButton: Locator;
+  readonly postDetailsViewTab: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -98,27 +96,16 @@ export class CalendarPage {
     // (`ReleaseDetailDrawer` registers it as a `post` selection). At >=1280px
     // that is the desktop rail, not a dialog; below it the same content is a
     // drawer. The panel unmounts on close, so it is the visibility signal.
-    // It has no "View Details" control. Its view switcher is icon-only in the
-    // sidebar header (Preview, Settings, Analytics, then a "..." menu), and the
-    // one navigation affordance is the menu's "Open editor" link
-    // (`pages.publishing.release.openEditor`). See #5381.
+    // Its views (Preview, Settings, Analytics, History) are tabs of the side
+    // panel, and "Open post" in the body goes to the post's own page.
     this.postModal = page.locator('[data-testid="release-detail-panel"]');
-    this.postSidebarTitle = page.locator(
-      '[data-testid="context-sidebar-title"]',
-    );
     // The top bar's side panel toggle closes it on every page.
     this.modalCloseButton = page.locator(
       '[data-testid="topbar-side-panel-toggle"]',
     );
-    const postHeaderActions = page.getByTestId(
-      'context-sidebar-header-actions',
-    );
-    this.postMoreActionsButton = postHeaderActions.getByRole('button', {
-      name: 'More actions',
-    });
-    this.postDetailsViewButton = postHeaderActions.getByRole('button', {
-      name: 'Settings',
-    });
+    this.postDetailsViewTab = page
+      .getByRole('complementary', { name: 'Side Panel' })
+      .getByRole('tab', { name: 'Settings' });
     this.viewDetailsButton = page.getByRole('link', {
       name: 'Open post',
     });
@@ -256,9 +243,14 @@ export class CalendarPage {
     await event.getByRole('button', { name: 'Open post' }).click();
   }
 
+  /** Each view tab of the open post closes it, by its title. */
+  closePostButton(title: string): Locator {
+    return this.page.getByRole('button', { name: `Close ${title}` });
+  }
+
   /** Swaps the sidebar from the post preview to its details and channels. */
   async openPostDetails(): Promise<void> {
-    await this.postDetailsViewButton.click();
+    await this.postDetailsViewTab.click();
   }
 
   // ── Assertions ─────────────────────────────────────────

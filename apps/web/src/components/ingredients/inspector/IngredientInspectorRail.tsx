@@ -1,7 +1,6 @@
 'use client';
 
 import { usePostModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
-import { ContextSidebarHeaderSlot } from '@genfeedai/contexts/ui/context-sidebar-context';
 import {
   ButtonSize,
   ButtonVariant,
@@ -300,55 +299,6 @@ export default function IngredientInspectorRail({
         className,
       )}
     >
-      {/* The asset's actions live in the sidebar header, beside its title. A
-          failed generation has nothing to preview. */}
-      <ContextSidebarHeaderSlot>
-        {onOpenPreview &&
-        !isAudio &&
-        !modelUrl &&
-        shelf !== LibraryShelf.FAILED ? (
-          <Button
-            ariaLabel={translate('openPreview')}
-            data-testid="library-open-preview"
-            icon={<Maximize2 className="size-4" />}
-            onClick={onOpenPreview}
-            size={ButtonSize.ICON}
-            tooltip={translate('openPreview')}
-            variant={ButtonVariant.GHOST}
-            withWrapper={false}
-          />
-        ) : null}
-        <IngredientQuickActions
-          align="end"
-          isDeleting={loadingStates.isDeleting}
-          isDownloading={loadingStates.isDownloading}
-          isHeaderEmbedded
-          isPublishing={loadingStates.isPublishing}
-          isRestoring={loadingStates.isRestoring}
-          onDelete={handlers.handleDelete}
-          onRestore={handlers.handleRestore}
-          onDownload={handlers.handleDownload}
-          onCreateVariation={
-            isPlaygroundAvailable &&
-            ingredient.category === IngredientCategory.IMAGE
-              ? handleCreateVariation
-              : undefined
-          }
-          onMultiply={
-            isPlaygroundAvailable && brandId ? handleMultiply : undefined
-          }
-          onPublish={handlers.handlePublish}
-          onRename={handleRename}
-          onSeeDetails={detailHref ? handleSeeDetails : undefined}
-          onShare={handlers.handleShare}
-          onUsePrompt={
-            isAgentAvailable && ingredient.promptText
-              ? handleUsePrompt
-              : undefined
-          }
-          selectedIngredient={ingredient}
-        />
-      </ContextSidebarHeaderSlot>
       {isAudio && shelf !== LibraryShelf.FAILED ? (
         <MediaPlayer
           src={audioUrl}
@@ -398,6 +348,55 @@ export default function IngredientInspectorRail({
           ) : null}
         </div>
       ) : null}
+
+      {/* A failed generation has nothing to preview. */}
+      <div className="flex flex-wrap items-center gap-1">
+        {onOpenPreview &&
+        !isAudio &&
+        !modelUrl &&
+        shelf !== LibraryShelf.FAILED ? (
+          <Button
+            ariaLabel={translate('openPreview')}
+            data-testid="library-open-preview"
+            icon={<Maximize2 className="size-4" />}
+            onClick={onOpenPreview}
+            size={ButtonSize.ICON}
+            tooltip={translate('openPreview')}
+            variant={ButtonVariant.GHOST}
+            withWrapper={false}
+          />
+        ) : null}
+        <IngredientQuickActions
+          align="start"
+          isDeleting={loadingStates.isDeleting}
+          isDownloading={loadingStates.isDownloading}
+          isHeaderEmbedded
+          isPublishing={loadingStates.isPublishing}
+          isRestoring={loadingStates.isRestoring}
+          onDelete={handlers.handleDelete}
+          onRestore={handlers.handleRestore}
+          onDownload={handlers.handleDownload}
+          onCreateVariation={
+            isPlaygroundAvailable &&
+            ingredient.category === IngredientCategory.IMAGE
+              ? handleCreateVariation
+              : undefined
+          }
+          onMultiply={
+            isPlaygroundAvailable && brandId ? handleMultiply : undefined
+          }
+          onPublish={handlers.handlePublish}
+          onRename={handleRename}
+          onSeeDetails={detailHref ? handleSeeDetails : undefined}
+          onShare={handlers.handleShare}
+          onUsePrompt={
+            isAgentAvailable && ingredient.promptText
+              ? handleUsePrompt
+              : undefined
+          }
+          selectedIngredient={ingredient}
+        />
+      </div>
 
       <div className="flex flex-col gap-2">
         <IngredientMetadataFields key={ingredient.id} ingredient={ingredient} />

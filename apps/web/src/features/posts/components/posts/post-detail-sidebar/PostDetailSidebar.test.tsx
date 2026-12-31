@@ -21,12 +21,11 @@ vi.mock('@/features/posts/detail/components/PublishedPostPerformance', () => ({
   ),
 }));
 
-vi.mock('./PostSidebarLinks', () => ({
-  default: ({ isPublished }: { isPublished: boolean }) => (
-    <section aria-label="Links">
-      {isPublished ? 'Link clicks' : 'Link tracking'}
-    </section>
-  ),
+vi.mock('./PostSidebarLinkStats', () => ({
+  default: () => <p>Link clicks</p>,
+}));
+vi.mock('./PostSidebarLinkTracking', () => ({
+  default: () => <p>Link tracking</p>,
 }));
 
 vi.mock('next-intl', async () => {
@@ -140,6 +139,9 @@ vi.mock(
     },
   }),
 );
+
+const openSchedule = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
 
 const baseProps: PostDetailSidebarProps = {
   analyticsStats: [],
@@ -320,7 +322,7 @@ describe('PostDetailSidebar', () => {
     expect(screen.queryByText('Delivered')).not.toBeInTheDocument();
   });
 
-  it('shows the preview with Publish and switches sections from the header icons', async () => {
+  it('gives the post, its schedule and its checks a view each', async () => {
     const user = userEvent.setup();
     const post = {
       id: 'post-1',
@@ -349,20 +351,28 @@ describe('PostDetailSidebar', () => {
       expect(view).toHaveTextContent('');
     }
     expect(screen.getByText('Preview body')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Publish' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Post' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(screen.getByTestId('post-when-dock')).toBeVisible();
+    expect(screen.getByText('Link tracking')).toBeVisible();
+    // Clicks cannot exist before the post is live.
+    expect(screen.queryByText('Link clicks')).toBeNull();
+    expect(screen.queryByTestId('post-when-dock')).toBeNull();
     expect(screen.queryByTestId('evaluation-row')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Schedule' }));
+
+    expect(screen.getByTestId('post-when-dock')).toBeVisible();
+    // The post stays mounted so TikTok readiness survives the switch.
+    expect(screen.getByText('Preview body')).not.toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Checks' }));
 
     // The section starts right under the header, not below a tall preview.
     expect(screen.getByText('Preview body')).not.toBeVisible();
     expect(screen.getByTestId('evaluation-row')).toBeVisible();
-    // Publish stays mounted so TikTok readiness survives the tab switch.
-    expect(screen.getByTestId('post-when-dock')).not.toBeVisible();
+    expect(screen.queryByTestId('post-when-dock')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Engagement' }));
 
@@ -397,10 +407,12 @@ describe('PostDetailSidebar', () => {
       'https://example.com/post',
     );
     expect(screen.queryByRole('button', { name: 'Engagement' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Performance' }));
 
     expect(screen.getByText('Measured post-1')).toBeVisible();
+    expect(screen.getByText('Link clicks')).toBeVisible();
     expect(screen.getByRole('region', { name: 'Performance' })).toBeVisible();
     expect(screen.queryByText('Estimated Engagement')).toBeNull();
   });
@@ -475,16 +487,13 @@ describe('PostDetailSidebar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Checks' }));
 
-    expect(screen.getByText('SEO score')).toBeInTheDocument();
-    expect(screen.getByText('76')).toBeInTheDocument();
-    expect(
-      screen.queryByText('Add a more specific title.'),
-    ).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle SEO details' }));
+    expect(screen.getByRole('meter', { name: 'SEO' })).toHaveAttribute(
+      'aria-valuenow',
+      '76',
+    );
     expect(screen.getByText('Add a more specific title.')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Re-score SEO' }));
+    fireEvent.click(screen.getByRole('button', { name: 'SEO: Score again' }));
 
     expect(onScoreSeo).toHaveBeenCalledTimes(1);
   });
@@ -509,7 +518,7 @@ describe('PostDetailSidebar', () => {
 
     expect(screen.getByTestId('evaluation-row')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }));
 
     expect(screen.queryByTestId('evaluation-row')).not.toBeInTheDocument();
   });
@@ -530,6 +539,7 @@ describe('PostDetailSidebar', () => {
       />,
     );
 
+    openSchedule();
     expect(screen.getByRole('button', { name: 'Publish now' })).toBeDisabled();
     expect(screen.getByTestId('post-when-readiness')).toHaveTextContent(
       'Connect a channel to publish',
@@ -559,7 +569,8 @@ describe('PostDetailSidebar', () => {
       />,
     );
 
-    // The dock still blocks publishing until the pick lands.
+    // Publishing stays blocked until the pick lands.
+    openSchedule();
     expect(screen.getByTestId('post-when-readiness')).toHaveTextContent(
       'Connect a channel to publish',
     );
@@ -588,6 +599,7 @@ describe('PostDetailSidebar', () => {
       />,
     );
 
+    openSchedule();
     expect(screen.getByRole('button', { name: 'Publish now' })).toBeDisabled();
     expect(screen.getByTestId('post-when-readiness')).toHaveTextContent(
       'Reconnect the channel to publish',
@@ -615,6 +627,7 @@ describe('PostDetailSidebar', () => {
     );
 
     expect(screen.getByText('TikTok publishing settings')).toBeVisible();
+    openSchedule();
     expect(screen.getByRole('button', { name: 'Publish now' })).toBeDisabled();
     expect(screen.getByTestId('post-when-readiness')).toHaveTextContent(
       'Finish TikTok settings',
@@ -632,10 +645,9 @@ describe('PostDetailSidebar', () => {
       />,
     );
 
+    openSchedule();
     expect(screen.getByRole('button', { name: 'Publish now' })).toBeEnabled();
-    expect(screen.getByTestId('post-when-readiness')).toHaveTextContent(
-      'Ready',
-    );
+    expect(screen.queryByTestId('post-when-readiness')).toBeNull();
     expect(onTikTokReadinessChange).toHaveBeenLastCalledWith(true);
   });
 
@@ -920,6 +932,7 @@ describe('PostDetailSidebar', () => {
       />,
     );
 
+    openSchedule();
     expect(
       screen.getByRole('button', {
         name: 'More TikTok publishing options',

@@ -121,7 +121,7 @@ export default function ReleaseDetailsView({
             {translate('details.status')}
           </DefinitionTerm>
           <DefinitionDetail>
-            <Badge variant={badgeVariantForTone(statusBadge.tone)}>
+            <Badge shape="text" variant={badgeVariantForTone(statusBadge.tone)}>
               {statusBadge.label}
             </Badge>
           </DefinitionDetail>
@@ -242,7 +242,10 @@ export default function ReleaseDetailsView({
                     platform={target.platform}
                   />
                   {target.executionState !== TargetExecutionState.FAILED && (
-                    <Badge variant={badgeVariantForTone(validation.tone)}>
+                    <Badge
+                      shape="text"
+                      variant={badgeVariantForTone(validation.tone)}
+                    >
                       {validation.label}
                     </Badge>
                   )}

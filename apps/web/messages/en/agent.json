@@ -347,15 +347,14 @@
     "publishViaTikTokAppDescription": "Add TikTok-licensed music or make final edits before publishing.",
     "published": "Published",
     "publishing": "Publishing…",
-    "ready": "Ready",
     "reconnectChannel": "Reconnect the channel to publish",
     "reconnectChannelAction": "Reconnect channel",
     "saving": "Saving…",
     "schedule": "Schedule",
-    "scheduledTime": "Scheduled time",
     "view": "View",
     "viewOn": "View on {platform}",
-    "when": "When"
+    "when": "When",
+    "reschedule": "Reschedule"
   },
   "publishPostCard": {
     "awaitingResult": "Still publishing. This card updates when it finishes.",

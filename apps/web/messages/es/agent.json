@@ -347,15 +347,14 @@
     "publishViaTikTokAppDescription": "Añade música con licencia de TikTok o haz los últimos retoques antes de publicar.",
     "published": "Publicado",
     "publishing": "Publicando…",
-    "ready": "Listo",
     "reconnectChannel": "Reconecta el canal para publicar",
     "reconnectChannelAction": "Reconectar canal",
     "saving": "Guardando…",
     "schedule": "Programar",
-    "scheduledTime": "Hora programada",
     "view": "Ver",
     "viewOn": "Ver en {platform}",
-    "when": "Cuándo"
+    "when": "Cuándo",
+    "reschedule": "Reprogramar"
   },
   "publishPostCard": {
     "awaitingResult": "Aún se está publicando. Esta tarjeta se actualiza cuando termine.",

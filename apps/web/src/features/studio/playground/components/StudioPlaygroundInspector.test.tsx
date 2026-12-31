@@ -3,8 +3,8 @@ import {
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
 import {
-  ContextSidebarHeaderOutlet,
   ContextSidebarProvider,
+  useContextSidebar,
 } from '@genfeedai/contexts/ui/context-sidebar-context';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type { IIngredient, IPost } from '@genfeedai/contracts/interfaces';
@@ -20,6 +20,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import SidebarViewSwitcher from '@/components/sidebar-views/SidebarViewSwitcher';
 import type { StudioPlaygroundJob } from '@/features/studio/playground/types';
 import StudioPlaygroundInspector from './StudioPlaygroundInspector';
 
@@ -169,6 +170,16 @@ const recipeJob = {
   status: IngredientStatus.GENERATED,
   type: 'image' as const,
 };
+
+// Stands in for the side panel's tab row.
+function HostViews() {
+  const views = useContextSidebar()?.views;
+  return views ? (
+    <div data-testid="host-views">
+      <SidebarViewSwitcher {...views} />
+    </div>
+  ) : null;
+}
 
 describe('StudioPlaygroundInspector', () => {
   beforeEach(() => {
@@ -904,22 +915,21 @@ describe('StudioPlaygroundInspector', () => {
     );
 
     expect(screen.queryByRole('radio')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'View: Recipe' }));
-    expect(
-      screen.getAllByRole('menuitemradio').map((item) => item.textContent),
-    ).toEqual(['Recipe', 'Used in', 'History']);
-    // The sidebar header owns the title and close; the panel has neither.
+    for (const name of ['Recipe', 'Used in', 'History']) {
+      expect(screen.getByRole('button', { name })).toBeVisible();
+    }
+    // The side panel's tab row owns the title and close; the panel has neither.
     expect(screen.queryByRole('button', { name: /close/i })).toBeNull();
   });
 
-  describe('in the context sidebar header', () => {
+  describe('in the context sidebar', () => {
     function renderInSidebar(
       job: typeof recipeJob,
       onRemove?: (job: StudioPlaygroundJob) => void,
     ) {
       return render(
         <ContextSidebarProvider>
-          <ContextSidebarHeaderOutlet testId="header-actions" />
+          <HostViews />
           <StudioPlaygroundInspector
             job={job}
             onOpenPreview={vi.fn()}
@@ -934,17 +944,18 @@ describe('StudioPlaygroundInspector', () => {
       );
     }
 
-    it('puts the section menu and the preview button in the header, not the body', () => {
+    it('gives its sections to the host and keeps the preview button in the body', () => {
       renderInSidebar(recipeJob);
 
-      const actions = within(screen.getByTestId('header-actions'));
+      const host = within(screen.getByTestId('host-views'));
+      expect(host.getByRole('button', { name: 'Recipe' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect(host.queryByRole('button', { name: 'Open preview' })).toBeNull();
       expect(
-        actions.getByRole('button', { name: 'View: Recipe' }),
+        screen.getByRole('button', { name: 'Open preview' }),
       ).toBeVisible();
-      expect(
-        actions.getByRole('button', { name: 'Open preview' }),
-      ).toBeVisible();
-      expect(screen.queryByRole('radio')).toBeNull();
     });
 
     it('offers Remove and no preview for a failed generation', async () => {
@@ -952,11 +963,8 @@ describe('StudioPlaygroundInspector', () => {
       const failedJob = { ...recipeJob, status: IngredientStatus.FAILED };
       renderInSidebar(failedJob, onRemove);
 
-      const actions = within(screen.getByTestId('header-actions'));
-      expect(
-        actions.queryByRole('button', { name: 'Open preview' }),
-      ).toBeNull();
-      await userEvent.click(actions.getByRole('button', { name: /^Remove/ }));
+      expect(screen.queryByRole('button', { name: 'Open preview' })).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: /^Remove/ }));
       expect(onRemove).toHaveBeenCalledWith(failedJob);
     });
 
@@ -964,7 +972,7 @@ describe('StudioPlaygroundInspector', () => {
       renderInSidebar(recipeJob, vi.fn());
 
       expect(
-        within(screen.getByTestId('header-actions')).queryByRole('button', {
+        screen.queryByRole('button', {
           name: /^Remove/,
         }),
       ).toBeNull();
@@ -1254,10 +1262,7 @@ describe('StudioPlaygroundInspector', () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'View: Recipe' }));
-    await userEvent.click(
-      screen.getByRole('menuitemradio', { name: 'Used in' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Used in' }));
 
     await waitFor(() =>
       expect(
@@ -1285,10 +1290,7 @@ describe('StudioPlaygroundInspector', () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'View: Recipe' }));
-    await userEvent.click(
-      screen.getByRole('menuitemradio', { name: 'History' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'History' }));
 
     expect(
       screen.getByRole('button', { name: 'Sibling output' }),
@@ -1457,12 +1459,7 @@ describe('StudioPlaygroundInspector', () => {
     }
 
     async function openUsedIn() {
-      await userEvent.click(
-        screen.getByRole('button', { name: 'View: Recipe' }),
-      );
-      await userEvent.click(
-        screen.getByRole('menuitemradio', { name: 'Used in' }),
-      );
+      await userEvent.click(screen.getByRole('button', { name: 'Used in' }));
     }
 
     it('paints the cached receipt and posts at once when the asset is reopened', async () => {

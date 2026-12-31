@@ -84,6 +84,8 @@ export const badgeVariants = cva(
       shape: {
         default: '',
         pill: 'rounded-full',
+        /** A status as coloured text alone: no fill, no border, no icon. */
+        text: '',
       },
       size: {
         default: '',

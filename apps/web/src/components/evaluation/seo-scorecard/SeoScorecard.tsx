@@ -9,12 +9,12 @@ import type {
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
+import type { ScoreGaugeTone } from '@ui/display/score-gauge/ScoreGauge';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Progress } from '@ui/primitives/progress';
 import { Separator } from '@ui/primitives/separator';
 import {
-  ChevronDown,
   CircleAlert,
   CircleCheck,
   CircleDot,
@@ -22,7 +22,9 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import CheckRow, {
+  MAX_CHECK_FIXES,
+} from '@/components/evaluation/check-row/CheckRow';
 
 const DETERMINISTIC_CHECK_IDS = [
   'title_length',
@@ -77,17 +79,24 @@ export interface SeoScorecardProps {
   variant?: 'card' | 'embedded';
 }
 
-function getScoreTone(score: number): string {
+const SCORE_TONE_CLASS: Record<ScoreGaugeTone, string> = {
+  destructive: 'text-destructive',
+  info: 'text-info',
+  success: 'text-success',
+  warning: 'text-warning',
+};
+
+function getScoreTone(score: number): ScoreGaugeTone {
   if (score >= 85) {
-    return 'text-success';
+    return 'success';
   }
   if (score >= 70) {
-    return 'text-info';
+    return 'info';
   }
   if (score >= 50) {
-    return 'text-warning';
+    return 'warning';
   }
-  return 'text-destructive';
+  return 'destructive';
 }
 
 function getCheckState(check: SeoCheck): CheckState {
@@ -229,7 +238,6 @@ export default function SeoScorecard({
   variant = 'card',
 }: SeoScorecardProps) {
   const translate = useTranslations('ui.seoScorecard');
-  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const resolvedScore =
     typeof score === 'number'
       ? formatScore(score)
@@ -275,102 +283,60 @@ export default function SeoScorecard({
   ) : undefined;
 
   if (variant === 'embedded') {
+    const suggestions = scorecard?.suggestions ?? [];
     return (
-      <div className="flex flex-col gap-2" data-testid="seo-row">
-        <div className="flex items-center gap-3">
-          <span className="min-w-0 flex-1 truncate text-sm font-medium">
-            {translate('seoScore')}
-          </span>
-          {hasScore ? (
-            <span
-              className={cn(
-                'text-sm font-semibold tabular-nums',
-                getScoreTone(resolvedScore),
-              )}
-            >
-              {resolvedScore}
-              <span className="text-xs font-medium text-muted-foreground">
-                /100
-              </span>
-            </span>
-          ) : (
-            <span className="text-xs text-muted-foreground">
-              {translate('notScored')}
-            </span>
-          )}
-          {onScore ? (
-            <Button
-              ariaLabel={actionSeoLabel}
-              icon={<RefreshCw className="size-4" />}
-              isDisabled={scoreDisabled}
-              isLoading={isScoring}
-              label={isScoring ? translate('scoring') : actionLabel}
-              onClick={() => {
-                void onScore();
-              }}
-              size={ButtonSize.SM}
-              tooltip={
-                hasUnsavedChanges
-                  ? translate('saveBeforeScoringSeo')
-                  : actionSeoLabel
+      <CheckRow
+        action={
+          onScore
+            ? {
+                isDisabled: scoreDisabled,
+                label: hasScore ? translate('scoreAgain') : translate('score'),
+                onClick: () => void onScore(),
               }
-              variant={ButtonVariant.SECONDARY}
-            />
-          ) : null}
-        </div>
-        {hasUnsavedChanges ? (
-          <p className="text-xs text-warning">
-            {translate('saveBeforeScoring')}
-          </p>
-        ) : null}
-        {hasScore && scorecard ? (
-          <>
-            <Button
-              type="button"
-              onClick={() => setIsDetailsOpen(!isDetailsOpen)}
-              variant={ButtonVariant.GHOST}
-              size={ButtonSize.INLINE}
-              withWrapper={false}
-              ariaLabel={translate('toggleDetails')}
-              className="w-fit"
-            >
-              <ChevronDown
-                className={cn(
-                  'size-3.5 transition-transform',
-                  !isDetailsOpen && '-rotate-90',
-                )}
-              />
-              {translate('details')}
-            </Button>
-            {isDetailsOpen ? (
-              <div className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={resolvedScore >= 70 ? 'success' : 'warning'}>
-                    {ratingLabel}
-                  </Badge>
-                  {scorecard.meta?.targetKeyword ? (
-                    <Badge variant="outline">
-                      {scorecard.meta.targetKeyword}
-                    </Badge>
-                  ) : null}
-                  <span className="text-xs text-foreground/60">
-                    {translate('words', {
-                      count: scorecard.meta?.wordCount ?? 0,
-                    })}
-                  </span>
-                </div>
-                <SeoDimensionBars scorecard={scorecard} />
-                {deterministicChecks.length > 0 ? (
-                  <SeoChecks checks={deterministicChecks} />
+            : undefined
+        }
+        description={translate('rates')}
+        details={
+          scorecard ? (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                {scorecard.meta?.targetKeyword ? (
+                  <span>{scorecard.meta.targetKeyword}</span>
                 ) : null}
-                {scorecard.suggestions.length > 0 ? (
-                  <SeoSuggestions suggestions={scorecard.suggestions} />
-                ) : null}
+                <span>
+                  {translate('words', {
+                    count: scorecard.meta?.wordCount ?? 0,
+                  })}
+                </span>
               </div>
-            ) : null}
-          </>
-        ) : null}
-      </div>
+              <SeoDimensionBars scorecard={scorecard} />
+              {deterministicChecks.length > 0 ? (
+                <SeoChecks checks={deterministicChecks} />
+              ) : null}
+              {suggestions.length > MAX_CHECK_FIXES ? (
+                <SeoSuggestions
+                  suggestions={suggestions.slice(MAX_CHECK_FIXES)}
+                />
+              ) : null}
+            </div>
+          ) : undefined
+        }
+        detailsLabel={translate('details')}
+        fixes={suggestions}
+        name={translate('seo')}
+        notice={hasUnsavedChanges ? translate('saveBeforeScoring') : undefined}
+        rating={ratingLabel}
+        score={resolvedScore}
+        status={
+          isScoring
+            ? translate('scoring')
+            : !onScore && !hasScore
+              ? translate('notScored')
+              : undefined
+        }
+        testId="seo-row"
+        tone={getScoreTone(resolvedScore ?? 0)}
+      />
     );
   }
 
@@ -411,7 +377,7 @@ export default function SeoScorecard({
           <div
             className={cn(
               'text-4xl font-semibold',
-              getScoreTone(resolvedScore),
+              SCORE_TONE_CLASS[getScoreTone(resolvedScore)],
             )}
           >
             {resolvedScore}

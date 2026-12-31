@@ -718,18 +718,21 @@
   },
   "evaluationCard": {
     "persuasion": "Persuasión",
-    "qualityEvaluation": "Evaluación de la calidad",
     "running": "En curso…",
-    "failed": "Error",
     "notRun": "No ejecutada",
     "rerun": "Volver a ejecutar",
     "run": "Ejecutar",
-    "rerunEvaluation": "Volver a ejecutar la evaluación",
-    "runEvaluation": "Ejecutar la evaluación",
-    "toggleDetails": "Mostrar u ocultar los detalles de la evaluación",
     "details": "Detalles",
     "evaluationFailed": "La evaluación falló. Inténtalo de nuevo.",
-    "evaluatedPrefix": "Evaluada "
+    "evaluatedPrefix": "Evaluada ",
+    "quality": "Calidad",
+    "rates": "Evalúa la calidad técnica, el encaje con la marca, la interacción y la persuasión.",
+    "ratings": {
+      "excellent": "Excelente",
+      "good": "Bueno",
+      "needsWork": "Mejorable",
+      "poor": "Deficiente"
+    }
   },
   "scopeSwitcher": {
     "createUnavailable": "No se pueden crear organizaciones. Comprueba tu cuenta y el acceso a la red.",
@@ -1058,7 +1061,6 @@
     "downloadCover": "Descargar la portada"
   },
   "seoScorecard": {
-    "seoScore": "Puntuación SEO",
     "notScored": "Sin puntuar",
     "scoring": "Puntuando",
     "score": "Puntuar",
@@ -1066,7 +1068,6 @@
     "actionSeo": "{action} el SEO",
     "saveBeforeScoringSeo": "Guarda los cambios antes de puntuar el SEO",
     "saveBeforeScoring": "Guarda tus cambios antes de puntuar.",
-    "toggleDetails": "Mostrar u ocultar los detalles de SEO",
     "details": "Detalles",
     "words": "{count} palabras",
     "flesch": "Flesch {score}",
@@ -1092,7 +1093,10 @@
       "good": "Bueno",
       "needsWork": "Mejorable",
       "poor": "Deficiente"
-    }
+    },
+    "seo": "SEO",
+    "rates": "Evalúa palabras clave, estructura, legibilidad, metadatos, enlaces y medios.",
+    "scoreAgain": "Volver a puntuar"
   },
   "postRemoval": {
     "titleOne": "Eliminar publicación",
@@ -1177,8 +1181,9 @@
     },
     "tabsLabel": "Secciones de la publicación",
     "tabs": {
-      "publish": "Publicar",
+      "publish": "Publicación",
       "published": "Publicado",
+      "schedule": "Programar",
       "checks": "Comprobaciones",
       "engagement": "Interacción",
       "performance": "Rendimiento",
@@ -1233,10 +1238,8 @@
       "hint": "La publicación sigue en vivo en la red social. Solo la página de perfil de Genfeed deja de mostrarla."
     },
     "links": "Enlaces",
-    "linksTracked": "Con seguimiento",
-    "linksNotTracked": "Sin seguimiento",
-    "trackLinks": "Seguir los enlaces de esta publicación",
-    "trackLinksHelp": "Al publicar, los enlaces pasan a ser enlaces cortos que cuentan los clics. Si está desactivado, se publican tal como están escritos y los enlaces de YouTube quedan limpios.",
+    "trackLinks": "Seguir enlaces",
+    "trackLinksHelp": "Cuenta los clics cuando la publicación está en línea.",
     "trackLinksError": "No se pudo guardar el ajuste de enlaces.",
     "linkClicks": "Clics",
     "linkUniqueClicks": "Clics únicos",

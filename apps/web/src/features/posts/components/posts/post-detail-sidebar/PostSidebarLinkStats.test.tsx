@@ -8,7 +8,8 @@ import '@testing-library/jest-dom/vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import PostSidebarLinks from './PostSidebarLinks';
+import PostSidebarLinkStats from './PostSidebarLinkStats';
+import PostSidebarLinkTracking from './PostSidebarLinkTracking';
 
 const mocks = vi.hoisted(() => ({
   getResults: vi.fn(),
@@ -45,20 +46,27 @@ vi.mock('next-intl', async () => {
   return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
-function renderLinks(post: Partial<IPost>, isPublished = false) {
+const buildPost = (post: Partial<IPost>) =>
+  ({ id: 'post-1', status: PostStatus.DRAFT, ...post }) as IPost;
+
+function renderTracking(post: Partial<IPost>) {
   const onSaved = vi.fn();
-  render(
-    <PostSidebarLinks
-      isPublished={isPublished}
-      onSaved={onSaved}
-      post={{ id: 'post-1', status: PostStatus.DRAFT, ...post } as IPost}
-    />,
-    { wrapper: queryClientWrapper(createTestQueryClient()) },
-  );
+  render(<PostSidebarLinkTracking onSaved={onSaved} post={buildPost(post)} />, {
+    wrapper: queryClientWrapper(createTestQueryClient()),
+  });
   return { onSaved };
 }
 
-describe('PostSidebarLinks', () => {
+function renderStats(post: Partial<IPost>) {
+  render(
+    <PostSidebarLinkStats
+      post={buildPost({ status: PostStatus.PUBLIC, ...post })}
+    />,
+    { wrapper: queryClientWrapper(createTestQueryClient()) },
+  );
+}
+
+describe("a post's links", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.settings = { isLinkTrackingEnabled: true };
@@ -69,18 +77,18 @@ describe('PostSidebarLinks', () => {
 
   it('follows the organization until the post makes its own choice', () => {
     mocks.settings = { isLinkTrackingEnabled: false };
-    renderLinks({});
+    renderTracking({});
     expect(screen.getByRole('switch')).not.toBeChecked();
   });
 
   it("keeps the post's own choice over the organization's", () => {
     mocks.settings = { isLinkTrackingEnabled: false };
-    renderLinks({ isLinkTrackingEnabled: true });
+    renderTracking({ isLinkTrackingEnabled: true });
     expect(screen.getByRole('switch')).toBeChecked();
   });
 
   it('saves the choice on the post and refreshes it', async () => {
-    const { onSaved } = renderLinks({});
+    const { onSaved } = renderTracking({});
 
     await userEvent.click(screen.getByRole('switch'));
 
@@ -92,7 +100,7 @@ describe('PostSidebarLinks', () => {
 
   it('tells the user when the choice was not saved', async () => {
     mocks.patch.mockRejectedValueOnce(new Error('down'));
-    const { onSaved } = renderLinks({});
+    const { onSaved } = renderTracking({});
 
     await userEvent.click(screen.getByRole('switch'));
 
@@ -100,23 +108,36 @@ describe('PostSidebarLinks', () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it('shows the clicks of a published post without the switch', async () => {
-    renderLinks({ status: PostStatus.PUBLIC }, true);
+  it('asks for the clicks of the live post, never of the scheduled one', async () => {
+    renderTracking({ id: 'scheduled', status: PostStatus.SCHEDULED });
+    renderStats({ id: 'live' });
 
-    expect(await screen.findByText('31')).toBeInTheDocument();
-    expect(screen.getByText('17')).toBeInTheDocument();
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(await screen.findByText('31')).toBeVisible();
+    expect(mocks.getResults.mock.calls.map(([query]) => query.postId)).toEqual([
+      'live',
+    ]);
   });
 
-  it('shows clicks next to the switch on a scheduled post', async () => {
-    renderLinks({ status: PostStatus.SCHEDULED });
+  it('shows the clicks of a published post', async () => {
+    renderStats({});
 
-    expect(await screen.findByText('31')).toBeInTheDocument();
-    expect(screen.getByRole('switch')).toBeInTheDocument();
+    expect(await screen.findByText('31')).toBeVisible();
+    expect(screen.getByText('17')).toBeVisible();
   });
 
-  it('asks for no clicks on a draft', () => {
-    renderLinks({});
-    expect(mocks.getResults).not.toHaveBeenCalled();
+  it('shows no zeros for a post published without tracking', async () => {
+    mocks.getResults.mockResolvedValue({
+      totals: { clicks: 0, uniqueClicks: 0 },
+    });
+    renderStats({ isLinkTrackingEnabled: false });
+
+    await waitFor(() => expect(mocks.getResults).toHaveBeenCalled());
+    expect(screen.queryByText('Clicks')).toBeNull();
+  });
+
+  it('keeps the clicks counted before tracking was turned off', async () => {
+    renderStats({ isLinkTrackingEnabled: false });
+
+    expect(await screen.findByText('31')).toBeVisible();
   });
 });

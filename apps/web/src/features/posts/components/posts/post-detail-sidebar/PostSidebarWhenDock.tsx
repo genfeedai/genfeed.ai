@@ -7,7 +7,6 @@ import {
   formatPlatformLabel,
 } from '@genfeedai/contracts';
 import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
-import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import { Button } from '@ui/primitives/button';
 import { ButtonGroup } from '@ui/primitives/button-group';
@@ -18,8 +17,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
-import { MetaLine } from '@ui/typography/meta-line';
 import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -33,10 +32,10 @@ const DOCK_CLASS_NAME =
   'sticky bottom-0 z-10 flex flex-col gap-3 border-t border-border bg-background py-3';
 
 /**
- * The pinned "When" dock at the bottom of the inspector. Publishing lives here:
- * Now publishes immediately, Schedule reveals the date picker. Published posts
- * show a link to the live post instead, and a draft the provider holds says
- * where to finish it.
+ * The inspector's Schedule tab: Now publishes immediately, Schedule reveals the
+ * date picker, and its button only once there is a new time to save. Published
+ * posts show a pinned link to the live post instead, and a draft the provider
+ * holds says where to finish it.
  */
 export default function PostSidebarWhenDock({
   post,
@@ -141,24 +140,25 @@ export default function PostSidebarWhenDock({
   const isDeliveryBlocked =
     isSavingSchedule || isPublishBlocked || isChannelMissing;
   const isBlocked = isDeliveryBlocked || isTikTokBlocked;
+  const scheduleLabel = translate(
+    post.scheduledDate ? 'reschedule' : 'schedule',
+  );
 
   return (
-    <div className={DOCK_CLASS_NAME} data-testid="post-when-dock">
+    <div className="flex flex-col gap-3 py-4" data-testid="post-when-dock">
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-sm font-semibold">{translate('when')}</h3>
-        <p
-          className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
-          data-testid="post-when-readiness"
-        >
-          <span
-            aria-hidden="true"
-            className={cn(
-              'gen-dot',
-              missingLabel ? 'gen-dot-warning' : 'gen-dot-success',
-            )}
-          />
-          <span className="truncate">{missingLabel ?? translate('ready')}</span>
-        </p>
+        {missingLabel ? (
+          <InlineMessage
+            className="min-w-0 truncate"
+            data-testid="post-when-readiness"
+            role="none"
+            size="xs"
+            tone="warning"
+          >
+            {missingLabel}
+          </InlineMessage>
+        ) : null}
       </div>
 
       {onPublishNow ? (
@@ -185,26 +185,24 @@ export default function PostSidebarWhenDock({
               onScheduleChange(value ? value.toISOString() : '')
             }
           />
-          <MetaLine
-            as="p"
-            items={[
-              translate('scheduledTime'),
-              browserTimezone || translate('localTimezone'),
-            ]}
-          />
+          <p className="text-xs text-muted-foreground">
+            {browserTimezone || translate('localTimezone')}
+          </p>
         </div>
       ) : null}
 
       {activeMode === 'schedule' ? (
-        <Button
-          label={isSavingSchedule ? translate('saving') : translate('schedule')}
-          variant={ButtonVariant.DEFAULT}
-          className="w-full"
-          withWrapper={false}
-          isLoading={isSavingSchedule}
-          isDisabled={!isScheduleDirty || !scheduleDraft || isBlocked}
-          onClick={onScheduleSave}
-        />
+        isScheduleDirty && scheduleDraft ? (
+          <Button
+            label={isSavingSchedule ? translate('saving') : scheduleLabel}
+            variant={ButtonVariant.DEFAULT}
+            className="w-full"
+            withWrapper={false}
+            isLoading={isSavingSchedule}
+            isDisabled={isBlocked}
+            onClick={onScheduleSave}
+          />
+        ) : null
       ) : onPublishViaTikTokApp ? (
         <div className="flex flex-col gap-2">
           <ButtonGroup>

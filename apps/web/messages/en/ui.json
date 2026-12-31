@@ -718,18 +718,21 @@
   },
   "evaluationCard": {
     "persuasion": "Persuasion",
-    "qualityEvaluation": "Quality evaluation",
     "running": "Running…",
-    "failed": "Failed",
     "notRun": "Not run",
-    "rerun": "Re-run",
+    "rerun": "Run again",
     "run": "Run",
-    "rerunEvaluation": "Re-run evaluation",
-    "runEvaluation": "Run evaluation",
-    "toggleDetails": "Toggle evaluation details",
     "details": "Details",
     "evaluationFailed": "Evaluation failed. Please try again.",
-    "evaluatedPrefix": "Evaluated "
+    "evaluatedPrefix": "Evaluated ",
+    "quality": "Quality",
+    "rates": "Rates technical quality, brand fit, engagement and persuasion.",
+    "ratings": {
+      "excellent": "Excellent",
+      "good": "Good",
+      "needsWork": "Needs work",
+      "poor": "Poor"
+    }
   },
   "scopeSwitcher": {
     "createUnavailable": "Organization creation is unavailable. Check your account and network access.",
@@ -1058,7 +1061,6 @@
     "downloadCover": "Download cover"
   },
   "seoScorecard": {
-    "seoScore": "SEO score",
     "notScored": "Not scored",
     "scoring": "Scoring",
     "score": "Score",
@@ -1066,7 +1068,6 @@
     "actionSeo": "{action} SEO",
     "saveBeforeScoringSeo": "Save changes before scoring SEO",
     "saveBeforeScoring": "Save your changes before scoring.",
-    "toggleDetails": "Toggle SEO details",
     "details": "Details",
     "words": "{count} words",
     "flesch": "Flesch {score}",
@@ -1092,7 +1093,10 @@
       "good": "Good",
       "needsWork": "Needs work",
       "poor": "Poor"
-    }
+    },
+    "seo": "SEO",
+    "rates": "Rates keywords, structure, readability, metadata, links and media.",
+    "scoreAgain": "Score again"
   },
   "postRemoval": {
     "titleOne": "Delete post",
@@ -1177,8 +1181,9 @@
     },
     "tabsLabel": "Post sections",
     "tabs": {
-      "publish": "Publish",
+      "publish": "Post",
       "published": "Published",
+      "schedule": "Schedule",
       "checks": "Checks",
       "engagement": "Engagement",
       "performance": "Performance",
@@ -1233,10 +1238,8 @@
       "hint": "The post stays live on the social network. Only the Genfeed profile page stops listing it."
     },
     "links": "Links",
-    "linksTracked": "Tracked",
-    "linksNotTracked": "Not tracked",
-    "trackLinks": "Track links in this post",
-    "trackLinksHelp": "Links become short links that count clicks when the post is published. When off, links are published as written and YouTube links stay clean.",
+    "trackLinks": "Track links",
+    "trackLinksHelp": "Count clicks once the post is live.",
     "trackLinksError": "The link setting could not be saved.",
     "linkClicks": "Clicks",
     "linkUniqueClicks": "Unique clicks",
