@@ -494,7 +494,12 @@ function ClipperProjectControls({
                 label={
                   isSubmitting
                     ? 'Generating…'
-                    : `Generate ${selectedCount} ${generationMode === 'raw-cut' ? 'raw cut' : 'avatar clip'}${selectedCount !== 1 ? 's' : ''} (${selectedCount} credit${selectedCount !== 1 ? 's' : ''})`
+                    : t(
+                        generationMode === 'raw-cut'
+                          ? 'generateRawCuts'
+                          : 'generateAvatarClips',
+                        { count: selectedCount },
+                      )
                 }
               />
             </div>

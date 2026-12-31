@@ -368,6 +368,49 @@ describe('ClipperWorkspace chrome stability', () => {
     },
   );
 
+  it.each([
+    ['raw-cut', 1, 'Generate 1 raw cut'],
+    ['raw-cut', 2, 'Generate 2 raw cuts'],
+    ['avatar', 2, 'Generate 2 avatar clips'],
+  ])(
+    'names %s work for %s highlights without a made-up price',
+    (generationMode, selectedCount, label) => {
+      const highlights = ['h1', 'h2'].map((id) => ({
+        clip_type: 'hook',
+        end_time: 45,
+        id,
+        start_time: 15,
+        summary: 'Opening hook',
+        tags: [],
+        title: id,
+        virality_score: 85,
+      }));
+      mocks.useStudioClipperPage.mockReturnValue(
+        baseClipperPageState({
+          editedHighlights: highlights,
+          generationMode,
+          identityDefaults: { isComplete: true, missing: [] },
+          project: {
+            clips: [],
+            highlights,
+            projectId: 'source-1',
+            status: 'analyzed',
+          },
+          selectedCount,
+          selectedIds: new Set(
+            highlights.slice(0, selectedCount).map(({ id }) => id),
+          ),
+          step: 'review',
+        }),
+      );
+      render(<ClipperWorkspace projectId="source-1" />);
+
+      expect(
+        screen.getByRole('button', { name: /^Generate/ }),
+      ).toHaveAccessibleName(label);
+    },
+  );
+
   it('offers the file upload from a review YouTube refused', () => {
     mocks.useStudioClipperPage.mockReturnValue(
       baseClipperPageState({
