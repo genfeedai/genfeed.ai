@@ -213,6 +213,16 @@ describe('website next.config', () => {
           permanent: true,
           source: '/tools/youtube-long-form',
         },
+        {
+          destination: '/og/video-clipper',
+          permanent: true,
+          source: '/og/youtube-clipper',
+        },
+        {
+          destination: '/og/video-to-article',
+          permanent: true,
+          source: '/og/youtube-long-form',
+        },
       ]),
     );
   });

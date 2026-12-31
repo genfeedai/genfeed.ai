@@ -8,6 +8,8 @@ import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
 import { HOME_COPY_EN } from '@website-src/i18n/copy/home.en';
 
+const { appOnlyNote } = HOME_COPY_EN.agents;
+
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const FRONTMATTER_DESCRIPTION_PATTERN = /^description:\s*(.+)$/m;
 const QUOTED_VALUE_PATTERN = /^(['"])(.*)\1$/;
@@ -182,7 +184,7 @@ ${renderPublicSurfaceIndex()}
 
 ## YouTube
 
-${HOME_COPY_EN.agents.appOnlyNote} Genfeed does not download YouTube video from links.
+${appOnlyNote} Genfeed does not download YouTube video from links.
 
 ## Developer interfaces
 
