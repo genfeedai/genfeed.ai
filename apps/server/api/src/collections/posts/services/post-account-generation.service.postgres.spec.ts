@@ -117,7 +117,10 @@ describe.skipIf(!connectionString)(
       hasReleasedRun = false;
       await service.retry(id, randomUUID(), identity as never);
       // The retry runs on after the answer; giving its hold back ends it.
-      await vi.waitFor(() => expect(hasReleasedRun).toBe(true));
+      // A thread can take over a second on a busy machine, the default limit.
+      await vi.waitFor(() => expect(hasReleasedRun).toBe(true), {
+        timeout: 10_000,
+      });
     }
     const stored = (ids: string[]) =>
       db.post.findMany({

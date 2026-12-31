@@ -262,48 +262,16 @@ export class WorkflowEngineConverterService {
 
         return false;
       })
-      .map((node) => {
-        const nextNode = { ...node };
-        if (!isWorkflowInputNodeType(node.type)) {
-          nextNode.config = this.readRecord(
-            this.fillInputPlaceholders(
-              node.config,
-              (key) => {
-                const value = readInput(key);
-                reportIfMissing(key, value, node.id);
-                return value;
-              },
-              inputVariableDefaults,
-            ),
-          );
-        }
-        const inputVariableKeys = Array.isArray(node.config.inputVariableKeys)
-          ? node.config.inputVariableKeys.filter(
-              (key): key is string => typeof key === 'string',
-            )
-          : [];
-
-        if (
-          inputVariableKeys.length > 0 &&
-          !isWorkflowInputNodeType(nextNode.type)
-        ) {
-          for (const key of inputVariableKeys) {
-            const value = readInput(key);
-
-            if (value !== undefined) {
-              nextNode.config[key] = value;
-            }
-            if (
-              executableWorkflow.isCustomerWorkflow &&
-              !this.isSuppliedElsewhere(nextNode, key, executableWorkflow.edges)
-            ) {
-              reportIfMissing(key, value, node.id);
-            }
-          }
-        }
-
-        return nextNode;
-      });
+      .map((node) =>
+        isWorkflowInputNodeType(node.type)
+          ? { ...node }
+          : this.fillStepInputs(node, executableWorkflow, {
+              declared: inputVariableDefaults,
+              readInput,
+              reportIfMissing: (key, value) =>
+                reportIfMissing(key, value, node.id),
+            }),
+      );
 
     if (missingInputs.size > 0) {
       throw new WorkflowMissingInputException([...missingInputs.values()]);
@@ -321,6 +289,45 @@ export class WorkflowEngineConverterService {
       ),
       nodes,
     };
+  }
+
+  /** Gives a step the inputs its settings name and the ones it reads by key. */
+  private fillStepInputs(
+    node: ExecutableNode,
+    workflow: ExecutableWorkflow,
+    run: {
+      declared: ReadonlyMap<string, unknown>;
+      readInput: (key: string) => unknown;
+      reportIfMissing: (key: string, value: unknown) => void;
+    },
+  ): ExecutableNode {
+    const config = this.readRecord(
+      this.fillInputPlaceholders(
+        node.config,
+        (key) => {
+          const value = run.readInput(key);
+          run.reportIfMissing(key, value);
+          return value;
+        },
+        run.declared,
+      ),
+    );
+    const nextNode = { ...node, config };
+    const { inputVariableKeys } = node.config;
+    for (const key of Array.isArray(inputVariableKeys)
+      ? inputVariableKeys
+      : []) {
+      if (typeof key !== 'string') continue;
+      const value = run.readInput(key);
+      if (value !== undefined) config[key] = value;
+      if (
+        workflow.isCustomerWorkflow &&
+        !this.isSuppliedElsewhere(nextNode, key, workflow.edges)
+      ) {
+        run.reportIfMissing(key, value);
+      }
+    }
+    return nextNode;
   }
 
   private collectUpstreamNodeIds(
