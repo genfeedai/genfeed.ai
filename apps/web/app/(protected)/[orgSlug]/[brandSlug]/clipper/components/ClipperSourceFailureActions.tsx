@@ -1,5 +1,8 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import { CLIPPER_SOURCE_TOO_LONG_CODE } from '@genfeedai/contracts/interfaces';
+import {
+  CLIPPER_SOURCE_NO_SPEECH_FAILURE,
+  CLIPPER_SOURCE_TOO_LONG_CODE,
+} from '@genfeedai/contracts/interfaces';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
@@ -27,10 +30,11 @@ export default function ClipperSourceFailureActions({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isRetryable = source.failure?.retryable === true;
   const isRetryExhausted = source.retryCount >= source.maxRetries;
-  // The same video as a file is still too long.
+  // The same video as a file is still too long, or still silent.
   const canUploadInstead =
     source.kind === 'youtube' &&
-    source.failure?.code !== CLIPPER_SOURCE_TOO_LONG_CODE;
+    source.failure?.code !== CLIPPER_SOURCE_TOO_LONG_CODE &&
+    source.failure?.code !== CLIPPER_SOURCE_NO_SPEECH_FAILURE.code;
   // Raw cuts are cut from the picture, so the API refuses audio for them.
   const isVideoOnly = mode === 'raw-cut';
 

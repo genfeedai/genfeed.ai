@@ -52,6 +52,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import {
   CLIPPER_REFERENCE_FRAME_SCHEMA_VERSION,
+  CLIPPER_SOURCE_NO_SPEECH_FAILURE,
   type ClipperAnalysisWorkflowInput,
   type ClipperAnalysisWorkflowResult,
   type ClipperReferenceFrameSet,
@@ -310,6 +311,9 @@ export class ClipperAnalysisWorkflowService implements OnModuleInit {
         prepared.audioUrl,
         prepared.data.language,
       ));
+    if (transcription.segments.length === 0) {
+      throw new Error(CLIPPER_SOURCE_NO_SPEECH_FAILURE.message);
+    }
     await this.updateProject(
       prepared.data.projectId,
       {
