@@ -141,7 +141,7 @@ describe('PrivacyContent Google user data disclosure', () => {
 
     expect(
       screen.getByText(
-        /revokes its access with Google at once, and six days later deletes the data.*within 30 days/,
+        /stops using it at once, revokes its access with Google and deletes those tokens shortly after, and six days later deletes the data.*within 30 days/,
       ),
     ).toBeInTheDocument();
   });

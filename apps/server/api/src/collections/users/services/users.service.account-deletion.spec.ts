@@ -1,4 +1,5 @@
 import { UsersService } from '@api/collections/users/services/users.service';
+import { guardTenant } from '@api/shared/testing/guard-tenant';
 import {
   createInMemoryPrisma,
   createInMemoryTables,
@@ -7,6 +8,7 @@ import {
 import { MemberRole } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.unmock('@genfeedai/prisma');
@@ -72,7 +74,9 @@ function createWorld(mate?: Mate) {
     });
   }
   const service = new UsersService(
-    asPrismaService(createInMemoryPrisma(tables) as object),
+    asPrismaService(
+      createInMemoryPrisma(tables, { onQuery: guardTenant }) as object,
+    ),
     createMockLogger(),
   );
   const requestedAt = (id: string) =>
@@ -141,6 +145,35 @@ describe('UsersService account deletion requests', () => {
       expect(channelDeletedOn()).toEqual(expected);
     },
   );
+
+  it('covers every workspace that ends, from whichever one is open', async () => {
+    const { service, tables } = createWorld();
+    tables.insert('organization', { id: 'second', userId: 'owner' });
+    tables.insert('member', {
+      id: 'm-second',
+      organizationId: 'second',
+      roleId: MemberRole.OWNER,
+      userId: 'owner',
+    });
+    tables.insert('credential', {
+      // Access removed at Google allows longer than an account deletion does.
+      dataDeletionDueAt: new Date('2027-01-20T09:00:00Z'),
+      id: 'second-channel',
+      organizationId: 'second',
+      platform: 'YOUTUBE',
+    });
+
+    await runWithTenantContext({ organizationId: 'org' }, () =>
+      service.requestAccountDeletion('owner'),
+    );
+
+    expect(
+      tables.table('credential').map((row) => row.dataDeletionDueAt),
+    ).toEqual([
+      new Date('2027-01-04T09:00:00Z'),
+      new Date('2027-01-04T09:00:00Z'),
+    ]);
+  });
 
   it('keeps the date of the first request', async () => {
     const { requestedAt, service } = createWorld();

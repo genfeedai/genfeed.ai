@@ -13,15 +13,15 @@ export function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * DAY_MS);
 }
 
-export function disconnectDeletionDate(now: Date): Date {
+function disconnectDeletionDate(now: Date): Date {
   return addDays(now, YOUTUBE_DISCONNECT_DELETION_DAYS);
 }
 
 /**
- * Dates the deletion of YouTube channels whose brand, organization or account
- * is being deleted, in the caller's transaction: both happen or neither does.
+ * Dates the deletion of YouTube channels whose brand or organization is being
+ * deleted, in the caller's transaction: both happen or neither does.
  * A dated channel that still holds a token is revoked by the next retention
- * sweep. An earlier date is kept.
+ * sweep. An earlier date is kept, a later one is brought forward.
  */
 export const scheduleYoutubeDataDeletion = traced(
   'scheduleYoutubeDataDeletion',
@@ -30,14 +30,57 @@ export const scheduleYoutubeDataDeletion = traced(
     where: Prisma.CredentialWhereInput,
     now = new Date(),
   ): Promise<void> => {
-    // sql-risk-audit: ignore bulk-write-tenant-review -- The caller's filter names the organization, brand or person being deleted; must include disconnected rows.
+    const dueAt = disconnectDeletionDate(now);
+    // sql-risk-audit: ignore bulk-write-tenant-review -- The caller's filter names the organization or brand being deleted; must include disconnected rows.
     // tenant-scope-ignore: the caller's filter names what is being deleted and must include disconnected rows
     await tx.credential.updateMany({
-      data: { dataDeletionDueAt: disconnectDeletionDate(now) },
+      data: { dataDeletionDueAt: dueAt },
       where: {
         AND: [where],
-        dataDeletionDueAt: null,
+        OR: [{ dataDeletionDueAt: null }, { dataDeletionDueAt: { gt: dueAt } }],
         platform: CredentialPlatform.YOUTUBE,
+      },
+    });
+  },
+);
+
+/** Dates a channel and its earlier connections in the brand; keeps earlier dates. */
+export const dateYoutubeDeletion = traced(
+  'dateYoutubeDeletion',
+  async (
+    tx: Prisma.TransactionClient,
+    channel: {
+      brandId: string | null;
+      externalId: string | null;
+      id: string;
+      organizationId: string | null;
+    },
+    dueAt = disconnectDeletionDate(new Date()),
+  ): Promise<void> => {
+    const { brandId, externalId, id, organizationId } = channel;
+    // sql-risk-audit: ignore bulk-write-tenant-review -- Bound to one organization, brand and channel; must include disconnected rows.
+    // tenant-scope-ignore: bound to organizationId and must include disconnected rows
+    await tx.credential.updateMany({
+      data: { dataDeletionDueAt: dueAt },
+      where: {
+        organizationId,
+        platform: CredentialPlatform.YOUTUBE,
+        AND: [
+          {
+            OR: [
+              { id },
+              ...(brandId && externalId
+                ? [{ brandId, externalId, isDeleted: true }]
+                : []),
+            ],
+          },
+          {
+            OR: [
+              { dataDeletionDueAt: null },
+              { dataDeletionDueAt: { gt: dueAt } },
+            ],
+          },
+        ],
       },
     });
   },
@@ -46,6 +89,8 @@ export const scheduleYoutubeDataDeletion = traced(
 /**
  * Connecting a channel again in the same brand keeps its data. Another brand
  * connecting that channel is a separate consent and saves nothing of this one.
+ * Earlier connections lose their token: the new one holds the grant now, and
+ * without a date no sweep would revoke or clear it.
  */
 export const keepReauthorizedYoutubeData = traced(
   'keepReauthorizedYoutubeData',
@@ -59,6 +104,26 @@ export const keepReauthorizedYoutubeData = traced(
     },
   ): Promise<void> => {
     const { brandId, externalId, id, organizationId } = connected;
+    if (brandId) {
+      // sql-risk-audit: ignore bulk-write-tenant-review -- Bound to one organization, brand and channel; must include disconnected rows.
+      // tenant-scope-ignore: bound to one organization and must include disconnected rows
+      await tx.credential.updateMany({
+        data: {
+          accessToken: null,
+          accessTokenExpiry: null,
+          refreshToken: null,
+          refreshTokenExpiry: null,
+        },
+        where: {
+          brandId,
+          dataDeletionDueAt: { not: null },
+          externalId,
+          id: { not: id },
+          organizationId,
+          platform: CredentialPlatform.YOUTUBE,
+        },
+      });
+    }
     // sql-risk-audit: ignore bulk-write-tenant-review -- Bound to one organization, brand and channel; must include disconnected rows.
     // tenant-scope-ignore: bound to one organization and must include disconnected rows
     await tx.credential.updateMany({
