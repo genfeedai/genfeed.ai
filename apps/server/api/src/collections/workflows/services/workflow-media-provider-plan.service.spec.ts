@@ -841,3 +841,26 @@ describe('WorkflowMediaProviderPlanService', () => {
     ).rejects.toThrow('prompt preparation is unavailable');
   });
 });
+
+describe('WorkflowMediaProviderPlanService image size', () => {
+  it('asks FLUX.3 for the size the step names', async () => {
+    const f = fixture();
+    f.buildPrompt.mockImplementation(
+      async (_model: string, params: Record<string, unknown>) => ({
+        input: { prompt: params.prompt, resolution: params.resolution },
+      }),
+    );
+
+    const prepared = await f.service.prepareNode(
+      node('imageGen', {
+        model: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE,
+        prompt: 'portrait',
+        resolution: '2K',
+      }),
+      new Map(),
+      context,
+    );
+
+    expect(prepared.input).toMatchObject({ resolution: '2k' });
+  });
+});

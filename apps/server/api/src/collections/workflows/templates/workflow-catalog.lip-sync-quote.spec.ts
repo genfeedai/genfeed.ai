@@ -141,6 +141,7 @@ describe('lip-sync in the price of a run (#14643)', () => {
       brandId: 'brand',
       sourceVideo: 'saved-ad',
       targetLanguage: 'es',
+      voiceId: 'voice',
     });
 
     const quote = await service.quoteRun(request);

@@ -113,6 +113,39 @@ describe('WorkflowRunPanel', () => {
     );
   });
 
+  it('shows a list input as text and runs with a list', async () => {
+    const { onRun, runs } = recordRuns();
+    renderInSidebar(
+      <WorkflowRunPanel
+        inputVariables={[
+          {
+            defaultValue: ['tiktok', 'youtube'],
+            key: 'platforms',
+            label: 'Platforms',
+            required: true,
+            type: 'select',
+          },
+        ]}
+        isRunning={false}
+        onClose={vi.fn()}
+        onRun={onRun}
+      />,
+    );
+
+    const field = screen.getByLabelText(/Platforms/);
+    expect(field).toHaveValue('tiktok, youtube');
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    fireEvent.change(field, { target: { value: 'instagram, twitter,' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+
+    await waitFor(() =>
+      expect(runs.map(({ values }) => values)).toEqual([
+        { platforms: ['tiktok', 'youtube'] },
+        { platforms: ['instagram', 'twitter'] },
+      ]),
+    );
+  });
+
   it('associates one visible label with a boolean input and submits its value', async () => {
     const { onRun, runs } = recordRuns();
 
