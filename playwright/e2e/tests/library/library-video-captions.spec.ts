@@ -112,6 +112,7 @@ test.describe('Library video — Captions', () => {
       { waitUntil: 'domcontentloaded' },
     );
     await page
+      .getByLabel('Asset details')
       .getByTestId('header-embedded-actions')
       .getByRole('button', { name: 'More' })
       .click();
