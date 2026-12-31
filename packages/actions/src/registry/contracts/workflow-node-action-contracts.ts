@@ -1,6 +1,11 @@
 import { videoQaReportSchema } from '@genfeedai/contracts/api-types/contracts/video-qa-report.contract';
 import type { ActionJsonSchema } from '../../interfaces/action-definition.interface';
 import type { ActionContractSchemas } from './action-contract.interface';
+import {
+  CAPTION_FIELD_SCHEMAS,
+  type CaptionField,
+  isCaptionField,
+} from './caption-field-schemas';
 import { IMAGE_GRID_SPLIT_CONTRACT } from './image-grid-split-action-contract';
 import {
   KNOWLEDGE_RECEIPT_SCHEMA,
@@ -22,12 +27,7 @@ import { ITERATIVE_SEO_REFINE_OUTPUT_SCHEMA } from './seo-refine-action-contract
 import { STORY_ACTION_CONTRACTS } from './story-action-contracts';
 
 type InputField =
-  | 'activeWordColor'
-  | 'backgroundOpacity'
-  | 'bottomAnchorRatio'
-  | 'fontFamily'
-  | 'maxWordsPerGroup'
-  | 'textCase'
+  | CaptionField
   | 'identityReferences'
   | 'easeToHold'
   | 'isAutoSendEnabled'
@@ -83,7 +83,6 @@ type InputField =
   | 'fadeIn'
   | 'fadeOut'
   | 'fontColor'
-  | 'fontSize'
   | 'fontWeight'
   | 'format'
   | 'fps'
@@ -261,6 +260,7 @@ const TEXT_OR_OBJECT_SCHEMA = {
 } as const;
 
 function inputFieldSchema(field: InputField): ActionJsonSchema {
+  if (isCaptionField(field)) return CAPTION_FIELD_SCHEMAS[field];
   switch (field) {
     case 'segments':
       return arraySchema(
@@ -358,7 +358,6 @@ function inputFieldSchema(field: InputField): ActionJsonSchema {
     case 'fadeIn':
     case 'freezeDurationSeconds':
     case 'fadeOut':
-    case 'fontSize':
     case 'fps':
     case 'strokeWidth':
     case 'videoVolume':
