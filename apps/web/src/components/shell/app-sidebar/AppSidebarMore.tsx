@@ -10,38 +10,33 @@ import {
   PopoverTrigger,
 } from '@ui/primitives/popover';
 import { Separator } from '@ui/primitives/separator';
+import { SidebarActiveHighlight } from '@ui/primitives/sidebar-active-highlight';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
-import {
-  ChevronRight,
-  Ellipsis,
-  Lock,
-  Pin,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { Ellipsis, Lock, Pin, SlidersHorizontal } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import SidebarActionTrigger from '@/components/menus/sidebar-action-trigger/SidebarActionTrigger';
+import AppSidebarCustomize from '@/components/shell/app-sidebar/AppSidebarCustomize';
 import { useKeepRoutesPrefetched } from '@/hooks/navigation/use-keep-routes-prefetched/use-keep-routes-prefetched';
-import { useIsDesktopNavigation } from '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation';
 import type {
   AppSidebarMorePage,
   AppSidebarMoreProps,
 } from '@/props/ui/app-sidebar.props';
 
 /**
- * The pages that are not in the sidebar, beside the menu. A name opens its
- * page and the pin next to it moves the page into the sidebar.
+ * The pages that are not on the rail, in a popover beside it. A name opens its
+ * page and the pin next to it moves the page onto the rail. Customize takes the
+ * place of the list until Done.
  */
 export default function AppSidebarMore({
-  onCustomize,
   onKeepChange,
+  onOrderChange,
   pages,
 }: AppSidebarMoreProps) {
   const translate = useTranslations('common.appSidebar');
-  const isDesktop = useIsDesktopNavigation();
   const [isOpen, setIsOpen] = useState(false);
+  const [isCustomizing, setIsCustomizing] = useState(false);
   const hiddenPages = pages.filter((page) => !page.isKept);
   // The menu's links are not on screen until it opens, so `<Link>` would not
   // have asked for them by the first click.
@@ -54,7 +49,7 @@ export default function AppSidebarMore({
     !isActive && badge && badge.count > 0 ? [`${label}: ${badge.label}`] : [],
   );
   const hasUnread = unreadLabels.length > 0;
-  // The open page has no row of its own, so More marks where the person is.
+  // The open page is not on the rail, so More marks where the person is.
   const hasActivePage = hiddenPages.some((page) => page.isActive);
 
   const renderPage = (page: AppSidebarMorePage) => {
@@ -132,51 +127,61 @@ export default function AppSidebarMore({
   };
 
   return (
-    <Popover onOpenChange={setIsOpen} open={isOpen}>
+    <Popover
+      onOpenChange={(isNowOpen) => {
+        setIsOpen(isNowOpen);
+        if (isNowOpen) setIsCustomizing(false);
+      }}
+      open={isOpen}
+    >
       <PopoverTrigger asChild>
-        <SidebarActionTrigger
+        <Button
+          aria-current={hasActivePage ? 'true' : undefined}
           ariaLabel={
             hasUnread
               ? `${translate('more')}, ${unreadLabels.join(', ')}`
               : translate('more')
           }
-          aria-current={hasActivePage ? 'true' : undefined}
-          className={cn(
-            'mt-px',
-            hasActivePage && 'bg-foreground/5 text-foreground',
-          )}
+          className="relative shrink-0 rounded-lg text-muted-foreground aria-[current]:text-foreground"
           data-testid="app-sidebar-more"
-          icon={<Ellipsis aria-hidden="true" className="size-4" />}
-          label={translate('more')}
-          trailing={
-            <>
-              {hasUnread ? (
-                <Badge
-                  aria-hidden="true"
-                  isDot
-                  shape="pill"
-                  size="sm"
-                  variant="info"
-                />
-              ) : null}
-              <ChevronRight
-                aria-hidden="true"
-                className="size-3.5 shrink-0 text-muted-foreground max-md:rotate-90"
-              />
-            </>
-          }
-        />
+          size={ButtonSize.ICON}
+          type="button"
+          variant={ButtonVariant.GHOST}
+          withWrapper={false}
+        >
+          {hasActivePage ? <SidebarActiveHighlight /> : null}
+          <Ellipsis aria-hidden="true" className="relative size-4" />
+          {hasUnread ? (
+            <Badge
+              aria-hidden="true"
+              className="absolute right-0.5 top-0.5"
+              isDot
+              shape="pill"
+              size="sm"
+              variant="info"
+            />
+          ) : null}
+        </Button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
+        collisionPadding={8}
         className="flex max-h-[var(--radix-popover-content-available-height)] w-56 max-w-[calc(100vw-1rem)] flex-col gap-px overflow-y-auto p-1.5"
         data-testid="app-sidebar-more-menu"
-        // The phone drawer has no room beside it.
-        side={isDesktop ? 'right' : 'bottom'}
-        sideOffset={isDesktop ? 12 : 4}
+        side="right"
+        sideOffset={12}
       >
-        {hiddenPages.map(renderPage)}
-        {onCustomize ? (
+        {isCustomizing && onKeepChange && onOrderChange ? (
+          <AppSidebarCustomize
+            onDone={() => setIsCustomizing(false)}
+            onKeepChange={onKeepChange}
+            onOrderChange={onOrderChange}
+            pages={pages}
+          />
+        ) : (
+          hiddenPages.map(renderPage)
+        )}
+        {onOrderChange && !isCustomizing ? (
           <>
             {hiddenPages.length > 0 ? <Separator className="my-1" /> : null}
             {/* Laid out as the pages above it, so icons and names line up. */}
@@ -186,10 +191,7 @@ export default function AppSidebarMore({
                   'flex w-full items-center gap-2 px-2 py-1.5 text-sm',
                   SHELL_CHROME_FOCUS_CLASS,
                 )}
-                onClick={() => {
-                  setIsOpen(false);
-                  onCustomize();
-                }}
+                onClick={() => setIsCustomizing(true)}
                 textTransform="none"
                 type="button"
                 variant={ButtonVariant.UNSTYLED}

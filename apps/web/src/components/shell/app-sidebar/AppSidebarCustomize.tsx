@@ -14,8 +14,8 @@ import {
 import type { AppSidebarCustomizeProps } from '@/props/ui/app-sidebar.props';
 
 /**
- * Takes the place of the pages while the person chooses which ones the sidebar
- * shows, and in what order. The rest wait under More.
+ * Inside More: the person chooses which pages the rail shows, and in what
+ * order. The rest wait under More.
  */
 export default function AppSidebarCustomize({
   onDone,
@@ -76,7 +76,7 @@ export default function AppSidebarCustomize({
   return (
     <section
       aria-label={translate('customize')}
-      className="flex min-h-0 flex-col rounded-lg bg-foreground/5 p-1"
+      className="flex min-h-0 flex-col"
       data-testid="app-sidebar-customize"
     >
       <div className="flex h-8 shrink-0 items-center justify-between pl-1.5">

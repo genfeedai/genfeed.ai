@@ -7,6 +7,7 @@ import { APP_RAIL_WIDTH } from '@/components/layouts/app/useAppLayout';
 import type { WorkspaceFrameProps } from '@/props/layout/workspace-frame-skeleton.props';
 
 const SIDEBAR_ROW_WIDTHS = ['72%', '56%', '64%', '48%', '60%', '44%'];
+const RAIL_SLOTS = ['assistant', 'approvals', 'library', 'more'];
 const SIDEBAR_HEADER_SLOTS = ['collapse', 'search'];
 const TOPBAR_ACTION_SLOTS = ['inbox', 'panel', 'account'];
 // The same custom properties `AppLayout` publishes, so the frame lands on its grid.
@@ -42,17 +43,26 @@ export default function WorkspaceFrame({ label }: WorkspaceFrameProps) {
             <Skeleton key={slot} className="size-8 rounded-md" />
           ))}
         </div>
-        <div className="flex h-12 shrink-0 items-center gap-2.5 px-4">
-          <Skeleton className="size-8 rounded-md" />
-          <div className="flex flex-col gap-1.5">
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-3 w-20" />
+        <div className="flex min-h-0 flex-1">
+          <div className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-border py-2">
+            {RAIL_SLOTS.map((slot) => (
+              <Skeleton key={slot} className="size-8 rounded-lg" />
+            ))}
           </div>
-        </div>
-        <div className="flex flex-col gap-3 px-4 py-3">
-          {SIDEBAR_ROW_WIDTHS.map((width) => (
-            <Skeleton key={width} className="h-4" width={width} />
-          ))}
+          <div className="min-w-0 flex-1">
+            <div className="flex h-12 items-center gap-2.5 px-4">
+              <Skeleton className="size-8 rounded-md" />
+              <div className="flex flex-col gap-1.5">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-3 w-20" />
+              </div>
+            </div>
+            <div className="flex flex-col gap-3 px-4 py-3">
+              {SIDEBAR_ROW_WIDTHS.map((width) => (
+                <Skeleton key={width} className="h-4" width={width} />
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 

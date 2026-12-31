@@ -535,8 +535,6 @@
     "calendar": "Calendario",
     "more": "Más",
     "pinPage": "Fijar {page} en la barra lateral",
-    "unpinPage": "Dejar de fijar {page} en la barra lateral",
-    "back": "Volver",
     "customize": "Personalizar barra lateral",
     "done": "Listo",
     "reorderPage": "Reordenar {page}",

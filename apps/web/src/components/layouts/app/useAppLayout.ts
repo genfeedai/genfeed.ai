@@ -43,7 +43,7 @@ type UseAppLayoutParams = Pick<
   AppLayoutProps,
   | 'menuComponent'
   | 'hasShellChrome'
-  | 'railComponent'
+  | 'sidebarHeader'
   | 'topbarComponent'
   | 'currentApp'
   | 'orgSlug'
@@ -53,7 +53,7 @@ type UseAppLayoutParams = Pick<
 export function useAppLayout({
   menuComponent,
   hasShellChrome,
-  railComponent,
+  sidebarHeader,
   topbarComponent,
   currentApp,
   orgSlug,
@@ -195,7 +195,7 @@ export function useAppLayout({
     return () => clearTimeout(timeout);
   }, [handleCloseSidebar]);
 
-  const hasMobileNavigation = Boolean(menuComponent || railComponent);
+  const hasMobileNavigation = Boolean(menuComponent);
   // From `md` the rail and menu render inline; below it the drawer takes over.
   const isDesktopNavigation = useIsDesktopNavigation();
 
@@ -333,7 +333,6 @@ export function useAppLayout({
     Boolean(topbarComponent);
   const layoutStyle = {
     '--shell-topbar-height': `${APP_RAIL_WIDTH}px`,
-    '--desktop-rail-width': `${railComponent ? APP_RAIL_WIDTH : 0}px`,
     '--desktop-sidebar-width': `${desktopSidebarWidth}px`,
     '--desktop-titlebar-height':
       windowChrome.isMacDesktop && !isTopbarTitlebar
@@ -413,16 +412,14 @@ export function useAppLayout({
     [],
   );
 
-  const desktopMenuContent = renderMenu({ onCloseDrawer: handleCloseSidebar });
+  const desktopMenuContent = renderMenu({
+    header: isBesideMenu ? sidebarHeader : null,
+    onCloseDrawer: handleCloseSidebar,
+  });
   const mobileMenuContent = renderMenu({
     isCollapsed: false,
     onClose: handleCloseSidebar,
   });
-  const mobileRailContent = railComponent
-    ? cloneElement(railComponent as ReactElement<{ onNavigate?: () => void }>, {
-        onNavigate: handleCloseSidebar,
-      })
-    : null;
 
   return {
     desktopMenuContent,
@@ -434,7 +431,6 @@ export function useAppLayout({
     handleToggleDesktopSidebar,
     hasInlineTrafficLights: windowChrome.hasInlineTrafficLights,
     hasMobileNavigation,
-    isBesideMenu,
     isDesktop: windowChrome.isDesktop,
     isDesktopCollapsed,
     isDesktopNavigation,
@@ -444,7 +440,6 @@ export function useAppLayout({
     mainScrollRef: mainScrollRef as RefObject<HTMLElement | null>,
     layoutStyle,
     mobileMenuContent,
-    mobileRailContent,
     mobileSidebarWidth,
     topbarProps,
   };

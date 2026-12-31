@@ -1940,8 +1940,6 @@
     "calendar": "Calendar",
     "more": "More",
     "pinPage": "Pin {page} to sidebar",
-    "unpinPage": "Unpin {page} from sidebar",
-    "back": "Back",
     "customize": "Customize sidebar",
     "done": "Done",
     "reorderPage": "Reorder {page}",

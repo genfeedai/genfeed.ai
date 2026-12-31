@@ -3,145 +3,88 @@
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { SidebarHighlightGroup } from '@ui/primitives/sidebar-active-highlight';
 import { Skeleton } from '@ui/primitives/skeleton';
-import { ArrowLeft, Lock, PinOff } from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import MenuItem from '@/components/menus/item/MenuItem';
+import AppSidebarRailPage from '@/components/shell/app-sidebar/AppSidebarRailPage';
 import type {
   AppSidebarFrameProps,
   AppSidebarPendingPage,
 } from '@/props/ui/app-sidebar.props';
 
-/** The height and insets of a `MenuItem` row, with nothing to open. */
-function PendingPageRow({ id }: Pick<AppSidebarPendingPage, 'id'>) {
+/** The size of a page on the rail, with nothing to open. */
+function PendingPage({ id }: Pick<AppSidebarPendingPage, 'id'>) {
   return (
     <li
       aria-hidden="true"
-      className="flex h-8 shrink-0 list-none items-center gap-3 px-2.5"
+      className="flex size-8 list-none items-center justify-center"
       data-testid={`app-sidebar-page-pending-${id}`}
     >
-      <Skeleton className="size-5 shrink-0" />
-      <Skeleton className="h-4 w-20" />
+      <Skeleton className="size-5" />
     </li>
   );
 }
 
 /**
- * The app's one navigation column: the assistant, the pages the person keeps,
- * More, then whatever fills the rest. Space tells the parts apart, not lines.
- * What it shows comes in through props, so it is the same signed out. On a
- * short screen the pages scroll, so the body and the account stay in reach.
- * With `back`, the open page's own menu replaces all of it but the footer.
+ * The app's navigation: a rail with the assistant, the pages the person keeps,
+ * More and the account, and beside it the menu of the open page, or the threads.
+ * Opening a page changes the menu and never the rail. With the menu closed the
+ * rail stays. What it shows comes in through props, so it is the same signed
+ * out. On a short screen the pages scroll, so the account stays in reach.
  */
 export default function AppSidebarFrame({
-  back,
   children,
-  customize,
   footer,
+  header,
+  isMenuClosed = false,
   label,
+  menuLabel,
   more,
-  onUnpinPage,
   pages,
   search,
 }: AppSidebarFrameProps) {
-  const translate = useTranslations('common.appSidebar');
+  const Menu = menuLabel ? 'nav' : 'div';
 
   return (
-    <div
-      className="flex h-full min-h-0 w-full flex-1 flex-col"
-      data-testid="app-sidebar"
-    >
-      {back ? (
-        <nav aria-label={label} className="flex min-h-0 flex-1 flex-col">
-          {/* Inset like the menus it opens, so Back lines up with their rows. */}
-          <div className="shrink-0 px-3 pt-1.5">
-            <ul>
-              <MenuItem
-                isCollapsed={false}
-                label={back.label}
-                onClick={back.onOpen}
-                outline={ArrowLeft}
-                testId="app-sidebar-back"
-                variant="icon"
-              />
+    <div className="flex min-h-0 w-full flex-1" data-testid="app-sidebar">
+      <div
+        className="flex w-12 shrink-0 flex-col items-center border-r border-border"
+        data-testid="app-sidebar-rail"
+      >
+        <nav
+          aria-label={label}
+          className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          <SidebarHighlightGroup>
+            <ul className="flex flex-col gap-1" data-testid="app-sidebar-pages">
+              {pages.map((page) =>
+                'isPending' in page ? (
+                  <PendingPage id={page.id} key={page.id} />
+                ) : (
+                  <AppSidebarRailPage key={page.id} {...page} />
+                ),
+              )}
             </ul>
-          </div>
-          <div
-            className="flex min-h-0 flex-1 flex-col"
-            data-testid="app-sidebar-body"
-          >
-            {children}
-          </div>
+          </SidebarHighlightGroup>
+          {more}
         </nav>
-      ) : (
-        <>
-          <nav
-            aria-label={label}
-            className={cn(
-              'min-h-0 px-1.5 pb-2 pt-1.5',
-              // The list being arranged scrolls by itself, under its Done.
-              customize ? 'flex flex-col' : 'overflow-y-auto',
-            )}
-          >
-            {search}
-            {customize ?? (
-              <>
-                <SidebarHighlightGroup>
-                  <ul
-                    className="flex flex-col gap-px"
-                    data-testid="app-sidebar-pages"
-                  >
-                    {pages.map((page) =>
-                      'isPending' in page ? (
-                        <PendingPageRow id={page.id} key={page.id} />
-                      ) : (
-                        <MenuItem
-                          badgeCount={page.badge?.count}
-                          badgeKind={page.badge?.kind}
-                          badgeLabel={page.badge?.label}
-                          href={page.href}
-                          icon={
-                            page.lockedLabel ? (
-                              <Lock aria-hidden="true" className="size-4" />
-                            ) : undefined
-                          }
-                          isActive={page.isActive}
-                          isCollapsed={false}
-                          key={page.id}
-                          label={page.label}
-                          lockedLabel={page.lockedLabel}
-                          onClick={page.onOpen}
-                          outline={page.icon}
-                          testId={`app-sidebar-page-${page.id}`}
-                          trailingAction={
-                            onUnpinPage && !page.isFixed
-                              ? {
-                                  icon: PinOff,
-                                  label: translate('unpinPage', {
-                                    page: page.label,
-                                  }),
-                                  onClick: () => onUnpinPage(page.id),
-                                }
-                              : undefined
-                          }
-                          variant="icon"
-                        />
-                      ),
-                    )}
-                  </ul>
-                </SidebarHighlightGroup>
-                {more}
-              </>
-            )}
-          </nav>
-          <div
-            className="flex min-h-40 flex-1 flex-col"
-            data-testid="app-sidebar-body"
-          >
-            {children}
-          </div>
-        </>
-      )}
-      {footer ? <div className="shrink-0 px-2 py-1.5">{footer}</div> : null}
+        {footer ? <div className="shrink-0 py-2">{footer}</div> : null}
+      </div>
+      <div
+        className={cn(
+          'flex min-h-0 min-w-0 flex-1 flex-col',
+          isMenuClosed && 'invisible',
+        )}
+        data-testid="app-sidebar-menu"
+        inert={isMenuClosed}
+      >
+        {header}
+        {search ? <div className="shrink-0 px-1.5 pt-1.5">{search}</div> : null}
+        <Menu
+          aria-label={menuLabel}
+          className="flex min-h-0 flex-1 flex-col"
+          data-testid="app-sidebar-body"
+        >
+          {children}
+        </Menu>
+      </div>
     </div>
   );
 }
