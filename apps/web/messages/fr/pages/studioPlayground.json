@@ -175,7 +175,7 @@
     "reasons": {
       "contentPolicy": "Bloqué par le filtre de contenu du fournisseur",
       "copyright": "Bloqué par le fournisseur : contenu potentiellement protégé par le droit d’auteur",
-      "credits": "Le compte du fournisseur n’a plus de crédits",
+      "credits": "Ce modèle est indisponible pour le moment. Essayez un autre modèle",
       "generic": "Échec de la génération",
       "rateLimit": "Le fournisseur limite le débit des requêtes. Réessayez dans un instant.",
       "timeout": "Le fournisseur n’a pas répondu à temps. Réessayez.",

@@ -363,6 +363,8 @@ describe('MCP tool error contract', () => {
         },
       });
       expect(result?.content[0].text).toBe(result?.structuredContent.message);
+      expect(result?.content[0].text).toContain('Try another model');
+      expect(result?.content[0].text).not.toMatch(/out of credit/i);
       expect(result?.structuredContent).not.toHaveProperty('nextStepUrl');
       expect(JSON.stringify(result)).not.toContain('internal details');
       expect(isInsufficientCreditsFailure(error)).toBe(false);
