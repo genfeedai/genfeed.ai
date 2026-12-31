@@ -117,6 +117,28 @@ describe('separate tools', () => {
     }
   });
 
+  it('names no argument for a run_ tool that the run_ tools do not take', () => {
+    const [runTool] = toSeparateWorkflowTools([workflow()]);
+    const taken = Object.keys(runTool?.inputSchema.properties ?? {});
+    expect(taken).not.toContain('workflowId');
+    for (const { description, inputSchema, name } of tools) {
+      const sentences = JSON.stringify([description, inputSchema])
+        .split(/(?<=\.)\s/)
+        .filter((sentence) => /\brun_ tools?\b/.test(sentence));
+      for (const sentence of sentences)
+        expect(sentence, name).not.toContain('workflowId');
+    }
+  });
+
+  it('says which run_ tool makes a workflow it finds', () => {
+    const description = byName.get('get_workflow_templates')?.description;
+    const [runTool] = toSeparateWorkflowTools([
+      workflow({ id: 'image-to-video' }),
+    ]);
+    expect(description).toContain(`image-to-video is ${runTool?.name}`);
+    expect(description).toContain('Read-only.');
+  });
+
   it('has the person agree to a brief in the chat, not on the card', () => {
     const brief = byName.get('show_creative_brief')?.description;
     expect(brief).toContain('The person agrees in the chat');
