@@ -5,7 +5,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildPostDetailFacts } from '@/features/posts/detail/post-detail-facts.helper';
 
 vi.mock('@helpers/formatting/timezone/timezone.helper', () => ({
@@ -24,6 +24,17 @@ function buildPost(overrides: Partial<IPost> = {}): IPost {
 }
 
 describe('buildPostDetailFacts', () => {
+  // A schedule shows its time only within the current year.
+  beforeEach(() => {
+    vi.useFakeTimers({
+      now: new Date('2026-10-01T12:00:00.000Z'),
+      toFake: ['Date'],
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('omits facts the post has no value for', () => {
     const facts = buildPostDetailFacts(buildPost(), false);
 
