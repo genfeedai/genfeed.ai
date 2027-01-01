@@ -68,6 +68,7 @@ const EXEMPT: Record<BrandLimitExemption, ExemptRoutes> = {
       'claimApprovedAccount',
       'unlink',
     ],
+    'services/notifications/agent-wake/agent-wake': 'every route',
     'services/notifications/push-devices/push-devices': 'every route',
   },
   'own-conversation': {

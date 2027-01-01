@@ -5,6 +5,7 @@ import type {
   ActivitySource,
 } from '@genfeedai/contracts';
 import type {
+  AgentWakeRunStatus,
   AlertChannel,
   ChannelMessageType,
   IChannelMessage,
@@ -87,6 +88,17 @@ export interface ChannelDispatchInput {
   actorUserId?: string | null;
   occurredAt?: Date;
   messages: readonly ChannelDestinationMessage[];
+}
+
+/** A run of the member's own agent changed state: wake that agent. */
+export interface AgentWakeInput {
+  /** Repeats of one state, or of one question, wake the agent once. */
+  deduplicationKey: string;
+  organizationId: string;
+  runId: string;
+  status: AgentWakeRunStatus;
+  threadId: string;
+  userId: string;
 }
 
 /** Side effects to run once the recording transaction has committed. */

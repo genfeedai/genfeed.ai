@@ -12,6 +12,7 @@ import {
 import type {
   ActivityAlertOptions,
   ActivityRef,
+  AgentWakeInput,
   ChannelDispatchInput,
   RecordActivityInput,
   RecordedActivity,
@@ -24,7 +25,10 @@ import {
   runForEventOrganization,
   writeNotificationOutbox,
 } from '@api/services/activity-recording/notification-outbox.writer';
-import { WORKFLOW_STATUS_NOTIFICATION_TOPIC } from '@api/services/notifications/workflow-notifications/workflow-notification.constants';
+import {
+  AGENT_STATUS_NOTIFICATION_TOPIC,
+  WORKFLOW_STATUS_NOTIFICATION_TOPIC,
+} from '@api/services/notifications/workflow-notifications/workflow-notification.constants';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   type ActivityAlertPolicy,
@@ -57,6 +61,10 @@ export type RecordingClient = Pick<
   | 'notificationPreference'
   | 'organization'
 > & {
+  agentWakeTarget?: Pick<
+    Prisma.TransactionClient['agentWakeTarget'],
+    'findFirst'
+  >;
   notificationDevice?: Pick<
     Prisma.TransactionClient['notificationDevice'],
     'findFirst'
@@ -70,6 +78,8 @@ export interface RecordingLogger {
 const IN_APP_PROVIDER = 'inbox';
 const EMAIL_PROVIDER = 'resend';
 const EXPO_PUSH_PROVIDER = 'expo';
+const AGENT_WAKE_PROVIDER = 'webhook';
+const AGENT_WAKE_SOURCE_TYPE = 'agent_wake';
 const CHANNEL_MESSAGE_PROVIDER = 'notifications';
 
 function emptyCommit(activities: ActivityDocument[] = []): RecordingCommit {
@@ -342,6 +352,55 @@ export async function dispatchChannelMessagesInTransaction(
   return { ...emptyCommit(), pendingDeliveryIds: result.pendingDeliveryIds };
 }
 
+/**
+ * Wakes the member's own agent about a run it started. Not an activity: the
+ * member sees the run in its thread, so only the agent is told.
+ */
+export const wakeAgentInTransaction = traced(
+  'wakeAgentInTransaction',
+  async (
+    transaction: RecordingClient,
+    input: AgentWakeInput,
+  ): Promise<RecordingCommit> => {
+    const {
+      deduplicationKey,
+      organizationId,
+      runId,
+      status,
+      threadId,
+      userId,
+    } = input;
+    if (
+      !(await hasAgentWakeTarget(transaction, organizationId, userId)) ||
+      !(await isActiveMember(transaction, organizationId, userId))
+    ) {
+      return emptyCommit();
+    }
+    const result = await writeNotificationOutbox(
+      transaction,
+      {
+        deduplicationKey,
+        eventKey: `agent.wake.${status}`,
+        occurredAt: new Date(),
+        organizationId,
+        payload: { kind: 'agent_wake', runId, status, threadId, version: 1 },
+        sourceId: runId,
+        sourceType: AGENT_WAKE_SOURCE_TYPE,
+      },
+      [
+        {
+          channel: 'agent',
+          idempotencyKey: `${deduplicationKey}/${userId}/agent`,
+          provider: AGENT_WAKE_PROVIDER,
+          topic: AGENT_STATUS_NOTIFICATION_TOPIC,
+          userId,
+        },
+      ],
+    );
+    return { ...emptyCommit(), pendingDeliveryIds: result.pendingDeliveryIds };
+  },
+);
+
 async function raiseAlert(
   transaction: RecordingClient,
   activity: ActivityDocument,
@@ -383,7 +442,8 @@ async function raiseAlert(
 
     if (route.recipient === 'operator') {
       for (const channel of channels) {
-        if (channel === 'in_app' || channel === 'push') continue;
+        if (channel === 'in_app' || channel === 'push' || channel === 'agent')
+          continue;
         const message = alert?.operatorMessages?.[channel];
         if (!message) {
           logger?.warn('Operator alert has no rendered message', {
@@ -474,6 +534,17 @@ async function raiseAlert(
           channel,
           idempotencyKey,
           provider: EXPO_PUSH_PROVIDER,
+          topic: policy.topic,
+          userId,
+        });
+      } else if (channel === 'agent') {
+        if (!(await hasAgentWakeTarget(transaction, organizationId, userId))) {
+          continue;
+        }
+        add({
+          channel,
+          idempotencyKey,
+          provider: AGENT_WAKE_PROVIDER,
           topic: policy.topic,
           userId,
         });
@@ -584,6 +655,18 @@ async function isPushDisabled(
     where: { channel: 'push', isDeleted: false, topic, userId },
   });
   return !(preference?.isEnabled ?? defaultPushNotificationPreference(topic));
+}
+
+async function hasAgentWakeTarget(
+  transaction: RecordingClient,
+  organizationId: string,
+  userId: string,
+): Promise<boolean> {
+  const target = await transaction.agentWakeTarget?.findFirst({
+    select: { id: true },
+    where: scopedWhere(organizationId, { userId }),
+  });
+  return Boolean(target);
 }
 
 async function hasActivePushDevice(

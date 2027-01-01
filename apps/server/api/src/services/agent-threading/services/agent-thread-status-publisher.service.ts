@@ -3,6 +3,7 @@ import { AgentThreadsService } from '@api/collections/agent-threads/services/age
 import { resolveLatestRun } from '@api/collections/agent-threads/utils/agent-local-run.util';
 import type { AgentThreadSnapshotDocument } from '@api/services/agent-threading/schemas/agent-thread-snapshot.schema';
 import { AgentInputAlertService } from '@api/services/agent-threading/services/agent-input-alert.service';
+import { AgentRunWakeService } from '@api/services/agent-threading/services/agent-run-wake.service';
 import { AgentThreadStatus } from '@genfeedai/contracts';
 import {
   AGENT_CHAT_CHANNEL,
@@ -77,6 +78,8 @@ export class AgentThreadStatusPublisherService {
     private readonly audienceService?: AgentThreadAudienceService,
     @Optional()
     private readonly inputAlerts?: AgentInputAlertService,
+    @Optional()
+    private readonly runWakes?: AgentRunWakeService,
   ) {}
 
   /**
@@ -91,6 +94,7 @@ export class AgentThreadStatusPublisherService {
     // A run that starts waiting on a question is told to its owner once,
     // whether or not the thread's derived status moves below.
     await this.inputAlerts?.recordNewQuestions(params);
+    await this.runWakes?.wakeIfNeeded(params);
     try {
       if (statusInputKey(params.before) === statusInputKey(params.after)) {
         return false;

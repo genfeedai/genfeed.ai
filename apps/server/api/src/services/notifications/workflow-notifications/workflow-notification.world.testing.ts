@@ -5,6 +5,7 @@ import type { CacheService } from '@api/services/cache/cache.service';
 import { EmailMediaUrlService } from '@api/services/email-media/email-media-url.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { MediaUrlService } from '@api/services/media-urls/media-url.service';
+import type { AgentWakeDeliveryService } from '@api/services/notifications/agent-wake/agent-wake-delivery.service';
 import type { NotificationInboxService } from '@api/services/notifications/inbox/notification-inbox.service';
 import type { NotificationsService } from '@api/services/notifications/notifications.service';
 import { PushDevicesService } from '@api/services/notifications/push-devices/push-devices.service';
@@ -227,7 +228,12 @@ export function createNotificationWorld() {
     {} as unknown as FilesClientService,
   );
 
-  const serviceWith = (parts: { isPushAvailable?: boolean } = {}) =>
+  const serviceWith = (
+    parts: {
+      agentWakes?: AgentWakeDeliveryService;
+      isPushAvailable?: boolean;
+    } = {},
+  ) =>
     new WorkflowNotificationDeliveryService(
       prisma,
       gateway,
@@ -238,6 +244,7 @@ export function createNotificationWorld() {
       reports,
       parts.isPushAvailable === false ? undefined : push,
       media,
+      parts.agentWakes,
     );
 
   const find = (name: string, id: string): Row => {

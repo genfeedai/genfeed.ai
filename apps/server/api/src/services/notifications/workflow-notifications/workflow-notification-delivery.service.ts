@@ -2,6 +2,8 @@ import { isHeldToAssignedBrands } from '@api/authorization/brand-access/held-to-
 import { AgentReportDeliveryService } from '@api/services/agent-reports/agent-report-delivery.service';
 import { EmailMediaUrlService } from '@api/services/email-media/email-media-url.service';
 import { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
+import { AgentWakeDeliveryError } from '@api/services/notifications/agent-wake/agent-wake-delivery.error';
+import { AgentWakeDeliveryService } from '@api/services/notifications/agent-wake/agent-wake-delivery.service';
 import {
   ChannelDeliveryError,
   EmailDeliveryError,
@@ -83,6 +85,8 @@ export class WorkflowNotificationDeliveryService {
     private readonly pushDelivery?: PushDeliveryService,
     @Optional()
     private readonly emailMedia?: EmailMediaUrlService,
+    @Optional()
+    private readonly agentWakes?: AgentWakeDeliveryService,
   ) {}
 
   /**
@@ -224,8 +228,8 @@ export class WorkflowNotificationDeliveryService {
     deliveryId: string,
     recipient: RecipientDelivery,
   ): Promise<void> {
-    if (recipient.channel === 'push') {
-      await this.deliverPush(deliveryId, recipient);
+    if (recipient.channel === 'push' || recipient.channel === 'agent') {
+      await this.deliverDirectly(deliveryId, recipient);
       return;
     }
     if (await this.deliverAgentMessagingReport(deliveryId, recipient)) return;
@@ -348,41 +352,44 @@ export class WorkflowNotificationDeliveryService {
     }
   }
 
-  private async deliverPush(
+  /** A phone push, or a wake of the member's own agent. */
+  private async deliverDirectly(
     deliveryId: string,
     recipient: RecipientDelivery,
   ): Promise<void> {
-    if (!this.pushDelivery) {
+    const { organizationId } = recipient;
+    const isAgent = recipient.channel === 'agent';
+    const channel = isAgent ? this.agentWakes : this.pushDelivery;
+    if (!channel) {
       await this.skip(
         deliveryId,
-        recipient.organizationId,
-        'push_delivery_unavailable',
+        organizationId,
+        isAgent ? 'agent_wake_unavailable' : 'push_delivery_unavailable',
       );
       return;
     }
     try {
-      const outcome = await this.pushDelivery.deliver(recipient);
+      const outcome = await channel.deliver(recipient);
       if (outcome.status === 'skipped') {
-        await this.skip(deliveryId, recipient.organizationId, outcome.reason);
+        await this.skip(deliveryId, organizationId, outcome.reason);
         return;
       }
       await this.markDelivered(
         deliveryId,
-        recipient.organizationId,
+        organizationId,
         outcome.providerMessageId,
       );
     } catch (error: unknown) {
-      if (error instanceof PushDeliveryError && !error.retryable) {
-        await this.failPermanently(
-          deliveryId,
-          recipient.organizationId,
-          error.message,
-        );
+      const isDeliveryError =
+        error instanceof PushDeliveryError ||
+        error instanceof AgentWakeDeliveryError;
+      if (isDeliveryError && !error.retryable) {
+        await this.failPermanently(deliveryId, organizationId, error.message);
         return;
       }
       await this.recordFailure(
         deliveryId,
-        recipient.organizationId,
+        organizationId,
         recipient.attemptCount,
         error,
       );

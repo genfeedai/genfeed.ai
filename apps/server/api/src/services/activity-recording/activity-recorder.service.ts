@@ -9,9 +9,11 @@ import {
   recordActivitiesInTransaction,
   recordActivityInTransaction,
   updateActivityInTransaction,
+  wakeAgentInTransaction,
 } from '@api/services/activity-recording/activity-recording.core';
 import type {
   ActivityRef,
+  AgentWakeInput,
   ChannelDispatchInput,
   RecordActivityInput,
   RecordedActivity,
@@ -113,6 +115,14 @@ export class ActivityRecorderService {
   async dispatch(input: ChannelDispatchInput): Promise<void> {
     const commit = await this.prisma.$transaction((transaction) =>
       this.dispatchInTransaction(transaction, input),
+    );
+    await this.afterCommit(commit);
+  }
+
+  /** Wake the agent of the member whose run changed state. */
+  async wakeAgent(input: AgentWakeInput): Promise<void> {
+    const commit = await this.prisma.$transaction((transaction) =>
+      wakeAgentInTransaction(transaction, input),
     );
     await this.afterCommit(commit);
   }
