@@ -5,8 +5,8 @@ import {
   buildPricingMetadata,
 } from './pricing-page-data';
 
-/** The API caches prices for an hour; a changed one shows soon after. */
-export const revalidate = 600;
+/** As long as the API keeps prices: a changed one shows within about two hours. */
+export const revalidate = 3600;
 
 export { buildPricingJsonLd } from './pricing-page-data';
 
