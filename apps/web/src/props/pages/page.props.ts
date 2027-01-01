@@ -21,3 +21,8 @@ export interface ApprovalDetailPageProps {
 export interface StoryboardRunPageProps {
   params: Promise<{ runId: string }>;
 }
+
+/** A Turbo, Motion or Clipper project page. */
+export interface StudioProjectPageProps {
+  params: Promise<{ projectId: string }>;
+}
