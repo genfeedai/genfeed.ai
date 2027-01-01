@@ -42,6 +42,7 @@
       "fixDuplicate": "Failed: this was already posted",
       "fixManual": "Failed: post it yourself on {platform}",
       "fixParent": "Failed: fix the first post",
+      "fixProvider": "Failed: posting to {platform} was unavailable",
       "fixQuota": "Failed: {platform} limit reached"
     },
     "statuses": {
@@ -142,6 +143,7 @@
       "fixDuplicate": "Check for an existing post and edit the duplicate.",
       "fixManual": "Post the quote manually on X and confirm delivery.",
       "fixParent": "Resolve the parent post first.",
+      "fixProvider": "This is on our side, not your account. Try again later from a draft.",
       "fixQuota": "Check the provider quota before rescheduling from a draft.",
       "heldAction": "Approve and schedule",
       "heldDescription": "Held for review before it can publish.",

@@ -54,7 +54,9 @@ export function publishRecovery(error: unknown) {
     case 'publishing_payment_required':
     case 'x_posting_insufficient_credits':
       return 'fixCredits';
+    // The account Genfeed publishes through, not the owner's own limit.
     case 'provider_credits_depleted':
+      return 'fixProvider';
     case 'quota_exceeded':
       return 'fixQuota';
     case 'x_quote_refused':

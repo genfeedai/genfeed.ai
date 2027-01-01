@@ -9,7 +9,7 @@ describe('manual publish recovery', () => {
     ['media_rejected', 'fixContent'],
     ['x_quoted_post_unavailable', 'fixContent'],
     ['x_quote_refused', 'fixManual'],
-    ['provider_credits_depleted', 'fixQuota'],
+    ['provider_credits_depleted', 'fixProvider'],
     ['quota_exceeded', 'fixQuota'],
     ['publishing_payment_required', 'fixCredits'],
     ['x_posting_insufficient_credits', 'fixCredits'],

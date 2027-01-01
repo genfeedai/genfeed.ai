@@ -767,7 +767,7 @@ describe('TwitterPublisherService', () => {
 
         await expect(service.publish(context)).rejects.toMatchObject({
           kind: 'provider_credits_depleted',
-          message: expect.stringContaining('X API credits depleted'),
+          message: 'Genfeed could not post to X. Nothing was published.',
         });
       });
 

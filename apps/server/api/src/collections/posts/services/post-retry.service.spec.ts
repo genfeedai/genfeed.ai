@@ -72,6 +72,21 @@ describe('PostRetryService', () => {
     expect(postsService.patch).not.toHaveBeenCalled();
   });
 
+  it('says a refusal of the account Genfeed posts through is not the owner’s', async () => {
+    postsService.findOne.mockResolvedValueOnce({
+      ...failedPost,
+      targetError: {
+        ...targetError,
+        code: 'provider_credits_depleted',
+        isRetryable: false,
+      },
+    });
+    await expect(
+      service.retryPost(postId, organizationId, actor),
+    ).rejects.toThrow('on our side, not your account');
+    expect(postsService.patch).not.toHaveBeenCalled();
+  });
+
   it('allows a manual retry for an unclassified provider failure', async () => {
     postsService.findOne.mockResolvedValueOnce({
       ...failedPost,

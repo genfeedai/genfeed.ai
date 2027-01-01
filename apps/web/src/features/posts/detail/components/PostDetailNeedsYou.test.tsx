@@ -65,7 +65,7 @@ vi.mock('next-intl', () => ({
         failedAction: 'Retry publish',
         failedDescription: 'This post failed to publish.',
         failedTargetDescription: 'Publishing to {platform} failed.',
-        fixQuota: 'Check the provider quota.',
+        fixProvider: 'This is on our side.',
         heldAction: 'Approve and schedule',
         heldDescription: 'Held for review before it can publish.',
         overdueAction: 'Publish now',
@@ -648,7 +648,7 @@ describe('PostDetailNeedsYou', () => {
       'post-needs-you-row-failed-target-blocked',
     );
     expect(blocked).toHaveTextContent(
-      'Monthly spend cap reached. Check the provider quota.',
+      'Monthly spend cap reached. This is on our side.',
     );
     expect(within(blocked).queryByRole('button')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'next' }));
