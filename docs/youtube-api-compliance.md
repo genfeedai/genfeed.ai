@@ -45,7 +45,7 @@ signing in with Google is not that permission.
   YouTube it turns off engagement rate, typical views, outlier multiples, winners,
   breakouts, performance and virality scores, engagement per hour and content learning.
   Database reads use the matching filters in the API's `derived-metrics.policy.ts`.
-- Values stored before the rule are not served either.
+- Values stored before the rule are not served either, and a migration clears them.
 - YouTube's own counters, their sums, and lists sorted by views or likes stay.
 - Turn it on only when the signed amendment is on file.
 
