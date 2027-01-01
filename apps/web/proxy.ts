@@ -1408,13 +1408,28 @@ export const config = {
   matcher: [
     {
       source:
-        '/((?!_next|serwist(?:/|$)|v1(?:/|$)|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest|xml|txt)).*)',
+        '/((?!_next|login$|serwist(?:/|$)|v1(?:/|$)|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest|xml|txt)).*)',
       // Router prefetches fetch the prerendered route shell, which is the same
       // cached file for every visitor and carries no tenant data. Sending them
       // through the proxy turned each one into a function invocation: a page
       // fires dozens on load, they queued for 1-2s on production, and a click
       // waited behind them. Navigations and full loads still run the proxy.
       missing: [{ type: 'header', key: 'next-router-prefetch' }],
+    },
+    // The outside uptime check (infra/tofu/hosted-saas/uptime.tf) asks for the
+    // cached sign-in page about every two seconds, and each request was a
+    // function invocation. Anyone can send this user agent, so the exception
+    // covers this public page only.
+    {
+      source: '/login',
+      missing: [
+        { type: 'header', key: 'next-router-prefetch' },
+        {
+          type: 'header',
+          key: 'user-agent',
+          value: 'Amazon-Route53-Health-Check-Service.*',
+        },
+      ],
     },
     // Prefetches of the paths the proxy redirects (the root,
     // bare module paths and API-namespace-poisoned paths) still run it, so a
