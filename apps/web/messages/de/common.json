@@ -535,12 +535,18 @@
     "calendar": "Kalender",
     "more": "Mehr",
     "pinPage": "{page} an die Seitenleiste anheften",
-    "unpinPage": "{page} von der Seitenleiste lösen",
-    "back": "Zurück",
     "customize": "Seitenleiste anpassen",
     "done": "Fertig",
     "reorderPage": "{page} verschieben",
     "approvalsBadge": "{count, plural, one {# Inhalt wartet auf Ihre Entscheidung} other {# Inhalte warten auf Ihre Entscheidung}}"
+  },
+  "accountMenu": {
+    "open": "Kontomenü öffnen",
+    "personal": "Persönlich",
+    "organization": "Organisation",
+    "brands": "Marken",
+    "help": "Hilfe",
+    "signOut": "Abmelden"
   },
   "appRail": {
     "apps": "Apps",
@@ -2260,7 +2266,7 @@
     "generationFailureReasons": {
       "contentPolicy": "Vom Inhaltsfilter des Anbieters blockiert",
       "copyright": "Vom Anbieter blockiert: möglicherweise urheberrechtlich geschützter Inhalt",
-      "credits": "Das Anbieterkonto hat keine Credits mehr",
+      "credits": "Dieses Modell ist gerade nicht verfügbar. Versuche ein anderes Modell",
       "generic": "Generierung fehlgeschlagen",
       "rateLimit": "Der Anbieter begrenzt die Anfragen. Versuchen Sie es gleich erneut.",
       "timeout": "Beim Anbieter ist eine Zeitüberschreitung aufgetreten. Versuchen Sie es erneut.",

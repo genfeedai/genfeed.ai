@@ -1811,7 +1811,7 @@
     "generationFailureReasons": {
       "contentPolicy": "Blocked by the provider’s content filter",
       "copyright": "Blocked by the provider: possible copyright content",
-      "credits": "The provider account is out of credits",
+      "credits": "This model is unavailable right now. Try another model",
       "generic": "Generation failed",
       "rateLimit": "The provider is rate limiting requests. Try again shortly.",
       "timeout": "The provider timed out. Try again.",
@@ -1940,12 +1940,18 @@
     "calendar": "Calendar",
     "more": "More",
     "pinPage": "Pin {page} to sidebar",
-    "unpinPage": "Unpin {page} from sidebar",
-    "back": "Back",
     "customize": "Customize sidebar",
     "done": "Done",
     "reorderPage": "Reorder {page}",
     "approvalsBadge": "{count, plural, one {# piece waiting for your decision} other {# pieces waiting for your decision}}"
+  },
+  "accountMenu": {
+    "open": "Open account menu",
+    "personal": "Personal",
+    "organization": "Organization",
+    "brands": "Brands",
+    "help": "Help",
+    "signOut": "Sign out"
   },
   "appRail": {
     "apps": "Apps",

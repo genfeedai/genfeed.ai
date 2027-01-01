@@ -127,19 +127,6 @@ describe('RailAccount', () => {
     expect(screen.queryByText('vincent@genfeed.ai')).not.toBeInTheDocument();
   });
 
-  it('names the account in the sidebar row, before the icon buttons', () => {
-    render(<RailAccount orientation="row" />);
-
-    const account = screen.getByRole('button', {
-      name: 'Vincent Tellier, Open account menu',
-    });
-    expect(account).toHaveTextContent('Vincent Tellier');
-    expect(
-      account.compareDocumentPosition(screen.getByTestId('app-rail-settings')) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
-
   it('turns every link off during onboarding and keeps only the account menu', () => {
     render(<RailAccount isOnboarding />);
 

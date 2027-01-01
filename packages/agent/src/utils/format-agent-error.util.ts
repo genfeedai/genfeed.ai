@@ -79,7 +79,35 @@ const CONFIG_PATTERNS: Array<{
     isConfigurationError: false,
   },
   {
-    // Workflow action admission. Keep first: action ids can contain words
+    // Our own provider account refused the request. The member cannot fix that
+    // with settings or Genfeed credits, only by using another model.
+    match:
+      /\bProvider out of credit\b|\b(?:Replicate|fal) reported insufficient credit\b/i,
+    reason: AgentFailureReason.MODEL_UNAVAILABLE,
+    title: 'Model unavailable',
+    summary:
+      'Genfeed cannot use this model right now. Adding credits will not change that.',
+    recovery: 'Pick another model, or try again later.',
+    isConfigurationError: false,
+  },
+  {
+    match: /\bYour fal account is out of credit\b/i,
+    reason: AgentFailureReason.PROVIDER_ACCESS_DENIED,
+    title: 'Your fal account is out of credit',
+    summary: 'The fal account connected to Genfeed refused this request.',
+    recovery: 'Add credit to that fal account, then try again.',
+  },
+  {
+    match:
+      /\bmodel has been discontinued\b|\bversion (?:is |has been )?disabled\b/i,
+    reason: AgentFailureReason.MODEL_UNAVAILABLE,
+    title: 'Model discontinued',
+    summary: 'The provider no longer offers this model.',
+    recovery: 'Pick another model, then run it again.',
+    isConfigurationError: false,
+  },
+  {
+    // Workflow action admission. Keep above the network rules: action ids can contain words
     // ("timeout") that the rules below read as a network failure.
     match:
       /\bAction \S+ (?:is not available in this workflow|cannot start workflow |can only run a workflow version of this organization|may only act for the workflow's own organization|requires a registered system workflow)/i,

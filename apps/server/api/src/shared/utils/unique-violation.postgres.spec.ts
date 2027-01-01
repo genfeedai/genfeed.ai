@@ -331,7 +331,8 @@ describe.skipIf(!connectionString)('unique violations in PostgreSQL', () => {
 
   describe('organization slugs', () => {
     it('takes the next free slug after losing the race', async () => {
-      const slug = `race-${randomUUID()}`;
+      // Ends in letters: a slug that ends in a number is counted up instead.
+      const slug = `${randomUUID()}-race`;
       const service = new OrganizationsService(
         losingTo(() =>
           raw.organization.create({

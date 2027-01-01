@@ -754,3 +754,51 @@ describe('platform setting flags opaque boundary', () => {
     ).toEqual({ id: 'x', flags: { seasonalChristmas: true } });
   });
 });
+
+describe('workflow step settings and run inputs', () => {
+  it('keeps the step settings of a workflow under the names they are saved with', () => {
+    const nodes = [
+      {
+        id: 'video',
+        type: 'genfeedAction',
+        data: {
+          config: {
+            actionId: 'videoGen',
+            parameters: { aspectRatio: '9:16', generate_audio: true },
+          },
+        },
+      },
+    ];
+
+    expect(
+      getDeserializer({
+        data: {
+          id: 'workflow-1',
+          type: 'workflow',
+          attributes: { edge_style: 'bezier', nodes },
+        },
+      }),
+    ).toEqual({ id: 'workflow-1', edgeStyle: 'bezier', nodes });
+  });
+
+  it('keeps the input names of a run, so it can be run again', () => {
+    const inputValues = { 'product photo': 'image-1', brand_name: 'Acme' };
+
+    expect(
+      getDeserializer({
+        data: {
+          id: 'run-1',
+          type: 'workflow-execution',
+          attributes: {
+            inputValues,
+            workflow: { id: 'workflow-1', edge_style: 'bezier' },
+          },
+        },
+      }),
+    ).toEqual({
+      id: 'run-1',
+      inputValues,
+      workflow: { id: 'workflow-1', edgeStyle: 'bezier' },
+    });
+  });
+});

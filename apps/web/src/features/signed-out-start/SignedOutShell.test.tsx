@@ -111,7 +111,7 @@ function getOpenedHref(): string {
 
 function openAccountMenu() {
   fireEvent.pointerDown(
-    screen.getByRole('button', { name: 'Account, Open account menu' }),
+    screen.getByRole('button', { name: 'Open account menu' }),
   );
   return within(screen.getByRole('menu'));
 }
@@ -346,7 +346,7 @@ describe('SignedOutShell', () => {
     expect(
       menu.getByRole('link', { name: 'Messages: sign in to open' }),
     ).toHaveAttribute('href', '/login');
-    // Library has its own row, and nothing can be pinned without an account.
+    // Library is on the rail, and nothing can be pinned without an account.
     expect(menu.queryByRole('link', { name: /^Library/ })).toBeNull();
     expect(menu.queryByRole('button')).toBeNull();
   });

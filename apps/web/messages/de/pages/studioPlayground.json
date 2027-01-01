@@ -175,7 +175,7 @@
     "reasons": {
       "contentPolicy": "Vom Inhaltsfilter des Anbieters blockiert",
       "copyright": "Vom Anbieter blockiert: möglicher urheberrechtlich geschützter Inhalt",
-      "credits": "Das Konto des Anbieters hat keine Credits mehr",
+      "credits": "Dieses Modell ist gerade nicht verfügbar. Versuche ein anderes Modell",
       "generic": "Generierung fehlgeschlagen",
       "rateLimit": "Der Anbieter begrenzt die Anfragen. Versuchen Sie es in Kürze erneut.",
       "timeout": "Zeitüberschreitung beim Anbieter. Versuchen Sie es erneut.",

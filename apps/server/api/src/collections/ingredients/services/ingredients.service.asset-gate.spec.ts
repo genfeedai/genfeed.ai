@@ -1,6 +1,7 @@
 import type { IngredientServerCreate } from '@api/collections/ingredients/dto/create-ingredient.dto';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { AssetGateService } from '@api/collections/organization-settings/services/asset-gate.service';
+import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientStatus } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -46,6 +47,7 @@ describe('IngredientsService — asset-gate interception', () => {
   let marked: string[];
   let rows: Map<string, Row>;
   let service: IngredientsService;
+  let cachedReads: Map<string, string>;
 
   const seed = (row: Row) => rows.set(row.id, { isDeleted: false, ...row });
   const matching = (where: Where = {}) =>
@@ -54,6 +56,7 @@ describe('IngredientsService — asset-gate interception', () => {
   beforeEach(async () => {
     marked = [];
     rows = new Map();
+    cachedReads = new Map();
     let nextId = 1;
 
     const delegate = {
@@ -112,6 +115,14 @@ describe('IngredientsService — asset-gate interception', () => {
             warn: () => undefined,
           },
         },
+        // Cached responses by tag; an invalidation drops the ones it names.
+        {
+          provide: CacheService,
+          useValue: {
+            invalidateByTags: async (tags: string[]) =>
+              tags.filter((tag) => cachedReads.delete(tag)).length,
+          },
+        },
         // Resolved by IngredientsService via moduleRef.get(AssetGateService).
         {
           provide: AssetGateService,
@@ -144,6 +155,44 @@ describe('IngredientsService — asset-gate interception', () => {
 
       expect(rows.get('ing-1')?.status).toBe(IngredientStatus.VALIDATED);
       expect(marked).toEqual([]);
+    });
+  });
+
+  describe('cached media reads', () => {
+    beforeEach(() => {
+      seed({ id: 'ing-1', organizationId: 'org-1', status: 'PROCESSING' });
+      for (const tag of ['images', 'ingredients', 'videos', 'brands']) {
+        cachedReads.set(tag, 'PROCESSING');
+      }
+    });
+
+    it.each([
+      [
+        'an upload finishes',
+        () => service.patch('ing-1', { status: IngredientStatus.UPLOADED }),
+      ],
+      [
+        'a bulk update finishes it',
+        () =>
+          service.patchAll(
+            { id: 'ing-1', organizationId: 'org-1' },
+            { status: IngredientStatus.GENERATED },
+          ),
+      ],
+      ['it is deleted', () => service.remove('ing-1')],
+    ])('stops serving the old media status once %s', async (_name, write) => {
+      await write();
+
+      expect([...cachedReads.keys()]).toEqual(['brands']);
+    });
+
+    it('keeps cached reads when a bulk update matches nothing', async () => {
+      await service.patchAll(
+        { id: 'missing', organizationId: 'org-1' },
+        { status: IngredientStatus.GENERATED },
+      );
+
+      expect(cachedReads.size).toBe(4);
     });
   });
 

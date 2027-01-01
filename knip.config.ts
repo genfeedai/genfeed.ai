@@ -100,7 +100,6 @@ const config: KnipConfig = {
         '@aws-sdk/s3-request-presigner',
         '@bull-board/api',
         '@bull-board/express',
-        '@elevenlabs/elevenlabs-js',
         '@fal-ai/client',
         '@googleapis/youtube',
         '@nestjs/axios',

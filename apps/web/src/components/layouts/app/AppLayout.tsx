@@ -25,7 +25,6 @@ import TopbarLeadingControls from '@/components/shell/topbar-leading/TopbarLeadi
 import { useSidePanel } from '@/components/side-panel/side-panel.context';
 import type { AppLayoutProps } from '@/props/layout/app-layout.props';
 import CollapsedSidebarToggle from './CollapsedSidebarToggle';
-import DesktopRail from './DesktopRail';
 import DesktopSidebar from './DesktopSidebar';
 import PageHeader from './PageHeader';
 import ScrollFadeStrip from './ScrollFadeStrip';
@@ -35,8 +34,7 @@ export default function AppLayout({
   children,
   bannerComponent,
   menuComponent,
-  railComponent,
-  hasShellChrome = Boolean(railComponent),
+  hasShellChrome = false,
   topbarComponent,
   providers,
   menuItems,
@@ -57,7 +55,6 @@ export default function AppLayout({
     handleSidebarResizeStart,
     handleToggleDesktopSidebar,
     hasMobileNavigation,
-    isBesideMenu,
     isDesktop,
     isDesktopCollapsed,
     isDesktopNavigation,
@@ -67,7 +64,6 @@ export default function AppLayout({
     layoutStyle,
     mainScrollRef,
     mobileMenuContent,
-    mobileRailContent,
     mobileSidebarWidth,
     topbarProps,
   } = useAppLayout({
@@ -76,7 +72,7 @@ export default function AppLayout({
     menuComponent,
     orgSlug,
     hasShellChrome,
-    railComponent,
+    sidebarHeader,
     topbarComponent,
   });
 
@@ -165,7 +161,6 @@ export default function AppLayout({
         // The menu's own header row, under the strip's toggle and Search.
         <div className="h-[var(--shell-topbar-height)] shrink-0" />
       ) : null}
-      {isBesideMenu ? sidebarHeader : null}
       {desktopMenuContent}
     </DesktopSidebar>
   ) : null;
@@ -196,10 +191,9 @@ export default function AppLayout({
           <Suspense fallback={null}>
             <NavigationProgress />
           </Suspense>
-          {railComponent ? <DesktopRail>{railComponent}</DesktopRail> : null}
           {menuComponent && !hasChrome ? (
             <>
-              {/* Without a rail the menu stays a fixed column with its own
+              {/* Without the shell's chrome the menu stays a fixed column with its own
                   floating toggle. */}
               {desktopSidebar}
               {isDesktopCollapsed && !topbarContent ? (
@@ -235,9 +229,7 @@ export default function AppLayout({
                 // defines these variables.
                 style={{
                   ...layoutStyle,
-                  width: mobileMenuContent
-                    ? `calc(${mobileSidebarWidth}px + var(--desktop-rail-width))`
-                    : 'var(--desktop-rail-width)',
+                  width: mobileSidebarWidth,
                 }}
               >
                 <DialogTitle className="sr-only">Navigation</DialogTitle>
@@ -247,18 +239,8 @@ export default function AppLayout({
                   scrollable={false}
                   className="flex h-full min-w-0 flex-row"
                 >
-                  {mobileRailContent ? (
-                    <div
-                      // The drawer keeps the topbar band clear (its close button
-                      // sits there), so the rail begins below it.
-                      className="flex h-full w-[var(--desktop-rail-width)] shrink-0 flex-col bg-foreground/5 pt-[var(--shell-topbar-height)]"
-                      data-testid="mobile-app-rail"
-                    >
-                      {mobileRailContent}
-                    </div>
-                  ) : null}
                   {mobileMenuContent ? (
-                    <div className="h-full min-w-0 flex-1 pt-[var(--shell-topbar-height)]">
+                    <div className="flex h-full min-w-0 flex-1 flex-col pt-[var(--shell-topbar-height)]">
                       {mobileMenuContent}
                     </div>
                   ) : null}
@@ -279,7 +261,7 @@ export default function AppLayout({
                       : 'min-h-screen md:h-dvh md:min-h-0 md:overflow-hidden',
                   )
                 : cn(
-                    'md:pl-[calc(var(--desktop-rail-width)+var(--desktop-sidebar-width))] md:pr-[var(--workspace-inspector-width,0px)]',
+                    'md:pl-[var(--desktop-sidebar-width)] md:pr-[var(--workspace-inspector-width,0px)]',
                     lockViewportHeight
                       ? 'h-dvh overflow-hidden'
                       : 'min-h-screen',
@@ -295,7 +277,7 @@ export default function AppLayout({
                     ? // Clear and click-through from `md`: each column shows
                       // its own background, and only the controls take clicks.
                       'md:pointer-events-none md:absolute md:z-40 md:border-b-0 md:bg-transparent'
-                    : 'md:left-[calc(var(--desktop-rail-width)+var(--desktop-sidebar-width))] md:right-[var(--workspace-inspector-width,0px)]',
+                    : 'md:left-[var(--desktop-sidebar-width)] md:right-[var(--workspace-inspector-width,0px)]',
                 )}
                 style={{ top: 'var(--desktop-titlebar-height)' }}
               >
@@ -307,8 +289,7 @@ export default function AppLayout({
                       className="hidden shrink-0 md:block"
                       data-testid="topbar-menu-header"
                       style={{
-                        minWidth:
-                          'calc(var(--desktop-rail-width) + var(--desktop-sidebar-width))',
+                        minWidth: 'var(--desktop-sidebar-width)',
                       }}
                     >
                       <TopbarLeadingControls
@@ -329,9 +310,6 @@ export default function AppLayout({
                 'flex flex-1 flex-col',
                 lockViewportHeight && 'min-h-0',
                 hasChrome && 'md:min-h-0',
-                hasChrome &&
-                  railComponent &&
-                  'md:pl-[var(--desktop-rail-width)]',
               )}
             >
               <div

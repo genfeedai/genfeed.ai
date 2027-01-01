@@ -6,13 +6,27 @@ import { ReviewDecision, TurboRunItemStatus } from '@genfeedai/contracts';
 import type { VideoContinuityQaReport } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
 
-export function toReviewInboxItemSummary(row: {
-  turboRunId: string;
-  createdAt: Date;
-  data: Prisma.JsonValue;
-  id: string;
-  status: string;
-}): ReviewInboxItemSummary {
+/**
+ * The text of a draft as it stands. The post can be edited after it was
+ * generated; the item only carries the generated text.
+ */
+export function resolveDraftText(
+  post: { description?: string | null } | null | undefined,
+  generatedText: string | undefined,
+): string | undefined {
+  return post?.description?.trim() ? post.description : generatedText;
+}
+
+export function toReviewInboxItemSummary(
+  row: {
+    turboRunId: string;
+    createdAt: Date;
+    data: Prisma.JsonValue;
+    id: string;
+    status: string;
+  },
+  postsById: ReadonlyMap<string, { description: string | null }>,
+): ReviewInboxItemSummary {
   const data =
     typeof row.data === 'object' &&
     row.data !== null &&
@@ -20,7 +34,11 @@ export function toReviewInboxItemSummary(row: {
       ? (row.data as Record<string, unknown>)
       : {};
   const format = typeof data.format === 'string' ? data.format : 'image';
-  const caption = typeof data.caption === 'string' ? data.caption : undefined;
+  const postId = readReviewRowPostId(row.data);
+  const caption = resolveDraftText(
+    postId ? postsById.get(postId) : undefined,
+    typeof data.caption === 'string' ? data.caption : undefined,
+  );
   const prompt = typeof data.prompt === 'string' ? data.prompt : undefined;
 
   return {
@@ -30,7 +48,7 @@ export function toReviewInboxItemSummary(row: {
     id: row.id,
     mediaUrl: typeof data.mediaUrl === 'string' ? data.mediaUrl : undefined,
     platform: typeof data.platform === 'string' ? data.platform : undefined,
-    postId: typeof data.postId === 'string' ? data.postId : undefined,
+    postId,
     reviewDecision: ReviewDecision.UNSET,
     status: row.status,
     summary:
@@ -41,6 +59,17 @@ export function toReviewInboxItemSummary(row: {
       ? data.continuityQa
       : undefined,
   };
+}
+
+/** The post a stored review item points at. */
+export function readReviewRowPostId(
+  data: Prisma.JsonValue,
+): string | undefined {
+  const postId =
+    typeof data === 'object' && data !== null && !Array.isArray(data)
+      ? data.postId
+      : undefined;
+  return typeof postId === 'string' ? postId : undefined;
 }
 
 export function getSelectedPostIds(

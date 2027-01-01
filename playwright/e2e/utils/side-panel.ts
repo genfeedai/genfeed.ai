@@ -5,6 +5,15 @@ export function sidePanelToggle(page: Page): Locator {
   return page.getByTestId('topbar-side-panel-toggle');
 }
 
+/**
+ * Opens the panel on the page's own record. A page that is still loading adds
+ * its Details tab after the panel is open, and the tab has to be picked then.
+ */
+export async function openSidePanelDetails(page: Page): Promise<void> {
+  await sidePanelToggle(page).click();
+  await page.getByRole('tab', { exact: true, name: 'Details' }).click();
+}
+
 /** Opens a tab from the panel's "Open a Tab" list. */
 export async function openSidePanelTab(
   page: Page,

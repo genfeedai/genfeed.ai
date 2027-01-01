@@ -79,6 +79,7 @@ import {
 } from './generation-unseen.store';
 import {
   ACTIVITY_RECONCILE_MS,
+  ACTIVITY_REFRESH_GAP_MS,
   useGenerationToasts,
 } from './use-generation-toasts';
 
@@ -199,6 +200,35 @@ describe('keeping the activity list current', () => {
     expect(staleOthers()).toEqual([]);
     unmount();
     expect(world.handlers.size).toBe(0);
+  });
+
+  it('reads a long stream of socket updates every few seconds, and still shows its last result', async () => {
+    await openApp([row()]);
+    world.reads = [];
+
+    for (let elapsed = 0; elapsed < 9_000; elapsed += 100) {
+      world.handlers.get('workflow-status')?.();
+      await wait(100);
+    }
+    expect(world.reads.length).toBeLessThanOrEqual(4);
+
+    world.feed = [finished()];
+    world.handlers.get('workflow-status')?.();
+    await wait(ACTIVITY_REFRESH_GAP_MS);
+    expect(cards()).toHaveLength(1);
+  });
+
+  it('keeps an update that waits for its read when the socket state changes', async () => {
+    const { rerender } = await openApp();
+    await receive([]);
+    world.reads = [];
+
+    world.handlers.get('workflow-status')?.();
+    world.connectionState = 'reconnecting';
+    rerender(<Shell />);
+    await wait(ACTIVITY_REFRESH_GAP_MS);
+
+    expect(world.reads).toHaveLength(1);
   });
 
   it('finds a result whose socket update was missed while something runs', async () => {

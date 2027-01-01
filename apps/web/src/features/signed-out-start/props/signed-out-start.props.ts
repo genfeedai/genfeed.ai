@@ -30,6 +30,10 @@ export interface SignedOutMessage {
 export interface SignedOutSidebarProps {
   /** Read by AppLayout: the width this column folds to. */
   collapsedSidebarWidth?: number;
+  /** Set by AppLayout while the menu is open: what goes on top of it. */
+  header?: ReactNode;
+  /** Set by AppLayout: the menu is closed and only the rail shows. */
+  isCollapsed?: boolean;
   isNewThreadOpen: boolean;
   /** Set by AppLayout in the phone drawer only. */
   onClose?: () => void;

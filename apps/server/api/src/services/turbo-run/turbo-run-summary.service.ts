@@ -12,6 +12,7 @@ import {
   type TurboRunItemFull,
   type TurboRunWithConfig,
 } from '@api/services/turbo-run/turbo-run.types';
+import { resolveDraftText } from '@api/services/turbo-run/turbo-run-review-items.util';
 import { fromPrismaTurboRunStatus } from '@api/services/turbo-run/turbo-run-status-prisma.mapper';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
@@ -185,7 +186,7 @@ export class TurboRunSummaryService {
               : undefined,
             assigneeId: assigneeId || undefined,
             turboRunId: turboRun.id,
-            caption: item.caption,
+            caption: resolveDraftText(linkedPost, item.caption),
             contentRunId: item.contentRunId,
             createdAt: item.createdAt ?? turboRun.createdAt.toISOString(),
             error: item.error,
@@ -272,6 +273,7 @@ export class TurboRunSummaryService {
             select: {
               ...POST_STATUS_SELECT,
               credentialId: true,
+              description: true,
               generationId: true,
               id: true,
               lastAttemptAt: true,

@@ -9,19 +9,13 @@ export interface AppLayoutProps {
   bannerComponent?: ReactNode | null;
   menuComponent?: ReactNode | null;
   /**
-   * Persistent app rail left of the sidebar. It stays visible when the sidebar
-   * collapses; the mobile drawer receives a copy with `onNavigate` injected so
-   * picking an app closes the drawer.
-   */
-  railComponent?: ReactNode | null;
-  /**
    * Shown at the top of the open desktop menu (the organization and brand
    * switchers). The top bar shows them instead when the menu is closed.
    */
   sidebarHeader?: ReactNode;
   /**
    * Lays the menu, the page and the side panel out as full-height columns with
-   * one shared header row. On by default when there is a rail.
+   * one shared header row.
    */
   hasShellChrome?: boolean;
   topbarComponent?: ComponentType<TopbarProps> | null;
