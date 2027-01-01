@@ -64,6 +64,21 @@ describe('every ready-made workflow, from start to its providers', () => {
     },
   );
 
+  it.each(['16:9', '9:16'])(
+    'films both clips of the Camera Motion Test in the chosen format: %s',
+    async (aspectRatio) => {
+      const run = await world.start('camera-motion-test', {
+        from: 'form',
+        inputs: { aspectRatio },
+      });
+
+      expect(run.errors).toEqual([]);
+      expect(run.jobs).toHaveLength(2);
+      for (const { input } of run.jobs)
+        expect(JSON.stringify(input)).toContain(`"${aspectRatio}"`);
+    },
+  );
+
   // Adding a workflow without a brand is refused up front by the same rule.
   it.each(Object.keys(WORKFLOW_TEMPLATES))(
     'needs a brand to run only when adding it asks for one: %s',

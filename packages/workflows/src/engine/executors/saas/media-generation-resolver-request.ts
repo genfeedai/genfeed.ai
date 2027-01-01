@@ -1,3 +1,4 @@
+import { resolveStudioAspectDimensions } from '@genfeedai/contracts/constants/generation-dimensions.constant';
 import type { ExecutableNode } from '../../types';
 
 export interface MediaGenerationResolverRequest {
@@ -56,6 +57,22 @@ export function buildImageGenerationResolverRequest(
   });
 }
 
+const ASPECT_RATIO = /^\d+:\d+$/;
+const VIDEO_LONG_EDGE = 1920;
+
+/** The size of the named format. Without one the video is filmed wide. */
+function videoDimensions(aspectRatio: unknown): {
+  height: number;
+  width: number;
+} {
+  return resolveStudioAspectDimensions(
+    typeof aspectRatio === 'string' && ASPECT_RATIO.test(aspectRatio)
+      ? aspectRatio
+      : '16:9',
+    VIDEO_LONG_EDGE,
+  );
+}
+
 /** Preserve the exact video resolver request, including its optional duration. */
 export function buildVideoGenerationResolverRequest(
   node: ExecutableNode,
@@ -65,11 +82,14 @@ export function buildVideoGenerationResolverRequest(
   const image = inputs.get('image') ?? config.image ?? undefined;
   const videoReference =
     inputs.get('videoReference') ?? config.videoReference ?? undefined;
+  // Catalog workflows author `aspectRatio`; the provider field is `aspect_ratio`.
+  const aspectRatio = config.aspect_ratio ?? config.aspectRatio ?? undefined;
+  const dimensions = videoDimensions(aspectRatio);
   return request(config, {
     actionVerb: config.actionVerb ?? undefined,
     brandId: config.brandId ?? undefined,
     duration: config.duration ?? undefined,
-    height: config.height ?? 1080,
+    height: config.height ?? dimensions.height,
     identityReferences: config.identityReferences ?? undefined,
     lastFrame: inputs.get('lastFrame') ?? config.lastFrame ?? undefined,
     negativePrompt: config.negativePrompt ?? undefined,
@@ -80,13 +100,12 @@ export function buildVideoGenerationResolverRequest(
     videoReferences: videoReference ? [videoReference] : undefined,
     task: config.task ?? undefined,
     resolution: config.resolution ?? undefined,
-    // Catalog workflows author `aspectRatio`; the provider field is `aspect_ratio`.
-    aspect_ratio: config.aspect_ratio ?? config.aspectRatio ?? undefined,
+    aspect_ratio: aspectRatio,
     generate_audio: config.generate_audio ?? undefined,
     draft: config.draft ?? undefined,
     sourceEvidence: config.sourceEvidence ?? undefined,
     frameIngredientId: config.frameIngredientId ?? undefined,
-    width: config.width ?? 1920,
+    width: config.width ?? dimensions.width,
   });
 }
 

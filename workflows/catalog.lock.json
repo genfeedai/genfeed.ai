@@ -26,7 +26,7 @@
     },
     {
       "path": "camera-motion-test/workflow.json",
-      "sha256": "a00958adf73c99730bcc18e77204dfeb043fd1d1fa6341d1dd1a5c297aae3526"
+      "sha256": "d1b0c00813f1f7cc8038f228a0c495120573625f9e19e78311bdba6395b1f485"
     },
     {
       "path": "carousel-brand-titles/workflow.json",
@@ -110,7 +110,7 @@
     },
     {
       "path": "localize-existing-ad/workflow.json",
-      "sha256": "64ecf6f1ebba7e088b91206129fbb221657521f24fed71416bb3316fa5db9acf"
+      "sha256": "2a68b97071f9dcd204a88737186c066e201764e08fd55780a04a525d662ca209"
     },
     {
       "path": "micro-drama-season/workflow.json",
@@ -258,7 +258,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "39a82c909130f553dd4486db340057e9e240f65d",
-  "sourceCommittedAt": "2026-12-31T11:46:50.000Z",
+  "sourceCommit": "cf268b596687e85cfe97ad6b0036789ca6a928b0",
+  "sourceCommittedAt": "2027-01-01T22:56:05.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

@@ -150,6 +150,22 @@ describe('shared media resolver preparation and dispatch', () => {
       node,
     );
   });
+  it.each([
+    [{ aspectRatio: '9:16' }, 1080, 1920],
+    [{ aspect_ratio: '3:4' }, 1440, 1920],
+    [{ aspectRatio: '1:1' }, 1920, 1920],
+    [{ aspectRatio: '9:16', height: 1280, width: 720 }, 720, 1280],
+    [{ aspectRatio: 'auto' }, 1920, 1080],
+    [{}, 1920, 1080],
+  ])('asks for a video of the named format: %j', (config, width, height) => {
+    const { params } = buildVideoGenerationResolverRequest(
+      actionNode('videoGen', { model: 'test/video', ...config }),
+      new Map(),
+    );
+
+    expect(params).toMatchObject({ height, width });
+  });
+
   it('reads a catalog aspectRatio as the provider aspect_ratio', () => {
     const authored = buildVideoGenerationResolverRequest(
       unwrapExecutableActionNode(
