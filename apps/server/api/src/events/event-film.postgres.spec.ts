@@ -82,8 +82,9 @@ const openAtFullPrice = (
   open: (applied: undefined) => Promise<string>,
 ) => open(undefined);
 
-/** A check that finds the right people in every picture. */
+/** A check that finds the right people, and no empty band, in every picture. */
 const sameCast = {
+  fillFrame: async (_files: unknown, data: Buffer) => ({ data, drawings: 1 }),
   keep: async (_reference: string, drawn: object) => drawn,
 } as never;
 

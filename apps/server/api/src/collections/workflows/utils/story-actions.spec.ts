@@ -327,6 +327,42 @@ describe('reusable story actions', () => {
     },
     30000,
   );
+  it('sets the picture book in a font the files service has installed', async () => {
+    const pages: string[] = [];
+    await pictureBook(
+      {
+        ...fakeFilesClient,
+        processImage: async (
+          ...[input, request]: Parameters<typeof fakeFilesClient.processImage>
+        ) => {
+          pages.push(input.toString());
+          return fakeFilesClient.processImage(input, request);
+        },
+      } as typeof fakeFilesClient,
+      'Noël',
+      [
+        {
+          narration: 'In the snow.',
+          read: () =>
+            sharp({
+              create: {
+                width: 54,
+                height: 96,
+                channels: 3,
+                background: '#234',
+              },
+            })
+              .png()
+              .toBuffer(),
+        },
+      ],
+      12,
+    );
+    const fonts = pages.flatMap((page) =>
+      [...page.matchAll(/font-family="([^",]+)/g)].map(([, font]) => font),
+    );
+    expect(fonts).toEqual(['Liberation Serif']);
+  });
   it('validates encoder availability and mixes real MP3 with a repeating score when installed', async () => {
     if (!(await storyEncoder())) {
       await expect(radioMix(tone(2), tone(1), 5)).rejects.toThrow(

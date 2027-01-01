@@ -1,6 +1,7 @@
 import {
   embeddedImage,
   pageSvg,
+  STORY_SERIF,
   storyImage,
 } from '@api/events/event-film-story';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -111,7 +112,7 @@ export const pictureBook = traced(
       const svg = pageSvg(
         1200,
         1600,
-        `<g font-family="serif" text-anchor="middle" fill="#362032"><text x="600" y="88" font-size="${Math.min(46, Math.floor(1500 / title.length))}">${escapeSystemEmailHtml(title)}</text>${art.join('')}${paragraph.map((line, index) => `<text x="600" y="${1170 + index * size * 1.16}" font-size="${size}">${escapeSystemEmailHtml(line)}</text>`).join('')}<text x="600" y="1550" font-size="24">✦  ${i + 1}  ✦</text></g>`,
+        `<g font-family="${STORY_SERIF}" text-anchor="middle" fill="#362032"><text x="600" y="88" font-size="${Math.min(46, Math.floor(1500 / title.length))}">${escapeSystemEmailHtml(title)}</text>${art.join('')}${paragraph.map((line, index) => `<text x="600" y="${1170 + index * size * 1.16}" font-size="${size}">${escapeSystemEmailHtml(line)}</text>`).join('')}<text x="600" y="1550" font-size="24">✦  ${i + 1}  ✦</text></g>`,
       );
       pages.push(await storyImage(files, svg, 1200, 1600));
     }

@@ -142,6 +142,31 @@ describe('story film contracts', () => {
       .toBuffer();
     expect(mark.some((value) => value > 70)).toBe(true);
   });
+  it('names the fonts the files service has installed', async () => {
+    let overlay = '';
+    await renderFilmPoster(
+      {
+        processImage: async (input, request) => {
+          for (const step of request.outputs[0].steps)
+            if (step.op === 'compositeSvg')
+              overlay = Buffer.from(step.inputBase64, 'base64').toString();
+          return fakeFilesClient.processImage(input, request);
+        },
+      },
+      await sharp({
+        create: { width: 90, height: 160, channels: 3, background: '#234' },
+      })
+        .png()
+        .toBuffer(),
+      'A & B',
+    );
+    const fonts = [...overlay.matchAll(/font-family="([^"]+)"/g)];
+    expect(fonts.map(([, font]) => font.split(',')[0])).toEqual([
+      'Liberation Serif',
+      'Liberation Sans',
+      'Liberation Sans',
+    ]);
+  });
   const shoot = (
     sceneCount: number,
     { voiceMs = 3500, shotMs = 7000, extra = {} } = {},
