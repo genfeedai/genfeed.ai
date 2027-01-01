@@ -456,14 +456,14 @@ describe('toTwitterPublishError', () => {
     });
   });
 
-  it('names an out-of-credits account in the message', () => {
+  it('does not ask the owner to top up the X app Genfeed posts through', () => {
     const error = xError(402, {
       detail: 'No credits.',
       title: 'CreditsDepleted',
     });
 
     expect(toTwitterPublishError(error)).toMatchObject({
-      message: expect.stringContaining('X API credits depleted'),
+      message: 'Genfeed could not post to X. Nothing was published.',
     });
   });
 

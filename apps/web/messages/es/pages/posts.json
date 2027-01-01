@@ -42,6 +42,7 @@
       "fixDuplicate": "Error: ya se publicó",
       "fixManual": "Error: publícala tú en {platform}",
       "fixParent": "Error: corrige la primera publicación",
+      "fixProvider": "Error: no se podía publicar en {platform}",
       "fixQuota": "Error: límite de {platform} alcanzado"
     },
     "statuses": {
@@ -142,6 +143,7 @@
       "fixDuplicate": "Comprueba si ya existe la publicación y edita el duplicado.",
       "fixManual": "Publica la cita manualmente en X y confirma la publicación.",
       "fixParent": "Resuelve primero el problema de la publicación principal.",
+      "fixProvider": "El problema es nuestro, no de tu cuenta. Inténtalo más tarde desde un borrador.",
       "fixQuota": "Comprueba la cuota del proveedor antes de programar desde un borrador.",
       "heldAction": "Aprobar y programar",
       "heldDescription": "En espera de revisión antes de poder publicarse.",

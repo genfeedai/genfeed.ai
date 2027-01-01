@@ -670,6 +670,25 @@ describe('Posts board cards', () => {
     expect(card('Lone post')).toHaveTextContent('Failed: Upload stopped');
   });
 
+  it('does not blame a limit of the owner when X refuses our own app', async () => {
+    server.posts = [
+      post({
+        platform: CredentialPlatform.TWITTER,
+        status: PostStatus.FAILED,
+        targetError: {
+          code: 'provider_credits_depleted',
+          isRetryable: false,
+          message: 'Genfeed could not post to X. Nothing was published.',
+        },
+      } as Partial<IPost>),
+    ];
+    renderPage(<PublishingContentLibrary />);
+    await screen.findByText('Lone post');
+    expect(card('Lone post')).toHaveTextContent(
+      'Failed: posting to X was unavailable',
+    );
+  });
+
   it('keeps the columns when a filter matches nothing', async () => {
     server.search = 'view=board&status=published';
     server.posts = [post({})];

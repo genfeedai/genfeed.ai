@@ -635,8 +635,7 @@ test.describe('Post Detail — a failed channel of the same release', () => {
   const linkedinPostId = 'post-linkedin-published';
   const xPostId = 'post-x-failed';
   const releaseId = 'release-two-channels';
-  const spendCapMessage =
-    'Request failed with code 403 - Forbidden: Your monthly spend cap has been reached.';
+  const refusedMessage = 'Genfeed could not post to X. Nothing was published.';
 
   async function mockFailedChannel(
     authenticatedPage: Page,
@@ -737,13 +736,13 @@ test.describe('Post Detail — a failed channel of the same release', () => {
     );
   }
 
-  test('explains the X spend cap without retrying the failed channel', async ({
+  test('says X posting failed on our side without offering a retry', async ({
     authenticatedPage,
   }) => {
     await mockFailedChannel(authenticatedPage, {
       code: 'provider_credits_depleted',
       isRetryable: false,
-      message: spendCapMessage,
+      message: refusedMessage,
     });
     const postsPage = new PostsPage(authenticatedPage);
     await postsPage.gotoPostDetail(linkedinPostId);
@@ -752,11 +751,11 @@ test.describe('Post Detail — a failed channel of the same release', () => {
       `post-needs-you-row-failed-target-${xPostId}`,
     );
     await expect(row).toBeVisible({ timeout: 15000 });
-    await expect(row).toContainText('monthly spend cap has been reached');
+    await expect(row).toContainText(refusedMessage);
     await expect(row).toHaveAttribute('role', 'alert');
     await expect(row).toHaveClass(/text-destructive/);
 
-    await expect(row).toContainText('Check the provider quota');
+    await expect(row).toContainText('This is on our side, not your account');
     await expect(
       row.getByRole('button', { name: 'Retry publish' }),
     ).toHaveCount(0);

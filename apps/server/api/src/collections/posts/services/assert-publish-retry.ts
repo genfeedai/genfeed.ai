@@ -10,6 +10,8 @@ const fixes = {
     'Check the channel for the original post. Edit the duplicate before publishing again.',
   fixManual: 'Post the quote manually on X and confirm delivery.',
   fixParent: 'Resolve the parent post first.',
+  fixProvider:
+    'Genfeed could not post to this channel. This is on our side, not your account. Try again later from a draft.',
   fixQuota: 'Check the provider quota before rescheduling from a draft.',
 };
 

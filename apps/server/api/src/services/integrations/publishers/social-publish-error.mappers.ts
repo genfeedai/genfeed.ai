@@ -299,6 +299,10 @@ function readXResetAt(failure: ProviderFailure): Date | undefined {
   return Number.isFinite(date.getTime()) ? date : undefined;
 }
 
+/** The owner reads this, and the X app that refused is ours, not theirs. */
+const X_POSTING_UNAVAILABLE_MESSAGE =
+  'Genfeed could not post to X. Nothing was published.';
+
 /** X reports the HTTP status as `code` and the problem as `data`. */
 export function mapXFailure(
   failure: ProviderFailure,
@@ -313,7 +317,10 @@ export function mapXFailure(
     // The Genfeed X app is out of credits. Nothing was published, and every
     // retry fails the same way until an operator adds credits, so the post
     // stops here and waits for an operator's retry.
-    return { kind: PublishErrorKind.PROVIDER_CREDITS_DEPLETED, message };
+    return {
+      kind: PublishErrorKind.PROVIDER_CREDITS_DEPLETED,
+      message: X_POSTING_UNAVAILABLE_MESSAGE,
+    };
   }
   if (httpStatus === 429) {
     // A usage cap lasts until the billing period turns, not until a reset

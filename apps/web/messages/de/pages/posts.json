@@ -42,6 +42,7 @@
       "fixDuplicate": "Fehlgeschlagen: wurde bereits gepostet",
       "fixManual": "Fehlgeschlagen: selbst auf {platform} posten",
       "fixParent": "Fehlgeschlagen: ersten Beitrag korrigieren",
+      "fixProvider": "Fehlgeschlagen: Posten auf {platform} war nicht möglich",
       "fixQuota": "Fehlgeschlagen: Limit von {platform} erreicht"
     },
     "statuses": {
@@ -142,6 +143,7 @@
       "fixDuplicate": "Prüfe, ob der Beitrag bereits existiert, und bearbeite das Duplikat.",
       "fixManual": "Poste das Zitat manuell auf X und bestätige die Veröffentlichung.",
       "fixParent": "Behebe zuerst das Problem mit dem übergeordneten Beitrag.",
+      "fixProvider": "Das liegt an uns, nicht an deinem Konto. Versuche es später aus einem Entwurf erneut.",
       "fixQuota": "Prüfe das Anbieterkontingent vor der erneuten Planung aus einem Entwurf.",
       "heldAction": "Freigeben und planen",
       "heldDescription": "Zur Prüfung angehalten, bevor er veröffentlicht werden kann.",
