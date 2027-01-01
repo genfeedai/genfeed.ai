@@ -6,6 +6,7 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import {
   serializeCollection,
   serializeSingle,
@@ -48,6 +49,7 @@ export class AgentWakeController {
 
   /** A list of none or one, so "not connected" is not an error. */
   @Get()
+  @TenantReadPolicy('owner')
   @RequiredScopes(ApiKeyScope.ADMIN)
   async find(@Req() request: Request, @CurrentUser() user: AuthenticatedUser) {
     const target = await this.targets.find(

@@ -1,4 +1,6 @@
 import { CredentialCryptoService } from '@api/collections/credentials/services/credential-crypto.service';
+import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-context/tenant-context.interceptor';
+import { AgentWakeController } from '@api/services/notifications/agent-wake/agent-wake.controller';
 import type { AgentWakeRecipient } from '@api/services/notifications/agent-wake/agent-wake.types';
 import { AgentWakeDeliveryService } from '@api/services/notifications/agent-wake/agent-wake-delivery.service';
 import { AgentWakeTargetsService } from '@api/services/notifications/agent-wake/agent-wake-targets.service';
@@ -9,11 +11,14 @@ import {
   type Row,
 } from '@api/shared/testing/in-memory-tables';
 import { ActivityKey } from '@genfeedai/contracts';
+import { testId } from '@helpers/testing/test-id.helper';
 import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { HttpService } from '@nestjs/axios';
+import type { ExecutionContext } from '@nestjs/common';
 import { validate } from 'class-validator';
-import { of, throwError } from 'rxjs';
+import type { Request } from 'express';
+import { defer, firstValueFrom, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.unmock('@genfeedai/prisma');
@@ -150,6 +155,47 @@ describe('AgentWakeTargetsService', () => {
     await connect();
     await expect(world.targets.find('org-2', USER)).resolves.toBeNull();
     await expect(world.targets.find(ORG, 'user-2')).resolves.toBeNull();
+  });
+});
+
+describe('AgentWakeController', () => {
+  it('shows a superadmin only their own agent, never through another organization', async () => {
+    const own = testId('org');
+    const user = {
+      id: testId('user'),
+      isSuperAdmin: true,
+      organizationId: own,
+      userId: testId('user'),
+    };
+    const request = { method: 'GET', query: {}, user };
+    const controller = new AgentWakeController(world.targets, world.delivery);
+    const read = (organizationId: string) => {
+      request.query = { organizationId };
+      return firstValueFrom(
+        new TenantContextInterceptor().intercept(
+          {
+            getClass: () => AgentWakeController,
+            getHandler: () => AgentWakeController.prototype.find,
+            switchToHttp: () => ({ getRequest: () => request }),
+          } as unknown as ExecutionContext,
+          {
+            handle: () =>
+              defer(() => controller.find(request as unknown as Request, user)),
+          },
+        ),
+      );
+    };
+    await world.targets.save(own, user.userId, {
+      key: KEY,
+      url: URL_WITH_SECRET,
+    });
+
+    await expect(read(own)).resolves.toMatchObject({
+      data: [{ attributes: { host: '8.8.8.8' } }],
+    });
+    await expect((async () => read(testId('org', 2)))()).rejects.toMatchObject({
+      status: 403,
+    });
   });
 });
 
