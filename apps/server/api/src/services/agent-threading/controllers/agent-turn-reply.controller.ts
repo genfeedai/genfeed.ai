@@ -12,7 +12,7 @@ import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { ErrorResponse } from '@api/helpers/utils/error-response/error-response.util';
 import { AgentTurnReplyService } from '@api/services/agent-threading/services/agent-turn-reply.service';
-import type { AgentTurnReply } from '@api/services/agent-threading/types/agent-turn-reply.types';
+import type { AgentTurnReply } from '@api/services/agent-threading/types/agent-thread.types';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Controller, Get, Param } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';

@@ -10,7 +10,10 @@ import {
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const entry = (channel: GenerationEntryChannel) => ({
-  attribution: GenerationEntryAttribution.SERVER_VERIFIED,
+  attribution:
+    channel === GenerationEntryChannel.WEB
+      ? GenerationEntryAttribution.CLIENT_REPORTED
+      : GenerationEntryAttribution.SERVER_VERIFIED,
   channel,
 });
 
@@ -58,7 +61,7 @@ describe('AgentTurnReplyService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     assertAccess.mockResolvedValue({
-      thread: { source: 'mcp', userId: 'user-1' },
+      thread: { userId: 'user-1' },
     });
     findRun.mockResolvedValue(runFrom(GenerationEntryChannel.MCP));
     findMessage.mockResolvedValue({ content: 'Three hooks for Monday' });
@@ -152,21 +155,67 @@ describe('AgentTurnReplyService', () => {
     });
   });
 
-  it('withholds YouTube data repeated from a conversation in the app', async () => {
-    findMessage.mockResolvedValue({ content: 'Your YouTube views: 1,204' });
-    assertAccess.mockResolvedValue({
-      thread: { source: 'web', userId: 'user-1' },
+  it('returns every question of a group with what each one allows', async () => {
+    const group = {
+      allowFreeText: true,
+      isMultiSelect: false,
+      maxSelections: 1,
+      options: [{ id: 'a', label: 'Shoes' }],
+      prompt: 'Which product?',
+      questions: [
+        { id: 'product', prompt: 'Which product?' },
+        { id: 'tone', isMultiSelect: true, prompt: 'Which tone?' },
+      ],
+      requestId: 'question-1',
+      title: 'Brief',
+    };
+    getSnapshot.mockResolvedValue({
+      pendingInputRequests: [{ ...group, runId: 'run-1' }],
     });
+
+    await expect(readOverMcp()).resolves.toMatchObject({ questions: [group] });
+  });
+
+  it('hides a run asked under a brand the caller no longer reaches', async () => {
+    const run = runFrom(GenerationEntryChannel.MCP);
+    Object.assign(run.result.inputValues.request, { brandId: 'brand-a' });
+    findRun.mockResolvedValue(run);
+    const reach = (historyBrandIds: string[] | undefined) =>
+      assertAccess.mockResolvedValue({
+        historyBrandIds,
+        thread: { userId: 'user-1' },
+      });
+
+    reach(['brand-b']);
+    await expect(readOverMcp()).rejects.toThrow('Agent turn');
+    for (const allowed of [['brand-a'], undefined]) {
+      reach(allowed);
+      await expect(readOverMcp()).resolves.toMatchObject({
+        status: 'completed',
+      });
+    }
+  });
+
+  it('withholds YouTube data an app turn left in a thread opened over MCP', async () => {
+    assertAccess.mockResolvedValue({
+      thread: { source: 'mcp', userId: 'user-1' },
+    });
+    findMessage.mockResolvedValue({ content: 'Your YouTube views: 1,204' });
 
     await expect(readOverMcp()).resolves.toMatchObject({
       answer: YOUTUBE_APP_ONLY_MESSAGE,
     });
   });
 
-  it('keeps an answer that names YouTube in a conversation opened over MCP', async () => {
-    const content = 'YouTube is available only in the Genfeed app.';
-    findMessage.mockResolvedValue({ content });
+  it('withholds an error that names YouTube', async () => {
+    findRun.mockResolvedValue({
+      ...runFrom(GenerationEntryChannel.MCP, 'FAILED'),
+      error: 'YouTube channel Acme has 1,204 views',
+    });
 
-    await expect(readOverMcp()).resolves.toMatchObject({ answer: content });
+    await expect(readOverMcp()).resolves.toMatchObject({
+      answer: null,
+      error: YOUTUBE_APP_ONLY_MESSAGE,
+    });
   });
 });
