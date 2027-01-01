@@ -9,7 +9,8 @@
       "key": "sourceVideo",
       "label": "Original Library video",
       "type": "video",
-      "required": true
+      "required": true,
+      "description": "Open the video in your Library and paste the ID from the page address, after \"selected=\". It must belong to the brand below and have sound."
     },
     {
       "key": "brandId",

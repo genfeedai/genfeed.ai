@@ -29,6 +29,23 @@
       "type": "text",
       "required": false,
       "defaultValue": "Move the camera smoothly between these exact views. Keep the subject nearly motionless in the same pose. Preserve the face, clothing and light. Start at rest, ease to a stop on the exact end still and hold. No cuts, zoom jumps or morphing."
+    },
+    {
+      "key": "aspectRatio",
+      "label": "Video format",
+      "type": "select",
+      "required": false,
+      "defaultValue": "16:9",
+      "validation": {
+        "options": [
+          "16:9",
+          "9:16",
+          "1:1",
+          "4:3",
+          "3:4"
+        ]
+      },
+      "description": "Choose the format of your stills, or the clips crop them. 9:16 and 3:4 are for portrait pictures."
     }
   ],
   "nodes": [
@@ -86,7 +103,10 @@
             "resolution": "720p",
             "aspectRatio": "16:9"
           }
-        }
+        },
+        "inputVariableKeys": [
+          "aspectRatio"
+        ]
       }
     },
     {
@@ -106,7 +126,10 @@
             "resolution": "720p",
             "aspectRatio": "16:9"
           }
-        }
+        },
+        "inputVariableKeys": [
+          "aspectRatio"
+        ]
       }
     },
     {
