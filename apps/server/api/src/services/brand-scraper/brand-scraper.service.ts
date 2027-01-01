@@ -375,6 +375,9 @@ export class BrandScraperService {
           );
           if (snapshot) return toXProfileScrapedData(snapshot);
         } catch (error) {
+          // No such account: the bare page would pass X's own text off as theirs.
+          if ((error as { status?: unknown } | null)?.status === 404)
+            throw error;
           reportSocialScrapeFailure(this.loggerService, caller, error);
         }
       }

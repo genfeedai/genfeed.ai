@@ -1644,6 +1644,30 @@ describe('BrandScraperService', () => {
       expect(result.scrapedAt).toBeInstanceOf(Date);
     });
 
+    it('fails the read when X has no such account instead of using the bare page', async () => {
+      profile.mockRejectedValueOnce(
+        Object.assign(new Error('No public X account with this name'), {
+          status: 404,
+        }),
+      );
+      fetchMock.mockResolvedValue(
+        makeResponse('<html><head><title>X</title></head></html>'),
+      );
+      await expect(
+        service.scrapeSetupSourceWithEvidence('https://x.com/acme'),
+      ).rejects.toMatchObject({ status: 404 });
+      expect(mockLogger.error).not.toHaveBeenCalled();
+    });
+
+    it('still reads the page when the X lookup itself is refused', async () => {
+      profile.mockRejectedValueOnce(
+        Object.assign(new Error('refused'), { status: 429 }),
+      );
+      fetchMock.mockResolvedValue(makeResponse(xHtml));
+      const result = await service.scrapeXProfile('https://x.com/acme');
+      expect(result.displayName).toBe('Acme (@acme)');
+    });
+
     it('throws when fetch returns non-OK', async () => {
       fetchMock.mockResolvedValue(makeResponse('', 404));
       await expect(

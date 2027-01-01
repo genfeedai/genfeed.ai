@@ -110,6 +110,34 @@ describe('public X brand source', () => {
     ]);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
+  it.each([
+    ['does not exist', 'Not Found Error', 'Could not find user with username'],
+    ['is suspended', 'Forbidden', 'User has been suspended'],
+  ])('reports a 404 when the account %s', async (_case, title, detail) => {
+    const { service, fetcher } = setup();
+    fetcher.mockResolvedValueOnce(
+      Response.json({
+        errors: [
+          {
+            detail: `${detail}: [acme].`,
+            title,
+            type: 'https://api.twitter.com/2/problems/resource-not-found',
+          },
+        ],
+      }),
+    );
+    await expect(service.profile('acme')).rejects.toMatchObject({
+      message: 'No public X account with this name',
+      status: 404,
+    });
+  });
+  it('still fails loudly on an answer it does not know', async () => {
+    const { service, fetcher } = setup();
+    fetcher.mockResolvedValueOnce(Response.json({ errors: [{ title: 'x' }] }));
+    await expect(service.profile('acme')).rejects.toMatchObject({
+      name: 'ZodError',
+    });
+  });
   it('never reads a protected timeline', async () => {
     const { service, fetcher } = setup();
     fetcher.mockResolvedValueOnce(

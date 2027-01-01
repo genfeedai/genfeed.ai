@@ -32,6 +32,15 @@ const profileSchema = z.object({
   }),
   includes: z.object({ posts: z.array(postSchema).optional() }).optional(),
 });
+// X answers 200 without `data` when an account does not exist or is suspended.
+const missingAccountSchema = z.object({
+  data: z.undefined().optional(),
+  errors: z
+    .array(z.object({ type: z.string().optional() }))
+    .refine((errors) =>
+      errors.some((error) => error.type?.endsWith('/resource-not-found')),
+    ),
+});
 const timelineSchema = z.object({ data: z.array(postSchema).optional() });
 type PublicPost = z.infer<typeof postSchema>;
 
@@ -104,17 +113,20 @@ export class PublicXBrandSourceService {
   async profile(handle: string, timeoutMs = 8000) {
     if (!this.config.get('TWITTER_BEARER_TOKEN')) return undefined;
     return this.cached(`brand-setup:x:profile:v1:${handle}`, async () => {
-      const result = profileSchema.parse(
-        await this.read(
-          `/2/users/by/username/${encodeURIComponent(handle)}`,
-          {
-            'user.fields': `description,protected,${TWITTER_PROFILE_MEDIA_USER_FIELDS}`,
-            expansions: 'most_recent_post_id',
-            'post.fields': 'created_at,note_post',
-          },
-          timeoutMs,
-        ),
+      const answer = await this.read(
+        `/2/users/by/username/${encodeURIComponent(handle)}`,
+        {
+          'user.fields': `description,protected,${TWITTER_PROFILE_MEDIA_USER_FIELDS}`,
+          expansions: 'most_recent_post_id',
+          'post.fields': 'created_at,note_post',
+        },
+        timeoutMs,
       );
+      if (missingAccountSchema.safeParse(answer).success)
+        throw Object.assign(new Error('No public X account with this name'), {
+          status: 404,
+        });
+      const result = profileSchema.parse(answer);
       const user = result.data;
       const posts = result.includes?.posts ?? [];
       const latest = user.protected
