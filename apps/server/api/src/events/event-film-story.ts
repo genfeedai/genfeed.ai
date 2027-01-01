@@ -23,7 +23,7 @@ export function storySchema(count: number) {
  * monospace font, so the font is named.
  */
 export const STORY_SERIF = 'Liberation Serif, Times New Roman, serif';
-export const STORY_SANS = 'Liberation Sans, Arial, sans-serif';
+const STORY_SANS = 'Liberation Sans, Arial, sans-serif';
 
 /** Only the flattened, branded JPEG leaves the server. */
 export const renderFilmPoster = traced(
