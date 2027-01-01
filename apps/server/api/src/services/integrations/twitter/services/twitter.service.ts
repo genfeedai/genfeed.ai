@@ -677,7 +677,7 @@ export class TwitterService {
 
   /**
    * Upload media (image or video) to Twitter
-   * @param mediaUrls Carousel URLs; a single medium is `[url]` (max 4 images)
+   * @param mediaUrls Carousel URLs; a single medium is `[url]`
    * @param inReplyToTweetId Tweet to reply to; without it this is a new post
    * @returns The tweet ID
    */

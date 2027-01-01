@@ -13,10 +13,13 @@ import {
   validateXArticleDraftRequest,
 } from '@api/services/integrations/twitter/utils/x-article-content-state.util';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
+import { CredentialPlatform } from '@genfeedai/contracts';
 import {
   type ChannelTargetSettings,
+  getChannelCapability,
   readChannelSettingString,
 } from '@genfeedai/contracts/api-types/contracts';
+import { validateMedia } from '@genfeedai/contracts/api-types/contracts/channel-media.contract';
 import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -24,13 +27,16 @@ import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { TwitterApi } from 'twitter-api-v2';
 
+/** The library still types four ids at most; X accepts more and it sends them all. */
+export type TwitterMediaIds =
+  | [string]
+  | [string, string]
+  | [string, string, string]
+  | [string, string, string, string];
+
 interface TweetMediaOptions {
   media: {
-    media_ids:
-      | [string]
-      | [string, string]
-      | [string, string, string]
-      | [string, string, string, string];
+    media_ids: TwitterMediaIds;
   };
   quote_tweet_id?: string;
   reply?: { in_reply_to_tweet_id: string };
@@ -118,6 +124,20 @@ function requireAccessToken(value: string | null | undefined): string {
   return value;
 }
 
+/** The same limit the composer checks, for callers that skip that check. */
+function assertMediaCount(count: number, isImagePost: boolean): void {
+  const capability = getChannelCapability(CredentialPlatform.TWITTER);
+  const issue =
+    capability &&
+    validateMedia(
+      Array.from({ length: count }, () => ({
+        kind: isImagePost ? 'image' : 'video',
+      })),
+      capability,
+    )[0];
+  if (issue) throw new Error(issue.message);
+}
+
 export class TwitterPublishingService {
   constructor(
     private readonly configuredMediaUrl: string,
@@ -167,9 +187,7 @@ export class TwitterPublishingService {
         requireAccessToken(credential.accessToken),
       );
       const userClient = new TwitterApi(accessToken);
-      if (mediaUrls.length > 4) {
-        throw new Error('Twitter supports maximum 4 images per tweet');
-      }
+      assertMediaCount(mediaUrls.length, mediaType === 'image/jpeg');
 
       const mediaIds: string[] = [];
       for (const mediaUrl of mediaUrls) {
@@ -198,7 +216,7 @@ export class TwitterPublishingService {
 
       const tweetOptions: TweetMediaOptions = {
         media: {
-          media_ids: mediaIds as TweetMediaOptions['media']['media_ids'],
+          media_ids: mediaIds as TwitterMediaIds,
         },
       };
       if (quoteTweetId) {

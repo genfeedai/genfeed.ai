@@ -428,11 +428,11 @@ describe('validateChannelTargetSettings', () => {
     const result = validateChannelTargetSettings({
       caption: 'x'.repeat(25_001),
       media: [
-        { id: 'asset_1', kind: 'image' },
-        { id: 'asset_2', kind: 'image' },
-        { id: 'asset_3', kind: 'image' },
-        { id: 'asset_4', kind: 'image' },
-        { id: 'asset_5', kind: 'image' },
+        { id: 'asset_0', kind: 'video' },
+        ...Array.from({ length: 4 }, (_, index) => ({
+          id: `asset_${index + 1}`,
+          kind: 'image' as const,
+        })),
       ],
       platform: CredentialPlatform.TWITTER,
       publishMode: 'publish_now',
@@ -550,7 +550,7 @@ describe('validateChannelTargetSettings', () => {
   test.each([
     ['TikTok', CredentialPlatform.TIKTOK, 2, 35],
     ['Instagram', CredentialPlatform.INSTAGRAM, 1, 20],
-    ['X', CredentialPlatform.TWITTER, 1, 4],
+    ['X', CredentialPlatform.TWITTER, 1, 20],
     ['LinkedIn', CredentialPlatform.LINKEDIN, 1, 20],
   ])(
     'takes a %s photo carousel within its image limits',
