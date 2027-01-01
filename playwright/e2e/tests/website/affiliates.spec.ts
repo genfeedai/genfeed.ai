@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../../fixtures/website.fixture';
 
 test.describe('Website Affiliates Page', () => {
   test('explains the credit reward and links to the Affiliate Hub', async ({

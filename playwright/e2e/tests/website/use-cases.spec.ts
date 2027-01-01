@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../../fixtures/website.fixture';
 
 const useCasePages = [
   { name: 'AI Influencers', path: '/use-cases/ai-influencers' },

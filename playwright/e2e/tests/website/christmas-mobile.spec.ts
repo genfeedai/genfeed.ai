@@ -1,4 +1,4 @@
-import { expect, type Locator, test } from '@playwright/test';
+import { expect, type Locator, test } from '../../fixtures/website.fixture';
 
 async function expectTappable(control: Locator) {
   await expect(control).toBeInViewport({ ratio: 1 });

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../../fixtures/website.fixture';
 
 /**
  * The blog lists its articles on the same tile grid as the creator pages:

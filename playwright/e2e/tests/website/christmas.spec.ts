@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '../../fixtures/website.fixture';
 
 /**
  * The Christmas film offer, the photos page and its upload flow, thank-you page and private
