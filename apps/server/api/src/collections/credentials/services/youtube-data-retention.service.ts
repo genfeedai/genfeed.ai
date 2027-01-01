@@ -3,6 +3,7 @@ import {
   addDays,
   dateYoutubeDeletion,
 } from '@api/collections/credentials/utils/youtube-data-deletion-schedule.util';
+import { emptyOldYoutubeCollectedData } from '@api/collections/source-posts/utils/youtube-collected-data-deletion.util';
 import { deleteOldYoutubeTrendData } from '@api/collections/trends/utils/youtube-trend-data-deletion.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { listOperatorEmails } from '@api/services/activity-recording/operator-recipients.util';
@@ -70,7 +71,8 @@ const DISCONNECTED = {
  * when Google answers `invalid_grant`. Any other failure deletes nothing and
  * alerts the operators.
  *
- * It also deletes public trend data before YouTube's 30 days for it are over.
+ * It also deletes trends, videos of followed channels and listening evidence
+ * before YouTube's 30 days for them are over.
  *
  * Only the sweep talks to Google: a request may not ask whether another
  * workspace still uses the channel, and revoking would end that one too. A
@@ -95,7 +97,7 @@ export class YoutubeDataRetentionService {
     await this.revokeWaiting(now);
     await this.deleteDueData(now);
     await this.alertOverdue(now);
-    await this.deleteOldTrendData(now);
+    await this.deleteOldReadData(now);
     await this.checkLostConnections(now);
   }
 
@@ -245,23 +247,29 @@ export class YoutubeDataRetentionService {
     }
   }
 
-  /** Public trend data, which belongs to no connected channel. */
-  private async deleteOldTrendData(now: Date): Promise<void> {
-    try {
-      const deleted = await deleteOldYoutubeTrendData(this.prisma, now);
-      if (deleted > 0) {
-        this.logger.log('Old YouTube trend data deleted', {
-          context: this.context,
-          deleted,
-        });
+  /** Data read from YouTube that belongs to no connected channel. */
+  private async deleteOldReadData(now: Date): Promise<void> {
+    const kinds = [
+      { deleteOld: deleteOldYoutubeTrendData, name: 'trend' },
+      { deleteOld: emptyOldYoutubeCollectedData, name: 'collected' },
+    ];
+    for (const { deleteOld, name } of kinds) {
+      try {
+        const deleted = await deleteOld(this.prisma, now);
+        if (deleted > 0) {
+          this.logger.log(`Old YouTube ${name} data deleted`, {
+            context: this.context,
+            deleted,
+          });
+        }
+      } catch (error: unknown) {
+        await this.alert(
+          `youtube-${name}-deletion-failed/${dayOf(now)}`,
+          `Old YouTube ${name} data could not be deleted`,
+          'YouTube allows this data for 30 days and Genfeed deletes it after 28. Genfeed tries again within 15 minutes; fix the cause within two days.',
+          error,
+        );
       }
-    } catch (error: unknown) {
-      await this.alert(
-        `youtube-trend-deletion-failed/${dayOf(now)}`,
-        'Old YouTube trend data could not be deleted',
-        'YouTube allows public data for 30 days and Genfeed deletes it after 28. Genfeed tries again within 15 minutes; fix the cause within two days.',
-        error,
-      );
     }
   }
 

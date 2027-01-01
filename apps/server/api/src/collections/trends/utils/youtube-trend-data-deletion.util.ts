@@ -1,13 +1,9 @@
+import {
+  addDays,
+  YOUTUBE_READ_DATA_DAYS,
+} from '@api/collections/credentials/utils/youtube-data-deletion-schedule.util';
 import type { Prisma, PrismaClient } from '@genfeedai/prisma';
 import { traced } from '@libs/tracing/traced';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/**
- * YouTube allows 30 days for public data read without a member's login
- * (Developer Policies III.E.4.d). Two days are left to repair a failing sweep.
- */
-const YOUTUBE_TREND_DATA_DAYS = 28;
 
 const YOUTUBE = { equals: 'youtube', mode: 'insensitive' } as const;
 
@@ -20,9 +16,7 @@ const YOUTUBE = { equals: 'youtube', mode: 'insensitive' } as const;
 export const deleteOldYoutubeTrendData = traced(
   'deleteOldYoutubeTrendData',
   async (prisma: PrismaClient, now: Date): Promise<number> => {
-    const readBefore = new Date(
-      now.getTime() - YOUTUBE_TREND_DATA_DAYS * DAY_MS,
-    );
+    const readBefore = addDays(now, -YOUTUBE_READ_DATA_DAYS);
     // A trend row is written once; a new read makes a new row.
     const trend = {
       createdAt: { lt: readBefore },

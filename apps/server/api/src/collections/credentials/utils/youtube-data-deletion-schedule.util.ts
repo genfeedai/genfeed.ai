@@ -9,6 +9,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 const YOUTUBE_DISCONNECT_DELETION_DAYS = 6;
 
+/**
+ * Days that data read from YouTube is kept without reading it again. YouTube
+ * allows 30 (Developer Policies III.E.4.d), so two are left to repair a failing
+ * sweep.
+ */
+export const YOUTUBE_READ_DATA_DAYS = 28;
+
 export function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * DAY_MS);
 }
