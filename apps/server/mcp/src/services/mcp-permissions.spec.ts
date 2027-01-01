@@ -25,6 +25,7 @@ describe('MCP permissions', () => {
     ['get_social_conversations', 'brands:read'],
     ['get_clipper_project', 'articles:read'],
     ['create_chat', 'posts:draft'],
+    ['get_chat_reply', 'brands:read'],
     ['generate_visual_code', 'videos:create'],
     ['add_character_pictures', 'images:create'],
     ['reorder_character_pictures', 'images:create'],

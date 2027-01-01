@@ -610,8 +610,8 @@ export class ClientService {
     return this.workspace.getJobStatus(jobId);
   }
 
-  createChat(): Promise<Record<string, unknown>> {
-    return this.workspace.createChat();
+  createChat(brandId?: string): Promise<Record<string, unknown>> {
+    return this.workspace.createChat(brandId);
   }
 
   /** The organization of the caller's own thread. */
@@ -619,8 +619,12 @@ export class ClientService {
     return this.workspace.getThreadOrganizationId(threadId);
   }
 
-  sendChatMessage(threadId: string, message: string) {
-    return this.workspace.sendChatMessage(threadId, message);
+  sendChatMessage(threadId: string, message: string, requestId?: string) {
+    return this.workspace.sendChatMessage(threadId, message, requestId);
+  }
+
+  getChatReply(threadId: string, runId: string) {
+    return this.workspace.getChatReply(threadId, runId);
   }
 
   // ── Workflows ──

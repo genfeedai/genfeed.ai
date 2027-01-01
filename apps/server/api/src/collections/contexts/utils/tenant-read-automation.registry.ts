@@ -27,6 +27,7 @@ import { WorkflowWebhookManagementController } from '@api/collections/workflows/
 import { AgentBrandContextController } from '@api/services/agent-orchestrator/agent-brand-context.controller';
 import { AgentOrchestratorController } from '@api/services/agent-orchestrator/agent-orchestrator.controller';
 import { AgentThreadRuntimeController } from '@api/services/agent-threading/controllers/agent-thread-runtime.controller';
+import { AgentTurnReplyController } from '@api/services/agent-threading/controllers/agent-turn-reply.controller';
 import { GenerationHarnessController } from '@api/services/harness/generation-harness.controller';
 import { TurboRunController } from '@api/services/turbo-run/turbo-run.controller';
 
@@ -372,6 +373,12 @@ export const TENANT_READ_AUTOMATION_ROUTES = [
     controller: AgentThreadRuntimeController,
     handler: 'getSnapshot',
     route: '/v1/agent/threads/{threadId}/snapshot',
+    policy: 'mutating',
+  },
+  {
+    controller: AgentTurnReplyController,
+    handler: 'getReply',
+    route: '/v1/agent/threads/{threadId}/turns/{runId}',
     policy: 'mutating',
   },
   {
