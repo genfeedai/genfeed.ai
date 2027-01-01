@@ -22,6 +22,7 @@ import {
   formatReviewItemStatus,
   getReviewFormatLabel,
   getReviewItemBadgeStatus,
+  getReviewItemMedia,
   getReviewItemTitle,
 } from './review-item.helpers';
 import {
@@ -48,9 +49,15 @@ export default function ReviewCard({
   const translate = useTranslations('pages.publishing.review');
   const translateRewrite = useTranslations('common.turboRewrite');
   const isDraft = piece.kind === 'draft';
-  const mediaUrl = isDraft
-    ? piece.item.mediaUrl
-    : piece.request.preview.mediaUrl;
+  const requestMediaUrl = isDraft ? null : piece.request.preview.mediaUrl;
+  const media = isDraft
+    ? getReviewItemMedia(piece.item)
+    : requestMediaUrl
+      ? {
+          isVideo: isReviewInboxVideoUrl(requestMediaUrl),
+          url: requestMediaUrl,
+        }
+      : null;
   const { excerpt, title } = isDraft
     ? splitDraftText(getReviewItemTitle(piece.item, translate))
     : {
@@ -77,9 +84,9 @@ export default function ReviewCard({
       isSelected={isSelected}
       padding={CardPadding.NONE}
     >
-      {mediaUrl ? (
+      {media ? (
         <div className="relative aspect-video bg-muted">
-          {isReviewInboxVideoUrl(mediaUrl) ? (
+          {media.isVideo ? (
             // A page of clips must not load and decode every one of them.
             <Play
               aria-hidden="true"
@@ -91,7 +98,7 @@ export default function ReviewCard({
               className="object-cover outline-media"
               fill
               sizes="(min-width: 60rem) 33vw, 100vw"
-              src={mediaUrl}
+              src={media.url}
               unoptimized
             />
           )}
@@ -144,7 +151,7 @@ export default function ReviewCard({
           </InlineMessage>
         ) : excerpt ? (
           <p
-            className={`text-sm text-muted-foreground ${mediaUrl ? 'line-clamp-3' : 'line-clamp-6'}`}
+            className={`text-sm text-muted-foreground ${media ? 'line-clamp-3' : 'line-clamp-6'}`}
           >
             {excerpt}
           </p>

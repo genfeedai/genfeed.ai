@@ -53,6 +53,16 @@ export interface ITurboRunRequest {
 }
 
 /**
+ * The first media of the post behind an item. The response projection finds it
+ * by `ingredientId` and fills `url` with a signed link.
+ */
+export interface ITurboRunItemPostMedia {
+  ingredientId: string;
+  isVideo: boolean;
+  url: string | null;
+}
+
+/**
  * Single item within a Turbo run job
  */
 export interface ITurboRunItem {
@@ -97,6 +107,8 @@ export interface ITurboRunItem {
   isAdDraft?: boolean;
   /** The account, network and date of the post itself, as they stand now. */
   postCredentialId?: string;
+  /** What the post shows now; `mediaUrl` is what the run generated. */
+  postMedia?: ITurboRunItemPostMedia;
   postPlatform?: string;
   postScheduledDate?: string;
   postGenerationId?: string;

@@ -1532,6 +1532,47 @@ describe('Approvals page', () => {
       );
     });
 
+    it('shows the picture the post has now, also when it was added later', async () => {
+      const postMedia = {
+        ingredientId: 'picture-1',
+        isVideo: false,
+        url: 'https://cdn.example/now?signed',
+      };
+      serverRuns = [
+        run('run-a', [
+          draft('a1', { postMedia }),
+          draft('a2', { mediaUrl: 'https://cdn.example/old.png', postMedia }),
+        ]),
+      ];
+      const { container } = openPage('?view=all');
+
+      expect(await screen.findByText('Caption of a1')).toBeVisible();
+      expect(
+        [...container.querySelectorAll('li img')].map((picture) =>
+          picture.getAttribute('src'),
+        ),
+      ).toEqual([postMedia.url, postMedia.url]);
+    });
+
+    it('loads no clip in a card when its link has no file extension', async () => {
+      serverRuns = [
+        run('run-a', [
+          draft('a1', {
+            postMedia: {
+              ingredientId: 'clip-1',
+              isVideo: true,
+              url: 'https://cdn.example/clip?signed',
+            },
+          }),
+        ]),
+      ];
+      const { container } = openPage('?view=all');
+
+      expect(await screen.findByText('Caption of a1')).toBeVisible();
+      expect(container.querySelector('li img, li video')).toBeNull();
+      expect(container.querySelector('li .aspect-video svg')).not.toBeNull();
+    });
+
     it('loads no clip in a card', async () => {
       serverRuns = [
         run('run-a', [
