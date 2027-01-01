@@ -188,7 +188,9 @@ export class MediaDerivativePreparationService {
       );
     }
     const sourceIdentity = mediaSourceIdentity(source);
-    let isSupported = Boolean(protectedPreviewCategory(source));
+    const category = protectedPreviewCategory(source);
+    let isSupported =
+      purpose === 'public-tile' ? category === 'videos' : Boolean(category);
     try {
       requireStoredMediaKey(source);
     } catch {
@@ -301,8 +303,12 @@ export class MediaDerivativePreparationService {
       // longer stamps its own mark on it (a brand's watermark stays an optional
       // export), so the copy is a separate object under a random identity: the
       // private original's key is never what the public reads.
-      const storageKey = `public/media/${data.organizationId}/${data.purpose}/${data.sourceIdentity}.${publicCopyExtension(source, category)}`;
-      await this.files.copyInS3(requireStoredMediaKey(source), storageKey);
+      const isTile = data.purpose === 'public-tile';
+      const extension = isTile ? 'mp4' : publicCopyExtension(source, category);
+      const storageKey = `public/media/${data.organizationId}/${data.purpose}/${data.sourceIdentity}.${extension}`;
+      const sourceKey = requireStoredMediaKey(source);
+      if (isTile) await this.files.renderVideoTile(sourceKey, storageKey);
+      else await this.files.copyInS3(sourceKey, storageKey);
       await this.prisma.mediaDeliveryVariant.updateMany({
         data: { failureCode: null, state: 'READY', storageKey },
         where: {
@@ -338,6 +344,27 @@ export class MediaDerivativePreparationService {
         tags: { queue: 'media-delivery' },
       });
       throw error;
+    }
+    if (category === 'videos' && data.purpose === 'public-share')
+      await this.enqueueTile(data);
+  }
+
+  /**
+   * A video that just became public also gets a small copy for the tiles. The
+   * full copy is already stored, so a queue that refuses this costs nothing:
+   * the tile plays the full copy.
+   */
+  private async enqueueTile({
+    ingredientId,
+    organizationId,
+  }: MediaDeliveryJobData): Promise<void> {
+    try {
+      await this.enqueue(organizationId, ingredientId, 'public-tile');
+    } catch (error: unknown) {
+      Sentry.captureException(error, {
+        extra: { ingredientId, organizationId, purpose: 'public-tile' },
+        tags: { queue: 'media-delivery' },
+      });
     }
   }
 }

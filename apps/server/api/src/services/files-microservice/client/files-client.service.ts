@@ -910,6 +910,20 @@ export class FilesClientService {
     }
   }
 
+  /** Stores a small copy of a video for the tiles of a public page. */
+  async renderVideoTile(
+    sourceKey: string,
+    destinationKey: string,
+  ): Promise<void> {
+    await this.send('renderVideoTile', () =>
+      this.httpService.post(
+        `${this.filesServiceUrl}/v1/files/processing/video-tile`,
+        { destinationKey, sourceKey },
+        this.requestConfig(FILES_REQUEST_TIMEOUT_MS.HEAVY_PROCESSING),
+      ),
+    );
+  }
+
   /**
    * Split a contact sheet image into individual frames
    */

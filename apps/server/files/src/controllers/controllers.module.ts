@@ -11,11 +11,13 @@ import { FilesStorageController } from '@files/controllers/files-storage.control
 import { FilesTrendPlaybackController } from '@files/controllers/files-trend-playback.controller';
 import { FilesVideoComposeController } from '@files/controllers/files-video-compose.controller';
 import { FilesVideoQaController } from '@files/controllers/files-video-qa.controller';
+import { FilesVideoTileController } from '@files/controllers/files-video-tile.controller';
 import { FilesWatermarkExportController } from '@files/controllers/files-watermark-export.controller';
 import { CronModule } from '@files/cron/cron.module';
 import { QueuesModule } from '@files/queues/queues.module';
 import { ImageProcessService } from '@files/services/image-process/image-process.service';
 import { ServicesModule } from '@files/services/services.module';
+import { VideoTileModule } from '@files/services/video-tile/video-tile.module';
 import { WatermarkExportModule } from '@files/services/watermark-export/watermark-export.module';
 import { Module } from '@nestjs/common';
 
@@ -37,10 +39,12 @@ import { Module } from '@nestjs/common';
     // cannot be shadowed by any wildcard/param route above (e.g.
     // FilesStorageController's `download/:type/*key`), so it is safe to
     // register last rather than disturbing the audio-overlay/processing order.
+    FilesVideoTileController,
     FilesWatermarkExportController,
   ],
   imports: [
     ConfigModule,
+    VideoTileModule,
     WatermarkExportModule,
     QueuesModule,
     ServicesModule,

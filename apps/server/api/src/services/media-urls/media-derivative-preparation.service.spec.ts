@@ -257,6 +257,112 @@ describe('MediaDerivativePreparationService', () => {
     });
   });
 
+  describe('the small copy of a video', () => {
+    type World = ReturnType<typeof createWorld>;
+    const VIDEO = { category: 'VIDEO', s3Key: 'ingredients/videos/clip.mp4' };
+
+    const copyOf = (world: World, purpose: string) =>
+      world.variants().find((variant) => variant.purpose === purpose);
+
+    /** The link a visitor gets to each copy, or none. */
+    const links = async (world: World) =>
+      Promise.all(
+        (['public-share', 'public-tile'] as const).map(async (purpose) => {
+          const [projection] = await world.issuer.projectPublicIngredients(
+            ['clip'],
+            purpose,
+          );
+          return projection?.grant.url ?? null;
+        }),
+      );
+
+    it('follows the full copy, from the same untouched original', async () => {
+      const world = createWorld();
+      world.addMedia('clip', VIDEO);
+
+      await world.enqueue('clip');
+      await world.work();
+      await world.work();
+
+      const full = copyOf(world, 'public-share');
+      const tile = copyOf(world, 'public-tile');
+      expect(tile).toMatchObject({
+        state: 'READY',
+        storageKey: `public/media/org-1/public-tile/${tile?.sourceIdentity}.mp4`,
+      });
+      expect(world.storage.copies).toEqual([[VIDEO.s3Key, full?.storageKey]]);
+      expect(world.storage.tiles).toEqual([[VIDEO.s3Key, tile?.storageKey]]);
+    });
+
+    it('is not made for a picture', async () => {
+      const world = createWorld();
+      world.addMedia('clip');
+
+      await world.enqueue('clip');
+      await world.work();
+      await world.work();
+
+      expect(world.variants()).toMatchObject([{ purpose: 'public-share' }]);
+      expect(world.storage.tiles).toEqual([]);
+    });
+
+    it('leaves the full copy in place when the encode fails', async () => {
+      const world = createWorld();
+      world.addMedia('clip', VIDEO);
+      world.storage.onTile = () => {
+        throw new Error('encode failed');
+      };
+
+      await world.enqueue('clip');
+      await world.work();
+      await expect(world.work()).rejects.toThrow('encode failed');
+
+      const [full, tile] = await links(world);
+      expect(full).toContain('/public-share/');
+      expect(tile).toBeNull();
+      expect(copyOf(world, 'public-tile')).toMatchObject({ state: 'FAILED' });
+    });
+
+    it('leaves the full copy in place when the queue refuses it', async () => {
+      const world = createWorld();
+      world.addMedia('clip', VIDEO);
+      await world.enqueue('clip');
+      world.queue.onAdd = () => {
+        throw new Error('queue down');
+      };
+
+      await world.work();
+
+      expect((await links(world))[0]).toContain('/public-share/');
+    });
+
+    it.each<[string, Row, Row]>([
+      ['its post is private', { visibility: PostVisibility.PRIVATE }, {}],
+      ['its post is deleted', { isDeleted: true }, {}],
+      ['the video is deleted', {}, { isDeleted: true }],
+      ['the video has a new file', {}, { version: 2 }],
+    ])(
+      'gets no link, like the full copy, once %s',
+      async (_case, postChange, mediaChange) => {
+        const world = createWorld();
+        const media = world.addMedia('clip', { ...VIDEO, isPublic: false });
+        const post = world.addPost('clip');
+        await world.enqueue('clip');
+        await world.work();
+        await world.work();
+        expect(await links(world)).toEqual([
+          expect.stringContaining('/public-share/'),
+          expect.stringContaining('/public-tile/'),
+        ]);
+
+        Object.assign(post, postChange);
+        Object.assign(media, mediaChange);
+
+        expect(await links(world)).toEqual([null, null]);
+      },
+    );
+  });
+
   describe('asked for by a member', () => {
     it('prepares everything that was asked for', async () => {
       const world = createWorld();

@@ -408,7 +408,7 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
   /** Anonymous share access is authorized by canonical public consent, never an owner impersonation. */
   async projectPublicIngredients(
     ingredientIds: readonly string[],
-    purpose: 'public-share' | 'public-og' = 'public-share',
+    purpose: 'public-share' | 'public-og' | 'public-tile' = 'public-share',
   ): Promise<MediaResourceProjection[]> {
     // Most public responses carry no media id. Without this return each one,
     // the health check included, took a pool connection for an `IN ()` query.
