@@ -49,6 +49,11 @@ const TABLES = [
   'SocialSource',
   'SourcePost',
   'SourcePostNativeAction',
+  'Trend',
+  'TrendingVideo',
+  'TrendSourceReference',
+  'TrendSourceReferenceLink',
+  'TrendSourceReferenceSnapshot',
   'User',
 ];
 

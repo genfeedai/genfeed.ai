@@ -3,6 +3,7 @@ import {
   addDays,
   dateYoutubeDeletion,
 } from '@api/collections/credentials/utils/youtube-data-deletion-schedule.util';
+import { deleteOldYoutubeTrendData } from '@api/collections/trends/utils/youtube-trend-data-deletion.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { listOperatorEmails } from '@api/services/activity-recording/operator-recipients.util';
 import { socialAvatarStorageKey } from '@api/services/email-media/email-media-url.service';
@@ -69,6 +70,8 @@ const DISCONNECTED = {
  * when Google answers `invalid_grant`. Any other failure deletes nothing and
  * alerts the operators.
  *
+ * It also deletes public trend data before YouTube's 30 days for it are over.
+ *
  * Only the sweep talks to Google: a request may not ask whether another
  * workspace still uses the channel, and revoking would end that one too. A
  * dated channel that still holds a token is waiting to be revoked.
@@ -87,11 +90,12 @@ export class YoutubeDataRetentionService {
     private readonly files: FilesClientService,
   ) {}
 
-  /** One run: revoke what is waiting, delete what is due, then ask Google. */
+  /** One run: revoke what is waiting, delete what is due or old, then ask Google. */
   async sweep(now = new Date()): Promise<void> {
     await this.revokeWaiting(now);
     await this.deleteDueData(now);
     await this.alertOverdue(now);
+    await this.deleteOldTrendData(now);
     await this.checkLostConnections(now);
   }
 
@@ -238,6 +242,26 @@ export class YoutubeDataRetentionService {
           error,
         );
       }
+    }
+  }
+
+  /** Public trend data, which belongs to no connected channel. */
+  private async deleteOldTrendData(now: Date): Promise<void> {
+    try {
+      const deleted = await deleteOldYoutubeTrendData(this.prisma, now);
+      if (deleted > 0) {
+        this.logger.log('Old YouTube trend data deleted', {
+          context: this.context,
+          deleted,
+        });
+      }
+    } catch (error: unknown) {
+      await this.alert(
+        `youtube-trend-deletion-failed/${dayOf(now)}`,
+        'Old YouTube trend data could not be deleted',
+        'YouTube allows public data for 30 days and Genfeed deletes it after 28. Genfeed tries again within 15 minutes; fix the cause within two days.',
+        error,
+      );
     }
   }
 

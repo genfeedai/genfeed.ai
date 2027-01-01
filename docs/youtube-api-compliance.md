@@ -22,6 +22,13 @@ Policies III.D.2.3 and III.E.4.g). The sweep runs every 15 minutes.
 - Connecting the channel again in the same brand clears the date at once.
 - Operators are emailed when a deletion fails, and again when it is 6 hours late.
 
+## Public trend data
+
+YouTube allows 30 days for data read without a member's login (III.E.4.d). The same sweep
+deletes YouTube trends, trending videos and their source references 28 days after they were
+last read, hidden and historical rows included. A video still trending is read again and
+stays.
+
 ## No downloading from YouTube
 
 Genfeed never downloads, extracts or clips YouTube video from a link. This holds for
