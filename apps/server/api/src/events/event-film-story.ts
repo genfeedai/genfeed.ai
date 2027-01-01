@@ -18,6 +18,13 @@ export function storySchema(count: number) {
   });
 }
 
+/**
+ * The files service has these installed. It draws the bare name `serif` in a
+ * monospace font, so the font is named.
+ */
+export const STORY_SERIF = 'Liberation Serif, Times New Roman, serif';
+export const STORY_SANS = 'Liberation Sans, Arial, sans-serif';
+
 /** Only the flattened, branded JPEG leaves the server. */
 export const renderFilmPoster = traced(
   'renderFilmPoster',
@@ -33,9 +40,9 @@ export const renderFilmPoster = traced(
       Buffer.from(`<svg width="900" height="1600" xmlns="http://www.w3.org/2000/svg">
  <defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#130e22" stop-opacity="0"/><stop offset="1" stop-color="#130e22"/></linearGradient></defs>
  <rect y="1060" width="900" height="540" fill="url(#shade)"/>
- <g text-anchor="middle" fill="#fff3ca"><text x="450" y="1400" font-family="serif" font-size="${size}">${safe}</text>
- <text x="450" y="1490" font-family="sans-serif" font-size="26" letter-spacing="9">GENFEED</text>
- <text x="450" y="830" transform="rotate(-27 450 830)" font-size="110" font-family="sans-serif" opacity="${printable ? 0 : 0.42}">Genfeed</text></g></svg>`);
+ <g text-anchor="middle" fill="#fff3ca"><text x="450" y="1400" font-family="${STORY_SERIF}" font-size="${size}">${safe}</text>
+ <text x="450" y="1490" font-family="${STORY_SANS}" font-size="26" letter-spacing="9">GENFEED</text>
+ <text x="450" y="830" transform="rotate(-27 450 830)" font-size="110" font-family="${STORY_SANS}" opacity="${printable ? 0 : 0.42}">Genfeed</text></g></svg>`);
     return (
       await files.processImage(raw, {
         outputs: [

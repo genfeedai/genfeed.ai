@@ -249,34 +249,39 @@ export class EventFilmMediaService {
         const raw = await checkpoint(kind, async (item, onSubmitted) => {
           const prompt = z.string().min(1).parse(input.prompt);
           const sourceUrls = await this.sources(order, kind);
+          const generate = (text: string, resumeExternalId: string | null) =>
+            this.media.generateImage({
+              input: eventImageInput({
+                // A scene has the shape of the film, whose shot it opens.
+                aspectRatio: scene
+                  ? FILM_ASPECT_RATIOS[filmFormat(film.format)]
+                  : '9:16',
+                prompt: text,
+                sourceUrls,
+              }),
+              model,
+              onSubmitted,
+              requestId: order.id,
+              resumeExternalId,
+            });
           const draw = async (
             text: string,
             resumeExternalId: string | null,
-          ) => ({
-            costCents:
-              model === MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO
-                ? 15
-                : EVENT_IMAGE_COST_CENTS,
-            storageKey: await this.store(
-              await this.media.generateImage({
-                input: eventImageInput({
-                  // A scene has the shape of the film, whose shot it opens.
-                  aspectRatio: scene
-                    ? FILM_ASPECT_RATIOS[filmFormat(film.format)]
-                    : '9:16',
-                  prompt: text,
-                  sourceUrls,
-                }),
-                model,
-                onSubmitted,
-                requestId: order.id,
-                resumeExternalId,
-              }),
-              'images',
-              'image/jpeg',
-              'jpg',
-            ),
-          });
+          ) => {
+            const { data, drawings } = await this.cast.fillFrame(
+              this.files,
+              await generate(text, resumeExternalId),
+              (correction) => generate(`${text} ${correction}`, null),
+            );
+            return {
+              costCents:
+                drawings *
+                (model === MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO
+                  ? 15
+                  : EVENT_IMAGE_COST_CENTS),
+              storageKey: await this.store(data, 'images', 'image/jpeg', 'jpg'),
+            };
+          };
           const picture = await draw(prompt, item.predictionId);
           if (kind === 'cover') return { ...scene, ...picture };
           return {

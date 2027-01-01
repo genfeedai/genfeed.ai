@@ -4,7 +4,9 @@ import {
   EventFilmMediaService,
   type FilmOrder,
 } from '@api/events/event-film-media.service';
+import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
 import { filmSceneCount, MODEL_KEYS } from '@genfeedai/contracts/constants';
+import sharp from 'sharp';
 import { describe, expect, it, vi } from 'vitest';
 
 const POSTER = 'ingredients/images/poster.jpg';
@@ -34,6 +36,7 @@ async function draw(
     failure = '',
     judge = async (): Promise<object> => ({ isMatch: true, problem: '' }),
     redrawFailure = '',
+    drawings = [] as Buffer[],
   } = {},
 ) {
   const generateImage = vi.fn(
@@ -41,7 +44,9 @@ async function draw(
       const isRedraw = generateImage.mock.calls.length > 1;
       if (failure) throw new Error(failure);
       if (isRedraw && redrawFailure) throw new Error(redrawFailure);
-      return Buffer.from('picture');
+      return (
+        drawings[generateImage.mock.calls.length - 1] ?? Buffer.from('picture')
+      );
     },
   );
   const kinds: string[] = [];
@@ -50,6 +55,7 @@ async function draw(
     async (_request: { messages: { content: unknown }[] }) => judge(),
   );
   let uploads = 0;
+  const files: Buffer[] = [];
   const service = new EventFilmMediaService(
     {
       run: async (
@@ -68,9 +74,15 @@ async function draw(
     {
       getPresignedDownloadUrlForObjectKey: async (key: string) =>
         `https://signed.test/${key}`,
-      uploadToS3: async () => ({
-        s3Key: `ingredients/images/new-${++uploads}.jpg`,
-      }),
+      processImage: fakeFilesClient.processImage,
+      uploadToS3: async (
+        _key: string,
+        _type: string,
+        { data }: { data: Buffer },
+      ) => {
+        files.push(data);
+        return { s3Key: `ingredients/images/new-${++uploads}.jpg` };
+      },
     } as never,
     {} as never,
     {} as never,
@@ -115,6 +127,7 @@ async function draw(
     },
   );
   return {
+    files,
     compared: completeStructured.mock.calls.map(
       ([{ messages }]) => messages[1].content,
     ),
@@ -168,6 +181,59 @@ describe('the pictures of a story film', () => {
         failure: 'flagged as sensitive',
       }),
     ).rejects.toThrow('flagged as sensitive');
+  });
+
+  describe('with an empty band in the frame', () => {
+    const picture = (height: number) =>
+      sharp({
+        create: { width: 90, height: 160, channels: 3, background: '#f7f3e8' },
+      })
+        .composite([
+          {
+            input: {
+              create: {
+                width: 90,
+                height,
+                channels: 3,
+                background: '#5b2d31',
+              },
+            },
+            left: 0,
+            top: 0,
+          },
+        ])
+        .png()
+        .toBuffer();
+    const costOf = ({ stored }: { stored: object }) =>
+      (stored as { costCents: number }).costCents;
+
+    it('draws the poster again and keeps the one that fills the frame', async () => {
+      const [banded, whole] = [await picture(125), await picture(160)];
+      const clean = await draw('poster', 'story-film-poster', 0, [], {
+        drawings: [whole],
+      });
+      const poster = await draw('poster', 'story-film-poster', 0, [], {
+        drawings: [banded, whole],
+      });
+      expect(clean.prompts).toEqual(['Draw it']);
+      expect(poster.prompts).toHaveLength(2);
+      expect(poster.prompts[1]).toMatch(/^Draw it .*empty band/);
+      expect(poster.files).toEqual([whole]);
+      expect(costOf(poster)).toBe(2 * costOf(clean));
+    });
+
+    it('stops after two redraws, and keeps the picture when a redraw fails', async () => {
+      const banded = await picture(125);
+      const stubborn = await draw('scenes', 'story-film-scenes', 1, [], {
+        drawings: [banded, banded, banded, banded],
+      });
+      expect(stubborn.prompts).toHaveLength(3);
+      const refused = await draw('poster', 'story-film-poster', 0, [], {
+        drawings: [banded],
+        redrawFailure: 'flagged as sensitive',
+      });
+      expect(refused.files).toEqual([banded]);
+    });
   });
 
   describe('compared with the picture they were drawn from', () => {

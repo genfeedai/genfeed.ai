@@ -1,3 +1,5 @@
+import { hasEmptyBand } from '@api/events/event-film-band.util';
+import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -70,6 +72,32 @@ export class EventFilmCastService {
         return kept;
       }
     }
+  }
+
+  /**
+   * Draws a picture again when it leaves an empty band in its frame, which the
+   * buyer would see on the poster or in the film. A check or a redraw that
+   * fails keeps the picture there is.
+   */
+  async fillFrame(
+    files: Pick<FilesClientService, 'processImage'>,
+    first: Buffer,
+    redraw: (correction: string) => Promise<Buffer>,
+  ): Promise<{ data: Buffer; drawings: number }> {
+    let data = first;
+    let drawings = 1;
+    try {
+      while (drawings <= MAX_REDRAWS && (await hasEmptyBand(files, data))) {
+        this.logger.warn('Film picture leaves an empty band', { drawings });
+        data = await redraw(
+          'An earlier drawing left an empty band at the edge of the frame. Paint the scene all the way to the top, bottom and both sides of the picture.',
+        );
+        drawings += 1;
+      }
+    } catch (error) {
+      this.logger.warn('Film picture band check or redraw failed', error);
+    }
+    return { data, drawings };
   }
 
   /**
