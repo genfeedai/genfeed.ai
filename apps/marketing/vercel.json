@@ -2,6 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "alias": ["genfeed.ai", "www.genfeed.ai"],
   "buildCommand": "cd ../../ && sh scripts/sh/vercel-bun.sh run build:marketing",
+  "fluid": true,
+  "functions": {
+    "app/**/*": { "maxDuration": 15 },
+    "app/.well-known/**/*": { "maxDuration": 15 }
+  },
   "git": {
     "deploymentEnabled": {
       "*": false,
