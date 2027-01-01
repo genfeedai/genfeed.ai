@@ -7,12 +7,12 @@ const ISSUE_PATTERN = /^\$\.([\w$]+)\S*: (.+)$/s;
 const UNKNOWN_SETTING = 'must NOT have additional properties';
 const MISSING_SETTING = 'must have required property';
 
-export type SettingRefusalKey =
+type SettingRefusalKey =
   | 'settingMissing'
   | 'settingNotAccepted'
   | 'settingUnknown';
 
-export interface SettingRefusal {
+interface SettingRefusal {
   key: SettingRefusalKey;
   setting: string;
 }
