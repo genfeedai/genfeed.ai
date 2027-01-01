@@ -8,9 +8,40 @@ import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-
 import { logger } from '@services/core/logger.service';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useLibraryAsset } from '@/features/ingredients/hooks/use-library-asset/use-library-asset';
+import {
+  type LibraryAssetLookup,
+  useLibraryAsset,
+} from '@/features/ingredients/hooks/use-library-asset/use-library-asset';
 import { readRelationshipId } from '@/features/library-remix/library-remix-reference';
 import { useIngredientSidebar } from '@/hooks/ui/ingredient/use-ingredient-sidebar/use-ingredient-sidebar';
+
+/**
+ * One Library asset a link names, checked against the page's scope on every
+ * render: a brand page accepts only that brand's assets, the organization
+ * Library any brand's, and never another organization's.
+ */
+export function useScopedLibraryAsset(
+  assetId: string | null,
+  { isEnabled = true }: { isEnabled?: boolean } = {},
+): LibraryAssetLookup & { isInScope: boolean } {
+  const { brandId, isReady } = useBrand();
+  const isBrandScoped = usePageScope() !== 'org';
+  // Scope still settling: wait for it rather than reporting the asset gone.
+  const isBrandReady = !isBrandScoped || Boolean(brandId);
+  const lookup = useLibraryAsset(assetId, {
+    isEnabled: isEnabled && isReady && isBrandReady,
+  });
+  const { ingredient, isInOrganization } = lookup;
+
+  return {
+    ...lookup,
+    isInScope:
+      isInOrganization &&
+      (!isBrandScoped ||
+        (ingredient?.brandId ?? readRelationshipId(ingredient?.brand)) ===
+          brandId),
+  };
+}
 
 /**
  * Opens the `?asset=` Library asset in the sidebar. The lookup is cached per
@@ -22,25 +53,15 @@ import { useIngredientSidebar } from '@/hooks/ui/ingredient/use-ingredient-sideb
  */
 export function useIngredientDeepLink() {
   const assetId = useSearchParams().get(LIBRARY_ASSET_QUERY_KEY);
-  const { brandId, isReady, organizationId } = useBrand();
-  // The organization Library spans every brand, so only a brand page pins the
-  // linked asset to one.
-  const isBrandScoped = usePageScope() !== 'org';
+  const { brandId, organizationId } = useBrand();
   const { closeIngredientSidebar, openIngredientSidebar } =
     useIngredientSidebar();
-  // Scope still settling: wait for it rather than reporting the asset gone.
-  const isBrandReady = !isBrandScoped || Boolean(brandId);
   const {
     error: lookupError,
     ingredient,
-    isInOrganization,
+    isInScope,
     isSafeId,
-  } = useLibraryAsset(assetId, { isEnabled: isReady && isBrandReady });
-  const isInScope =
-    isInOrganization &&
-    (!isBrandScoped ||
-      (ingredient?.brandId ?? readRelationshipId(ingredient?.brand)) ===
-        brandId);
+  } = useScopedLibraryAsset(assetId);
   const openKey = `${organizationId}:${brandId}:${assetId}`;
   const [openedKey, setOpenedKey] = useState<string | null>(null);
 
