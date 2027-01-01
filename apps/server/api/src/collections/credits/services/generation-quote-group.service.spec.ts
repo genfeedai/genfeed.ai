@@ -19,7 +19,7 @@ import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import type { Prisma } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Exercise the real decimal implementation used for fractional output seconds.
 vi.unmock('@genfeedai/prisma');
@@ -392,6 +392,17 @@ const request = (
 });
 
 describe('GenerationQuoteGroupService', () => {
+  // Holds admit work until their expiry on 2027-01-01.
+  beforeEach(() => {
+    vi.useFakeTimers({
+      now: new Date('2026-12-01T00:00:00.000Z'),
+      toFake: ['Date'],
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('settles once at the measured seconds and releases unused funding', async () => {
     const key = 'bytedance/seedance-2.5';
     const when = { resolution: '720p', model_variant: 'non_video_in' };

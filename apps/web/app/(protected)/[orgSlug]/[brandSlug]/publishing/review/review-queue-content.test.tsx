@@ -1,5 +1,9 @@
 import { PostsLayoutContext } from '@contexts/posts/posts-layout-context';
 import {
+  BreadcrumbLeafProvider,
+  useBreadcrumbLeaf,
+} from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
+import {
   ContextSidebarOutlet,
   ContextSidebarProvider,
 } from '@genfeedai/contexts/ui/context-sidebar-context';
@@ -294,6 +298,11 @@ function PublishingLayout({ children }: { children: ReactNode }) {
   );
 }
 
+/** What the shell shows as the page's title. */
+function PageTitle() {
+  return <div data-testid="page-title" title={useBreadcrumbLeaf()?.label} />;
+}
+
 function openPage(path = '') {
   window.history.replaceState(null, '', `${BASE}${path}`);
   const client = new QueryClient({
@@ -302,9 +311,12 @@ function openPage(path = '') {
   return render(
     <QueryClientProvider client={client}>
       <ContextSidebarProvider>
-        <PublishingLayout>
-          <ReviewQueueContent />
-        </PublishingLayout>
+        <BreadcrumbLeafProvider>
+          <PageTitle />
+          <PublishingLayout>
+            <ReviewQueueContent />
+          </PublishingLayout>
+        </BreadcrumbLeafProvider>
         <ContextSidebarOutlet testId="details" />
       </ContextSidebarProvider>
     </QueryClientProvider>,
@@ -1218,6 +1230,22 @@ describe('Approvals page', () => {
   });
 
   describe('address', () => {
+    it('titles the page with the first line of the draft, without markup', async () => {
+      serverRuns = [
+        run('run-1', [
+          draft('d1', { caption: '<p>First line.</p><p>Second line.</p>' }),
+        ]),
+      ];
+      openPage('/run-1/d1');
+
+      await waitFor(() =>
+        expect(screen.getByTestId('page-title')).toHaveAttribute(
+          'title',
+          'First line.',
+        ),
+      );
+    });
+
     it('opens a linked draft that is already decided, without a decision', async () => {
       serverRuns = [
         run('run-old', [

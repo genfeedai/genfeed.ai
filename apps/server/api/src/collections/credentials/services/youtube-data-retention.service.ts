@@ -409,12 +409,14 @@ export class YoutubeDataRetentionService {
   }
 
   /** Emails the platform operators once per `deduplicationKey`. */
+  /** Logs and emails once per key, however often the sweep finds it again. */
   private async alert(
     deduplicationKey: string,
     headline: string,
     summary: string,
     error?: unknown,
   ): Promise<void> {
+    if (await this.isAlertRaised(deduplicationKey)) return;
     this.logger.error(headline, {
       context: this.context,
       deduplicationKey,
@@ -457,6 +459,20 @@ export class YoutubeDataRetentionService {
         deduplicationKey,
         error: getErrorMessage(alertError),
       });
+    }
+  }
+
+  /** Unknown counts as not raised: a repeated line beats a missing one. */
+  private async isAlertRaised(deduplicationKey: string): Promise<boolean> {
+    try {
+      // tenant-scope-ignore: operator alerts belong to no organization; one event by its unique key
+      const raised = await this.prisma.notificationEvent.findUnique({
+        select: { id: true },
+        where: { deduplicationKey },
+      });
+      return raised !== null;
+    } catch {
+      return false;
     }
   }
 }

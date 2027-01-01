@@ -89,7 +89,8 @@ export function toVideoDispatchException(
   if (error.statusCode === 402 && !error.isRetryable) {
     return new HttpException(
       {
-        detail: 'Replicate reported insufficient credit for this request.',
+        detail:
+          'Replicate reported insufficient credit for this request. This is not about your Genfeed credits. Try another model.',
         title: 'Provider out of credit',
       },
       HttpStatus.BAD_GATEWAY,
@@ -101,7 +102,7 @@ export function toVideoDispatchException(
     return new HttpException(
       {
         detail: scopeFundingStatement(
-          'Replicate is throttling this account, usually because its credit balance is low. No credits were charged. Try again shortly.',
+          'Replicate is limiting requests right now. No credits were charged. Try again shortly.',
           acceptedOutputs,
         ),
         title: 'Provider throttled',

@@ -57,6 +57,27 @@ describe('formatAgentError', () => {
     });
   });
 
+  it.each([
+    [
+      'Nodes failed: clip: Provider out of credit: fal reported insufficient credit for this request.',
+      AgentFailureReason.MODEL_UNAVAILABLE,
+    ],
+    [
+      'Nodes failed: clip: This model has been discontinued by its provider.',
+      AgentFailureReason.MODEL_UNAVAILABLE,
+    ],
+    [
+      'Nodes failed: clip: Your fal account is out of credit: Add credit to the fal account connected to Genfeed, then try again.',
+      AgentFailureReason.PROVIDER_ACCESS_DENIED,
+    ],
+    [
+      'Insufficient credits: 20 required, 5 available',
+      AgentFailureReason.INSUFFICIENT_CREDITS,
+    ],
+  ])('tells a refused model apart from an empty wallet: %s', (raw, reason) => {
+    expect(formatAgentError(raw).reason).toBe(reason);
+  });
+
   it('never exposes localhost health checks in production recovery copy', () => {
     const formatted = formatAgentError({ source: 'network', status: 0 });
     expect(`${formatted.summary} ${formatted.recovery}`).not.toMatch(

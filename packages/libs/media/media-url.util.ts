@@ -294,6 +294,12 @@ export function signCdnUrl(
   if (!cdnBase) {
     return absoluteUrl;
   }
+  // The self-hosted disk driver stores `/local/<key>` without a host. A signing
+  // deployment never stores one, so it is not signed there.
+  if (!config.signing && absoluteUrl.startsWith('/local/')) {
+    const key = storageKeyFromPath(absoluteUrl);
+    return key ? buildMediaUrl(key, config, options) : absoluteUrl;
+  }
   let parsed: URL;
   try {
     parsed = new URL(absoluteUrl);

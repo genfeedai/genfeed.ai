@@ -535,12 +535,18 @@
     "calendar": "Calendario",
     "more": "Más",
     "pinPage": "Fijar {page} en la barra lateral",
-    "unpinPage": "Dejar de fijar {page} en la barra lateral",
-    "back": "Volver",
     "customize": "Personalizar barra lateral",
     "done": "Listo",
     "reorderPage": "Reordenar {page}",
     "approvalsBadge": "{count, plural, one {# pieza espera tu decisión} other {# piezas esperan tu decisión}}"
+  },
+  "accountMenu": {
+    "open": "Abrir el menú de la cuenta",
+    "personal": "Personal",
+    "organization": "Organización",
+    "brands": "Marcas",
+    "help": "Ayuda",
+    "signOut": "Cerrar sesión"
   },
   "appRail": {
     "apps": "Aplicaciones",
@@ -2260,7 +2266,7 @@
     "generationFailureReasons": {
       "contentPolicy": "Bloqueado por el filtro de contenido del proveedor",
       "copyright": "Bloqueado por el proveedor: posible contenido con derechos de autor",
-      "credits": "La cuenta del proveedor se ha quedado sin créditos",
+      "credits": "Este modelo no está disponible ahora. Prueba con otro modelo",
       "generic": "La generación falló",
       "rateLimit": "El proveedor está limitando las solicitudes. Inténtalo de nuevo en un momento.",
       "timeout": "Se agotó el tiempo de espera del proveedor. Inténtalo de nuevo.",

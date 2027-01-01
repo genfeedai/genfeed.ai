@@ -17,10 +17,9 @@ import type {
   AppRailNavigationVia,
 } from '@genfeedai/contracts/interfaces/ui/app-rail.interface';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
-import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { type MouseEvent, Suspense, useState } from 'react';
+import { type MouseEvent, Suspense } from 'react';
 import { extractAgentConversationId } from '@/components/layouts/protected/app-protected-layout.breadcrumb';
 import SidebarSearchTrigger from '@/components/menus/sidebar-search-trigger/SidebarSearchTrigger';
 import {
@@ -34,7 +33,6 @@ import {
 } from '@/components/shell/app-rail/app-rail.registry';
 import RailAccount from '@/components/shell/app-rail/RailAccount';
 import AppSidebarCommands from '@/components/shell/app-sidebar/AppSidebarCommands';
-import AppSidebarCustomize from '@/components/shell/app-sidebar/AppSidebarCustomize';
 import AppSidebarFrame from '@/components/shell/app-sidebar/AppSidebarFrame';
 import AppSidebarMore from '@/components/shell/app-sidebar/AppSidebarMore';
 import AssistantIcon from '@/components/shell/app-sidebar/AssistantIcon';
@@ -126,7 +124,9 @@ function toSidebarPages(
 
 function AppProtectedSidebarContent({
   brandSlug,
+  header,
   isAdminRoute,
+  isCollapsed,
   moduleMenu,
   onClose,
   onCloseDrawer,
@@ -172,7 +172,6 @@ function AppProtectedSidebarContent({
     isSuperAdmin || apps.some((app) => app.id === AGENT_APP_ID);
   const keptPages = useSidebarKeptPages();
   const pageOrder = useSidebarPageOrder();
-  const [isCustomizing, setIsCustomizing] = useState(false);
   const workspaceCount = useWorkspaceInboxCount();
   const unseenGenerations = useUnseenGenerationCount();
   const libraryCount = pathname?.includes(APP_ROUTES.LIBRARY.ASSETS)
@@ -199,20 +198,11 @@ function AppProtectedSidebarContent({
     useAgentThreadDirectory();
 
   const activeAppId = getActiveAppId(pageApps, pathname) ?? null;
-  // A page that may still turn out to be there holds its place, so the rows
-  // under it do not move once it is known.
-  const possibleActiveAppId = getActiveAppId(possiblePageApps, pathname);
-  // A page's own menu takes the place of the main menu until the person goes
-  // back to it, and again once they open a page.
-  const sectionKey = possibleActiveAppId ?? pathname;
-  const [isMainMenuShownOver, setIsMainMenuShownOver] = useState(false);
-  useResetOnChange([sectionKey], () => setIsMainMenuShownOver(false));
-  // Approvals is a row of the main menu, so that menu stays while it is open.
+  // Approvals has no menu of its own, so the threads stay beside it. It may
+  // still be loading, so the possible pages decide.
   const isModuleMenuShown =
     Boolean(moduleMenu) &&
-    (isAdminRoute ||
-      (possibleActiveAppId !== APPROVALS_SIDEBAR_PAGE.id &&
-        !isMainMenuShownOver));
+    getActiveAppId(possiblePageApps, pathname) !== APPROVALS_SIDEBAR_PAGE.id;
 
   const assistantHref = activeHref(APP_ROUTES.AGENT.ROOT);
   const newThreadHref = activeHref(APP_ROUTES.AGENT.NEW);
@@ -309,7 +299,6 @@ function AppProtectedSidebarContent({
         ? translateRail('locked', { app: label })
         : undefined,
       onOpen: () => {
-        setIsMainMenuShownOver(false);
         if (app.id === LIBRARY_APP_ID) clearUnseenGenerations();
         captureAppRailNavigation({
           from_app: activeAppId,
@@ -375,7 +364,6 @@ function AppProtectedSidebarContent({
     { app, href }: AppRailNavigationItem,
     via: AppRailNavigationVia,
   ) => {
-    setIsMainMenuShownOver(false);
     if (app.id === LIBRARY_APP_ID) clearUnseenGenerations();
     captureAppRailNavigation({
       from_app: activeAppId,
@@ -407,7 +395,7 @@ function AppProtectedSidebarContent({
     />
   );
 
-  const footer = <RailAccount admin={adminLink} orientation="row" />;
+  const footer = <RailAccount admin={adminLink} />;
   const search = onClose ? (
     <SidebarSearchTrigger label={translateSidebar('search')} />
   ) : undefined;
@@ -421,18 +409,22 @@ function AppProtectedSidebarContent({
 
   if (isAdminRoute) {
     const activeCategoryId = getActiveAppId(ADMIN_RAIL_CATEGORIES, pathname);
+    const categoryPages = ADMIN_RAIL_CATEGORIES.map((category) =>
+      toPage(category, category.id === activeCategoryId),
+    );
     return (
       <div className="contents" onClickCapture={closeDrawerOnNavigation}>
         {commands}
         <AppSidebarFrame
           footer={footer}
+          header={header}
+          isMenuClosed={isCollapsed}
           label={translate('navigation')}
-          pages={[
-            toPage(ADMIN_RAIL_BACK_APP, false),
-            ...ADMIN_RAIL_CATEGORIES.map((category) =>
-              toPage(category, category.id === activeCategoryId),
-            ),
-          ]}
+          menuLabel={
+            categoryPages.find((page) => page.isActive)?.label ??
+            translateRail(ADMIN_RAIL_APP.label)
+          }
+          pages={[toPage(ADMIN_RAIL_BACK_APP, false), ...categoryPages]}
           search={search}
         >
           {embeddedMenu}
@@ -449,8 +441,9 @@ function AppProtectedSidebarContent({
           href: assistantHref,
           icon: AssistantIcon,
           id: 'assistant',
-          isActive: agentPath === APP_ROUTES.AGENT.ROOT,
-          isFixed: true,
+          isActive:
+            agentPath === APP_ROUTES.AGENT.ROOT ||
+            agentPath.startsWith(`${APP_ROUTES.AGENT.ROOT}/`),
           label: translate('assistant'),
           onOpen: () =>
             captureAppRailNavigation({
@@ -467,34 +460,23 @@ function AppProtectedSidebarContent({
     <div className="contents" onClickCapture={closeDrawerOnNavigation}>
       {commands}
       <AppSidebarFrame
-        back={
+        footer={footer}
+        header={header}
+        isMenuClosed={isCollapsed}
+        label={translate('navigation')}
+        menuLabel={
           isModuleMenuShown
-            ? {
-                label: translate('back'),
-                onOpen: () => setIsMainMenuShownOver(true),
-              }
+            ? (allPages.find((page) => page.isActive)?.label ??
+              translateRail('navigation'))
             : undefined
         }
-        customize={
-          isCustomizing ? (
-            <AppSidebarCustomize
-              onDone={() => setIsCustomizing(false)}
-              onKeepChange={setSidebarPageKept}
-              onOrderChange={setSidebarPageOrder}
-              pages={allPages}
-            />
-          ) : undefined
-        }
-        footer={footer}
-        label={translate('navigation')}
         more={
           <AppSidebarMore
-            onCustomize={() => setIsCustomizing(true)}
             onKeepChange={setSidebarPageKept}
+            onOrderChange={setSidebarPageOrder}
             pages={allPages}
           />
         }
-        onUnpinPage={(pageId) => setSidebarPageKept(pageId, false)}
         pages={[...assistantPages, ...sidebarPages]}
         search={search}
       >

@@ -21,7 +21,6 @@ interface RailLinkProps {
   label: string;
   onClick?: () => void;
   testId: string;
-  tooltipSide?: 'right' | 'top';
 }
 
 /** One icon button in the rail's bottom group, with its label as the tooltip. */
@@ -32,7 +31,6 @@ function RailLink({
   label,
   onClick,
   testId,
-  tooltipSide = 'right',
 }: RailLinkProps) {
   const className = cn(
     'inline-flex size-8 shrink-0 items-center justify-center rounded-lg',
@@ -61,7 +59,7 @@ function RailLink({
           {icon}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side={tooltipSide} sideOffset={10}>
+      <TooltipContent side="right" sideOffset={10}>
         {isDisabled ? translate('onboardingLockedLink', { label }) : label}
       </TooltipContent>
     </Tooltip>
@@ -75,14 +73,10 @@ interface RailAccountFrameProps {
   isDisabled?: boolean;
   isSettingsOpen?: boolean;
   onOpenSettings: () => void;
-  /** `row`: side by side, for the foot of a full-width sidebar. */
-  orientation: 'column' | 'row';
-  /** Before Settings. */
-  start?: ReactNode;
 }
 
 /**
- * Where the account sits at the foot of the menu, with Settings. What it shows
+ * Where the account sits at the foot of the rail, under Settings. What it shows
  * comes in through props, so it is the same signed out.
  */
 export default function RailAccountFrame({
@@ -90,21 +84,14 @@ export default function RailAccountFrame({
   isDisabled = false,
   isSettingsOpen = false,
   onOpenSettings,
-  orientation,
-  start,
 }: RailAccountFrameProps) {
-  const isRow = orientation === 'row';
   const translate = useTranslations('common.appRail');
 
   return (
     <div
-      className={cn(
-        'flex items-center gap-1',
-        isRow ? 'justify-end' : 'flex-col',
-      )}
+      className="flex flex-col items-center gap-1"
       data-testid="app-rail-account"
     >
-      {start}
       <RailLink
         isDisabled={isDisabled}
         icon={Settings}
@@ -112,7 +99,6 @@ export default function RailAccountFrame({
         label={translate('settings')}
         onClick={onOpenSettings}
         testId="app-rail-settings"
-        tooltipSide={isRow ? 'top' : 'right'}
       />
       {end}
     </div>

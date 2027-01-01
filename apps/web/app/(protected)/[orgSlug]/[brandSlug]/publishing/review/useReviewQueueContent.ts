@@ -41,6 +41,7 @@ import {
   getNextPiece,
   getPieceKey,
   isPieceSelectable,
+  splitDraftText,
   toDraftPieces,
   toPieceRef,
   toRequestPieces,
@@ -234,7 +235,9 @@ export function useReviewQueueContent(
     : batch?.items[0];
   useRegisterBreadcrumbLeaf(
     address.piece?.id ?? turboRunId ?? '',
-    breadcrumbItem?.caption?.trim() || breadcrumbItem?.prompt,
+    splitDraftText(
+      breadcrumbItem?.caption?.trim() || breadcrumbItem?.prompt || '',
+    ).title,
   );
   const defaultPiece = findPiece(pieces, pinnedRef) ?? pieces[0] ?? null;
   if (

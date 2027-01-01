@@ -35,13 +35,13 @@ import { readWorkflowAccounting } from '@api/collections/workflow-executions/ser
 import { withChargedStepCredits } from '@api/collections/workflow-executions/services/workflow-charged-step-credits.util';
 import { captureMissingWorkflowCostEstimate } from '@api/collections/workflow-executions/services/workflow-cost-estimate';
 import { withLedgerCredits } from '@api/collections/workflow-executions/services/workflow-execution-charges.util';
+import { logWorkflowExecutionCompletion } from '@api/collections/workflow-executions/services/workflow-execution-completion-log.util';
 import { findWorkflowExecutionCompletionRow } from '@api/collections/workflow-executions/services/workflow-execution-completion-row.util';
 import {
   claimEnqueue,
   completableRunFilter,
   releaseEnqueueClaim,
 } from '@api/collections/workflow-executions/services/workflow-execution-enqueue-claim.util';
-import { logWorkflowExecutionEtaComparison } from '@api/collections/workflow-executions/services/workflow-execution-eta-log.util';
 import {
   buildNodeResultProgressQuery,
   toEtaColumns,
@@ -599,14 +599,6 @@ export class WorkflowExecutionsService extends BaseService<
     const durationMs = execution.startedAt
       ? completedAt.getTime() - execution.startedAt.getTime()
       : 0;
-    logWorkflowExecutionEtaComparison(
-      this.logger,
-      executionId,
-      execution.workflowId,
-      durationMs,
-      execution.estimatedDurationMs,
-    );
-
     const purgeAt = resolveBackgroundRunPurgeAt(execution.retentionPolicy, {
       completedAt,
       isSuccess: !error,
@@ -679,6 +671,14 @@ export class WorkflowExecutionsService extends BaseService<
     );
 
     if (!terminalTransition) return null;
+    logWorkflowExecutionCompletion(this.logger, {
+      durationMs,
+      error,
+      estimatedDurationMs: execution.estimatedDurationMs,
+      executionId,
+      failureReason: failure?.reason,
+      workflowId: execution.workflowId,
+    });
     emitWorkflowExecutionTerminal(this.events, this.logger, {
       executionId,
       organizationId: execution.organizationId ?? organizationId,

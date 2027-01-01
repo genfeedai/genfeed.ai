@@ -34,17 +34,16 @@ const MAX_WIDTH = 560;
  * half the window, as long as the conversation keeps 24rem.
  */
 const TOOL_WIDTH =
-  'min(50vw, max(20rem, calc(100vw - var(--desktop-rail-width, 0px) - var(--desktop-sidebar-width, 0px) - 24rem)))';
+  'min(50vw, max(20rem, calc(100vw - var(--desktop-sidebar-width, 0px) - 24rem)))';
 /** The most of the window a dragged tool may take. */
 const TOOL_MAX_SHARE = 0.7;
-const FULL_WIDTH =
-  'calc(100vw - var(--desktop-rail-width, 0px) - var(--desktop-sidebar-width, 0px))';
+const FULL_WIDTH = 'calc(100vw - var(--desktop-sidebar-width, 0px))';
 /**
  * At full width with the menu closed, the menu's own buttons (toggle, back,
  * forward, Search) sit over the start of this row.
  */
 const FULL_WIDTH_ROW_START =
-  'max(0.5rem, calc(max(0.5rem, var(--desktop-traffic-lights-inset, 0px)) + 8.75rem - var(--desktop-rail-width, 0px) - var(--desktop-sidebar-width, 0px)))';
+  'max(0.5rem, calc(max(0.5rem, var(--desktop-traffic-lights-inset, 0px)) + 8.75rem - var(--desktop-sidebar-width, 0px)))';
 
 function clampWidth(width: number, maxWidth: number): number {
   return Math.min(maxWidth, Math.max(MIN_WIDTH, width));

@@ -1,7 +1,4 @@
-import {
-  assertPlatformAvailable,
-  withoutHiddenYoutube,
-} from '@api/action-origin/youtube-app-only.policy';
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { TikTokBookingAudienceService } from '@api/collections/credentials/services/tiktok-booking-audience.service';
 import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -46,12 +43,12 @@ import {
   findUneditedApprovals,
   recordTurboReviewFeedback,
 } from '@api/services/turbo-run/turbo-run-review-harness-feedback';
+import { readReviewInboxSummary } from '@api/services/turbo-run/turbo-run-review-inbox';
 import {
   getSelectedPostIds,
-  toReviewInboxItemSummary,
+  resolveDraftText,
 } from '@api/services/turbo-run/turbo-run-review-items.util';
 import { TurboRunReviewLockService } from '@api/services/turbo-run/turbo-run-review-lock';
-import { withMediaAssessmentReasons } from '@api/services/turbo-run/turbo-run-review-media-assessment.util';
 import {
   applyTurboRewrites,
   assertExpectedPostVersion,
@@ -63,7 +60,6 @@ import { toPrismaTurboRunStatus } from '@api/services/turbo-run/turbo-run-status
 import { TurboRunSummaryService } from '@api/services/turbo-run/turbo-run-summary.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
-  PersistedReviewDecision,
   ReviewDecision,
   type ReviewRejectionReason,
   TargetExecutionState,
@@ -93,90 +89,18 @@ export class TurboRunReviewService {
     private readonly harnessReviewFeedbackService?: HarnessReviewFeedbackService,
   ) {}
 
-  /**
-   * Bootstrap/overview review counts for an org (or brand).
-   *
-   * Counts and recent ready items come from typed `turbo_run_items` columns —
-   * `groupBy` for the counters and a capped `findMany` for the preview strip.
-   * The previous path loaded every run JSON blob and filtered in JS.
-   */
   async getReviewInboxSummary(
     orgId: string,
     brandId?: string,
     limit = 5,
   ): Promise<ReviewInboxSummary> {
-    const recentLimit = Math.max(1, Math.min(limit, 10));
-    const itemWhere = scopedWhere(orgId, {
-      ...(brandId ? { brandId } : {}),
-    });
-
-    const [groups, readyRows] = await Promise.all([
-      this.prisma.turboRunItem.groupBy({
-        _count: { _all: true },
-        by: ['status', 'reviewDecision'],
-        where: itemWhere,
-      }),
-      this.prisma.turboRunItem.findMany({
-        orderBy: { createdAt: 'desc' },
-        take: recentLimit,
-        where: scopedWhere(orgId, {
-          ...(brandId ? { brandId } : {}),
-          reviewDecision: null,
-          status: TurboRunItemStatus.COMPLETED,
-        }),
-      }),
-    ]);
-
-    let approvedCount = 0;
-    let rejectedCount = 0;
-    let changesRequestedCount = 0;
-    let pendingCount = 0;
-    let readyCount = 0;
-
-    for (const group of groups) {
-      const count = group._count._all;
-      if (group.reviewDecision === PersistedReviewDecision.APPROVED) {
-        approvedCount += count;
-        continue;
-      }
-      if (group.reviewDecision === PersistedReviewDecision.REJECTED) {
-        rejectedCount += count;
-        continue;
-      }
-      if (group.reviewDecision === PersistedReviewDecision.REQUEST_CHANGES) {
-        changesRequestedCount += count;
-        continue;
-      }
-      if (
-        group.status === TurboRunItemStatus.PENDING ||
-        group.status === TurboRunItemStatus.PROCESSING
-      ) {
-        pendingCount += count;
-        continue;
-      }
-      if (
-        group.status === TurboRunItemStatus.COMPLETED &&
-        group.reviewDecision == null
-      ) {
-        readyCount += count;
-      }
-    }
-
-    return {
-      approvedCount,
-      changesRequestedCount,
-      pendingCount,
-      readyCount,
-      recentItems: await withMediaAssessmentReasons(
-        withoutHiddenYoutube(
-          readyRows.map((row) => toReviewInboxItemSummary(row)),
-          (item) => item.platform,
-        ),
-        orgId,
-        this.autonomousPublishPolicy,
-      ),
-      rejectedCount,
-    };
+    return readReviewInboxSummary(
+      this.prisma,
+      this.autonomousPublishPolicy,
+      orgId,
+      brandId,
+      limit,
+    );
   }
 
   async getTurboRun(
@@ -569,7 +493,12 @@ export class TurboRunReviewService {
           if (item.postId) {
             const post = await transaction.post.findFirst({
               where: scopedWhere(orgId, { id: item.postId }),
-              select: { id: true, targetExecutionState: true, updatedAt: true },
+              select: {
+                description: true,
+                id: true,
+                targetExecutionState: true,
+                updatedAt: true,
+              },
             });
             if (
               !post ||
@@ -595,6 +524,8 @@ export class TurboRunReviewService {
               transaction,
               userId: turboRun.userId,
             });
+            // The decision is about the text the reviewer read.
+            item.caption = resolveDraftText(post, item.caption);
           }
           if (decision === ReviewDecision.REJECTED)
             item.status = TurboRunItemStatus.SKIPPED;

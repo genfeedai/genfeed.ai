@@ -42,6 +42,22 @@ describe('ReviewLineagePanel', () => {
     ).toHaveAttribute('href', 'https://example.com/coffee');
   });
 
+  it('keeps the links apart in one row of their own', () => {
+    render(
+      <ReviewLineagePanel
+        item={{ ...item, postId: 'post-1', workflowExecutionId: 'execution-1' }}
+      />,
+    );
+
+    const links = screen.getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Open workflow run',
+      'Open draft',
+    ]);
+    expect(links[0]?.parentElement).toBe(links[1]?.parentElement);
+    expect(links[0]?.parentElement).toHaveClass('flex', 'gap-x-4');
+  });
+
   it('shows nothing when nothing was recorded', () => {
     const { container } = render(
       <ReviewLineagePanel item={{ ...item, opportunityTopic: undefined }} />,

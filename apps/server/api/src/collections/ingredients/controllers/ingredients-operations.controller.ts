@@ -411,7 +411,6 @@ export class IngredientsOperationsController {
       return returnNotFound(this.constructorName, ingredientId);
     }
 
-    await this.invalidateIngredientListCache();
     this.loggerService.log(`${url} completed`, { ingredientId });
     return serializeSingle(request, IngredientSerializer, deleted);
   }

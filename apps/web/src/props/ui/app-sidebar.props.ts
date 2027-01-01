@@ -16,8 +16,6 @@ export interface AppSidebarPage {
   icon: IconComponent;
   id: string;
   isActive?: boolean;
-  /** Always in the sidebar: it cannot be unpinned. */
-  isFixed?: boolean;
   /** Spoken reason the page is locked. The row shows a lock while it is set. */
   lockedLabel?: string;
   label: string;
@@ -30,30 +28,23 @@ export interface AppSidebarPendingPage {
   isPending: true;
 }
 
-interface AppSidebarBack {
-  label: string;
-  onOpen: () => void;
-}
-
 export interface AppSidebarFrameProps {
-  /**
-   * Set while the open page's own menu is shown. That menu then takes the place
-   * of the whole main menu, with this row on top.
-   */
-  back?: AppSidebarBack;
-  /** What fills the rest of the height: the threads, or a page's own menu. */
+  /** The menu beside the rail: the open page's own, or the threads. */
   children?: ReactNode;
-  /** Shown in place of the pages and More while the person arranges them. */
-  customize?: ReactNode;
+  /** The account, at the foot of the rail. */
   footer?: ReactNode;
-  /** Accessible name of the navigation. */
+  /** On top of the menu: the brand and organization switcher. */
+  header?: ReactNode;
+  /** The menu is closed and only the rail shows. */
+  isMenuClosed?: boolean;
+  /** Accessible name of the rail. */
   label: string;
+  /** Names the menu when it navigates a page. Leave out for the threads. */
+  menuLabel?: string;
   /** The "More" entry, under the pages. */
   more?: ReactNode;
-  /** Moves a page's row to More. Leave out where the rows are fixed. */
-  onUnpinPage?: (pageId: string) => void;
   pages: readonly (AppSidebarPage | AppSidebarPendingPage)[];
-  /** Shown first, for the phone drawer's search row. */
+  /** On top of the menu, for the phone drawer's search row. */
   search?: ReactNode;
 }
 
@@ -77,10 +68,10 @@ export interface AppSidebarMorePage extends AppSidebarPage {
 }
 
 export interface AppSidebarMoreProps {
-  /** Opens the arranging of the pages. Leave out where they are fixed. */
-  onCustomize?: () => void;
   /** Leave out where nothing can be pinned, e.g. signed out. */
-  onKeepChange?: (pageId: string, isKept: boolean) => void;
+  onKeepChange?: AppSidebarCustomizeProps['onKeepChange'];
+  /** Leave out where the pages are fixed. */
+  onOrderChange?: AppSidebarCustomizeProps['onOrderChange'];
   pages: readonly AppSidebarMorePage[];
 }
 
@@ -101,8 +92,12 @@ export interface AppProtectedSidebarProps {
   brandSlug?: string;
   /** Read by AppLayout: the width this column folds to. */
   collapsedSidebarWidth?: number;
+  /** Set by AppLayout while the menu is open: what goes on top of it. */
+  header?: ReactNode;
   isAdminRoute: boolean;
-  /** The open page's own menu. It takes the place of the main menu. */
+  /** Set by AppLayout: the menu is closed and only the rail shows. */
+  isCollapsed?: boolean;
+  /** The open page's own menu, beside the rail in place of the threads. */
   moduleMenu?: ReactNode;
   /** Set by AppLayout in the phone drawer only. */
   onClose?: () => void;

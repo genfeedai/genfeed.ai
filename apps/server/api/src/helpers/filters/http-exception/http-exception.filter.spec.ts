@@ -309,7 +309,8 @@ describe('HttpExceptionFilter', () => {
     );
 
     expect(answer(exception).error).toMatchObject({
-      detail: 'fal reported insufficient credit for this request.',
+      detail:
+        'fal reported insufficient credit for this request. This is not about your Genfeed credits. Try another model.',
       status: '502',
       title: 'Provider out of credit',
     });

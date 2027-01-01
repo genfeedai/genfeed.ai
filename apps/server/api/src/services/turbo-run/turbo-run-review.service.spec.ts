@@ -105,6 +105,20 @@ describe('review inbox counts', () => {
     ]);
   });
 
+  it('previews a draft with the text its post has now', async () => {
+    world.seedPost('post-1', { description: 'The text on the page.' });
+    world.seedRun('run-1', [
+      world.item('item-1', {
+        caption: 'The text as generated.',
+        postId: 'post-1',
+      }),
+    ]);
+
+    const summary = await world.runs.getReviewInboxSummary(ORG);
+
+    expect(summary.recentItems[0]?.summary).toBe('The text on the page.');
+  });
+
   it('keeps the preview strip between one and ten drafts', async () => {
     world.seedRun(
       'run-1',
@@ -304,7 +318,7 @@ describe('what the brand learns from a review', () => {
   };
 
   it('keeps a rejected draft and why, under the run brand', async () => {
-    world.seedPost('post-1');
+    world.seedPost('post-1', { description: 'Buy now, limited time only!!!' });
     world.seedRun('run-1', [
       world.item('item-1', {
         caption: 'Buy now, limited time only!!!',
@@ -379,7 +393,7 @@ describe('what the brand learns from a review', () => {
   });
 
   it('learns a person-approved, unedited draft as a positive example', async () => {
-    world.seedPost('post-1');
+    world.seedPost('post-1', { description: 'Shipping beats polishing.' });
     world.seedRun('run-1', [
       world.item('item-1', {
         caption: 'Shipping beats polishing.',
@@ -390,6 +404,69 @@ describe('what the brand learns from a review', () => {
     await world.runs.approveItems('run-1', ['item-1'], ORG, MEMBER);
 
     expect(await learned()).toContain('Shipping beats polishing.');
+  });
+
+  it.each([
+    [
+      'approved',
+      () => world.runs.approveItems('run-1', ['item-1'], ORG, MEMBER),
+    ],
+    [
+      'refused',
+      () => world.runs.rejectItems('run-1', ['item-1'], ORG, 'No', MEMBER),
+    ],
+    [
+      'sent back',
+      () => world.runs.requestChanges('run-1', ['item-1'], ORG, 'No', MEMBER),
+    ],
+  ])(
+    'learns the text the reviewer read when an edited draft is %s',
+    async (_label, decide) => {
+      world.seedPost('post-1', { description: '<p>The text on the page.</p>' });
+      world.seedRun('run-1', [
+        world.item('item-1', {
+          caption: 'The text as generated.',
+          postId: 'post-1',
+        }),
+      ]);
+
+      await decide();
+
+      const text = await learned();
+      expect(text).toContain('The text on the page.');
+      expect(text).not.toContain('<p>');
+      expect(text).not.toContain('The text as generated.');
+      expect(world.reviewItem('item-1').caption).toBe(
+        '<p>The text on the page.</p>',
+      );
+    },
+  );
+
+  it('does not count an edited draft towards publishing without review', async () => {
+    world.seed('agentStrategy', {
+      brandId: BRAND,
+      config: {},
+      id: 'strategy-1',
+      isActive: true,
+      organizationId: ORG,
+      policies: {},
+    });
+    world.seedPost('post-1', {
+      agentStrategyId: 'strategy-1',
+      description: 'The text on the page.',
+    });
+    world.seedRun('run-1', [
+      world.item('item-1', {
+        caption: 'The text as generated.',
+        postId: 'post-1',
+      }),
+    ]);
+
+    await world.runs.approveItems('run-1', ['item-1'], ORG, MEMBER);
+
+    expect(world.row('agentStrategy', 'strategy-1').policies).toMatchObject({
+      publishPolicy: { platformStates: { twitter: { approvalStreak: 0 } } },
+    });
   });
 
   it.each([
@@ -408,7 +485,9 @@ describe('what the brand learns from a review', () => {
     ['was already approved', { reviewDecision: ReviewDecision.APPROVED }],
     ['has no text', { caption: undefined }],
   ])('learns nothing from a draft that %s', async (_label, overrides) => {
-    world.seedPost('post-1');
+    world.seedPost('post-1', {
+      description: 'caption' in overrides ? null : 'Caption',
+    });
     world.seedRun('run-1', [
       world.item('item-1', { postId: 'post-1', ...overrides }),
     ]);

@@ -506,6 +506,7 @@ export class IngredientsService extends BaseService<
         })
       : await super.remove(id);
     if (removed) {
+      await this.invalidateLibraryListCache();
       await this.resyncCharacterReferences(removed.organizationId, [id]);
     }
     return removed;
@@ -588,6 +589,7 @@ export class IngredientsService extends BaseService<
         filter,
         modifiedCount,
       });
+      if (modifiedCount > 0) await this.invalidateLibraryListCache();
       if (isGeneratedTransition && modifiedCount > 0) {
         await this.fireAssetGateForOrganizations(targetOrganizationIds);
       }
@@ -641,6 +643,7 @@ export class IngredientsService extends BaseService<
       { isDeleted: true },
     );
     if (deleted) {
+      await this.invalidateLibraryListCache();
       await this.resyncCharacterReferences(organizationId, [id]);
     }
     return deleted;
@@ -670,15 +673,16 @@ export class IngredientsService extends BaseService<
   }
 
   /**
-   * Drop the cached Library lists after a write that bypasses {@link patch},
-   * such as a metadata rename or a bulk trash. A cache outage only logs: the
-   * write itself already succeeded.
+   * Drop the cached Library, image and video reads after a write, so a
+   * finished upload stops reading as processing. Writes that bypass this
+   * service, such as a metadata rename, call it themselves. A cache outage
+   * only logs: the write itself already succeeded.
    */
   async invalidateLibraryListCache(): Promise<void> {
     try {
       await this.moduleRef
         .get(CacheService, { strict: false })
-        .invalidateByTags(['ingredients']);
+        .invalidateByTags(['ingredients', 'images', 'videos']);
     } catch (error: unknown) {
       this.logger.warn(
         `${this.constructorName} could not invalidate the Library list cache`,

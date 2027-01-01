@@ -1,4 +1,4 @@
-import type { ElevenLabs } from '@elevenlabs/elevenlabs-js';
+import type { ElevenLabsVoice } from '@api/services/integrations/elevenlabs/elevenlabs.client';
 import type { ElevenLabsVoiceAvailability } from '@genfeedai/contracts/interfaces';
 
 export interface ElevenLabsVoiceEligibility {
@@ -9,7 +9,7 @@ export interface ElevenLabsVoiceEligibility {
 /** Only `available` voices may be saved or used for speech. */
 export function elevenLabsVoiceEligibility(
   voice: Pick<
-    ElevenLabs.Voice,
+    ElevenLabsVoice,
     'category' | 'fineTuning' | 'safetyControl' | 'voiceVerification'
   >,
 ): ElevenLabsVoiceEligibility {

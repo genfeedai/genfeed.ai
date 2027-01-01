@@ -1024,9 +1024,9 @@ side), all level, with no line below:
 
 - **Menu:** the sidebar toggle, back and forward (desktop client only) and Search,
   8px from the edge or after the macOS traffic lights. They stay at the same x
-  when the sidebar closes and then start the page's row. The brand and
-  organization switcher has the next row; with the sidebar closed it follows
-  Search.
+  when the menu closes and then start the page's row. Under them are the rail
+  and, beside it, the menu, with the brand and organization switcher on top; with
+  the menu closed the switcher follows Search.
 - **Page:** the breadcrumb, then credits, apps and sync at the end. The breadcrumb is
   the way back from a detail page, so the page has no Back button of its own.
 - **Side panel:** its tabs and a plus button, then full width and the panel
@@ -1041,9 +1041,10 @@ title's row, and the tabs, Filters and the date range share the next one. The to
 header rows, so a control under it needs `pointer-events-auto`. A side panel's
 header uses `SHELL_PANEL_HEADER_CLASS`, which keeps room for the two buttons.
 
-The sidebar sits on `bg-menu`, one step off the page. It is 280px wide, resizes
-between 220px and 420px by drag or keyboard, and keeps its width per device.
-Closed, it takes no width and its divider goes with it.
+The sidebar sits on `bg-menu`, one step off the page. The rail and the menu are
+280px wide together (the rail 48px), resize between 268px and 420px by drag or
+keyboard, and keep their width per device. The toggle closes the menu only: the
+rail stays.
 
 The side panel opens on the right behind a `border-l`, and the page keeps clear of
 it. It resizes too, and full width gives it the whole page area. It is one per
@@ -1088,28 +1089,29 @@ stays for buttons, links and other non-field controls in content.
 
 ### Sidebar
 
-The app's one navigation column (see Shell Layout). Below its header row and the
-brand and organization switcher, from the top:
+A rail and a menu beside it (see Shell Layout). Opening a page changes the menu and
+never the rail, so there is no Back row. On the rail, 32px icons named by a
+tooltip and to screen readers, from the top:
 
-1. Assistant, the app's home, with the Genfeed mark as its icon. It is always first and
-   cannot be unpinned or moved. Then the pages the person keeps, in their order. Approvals,
+1. Assistant, the app's home, with the Genfeed mark as its icon. It is always first, cannot
+   be unpinned or moved, and is lit on every thread. Then the pages the person keeps, in their order. Approvals,
    Library, Calendar and Analytics come first and are kept by default; the rest
    follow the registry. Approvals carries the number of pieces waiting for a yes or
-   a no in the open brand, and the menu stays in place while it is open. Opening a
-   page never changes these rows. A kept page shows an unpin button on hover.
-2. More, a popover beside the menu (under it in the phone drawer) with the pages
-   that are not kept, by name, each with a pin on hover. It is highlighted while one
-   of them is open. Customize sidebar, at its end, replaces 1 and 2 in place with
-   every page: a round checkbox, its name and a drag handle, until Done.
-3. The body: the threads, under a header with Search, Filters and New thread as icons,
-   then one scrolling list ordered by Needs you, Working, Ready
-   for review, then the rest. Each row names its own status. Filters also holds
-   Row size, either Large (default) or Compact, saved on this device.
-   Snoozed and Resolved hold the bottom, closed, each a full-width
-   row with its count and chevron, while the rest scrolls.
-4. The foot: the account, with its avatar and name, then Settings. The account
-   menu carries credits, the settings scopes, Connectors, the Mac app, Admin for
-   superadmins, and Sign out.
+   a no in the open brand.
+2. More, a popover beside the rail with the pages that are not kept, by name, each
+   with a pin on hover. It is highlighted while one of them is open. Customize
+   sidebar, at its end, replaces the list in place with every page: a round
+   checkbox, its name and a drag handle, until Done.
+3. The foot: Settings, then the account's avatar. The account menu carries
+   credits, the settings scopes, the Mac app, Admin for superadmins, and Sign out.
+
+The menu is the open page's own: the section's name, its action and its items.
+Assistant, Approvals and every page without a menu show the threads, under a header with Search, Filters and New thread as icons,
+then one scrolling list ordered by Needs you, Working, Ready
+for review, then the rest. Each row names its own status. Filters also holds
+Row size, either Large (default) or Compact, saved on this device.
+Snoozed and Resolved hold the bottom, closed, each a full-width
+row with its count and chevron, while the rest scrolls.
 
 The switcher is one control: the brand's picture and name with the organization
 under it, or the organization with "All brands". Its menu lists the organizations,
@@ -1121,10 +1123,6 @@ settings pages have no switcher.
 Space separates these parts, not lines. Search opens in place of the Threads
 header and folds away once it is empty and loses focus, or on Escape. Signed out,
 the pages under More show a lock and lead to sign in.
-
-A page with its own menu replaces 1 to 3: Back on top, then the section's name,
-its action and its items. Back returns to the main menu. Back and More use
-`SIDEBAR_ROW_CLASS`, the same row as the pages.
 
 A thread row (`ThreadListRow`, `pictureSize="lg"`) starts with a 56px picture: the
 latest thing the thread made, its brand's logo when it made words only, or the

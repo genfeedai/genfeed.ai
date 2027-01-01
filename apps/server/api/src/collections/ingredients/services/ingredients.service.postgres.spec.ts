@@ -388,7 +388,9 @@ describe.skipIf(!connectionString)('IngredientsService (PostgreSQL)', () => {
 
       await worker.patch(watchedId, { status: IngredientStatus.REJECTED });
 
-      expect(cleared).toEqual([{ status: 'REJECTED', tags: ['ingredients'] }]);
+      expect(cleared).toEqual([
+        { status: 'REJECTED', tags: ['ingredients', 'images', 'videos'] },
+      ]);
     });
 
     it('keeps a stored rejection when the cache is down', async () => {
