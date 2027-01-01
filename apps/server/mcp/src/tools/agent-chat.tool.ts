@@ -14,6 +14,14 @@ function requiredStringArg(args: Record<string, unknown>, key: string): string {
   return value;
 }
 
+function optionalStringArg(
+  args: Record<string, unknown>,
+  key: string,
+): string | undefined {
+  const value = args[key];
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
 function textDataResult(label: string, payload: unknown, name: string) {
   const failure = executionFailureResult(payload);
   return {
@@ -37,16 +45,24 @@ export function handleAgentChatTool(
     string,
     (args: Record<string, unknown>) => AgentChatToolResult
   > = {
-    create_chat: async () => {
-      const chat = await client.createChat();
+    create_chat: async (a) => {
+      const chat = await client.createChat(optionalStringArg(a, 'brandId'));
       return textDataResult('Chat created', chat, name);
     },
     send_chat_message: async (a) => {
       const result = await client.sendChatMessage(
         requiredStringArg(a, 'threadId'),
         requiredStringArg(a, 'message'),
+        optionalStringArg(a, 'requestId'),
       );
-      return textDataResult('Response', result, name);
+      return textDataResult('Message sent, turn started', result, name);
+    },
+    get_chat_reply: async (a) => {
+      const reply = await client.getChatReply(
+        requiredStringArg(a, 'threadId'),
+        requiredStringArg(a, 'runId'),
+      );
+      return textDataResult('Chat reply', reply, name);
     },
   };
 

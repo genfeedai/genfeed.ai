@@ -14,7 +14,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import type { InputHTMLAttributes, ReactElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import EvergreenSeriesControls from './evergreen-series-controls';
 
 vi.mock('next-intl', async () => {
@@ -113,7 +113,16 @@ vi.mock('@ui/primitives/input', () => ({
 }));
 
 describe('EvergreenSeriesControls', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(() => {
+    // An occurrence shows its time only within the current year.
+    vi.useFakeTimers({
+      now: new Date('2026-08-01T12:00:00.000Z'),
+      toFake: ['Date'],
+    });
     vi.clearAllMocks();
     mocks.getService.mockResolvedValue(mocks);
     mocks.getOne.mockResolvedValue(release);

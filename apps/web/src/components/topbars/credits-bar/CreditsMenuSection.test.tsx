@@ -1,7 +1,7 @@
 import type { UsageShare } from '@genfeedai/props/ui/feedback/usage-bar.props';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CreditsMenuSection from './CreditsMenuSection';
 
 vi.mock('next-intl', async () => {
@@ -54,6 +54,17 @@ function expectSeverity(severity: string) {
 }
 
 describe('CreditsMenuSection', () => {
+  // The reset date drops its year only within the current year.
+  beforeEach(() => {
+    vi.useFakeTimers({
+      now: new Date('2026-10-20T12:00:00.000Z'),
+      toFake: ['Date'],
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('shows the share of the plan used, its reset date and extra usage', () => {
     renderSection({ ...planUsage, hasExtraUsage: true });
 

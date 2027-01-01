@@ -37,6 +37,7 @@ const TABLES = [
   'ContentPerformance',
   'Credential',
   'ListeningEvidence',
+  'NotificationEvent',
   'OutlierBaselineSnapshot',
   'OutlierPostPerformance',
   'Post',
@@ -48,6 +49,11 @@ const TABLES = [
   'SocialSource',
   'SourcePost',
   'SourcePostNativeAction',
+  'Trend',
+  'TrendingVideo',
+  'TrendSourceReference',
+  'TrendSourceReferenceLink',
+  'TrendSourceReferenceSnapshot',
   'User',
 ];
 
@@ -60,6 +66,7 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
   const brandId = 'brand-1';
   const dispatch = vi.fn();
   const fetchMock = vi.fn();
+  const logError = vi.fn();
   const deleteStoredObject = vi.fn();
   const settings = { isConfigured: true };
   let pool: Pool;
@@ -101,7 +108,7 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
     service = new YoutubeDataRetentionService(
       prisma as never,
       { dispatch } as never,
-      { error: vi.fn(), log: vi.fn(), warn: vi.fn() } as never,
+      { error: logError, log: vi.fn(), warn: vi.fn() } as never,
       {
         get: () => (settings.isConfigured ? 'configured' : undefined),
       } as never,
@@ -119,6 +126,8 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
 
   beforeEach(async () => {
     dispatch.mockReset();
+    logError.mockReset();
+    await prisma.notificationEvent.deleteMany({});
     deleteStoredObject.mockReset();
     settings.isConfigured = true;
     google({});
@@ -453,6 +462,48 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
         dataDeletionDueAt: null,
         isConnected: true,
       });
+    });
+
+    it('logs a channel Google still accepts once, not on every sweep', async () => {
+      // What the recorder stores for the email, which is sent once per key.
+      dispatch.mockImplementation(async ({ deduplicationKey, source }) => {
+        await prisma.notificationEvent.create({
+          data: {
+            deduplicationKey,
+            eventKey: 'message.email.send_email',
+            occurredAt: now,
+            payload: {},
+            sourceId: source.id,
+            sourceType: source.type,
+          },
+        });
+      });
+      await seedCredential('credential-1', { isConnected: false });
+      await service.sweep(now);
+      await service.sweep(inDays(0.01));
+      expect(logError).toHaveBeenCalledTimes(1);
+
+      await seedCredential('credential-2', { isConnected: false });
+      await service.sweep(inDays(0.02));
+      expect(
+        logError.mock.calls.map(([, details]) => details.deduplicationKey),
+      ).toEqual([
+        'youtube-connection-check-failed/credential-1',
+        'youtube-connection-check-failed/credential-2',
+      ]);
+    });
+
+    it('logs again while the alert could not be sent', async () => {
+      dispatch.mockRejectedValue(new Error('outbox down'));
+      await seedCredential('credential-1', { isConnected: false });
+      await service.sweep(now);
+      logError.mockClear();
+      await service.sweep(inDays(0.01));
+
+      expect(logError).toHaveBeenCalledWith(
+        'A YouTube channel is disconnected for an unknown reason',
+        expect.anything(),
+      );
     });
 
     it('dates nothing without a refresh token to ask Google with', async () => {

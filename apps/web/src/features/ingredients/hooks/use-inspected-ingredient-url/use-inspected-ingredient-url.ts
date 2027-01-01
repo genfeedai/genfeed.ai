@@ -3,14 +3,16 @@ import {
   readSelectedIdParam,
   writeSelectedIdParam,
 } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
-import { useMemo, useRef } from 'react';
+import { useCallback, useState } from 'react';
 
 /**
  * The asset the library inspector shows lives in the URL as `?selected=<id>`.
- * The address's id waits in `pendingId` until the grid has loaded that asset;
- * the first asset the person opens replaces it.
+ * The address's id waits in `pendingId` until that asset has loaded; the first
+ * asset the person opens replaces it.
  */
 export function useInspectedIngredientUrl(): {
+  /** The address's asset while it is still to be opened. */
+  pendingId: string | null;
   remember: (id: string) => void;
   /** The asset to put in the inspector: the open one refreshed, or the address's. */
   resolve: (
@@ -18,29 +20,25 @@ export function useInspectedIngredientUrl(): {
     open: IIngredient | null,
   ) => IIngredient | null;
 } {
-  const pendingIdRef = useRef<string | null | undefined>(undefined);
-  if (pendingIdRef.current === undefined) {
-    pendingIdRef.current = readSelectedIdParam();
-  }
+  const [pendingId, setPendingId] = useState(readSelectedIdParam);
 
-  return useMemo(() => {
-    const consume = () => {
-      pendingIdRef.current = null;
-    };
-    return {
-      remember: (id: string) => {
-        consume();
-        writeSelectedIdParam(id);
-      },
-      resolve: (ingredients, open) => {
-        const id = open?.id ?? pendingIdRef.current;
-        const current = ingredients.find((ingredient) => ingredient.id === id);
-        if (!current || current === open) {
-          return null;
-        }
-        consume();
-        return current;
-      },
-    };
+  const remember = useCallback((id: string) => {
+    setPendingId(null);
+    writeSelectedIdParam(id);
   }, []);
+
+  const resolve = useCallback(
+    (ingredients: readonly IIngredient[], open: IIngredient | null) => {
+      const id = open?.id ?? pendingId;
+      const current = ingredients.find((ingredient) => ingredient.id === id);
+      if (!current || current === open) {
+        return null;
+      }
+      setPendingId(null);
+      return current;
+    },
+    [pendingId],
+  );
+
+  return { pendingId, remember, resolve };
 }

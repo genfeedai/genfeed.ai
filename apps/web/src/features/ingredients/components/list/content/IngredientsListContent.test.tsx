@@ -1,4 +1,8 @@
 import {
+  createTestQueryClient,
+  queryClientWrapper,
+} from '@app-tests/query-client.harness';
+import {
   IngredientCategory,
   IngredientStatus,
   PageScope,
@@ -30,7 +34,22 @@ const library = vi.hoisted(() => ({
 }));
 
 vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
-  useBrand: () => ({ settings: library.settings, settingsLoading: false }),
+  useBrand: () => ({
+    brandId: 'brand-1',
+    isReady: true,
+    organizationId: 'org-1',
+    settings: library.settings,
+    settingsLoading: false,
+  }),
+}));
+
+const findByIds = vi.hoisted(() => vi.fn());
+vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
+  useAuthedService: () => async () => ({ findByIds }),
+}));
+vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
+  useAuthIdentity: (await import('@app-tests/query-client.harness'))
+    .useTestViewer,
 }));
 
 vi.mock('@/hooks/feature-flags/provider', () => ({
@@ -292,7 +311,9 @@ function renderContent(
       {...overrides}
     />
   );
-  const { rerender, unmount } = render(renderElement());
+  const { rerender, unmount } = render(renderElement(), {
+    wrapper: queryClientWrapper(createTestQueryClient()),
+  });
   // A fresh element each time: React bails out of re-rendering an identical one.
   const rerenderContent = (
     nextOverrides: Partial<ComponentProps<typeof IngredientsListContent>> = {},
@@ -509,6 +530,58 @@ describe('IngredientsListContent', () => {
       'data-origin-badge-hidden',
       'false',
     );
+  });
+
+  describe('an address that names an asset the list has not loaded', () => {
+    const linked = {
+      ...videoIngredient,
+      brandId: 'brand-1',
+      id: 'further-down',
+      isDeleted: false,
+      organizationId: 'org-1',
+    };
+
+    beforeEach(() => {
+      setSelectedAsset.mockClear();
+      findByIds.mockReset().mockResolvedValue([linked]);
+      window.history.replaceState(null, '', '/library?selected=further-down');
+    });
+
+    afterEach(() => {
+      window.history.replaceState(null, '', '/');
+    });
+
+    it('opens that asset', async () => {
+      renderContent();
+
+      await waitFor(() =>
+        expect(setSelectedAsset).toHaveBeenCalledWith(linked),
+      );
+      expect(window.location.search).toBe('?selected=further-down');
+    });
+
+    it('waits for the list, which may hold it', () => {
+      const { rerenderContent } = renderContent({
+        filteredIngredients: [],
+        isLoading: true,
+      });
+      const row = { ...videoIngredient, id: 'further-down' };
+      rerenderContent({ filteredIngredients: [row], isLoading: false });
+
+      expect(setSelectedAsset).toHaveBeenCalledWith(row);
+      expect(findByIds).not.toHaveBeenCalled();
+    });
+
+    it("never opens another brand's asset", async () => {
+      findByIds.mockResolvedValue([{ ...linked, brandId: 'other-brand' }]);
+      renderContent();
+
+      await waitFor(() => expect(findByIds).toHaveBeenCalled());
+      await act(async () => {
+        await findByIds.mock.results[0]?.value;
+      });
+      expect(setSelectedAsset).not.toHaveBeenCalled();
+    });
   });
 
   it('leaves the inspected asset selected when the list goes', () => {

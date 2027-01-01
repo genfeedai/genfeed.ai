@@ -681,6 +681,7 @@ const FROZEN_MCP_PRESENTATIONS = [
   ['get_clipper_projects', 'Get Clipper Projects', true, false, true, false],
   ['get_editor_projects', 'Get Editor Projects', true, false, true, false],
   ['get_inbox', 'Get Inbox', true, false, true, false],
+  ['get_chat_reply', 'Get Chat Reply', true, false, true, false],
   ['get_tasks', 'Get Tasks', true, false, true, false],
   [
     'get_google_ads_campaigns',

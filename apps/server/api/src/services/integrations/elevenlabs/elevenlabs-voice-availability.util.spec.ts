@@ -38,8 +38,6 @@ describe('elevenLabsVoiceEligibility', () => {
         voiceVerification: {
           isVerified: false,
           requiresVerification: true,
-          verificationAttemptsCount: 0,
-          verificationFailures: [],
         },
       }),
     ).toMatchObject({ availability: 'restricted' });

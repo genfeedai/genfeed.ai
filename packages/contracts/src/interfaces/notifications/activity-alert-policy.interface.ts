@@ -17,7 +17,10 @@ import {
  * only: it appears on the activities pages and never in the bell.
  */
 
-/** Channels an alert can be delivered on. `in_app` is the topbar bell. */
+/**
+ * Channels an alert can be delivered on. `in_app` is the topbar bell; `agent`
+ * wakes the member's own agent and goes out only when they connected one.
+ */
 export const ALERT_CHANNELS = [
   'in_app',
   'push',
@@ -25,6 +28,7 @@ export const ALERT_CHANNELS = [
   'discord',
   'telegram',
   'slack',
+  'agent',
 ] as const;
 export type AlertChannel = (typeof ALERT_CHANNELS)[number];
 
@@ -132,7 +136,9 @@ export const ACTIVITY_ALERT_POLICIES = {
   // A scheduled post that ended FAILED reaches the owner off screen. Producers
   // that record POST_FAILED for a failed generation narrow this to the bell.
   [ActivityKey.POST_FAILED]: {
-    recipients: [{ channels: ['in_app', 'push', 'email'], recipient: 'actor' }],
+    recipients: [
+      { channels: ['in_app', 'push', 'email', 'agent'], recipient: 'actor' },
+    ],
     severity: 'critical',
     topic: 'publishing.status',
   },
@@ -253,7 +259,7 @@ export const ACTIVITY_ALERT_POLICIES = {
   },
   [ActivityKey.WORKFLOW_REVIEW_REQUESTED]: {
     recipients: [
-      { channels: ['in_app'], recipient: 'actor' },
+      { channels: ['in_app', 'agent'], recipient: 'actor' },
       { channels: ['email', 'slack'], recipient: 'explicit' },
     ],
     severity: 'warning',
@@ -277,7 +283,7 @@ export const ACTIVITY_ALERT_POLICIES = {
     severity: 'warning',
   },
   [ActivityKey.MCP_APPROVAL_REQUESTED]: {
-    recipients: [{ channels: ['in_app'], recipient: 'actor' }],
+    recipients: [{ channels: ['in_app', 'agent'], recipient: 'actor' }],
     severity: 'warning',
     topic: 'approval.requests',
   },
@@ -304,7 +310,7 @@ export const ACTIVITY_ALERT_POLICIES = {
   // Passive drafts waiting in Publishing > Approvals, debounced per brand.
   [ActivityKey.DRAFTS_READY_FOR_REVIEW]: {
     recipients: [
-      { channels: ['in_app', 'push'], recipient: 'actor' },
+      { channels: ['in_app', 'push', 'agent'], recipient: 'actor' },
       { channels: ['in_app', 'push'], recipient: 'organization-owner' },
     ],
     severity: 'info',

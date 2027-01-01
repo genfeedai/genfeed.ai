@@ -3,6 +3,8 @@ import {
   addDays,
   dateYoutubeDeletion,
 } from '@api/collections/credentials/utils/youtube-data-deletion-schedule.util';
+import { emptyOldYoutubeCollectedData } from '@api/collections/source-posts/utils/youtube-collected-data-deletion.util';
+import { deleteOldYoutubeTrendData } from '@api/collections/trends/utils/youtube-trend-data-deletion.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { listOperatorEmails } from '@api/services/activity-recording/operator-recipients.util';
 import { socialAvatarStorageKey } from '@api/services/email-media/email-media-url.service';
@@ -90,6 +92,9 @@ const DISCONNECTED = {
  * when Google answers `invalid_grant`. Any other failure deletes nothing and
  * alerts the operators.
  *
+ * It also deletes trends, videos of followed channels and listening evidence
+ * before YouTube's 30 days for them are over.
+ *
  * Only the sweep talks to Google: revoking can end a connection in another
  * workspace, which a member's request may not touch. A dated channel that still
  * holds a token is waiting to be revoked.
@@ -108,11 +113,12 @@ export class YoutubeDataRetentionService {
     private readonly files: FilesClientService,
   ) {}
 
-  /** One run: revoke what is waiting, delete what is due, then ask Google. */
+  /** One run: revoke what is waiting, delete what is due or old, then ask Google. */
   async sweep(now = new Date()): Promise<void> {
     await this.revokeWaiting(now);
     await this.deleteDueData(now);
     await this.alertOverdue(now);
+    await this.deleteOldReadData(now);
     await this.checkConnections(now);
   }
 
@@ -238,6 +244,32 @@ export class YoutubeDataRetentionService {
           `youtube-deletion-failed/${id}/${dayOf(now)}`,
           'YouTube data deletion failed',
           'Nothing was deleted from the database. Genfeed tries again within 15 minutes; YouTube allows 7 days after a disconnect and 30 after access is removed at Google.',
+          error,
+        );
+      }
+    }
+  }
+
+  /** Data read from YouTube that belongs to no connected channel. */
+  private async deleteOldReadData(now: Date): Promise<void> {
+    const kinds = [
+      { deleteOld: deleteOldYoutubeTrendData, name: 'trend' },
+      { deleteOld: emptyOldYoutubeCollectedData, name: 'collected' },
+    ];
+    for (const { deleteOld, name } of kinds) {
+      try {
+        const deleted = await deleteOld(this.prisma, now);
+        if (deleted > 0) {
+          this.logger.log(`Old YouTube ${name} data deleted`, {
+            context: this.context,
+            deleted,
+          });
+        }
+      } catch (error: unknown) {
+        await this.alert(
+          `youtube-${name}-deletion-failed/${dayOf(now)}`,
+          `Old YouTube ${name} data could not be deleted`,
+          'YouTube allows this data for 30 days and Genfeed deletes it after 28. Genfeed tries again within 15 minutes; fix the cause within two days.',
           error,
         );
       }
@@ -451,12 +483,14 @@ export class YoutubeDataRetentionService {
   }
 
   /** Emails the platform operators once per `deduplicationKey`. */
+  /** Logs and emails once per key, however often the sweep finds it again. */
   private async alert(
     deduplicationKey: string,
     headline: string,
     summary: string,
     error?: unknown,
   ): Promise<void> {
+    if (await this.isAlertRaised(deduplicationKey)) return;
     this.logger.error(headline, {
       context: this.context,
       deduplicationKey,
@@ -499,6 +533,20 @@ export class YoutubeDataRetentionService {
         deduplicationKey,
         error: getErrorMessage(alertError),
       });
+    }
+  }
+
+  /** Unknown counts as not raised: a repeated line beats a missing one. */
+  private async isAlertRaised(deduplicationKey: string): Promise<boolean> {
+    try {
+      // tenant-scope-ignore: operator alerts belong to no organization; one event by its unique key
+      const raised = await this.prisma.notificationEvent.findUnique({
+        select: { id: true },
+        where: { deduplicationKey },
+      });
+      return raised !== null;
+    } catch {
+      return false;
     }
   }
 }

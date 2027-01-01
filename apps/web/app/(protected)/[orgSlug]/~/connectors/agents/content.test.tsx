@@ -27,6 +27,11 @@ vi.mock('@services/core/environment.service', () => ({
   },
 }));
 
+// Has its own test; here it only has to stand under the list.
+vi.mock('./agent-wake-section', () => ({
+  default: () => <section aria-label="Wake my agent" />,
+}));
+
 describe('ConnectorsAgentsContent', () => {
   beforeEach(() => {
     navigation.search = '';
@@ -48,6 +53,9 @@ describe('ConnectorsAgentsContent', () => {
       'Agent prompt',
     ]);
     expect(screen.queryByRole('table')).toBeNull();
+    expect(
+      screen.getByRole('region', { name: 'Wake my agent' }),
+    ).toBeInTheDocument();
   });
 
   it('opens an agent in place and puts it in the address', () => {

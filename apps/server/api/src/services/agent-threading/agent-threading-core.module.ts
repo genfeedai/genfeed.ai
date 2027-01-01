@@ -8,6 +8,7 @@ import { AgentExecutionLaneService } from '@api/services/agent-threading/service
 import { AgentExecutionRecoveryEventService } from '@api/services/agent-threading/services/agent-execution-recovery-event.service';
 import { AgentInputAlertService } from '@api/services/agent-threading/services/agent-input-alert.service';
 import { AgentProfileResolverService } from '@api/services/agent-threading/services/agent-profile-resolver.service';
+import { AgentRunWakeService } from '@api/services/agent-threading/services/agent-run-wake.service';
 import { AgentRuntimeSessionService } from '@api/services/agent-threading/services/agent-runtime-session.service';
 import { AgentThreadEngineService } from '@api/services/agent-threading/services/agent-thread-engine.service';
 import { AgentThreadProjectorService } from '@api/services/agent-threading/services/agent-thread-projector.service';
@@ -48,6 +49,7 @@ import { Module } from '@nestjs/common';
   ],
   providers: [
     AgentExecutionLaneService,
+    AgentRunWakeService,
     AgentInputAlertService,
     AgentExecutionRecoveryEventService,
     AgentProfileResolverService,

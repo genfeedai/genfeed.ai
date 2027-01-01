@@ -64,11 +64,11 @@ describe('launch-path contracts (hermetic E2E tier)', () => {
   });
 
   it('bounds review-inbox bootstrap scans in production source', () => {
-    const source = readSourceOf('TurboRunReviewService', {
+    const source = readSourceOf('readReviewInboxSummary', {
       root: API_SRC,
     });
-    expect(source).toContain('this.prisma.turboRunItem.groupBy({');
-    expect(source).toContain('this.prisma.turboRunItem.findMany({');
+    expect(source).toContain('prisma.turboRunItem.groupBy({');
+    expect(source).toContain('prisma.turboRunItem.findMany({');
     expect(source).toContain('take: recentLimit');
     expect(source).toContain("by: ['status', 'reviewDecision']");
   });

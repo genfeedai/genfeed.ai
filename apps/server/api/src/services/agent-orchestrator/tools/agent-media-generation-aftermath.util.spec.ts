@@ -15,7 +15,7 @@ describe('describeVideoGenerationFailure', () => {
     ).toEqual({
       assetId: 'video-1',
       error:
-        'Provider out of credit: fal reported insufficient credit for this request. The video job video-1 failed and will not finish.',
+        'Provider out of credit: fal reported insufficient credit for this request. This is not about your Genfeed credits. Try another model. The video job video-1 failed and will not finish.',
       status: Status.FAILED,
     });
   });

@@ -55,6 +55,7 @@ describe('ToolRegistryService.classify', () => {
     ['complete_media_upload', 'agent-executor'],
     ['find_tools', 'tool-discovery'],
     ['send_chat_message', 'agent-chat'],
+    ['get_chat_reply', 'agent-chat'],
     // inspect_workflow is BOTH an CuratedActionName and a workflow-control tool;
     // precedence must keep it on workflow-control (checked first).
     ['inspect_workflow', 'workflow-control'],

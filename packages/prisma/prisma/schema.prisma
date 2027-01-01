@@ -859,6 +859,7 @@ contentLearningOperations ContentLearningOperation[]
   notificationPreferences   NotificationPreference[]
   notificationDeliveries    NotificationDelivery[]
   notificationDevices       NotificationDevice[]
+  agentWakeTargets          AgentWakeTarget[]
   contentVersionPins        ContentVersionPin[]
   publishApprovals          PublishApproval[]
   studioLooks               StudioLook[]
@@ -1003,6 +1004,7 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   notificationInboxItems        NotificationInboxItem[]
   notificationDeliveries        NotificationDelivery[]
   notificationDevices           NotificationDevice[]
+  agentWakeTargets              AgentWakeTarget[]
   contentRuns                   ContentRun[]
   bots                          Bot[]
   livestreamBotSessions         LivestreamBotSession[]
@@ -4185,6 +4187,29 @@ model NotificationDevice {
   @@index([organizationId, userId, isDeleted], map: "notification_devices_org_user_deleted_idx")
   @@index([token, isDeleted], map: "notification_devices_token_deleted_idx")
   @@map("notification_devices")
+}
+
+/// Where Genfeed wakes a member's own agent: a private link and its key, one per
+/// member and organization. Both are encrypted; `host` is all the app shows.
+model AgentWakeTarget {
+  id              String       @id @default(cuid())
+  userId          String
+  user            User         @relation(fields: [userId], references: [id])
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id])
+  host            String
+  urlEncrypted    String
+  keyEncrypted    String
+  lastDeliveredAt DateTime?
+  /// Why the last wake failed; cleared by the next one that arrives.
+  lastError       String?
+  isDeleted       Boolean      @default(false)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([organizationId, userId], map: "agent_wake_targets_org_user_key")
+  @@index([userId], map: "agent_wake_targets_user_idx")
+  @@map("agent_wake_targets")
 }
 
 /// Durable per-recipient delivery state. Redis jobs only wake this record up.

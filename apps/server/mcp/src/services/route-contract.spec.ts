@@ -100,9 +100,13 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
     file: 'collections/agent-threads/controllers/agent-threads.controller.ts',
     prefix: 'agent/threads',
   },
-  agentThreadTurns: {
-    file: 'collections/agent-threads/controllers/agent-thread-turns.controller.ts',
-    prefix: 'agent/threads/:threadId',
+  agentOrchestrator: {
+    file: 'services/agent-orchestrator/agent-orchestrator.controller.ts',
+    prefix: 'agent',
+  },
+  agentTurnReply: {
+    file: 'services/agent-threading/controllers/agent-turn-reply.controller.ts',
+    prefix: 'agent/threads/:threadId/turns',
   },
   approvals: {
     file: 'collections/mcp-approvals/controllers/mcp-approvals.controller.ts',
@@ -568,9 +572,15 @@ const ROUTE_CONTRACT: ContractRoute[] = [
   { method: 'Get', sub: ':threadId', controller: 'agentThreads', tools: [] },
   {
     method: 'Post',
-    sub: 'messages',
-    controller: 'agentThreadTurns',
+    sub: 'threads/:threadId/turns',
+    controller: 'agentOrchestrator',
     tools: ['send_chat_message'],
+  },
+  {
+    method: 'Get',
+    sub: ':runId',
+    controller: 'agentTurnReply',
+    tools: ['get_chat_reply'],
   },
   // ── Approvals (createApproval + resolve_approval) ──
   { method: 'Post', sub: '', controller: 'approvals', tools: [] },

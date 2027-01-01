@@ -16,6 +16,7 @@ function makeRecorder(
     disabledPush?: boolean;
     hasEmailOptIn?: boolean;
     pushDeviceUsers?: string[];
+    agentUsers?: string[];
     existingEvent?: { activityId: string | null; id: string } | null;
     existingActivity?: Row | null;
   } = {},
@@ -42,6 +43,13 @@ function makeRecorder(
         ...data,
       })),
       updateMany: vi.fn(async () => ({ count: 0 })),
+    },
+    agentWakeTarget: {
+      findFirst: vi.fn(async ({ where }: { where: { userId: string } }) =>
+        options.agentUsers?.includes(where.userId)
+          ? { id: `agent-${where.userId}` }
+          : null,
+      ),
     },
     // No stored generation or charge, so no row stands for another.
     creditTransaction: table([]),
@@ -666,5 +674,79 @@ describe('ActivityRecorderService', () => {
     await expect(
       pushedTopics(ActivityKey.TREND_SUMMARY_READY),
     ).resolves.toEqual([]);
+  });
+
+  it('wakes only the agents that members connected, for what waits for them', async () => {
+    const wokenBy = async (key: ActivityKey, agentUsers: string[]) => {
+      const made = makeRecorder({ agentUsers });
+      await made.recorder.record({ ...base, key, value: 'value' });
+      return made.deliveries
+        .filter((delivery) => delivery.channel === 'agent')
+        .map((delivery) => delivery.userId);
+    };
+
+    for (const key of [
+      ActivityKey.POST_FAILED,
+      ActivityKey.DRAFTS_READY_FOR_REVIEW,
+      ActivityKey.MCP_APPROVAL_REQUESTED,
+      ActivityKey.WORKFLOW_REVIEW_REQUESTED,
+    ]) {
+      // The owner's agent hears about the owner's own work only.
+      await expect(wokenBy(key, ['user-1', 'owner-1'])).resolves.toEqual([
+        'user-1',
+      ]);
+      await expect(wokenBy(key, [])).resolves.toEqual([]);
+    }
+    await expect(
+      wokenBy(ActivityKey.POST_PUBLISHED, ['user-1']),
+    ).resolves.toEqual([]);
+  });
+
+  describe('wakeAgent', () => {
+    const wake = {
+      deduplicationKey: 'agent-wake/run-1/completed',
+      organizationId: 'org-1',
+      runId: 'run-1',
+      status: 'completed',
+      threadId: 'thread-1',
+      userId: 'user-1',
+    } as const;
+
+    it('queues one wake for the connected agent and no activity', async () => {
+      const { deliveries, events, queue, recorder, tx } = makeRecorder({
+        agentUsers: ['user-1'],
+      });
+      await recorder.wakeAgent(wake);
+
+      expect(events).toEqual([
+        expect.objectContaining({
+          deduplicationKey: 'agent-wake/run-1/completed',
+          payload: {
+            kind: 'agent_wake',
+            runId: 'run-1',
+            status: 'completed',
+            threadId: 'thread-1',
+            version: 1,
+          },
+        }),
+      ]);
+      expect(deliveries).toEqual([
+        expect.objectContaining({ channel: 'agent', userId: 'user-1' }),
+      ]);
+      expect(queue.enqueue).toHaveBeenCalledWith('delivery-1');
+      expect(tx.activity.create).not.toHaveBeenCalled();
+    });
+
+    it('queues nothing without a connected agent or a membership', async () => {
+      for (const options of [
+        { agentUsers: [] },
+        { agentUsers: ['user-1'], members: ['owner-1'] },
+      ]) {
+        const { deliveries, events, recorder } = makeRecorder(options);
+        await recorder.wakeAgent(wake);
+        expect(events).toEqual([]);
+        expect(deliveries).toEqual([]);
+      }
+    });
   });
 });

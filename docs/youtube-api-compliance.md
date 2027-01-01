@@ -29,6 +29,21 @@ Policies III.D.2.3 and III.E.4.g). The sweep runs every 15 minutes.
 - Operators are emailed when a deletion fails, and again when it is 6 hours late or when
   Google has not confirmed a channel for 21 days.
 
+## Data Genfeed reads for research
+
+YouTube allows 30 days for data that is not read again (III.E.4.c and III.E.4.d). The same
+sweep acts 28 days after the last read, hidden and historical rows included:
+
+- YouTube trends, trending videos and their source references are deleted. A video still
+  trending is read again and stays.
+- Videos of followed channels and listening evidence are emptied: the row stays, hidden,
+  with no title, text, link, creator or numbers. Likes and replies members sent, their posts,
+  and listening themes with their review stay.
+- A followed channel whose videos were emptied reads its latest videos again on the next
+  sync.
+
+Copies inside remix runs are not covered yet.
+
 ## No downloading from YouTube
 
 Genfeed never downloads, extracts or clips YouTube video from a link. This holds for
@@ -52,7 +67,7 @@ signing in with Google is not that permission.
   YouTube it turns off engagement rate, typical views, outlier multiples, winners,
   breakouts, performance and virality scores, engagement per hour and content learning.
   Database reads use the matching filters in the API's `derived-metrics.policy.ts`.
-- Values stored before the rule are not served either.
+- Values stored before the rule are not served either, and a migration clears them.
 - YouTube's own counters, their sums, and lists sorted by views or likes stay.
 - Turn it on only when the signed amendment is on file.
 

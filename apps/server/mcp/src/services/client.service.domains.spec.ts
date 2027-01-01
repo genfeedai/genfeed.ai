@@ -531,24 +531,73 @@ describe('ClientService (MCP) domain clients', () => {
         data: { data: { id: 'thread-1' } },
       });
 
-      const result = await service.createChat();
+      const result = await service.createChat('brand-1');
 
-      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/agent/threads');
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/agent/threads', {
+        brandId: 'brand-1',
+        source: 'mcp',
+      });
       expect(result).toEqual({ id: 'thread-1' });
     });
 
-    it('sends a chat message to an existing thread', async () => {
+    it('starts an agent turn and hands back the run to read', async () => {
       (mockAxiosInstance.post as Mock).mockResolvedValue({
-        data: { data: { id: 'turn-1' } },
+        data: { executionId: 'run-1', status: 'queued', threadId: 'thread-1' },
       });
 
-      const result = await service.sendChatMessage('thread-1', 'Hello');
+      const result = await service.sendChatMessage(
+        'thread-1',
+        'Hello',
+        'request-1',
+      );
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
-        '/agent/threads/thread-1/messages',
-        { content: 'Hello' },
+        '/agent/threads/thread-1/turns',
+        {
+          clientRequestId: 'request-1',
+          content: 'Hello',
+          hostSupportsApproval: true,
+        },
       );
-      expect(result).toEqual({ id: 'turn-1' });
+      expect(result).toEqual({
+        requestId: 'request-1',
+        runId: 'run-1',
+        status: 'queued',
+        threadId: 'thread-1',
+      });
+    });
+
+    it('gives each message its own id when the caller names none', async () => {
+      (mockAxiosInstance.post as Mock).mockResolvedValue({
+        data: { executionId: 'run-1' },
+      });
+
+      const first = await service.sendChatMessage('thread-1', 'Hello');
+      const second = await service.sendChatMessage('thread-1', 'Hello');
+
+      expect(first.requestId).not.toBe(second.requestId);
+    });
+
+    it('fails when the API accepted the message without starting a turn', async () => {
+      (mockAxiosInstance.post as Mock).mockResolvedValue({
+        data: { data: { id: 'message-1' } },
+      });
+
+      await expect(
+        service.sendChatMessage('thread-1', 'Hello'),
+      ).rejects.toThrow();
+    });
+
+    it('reads the reply of one run', async () => {
+      const reply = { answer: 'Done', runId: 'run-1', status: 'completed' };
+      (mockAxiosInstance.get as Mock).mockResolvedValue({ data: reply });
+
+      await expect(service.getChatReply('thread-1', 'run-1')).resolves.toEqual(
+        reply,
+      );
+      expect(mockAxiosInstance.get).toHaveBeenCalledWith(
+        '/agent/threads/thread-1/turns/run-1',
+      );
     });
   });
 

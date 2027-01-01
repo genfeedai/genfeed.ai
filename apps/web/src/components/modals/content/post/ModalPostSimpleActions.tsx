@@ -58,7 +58,7 @@ export default function ModalPostSimpleActions({
   })();
 
   return (
-    <ModalActions>
+    <ModalActions className="flex-col items-stretch">
       {hasPublishChoices &&
       !isHandoff &&
       !isChannelsStep &&

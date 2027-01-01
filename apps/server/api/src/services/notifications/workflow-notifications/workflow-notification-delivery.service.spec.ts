@@ -1,3 +1,5 @@
+import { AgentWakeDeliveryError } from '@api/services/notifications/agent-wake/agent-wake-delivery.error';
+import type { AgentWakeDeliveryService } from '@api/services/notifications/agent-wake/agent-wake-delivery.service';
 import {
   ChannelDeliveryError,
   EmailDeliveryError,
@@ -813,5 +815,55 @@ describe('ready-made channel messages', () => {
 
     expect(h.messages).toEqual([]);
     expect(h.delivery()).toMatchObject(failedFor('Invalid channel message'));
+  });
+});
+
+describe("a wake of the member's own agent", () => {
+  const wake = async (deliverWake?: AgentWakeDeliveryService['deliver']) => {
+    h.addDelivery({ channel: 'agent', topic: 'agent.status' });
+    const agentWakes = deliverWake
+      ? ({ deliver: deliverWake } as AgentWakeDeliveryService)
+      : undefined;
+    await h
+      .serviceWith({ agentWakes })
+      .deliver('delivery-1')
+      .catch(() => undefined);
+    return h.delivery();
+  };
+
+  it('is marked delivered once the agent accepts it', async () => {
+    await expect(
+      wake(async () => ({ providerMessageId: 'key-1', status: 'delivered' })),
+    ).resolves.toMatchObject({
+      providerMessageId: 'key-1',
+      status: 'delivered',
+    });
+    expect(h.emails).toEqual([]);
+  });
+
+  it('is skipped when no agent is connected', async () => {
+    await expect(
+      wake(async () => ({ reason: 'no_connected_agent', status: 'skipped' })),
+    ).resolves.toMatchObject(skippedFor('no_connected_agent'));
+  });
+
+  it('fails for good when refused and is tried again when the agent is busy', async () => {
+    const refused = 'The agent answered with status 401';
+    await expect(
+      wake(async () => {
+        throw new AgentWakeDeliveryError(refused, false);
+      }),
+    ).resolves.toMatchObject(failedFor(refused));
+
+    h = createNotificationWorld();
+    const busy = await wake(async () => {
+      throw new AgentWakeDeliveryError(
+        'The agent answered with status 503',
+        true,
+      );
+    });
+    expect(busy.status).not.toBe('failed');
+    expect(busy.nextAttemptAt).toEqual(expect.any(Date));
+    expect(Number(busy.nextAttemptAt)).toBeGreaterThan(NOW.getTime());
   });
 });

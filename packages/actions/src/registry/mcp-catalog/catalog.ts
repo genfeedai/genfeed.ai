@@ -261,7 +261,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'get_workspace',
     description:
-      'Read what needs attention: tasks, activity, the inbox, the review queue, stalled items, a prep brief and social conversations. Read-only.',
+      "Read what needs attention: tasks, activity, the inbox, the review queue, stalled items, a prep brief, social conversations and the Genfeed agent's answer to a chat message (chat_reply). Read-only.",
     operations: [
       { action: 'tasks', executes: 'get_tasks' },
       { action: 'task', executes: 'get_task' },
@@ -282,6 +282,7 @@ export const MCP_CATALOG_TOOLS = [
       { action: 'prep_brief', executes: 'build_prep_brief' },
       { action: 'conversations', executes: 'get_social_conversations' },
       { action: 'conversation', executes: 'get_social_conversation' },
+      { action: 'chat_reply', executes: 'get_chat_reply' },
     ],
   },
   {
@@ -557,7 +558,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'manage_workspace',
     description:
-      'Work in the workspace. new_task records a task and task updates, comments on or completes one; neither starts work. new_chat and chat_message talk to the agent. organization reads or changes the organization settings an owner or admin edits in Settings (input.action read or update); it needs the organization-settings:write scope and an owner or admin role.',
+      'Work in the workspace. new_task records a task and task updates, comments on or completes one; neither starts work. new_chat opens a conversation with the Genfeed agent and chat_message starts its turn, which uses credits; read the answer with get_workspace(action=chat_reply). organization reads or changes the organization settings an owner or admin edits in Settings (input.action read or update); it needs the organization-settings:write scope and an owner or admin role.',
     operations: [
       { action: 'new_task', executes: 'create_task' },
       { action: 'organization', executes: 'manage_organization_settings' },

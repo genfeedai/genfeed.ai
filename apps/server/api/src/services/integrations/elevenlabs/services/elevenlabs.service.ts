@@ -2,19 +2,18 @@ import { PlatformSettingsService } from '@api/collections/platform-settings/serv
 import { ApiKeyHelperService } from '@api/services/api-key/api-key-helper.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import {
+  ElevenLabsClient,
+  type ElevenLabsTimedSpeech,
+  type ElevenLabsVoice,
+} from '@api/services/integrations/elevenlabs/elevenlabs.client';
+import {
   type ElevenLabsVoiceEligibility,
   elevenLabsVoiceEligibility,
 } from '@api/services/integrations/elevenlabs/elevenlabs-voice-availability.util';
 import {
-  type ElevenLabsCatalogVoicePage,
-  fetchElevenLabsVoicePage,
-} from '@api/services/integrations/elevenlabs/elevenlabs-voice-search.util';
-import {
-  type ElevenLabsCharacterAlignment,
   type SpeechWordTiming,
   speechWordTimings,
 } from '@api/services/integrations/elevenlabs/elevenlabs-word-timings.util';
-import type { ElevenLabs, ElevenLabsClient } from '@elevenlabs/elevenlabs-js';
 import { ApiKeyCategory, FileInputType } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -23,7 +22,6 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 
 /** The current voice changer; the API default is a retired English-only one. */
 const VOICE_CHANGER_MODEL_ID = 'eleven_voice_changer_v2';
-const VOICE_CHANGER_TIMEOUT_SECONDS = 180;
 
 const TWO_LETTER_CODE_PATTERN = /^[a-z]{2}$/;
 
@@ -33,8 +31,6 @@ export type ElevenLabsSpeechOptions = {
   modelId?: string;
   speed?: number;
 };
-
-type ElevenLabsVoice = ElevenLabs.Voice;
 
 export interface ElevenLabsAccountCatalogVoice
   extends ElevenLabsVoiceEligibility {
@@ -60,17 +56,10 @@ function toAccountCatalogVoice(
   };
 }
 
-type ElevenLabsAudioWithTimestampsResponse = {
-  alignment?: ElevenLabsCharacterAlignment | null;
-  audioBase64: string;
-  normalizedAlignment?: ElevenLabsCharacterAlignment | null;
-};
-
 @Traced()
 @Injectable()
 export class ElevenLabsService {
   private readonly constructorName: string = String(this.constructor.name);
-  private client: ElevenLabsClient | null = null;
 
   constructor(
     private readonly platformSettingsService: PlatformSettingsService,
@@ -83,38 +72,19 @@ export class ElevenLabsService {
    * The client for speech, cloning and alignment: always the caller's own
    * ElevenLabs key. Only the shared voice catalog reads use the platform key.
    */
-  private async getCustomerClient(apiKey?: string): Promise<ElevenLabsClient> {
+  private getCustomerClient(apiKey?: string): ElevenLabsClient {
     if (!apiKey) {
       throw new BadRequestException(
         'Connect your ElevenLabs account in Settings → Integrations to use ElevenLabs voices.',
       );
     }
-    return this.createClient(apiKey);
+    return new ElevenLabsClient(apiKey);
   }
 
-  private async getClient(apiKeyOverride?: string): Promise<ElevenLabsClient> {
-    if (apiKeyOverride) {
-      return this.createClient(apiKeyOverride);
-    }
-    if (!this.client) {
-      const apiKey = this.apiKeyHelperService.getApiKey(
-        ApiKeyCategory.ELEVENLABS,
-      );
-      this.client = await this.createClient(apiKey);
-    }
-    return this.client;
-  }
-
-  /**
-   * The SDK builds its whole serialization schema tree when it is required
-   * (about 55 MB of heap), so it loads on the first voice call instead of at
-   * startup.
-   */
-  private async createClient(apiKey: string): Promise<ElevenLabsClient> {
-    const { ElevenLabsClient: Client } = await import(
-      '@elevenlabs/elevenlabs-js'
+  private getPlatformClient(): ElevenLabsClient {
+    return new ElevenLabsClient(
+      this.apiKeyHelperService.getApiKey(ApiKeyCategory.ELEVENLABS),
     );
-    return new Client({ apiKey });
   }
 
   /**
@@ -130,15 +100,13 @@ export class ElevenLabsService {
     try {
       this.loggerService.log(`${url} started`);
 
-      const apiKey = this.apiKeyHelperService.getApiKey(
-        ApiKeyCategory.ELEVENLABS,
-      );
-      const voices: ElevenLabsCatalogVoicePage['voices'] = [];
+      const client = this.getPlatformClient();
+      const voices: ElevenLabsVoice[] = [];
       for (const voiceType of PUBLIC_CATALOG_VOICE_TYPES) {
         let nextPageToken: string | undefined;
         let hasMore = false;
         for (let page = 0; page < MAX_CATALOG_PAGES; page++) {
-          const response = await fetchElevenLabsVoicePage(apiKey, {
+          const response = await client.searchVoices({
             pageSize: ACCOUNT_VOICE_PAGE_SIZE_MAX,
             voiceType,
             ...(nextPageToken ? { nextPageToken } : {}),
@@ -187,8 +155,7 @@ export class ElevenLabsService {
     hasMore: boolean;
     nextPageToken: string | null;
   }> {
-    const client = await this.getClient(apiKey);
-    const response = await client.voices.search({
+    const response = await new ElevenLabsClient(apiKey).searchVoices({
       pageSize: Math.min(
         Math.max(params.pageSize ?? 30, 1),
         ACCOUNT_VOICE_PAGE_SIZE_MAX,
@@ -210,9 +177,9 @@ export class ElevenLabsService {
    * voice — the shared-catalog eligibility, for voices not yet synced.
    */
   public async isPublicCatalogVoice(voiceId: string): Promise<boolean> {
-    const client = await this.getClient();
+    const client = this.getPlatformClient();
     for (const voiceType of PUBLIC_CATALOG_VOICE_TYPES) {
-      const response = await client.voices.search({
+      const response = await client.searchVoices({
         pageSize: 1,
         voiceIds: [voiceId],
         voiceType,
@@ -229,8 +196,9 @@ export class ElevenLabsService {
     apiKey: string,
     voiceId: string,
   ): Promise<ElevenLabsAccountCatalogVoice> {
-    const client = await this.getClient(apiKey);
-    return toAccountCatalogVoice(await client.voices.get(voiceId));
+    return toAccountCatalogVoice(
+      await new ElevenLabsClient(apiKey).getVoice(voiceId),
+    );
   }
 
   public async getSpeechModelId(): Promise<string> {
@@ -247,14 +215,13 @@ export class ElevenLabsService {
     _userId?: string,
     apiKeyOverride?: string,
     options?: ElevenLabsSpeechOptions,
-  ): Promise<ElevenLabsAudioWithTimestampsResponse> {
-    const client = await this.getCustomerClient(apiKeyOverride);
-    return (await client.textToSpeech.convertWithTimestamps(voiceId, {
+  ): Promise<ElevenLabsTimedSpeech> {
+    const client = this.getCustomerClient(apiKeyOverride);
+    return client.speak(voiceId, {
       modelId: await this.speechModelId(options),
-      outputFormat: 'mp3_44100_128',
       text,
       ...this.speechOptions(options),
-    })) as ElevenLabsAudioWithTimestampsResponse;
+    });
   }
 
   /**
@@ -286,16 +253,12 @@ export class ElevenLabsService {
       });
 
       // Generate audio with ElevenLabs
-      const client = await this.getCustomerClient(apiKeyOverride);
-      const audioResponse = (await client.textToSpeech.convertWithTimestamps(
-        voiceId,
-        {
-          modelId: await this.speechModelId(options),
-          outputFormat: 'mp3_44100_128',
-          text,
-          ...this.speechOptions(options),
-        },
-      )) as ElevenLabsAudioWithTimestampsResponse;
+      const client = this.getCustomerClient(apiKeyOverride);
+      const audioResponse = await client.speak(voiceId, {
+        modelId: await this.speechModelId(options),
+        text,
+        ...this.speechOptions(options),
+      });
 
       const audioBuffer = Buffer.from(audioResponse.audioBase64, 'base64');
 
@@ -356,17 +319,11 @@ export class ElevenLabsService {
     speech: { contentType: string; data: Buffer; filename: string },
     apiKey: string,
   ): Promise<Buffer> {
-    const client = await this.getCustomerClient(apiKey);
-    const audio = await client.speechToSpeech.convert(
-      voiceId,
-      {
-        audio: { ...speech, contentLength: speech.data.length },
-        modelId: VOICE_CHANGER_MODEL_ID,
-        outputFormat: 'mp3_44100_128',
-      },
-      { maxRetries: 0, timeoutInSeconds: VOICE_CHANGER_TIMEOUT_SECONDS },
-    );
-    return Buffer.from(await new Response(audio).arrayBuffer());
+    const client = this.getCustomerClient(apiKey);
+    return client.changeVoice(voiceId, {
+      audio: speech,
+      modelId: VOICE_CHANGER_MODEL_ID,
+    });
   }
 
   private async speechModelId(
@@ -396,9 +353,7 @@ export class ElevenLabsService {
     }
     return {
       ...(options?.languageCode ? { languageCode: options.languageCode } : {}),
-      ...(options?.speed !== undefined
-        ? { voiceSettings: { speed: options.speed } }
-        : {}),
+      ...(options?.speed !== undefined ? { speed: options.speed } : {}),
     };
   }
 
@@ -413,10 +368,9 @@ export class ElevenLabsService {
     try {
       this.loggerService.log(`${url} started`, { name });
 
-      const client = await this.getCustomerClient(apiKeyOverride);
-      const response = await client.voices.ivc.create({
+      const client = this.getCustomerClient(apiKeyOverride);
+      const response = await client.createVoice({
         files: files.map((file, index) => ({
-          contentLength: file.length,
           contentType: 'audio/mpeg',
           data: file,
           filename: `voice-sample-${index + 1}.mp3`,
@@ -452,8 +406,8 @@ export class ElevenLabsService {
     try {
       this.loggerService.log(`${url} started`, { voiceId });
 
-      const client = await this.getCustomerClient(apiKeyOverride);
-      await client.voices.delete(voiceId);
+      const client = this.getCustomerClient(apiKeyOverride);
+      await client.deleteVoice(voiceId);
 
       this.loggerService.log(`${url} completed`, { voiceId });
     } catch (error: unknown) {

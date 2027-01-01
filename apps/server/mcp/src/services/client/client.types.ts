@@ -111,3 +111,11 @@ export const CONTENT_STATUS = {
   STARTED: 'started',
   UNKNOWN: 'unknown',
 } as const;
+
+/** What starting an agent turn hands back: `runId` reads its answer. */
+export interface ChatTurnReceipt extends Record<string, unknown> {
+  requestId: string;
+  runId: string;
+  status: 'queued';
+  threadId: string;
+}

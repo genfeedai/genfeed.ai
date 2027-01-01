@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type {
   OrganizationOption,
   OrganizationOptionBrand,
@@ -8,6 +9,7 @@ import type { AxiosResponse } from 'axios';
 import type { BaseApiClient } from './base-api-client';
 import type {
   ApiError,
+  ChatTurnReceipt,
   CreateTurboRunParams,
   JsonApiResource,
   ListTurboRunsParams,
@@ -242,10 +244,16 @@ export class WorkspaceClient {
     );
   }
 
-  createChat(): Promise<Record<string, unknown>> {
+  createChat(brandId?: string): Promise<Record<string, unknown>> {
     return this.base.request(
       'creating chat',
-      async (http) => this.base.unwrapObject(await http.post('/agent/threads')),
+      async (http) =>
+        this.base.unwrapObject(
+          await http.post('/agent/threads', {
+            ...(brandId ? { brandId } : {}),
+            source: 'mcp',
+          }),
+        ),
       this.base.failWith('Failed to create chat'),
     );
   }
@@ -278,19 +286,53 @@ export class WorkspaceClient {
     );
   }
 
+  /** Starts the agent's turn. A repeated `requestId` returns the same run. */
   sendChatMessage(
     threadId: string,
     message: string,
-  ): Promise<Record<string, unknown>> {
+    requestId: string = randomUUID(),
+  ): Promise<ChatTurnReceipt> {
     return this.base.request(
       'sending chat message',
+      async (http) => {
+        const turn = this.base.unwrapObject(
+          await http.post(
+            `/agent/threads/${encodeURIComponent(threadId)}/turns`,
+            {
+              clientRequestId: requestId,
+              content: message,
+              // A person approves in Genfeed; the turn never skips the step.
+              hostSupportsApproval: true,
+            },
+          ),
+        );
+        if (typeof turn.executionId !== 'string') {
+          throw new Error('The turn names no run');
+        }
+        return {
+          requestId,
+          runId: turn.executionId,
+          status: 'queued',
+          threadId,
+        };
+      },
+      this.base.failWithDetail('Failed to send chat message'),
+    );
+  }
+
+  getChatReply(
+    threadId: string,
+    runId: string,
+  ): Promise<Record<string, unknown>> {
+    return this.base.request(
+      'reading a chat reply',
       async (http) =>
         this.base.unwrapObject(
-          await http.post(`/agent/threads/${threadId}/messages`, {
-            content: message,
-          }),
+          await http.get(
+            `/agent/threads/${encodeURIComponent(threadId)}/turns/${encodeURIComponent(runId)}`,
+          ),
         ),
-      this.base.failWith('Failed to send chat message'),
+      this.base.failWithDetail('Failed to read the chat reply'),
     );
   }
 }

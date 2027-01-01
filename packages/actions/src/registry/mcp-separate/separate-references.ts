@@ -20,6 +20,7 @@ const EXCLUDED_REFERENCES: Readonly<Record<string, string>> = {
   create_chat: 'the Genfeed app',
   execute_workflow: 'the matching run_ tool',
   find_tools: 'the tool list',
+  get_chat_reply: 'the Genfeed app',
   install_system_workflow: 'the Genfeed app',
   send_chat_message: 'the Genfeed app',
 };

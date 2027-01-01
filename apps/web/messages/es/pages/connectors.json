@@ -66,5 +66,30 @@
     "lastDelivery": "Último envío {date} · {status}",
     "nothingSentYet": "Aún no se ha enviado nada",
     "sendTest": "Enviar prueba"
+  },
+  "agentWake": {
+    "title": "Despertar a mi agente",
+    "description": "Genfeed avisa a tu propio agente cuando un chat que inició termina, falla o necesita una respuesta, y cuando una publicación espera tu aprobación o no se puede publicar. Envía un título, un estado y un enlace, nunca tu contenido.",
+    "link": "Enlace privado",
+    "linkPlaceholder": "https://",
+    "linkHelp": "En Grok Bot, añade un activador webhook a una rutina y copia su enlace. Otros agentes funcionan si aceptan un webhook con clave.",
+    "key": "Clave",
+    "keyHelp": "Se guarda cifrada y no se vuelve a mostrar.",
+    "connect": "Conectar",
+    "replace": "Reemplazar",
+    "connected": "Conectado",
+    "notReached": "Sin respuesta",
+    "sendTest": "Enviar prueba",
+    "disconnect": "Desconectar",
+    "done": {
+      "save": "Tu agente está conectado. Envía una prueba para comprobarlo.",
+      "test": "Tu agente aceptó la prueba.",
+      "disconnect": "Tu agente está desconectado."
+    },
+    "failed": {
+      "save": "No se pudo conectar el agente. Revisa el enlace y la clave.",
+      "test": "Tu agente no aceptó la prueba. Revisa el enlace y la clave.",
+      "disconnect": "No se pudo desconectar el agente. Inténtalo de nuevo."
+    }
   }
 }

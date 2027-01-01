@@ -1,12 +1,10 @@
-'use client';
-
 import ClipperWorkspace from '@app/(protected)/[orgSlug]/[brandSlug]/clipper/ClipperWorkspace';
-import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
-import { readRouteParam } from '@/lib/route-params';
+import type { StudioProjectPageProps } from '@/props/pages/page.props';
 
-export default function StudioClipperProjectRoute() {
-  const params = useRouteParams<{ projectId: string }>();
-  const projectId = readRouteParam(params.projectId);
-
+/** Resolve the real request-time id instead of a cached client placeholder. */
+export default async function StudioClipperProjectRoute({
+  params,
+}: StudioProjectPageProps) {
+  const { projectId } = await params;
   return <ClipperWorkspace projectId={projectId} />;
 }

@@ -55,7 +55,7 @@ describe('videoFailureReason', () => {
   });
 
   it('prefers the mapped provider reason', () => {
-    expect(videoFailureReason(throttled())).toContain('throttling');
+    expect(videoFailureReason(throttled())).toContain('limiting requests');
   });
 
   it('falls back to the generic reason for a non-error and caps long messages', () => {
@@ -97,7 +97,7 @@ describe('a fal account without credit', () => {
     expect(isKnownVideoDispatchFailure(refusal)).toBe(true);
     expect(toVideoDispatchException(refusal)).toBe(refusal);
     expect(videoDispatchFailureReason(refusal)).toBe(
-      'Provider out of credit: fal reported insufficient credit for this request.',
+      'Provider out of credit: fal reported insufficient credit for this request. This is not about your Genfeed credits. Try another model.',
     );
   });
 });

@@ -85,6 +85,7 @@ const operationScopes: Readonly<Record<string, readonly string[]>> = {
   manage_content_agent: ['brand-settings:write'],
   create_chat: ['agent-chat:write'],
   send_chat_message: ['agent-chat:write'],
+  get_chat_reply: ['agent-chat:write'],
   get_clip_context: ['clips:read'],
   get_clipper_projects: ['clips:read'],
   get_clipper_project: ['clips:read'],

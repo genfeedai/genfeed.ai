@@ -1811,7 +1811,7 @@
     "generationFailureReasons": {
       "contentPolicy": "Blocked by the provider’s content filter",
       "copyright": "Blocked by the provider: possible copyright content",
-      "credits": "The provider account is out of credits",
+      "credits": "This model is unavailable right now. Try another model",
       "generic": "Generation failed",
       "rateLimit": "The provider is rate limiting requests. Try again shortly.",
       "timeout": "The provider timed out. Try again.",
