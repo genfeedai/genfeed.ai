@@ -2,7 +2,7 @@ import { brandAvatarSrc } from '@data/brand-avatar';
 import {
   postMediaRenditionPath,
   postMediaSrcSet,
-  postMediaVideoPath,
+  postMediaTileVideoPath,
 } from '@data/post-media-rendition';
 import { creatorPostPath } from '@genfeedai/contracts/constants';
 import {
@@ -178,12 +178,12 @@ export default function CreatorWallTile({
               muted
               playsInline
               preload="metadata"
-              src={`${postMediaVideoPath(handle, post.id, lead.id)}#t=0.1`}
+              src={postMediaTileVideoPath(handle, post.id, lead.id)}
             />
           ) : (
             <CreatorTileVideo
               height={lead.height}
-              src={`${postMediaVideoPath(handle, post.id, lead.id)}#t=0.1`}
+              src={postMediaTileVideoPath(handle, post.id, lead.id)}
               width={lead.width}
             />
           )

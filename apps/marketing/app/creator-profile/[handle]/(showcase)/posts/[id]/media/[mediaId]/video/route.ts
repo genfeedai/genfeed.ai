@@ -1,6 +1,7 @@
 import { getCreatorPost } from '@creator/(showcase)/posts/[id]/post-loader';
 import { isTrustedMediaSource } from '@data/post-media-rendition';
 import { getPostMedia } from '@genfeedai/helpers/content/public-post.helper';
+import { IngredientsService } from '@services/content/ingredients.service';
 
 /**
  * A public post's video at a permanent address: `/@handle/posts/<post>/media/<media>/video`.
@@ -11,6 +12,8 @@ import { getPostMedia } from '@genfeedai/helpers/content/public-post.helper';
  * public post again, so it only serves media the post lists as public, and
  * redirects to a freshly signed link. The edge keeps the redirect for five
  * minutes and a browser for one, so a link always has over half of its life left.
+ *
+ * `?size=tile` asks for the small copy a tile plays.
  */
 
 interface PostVideoRouteProps {
@@ -22,9 +25,27 @@ interface PostVideoRouteProps {
 }
 
 const REDIRECT_CACHE_CONTROL = 'public, max-age=60, s-maxage=300';
+const TILE_LOOKUP_TIMEOUT_MS = 3000;
+
+/**
+ * The link to the small copy, or null while there is none: asking for it queues
+ * a missing one. The tile then plays the full video, so no answer breaks it.
+ */
+async function getTileUrl(mediaId: string): Promise<string | null> {
+  try {
+    const { url } = await IngredientsService.publicGrant(
+      mediaId,
+      'public-tile',
+      AbortSignal.timeout(TILE_LOOKUP_TIMEOUT_MS),
+    );
+    return url && isTrustedMediaSource(url) ? url : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: PostVideoRouteProps,
 ): Promise<Response> {
   const { handle, id, mediaId } = await params;
@@ -45,10 +66,13 @@ export async function GET(
     });
   }
 
+  const isTile = new URL(request.url).searchParams.get('size') === 'tile';
+  const tileUrl = isTile ? await getTileUrl(mediaId) : null;
+
   return new Response(null, {
     headers: {
       'Cache-Control': REDIRECT_CACHE_CONTROL,
-      Location: video.url,
+      Location: tileUrl ?? video.url,
     },
     status: 302,
   });
