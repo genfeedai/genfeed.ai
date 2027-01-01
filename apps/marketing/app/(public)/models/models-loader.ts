@@ -133,7 +133,9 @@ export const getPublicModels = cache(
       for (let page = 1; page <= MAX_CATALOG_PAGES; page += 1) {
         const response = await fetch(
           `${EnvironmentService.apiEndpoint}/public/models?limit=${CATALOG_PAGE_SIZE}&page=${page}`,
-          { next: { revalidate: 600 } },
+          // A shorter time here would also shorten every page that reads the
+          // catalog: Next.js uses the lowest one.
+          { next: { revalidate: 3600 } },
         );
 
         if (!response.ok) {

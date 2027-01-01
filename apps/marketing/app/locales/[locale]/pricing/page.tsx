@@ -13,8 +13,8 @@ import {
 import type { Metadata, ResolvingMetadata } from 'next';
 import { notFound } from 'next/navigation';
 
-/** The API caches prices for an hour; a changed one shows soon after. */
-export const revalidate = 600;
+/** As long as the API keeps prices: a changed one shows within about two hours. */
+export const revalidate = 3600;
 
 interface LocalePricingPageProps {
   params: Promise<{ locale: string }>;

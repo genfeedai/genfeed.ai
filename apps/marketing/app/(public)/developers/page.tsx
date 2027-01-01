@@ -9,8 +9,8 @@ import { getModelPrices } from '@data/model-prices-loader';
 import DevelopersContent from '@public/developers/developers-content';
 import { createPageMetadataWithCanonical } from '@web-components/og/marketing-metadata';
 
-/** The API caches prices for an hour; a changed one shows soon after. */
-export const revalidate = 600;
+/** As long as the API keeps prices: a changed one shows within about two hours. */
+export const revalidate = 3600;
 
 export const generateMetadata = createPageMetadataWithCanonical(
   DEVELOPERS_TITLE,
