@@ -897,6 +897,9 @@ describe('BrandDetailSocialMediaCard', () => {
       'analytics, comments and imported videos are deleted after 6 days unless you reconnect it',
     );
     expect(warning).toHaveTextContent(
+      'Posts, replies and likes sent from Genfeed stay, with their YouTube links',
+    );
+    expect(warning).toHaveTextContent(
       'other accounts on YouTube are untouched',
     );
   });

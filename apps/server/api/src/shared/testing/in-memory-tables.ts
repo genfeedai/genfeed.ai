@@ -235,6 +235,10 @@ export function createInMemoryTables({
         );
       if (field === 'OR')
         return (wanted as Row[]).some((part) => matches(name, row, part));
+      if (field === 'NOT')
+        return !([wanted].flat() as Row[]).some((part) =>
+          matches(name, row, part),
+        );
       if (
         uniqueIndexes(name).some(
           ({ columns }) => columns.length > 1 && field === columns.join('_'),

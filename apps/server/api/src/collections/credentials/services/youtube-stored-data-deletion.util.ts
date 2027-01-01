@@ -2,7 +2,11 @@ import {
   emptyListeningEvidenceRow,
   emptySourcePostRow,
 } from '@api/collections/source-posts/utils/youtube-collected-data-deletion.util';
-import { CredentialPlatform } from '@genfeedai/contracts';
+import {
+  CredentialPlatform,
+  SocialMessageDirection,
+  SocialMessageOrigin,
+} from '@genfeedai/contracts';
 import {
   Prisma,
   CredentialPlatform as PrismaPlatform,
@@ -15,9 +19,10 @@ const BATCH_SIZE = 500;
  * Deletes what Genfeed stored from YouTube for one channel of one brand.
  * Runs in the caller's transaction, so a failure deletes nothing.
  *
- * Posts written in Genfeed stay, without their YouTube ids and numbers.
- * Imported posts, exposure readings and what was calculated from them keep an
- * emptied row where other records require it to exist.
+ * What members sent from Genfeed stays as it is: posts and replies keep their
+ * text and their YouTube link, and lose only the numbers read from YouTube.
+ * Comments, imported posts, exposure readings and what was calculated from them
+ * keep an emptied row where other records require it to exist.
  */
 export const deleteStoredYoutubeData = traced(
   'deleteStoredYoutubeData',
@@ -36,7 +41,7 @@ export const deleteStoredYoutubeData = traced(
     });
     const sourceIds = sources.map(({ id }) => id);
     await emptyImportedPosts(tx, organizationId, sourceIds);
-    await deleteComments(tx, organizationId, credentialIds, sourceIds);
+    await emptyComments(tx, organizationId, credentialIds, sourceIds);
     await emptyExposureReadings(tx, organizationId, credentialIds);
     await deleteDerivedRows(tx, organizationId, credentialIds, sourceIds);
 
@@ -69,9 +74,8 @@ export const deleteStoredYoutubeData = traced(
         analyticsCollectionError: Prisma.DbNull,
         analyticsCollectionRequestedAt: null,
         analyticsCollectionState: 'unavailable',
-        externalId: null,
-        externalShortcode: null,
-        url: null,
+        // The video id stays, so this is what stops the next collection.
+        isAnalyticsEnabled: false,
       },
       where: {
         organizationId,
@@ -253,7 +257,22 @@ async function emptyImportedPosts(
   }
 }
 
-async function deleteComments(
+/** Sent from Genfeed or its extension, not read from YouTube by a sync. */
+const SENT_REPLY = {
+  direction: SocialMessageDirection.OUTBOUND,
+  OR: [
+    { origin: null },
+    {
+      origin: { notIn: [SocialMessageOrigin.NATIVE, SocialMessageOrigin.SYNC] },
+    },
+  ],
+} satisfies Prisma.SocialMessageWhereInput;
+
+/**
+ * Empties the comments read from YouTube and the threads they are in. The rows
+ * stay for the likes and replies members sent, which are not changed.
+ */
+async function emptyComments(
   tx: Prisma.TransactionClient,
   organizationId: string,
   credentialIds: string[],
@@ -266,53 +285,75 @@ async function deleteComments(
     { credentialId: { in: credentialIds } },
     { sourcePost: { sourceId: { in: sourceIds } } },
   ];
-  for (;;) {
-    // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
-    const messages = await tx.socialMessage.findMany({
-      select: { id: true },
-      take: BATCH_SIZE,
-      where: {
-        organizationId,
-        OR: [...fromChannel, { conversation: { is: { OR: fromChannel } } }],
-      },
-    });
-    if (messages.length === 0) break;
-    const ids = { in: messages.map(({ id }) => id) };
-    // sql-risk-audit: ignore bulk-write-tenant-review -- Erasure bound to the organizationId in the where clause; must include soft-deleted rows.
-    // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
-    await tx.socialMessageAnalytics.deleteMany({
-      where: { organizationId, socialMessageId: ids },
-    });
-    // sql-risk-audit: ignore bulk-write-tenant-review -- Erasure bound to the organizationId in the where clause; must include soft-deleted rows.
-    // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
-    await tx.sourcePostNativeAction.deleteMany({
-      where: { organizationId, messageId: ids },
-    });
-    // sql-risk-audit: ignore bulk-write-tenant-review -- Erasure bound to the organizationId in the where clause; must include soft-deleted rows.
-    // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
-    await tx.botActivity.updateMany({
-      data: { socialMessageId: null },
-      where: { organizationId, socialMessageId: ids },
-    });
-    // sql-risk-audit: ignore bulk-write-tenant-review -- Erasure bound to the organizationId in the where clause; must include soft-deleted rows.
-    // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
-    await tx.socialMessage.updateMany({
-      data: { parentMessageId: null },
-      where: { organizationId, parentMessageId: ids },
-    });
-    // sql-risk-audit: ignore bulk-write-tenant-review -- Erasure bound to the organizationId in the where clause; must include soft-deleted rows.
-    // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
-    await tx.socialMessage.deleteMany({ where: { organizationId, id: ids } });
-  }
+  const comments = {
+    organizationId,
+    OR: [...fromChannel, { conversation: { is: { OR: fromChannel } } }],
+  } satisfies Prisma.SocialMessageWhereInput;
+  const threads = {
+    organizationId,
+    OR: fromChannel,
+  } satisfies Prisma.SocialConversationWhereInput;
   // sql-risk-audit: ignore bulk-write-tenant-review -- Erasure bound to the organizationId in the where clause; must include soft-deleted rows.
   // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
   await tx.socialMessageAnalytics.deleteMany({
-    where: { organizationId, credentialId: { in: credentialIds } },
+    where: {
+      organizationId,
+      OR: [
+        { credentialId: { in: credentialIds } },
+        { socialMessage: { is: comments } },
+      ],
+    },
   });
   // sql-risk-audit: ignore bulk-write-tenant-review -- Erasure bound to the organizationId in the where clause; must include soft-deleted rows.
   // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
-  await tx.socialConversation.deleteMany({
-    where: { organizationId, OR: fromChannel },
+  await tx.socialMessage.updateMany({
+    data: {
+      actionProvenance: {},
+      authorRole: null,
+      body: '',
+      externalMessageId: null,
+      externalParentMessageId: null,
+      isDeleted: true,
+      metadata: {},
+      publishedAt: null,
+      senderAvatarUrl: null,
+      senderExternalId: null,
+      senderHandle: null,
+      senderName: null,
+      sourceUrl: null,
+    },
+    where: { ...comments, NOT: SENT_REPLY },
+  });
+  // sql-risk-audit: ignore bulk-write-tenant-review -- Erasure bound to the organizationId in the where clause; must include soft-deleted rows.
+  // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
+  await tx.socialConversation.updateMany({
+    data: {
+      accountExternalId: null,
+      accountHandle: null,
+      accountName: null,
+      availability: {},
+      externalConversationId: null,
+      externalParentId: null,
+      externalThreadId: null,
+      latestMessageText: null,
+      metadata: {},
+      needsReview: false,
+      participantAvatarUrl: null,
+      participantExternalId: null,
+      participantHandle: null,
+      participantName: null,
+      sourceContentId: null,
+      sourceContentTitle: null,
+      sourceContentUrl: null,
+      unreadCount: 0,
+    },
+    where: threads,
+  });
+  // sql-risk-audit: ignore bulk-write-tenant-review -- Erasure bound to the organizationId in the where clause; must include soft-deleted rows.
+  // tenant-scope-ignore: organizationId-bound erasure that must include soft-deleted rows
+  await tx.socialConversation.updateMany({
+    data: { isDeleted: true },
+    where: { ...threads, messages: { none: SENT_REPLY } },
   });
 }
 

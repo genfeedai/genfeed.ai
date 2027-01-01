@@ -41,7 +41,7 @@
   "goLive": "Go live",
   "disconnectAccountError": "Failed to disconnect account",
   "disconnectAccountDescription": "{account} stops publishing for this brand. Other accounts on {platform} are untouched, and you can reconnect it later.",
-  "disconnectYoutubeAccountDescription": "{account} stops publishing for this brand. Google access is revoked shortly after, and its stored analytics, comments and imported videos are deleted after 6 days unless you reconnect it. If the same channel is still connected elsewhere in Genfeed, access at Google stays. Posts written in Genfeed stay, and other accounts on {platform} are untouched.",
+  "disconnectYoutubeAccountDescription": "{account} stops publishing for this brand. Google access is revoked shortly after, and its stored analytics, comments and imported videos are deleted after 6 days unless you reconnect it. If the same channel is still connected elsewhere in Genfeed, access at Google stays. Posts, replies and likes sent from Genfeed stay, with their YouTube links, and other accounts on {platform} are untouched.",
   "dmReconnectBadge": "DMs need reconnect",
   "dmReconnectHint": "This X account has no access to DMs. Click to reconnect it and turn them on.",
   "emptyAccountsDescription": "Connect a social account to publish and track this brand from one place.",

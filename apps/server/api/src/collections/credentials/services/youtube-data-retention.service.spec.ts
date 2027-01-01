@@ -38,6 +38,7 @@ function createWorld(
       },
       postAnalytics: { post },
       socialConversation: {
+        messages: { from: 'id', table: 'socialMessage', to: 'conversationId' },
         sourcePost: { from: 'sourcePostId', table: 'sourcePost', to: 'id' },
       },
       socialMessage: {
@@ -47,6 +48,13 @@ function createWorld(
           to: 'id',
         },
         sourcePost: { from: 'sourcePostId', table: 'sourcePost', to: 'id' },
+      },
+      socialMessageAnalytics: {
+        socialMessage: {
+          from: 'socialMessageId',
+          table: 'socialMessage',
+          to: 'id',
+        },
       },
     },
   });
@@ -251,6 +259,63 @@ describe('YoutubeDataRetentionService', () => {
         externalId: 'video-kept',
         isDeleted: false,
       },
+    ]);
+  });
+
+  it('keeps the link of what was sent from Genfeed and stops reading its numbers', async () => {
+    const { service, tables } = createWorld();
+    const sent = {
+      externalId: 'video-1',
+      externalShortcode: 'video-1',
+      url: 'https://youtube.com/watch?v=video-1',
+    };
+    tables.insert('post', {
+      ...sent,
+      analyticsCollectionState: 'ready',
+      credentialId: 'due',
+      id: 'post-1',
+      isAnalyticsEnabled: true,
+      organizationId: 'org-1',
+      platform: 'youtube',
+    });
+    tables.insert('socialConversation', {
+      credentialId: 'due',
+      id: 'thread-1',
+      isDeleted: false,
+      organizationId: 'org-1',
+      participantName: 'A viewer',
+    });
+    for (const [id, direction, origin] of [
+      ['comment', 'inbound', 'SYNC'],
+      ['reply', 'outbound', 'INBOX'],
+    ])
+      tables.insert('socialMessage', {
+        body: id,
+        conversationId: 'thread-1',
+        credentialId: 'due',
+        direction,
+        externalMessageId: `youtube-${id}`,
+        id,
+        isDeleted: false,
+        organizationId: 'org-1',
+        origin,
+      });
+
+    await service.deleteDueData(NOW);
+
+    expect(tables.table('post')).toMatchObject([
+      {
+        ...sent,
+        analyticsCollectionState: 'unavailable',
+        isAnalyticsEnabled: false,
+      },
+    ]);
+    expect(tables.table('socialMessage')).toMatchObject([
+      { body: '', externalMessageId: null, isDeleted: true },
+      { body: 'reply', externalMessageId: 'youtube-reply', isDeleted: false },
+    ]);
+    expect(tables.table('socialConversation')).toMatchObject([
+      { isDeleted: false, participantName: null },
     ]);
   });
 

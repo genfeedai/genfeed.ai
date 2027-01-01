@@ -267,6 +267,7 @@ describe('YouTube publication confirmation', () => {
           externalId: { not: null },
           isDeleted: false,
           platform: CredentialPlatform.YOUTUBE,
+          NOT: { credential: { is: { externalId: null, isDeleted: true } } },
           OR: [
             {
               createdAt: { gte: new Date('2026-09-25T00:00:00Z') },

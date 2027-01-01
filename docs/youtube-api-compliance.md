@@ -18,6 +18,9 @@ Policies III.D.2.3 and III.E.4.g). The sweep runs every 15 minutes.
   than 28 days after Google last accepted the token. YouTube allows 30 from the removal,
   not from the day Genfeed notices, so connected channels nobody used are checked daily.
   A channel already past that limit is deleted a day later.
+- What members sent from Genfeed is not deleted: posts, replies and likes stay, with their
+  text, video id and YouTube link. Their YouTube numbers go, and no job asks YouTube about them again.
+  Comments, imported videos and numbers read from YouTube are emptied or deleted.
 - Any other failure of that check dates nothing: Google being down, a missing token or a
   missing client setting. Operators are emailed. A disconnect keeps its date whatever
   Google answers.

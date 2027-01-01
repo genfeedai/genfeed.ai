@@ -82,6 +82,11 @@ export class CronYoutubeStatusService implements OnModuleInit {
               externalId: { not: null },
               isDeleted: false,
               platform: CredentialPlatform.YOUTUBE,
+              // The channel's stored data was deleted after its access ended.
+              // The post keeps its link, and YouTube is not asked about it.
+              NOT: {
+                credential: { is: { externalId: null, isDeleted: true } },
+              },
               OR: [
                 {
                   createdAt: { gte: sevenDaysAgo },

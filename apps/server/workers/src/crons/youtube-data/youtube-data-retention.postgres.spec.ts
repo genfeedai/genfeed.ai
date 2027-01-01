@@ -151,6 +151,7 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
     await prisma.sourcePost.deleteMany({});
     await prisma.socialConversation.deleteMany({});
     await prisma.socialMessage.deleteMany({});
+    await prisma.sourcePostNativeAction.deleteMany({});
   });
 
   /** What Google answers, by token; anything else is accepted. */
@@ -591,7 +592,9 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
       await reconnect();
       await service.deleteDueData(now);
 
-      expect(await prisma.socialMessage.count()).toBe(1);
+      expect(
+        await prisma.socialMessage.count({ where: { isDeleted: false } }),
+      ).toBe(1);
       expect(await dueDate('credential-1')).toBeNull();
     });
 
@@ -606,7 +609,9 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
       await seedCredential('credential-2', data);
       await service.deleteDueData(now);
 
-      expect(await prisma.socialMessage.count()).toBe(0);
+      expect(
+        await prisma.socialMessage.count({ where: { isDeleted: false } }),
+      ).toBe(0);
       expect(await credential('credential-2')).toMatchObject({
         isConnected: true,
       });
@@ -653,7 +658,7 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
     expect(await dueDate('credential-2')).toEqual(inDays(1));
   });
 
-  it('deletes what YouTube gave, the picture and what was calculated, and keeps the written post', async () => {
+  it('deletes what YouTube gave, the picture and what was calculated, and keeps what was sent from Genfeed', async () => {
     await seedCredential('credential-1', {
       dataDeletionDueAt: now,
       externalAvatar:
@@ -725,6 +730,62 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
       },
     });
 
+    const reply = {
+      body: 'Thanks for watching',
+      brandId,
+      conversationId: 'conversation-1',
+      credentialId: 'credential-1',
+      direction: 'outbound',
+      organizationId,
+      parentMessageId: 'message-1',
+      platform: 'youtube',
+      status: 'sent',
+    };
+    for (const [id, origin] of [
+      ['sent-from-inbox', 'INBOX'],
+      ['sent-from-extension', 'EXTENSION'],
+      ['sent-before-origins', null],
+      ['written-on-youtube', 'NATIVE'],
+      ['read-by-sync', 'SYNC'],
+    ] as const) {
+      await prisma.socialMessage.create({
+        data: {
+          ...reply,
+          externalMessageId: `comment-${id}`,
+          id,
+          origin,
+          sourceUrl: `https://youtube.com/watch?v=video-1&lc=${id}`,
+        } as never,
+      });
+    }
+    const like = {
+      action: 'like',
+      brandId,
+      credentialId: 'credential-1',
+      id: 'like-1',
+      messageId: 'message-1',
+      status: 'completed',
+    };
+    await prisma.sourcePostNativeAction.create({
+      data: {
+        ...like,
+        idempotencyKey: 'like-1',
+        organizationId,
+        requestHash: 'hash',
+        userId: 'user-1',
+      } as never,
+    });
+    await prisma.socialConversation.create({
+      data: {
+        brandId,
+        credentialId: 'credential-1',
+        id: 'conversation-without-reply',
+        organizationId,
+        participantName: 'A viewer',
+        platform: 'youtube',
+      } as never,
+    });
+
     await service.deleteDueData(now);
 
     expect(await prisma.listeningEvidence.findFirst()).toMatchObject({
@@ -743,8 +804,42 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
       samples: [],
     });
     expect(await prisma.postAnalytics.count()).toBe(0);
-    expect(await prisma.socialMessage.count()).toBe(0);
-    expect(await prisma.socialConversation.count()).toBe(0);
+    const messages = await prisma.socialMessage.findMany({
+      orderBy: { id: 'asc' },
+    });
+    expect(
+      messages.filter(({ isDeleted }) => !isDeleted).map(({ id }) => id),
+    ).toEqual([
+      'sent-before-origins',
+      'sent-from-extension',
+      'sent-from-inbox',
+    ]);
+    for (const message of messages) {
+      expect(message).toMatchObject(
+        message.isDeleted
+          ? { body: '', externalMessageId: null, sourceUrl: null }
+          : {
+              ...reply,
+              externalMessageId: `comment-${message.id}`,
+              sourceUrl: `https://youtube.com/watch?v=video-1&lc=${message.id}`,
+            },
+      );
+    }
+    expect(await prisma.sourcePostNativeAction.findFirst()).toMatchObject(like);
+    expect(
+      await prisma.socialConversation.findMany({ orderBy: { id: 'asc' } }),
+    ).toMatchObject([
+      {
+        externalConversationId: null,
+        id: 'conversation-1',
+        isDeleted: false,
+      },
+      {
+        id: 'conversation-without-reply',
+        isDeleted: true,
+        participantName: null,
+      },
+    ]);
     expect(
       await prisma.sourcePost.findUnique({ where: { id: 'source-post-1' } }),
     ).toMatchObject({ isDeleted: true, text: null });
@@ -752,8 +847,9 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
       await prisma.post.findUnique({ where: { id: 'post-1' } }),
     ).toMatchObject({
       description: 'Written in Genfeed',
-      externalId: null,
-      url: null,
+      externalId: 'video-1',
+      isAnalyticsEnabled: false,
+      url: 'https://youtube.com/watch?v=video-1',
     });
     expect(await credential('credential-1')).toMatchObject({
       dataDeletionDueAt: null,
