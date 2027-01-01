@@ -3,6 +3,7 @@ import {
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
 import '@testing-library/jest-dom/vitest';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -174,6 +175,107 @@ describe('RunInspector', () => {
     expect(document.body).not.toHaveTextContent('node-3');
   });
 
+  it('names the settings a step refused, without the raw error', async () => {
+    const { validateInput } = compileActionContract('videoGen', {
+      inputSchema: {
+        additionalProperties: false,
+        properties: {
+          duration: { type: 'integer' },
+          prompt: { type: 'string' },
+        },
+        required: ['prompt'],
+        type: 'object',
+      },
+      outputSchema: { additionalProperties: false, type: 'object' },
+    });
+    let refusal = '';
+    try {
+      validateInput(
+        { duration: 'long', generateAudio: false },
+        { nodeId: 'n', runId: 'r', workflowId: 'w', workflowVersionId: 'v' },
+      );
+    } catch (error) {
+      refusal = `Nodes failed: n: ${(error as Error).message}`;
+    }
+    mocks.service.getExecution.mockResolvedValue({
+      ...failedRun,
+      error: refusal,
+      failureReason: 'UNKNOWN',
+    });
+    renderInspector();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'The step does not know the setting “Generate Audio”.',
+    );
+    expect(alert).toHaveTextContent('The step needs a value for “Prompt”.');
+    expect(alert).toHaveTextContent(
+      'The step does not accept the value of “Duration”.',
+    );
+    expect(alert).not.toHaveTextContent('Check the workflow inputs');
+    expect(alert).not.toHaveTextContent('additional properties');
+  });
+
+  it('shows the charge that settles just after the run finished', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const finished = {
+        ...completedRun,
+        completedAt: new Date().toISOString(),
+        creditsUsed: 0,
+      };
+      mocks.service.getExecution
+        .mockResolvedValueOnce({
+          ...finished,
+          accounting: {
+            actualCredits: null,
+            estimatedCredits: 42,
+            knownActualCredits: 0,
+          },
+        })
+        .mockResolvedValue({
+          ...finished,
+          accounting: {
+            actualCredits: 42,
+            estimatedCredits: 42,
+            knownActualCredits: 42,
+          },
+        });
+      renderInspector();
+      await screen.findByTestId('run-inspector');
+      expect(screen.queryByText('42')).toBeNull();
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(await screen.findByText('42')).toBeInTheDocument();
+
+      const reads = mocks.service.getExecution.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(mocks.service.getExecution).toHaveBeenCalledTimes(reads);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops waiting for a charge that stays unknown', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mocks.service.getExecution.mockResolvedValue({
+        ...completedRun,
+        completedAt: new Date().toISOString(),
+      });
+      renderInspector();
+      await screen.findByTestId('run-inspector');
+      await vi.advanceTimersByTimeAsync(70_000);
+      const reads = mocks.service.getExecution.mock.calls.length;
+      expect(reads).toBeGreaterThan(1);
+
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(mocks.service.getExecution).toHaveBeenCalledTimes(reads);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows the status of a run once', async () => {
     renderInspector();
 
@@ -226,7 +328,7 @@ describe('RunInspector', () => {
     await waitFor(() => expect(mocks.openConfirm).toHaveBeenCalled());
     const question = mocks.openConfirm.mock.calls[0]?.[0];
     expect(question.message).toContain('counts toward your usage');
-    expect(question.message).not.toMatch(/\d/);
+    expect(question.message).toContain('Estimated 12 credits.');
     expect(mocks.service.execute).not.toHaveBeenCalled();
 
     await question.onConfirm();
@@ -235,7 +337,7 @@ describe('RunInspector', () => {
     });
   });
 
-  it('names no share when the run cannot be priced', async () => {
+  it('says so when the run cannot be priced', async () => {
     mocks.service.getCreditsEstimate.mockResolvedValue({
       hasInsufficientCredits: false,
       totalCredits: null,
@@ -246,6 +348,7 @@ describe('RunInspector', () => {
     await waitFor(() => expect(mocks.openConfirm).toHaveBeenCalled());
     const { message } = mocks.openConfirm.mock.calls[0][0];
     expect(message).toContain('counts toward your usage');
+    expect(message).toContain('The price is not known before this run.');
     expect(message).not.toMatch(/\d/);
   });
 

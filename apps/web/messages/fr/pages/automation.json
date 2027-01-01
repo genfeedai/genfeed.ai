@@ -644,6 +644,9 @@
       "noSteps": "Aucune étape enregistrée pour le moment",
       "stoppedAt": "Cette exécution s’est arrêtée à {step}",
       "failed": "Cette exécution a échoué",
+      "settingUnknown": "L’étape ne connaît pas le réglage « {setting} ». Retirez-le de l’étape, puis relancez le workflow.",
+      "settingMissing": "L’étape a besoin d’une valeur pour « {setting} ». Ajoutez-la, puis relancez le workflow.",
+      "settingNotAccepted": "L’étape n’accepte pas la valeur de « {setting} ». Modifiez-la, puis relancez le workflow.",
       "stepsFinished": "{count, plural, one {# étape terminée.} other {# étapes terminées.}}",
       "stepsFinishedResumable": "{count, plural, one {# étape terminée.} other {# étapes terminées.}} La reprise continue à partir de l’étape qui a échoué.",
       "stepsVerifiable": "{count, plural, one {# étape terminée.} other {# étapes terminées.}} La reprise vérifie les résultats enregistrés et ne relance aucune étape.",
@@ -714,7 +717,8 @@
       "confirm": "Exécuter",
       "ordinary": "L’exécution de {name} est déduite de votre quota.",
       "large": "L’exécution de {name} utilise environ {percent} % de votre quota restant.",
-      "free": "L’exécution de {name} est gratuite."
+      "free": "L’exécution de {name} est gratuite.",
+      "unpriced": "Le prix n’est pas connu avant cette exécution."
     },
     "creation": {
       "allWorkflows": "Tous les workflows",

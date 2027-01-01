@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { failureMessageKey } from '@/features/home/workflow-run-presentation';
 import ExecutionFailureNotice from '@/features/workflows/pages/executions/ExecutionFailureNotice';
 import type { RunFailureProps } from '@/features/workflows/props/run-inspector.props';
+import { getRefusedSettings } from '@/features/workflows/utils/refused-settings';
 import { getFailedStepName } from '@/features/workflows/utils/workflow-run';
 
 /** Runs stopped before the reason was kept, or without one, say only that. */
@@ -37,6 +38,10 @@ export default function RunFailure({
     return null;
   }
 
+  const refusals = getRefusedSettings(execution.error).map(({ key, setting }) =>
+    translateRun(key, { setting }),
+  );
+
   return (
     <ExecutionFailureNotice
       completedSteps={
@@ -45,7 +50,11 @@ export default function RunFailure({
         ).length
       }
       isResumable={isResumable}
-      message={translate(failureMessageKey(execution))}
+      message={
+        refusals.length > 0
+          ? refusals.join(' ')
+          : translate(failureMessageKey(execution))
+      }
       stepName={getFailedStepName(execution)}
     />
   );
