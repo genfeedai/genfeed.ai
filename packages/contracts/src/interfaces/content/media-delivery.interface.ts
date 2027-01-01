@@ -2,6 +2,8 @@ export type MediaDeliveryPurpose =
   | 'preview'
   | 'public-share'
   | 'public-og'
+  /** The small copy of a public video that a tile plays. */
+  | 'public-tile'
   | 'public-social';
 
 /** Purposes that have a persisted derivative; `preview` is the live original. */

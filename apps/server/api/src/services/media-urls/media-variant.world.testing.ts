@@ -87,6 +87,8 @@ export function createVariantWorld() {
   const flags = {
     isAuthorizedMediaDeliveryEnabled: true,
     isAuthorizedMediaPreparationEnabled: false,
+    isCdnSigningEnabled: true,
+    mediaUrlConfig: { cdnUrl: 'https://media.example' },
   };
   const queue = {
     jobs: [] as PrepareJob[],
@@ -95,21 +97,31 @@ export function createVariantWorld() {
   };
   const storage = {
     copies: [] as string[][],
+    tiles: [] as string[][],
     /** Runs on each copy; throw to make the files service refuse it. */
     onCopy: (): void => undefined,
+    /** Runs on each small copy; throw to make the encode fail. */
+    onTile: (): void => undefined,
   };
+  const issuer = new AuthorizedMediaUrlService(
+    prisma,
+    asConfigService(flags),
+    {
+      buildUrl: (key: string) => `https://media.example/${key}`,
+    } as unknown as MediaUrlService,
+    createMockLogger(),
+  );
   const preparation = new MediaDerivativePreparationService(
     prisma,
-    new AuthorizedMediaUrlService(
-      prisma,
-      asConfigService(flags),
-      {} as unknown as MediaUrlService,
-      createMockLogger(),
-    ),
+    issuer,
     {
       copyInS3: async (from: string, to: string) => {
         storage.onCopy();
         storage.copies.push([from, to]);
+      },
+      renderVideoTile: async (from: string, to: string) => {
+        storage.onTile();
+        storage.tiles.push([from, to]);
       },
     } as unknown as FilesClientService,
     asConfigService(flags),
@@ -157,6 +169,7 @@ export function createVariantWorld() {
         ...values,
       }),
     flags,
+    issuer,
     preparation,
     prisma,
     queue,

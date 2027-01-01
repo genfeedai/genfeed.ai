@@ -12,6 +12,7 @@ import { FilesStorageController } from '@files/controllers/files-storage.control
 import { FilesTrendPlaybackController } from '@files/controllers/files-trend-playback.controller';
 import { FilesVideoComposeController } from '@files/controllers/files-video-compose.controller';
 import { FilesVideoQaController } from '@files/controllers/files-video-qa.controller';
+import { FilesVideoTileController } from '@files/controllers/files-video-tile.controller';
 import { FilesWatermarkExportController } from '@files/controllers/files-watermark-export.controller';
 import { RequestMethod } from '@nestjs/common';
 import {
@@ -33,6 +34,7 @@ const controllers = [
   [FilesTrendPlaybackController, 'files'],
   [FilesVideoComposeController, 'files'],
   [FilesVideoQaController, 'files'],
+  [FilesVideoTileController, 'files'],
   [FilesWatermarkExportController, 'files'],
 ] as const;
 
@@ -185,6 +187,11 @@ const routes = [
     'process/trend-playback/delete',
   ],
   [
+    FilesVideoTileController.prototype.render,
+    RequestMethod.POST,
+    'processing/video-tile',
+  ],
+  [
     FilesWatermarkExportController.prototype.export,
     RequestMethod.POST,
     'watermark-export',
@@ -229,6 +236,7 @@ describe('files controller boundaries', () => {
       FilesStorageController,
       FilesPresignedRefreshController,
       FilesTrendPlaybackController,
+      FilesVideoTileController,
       // FilesWatermarkExportController registers last: its only route
       // (`files/watermark-export`) is a static segment no earlier
       // controller's wildcard/param routes (e.g. `download/:type/*key`)

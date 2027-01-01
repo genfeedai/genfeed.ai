@@ -35,6 +35,7 @@ type RecoverableVariant = {
 const RECOVERABLE_PURPOSES: readonly MediaVariantPurpose[] = [
   'public-share',
   'public-og',
+  'public-tile',
 ];
 
 function recoverablePurpose(purpose: string): MediaVariantPurpose | null {
