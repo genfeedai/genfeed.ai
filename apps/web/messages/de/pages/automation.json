@@ -644,6 +644,9 @@
       "noSteps": "Noch keine Schritte aufgezeichnet",
       "stoppedAt": "Diese Ausführung wurde bei {step} angehalten",
       "failed": "Diese Ausführung ist fehlgeschlagen",
+      "settingUnknown": "Der Schritt kennt die Einstellung „{setting}“ nicht. Entferne sie aus dem Schritt und starte den Workflow erneut.",
+      "settingMissing": "Der Schritt braucht einen Wert für „{setting}“. Ergänze ihn und starte den Workflow erneut.",
+      "settingNotAccepted": "Der Schritt akzeptiert den Wert von „{setting}“ nicht. Ändere ihn und starte den Workflow erneut.",
       "stepsFinished": "{count, plural, one {# Schritt abgeschlossen.} other {# Schritte abgeschlossen.}}",
       "stepsFinishedResumable": "{count, plural, one {# Schritt abgeschlossen.} other {# Schritte abgeschlossen.}} Beim Fortsetzen geht es mit dem fehlgeschlagenen Schritt weiter.",
       "stepsVerifiable": "{count, plural, one {# Schritt abgeschlossen.} other {# Schritte abgeschlossen.}} Beim Fortsetzen werden die gespeicherten Ergebnisse geprüft. Kein Schritt wird erneut ausgeführt.",
@@ -714,7 +717,8 @@
       "confirm": "Ausführen",
       "ordinary": "Die Ausführung von {name} zählt zu Ihrem Kontingent.",
       "large": "Die Ausführung von {name} verbraucht etwa {percent} % Ihres restlichen Kontingents.",
-      "free": "Die Ausführung von {name} ist kostenlos."
+      "free": "Die Ausführung von {name} ist kostenlos.",
+      "unpriced": "Der Preis ist vor diesem Lauf nicht bekannt."
     },
     "creation": {
       "allWorkflows": "Alle Workflows",

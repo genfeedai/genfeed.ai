@@ -291,7 +291,7 @@ describe('ScheduledPage', () => {
 
     await waitFor(() => expect(mocks.openConfirm).toHaveBeenCalled());
     expect(mocks.openConfirm.mock.calls[0]?.[0].message).toBe(
-      'Running Clip to Reel uses about 30% of your remaining usage.',
+      'Running Clip to Reel uses about 30% of your remaining usage. Estimated 12 credits. Price checked again at launch.',
     );
   });
 

@@ -644,6 +644,9 @@
       "noSteps": "No steps recorded yet",
       "stoppedAt": "This run stopped at {step}",
       "failed": "This run failed",
+      "settingUnknown": "The step does not know the setting “{setting}”. Remove it from the step, then run the workflow again.",
+      "settingMissing": "The step needs a value for “{setting}”. Add it, then run the workflow again.",
+      "settingNotAccepted": "The step does not accept the value of “{setting}”. Change it, then run the workflow again.",
       "stepsFinished": "{count, plural, one {# step finished.} other {# steps finished.}}",
       "stepsFinishedResumable": "{count, plural, one {# step finished.} other {# steps finished.}} Resuming continues from the step that failed.",
       "stepsVerifiable": "{count, plural, one {# step finished.} other {# steps finished.}} Resuming checks the saved results and does not run any step again.",
@@ -714,7 +717,8 @@
       "confirm": "Run",
       "ordinary": "Running {name} counts toward your usage.",
       "large": "Running {name} uses about {percent}% of your remaining usage.",
-      "free": "Running {name} is free."
+      "free": "Running {name} is free.",
+      "unpriced": "The price is not known before this run."
     },
     "creation": {
       "allWorkflows": "All workflows",

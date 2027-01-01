@@ -644,6 +644,9 @@
       "noSteps": "Aún no hay pasos registrados",
       "stoppedAt": "Esta ejecución se detuvo en {step}",
       "failed": "Esta ejecución falló",
+      "settingUnknown": "El paso no reconoce el ajuste «{setting}». Quítalo del paso y vuelve a ejecutar el flujo de trabajo.",
+      "settingMissing": "El paso necesita un valor para «{setting}». Añádelo y vuelve a ejecutar el flujo de trabajo.",
+      "settingNotAccepted": "El paso no acepta el valor de «{setting}». Cámbialo y vuelve a ejecutar el flujo de trabajo.",
       "stepsFinished": "{count, plural, one {# paso completado.} other {# pasos completados.}}",
       "stepsFinishedResumable": "{count, plural, one {# paso completado.} other {# pasos completados.}} Al reanudar, continúa desde el paso que falló.",
       "stepsVerifiable": "{count, plural, one {# paso completado.} other {# pasos completados.}} Al reanudar se comprueban los resultados guardados y no se repite ningún paso.",
@@ -714,7 +717,8 @@
       "confirm": "Ejecutar",
       "ordinary": "Ejecutar {name} cuenta para tu uso.",
       "large": "Ejecutar {name} usa cerca del {percent} % de tu uso restante.",
-      "free": "Ejecutar {name} es gratis."
+      "free": "Ejecutar {name} es gratis.",
+      "unpriced": "El precio no se conoce antes de esta ejecución."
     },
     "creation": {
       "allWorkflows": "Todos los flujos de trabajo",

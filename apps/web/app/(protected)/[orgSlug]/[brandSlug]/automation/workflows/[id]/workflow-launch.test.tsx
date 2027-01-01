@@ -26,8 +26,9 @@ const dialog = vi.hoisted(() => ({
 }));
 
 vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string, values?: { percent?: number }) =>
-    values?.percent ? `${key} ${values.percent}` : key,
+  useTranslations:
+    () => (key: string, values?: { estimate?: number; percent?: number }) =>
+      [key, values?.percent, values?.estimate].filter(Boolean).join(' '),
 }));
 vi.mock(
   '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
@@ -120,11 +121,11 @@ it('reports a refused workflow launch to the operator', async () => {
   );
 });
 
-it('asks without a price and starts only once confirmed', async () => {
+it('asks with the price and starts only once confirmed', async () => {
   render(<WorkflowDetailPageClient workflowId="workflow-1" />);
 
   const question = await clickRun();
-  expect(question.message).toBe('ordinary');
+  expect(question.message).toBe('ordinary workflowEstimate 12');
   expect(api.startedRuns).toEqual([]);
 
   question.onConfirm();
@@ -135,7 +136,7 @@ it('names the share of what is left for a large run', async () => {
   api.estimate = { availableCredits: 40, totalCredits: 12 };
   render(<WorkflowDetailPageClient workflowId="workflow-1" />);
 
-  expect((await clickRun()).message).toBe('large 30');
+  expect((await clickRun()).message).toBe('large 30 workflowEstimate 12');
 });
 
 it('says a free run is free', async () => {

@@ -62,13 +62,11 @@ export function useConfirmWorkflowRun() {
             } else if (notice?.kind === 'large') {
               message = translate('large', { name, percent: notice.percent });
             }
-            if (estimate.estimatedCredits !== undefined) {
-              message +=
-                ' ' +
-                usage('workflowEstimate', {
-                  estimate: estimate.estimatedCredits * runs,
-                });
+            if (totalCredits > 0) {
+              message += ` ${usage('workflowEstimate', { estimate: totalCredits })}`;
             }
+          } else {
+            message += ` ${translate('unpriced')}`;
           }
         } catch {
           // The service logged it. The question still says usage is spent.

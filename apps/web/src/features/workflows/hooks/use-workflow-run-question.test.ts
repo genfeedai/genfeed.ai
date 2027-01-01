@@ -4,7 +4,6 @@ import { useWorkflowRunQuestion } from './use-workflow-run-question';
 
 const mocks = vi.hoisted(() => ({
   availableCredits: 100,
-  isMetered: false,
   errors: [] as string[],
   questions: [] as Array<{
     message: string;
@@ -53,7 +52,6 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => {
       availableCredits: mocks.availableCredits,
       hasInsufficientCredits: false,
       totalCredits: 12 * inputValues.count,
-      estimatedCredits: mocks.isMetered ? 12 * inputValues.count : undefined,
     }),
   });
   return { useAuthedService: () => getService };
@@ -63,33 +61,23 @@ const request = { inputValues: { count: 2 }, runs: 3, workflowId: 'wf-1' };
 
 beforeEach(() => {
   mocks.availableCredits = 100;
-  mocks.isMetered = false;
   mocks.errors.length = 0;
   mocks.questions.length = 0;
 });
 
-it('states the share that every run together takes for the inputs about to be sent', async () => {
+it('states the price and share of every run together for the inputs about to be sent', async () => {
   const { result } = renderHook(() => useWorkflowRunQuestion());
 
-  const answer = result.current(request);
-  await waitFor(() => expect(mocks.questions).toHaveLength(1));
-  expect(mocks.questions[0].message).toBe('large Teaser 72');
-
-  mocks.questions[0].onConfirm();
-  await expect(answer).resolves.toBe(true);
-});
-
-it('uses an estimate for the full batch when the price will be checked again', async () => {
-  mocks.isMetered = true;
-  const { result } = renderHook(() => useWorkflowRunQuestion());
   const answer = result.current(request);
   await waitFor(() => expect(mocks.questions).toHaveLength(1));
   expect(mocks.questions[0].message).toBe(
     'large Teaser 72 workflowEstimate 72',
   );
-  mocks.questions[0].onClose?.();
-  await expect(answer).resolves.toBe(false);
+
+  mocks.questions[0].onConfirm();
+  await expect(answer).resolves.toBe(true);
 });
+
 it('answers no when the question is dismissed', async () => {
   const { result } = renderHook(() => useWorkflowRunQuestion());
 
