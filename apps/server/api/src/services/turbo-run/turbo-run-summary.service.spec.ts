@@ -6,12 +6,19 @@ import {
 import { TurboRunSummaryService } from '@api/services/turbo-run/turbo-run-summary.service';
 import {
   ContentFormat,
+  IngredientCategory,
   PersistedReviewDecision,
   PublishApprovalStatus,
   ReviewDecision,
   TurboRunItemStatus,
   TurboRunStatus,
 } from '@genfeedai/contracts';
+import type { ITurboRunItem } from '@genfeedai/contracts/interfaces';
+import {
+  ingredientResponseIds,
+  projectMediaResponse,
+  TurboRunSerializer,
+} from '@genfeedai/serializers';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('TurboRunSummaryService item projection', () => {
@@ -124,6 +131,67 @@ describe('TurboRunSummaryService item projection', () => {
       postPlatform: 'linkedin',
       postScheduledDate: '2026-08-21T09:00:00.000Z',
     });
+  });
+
+  it('sends the first media the linked post has now, with a link that gets signed', async () => {
+    const link = (id: string, category: IngredientCategory) => ({
+      ingredient: { category, id },
+    });
+    prisma.post.findMany.mockResolvedValue([
+      {
+        id: 'pictured',
+        ingredientLinks: [link('picture-1', IngredientCategory.IMAGE)],
+      },
+      {
+        id: 'filmed',
+        ingredientLinks: [link('clip-1', IngredientCategory.VIDEO)],
+      },
+      { id: 'text-only', ingredientLinks: [] },
+    ]);
+
+    const summary = await service.toTurboRunSummary({
+      brandId: 'brand-1',
+      config: {},
+      createdAt: new Date('2026-08-19T10:00:00.000Z'),
+      id: 'run-1',
+      items: ['pictured', 'filmed', 'text-only'].map((postId) => ({
+        format: ContentFormat.IMAGE,
+        id: `item-${postId}`,
+        postId,
+        status: TurboRunItemStatus.COMPLETED,
+      })),
+      organizationId: 'org-1',
+      status: TurboRunStatus.COMPLETED,
+    } as never);
+
+    const response = TurboRunSerializer.serialize(summary);
+    expect(ingredientResponseIds(response)).toEqual(['picture-1', 'clip-1']);
+
+    const signed = projectMediaResponse(
+      response,
+      ['picture-1', 'clip-1'].map((id) => ({
+        grant: {
+          expiresAt: null,
+          id,
+          purpose: 'preview' as const,
+          state: 'READY' as const,
+          url: `https://cdn.example.com/${id}?signed`,
+        },
+        ingredientId: id,
+        metadataId: null,
+      })),
+      true,
+    ) as { data: { attributes: { items: ITurboRunItem[] } } };
+    const [pictured, filmed, textOnly] = signed.data.attributes.items;
+    expect(pictured?.postMedia).toMatchObject({
+      isVideo: false,
+      url: 'https://cdn.example.com/picture-1?signed',
+    });
+    expect(filmed?.postMedia).toMatchObject({
+      isVideo: true,
+      url: 'https://cdn.example.com/clip-1?signed',
+    });
+    expect(textOnly?.postMedia).toBeUndefined();
   });
 
   it('shows the text the linked post has now, or the generated one without', async () => {

@@ -6,6 +6,7 @@ import {
   POST_STATUS_SELECT,
   projectPostState,
 } from '@api/collections/posts/services/post-document-projection.util';
+import { orderedPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import {
   type TurboRunConfig,
@@ -16,6 +17,7 @@ import { resolveDraftText } from '@api/services/turbo-run/turbo-run-review-items
 import { fromPrismaTurboRunStatus } from '@api/services/turbo-run/turbo-run-status-prisma.mapper';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  IngredientCategory,
   PersistedReviewDecision,
   PostStatus,
   PublishApprovalStatus,
@@ -25,11 +27,12 @@ import {
 import { areDerivedMetricsPermitted } from '@genfeedai/contracts/analytics';
 import type {
   ITurboRunItem,
+  ITurboRunItemPostMedia,
   ITurboRunReviewEvent,
   ITurboRunReviewEventReviewer,
   ITurboRunSummary,
 } from '@genfeedai/contracts/interfaces';
-import type { Post } from '@genfeedai/prisma';
+import type { Ingredient, Post } from '@genfeedai/prisma';
 import { serializeTurboRunItemAssignee } from '@genfeedai/serializers';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -93,6 +96,24 @@ function toPostTarget(
     postPlatform: post?.platform ?? undefined,
     postScheduledDate: post?.scheduledDate?.toISOString(),
   };
+}
+
+/** The first media on the post now; its link is signed with the response. */
+function toPostMedia(
+  post:
+    | {
+        ingredientLinks?: { ingredient: Pick<Ingredient, 'category' | 'id'> }[];
+      }
+    | undefined,
+): ITurboRunItemPostMedia | undefined {
+  const ingredient = post?.ingredientLinks?.[0]?.ingredient;
+  return ingredient
+    ? {
+        ingredientId: ingredient.id,
+        isVideo: ingredient.category === IngredientCategory.VIDEO,
+        url: null,
+      }
+    : undefined;
 }
 
 @Traced()
@@ -204,6 +225,7 @@ export class TurboRunSummaryService {
             postExternalId: receipt?.externalId ?? undefined,
             postGenerationId: linkedPost?.generationId ?? undefined,
             postId: item.postId,
+            postMedia: toPostMedia(linkedPost),
             postLastAttemptAt: linkedPost?.lastAttemptAt?.toISOString(),
             postPromptUsed: linkedPost?.promptUsed ?? undefined,
             postPublishedAt: receipt?.publishedAt?.toISOString(),
@@ -276,6 +298,12 @@ export class TurboRunSummaryService {
               description: true,
               generationId: true,
               id: true,
+              ingredientLinks: {
+                ...orderedPostIngredientLinks({
+                  select: { category: true, id: true },
+                }),
+                take: 1,
+              },
               lastAttemptAt: true,
               platform: true,
               promptUsed: true,

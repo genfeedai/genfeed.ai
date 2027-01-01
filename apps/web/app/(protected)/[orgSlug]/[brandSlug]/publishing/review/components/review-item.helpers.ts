@@ -18,6 +18,7 @@ import type {
 import type { useTranslations } from 'next-intl';
 import type { TargetPreviewProps } from '@/props/ui/previews.props';
 
+import { isReviewInboxVideoUrl } from './review-inbox.helpers';
 import { isApproved, isChangesRequested, isRejected } from './review-state';
 
 export function formatReviewItemStatus(
@@ -116,6 +117,18 @@ function resolveReviewItemMediaKind(item: ITurboRunItem): string {
     return 'carousel';
   }
   return 'image';
+}
+
+/** The picture or clip a draft shows now, or the generated one without. */
+export function getReviewItemMedia(
+  item: ITurboRunItem,
+): { isVideo: boolean; url: string } | null {
+  if (item.postMedia?.url) {
+    return { isVideo: item.postMedia.isVideo, url: item.postMedia.url };
+  }
+  return item.mediaUrl
+    ? { isVideo: isReviewInboxVideoUrl(item.mediaUrl), url: item.mediaUrl }
+    : null;
 }
 
 function buildReviewItemMedia(item: ITurboRunItem): IReleaseMediaReference[] {
