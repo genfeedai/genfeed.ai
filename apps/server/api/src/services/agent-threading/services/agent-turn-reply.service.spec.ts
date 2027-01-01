@@ -196,7 +196,10 @@ describe('AgentTurnReplyService', () => {
     }
   });
 
-  it('withholds an answer that names YouTube, wherever the thread began', async () => {
+  it('withholds YouTube data an app turn left in a thread opened over MCP', async () => {
+    assertAccess.mockResolvedValue({
+      thread: { source: 'mcp', userId: 'user-1' },
+    });
     findMessage.mockResolvedValue({ content: 'Your YouTube views: 1,204' });
 
     await expect(readOverMcp()).resolves.toMatchObject({
