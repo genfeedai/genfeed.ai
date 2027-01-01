@@ -7,6 +7,12 @@ export interface LoudnormTargetOptions {
   lra?: number;
   /** Apply speech cleanup (80 Hz highpass + gentle compression + de-esser) before loudnorm. */
   isVoiceChainEnabled?: boolean;
+  /**
+   * Keep the balance of a finished mix: one gain for the whole soundtrack, with
+   * its peaks limited. Loudnorm itself lifts a quiet score to the level of the
+   * voice when the peaks leave no room for a plain gain.
+   */
+  isMixPreserved?: boolean;
 }
 
 interface LoudnormMeasuredStats {
@@ -18,6 +24,7 @@ interface LoudnormMeasuredStats {
 }
 
 const DEFAULT_LOUDNORM_TARGET: Required<LoudnormTargetOptions> = {
+  isMixPreserved: false,
   isVoiceChainEnabled: false,
   lra: 11,
   targetLufs: -14,
@@ -40,6 +47,7 @@ function resolveLoudnormTarget(
   options: LoudnormTargetOptions = {},
 ): Required<LoudnormTargetOptions> {
   return {
+    isMixPreserved: options.isMixPreserved === true,
     isVoiceChainEnabled: options.isVoiceChainEnabled === true,
     lra: clampFinite(options.lra, DEFAULT_LOUDNORM_TARGET.lra, 1, 20),
     targetLufs: clampFinite(
@@ -141,7 +149,14 @@ function buildTwoPassLoudnormFilter(
   if (target.isVoiceChainEnabled) {
     filters.push(buildVoiceChainFilter());
   }
-  if (stats) {
+  if (target.isMixPreserved) {
+    // A silent soundtrack has no level to correct.
+    const gain = stats ? target.targetLufs - Number(stats.inputI) : 0;
+    const limit = 10 ** (target.truePeakDbtp / 20);
+    filters.push(
+      `volume=${gain.toFixed(2)}dB,alimiter=limit=${limit.toFixed(3)}:attack=5:release=80:level=disabled:latency=1`,
+    );
+  } else if (stats) {
     filters.push(
       `loudnorm=I=${target.targetLufs}:TP=${target.truePeakDbtp}:LRA=${target.lra}:measured_I=${stats.inputI}:measured_TP=${stats.inputTp}:measured_LRA=${stats.inputLra}:measured_thresh=${stats.inputThresh}:offset=${stats.targetOffset}:linear=true:print_format=summary`,
     );
@@ -200,6 +215,7 @@ export async function normalizeVideoAudioIfRequested(input: {
   outputPath: string;
   params: {
     isLoudnormEnabled?: boolean;
+    isMixPreserved?: boolean;
     isVoiceChainEnabled?: boolean;
     loudnessLra?: number;
     loudnessTargetLufs?: number;
@@ -217,6 +233,7 @@ export async function normalizeVideoAudioIfRequested(input: {
     input.outputPath,
     input.normalizedPath,
     {
+      isMixPreserved: input.params.isMixPreserved === true,
       isVoiceChainEnabled: input.params.isVoiceChainEnabled === true,
       lra: input.params.loudnessLra,
       targetLufs: input.params.loudnessTargetLufs,

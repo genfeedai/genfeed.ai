@@ -57,6 +57,29 @@ describe('loudnorm.helper', () => {
     );
   });
 
+  it('gives a finished mix one gain and holds its peaks back', () => {
+    const filter = (inputI: string | null) => {
+      const args = buildLoudnormPass2Args(
+        '/tmp/in.mp4',
+        '/tmp/out.mp4',
+        inputI === null
+          ? null
+          : {
+              inputI,
+              inputLra: '14.10',
+              inputThresh: '-38.00',
+              inputTp: '-6.00',
+              targetOffset: '0.35',
+            },
+        { isMixPreserved: true },
+      );
+      return args[args.indexOf('-af') + 1];
+    };
+    expect(filter('-27.20')).toMatch(/^volume=13\.20dB,alimiter=limit=0\.841:/);
+    expect(filter('-27.20')).not.toContain('loudnorm');
+    expect(filter(null)).toMatch(/^volume=0\.00dB,/);
+  });
+
   it('falls back to single-pass loudnorm when pass-1 stats are absent', () => {
     const args = buildLoudnormPass2Args('/tmp/in.mp4', '/tmp/out.mp4', null);
     expect(args[args.indexOf('-af') + 1]).toBe('loudnorm=I=-14:TP=-1.5:LRA=11');

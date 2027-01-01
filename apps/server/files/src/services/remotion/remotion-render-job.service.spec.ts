@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import type { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { BRANDED_AVATAR_RENDER_FIXTURE } from '@files/services/remotion/fixtures/branded-avatar.fixture';
 import { RemotionRenderJobService } from '@files/services/remotion/remotion-render-job.service';
@@ -68,6 +68,13 @@ describe('RemotionRenderJobService', () => {
         isAuthorizedMediaDeliveryEnabled,
       }),
       Object.assign(ffmpeg, {
+        hasAudioStream: async () => true,
+        normalizeAudioLoudness: async (input, output, options) => {
+          writeFileSync(
+            output,
+            `levelled(${readFileSync(input, 'utf8')}, isMixPreserved=${options?.isMixPreserved})`,
+          );
+        },
         inspectVideoQa: async () => {
           if (!isInspectionAvailable) throw new Error('no ffprobe');
           return CLEAN_INSPECTION;
@@ -162,6 +169,17 @@ describe('RemotionRenderJobService', () => {
       url: `https://cdn.test/${key}`,
       width: 1080,
     });
+    expect(filesLeft(job)).toEqual([]);
+  });
+
+  it('levels the soundtrack when the job asks for it, and keeps its mix', async () => {
+    const job = createJob({ isLoudnormEnabled: true, isMixPreserved: true });
+
+    const result = await createService().process(job);
+
+    const film = 'levelled(composition, isMixPreserved=true)';
+    expect(world.storedFiles()).toEqual({ [keyOf(job)]: film });
+    expect(result.size).toBe(film.length);
     expect(filesLeft(job)).toEqual([]);
   });
 

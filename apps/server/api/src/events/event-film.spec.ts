@@ -1,3 +1,4 @@
+import { renderStory } from '@api/collections/workflows/utils/story-export';
 import { filmQuote } from '@api/events/event-film-pricing';
 import { filmRender, type RenderStory } from '@api/events/event-film-render';
 import { renderFilmPoster, storySchema } from '@api/events/event-film-story';
@@ -164,6 +165,33 @@ describe('story film contracts', () => {
       ],
       ...extra,
     }) as unknown as RenderStory;
+  it('asks for a level soundtrack that keeps the score under the voice', async () => {
+    const params: Record<string, unknown>[] = [];
+    const queue = {
+      processVideo: async (job: { params: Record<string, unknown> }) => {
+        params.push(job.params);
+        // The render itself is not under test.
+        throw new Error('stop');
+      },
+    };
+    await expect(
+      renderStory(
+        queue as never,
+        'https://cdn.test',
+        { organizationId: 'org', userId: 'user' },
+        shoot(1),
+        { id: 'render', kind: 'render', attempts: 0, predictionId: null },
+        async () => undefined,
+        'A & B',
+      ),
+    ).rejects.toThrow('stop');
+    expect(params).toEqual([
+      expect.objectContaining({
+        isLoudnormEnabled: true,
+        isMixPreserved: true,
+      }),
+    ]);
+  });
   it.each(FILM_TIERS)(
     'plays %s as video from the first scene to the last, in both formats',
     (tier) => {
