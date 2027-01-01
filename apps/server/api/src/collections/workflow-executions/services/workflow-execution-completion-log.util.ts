@@ -1,4 +1,8 @@
 import { logWorkflowExecutionEtaComparison } from '@api/collections/workflow-executions/services/workflow-execution-eta-log.util';
+import {
+  readFailedWorkflowStep,
+  toWorkflowFailureReason,
+} from '@api/collections/workflows/utils/workflow-failure-reason.util';
 import type { AgentFailureReason } from '@genfeedai/contracts';
 import { redactSensitiveString } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 
@@ -25,9 +29,15 @@ export function logWorkflowExecutionCompletion(
 ): void {
   const { durationMs, error, executionId, workflowId } = completion;
   if (error) {
+    // A step named `read-session` in front of the cause looks like a secret to
+    // the redactor, which would then hide the cause.
     logger?.warn('Workflow execution failed', {
-      error: redactSensitiveString(error).slice(0, MAX_LOGGED_ERROR_LENGTH),
+      error: redactSensitiveString(toWorkflowFailureReason(error)).slice(
+        0,
+        MAX_LOGGED_ERROR_LENGTH,
+      ),
       executionId,
+      failedStep: readFailedWorkflowStep(error),
       failureReason: completion.failureReason,
       workflowId,
     });

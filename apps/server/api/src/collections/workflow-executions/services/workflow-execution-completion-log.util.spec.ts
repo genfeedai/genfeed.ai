@@ -23,16 +23,20 @@ function completionLogs(error?: string) {
 describe('logWorkflowExecutionCompletion', () => {
   it('names the step and cause of a failed run without its credentials', () => {
     const [failure] = completionLogs(
-      'Nodes failed: clip: Action contract input validation failed. Bearer abcdef123456',
+      'Nodes failed: read-session: Action contract input validation failed. Bearer abcdef123456',
     );
 
     expect(failure).toMatchObject([
       'warn',
       'Workflow execution failed',
-      { executionId: 'run-1', workflowId: 'workflow-1' },
+      {
+        executionId: 'run-1',
+        failedStep: 'read-session',
+        workflowId: 'workflow-1',
+      },
     ]);
     expect(JSON.stringify(failure)).toContain(
-      'Nodes failed: clip: Action contract input validation failed',
+      'Action contract input validation failed',
     );
     expect(JSON.stringify(failure)).not.toContain('abcdef123456');
   });
