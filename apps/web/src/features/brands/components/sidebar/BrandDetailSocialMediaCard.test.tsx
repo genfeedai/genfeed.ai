@@ -959,6 +959,36 @@ describe('BrandDetailSocialMediaCard', () => {
     trail.remove();
   });
 
+  it('says when disconnecting YouTube leaves access at Google', async () => {
+    const user = userEvent.setup();
+    render(
+      <BrandDetailSocialMediaCard
+        brandId="brand-1"
+        connections={[
+          {
+            credentialId: 'credential-1',
+            externalId: 'external-1',
+            isConnected: true,
+            name: 'Genfeed',
+            platform: CredentialPlatform.YOUTUBE,
+          },
+        ]}
+      />,
+    );
+    openAccountSettings('Genfeed');
+    screen.getByRole('button', { name: 'More actions' }).focus();
+    await user.keyboard('{Enter}');
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Disconnect' }),
+    );
+
+    expect(
+      screen.getByText(
+        /Google access is revoked shortly after.*still connected elsewhere in Genfeed, access at Google stays\./,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('asks before disconnecting from the account header menu', async () => {
     const user = userEvent.setup();
     render(

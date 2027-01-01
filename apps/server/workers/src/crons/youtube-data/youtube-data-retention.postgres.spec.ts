@@ -391,35 +391,78 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
   });
 
   describe('access removed at Google', () => {
-    it('is found by the next sweep and gives 25 days to reconnect', async () => {
-      await seedCredential('credential-1', { isConnected: false });
+    const acceptedAt = (days: number) =>
+      new Date(inDays(days).getTime() + 60 * 60 * 1000);
+
+    it('gives 25 days to reconnect when the removal was found within days', async () => {
+      await seedCredential('credential-1', {
+        accessTokenExpiry: acceptedAt(-1),
+        isConnected: false,
+      });
+      google({ '*': 'removed' });
+
+      await service.checkConnections(now);
+
+      expect(await dueDate('credential-1')).toEqual(inDays(25));
+    });
+
+    it('counts from the last accepted token, not from a late check', async () => {
+      await seedCredential('credential-1', {
+        accessTokenExpiry: acceptedAt(-24),
+        isConnected: false,
+      });
+      google({ '*': 'removed' });
+
+      await service.checkConnections(now);
+
+      expect(await dueDate('credential-1')).toEqual(inDays(4));
+    });
+
+    it('deletes within a day when the removal may already be a month old', async () => {
+      await seedCredential('credential-1', {
+        accessTokenExpiry: acceptedAt(-40),
+        isConnected: false,
+      });
+      await seedChannelData('credential-1');
+      google({ '*': 'removed' });
+
+      await service.sweep(now);
+      expect(await dueDate('credential-1')).toEqual(inDays(1));
+
+      await service.sweep(inDays(1));
+      expect(await prisma.postAnalytics.count()).toBe(0);
+    });
+
+    it('finds the removal on a connected channel nobody has used', async () => {
+      await seedCredential('credential-1', {
+        accessTokenExpiry: acceptedAt(-2),
+      });
       google({ '*': 'removed' });
 
       await service.sweep(now);
 
       expect(await credential('credential-1')).toMatchObject({
         dataDeletionDueAt: inDays(25),
-        refreshToken: null,
+        isConnected: false,
       });
-      expect(alertKeys()).toEqual([
-        'youtube-access-removed/credential-1/2026-12-31',
-      ]);
     });
 
-    it.each(['down', 'refused'] as const)(
-      'dates nothing when Google is %s',
-      async (answer) => {
-        await seedCredential('credential-1', { isConnected: false });
-        google({ '*': answer });
+    it('records that an idle channel is still allowed and asks once a day', async () => {
+      await seedCredential('credential-1', {
+        accessTokenExpiry: acceptedAt(-2),
+      });
 
-        await service.sweep(now);
+      await service.sweep(now);
+      await service.sweep(inDays(0.5));
 
-        expect(await dueDate('credential-1')).toBeNull();
-        expect(alertKeys()).toEqual([
-          'youtube-connection-check-failed/credential-1',
-        ]);
-      },
-    );
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(await credential('credential-1')).toMatchObject({
+        accessToken: 'fresh',
+        accessTokenExpiry: acceptedAt(0),
+        dataDeletionDueAt: null,
+        isConnected: true,
+      });
+    });
 
     it('logs a channel Google still accepts once, not on every sweep', async () => {
       // What the recorder stores for the email, which is sent once per key.
@@ -486,15 +529,24 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
       expect(await dueDate('credential-1')).toBeNull();
     });
 
-    it('leaves connected channels alone', async () => {
-      await seedCredential('credential-1');
-      google({ '*': 'removed' });
+    it.each(['down', 'refused'] as const)(
+      'deletes nothing when Google is %s, and escalates before 30 days',
+      async (answer) => {
+        await seedCredential('credential-1', {
+          accessTokenExpiry: acceptedAt(-2),
+        });
+        google({ '*': answer });
 
-      await service.sweep(now);
+        await service.sweep(now);
+        expect(alertKeys()).toEqual([]);
 
-      expect(fetchMock).not.toHaveBeenCalled();
-      expect(await dueDate('credential-1')).toBeNull();
-    });
+        await service.sweep(inDays(20));
+        expect(alertKeys()).toEqual([
+          'youtube-access-unconfirmed/credential-1/2027-01-20',
+        ]);
+        expect(await dueDate('credential-1')).toBeNull();
+      },
+    );
   });
 
   it('does not revoke while the channel is connected somewhere else', async () => {
@@ -521,6 +573,7 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
         externalId: 'channel-1',
         id: 'credential-2',
         organizationId,
+        userId: 'user-1',
         ...data,
       });
 
@@ -534,7 +587,7 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
       await seedChannelData('credential-1');
     });
 
-    it('in the same brand keeps the data', async () => {
+    it('by the same person, in the same brand, keeps the data', async () => {
       await reconnect();
       await service.deleteDueData(now);
 
@@ -543,6 +596,8 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
     });
 
     it.each([
+      ['another person', { userId: 'user-2' }],
+      ['a person nobody recorded', { userId: null }],
       ['another brand', { brandId: 'brand-2' }],
       ['another organization', { organizationId: 'org-2' }],
       ['another channel', { externalId: 'channel-2' }],
@@ -556,18 +611,6 @@ describe.skipIf(!connection)('YouTube data retention (PostgreSQL)', () => {
         isConnected: true,
       });
     });
-  });
-
-  it('keeps the data while a colleague still has the channel in the brand', async () => {
-    await seedCredential('credential-1');
-    await seedCredential('credential-2', { userId: 'user-2' });
-    await seedChannelData('credential-1');
-
-    await disconnect('credential-1');
-    await service.sweep(inDays(6));
-
-    expect(await prisma.socialMessage.count()).toBe(1);
-    expect(await dueDate('credential-1')).toBeNull();
   });
 
   it('revokes and deletes the channels of a deleted brand only', async () => {

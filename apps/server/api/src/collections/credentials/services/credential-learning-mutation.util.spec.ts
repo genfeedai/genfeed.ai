@@ -107,7 +107,7 @@ describe('credential learning mutation fence scope (#6158)', () => {
     expect(has(sql, GLOBAL_SHARED)).toBe(true);
   });
 
-  it('connecting a YouTube channel again keeps the data its brand has of it', async () => {
+  it('connecting a YouTube channel again keeps the data of that person in that brand only', async () => {
     const dueAt = new Date('2027-01-06T00:00:00.000Z');
     const channel = {
       brandId: 'brand',
@@ -117,12 +117,19 @@ describe('credential learning mutation fence scope (#6158)', () => {
       isDeleted: true,
       organizationId: 'org',
       platform: 'YOUTUBE',
+      userId: 'member',
     };
     const tables = createInMemoryTables();
     tables.insert('brand', {
       id: 'brand',
       isDeleted: false,
       organizationId: 'org',
+    });
+    tables.insert('credential', {
+      ...channel,
+      id: 'colleague',
+      refreshToken: 'colleague',
+      userId: 'colleague',
     });
     tables.insert('credential', {
       ...channel,
@@ -170,10 +177,19 @@ describe('credential learning mutation fence scope (#6158)', () => {
           .table('credential')
           .map((row) => [row.id, row.dataDeletionDueAt]),
       ),
-    ).toEqual({ cred: null, earlier: null, 'other-brand': dueAt });
+    ).toEqual({
+      colleague: dueAt,
+      cred: null,
+      earlier: null,
+      'other-brand': dueAt,
+    });
     expect(
       tables.table('credential').find((row) => row.id === 'earlier'),
     ).toMatchObject({ refreshToken: null });
+    // Its own sweep still has to revoke it.
+    expect(
+      tables.table('credential').find((row) => row.id === 'colleague'),
+    ).toMatchObject({ refreshToken: 'colleague' });
   });
 
   describe('disconnecting an account in the hosted product', () => {

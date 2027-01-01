@@ -621,6 +621,7 @@ async function settleCredentialReconciliation(
       externalId: input.externalId,
       id: survivor.id,
       organizationId: input.organizationId,
+      userId: source.userId,
     });
   }
   return context.normalizeDocument(survivor);

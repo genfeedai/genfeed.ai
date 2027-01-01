@@ -33,16 +33,33 @@ const DELETION_TIMEOUT_MS = 120_000;
 /** In a row: Google is most likely down, so the sweep ends and runs again. */
 const MAX_CONSECUTIVE_FAILURES = 10;
 
-/** Access removed at Google: inside YouTube's 30 days, with room for a late check. */
+/** Google gives an access token for an hour when it accepts a refresh. */
+const ACCESS_TOKEN_LIFETIME_MS = 60 * 60 * 1000;
+
+/** Access removed at Google: days the member has to connect the channel again. */
 const YOUTUBE_REMOVED_DELETION_DAYS = 25;
+/**
+ * YouTube counts its 30 days from the removal, which can be any time after
+ * Google last accepted the token. The deletion never waits longer than this
+ * after that moment, unless it has already passed.
+ */
+const YOUTUBE_LAST_ACCEPTED_LIMIT_DAYS = 28;
+const YOUTUBE_REMOVED_MINIMUM_DAYS = 1;
+/** A connected channel nobody used is asked about again after this long. */
+const YOUTUBE_RECHECK_DAYS = 1;
+/** Without an answer from Google for this long, a person has to step in. */
+const YOUTUBE_UNCONFIRMED_ALERT_DAYS = 21;
 /** Soon enough to act within the day left after a disconnect's date. */
 const YOUTUBE_OVERDUE_ALERT_DAYS = 0.25;
 
 const CHANNEL_SELECT = {
   accessToken: true,
+  accessTokenExpiry: true,
   brandId: true,
+  createdAt: true,
   externalId: true,
   id: true,
+  isConnected: true,
   organizationId: true,
   refreshToken: true,
 } as const;
@@ -50,6 +67,10 @@ const CHANNEL_SELECT = {
 type ChannelRow = Prisma.CredentialGetPayload<{
   select: typeof CHANNEL_SELECT;
 }>;
+
+type TokenCheck =
+  | { isRemoved: true }
+  | { accessToken?: string; expiresAt: Date; isRemoved: false };
 
 /** Google answers nobody right now, whichever channel is asked about. */
 class GoogleUnavailableError extends Error {}
@@ -74,9 +95,9 @@ const DISCONNECTED = {
  * It also deletes trends, videos of followed channels and listening evidence
  * before YouTube's 30 days for them are over.
  *
- * Only the sweep talks to Google: a request may not ask whether another
- * workspace still uses the channel, and revoking would end that one too. A
- * dated channel that still holds a token is waiting to be revoked.
+ * Only the sweep talks to Google: revoking can end a connection in another
+ * workspace, which a member's request may not touch. A dated channel that still
+ * holds a token is waiting to be revoked.
  * Only a reconnect removes the date (`keepReauthorizedYoutubeData`).
  */
 @Traced()
@@ -98,7 +119,7 @@ export class YoutubeDataRetentionService {
     await this.deleteDueData(now);
     await this.alertOverdue(now);
     await this.deleteOldReadData(now);
-    await this.checkLostConnections(now);
+    await this.checkConnections(now);
   }
 
   /** Revokes dated channels that still hold a token. */
@@ -141,25 +162,38 @@ export class YoutubeDataRetentionService {
     }
   }
 
-  /** Asks Google why a channel stopped working. */
-  async checkLostConnections(now = new Date()): Promise<void> {
-    // tenant-scope-ignore: platform retention sweep over every tenant's channels
-    const lost = await this.prisma.credential.findMany({
-      orderBy: { updatedAt: 'asc' },
-      select: CHANNEL_SELECT,
-      take: BATCH_SIZE,
-      where: {
-        dataDeletionDueAt: null,
-        externalId: { not: null },
-        isConnected: false,
-        isDeleted: false,
-        platform: PrismaPlatform.YOUTUBE,
-      },
-    });
+  /**
+   * Asks Google whether each lost channel was removed there, and whether each
+   * connected channel nobody used for a day is still authorized.
+   */
+  async checkConnections(now = new Date()): Promise<void> {
+    let afterId: string | undefined;
     let failures = 0;
-    for (const channel of lost) {
-      failures = (await this.checkChannel(channel, now)) ? 0 : failures + 1;
-      if (failures >= MAX_CONSECUTIVE_FAILURES) return;
+    for (;;) {
+      // tenant-scope-ignore: platform retention sweep over every tenant's channels
+      const channels = await this.prisma.credential.findMany({
+        orderBy: { id: 'asc' },
+        select: CHANNEL_SELECT,
+        take: BATCH_SIZE,
+        where: {
+          dataDeletionDueAt: null,
+          externalId: { not: null },
+          isDeleted: false,
+          platform: PrismaPlatform.YOUTUBE,
+          OR: [
+            { isConnected: false },
+            { accessTokenExpiry: null },
+            { accessTokenExpiry: { lt: addDays(now, -YOUTUBE_RECHECK_DAYS) } },
+          ],
+          ...(afterId ? { id: { gt: afterId } } : {}),
+        },
+      });
+      for (const channel of channels) {
+        failures = (await this.checkChannel(channel, now)) ? 0 : failures + 1;
+        if (failures >= MAX_CONSECUTIVE_FAILURES) return;
+      }
+      afterId = channels.at(-1)?.id;
+      if (channels.length < BATCH_SIZE) return;
     }
   }
 
@@ -168,13 +202,7 @@ export class YoutubeDataRetentionService {
     // tenant-scope-ignore: platform retention sweep over every tenant's channels
     const due = await this.prisma.credential.findMany({
       orderBy: { dataDeletionDueAt: 'asc' },
-      select: {
-        brandId: true,
-        externalAvatar: true,
-        externalId: true,
-        id: true,
-        organizationId: true,
-      },
+      select: { externalAvatar: true, id: true, organizationId: true },
       take: BATCH_SIZE,
       where: {
         dataDeletionDueAt: { lte: now },
@@ -182,9 +210,7 @@ export class YoutubeDataRetentionService {
       },
     });
 
-    for (const channel of due) {
-      const { brandId, externalAvatar, externalId, id, organizationId } =
-        channel;
+    for (const { externalAvatar, id, organizationId } of due) {
       if (!organizationId) continue;
       try {
         const isDeleted = await this.prisma.$transaction(
@@ -198,29 +224,6 @@ export class YoutubeDataRetentionService {
               where: { dataDeletionDueAt: { lte: now }, id, organizationId },
             });
             if (claimed.count === 0) return false;
-            if (brandId && externalId) {
-              const connected = await tx.credential.count({
-                where: {
-                  brandId,
-                  dataDeletionDueAt: null,
-                  externalId,
-                  isConnected: true,
-                  isDeleted: false,
-                  organizationId,
-                  platform: PrismaPlatform.YOUTUBE,
-                },
-              });
-              // The brand still has the channel, so its data stays.
-              if (connected > 0) {
-                // sql-risk-audit: ignore bulk-write-tenant-review -- One credential by id, bound to its organization; must include disconnected rows.
-                // tenant-scope-ignore: bound to organizationId and must include disconnected rows
-                await tx.credential.updateMany({
-                  data: { dataDeletionDueAt: null },
-                  where: { id, organizationId },
-                });
-                return false;
-              }
-            }
             const avatarKey = socialAvatarStorageKey(externalAvatar);
             // First, because its address goes with the row. A failure keeps
             // the date, so the next sweep starts over.
@@ -296,18 +299,45 @@ export class YoutubeDataRetentionService {
       if (!channel.refreshToken) {
         throw new Error('No refresh token is stored');
       }
-      const isRemoved = await this.isRemovedAtGoogle(
+      const check = await this.askGoogle(
         EncryptionUtil.decrypt(channel.refreshToken),
+        now,
       );
-      if (isRemoved) await this.recordRemovedAccess(channel, now);
-      else
-        await this.alertUnknown(
-          channel,
-          'Google still accepts the stored token',
-        );
+      if (check.isRemoved) {
+        await this.recordRemovedAccess(channel, now);
+        return true;
+      }
+      if (channel.isConnected) {
+        // tenant-scope-ignore: platform retention sweep; one credential by id
+        await this.prisma.credential.updateMany({
+          data: {
+            accessTokenExpiry: check.expiresAt,
+            ...(check.accessToken
+              ? { accessToken: EncryptionUtil.encrypt(check.accessToken) }
+              : {}),
+          },
+          where: {
+            id: channel.id,
+            organizationId: channel.organizationId,
+            refreshToken: channel.refreshToken,
+          },
+        });
+        return true;
+      }
+      await this.alertUnknown(channel, 'Google still accepts the stored token');
       return true;
     } catch (error: unknown) {
-      await this.alertUnknown(channel, error);
+      if (!channel.isConnected) await this.alertUnknown(channel, error);
+      if (
+        lastAcceptedAt(channel) < addDays(now, -YOUTUBE_UNCONFIRMED_ALERT_DAYS)
+      ) {
+        await this.alert(
+          `youtube-access-unconfirmed/${channel.id}/${dayOf(now)}`,
+          'URGENT: YouTube access has not been confirmed for 21 days',
+          'YouTube data may be kept for 30 days without confirming that the member still allows it. Fix the check, or disconnect the channel so its data is deleted.',
+          error,
+        );
+      }
       return !(error instanceof GoogleUnavailableError);
     }
   }
@@ -328,7 +358,7 @@ export class YoutubeDataRetentionService {
     channel: ChannelRow,
     now: Date,
   ): Promise<void> {
-    const dueAt = addDays(now, YOUTUBE_REMOVED_DELETION_DAYS);
+    const dueAt = removedAccessDeletionDate(lastAcceptedAt(channel), now);
     // One transaction: a reconnect waits for both writes, then clears the date.
     const isLost = await this.prisma.$transaction(async (tx) => {
       // A refresh or reconnect in the meantime brought a new token.
@@ -400,7 +430,10 @@ export class YoutubeDataRetentionService {
     throw new Error(`Google revoke returned HTTP ${response.status}`);
   }
 
-  private async isRemovedAtGoogle(refreshToken: string): Promise<boolean> {
+  private async askGoogle(
+    refreshToken: string,
+    now: Date,
+  ): Promise<TokenCheck> {
     const clientId = this.config.get('GOOGLE_OAUTH_CLIENT_ID');
     const clientSecret = this.config.get('GOOGLE_OAUTH_CLIENT_SECRET');
     if (!clientId || !clientSecret) {
@@ -412,9 +445,18 @@ export class YoutubeDataRetentionService {
       grant_type: 'refresh_token',
       refresh_token: refreshToken,
     });
-    if (response.ok) return false;
+    if (response.ok) {
+      const body: unknown = await response.json().catch(() => null);
+      return {
+        ...(isRecord(body) && typeof body.access_token === 'string'
+          ? { accessToken: body.access_token }
+          : {}),
+        expiresAt: new Date(now.getTime() + ACCESS_TOKEN_LIFETIME_MS),
+        isRemoved: false,
+      };
+    }
     const reason = await readError(response);
-    if (reason === 'invalid_grant') return true;
+    if (reason === 'invalid_grant') return { isRemoved: true };
     if (reason === 'invalid_client') {
       throw new GoogleUnavailableError('Google refused the OAuth client');
     }
@@ -507,6 +549,23 @@ export class YoutubeDataRetentionService {
       return false;
     }
   }
+}
+
+/** The last moment Google is known to have accepted the token. */
+function lastAcceptedAt(channel: ChannelRow): Date {
+  return channel.accessTokenExpiry
+    ? new Date(channel.accessTokenExpiry.getTime() - ACCESS_TOKEN_LIFETIME_MS)
+    : channel.createdAt;
+}
+
+function removedAccessDeletionDate(lastAccepted: Date, now: Date): Date {
+  const latest = Math.min(
+    addDays(now, YOUTUBE_REMOVED_DELETION_DAYS).getTime(),
+    addDays(lastAccepted, YOUTUBE_LAST_ACCEPTED_LIMIT_DAYS).getTime(),
+  );
+  return new Date(
+    Math.max(latest, addDays(now, YOUTUBE_REMOVED_MINIMUM_DAYS).getTime()),
+  );
 }
 
 function dayOf(date: Date): string {

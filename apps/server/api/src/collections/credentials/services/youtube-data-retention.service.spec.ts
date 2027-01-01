@@ -119,6 +119,7 @@ describe('YoutubeDataRetentionService', () => {
         organizationId: 'org-1',
         platform: 'YOUTUBE',
         refreshToken: id,
+        createdAt: NOW,
         updatedAt: new Date(NOW.getTime() + index),
         ...data,
       });
@@ -148,7 +149,7 @@ describe('YoutubeDataRetentionService', () => {
       async () => new Response('{"error":"invalid_grant"}', { status: 400 }),
     );
 
-    await world.service.checkLostConnections(NOW);
+    await world.service.checkConnections(NOW);
 
     expect(world.channel('waiting-0')?.dataDeletionDueAt).toBeNull();
     expect(world.channel('waiting-11')?.dataDeletionDueAt).toEqual(

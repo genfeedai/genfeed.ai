@@ -14,13 +14,20 @@ Policies III.D.2.3 and III.E.4.g). The sweep runs every 15 minutes.
   and tries again when Google does not confirm.
 - A request to delete an account covers the workspaces nobody else uses. A workspace with
   another active member keeps its channels.
-- When Google answers `invalid_grant` for a channel that stopped working, the deletion is
-  dated 25 days ahead. YouTube allows 30 from the removal.
+- When Google answers `invalid_grant`, the deletion is dated 25 days ahead, and never more
+  than 28 days after Google last accepted the token. YouTube allows 30 from the removal,
+  not from the day Genfeed notices, so connected channels nobody used are checked daily.
+  A channel already past that limit is deleted a day later.
 - Any other failure of that check dates nothing: Google being down, a missing token or a
   missing client setting. Operators are emailed. A disconnect keeps its date whatever
   Google answers.
-- Connecting the channel again in the same brand clears the date at once.
-- Operators are emailed when a deletion fails, and again when it is 6 hours late.
+- The same person connecting the channel again in the same brand clears the date at once.
+  Another person or brand is a separate consent.
+- A disconnect does not revoke at Google while the same channel is still connected somewhere
+  else in Genfeed: revoking removes the whole Google grant and could end that connection.
+  Genfeed still deletes its own copy of the token, and the data on its date.
+- Operators are emailed when a deletion fails, and again when it is 6 hours late or when
+  Google has not confirmed a channel for 21 days.
 
 ## Data Genfeed reads for research
 

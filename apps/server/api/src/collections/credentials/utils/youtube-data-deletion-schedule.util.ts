@@ -94,9 +94,10 @@ export const dateYoutubeDeletion = traced(
 );
 
 /**
- * Connecting a channel again in the same brand keeps its data. Another brand
- * connecting that channel is a separate consent and saves nothing of this one.
- * Earlier connections lose their token: the new one holds the grant now, and
+ * A new authorization keeps the data of the connection it replaces: the same
+ * person, the same brand and the same channel. A colleague or another brand
+ * connecting that channel is a separate consent and saves nothing of theirs.
+ * The replaced connection loses its token: the new one holds the grant now, and
  * without a date no sweep would revoke or clear it.
  */
 export const keepReauthorizedYoutubeData = traced(
@@ -108,10 +109,11 @@ export const keepReauthorizedYoutubeData = traced(
       externalId: string;
       id: string;
       organizationId: string;
+      userId: string | null;
     },
   ): Promise<void> => {
-    const { brandId, externalId, id, organizationId } = connected;
-    if (brandId) {
+    const { brandId, externalId, id, organizationId, userId } = connected;
+    if (brandId && userId) {
       // sql-risk-audit: ignore bulk-write-tenant-review -- Bound to one organization, brand and channel; must include disconnected rows.
       // tenant-scope-ignore: bound to one organization and must include disconnected rows
       await tx.credential.updateMany({
@@ -128,6 +130,7 @@ export const keepReauthorizedYoutubeData = traced(
           id: { not: id },
           organizationId,
           platform: CredentialPlatform.YOUTUBE,
+          userId,
         },
       });
     }
@@ -139,7 +142,10 @@ export const keepReauthorizedYoutubeData = traced(
         dataDeletionDueAt: { not: null },
         organizationId,
         platform: CredentialPlatform.YOUTUBE,
-        OR: [{ id }, ...(brandId ? [{ brandId, externalId }] : [])],
+        OR: [
+          { id },
+          ...(brandId && userId ? [{ brandId, externalId, userId }] : []),
+        ],
       },
     });
   },
