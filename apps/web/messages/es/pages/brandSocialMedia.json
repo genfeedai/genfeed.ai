@@ -41,7 +41,7 @@
   "goLive": "Emitir en directo",
   "disconnectAccountError": "No se pudo desconectar la cuenta",
   "disconnectAccountDescription": "{account} deja de publicar para esta marca. Las demás cuentas de {platform} no se ven afectadas y podrás reconectarla más tarde.",
-  "disconnectYoutubeAccountDescription": "{account} deja de publicar para esta marca. El acceso de Google se revoca poco después, y sus analíticas, comentarios y vídeos importados almacenados se eliminan a los 6 días, salvo que vuelvas a conectarla. Si el mismo canal sigue conectado en otro lugar de Genfeed, el acceso en Google se mantiene. Las publicaciones escritas en Genfeed se conservan y las demás cuentas de {platform} no se ven afectadas.",
+  "disconnectYoutubeAccountDescription": "{account} deja de publicar para esta marca. El acceso de Google se revoca poco después, y sus analíticas, comentarios y vídeos importados almacenados se eliminan a los 6 días, salvo que vuelvas a conectarla. Si el mismo canal sigue conectado en otro lugar de Genfeed, el acceso en Google se mantiene. Las publicaciones, respuestas y me gusta enviados desde Genfeed se conservan con sus enlaces de YouTube y las demás cuentas de {platform} no se ven afectadas.",
   "dmReconnectBadge": "MD: requiere reconexión",
   "dmReconnectHint": "Esta cuenta de X no tiene acceso a los mensajes directos. Haz clic para reconectarla y activarlos.",
   "emptyAccountsDescription": "Conecta una cuenta social para publicar y hacer seguimiento de esta marca desde un solo lugar.",

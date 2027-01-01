@@ -141,7 +141,7 @@ describe('PrivacyContent Google user data disclosure', () => {
 
     expect(
       screen.getByText(
-        /stops using it at once, revokes its access with Google and deletes those tokens shortly after, and six days later deletes the data.*still connected elsewhere in Genfeed, access at Google stays\..*within 30 days/,
+        /stops using it at once, revokes its access with Google and deletes those tokens shortly after, and six days later deletes the data.*still connected elsewhere in Genfeed, access at Google stays\..*within 30 days\. Posts, replies and likes you sent from Genfeed, with their YouTube links,.*stay in your workspace/,
       ),
     ).toBeInTheDocument();
   });

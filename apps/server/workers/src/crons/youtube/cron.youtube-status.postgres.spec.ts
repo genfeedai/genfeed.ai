@@ -157,6 +157,37 @@ describe.skipIf(!connection)(
       expect(ids).toContain(recent);
     });
 
+    it('asks nothing about a post whose channel data was deleted', async () => {
+      const post = (credentialId: string) =>
+        seedPost({ createdAt: daysAgo(1), targetExecutionState: 'publishing' })
+          .then((id) =>
+            prisma.post.update({ data: { credentialId }, where: { id } }),
+          )
+          .then(({ id }) => id);
+      for (const [id, externalId, isDeleted] of [
+        ['emptied', null, true],
+        ['disconnected', 'channel-1', true],
+        ['connected', 'channel-2', false],
+      ] as const) {
+        await prisma.credential.create({
+          data: {
+            externalId,
+            id,
+            isDeleted,
+            organizationId: 'org',
+            platform: 'YOUTUBE',
+          },
+        });
+      }
+      const emptied = await post('emptied');
+      const others = [await post('disconnected'), await post('connected')];
+
+      const ids = await discoveredIds();
+
+      expect(ids).toEqual(expect.arrayContaining(others));
+      expect(ids).not.toContain(emptied);
+    });
+
     it('leaves out posts that are settled, deleted, not on YouTube or without a provider id', async () => {
       const settledOld = await seedPost({
         createdAt: daysAgo(30),

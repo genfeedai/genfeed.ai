@@ -41,7 +41,7 @@
   "goLive": "Live gehen",
   "disconnectAccountError": "Konto konnte nicht getrennt werden",
   "disconnectAccountDescription": "{account} veröffentlicht nicht mehr für diese Marke. Andere Konten auf {platform} sind nicht betroffen, und Sie können es später wieder verbinden.",
-  "disconnectYoutubeAccountDescription": "{account} veröffentlicht nicht mehr für diese Marke. Der Google-Zugriff wird kurz darauf widerrufen, und die gespeicherten Analysen, Kommentare und importierten Videos werden nach 6 Tagen gelöscht, sofern Sie das Konto nicht wieder verbinden. Ist derselbe Kanal noch an anderer Stelle in Genfeed verbunden, bleibt der Zugriff bei Google bestehen. In Genfeed erstellte Beiträge bleiben erhalten, und andere Konten auf {platform} sind nicht betroffen.",
+  "disconnectYoutubeAccountDescription": "{account} veröffentlicht nicht mehr für diese Marke. Der Google-Zugriff wird kurz darauf widerrufen, und die gespeicherten Analysen, Kommentare und importierten Videos werden nach 6 Tagen gelöscht, sofern Sie das Konto nicht wieder verbinden. Ist derselbe Kanal noch an anderer Stelle in Genfeed verbunden, bleibt der Zugriff bei Google bestehen. Aus Genfeed gesendete Beiträge, Antworten und Likes bleiben samt YouTube-Links erhalten, und andere Konten auf {platform} sind nicht betroffen.",
   "dmReconnectBadge": "DMs: erneutes Verbinden nötig",
   "dmReconnectHint": "Dieses X-Konto hat keinen Zugriff auf DMs. Klicken Sie, um es erneut zu verbinden und DMs zu aktivieren.",
   "emptyAccountsDescription": "Verbinden Sie ein Social-Konto, um diese Marke an einem Ort zu veröffentlichen und zu verfolgen.",
