@@ -69,6 +69,10 @@ reporting only, a red run opens or comments on the issue "Playwright website is
 red on master", and the next green run closes it. A website spec is therefore
 checked after it merges, not before; run it locally for a website change.
 
+Import `test` from `playwright/e2e/fixtures/website.fixture.ts`. It refuses video
+requests, because the website's pages carry real clips from the production CDN.
+A test that reads or plays a clip sets `test.use({ hasRealVideos: true })`.
+
 ## Server suites on pull requests
 
 API E2E Full and the proactive production turn acceptance also run on pull

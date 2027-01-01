@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../../fixtures/website.fixture';
 
 /**
  * The work that leads the community page. Most clips are 9:16, so a tile wider

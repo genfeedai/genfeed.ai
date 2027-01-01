@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
 import { PRESET_CATALOG } from '../../../../packages/contracts/src/constants/preset-catalog.constant';
 import { presetSlug } from '../../../../packages/contracts/src/constants/preset-slug.constant';
+import { expect, test } from '../../fixtures/website.fixture';
 
 /** The presets that have an example: only these get a card and a page. */
 const published = PRESET_CATALOG.filter((preset) => preset.examples.length > 0);

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../../fixtures/website.fixture';
 
 test.describe('Website Pricing Page', () => {
   test('loads and displays pricing plans', async ({ page }) => {

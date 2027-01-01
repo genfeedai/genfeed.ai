@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/test';
 import { appProducts } from '../../../../apps/marketing/src/data/app-products.data';
+import { expect, test } from '../../fixtures/website.fixture';
 
 async function readJsonLdTypes(
-  page: import('@playwright/test').Page,
+  page: import('../../fixtures/website.fixture').Page,
 ): Promise<string[]> {
   const blocks = await page
     .locator('script[type="application/ld+json"]')

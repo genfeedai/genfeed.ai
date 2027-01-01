@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '../../fixtures/website.fixture';
 
 /**
  * The footer newsletter sign-up is one field with the submit arrow inside it:

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../../fixtures/website.fixture';
 
 test.describe('Website VS Comparison Pages', () => {
   test('VS page template renders correctly', async ({ page }) => {

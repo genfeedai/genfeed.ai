@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../../fixtures/website.fixture';
 
 /**
  * A creator profile that does not exist (or is not public) answers a real 404
@@ -320,6 +320,7 @@ for (const handle of ['genfeedai', 'easyrenderai']) {
   ]) {
     test.describe(`Creator profile: @${handle} videos on a ${viewport.name}`, () => {
       test.use({
+        hasRealVideos: true,
         viewport: { height: viewport.height, width: viewport.width },
       });
 
@@ -388,7 +389,7 @@ for (const handle of ['genfeedai', 'easyrenderai']) {
 }
 
 test.describe('Creator profile: video hover', () => {
-  test.use({ viewport: { height: 900, width: 1440 } });
+  test.use({ hasRealVideos: true, viewport: { height: 900, width: 1440 } });
 
   for (const handle of ['genfeedai', 'easyrenderai']) {
     test(`@${handle} plays a video on hover and offers sound`, async ({
