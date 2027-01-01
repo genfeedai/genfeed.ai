@@ -38,6 +38,11 @@ export interface AnswerLiveCheckInput {
   postId: string;
 }
 
+export interface StoredPostRef {
+  organizationId: string;
+  postId: string;
+}
+
 export interface ResumeAnalyticsAfterReconnectInput {
   brandId: string;
   credentialId: string;
@@ -286,12 +291,11 @@ export class PostAnalyticsCollectionStateService
     }
 
     const seenAt = new Date();
-    const missingSince = post.missingFromPlatformSince ?? seenAt;
-    const isSecondSighting =
-      seenAt.getTime() - missingSince.getTime() >= ANALYTICS_RETRY_DELAY_MS;
-    const removedAt =
-      post.removedFromPlatformAt ??
-      (isSecondSighting && (await isAccountReadable()) ? seenAt : null);
+    const { missingSince, removedAt } = await this.judgeSighting(
+      post,
+      seenAt,
+      isAccountReadable,
+    );
     // The first sighting starts its own count, so earlier failures of another
     // kind cannot delay the check that confirms it.
     const retry = computeAnalyticsRetry(
@@ -324,6 +328,76 @@ export class PostAnalyticsCollectionStateService
       where: scopedWhere(target.organizationId, missedPost),
     });
     if (removedAt && !post.removedFromPlatformAt) {
+      await this.dropPublicResponses();
+    }
+  }
+
+  private async judgeSighting(
+    post: {
+      missingFromPlatformSince: Date | null;
+      removedFromPlatformAt: Date | null;
+    },
+    seenAt: Date,
+    isAccountReadable: () => Promise<boolean>,
+  ): Promise<{ missingSince: Date; removedAt: Date | null }> {
+    const missingSince = post.missingFromPlatformSince ?? seenAt;
+    const isSecondSighting =
+      seenAt.getTime() - missingSince.getTime() >= ANALYTICS_RETRY_DELAY_MS;
+    return {
+      missingSince,
+      removedAt:
+        post.removedFromPlatformAt ??
+        (isSecondSighting && (await isAccountReadable()) ? seenAt : null),
+    };
+  }
+
+  /**
+   * The same two sightings as `markMissing`, for a status check that runs
+   * outside an analytics collection. Resolves true once the post is removed.
+   */
+  async recordStatusMissing(
+    { organizationId, postId }: StoredPostRef,
+    isAccountReadable: () => Promise<boolean>,
+  ): Promise<boolean> {
+    const post = await this.prisma.post.findFirst({
+      select: { missingFromPlatformSince: true, removedFromPlatformAt: true },
+      where: scopedWhere(organizationId, { id: postId }),
+    });
+    if (!post) {
+      return false;
+    }
+    const seenAt = new Date();
+    const { missingSince, removedAt } = await this.judgeSighting(
+      post,
+      seenAt,
+      isAccountReadable,
+    );
+    await this.prisma.post.updateMany({
+      data: {
+        missingFromPlatformSince: missingSince,
+        removedFromPlatformAt: removedAt,
+      },
+      where: scopedWhere(organizationId, { id: postId }),
+    });
+    if (removedAt && !post.removedFromPlatformAt) {
+      await this.dropPublicResponses();
+    }
+    return removedAt !== null;
+  }
+
+  /** The network answered for the post again, so earlier sightings are void. */
+  async recordStatusFound({
+    organizationId,
+    postId,
+  }: StoredPostRef): Promise<void> {
+    const { count } = await this.prisma.post.updateMany({
+      data: { missingFromPlatformSince: null, removedFromPlatformAt: null },
+      where: scopedWhere(organizationId, {
+        id: postId,
+        missingFromPlatformSince: { not: null },
+      }),
+    });
+    if (count > 0) {
       await this.dropPublicResponses();
     }
   }

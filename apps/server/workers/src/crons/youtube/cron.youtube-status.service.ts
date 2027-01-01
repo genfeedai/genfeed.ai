@@ -1,4 +1,6 @@
+import { PostAnalyticsCollectionStateService } from '@api/analytics/services/post-analytics-collection-state.service';
 import { CredentialRefreshTargetMissingException } from '@api/collections/credentials/credential-refresh-rejected.exception';
+import { resolveCurrentCredentialId } from '@api/collections/credentials/utils/same-account.util';
 import { PostEntity } from '@api/collections/posts/entities/post.entity';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
@@ -18,6 +20,7 @@ import {
 } from '@genfeedai/contracts';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
+import { PrismaService } from '@libs/prisma/prisma.service';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import {
@@ -57,6 +60,8 @@ export class CronYoutubeStatusService implements OnModuleInit {
     private readonly publishEventWebhookService: PublishEventWebhookService,
     private readonly schedulerPublishStateService: SchedulerPublishStateService,
     private readonly scheduledPostWorkflowService: ScheduledPostWorkflowService,
+    private readonly prisma: PrismaService,
+    private readonly analyticsCollectionState: PostAnalyticsCollectionStateService,
   ) {}
 
   onModuleInit(): void {
@@ -90,6 +95,7 @@ export class CronYoutubeStatusService implements OnModuleInit {
               OR: [
                 {
                   createdAt: { gte: sevenDaysAgo },
+                  removedFromPlatformAt: null,
                   OR: [
                     {
                       visibility: {
@@ -104,7 +110,10 @@ export class CronYoutubeStatusService implements OnModuleInit {
                 },
                 // A post with a provider id that is still PUBLISHING has no
                 // other owner, so it is reconciled at any age (#10393).
-                { targetExecutionState: TargetExecutionState.PUBLISHING },
+                {
+                  removedFromPlatformAt: null,
+                  targetExecutionState: TargetExecutionState.PUBLISHING,
+                },
                 { publishFinalizations: { some: { completedAt: null } } },
               ],
             },
@@ -178,9 +187,17 @@ export class CronYoutubeStatusService implements OnModuleInit {
     provenance: SystemWorkflowProvenance,
   ): Promise<void> {
     const url = `${this.constructorName} checkPostStatus`;
+    let credentialId: string | null = null;
 
     try {
-      if (!post.credentialId) {
+      // A brand can hold several channels, and only the post's own one can see
+      // its private video.
+      credentialId = await resolveCurrentCredentialId(
+        this.prisma,
+        post.organizationId,
+        post.credentialId ?? null,
+      );
+      if (!credentialId) {
         this.logger.warn(`${url} post ${post.id} has no credential`);
         return;
       }
@@ -190,7 +207,12 @@ export class CronYoutubeStatusService implements OnModuleInit {
         post.organizationId,
         post.brandId,
         post.externalId,
+        credentialId,
       );
+      await this.analyticsCollectionState.recordStatusFound({
+        organizationId: post.organizationId,
+        postId: String(post.id),
+      });
 
       this.logger.log(`${url} post ${post.id} video ${post.externalId}`, {
         privacyStatus: videoStatus.privacyStatus,
@@ -273,28 +295,30 @@ export class CronYoutubeStatusService implements OnModuleInit {
         );
         return;
       }
-      // If video not found on YouTube, mark post as deleted
       const errorMessage = getErrorMessage(error, {
         fallback: String,
         messageSource: 'error-instance',
       });
       if (
-        errorMessage.includes('Video not found') ||
-        errorMessage.includes('status not available')
+        credentialId &&
+        (errorMessage.includes('Video not found') ||
+          errorMessage.includes('status not available'))
       ) {
+        const askedCredentialId = credentialId;
+        const isRemoved =
+          await this.analyticsCollectionState.recordStatusMissing(
+            { organizationId: post.organizationId, postId: String(post.id) },
+            () =>
+              this.youtubeService.isAccountReadable(
+                post.organizationId,
+                post.brandId,
+                askedCredentialId,
+              ),
+          );
         this.logger.warn(
-          `${url} video ${post.externalId} not found on YouTube, marking post as deleted`,
-          { postId: post.id },
+          `${url} video ${post.externalId} not found on YouTube`,
+          { isRemoved, postId: post.id },
         );
-
-        await this.applyStatusTransition(
-          post,
-          'deleted',
-          'Video no longer exists on YouTube - marking post as deleted',
-          'deleted',
-          provenance,
-        );
-
         return;
       }
 
@@ -364,11 +388,6 @@ export class CronYoutubeStatusService implements OnModuleInit {
     if (!post) {
       throw new Error(`YouTube reconciliation post ${postId} not found`);
     }
-    if (input.outcome === 'deleted') {
-      await this.postsService.patch(postId, { isDeleted: true });
-      return true;
-    }
-
     const visibility = String(input.outcome ?? '') as PostVisibility;
     if (!Object.values(PostVisibility).includes(visibility)) {
       throw new Error(`Invalid YouTube visibility transition: ${visibility}`);

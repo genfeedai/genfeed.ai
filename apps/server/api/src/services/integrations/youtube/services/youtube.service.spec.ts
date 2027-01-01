@@ -118,10 +118,12 @@ describe('YoutubeService', () => {
       } as unknown as YoutubeAuthService,
       {
         getVideoMetadata: async (id: string) => ({ id, title: `Video ${id}` }),
-        getVideoStatus: async (_org: string, _brand: string, id: string) => ({
-          id,
-          status: 'processed',
-        }),
+        getVideoStatus: async (
+          _org: string,
+          _brand: string,
+          id: string,
+          credential?: string,
+        ) => ({ credential: credential ?? 'oldest', id, status: 'processed' }),
       } as unknown as YoutubeMetadataService,
       {
         uploadVideo: async (
@@ -279,8 +281,12 @@ describe('YoutubeService', () => {
       title: 'Video abc',
     });
     await expect(
-      service.getVideoStatus('org', 'brand', 'abc'),
-    ).resolves.toEqual({ id: 'abc', status: 'processed' });
+      service.getVideoStatus('org', 'brand', 'abc', 'channel-2'),
+    ).resolves.toEqual({
+      credential: 'channel-2',
+      id: 'abc',
+      status: 'processed',
+    });
     await expect(service.refreshToken('org', 'brand')).resolves.toBe(
       'org/brand/oldest refreshed',
     );

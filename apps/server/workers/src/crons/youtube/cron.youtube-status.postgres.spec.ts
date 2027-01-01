@@ -90,6 +90,8 @@ describe.skipIf(!connection)(
         {} as never,
         {} as never,
         {} as never,
+        prisma as never,
+        {} as never,
       );
       service.onModuleInit();
       const action = actions.get(YOUTUBE_MAINTENANCE_ACTION_IDS.DISCOVER_POSTS);
@@ -228,6 +230,19 @@ describe.skipIf(!connection)(
       expect(ids).not.toContain(deleted);
       expect(ids).not.toContain(otherPlatform);
       expect(ids).not.toContain(noProviderId);
+    });
+
+    it('leaves out posts already marked as removed from YouTube', async () => {
+      const removed = await seedPost({
+        createdAt: daysAgo(1),
+        targetExecutionState: 'publishing',
+      });
+      await prisma.post.update({
+        data: { removedFromPlatformAt: daysAgo(1) },
+        where: { id: removed },
+      });
+
+      expect(await discoveredIds()).not.toContain(removed);
     });
   },
 );

@@ -122,6 +122,8 @@ function createHarness() {
     {
       processPendingPublishedFinalization: vi.fn().mockResolvedValue(true),
     } as never,
+    { credential: { findFirst: async () => null } } as never,
+    { recordStatusFound: async () => undefined } as never,
   );
   service.onModuleInit();
 
