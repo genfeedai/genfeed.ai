@@ -1419,9 +1419,10 @@ export const config = {
     // The outside uptime check (infra/tofu/hosted-saas/uptime.tf) asks for the
     // cached sign-in page about every two seconds, and each request was a
     // function invocation. Anyone can send this user agent, so the exception
-    // covers this public page only.
+    // covers this public page only. Next.js reads this config at build time and
+    // ignores constants, so proxy.test.ts checks it against APP_ROUTES.LOGIN.
     {
-      source: '/login',
+      source: '/(login)',
       missing: [
         { type: 'header', key: 'next-router-prefetch' },
         {
