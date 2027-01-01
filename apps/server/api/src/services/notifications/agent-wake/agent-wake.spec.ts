@@ -162,6 +162,7 @@ describe('AgentWakeController', () => {
   it('shows a superadmin only their own agent, never through another organization', async () => {
     const own = testId('org');
     const user = {
+      brandId: testId('brand'),
       id: testId('user'),
       isSuperAdmin: true,
       organizationId: own,
