@@ -150,6 +150,7 @@ describe('shared media resolver preparation and dispatch', () => {
       node,
     );
   });
+
   it.each([
     [{ aspectRatio: '9:16' }, 1080, 1920],
     [{ aspect_ratio: '3:4' }, 1440, 1920],
@@ -159,7 +160,9 @@ describe('shared media resolver preparation and dispatch', () => {
     [{}, 1920, 1080],
   ])('asks for a video of the named format: %j', (config, width, height) => {
     const { params } = buildVideoGenerationResolverRequest(
-      actionNode('videoGen', { model: 'test/video', ...config }),
+      unwrapExecutableActionNode(
+        actionNode('videoGen', { model: 'test/video', ...config }),
+      ),
       new Map(),
     );
 
