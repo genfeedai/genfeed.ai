@@ -28,7 +28,7 @@ import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { TwitterApi } from 'twitter-api-v2';
 
 /** The library still types four ids at most; X accepts more and it sends them all. */
-export type TwitterMediaIds =
+type TwitterMediaIds =
   | [string]
   | [string, string]
   | [string, string, string]

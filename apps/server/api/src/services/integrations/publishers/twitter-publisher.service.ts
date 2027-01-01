@@ -35,7 +35,6 @@ import {
   TwitterService,
 } from '@api/services/integrations/twitter/services/twitter.service';
 import { downloadTwitterMedia } from '@api/services/integrations/twitter/services/twitter-media-download.util';
-import type { TwitterMediaIds } from '@api/services/integrations/twitter/services/twitter-publishing.service';
 import {
   describeTwitterPublishError,
   isTwitterCreditsDepletedError,
@@ -122,7 +121,7 @@ export class TwitterPublisherService extends BasePublisherService {
   readonly supportsTextOnly = true;
   readonly supportsImages = true;
   readonly supportsVideos = true;
-  readonly supportsCarousel = true;
+  readonly supportsCarousel = true; // Up to 4 images
   readonly supportsThreads = true;
 
   constructor(
@@ -896,7 +895,11 @@ export class TwitterPublisherService extends BasePublisherService {
         this.creditAlerts,
         userClient.v2.tweet(plainTextDescription, {
           media: {
-            media_ids: mediaIds as TwitterMediaIds,
+            media_ids: mediaIds as
+              | [string]
+              | [string, string]
+              | [string, string, string]
+              | [string, string, string, string],
           },
           reply: { in_reply_to_tweet_id: replyToId },
         }),
