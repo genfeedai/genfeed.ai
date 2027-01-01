@@ -1,6 +1,6 @@
 import type { UsageShare } from '@genfeedai/props/ui/feedback/usage-bar.props';
 import { renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useUsageNotice } from './use-usage-notice';
 
 vi.mock('next-intl', async () => {
@@ -27,6 +27,17 @@ function notice(usage: Partial<UsageShare>) {
 }
 
 describe('useUsageNotice', () => {
+  // The reset date shows its time only within the current year.
+  beforeEach(() => {
+    vi.useFakeTimers({
+      now: new Date('2026-11-20T12:00:00.000Z'),
+      toFake: ['Date'],
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('names the weekly limit, when it resets and what to do', () => {
     expect(notice({})).toEqual({
       label: 'Weekly limit reached',
