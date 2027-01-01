@@ -329,6 +329,52 @@ describe('proxy', () => {
     ).toBe(expected);
   });
 
+  const UPTIME_CHECK_USER_AGENT =
+    'Amazon-Route53-Health-Check-Service (ref 00000000; report http://amzn.to/1vsZADi)';
+
+  it.each([
+    [
+      'the uptime check on sign-in',
+      APP_ROUTES.LOGIN,
+      UPTIME_CHECK_USER_AGENT,
+      false,
+    ],
+    ['a visitor on sign-in', APP_ROUTES.LOGIN, 'Mozilla/5.0', true],
+    [
+      'sign-in with a query',
+      `${APP_ROUTES.LOGIN}?callbackUrl=%2Fads`,
+      'Mozilla/5.0',
+      true,
+    ],
+    [
+      'a path below sign-in',
+      APP_ROUTES.LOGIN_START,
+      UPTIME_CHECK_USER_AGENT,
+      true,
+    ],
+    [
+      'a path that starts alike',
+      `${APP_ROUTES.LOGIN}-x`,
+      UPTIME_CHECK_USER_AGENT,
+      true,
+    ],
+    ['a protected page', '/acme/brand/ads', UPTIME_CHECK_USER_AGENT, true],
+    ['the root', '/', UPTIME_CHECK_USER_AGENT, true],
+  ])(
+    'matches the proxy for %s (%s)',
+    async (_label, pathname, userAgent, expected) => {
+      const { config } = await import('./proxy');
+
+      expect(
+        unstable_doesMiddlewareMatch({
+          config,
+          headers: { 'user-agent': userAgent },
+          url: `https://app.genfeed.ai${pathname}`,
+        }),
+      ).toBe(expected);
+    },
+  );
+
   // Every path the proxy canonicalizes must still reach it on a prefetch, or
   // the router would cache the page the click should have been redirected
   // away from.
