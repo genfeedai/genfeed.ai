@@ -1,5 +1,6 @@
 import { CredentialCryptoService } from '@api/collections/credentials/services/credential-crypto.service';
 import { NewsletterProviderEventsService } from '@api/collections/newsletter-sends/services/newsletter-provider-events.service';
+import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { SERVER_TOKENS } from '@api/server.dependencies';
 import { ActivityRecordingModule } from '@api/services/activity-recording/activity-recording.module';
 import { AgentReportDeliveryModule } from '@api/services/agent-reports/agent-report-delivery.module';
@@ -50,7 +51,7 @@ import { Module } from '@nestjs/common';
     AgentWakeTargetsService,
   ],
   imports: [
-    HttpModule,
+    HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS }),
     ActivityRecordingModule,
     AgentReportDeliveryModule,
     ConfigModule,

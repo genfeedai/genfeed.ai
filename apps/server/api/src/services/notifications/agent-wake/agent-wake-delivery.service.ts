@@ -212,7 +212,7 @@ export class AgentWakeDeliveryService {
       throw failure;
     }
     await this.targets.recordOutcome(organizationId, userId, null);
-    return { status: 'delivered' };
+    return { providerMessageId: deliveryId, status: 'delivered' };
   }
 
   private async post(

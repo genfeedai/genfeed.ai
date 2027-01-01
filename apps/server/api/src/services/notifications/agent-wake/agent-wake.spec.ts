@@ -52,7 +52,7 @@ function createWorld() {
     organizationId: ORG,
     userId: USER,
   });
-  const prisma = asPrismaService(createInMemoryPrisma(tables));
+  const prisma = asPrismaService(createInMemoryPrisma(tables) as object);
   const config = asConfigService({
     get: () => 'https://app.example.com',
     tokenEncryptionKey: 'test-encryption-key-for-testing-only',
@@ -175,6 +175,7 @@ describe('AgentWakeDeliveryService', () => {
   it('sends a title, a status and a link with the key as bearer token', async () => {
     await connect();
     await expect(world.delivery.deliver(finishedRun)).resolves.toEqual({
+      providerMessageId: 'delivery-key',
       status: 'delivered',
     });
 

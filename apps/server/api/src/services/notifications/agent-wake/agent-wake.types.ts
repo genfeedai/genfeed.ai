@@ -7,5 +7,5 @@ export interface AgentWakeRecipient {
 }
 
 export type AgentWakeOutcome =
-  | { status: 'delivered' }
+  | { providerMessageId: string; status: 'delivered' }
   | { reason: string; status: 'skipped' };

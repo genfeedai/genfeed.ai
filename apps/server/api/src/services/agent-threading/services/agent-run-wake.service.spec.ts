@@ -78,7 +78,7 @@ function setup(
   const wakes: AgentWakeInput[] = [];
   const logger = createMockLogger();
   const service = new AgentRunWakeService(
-    asPrismaService(createInMemoryPrisma(tables)),
+    asPrismaService(createInMemoryPrisma(tables) as object),
     {
       wakeAgent: async (input: AgentWakeInput) => {
         if (options.recorderFails) throw new Error('database is down');

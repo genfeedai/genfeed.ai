@@ -71,6 +71,7 @@
     "title": "Meinen Agenten wecken",
     "description": "Genfeed meldet Ihrem eigenen Agenten, wenn ein von ihm gestarteter Chat fertig ist, fehlschlägt oder eine Antwort braucht, und wenn ein Beitrag auf Ihre Freigabe wartet oder nicht veröffentlicht werden konnte. Gesendet werden Titel, Status und Link, nie Ihre Inhalte.",
     "link": "Privater Link",
+    "linkPlaceholder": "https://",
     "linkHelp": "Fügen Sie in Grok Bot einer Routine einen Webhook-Auslöser hinzu und kopieren Sie den Link. Andere Agenten funktionieren, wenn sie einen Webhook mit Schlüssel annehmen.",
     "key": "Schlüssel",
     "keyHelp": "Wird verschlüsselt gespeichert und nie wieder angezeigt.",

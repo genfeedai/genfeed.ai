@@ -114,7 +114,7 @@ export default function AgentWakeSection() {
           autoComplete="off"
           id="agent-wake-url"
           onChange={(event) => setUrl(event.target.value)}
-          placeholder="https://"
+          placeholder={translate('linkPlaceholder')}
           type="url"
           value={url}
         />

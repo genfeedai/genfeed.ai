@@ -71,6 +71,7 @@
     "title": "Despertar a mi agente",
     "description": "Genfeed avisa a tu propio agente cuando un chat que inició termina, falla o necesita una respuesta, y cuando una publicación espera tu aprobación o no se puede publicar. Envía un título, un estado y un enlace, nunca tu contenido.",
     "link": "Enlace privado",
+    "linkPlaceholder": "https://",
     "linkHelp": "En Grok Bot, añade un activador webhook a una rutina y copia su enlace. Otros agentes funcionan si aceptan un webhook con clave.",
     "key": "Clave",
     "keyHelp": "Se guarda cifrada y no se vuelve a mostrar.",

@@ -228,12 +228,8 @@ export class WorkflowNotificationDeliveryService {
     deliveryId: string,
     recipient: RecipientDelivery,
   ): Promise<void> {
-    if (recipient.channel === 'push') {
-      await this.deliverPush(deliveryId, recipient);
-      return;
-    }
-    if (recipient.channel === 'agent') {
-      await this.deliverAgentWake(deliveryId, recipient);
+    if (recipient.channel === 'push' || recipient.channel === 'agent') {
+      await this.deliverDirectly(deliveryId, recipient);
       return;
     }
     if (await this.deliverAgentMessagingReport(deliveryId, recipient)) return;
@@ -356,18 +352,24 @@ export class WorkflowNotificationDeliveryService {
     }
   }
 
-  /** Wakes the member's own agent through the link they connected. */
-  private async deliverAgentWake(
+  /** A phone push, or a wake of the member's own agent. */
+  private async deliverDirectly(
     deliveryId: string,
     recipient: RecipientDelivery,
   ): Promise<void> {
     const { organizationId } = recipient;
-    if (!this.agentWakes) {
-      await this.skip(deliveryId, organizationId, 'agent_wake_unavailable');
+    const isAgent = recipient.channel === 'agent';
+    const channel = isAgent ? this.agentWakes : this.pushDelivery;
+    if (!channel) {
+      await this.skip(
+        deliveryId,
+        organizationId,
+        isAgent ? 'agent_wake_unavailable' : 'push_delivery_unavailable',
+      );
       return;
     }
     try {
-      const outcome = await this.agentWakes.deliver(recipient);
+      const outcome = await channel.deliver(recipient);
       if (outcome.status === 'skipped') {
         await this.skip(deliveryId, organizationId, outcome.reason);
         return;
@@ -375,57 +377,19 @@ export class WorkflowNotificationDeliveryService {
       await this.markDelivered(
         deliveryId,
         organizationId,
-        recipient.idempotencyKey,
+        outcome.providerMessageId,
       );
     } catch (error: unknown) {
-      if (error instanceof AgentWakeDeliveryError && !error.retryable) {
+      const isDeliveryError =
+        error instanceof PushDeliveryError ||
+        error instanceof AgentWakeDeliveryError;
+      if (isDeliveryError && !error.retryable) {
         await this.failPermanently(deliveryId, organizationId, error.message);
         return;
       }
       await this.recordFailure(
         deliveryId,
         organizationId,
-        recipient.attemptCount,
-        error,
-      );
-    }
-  }
-
-  private async deliverPush(
-    deliveryId: string,
-    recipient: RecipientDelivery,
-  ): Promise<void> {
-    if (!this.pushDelivery) {
-      await this.skip(
-        deliveryId,
-        recipient.organizationId,
-        'push_delivery_unavailable',
-      );
-      return;
-    }
-    try {
-      const outcome = await this.pushDelivery.deliver(recipient);
-      if (outcome.status === 'skipped') {
-        await this.skip(deliveryId, recipient.organizationId, outcome.reason);
-        return;
-      }
-      await this.markDelivered(
-        deliveryId,
-        recipient.organizationId,
-        outcome.providerMessageId,
-      );
-    } catch (error: unknown) {
-      if (error instanceof PushDeliveryError && !error.retryable) {
-        await this.failPermanently(
-          deliveryId,
-          recipient.organizationId,
-          error.message,
-        );
-        return;
-      }
-      await this.recordFailure(
-        deliveryId,
-        recipient.organizationId,
         recipient.attemptCount,
         error,
       );
