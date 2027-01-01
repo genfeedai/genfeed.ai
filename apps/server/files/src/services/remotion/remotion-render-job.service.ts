@@ -3,6 +3,7 @@ import { statSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { ConfigService } from '@files/config/config.service';
+import { normalizeVideoAudioIfRequested } from '@files/services/ffmpeg/helpers/loudnorm.helper';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { classifyEditorRenderError } from '@files/services/remotion/editor-render-error.util';
 import {
@@ -62,7 +63,7 @@ export class RemotionRenderJobService {
       'editor-render',
       `${ingredientId}-${job.id}`,
     );
-    const outputPath = path.join(tempPath, 'composition.mp4');
+    const compositionPath = path.join(tempPath, 'composition.mp4');
     let lastLoggedProgress = -25;
 
     try {
@@ -84,7 +85,7 @@ export class RemotionRenderJobService {
       });
       await this.remotionRendererService.render(
         params,
-        outputPath,
+        compositionPath,
         (progress) => {
           const percent = Math.round(progress * 100);
           if (percent - lastLoggedProgress >= 25) {
@@ -113,6 +114,12 @@ export class RemotionRenderJobService {
         String(job.id),
       );
 
+      const outputPath = await normalizeVideoAudioIfRequested({
+        ffmpegService: this.ffmpegService,
+        normalizedPath: path.join(tempPath, 'loudnorm.mp4'),
+        outputPath: compositionPath,
+        params: job.data.params,
+      });
       const qualityAssessment = await this.assessExport(outputPath, params);
       const requestedKey = this.s3Service.generateS3Key(
         'videos',

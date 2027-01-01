@@ -143,6 +143,8 @@ export interface VideoProcessingParams {
   loudnessTruePeakDbtp?: number;
   loudnessLra?: number;
   isVoiceChainEnabled?: boolean;
+  /** One gain for the whole soundtrack, so a mixed score stays under the voice. */
+  isMixPreserved?: boolean;
 
   // Caption params
   captionContent?: string;

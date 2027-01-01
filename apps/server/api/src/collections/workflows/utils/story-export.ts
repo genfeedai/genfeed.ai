@@ -35,6 +35,9 @@ export const renderStory = traced(
         params: {
           ...params,
           editorSourceStorageKeys: sourceStorageKeys,
+          // The narrator and the score arrive at whatever level they were recorded.
+          isLoudnormEnabled: true,
+          isMixPreserved: true,
           isPersistedOutputOnly: true,
           editorRender: {
             jobId: id,
