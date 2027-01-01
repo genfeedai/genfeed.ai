@@ -20,7 +20,7 @@ import { ActivityRecorderService } from '@api/services/activity-recording/activi
  *   - getTweetRetweetedBy (success, error)
  *   - getTrends (access-level 403 error, access-level 453 error, generic error)
  *   - sendCommentReplyDm (error propagation)
- *   - uploadMedia (single image success, multi-image success, >4 images error, error propagation)
+ *   - uploadMedia (single image success, multi-image success, >20 images error, error propagation)
  *   - postTweet (success, with reply, error propagation)
  *   - getMediaAnalytics (OAuth2 user-client path, video media type, rate-limit 429 path,
  *                        rate-limit with rateLimit property, non-rate-limit error)
@@ -1421,12 +1421,38 @@ describe('TwitterService (coverage)', () => {
       );
     });
 
-    it('throws when more than 4 images are provided', async () => {
-      const urls = ['a', 'b', 'c', 'd', 'e'];
+    it('publishes 20 images as one tweet, in order', async () => {
+      const ids = Array.from({ length: 20 }, (_, index) => `mid-${index}`);
+      httpService.get.mockReturnValue(of({ data: Buffer.from('img') }));
+      for (const id of ids) mockV2UploadMedia.mockResolvedValueOnce(id);
+      mockV2Tweet.mockResolvedValue({ data: { id: 'tweet-20' } });
+
+      await service.uploadMedia(
+        'org',
+        'brand',
+        ids.map((id) => `https://example.com/${id}.jpg`),
+        'Carousel',
+        'image/jpeg',
+      );
+
+      expect(mockV2Tweet).toHaveBeenCalledTimes(1);
+      expect(mockV2Tweet).toHaveBeenCalledWith(
+        'Carousel',
+        expect.objectContaining({ media: { media_ids: ids } }),
+      );
+    });
+
+    it.each([
+      ['21 images', 21, 'image/jpeg', 'X (Twitter) allows at most 20'],
+      ['5 videos', 5, 'video/mp4', 'X (Twitter) allows at most 4'],
+    ] as const)('refuses %s before uploading anything', async (...args) => {
+      const [, count, mediaType, message] = args;
+      const urls = Array.from({ length: count }, (_, index) => `${index}`);
 
       await expect(
-        service.uploadMedia('org', 'brand', urls, 'Too many', 'image/jpeg'),
-      ).rejects.toThrow('Twitter supports maximum 4 images per tweet');
+        service.uploadMedia('org', 'brand', urls, 'Too many', mediaType),
+      ).rejects.toThrow(message);
+      expect(mockV2UploadMedia).not.toHaveBeenCalled();
     });
 
     it('propagates upload error', async () => {

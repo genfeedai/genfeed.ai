@@ -202,7 +202,7 @@ describe('PostRepurposeService', () => {
     it('rejects incompatible media with an actionable message', async () => {
       postsService.findOne.mockResolvedValue({
         ...baseSourcePost,
-        ingredients: Array.from({ length: 5 }, (_, index) => ({
+        ingredients: Array.from({ length: 21 }, (_, index) => ({
           category: IngredientCategory.IMAGE,
           id: `ingredient_${index}`,
           status: IngredientStatus.GENERATED,

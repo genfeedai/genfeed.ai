@@ -253,7 +253,7 @@ keeps its text quote. The matrix is read from that catalog, never restated:
 |---|---|---|---|---|
 | YouTube, TikTok | held | held | planned | planned |
 | Instagram | planned | planned (3) | planned | planned |
-| X | planned | planned (3, max 4) | planned | held |
+| X | planned | planned (3, max 20) | planned | held |
 | LinkedIn | planned | held | planned | held |
 | hidden or planned channels | `platform_publishing_unavailable` | | | |
 

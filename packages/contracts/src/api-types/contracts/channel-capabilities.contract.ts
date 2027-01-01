@@ -562,7 +562,9 @@ const channelCapabilities = [
     label: 'X (Twitter)',
     media: {
       animated: { supported: true },
-      images: { maxItems: 4, minItems: 1 },
+      // X raised photo posts to 20 in its API spec 2.175. Posts that mix
+      // photos with a video stay at 4 until that is checked against X.
+      images: { maxItems: 20, minItems: 1 },
       kinds: ['image', 'video', 'link', 'carousel'],
       maxItems: 4,
       minItems: 0,

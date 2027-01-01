@@ -40,7 +40,7 @@ describe('carousel-validation', () => {
     it.each([
       ['instagram', 2, 20, 'Instagram'],
       ['tiktok', 2, 35, 'TikTok'],
-      ['twitter', 2, 4, 'X (Twitter)'],
+      ['twitter', 2, 20, 'X (Twitter)'],
       ['linkedin', 2, 20, 'LinkedIn'],
       ['threads', 2, 20, 'Threads'],
     ])(

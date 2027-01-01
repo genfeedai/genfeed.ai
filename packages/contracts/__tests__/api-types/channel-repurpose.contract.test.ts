@@ -249,7 +249,7 @@ describe('repurposePostContent media compatibility', () => {
   test('rejects media counts beyond the target maximum', () => {
     const outcome = repurposePostContent({
       caption: 'Photo dump',
-      media: Array.from({ length: 6 }, (_, index) => ({
+      media: Array.from({ length: 21 }, (_, index) => ({
         id: `asset-${index}`,
         kind: 'image' as const,
       })),
