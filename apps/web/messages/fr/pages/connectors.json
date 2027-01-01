@@ -72,7 +72,7 @@
     "description": "Genfeed prévient votre propre agent quand un chat qu’il a lancé se termine, échoue ou attend une réponse, et quand une publication attend votre validation ou n’a pas pu être publiée. Il envoie un titre, un statut et un lien, jamais votre contenu.",
     "link": "Lien privé",
     "linkPlaceholder": "https://",
-    "linkHelp": "Demandez à Grok Bot de créer une routine avec un déclencheur webhook, puis copiez le lien dans les détails de la routine. Les autres agents fonctionnent s’ils acceptent un webhook avec une clé.",
+    "linkHelp": "Demandez à Grok Bot de créer une routine avec un déclencheur webhook, puis copiez le lien et la clé dans les détails de la routine. Les autres agents fonctionnent s’ils acceptent un webhook avec une clé.",
     "key": "Clé",
     "keyHelp": "Enregistrée chiffrée et jamais réaffichée.",
     "connect": "Connecter",
