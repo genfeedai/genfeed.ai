@@ -19,6 +19,7 @@ describe('YouTube status workflows', () => {
   });
 });
 
+import { PostAnalyticsCollectionStateService } from '@api/analytics/services/post-analytics-collection-state.service';
 import { CredentialRefreshTargetMissingException } from '@api/collections/credentials/credential-refresh-rejected.exception';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
@@ -80,6 +81,11 @@ function youtubeHarness() {
     webhook as never,
     scheduler as never,
     workflow as never,
+    { credential: { findFirst: async () => null } } as never,
+    {
+      recordStatusFound: async () => undefined,
+      recordStatusMissing: async () => false,
+    } as never,
   );
   service.onModuleInit();
   const post = {
@@ -270,6 +276,7 @@ describe('YouTube publication confirmation', () => {
           OR: [
             {
               createdAt: { gte: new Date('2026-09-25T00:00:00Z') },
+              removedFromPlatformAt: null,
               OR: [
                 {
                   visibility: {
@@ -282,7 +289,10 @@ describe('YouTube publication confirmation', () => {
                 },
               ],
             },
-            { targetExecutionState: TargetExecutionState.PUBLISHING },
+            {
+              removedFromPlatformAt: null,
+              targetExecutionState: TargetExecutionState.PUBLISHING,
+            },
             { publishFinalizations: { some: { completedAt: null } } },
           ],
         },
@@ -397,6 +407,7 @@ describe('YouTube publication confirmation', () => {
       { provide: PublishEventWebhookService, useValue: h.webhook },
       { provide: PrismaService, useValue: {} },
       { provide: PostLifecycleService, useValue: {} },
+      { provide: PostAnalyticsCollectionStateService, useValue: {} },
     ];
     @Module({
       providers: dependencies,

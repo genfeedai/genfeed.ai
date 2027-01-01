@@ -179,11 +179,17 @@ export class YoutubeService {
     );
   }
 
-  getVideoStatus(organizationId: string, brandId: string, videoId: string) {
+  getVideoStatus(
+    organizationId: string,
+    brandId: string,
+    videoId: string,
+    credentialId: string,
+  ) {
     return this.metadataService.getVideoStatus(
       organizationId,
       brandId,
       videoId,
+      credentialId,
     );
   }
 

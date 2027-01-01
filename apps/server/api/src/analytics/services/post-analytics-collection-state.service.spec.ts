@@ -1,6 +1,10 @@
 import type { ServerPrisma } from '@api/server.dependencies';
 import type { CacheService } from '@api/services/cache/cache.service';
 import {
+  createInMemoryPrisma,
+  createInMemoryTables,
+} from '@api/shared/testing/in-memory-tables';
+import {
   CredentialPlatform,
   TargetAnalyticsCollectionState,
 } from '@genfeedai/contracts';
@@ -781,6 +785,74 @@ describe('PostAnalyticsCollectionStateService', () => {
           }),
         }),
       );
+    });
+  });
+
+  describe('a status check outside a collection', () => {
+    const post = { organizationId: 'org-1', postId: 'post-1' };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function createStatusWorld() {
+      const tables = createInMemoryTables({});
+      for (const [id, organizationId] of [
+        ['post-1', 'org-1'],
+        ['post-2', 'org-2'],
+      ])
+        tables.insert('post', {
+          id,
+          isDeleted: false,
+          missingFromPlatformSince: null,
+          organizationId,
+          removedFromPlatformAt: null,
+        });
+      const state = new PostAnalyticsCollectionStateService(
+        createInMemoryPrisma(tables) as never,
+      );
+      return { row: (index: number) => tables.table('post')[index], state };
+    }
+
+    it('marks a post as removed on the second miss, and clears it once found', async () => {
+      const { row, state } = createStatusWorld();
+
+      vi.setSystemTime(REQUESTED_AT);
+      expect(await state.recordStatusMissing(post, async () => true)).toBe(
+        false,
+      );
+      expect(row(0)).toMatchObject({
+        missingFromPlatformSince: REQUESTED_AT,
+        removedFromPlatformAt: null,
+      });
+
+      const nextDay = new Date(REQUESTED_AT.getTime() + 24 * 60 * 60_000);
+      vi.setSystemTime(nextDay);
+      expect(await state.recordStatusMissing(post, async () => true)).toBe(
+        true,
+      );
+      expect(row(0)).toMatchObject({ removedFromPlatformAt: nextDay });
+
+      await state.recordStatusFound(post);
+      expect(row(0)).toMatchObject({
+        missingFromPlatformSince: null,
+        removedFromPlatformAt: null,
+      });
+    });
+
+    it('does not touch a post of another organization', async () => {
+      const { row, state } = createStatusWorld();
+
+      await state.recordStatusMissing(
+        { organizationId: 'org-1', postId: 'post-2' },
+        async () => true,
+      );
+
+      expect(row(1)).toMatchObject({ missingFromPlatformSince: null });
     });
   });
 });

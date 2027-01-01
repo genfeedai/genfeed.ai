@@ -123,12 +123,18 @@ describe('YoutubeService — extended coverage', () => {
       const expected = { status: 'uploaded' };
       metadataService.getVideoStatus.mockResolvedValue(expected as never);
 
-      const result = await service.getVideoStatus('org-1', 'brand-1', 'vid-1');
+      const result = await service.getVideoStatus(
+        'org-1',
+        'brand-1',
+        'vid-1',
+        'cred-1',
+      );
 
       expect(metadataService.getVideoStatus).toHaveBeenCalledWith(
         'org-1',
         'brand-1',
         'vid-1',
+        'cred-1',
       );
       expect(result).toBe(expected);
     });
@@ -138,7 +144,7 @@ describe('YoutubeService — extended coverage', () => {
       metadataService.getVideoStatus.mockRejectedValue(err);
 
       await expect(
-        service.getVideoStatus('org', 'brand', 'vid'),
+        service.getVideoStatus('org', 'brand', 'vid', 'cred'),
       ).rejects.toThrow('status fetch failed');
     });
   });
