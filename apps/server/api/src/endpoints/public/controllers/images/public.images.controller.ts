@@ -3,6 +3,7 @@ import {
   publicMediaListing,
   publicMediaOrderBy,
 } from '@api/endpoints/public/utils/public-media-listing.util';
+import { redirectToPublicMedia } from '@api/endpoints/public/utils/public-media-redirect.util';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
@@ -164,8 +165,7 @@ export class PublicImagesController {
           .json({ error: 'Protected public media is unavailable' });
         return;
       }
-      res.set('Cache-Control', 'no-store');
-      res.redirect(302, projection.grant.url);
+      redirectToPublicMedia(res, projection.grant.url);
       return;
     }
 
