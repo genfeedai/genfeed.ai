@@ -400,7 +400,11 @@ describe('hosted SaaS on-demand seed contract', () => {
     },
   );
 
-  const reportNames = ['backfill-report', 'linkedin-credential-report'];
+  const reportNames = [
+    'backfill-report',
+    'linkedin-credential-report',
+    'workflow-audio-setting-report',
+  ];
   const reportBranch = `            ${reportNames.join(' | ')})`;
 
   function packageReport(seed: string, name: string) {
