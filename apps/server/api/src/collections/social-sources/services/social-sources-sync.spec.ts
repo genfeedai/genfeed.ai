@@ -410,6 +410,46 @@ describe('reading the own account again', () => {
     expect(source.lastPostExternalId).toBe('11');
   });
 
+  it.each([
+    ['at Google', { isConnected: false }],
+    ['in Genfeed', { isConnected: false, isDeleted: true }],
+  ])(
+    'reads nothing after access was removed %s, until the channel is connected again',
+    async (_where, login) => {
+      const { source, world } = createSource(
+        { ...OWN, platform: SocialSourcePlatform.YOUTUBE },
+        [evidence],
+      );
+      Object.assign(world.credential, login, {
+        dataDeletionDueAt: new Date('2026-10-20T10:00:00Z'),
+      });
+      const own = await world.sources.findOneScoped('source-1', SCOPE);
+      const since = new Date('2026-09-01T00:00:00Z');
+
+      for (const read of [
+        () => world.sources.syncSource('source-1', SCOPE),
+        () => world.sources.importHistory(own, { limit: 10, since }),
+        () => world.sources.resyncOwnAccount(own),
+      ])
+        await expect(read()).rejects.toMatchObject({ status: 400 });
+      expect((await world.sources.syncBrand(SCOPE)).failures).toHaveLength(1);
+      expect(world.reads).toEqual([]);
+      expect(world.table('sourcePost')).toEqual([]);
+      expect(source).toMatchObject({
+        lastPostExternalId: '9',
+        lastSyncError: expect.stringContaining('Connect it again'),
+      });
+
+      Object.assign(world.credential, {
+        dataDeletionDueAt: null,
+        isConnected: true,
+        isDeleted: false,
+      });
+      await world.sources.syncSource('source-1', SCOPE);
+      expect(world.reads).toHaveLength(1);
+    },
+  );
+
   it('looks for outliers among own posts only', async () => {
     const lookedFor = async (stored: Row) => {
       const { world } = createSource(stored, [evidence]);

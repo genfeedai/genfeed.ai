@@ -75,7 +75,9 @@ describe('SocialSourceOwnAccountResyncWorkflowService', () => {
                 ],
               }),
               expect.objectContaining({
-                credential: { is: { isDeleted: false } },
+                credential: {
+                  is: { dataDeletionDueAt: null, isDeleted: false },
+                },
                 sourceType: 'own-account',
               }),
             ],
@@ -84,7 +86,7 @@ describe('SocialSourceOwnAccountResyncWorkflowService', () => {
       );
     });
 
-    it('leaves out sources whose login or brand is deleted, until the account is connected again', async () => {
+    it('leaves out sources whose login or brand is deleted or lost its access, until the account is connected again', async () => {
       const tables = createInMemoryTables({
         relations: {
           socialSource: {
@@ -102,6 +104,11 @@ describe('SocialSourceOwnAccountResyncWorkflowService', () => {
         id: 'gone-login',
         isDeleted: true,
       });
+      tables.insert('credential', {
+        ...scope,
+        dataDeletionDueAt: new Date('2027-01-26T12:00:00.000Z'),
+        id: 'login-removed-at-google',
+      });
       const addSource = (id: string, brandId: string, credentialId: string) =>
         tables.insert('socialSource', {
           ...scope,
@@ -116,6 +123,7 @@ describe('SocialSourceOwnAccountResyncWorkflowService', () => {
       addSource('connected', 'live-brand', 'live-login');
       const disconnected = addSource('login-gone', 'live-brand', 'gone-login');
       addSource('brand-gone', 'gone-brand', 'live-login');
+      addSource('access-removed', 'live-brand', 'login-removed-at-google');
       const sweep = new SocialSourceOwnAccountResyncWorkflowService(
         asPrismaService(createInMemoryPrisma(tables) as object),
         socialSourcesService as never,

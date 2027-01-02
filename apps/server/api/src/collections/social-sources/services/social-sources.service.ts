@@ -654,6 +654,7 @@ export class SocialSourcesService {
     options: { isHistoryImport?: boolean; limit?: number; since?: Date },
   ): Promise<SocialSourceSyncDocumentResult> {
     try {
+      await this.assertChannelAccess(source);
       // Following wants originals + replies; pure RTs stay out by default.
       // SourceCollector: brand OAuth → app bearer → Apify (per platform).
       // Own-account sources collect as their credential so the official
@@ -783,6 +784,33 @@ export class SocialSourcesService {
       });
       throw error;
     }
+  }
+
+  /**
+   * A dated login lost its YouTube access. The collector would fall back to a
+   * public read of the channel, so the brand's own source is not read at all.
+   */
+  private async assertChannelAccess(
+    source: SocialSourceDocument,
+  ): Promise<void> {
+    if (
+      source.sourceType !== SocialSourceType.OWN_ACCOUNT ||
+      !source.credentialId
+    )
+      return;
+    const ended = await this.prisma.credential.findFirst({
+      select: { id: true },
+      where: scopedWhere(source.organizationId, {
+        dataDeletionDueAt: { not: null },
+        id: source.credentialId,
+        // Disconnecting in the app also deletes the login.
+        isDeleted: undefined,
+      }),
+    });
+    if (ended)
+      throw new BadRequestException(
+        'Genfeed no longer has access to this channel. Connect it again to read its posts.',
+      );
   }
 
   private async ensureBrandAccess(
