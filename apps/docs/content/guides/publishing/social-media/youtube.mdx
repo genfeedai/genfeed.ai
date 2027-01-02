@@ -29,11 +29,10 @@ video from YouTube.
 2. Select **YouTube**
 3. Sign in with your Google account
 4. Select your YouTube channel from the list
-5. Grant the following permissions:
-   - Video uploads
-   - Channel management
-   - Analytics access
-   - Thumbnail uploads
+5. Review Google's permission screen and allow both permissions:
+   - Manage your YouTube videos and comments, which Genfeed uses to upload videos,
+     edit their details, and read and answer comments
+   - View YouTube Analytics reports for your own videos
 
 ## Content Types
 
@@ -70,18 +69,10 @@ YouTube image post that was already scheduled ends as failed with this reason.
    - Category selection
    - Thumbnail selection/upload
 
-### Optimization Tools
-
-- **SEO Assistant**: Suggests titles and tags
-- **Thumbnail Generator**: AI-powered thumbnail creation
-- **Description Templates**: Pre-formatted descriptions
-- **End Screen Generator**: Automatic end screen elements
-
 ### Scheduling Options
 
 - Publish immediately
 - Schedule for specific date/time
-- Set as premiere
 - Private/Unlisted/Public visibility
 
 ### Altered or synthetic content
@@ -91,40 +82,17 @@ Every upload is sent with YouTube's **altered or synthetic content** disclosure
 generated in Genfeed. Set `aiGenerated` to `false` in the post's YouTube settings
 for a real video you uploaded (`check_channel` with `action=capabilities` lists it).
 
-## Analytics Integration
+## Analytics
 
-Track your YouTube performance directly in Genfeed.ai:
+Genfeed shows numbers that YouTube reports for your own channel and videos:
 
-### Key Metrics
+- **Views, likes and comments** on your videos
+- **Average view duration** and **average percentage viewed**, in the channel's health
+  check
 
-- **Views & Watch Time**: Track video performance
-- **Audience Retention**: See where viewers drop off
-- **Traffic Sources**: Understand discovery methods
-- **Demographics**: Know your audience
-- **Revenue**: Monitor monetization (if enabled)
-
-### Performance Reports
-
-- Daily/Weekly/Monthly summaries
-- Best performing videos
-- Subscriber growth trends
-- Engagement rate analysis
-
-## Monetization Support
-
-### Requirements
-
-- 1,000 subscribers
-- 4,000 watch hours (past 12 months)
-- AdSense account linked
-- Follow YouTube monetization policies
-
-### Features
-
-- Revenue tracking
-- Ad placement optimization
-- Sponsorship management tools
-- Merchandise shelf integration
+Genfeed does not calculate its own metrics from YouTube data, so YouTube videos have no
+engagement rate, performance score or outlier score. Revenue, traffic sources and audience
+demographics are only in YouTube Studio.
 
 ## Troubleshooting
 
@@ -161,27 +129,12 @@ Track your YouTube performance directly in Genfeed.ai:
 - "Invalid file format": Convert to MP4
 - "Copyright claim": Review and dispute if needed
 
-## Advanced Features
-
-### Bulk Operations
-
-- Upload multiple videos at once
-- Batch edit descriptions/tags
-- Mass schedule uploads
-- Playlist management
-
-### API Integration
-
-- Custom workflows
-- Automated responses
-- Advanced analytics
-- Third-party tool connections
-
 ## Security Notes
 
 - Genfeed.ai uses OAuth 2.0 for secure authentication
 - We never store your Google password
-- Revoke access anytime in Google account settings
+- Disconnect the channel in Genfeed, or remove Genfeed's access in your Google Account, at
+  any time. The [privacy policy](https://genfeed.ai/privacy) says what is deleted and when.
 - Limited permissions requested for safety
 
 ## Need Help?
