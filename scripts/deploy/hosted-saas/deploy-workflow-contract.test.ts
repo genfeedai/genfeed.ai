@@ -382,7 +382,21 @@ describe('hosted SaaS on-demand seed contract', () => {
     );
   });
 
-  test.each(['articles', 'reference-data-sync', 'model-registry-retirement'])(
+  test('the audio setting repair is live only when asked', async () => {
+    const seed = await workflow('seed-hosted-saas.yml');
+
+    expect(seed).toContain('          - workflow-audio-setting-repair');
+    expect(seed).toMatch(
+      /workflow-audio-setting-repair\)[\s\S]*reference_data_sync_task_definition_arn[\s\S]*--repair-workflow-audio\)\n\s+if \[ "\$\{LIVE\}" = "true" \]; then\n\s+repair_args\+=\(--live\)/,
+    );
+  });
+
+  test.each([
+    'articles',
+    'reference-data-sync',
+    'model-registry-retirement',
+    'workflow-audio-setting-repair',
+  ])(
     'the %s override loop hands every argument to the task runner in equals form',
     async (seedName) => {
       const seed = await workflow('seed-hosted-saas.yml');
@@ -400,11 +414,7 @@ describe('hosted SaaS on-demand seed contract', () => {
     },
   );
 
-  const reportNames = [
-    'backfill-report',
-    'linkedin-credential-report',
-    'workflow-audio-setting-report',
-  ];
+  const reportNames = ['backfill-report', 'linkedin-credential-report'];
   const reportBranch = `            ${reportNames.join(' | ')})`;
 
   function packageReport(seed: string, name: string) {
