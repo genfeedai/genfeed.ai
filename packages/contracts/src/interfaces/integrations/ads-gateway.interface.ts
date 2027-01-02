@@ -274,6 +274,8 @@ export interface IAdsAdapter {
       id: string;
       name: string;
       metric: string;
+      /** Delivery status, when the platform sends it with the ranking. */
+      status?: string;
       value: number;
       insights: UnifiedInsights;
     }>

@@ -553,6 +553,7 @@ describe('GoogleAdsAdapter', () => {
         id: '2',
         metric: 'ctr',
         name: 'Campaign Two',
+        status: 'ENABLED',
         value: 3,
       }),
     );

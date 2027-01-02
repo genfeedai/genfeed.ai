@@ -305,7 +305,7 @@ describe('AdsResearchService', () => {
     expect(result.metrics).toEqual({});
     expect(result.metricLabel).toBe('Estimated reach');
     expect(result.metricValue).toBe(4200);
-    expect(result.sourceLabel).not.toBe('Public niche winner');
+    expect(result.sourceLabel).not.toBe('Public ad');
   });
 
   it('scores how long an archive creative ran up to researchObservedAt and exposes observedAt and versionCount (#3537, #12361)', async () => {
@@ -432,7 +432,7 @@ describe('AdsResearchService', () => {
     expect(result).toMatchObject({
       metricLabel: 'Performance score',
       metricValue: 91,
-      sourceLabel: 'Public niche winner',
+      sourceLabel: 'Public ad',
       usagePolicy: 'remix_allowed',
     });
     expect(result.metrics).toMatchObject({ ctr: 0.04, roas: 3.4 });
