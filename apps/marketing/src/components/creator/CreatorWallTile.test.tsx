@@ -92,7 +92,9 @@ describe('CreatorWallTile', () => {
     });
 
     const video = container.querySelector('video');
-    expect(video?.getAttribute('src')).toMatch(/\/media\/v\/video#t=0\.1$/);
+    expect(video?.getAttribute('src')).toMatch(
+      /\/media\/v\/video\?size=tile#t=0\.1$/,
+    );
     expect(video?.getAttribute('src')).not.toContain('Signature');
   });
 

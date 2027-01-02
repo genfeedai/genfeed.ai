@@ -39,6 +39,18 @@ export function postMediaVideoPath(
   return `${creatorPostPath(handle, postId)}/media/${encodeURIComponent(mediaId)}/video`;
 }
 
+/**
+ * The same address for a tile: it answers with the small copy, or the full one
+ * while there is no small copy yet. The time draws a first frame that is not black.
+ */
+export function postMediaTileVideoPath(
+  handle: string,
+  postId: string,
+  mediaId: string,
+): string {
+  return `${postMediaVideoPath(handle, postId, mediaId)}?size=tile#t=0.1`;
+}
+
 /** A `srcset` over every width, for the browser to choose from. */
 export function postMediaSrcSet(
   handle: string,

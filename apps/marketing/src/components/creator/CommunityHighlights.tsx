@@ -2,7 +2,7 @@ import { brandAvatarSrc } from '@data/brand-avatar';
 import {
   postMediaRenditionPath,
   postMediaSrcSet,
-  postMediaVideoPath,
+  postMediaTileVideoPath,
 } from '@data/post-media-rendition';
 import {
   creatorPostPath,
@@ -61,7 +61,7 @@ function HighlightTile({
         {media.kind === 'video' ? (
           <CreatorTileVideo
             isFilled
-            src={`${postMediaVideoPath(handle, post.id, media.id)}#t=0.1`}
+            src={postMediaTileVideoPath(handle, post.id, media.id)}
           />
         ) : (
           // biome-ignore lint/performance/noImgElement: next/image is off site-wide (no per-image billing); the rendition route resizes instead.

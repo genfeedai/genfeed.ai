@@ -7,6 +7,6 @@ export class PreparePublicMediaDto {
 
 export class PublicMediaGrantQueryDto {
   @IsOptional()
-  @IsIn(['public-share', 'public-og'])
-  purpose?: 'public-share' | 'public-og';
+  @IsIn(['public-share', 'public-og', 'public-tile'])
+  purpose?: 'public-share' | 'public-og' | 'public-tile';
 }

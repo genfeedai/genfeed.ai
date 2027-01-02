@@ -113,7 +113,7 @@ export class IngredientsService<
 
   public static async publicGrant(
     id: string,
-    purpose: 'public-share' | 'public-og',
+    purpose: 'public-share' | 'public-og' | 'public-tile',
     signal: AbortSignal,
   ): Promise<MediaDeliveryGrant> {
     const response = await axios.get<JsonApiResponseDocument>(

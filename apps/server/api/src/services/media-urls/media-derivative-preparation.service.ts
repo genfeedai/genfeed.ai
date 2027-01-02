@@ -84,7 +84,7 @@ export class MediaDerivativePreparationService {
   /** Public reads may enqueue one missing durable variant, never render inline. */
   async enqueuePublicMissing(
     ingredientIds: readonly string[],
-    purpose: 'public-share' | 'public-og',
+    purpose: 'public-share' | 'public-og' | 'public-tile',
   ): Promise<void> {
     if (!this.isEnabled()) return;
     const sources = (
