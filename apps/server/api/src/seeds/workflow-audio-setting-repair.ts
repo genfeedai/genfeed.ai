@@ -13,7 +13,6 @@ import {
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Prisma } from '@genfeedai/prisma';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
-import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { traced } from '@libs/tracing/traced';
 
 /** More than this was never counted, so a live run stops before it writes. */
@@ -48,9 +47,10 @@ export const repairWorkflowAudioSetting = traced(
   async (prisma: PrismaService, isLive: boolean): Promise<number> => {
     // sql-risk-audit: ignore raw-sql-review -- One-off operator repair: one pass over current versions, capped at one row more than the limit.
     // tenant-scope-ignore: one-off operator repair across organizations; every write below is scoped to the row's own organization
-    const affected = await runHandledRawSql('organization-wide', () =>
-      prisma.$queryRaw<Array<{ id: string; organizationId: string }>>(
-        Prisma.sql`
+    const affected = await prisma.$queryRaw<
+      Array<{ id: string; organizationId: string }>
+    >(
+      Prisma.sql`
           SELECT w."id", w."organizationId"
           FROM "workflows" w
           JOIN "workflow_versions" v ON v."id" = w."currentVersionId"
@@ -61,7 +61,6 @@ export const repairWorkflowAudioSetting = traced(
             )
           ORDER BY w."id"
           LIMIT ${MAX_WORKFLOWS + 1}`,
-      ),
     );
     if (!isLive) return affected.length;
     if (affected.length > MAX_WORKFLOWS)
