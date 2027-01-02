@@ -8,6 +8,7 @@ import {
   resolveAdsLaunchObjectives,
   toPlatformLabel,
 } from '@api/endpoints/ads-research/ads-launch-goals.util';
+import { readConnectedAdDetail } from '@api/endpoints/ads-research/ads-research-connected-detail.util';
 import { parseAdsResearchNumber } from '@api/endpoints/ads-research/ads-research-metrics.util';
 import {
   buildAdsResearchAdPack,
@@ -649,48 +650,7 @@ export class AdsResearchService {
       caller,
     );
     const adapter = this.adsGatewayService.getAdapter(params.platform);
-    const [ads, topPerformers] = await Promise.all([
-      adapter.listAds(context),
-      adapter.getTopPerformers(context, {
-        limit: 25,
-        metric: 'performanceScore',
-      }),
-    ]);
-
-    const ad = ads.find((item) => item.id === params.adId);
-    if (!ad) {
-      return null;
-    }
-
-    const topMatch = topPerformers.find((item) => item.id === params.adId);
-    const base = mapConnectedResearchItem({
-      ad,
-      adAccountId: params.adAccountId,
-      channel: params.channel,
-      credentialId: params.credentialId,
-      insightMetric: topMatch?.metric,
-      loginCustomerId: params.loginCustomerId,
-      metricValue: topMatch?.value,
-      name: topMatch?.name || ad.name,
-      platform: params.platform as AdsResearchPlatform,
-      sourceId: params.adId,
-      topInsights: topMatch?.insights,
-    });
-
-    return {
-      ...base,
-      creative: {
-        body: ad.creative?.body,
-        cta: ad.creative?.callToAction,
-        headline: ad.creative?.title,
-        imageUrls: ad.creative?.imageUrl ? [ad.creative.imageUrl] : [],
-        landingPageUrl: ad.creative?.linkUrl,
-        videoUrls:
-          params.platform === AdsPlatform.GOOGLE && ad.creative?.videoId
-            ? [`https://www.youtube.com/watch?v=${ad.creative.videoId}`]
-            : [],
-      },
-    };
+    return readConnectedAdDetail(adapter, context, params);
   }
 
   private async mapPublicItem(

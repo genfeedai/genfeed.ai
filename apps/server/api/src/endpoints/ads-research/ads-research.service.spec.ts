@@ -585,6 +585,146 @@ describe('AdsResearchService', () => {
     expect(workflowsService.createWorkflow).not.toHaveBeenCalled();
   });
 
+  describe.each([AdsPlatform.GOOGLE, AdsPlatform.TIKTOK] as const)(
+    'a campaign listed for %s',
+    (platform) => {
+      const credentialId = testId('credential');
+      const scope = {
+        adAccountId: 'account-1',
+        credentialId,
+        platform,
+        source: 'my_accounts' as const,
+      };
+      const insights = {
+        clicks: 40,
+        cpc: 1,
+        cpm: 33,
+        ctr: 3.33,
+        dateStart: '2026-12-01',
+        dateStop: '2026-12-31',
+        impressions: 1200,
+        platform,
+        spend: 40,
+      };
+      const buildAd = (id: string, adSetId: string, title: string) => ({
+        adSetId,
+        creative: { body: `${title} body`, title },
+        id,
+        name: title,
+        platform,
+        status: 'ENABLED',
+      });
+      const adapter = {
+        getCampaignInsights: vi.fn(),
+        getTopPerformers: vi.fn(),
+        listAds: vi.fn(),
+        listAdSets: vi.fn(),
+        listCampaigns: vi.fn(),
+      };
+
+      beforeEach(() => {
+        credentialsService.findOne.mockResolvedValue({
+          accessToken: 'sealed-token',
+        });
+        adapter.listCampaigns.mockResolvedValue([
+          { id: 'campaign-1', name: 'Spring', platform, status: 'PAUSED' },
+        ]);
+        adapter.listAdSets.mockResolvedValue([
+          { campaignId: 'campaign-1', id: 'set-1', name: 'Set', platform },
+        ]);
+        adapter.listAds.mockResolvedValue([
+          buildAd('ad-9', 'set-9', 'Other campaign'),
+          buildAd('ad-1', 'set-1', 'Spring offer'),
+        ]);
+        adapter.getTopPerformers.mockResolvedValue([
+          {
+            id: 'campaign-1',
+            insights,
+            metric: 'ctr',
+            name: 'Spring',
+            value: 3.33,
+          },
+        ]);
+        adapter.getCampaignInsights.mockResolvedValue(insights);
+        adsGatewayService.getAdapter.mockReturnValue(adapter);
+      });
+
+      it('opens from the list with its own status, results and creative', async () => {
+        const list = await service.listAds('org-1', scope);
+        const detail = await service.getAdDetail('org-1', {
+          ...scope,
+          id: list.connectedAds[0].sourceId,
+        });
+
+        expect(detail).toMatchObject({
+          campaignId: 'campaign-1',
+          campaignName: 'Spring',
+          creative: { body: 'Spring offer body', headline: 'Spring offer' },
+          metrics: { clicks: 40, impressions: 1200 },
+          sourceId: 'campaign-1',
+          status: 'PAUSED',
+          title: 'Spring',
+        });
+        expect(detail.explanation).toContain('This campaign is paused');
+      });
+
+      it('builds an ad pack from the creative of the campaign', async () => {
+        const pack = await service.generateAdPack('org-1', {
+          ...scope,
+          adId: 'campaign-1',
+          userId: 'user-1',
+        });
+
+        expect(pack.headlines[0]).toBe('your brand: Spring offer');
+      });
+
+      it('reads the results of a campaign outside the ranking', async () => {
+        adapter.getTopPerformers.mockResolvedValue([]);
+
+        const detail = await service.getAdDetail('org-1', {
+          ...scope,
+          id: 'campaign-1',
+        });
+
+        expect(detail.metrics).toMatchObject({ clicks: 40, impressions: 1200 });
+      });
+
+      it('prefers a running ad over a paused one for the creative', async () => {
+        adapter.listAds.mockResolvedValue([
+          { ...buildAd('ad-2', 'set-1', 'Old offer'), status: 'PAUSED' },
+          buildAd('ad-1', 'set-1', 'Spring offer'),
+        ]);
+
+        const detail = await service.getAdDetail('org-1', {
+          ...scope,
+          id: 'campaign-1',
+        });
+
+        expect(detail.creative.headline).toBe('Spring offer');
+      });
+
+      it('opens a campaign that has no ads yet', async () => {
+        adapter.listAdSets.mockResolvedValue([]);
+
+        const detail = await service.getAdDetail('org-1', {
+          ...scope,
+          id: 'campaign-1',
+        });
+
+        expect(detail.title).toBe('Spring');
+        expect(detail.creative.headline).toBeUndefined();
+      });
+
+      it('still refuses an id the ad account does not have', async () => {
+        await expect(
+          service.getAdDetail('org-1', { ...scope, id: 'campaign-2' }),
+        ).rejects.toThrow('Connected ad campaign-2 was not found');
+        expect(adapter.listAdSets).not.toHaveBeenCalled();
+        expect(adapter.getCampaignInsights).not.toHaveBeenCalled();
+      });
+    },
+  );
+
   describe('a caller limited to some brands', () => {
     const credentialId = testId('credential');
     const connectedAd = {
