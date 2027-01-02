@@ -6,7 +6,11 @@ import {
   normalizeAdsResearchPlatform,
   resolveAdsItemLongevity,
 } from '@api/endpoints/ads-research/ads-research-presentation.util';
-import { AdsChannel, AdsPlatform } from '@genfeedai/contracts/interfaces';
+import {
+  AdsChannel,
+  AdsPlatform,
+  isAdsResearchPlatform,
+} from '@genfeedai/contracts/interfaces';
 import type { AdsResearchDetail } from '@genfeedai/contracts/interfaces/integrations/ads-research.interface';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -236,7 +240,7 @@ describe('mapConnectedResearchItem explanation', () => {
     impressions: 0,
     spend: 0,
   };
-  const platforms = Object.values(AdsPlatform);
+  const platforms = Object.values(AdsPlatform).filter(isAdsResearchPlatform);
   const explain = (
     overrides: Partial<Parameters<typeof mapConnectedResearchItem>[0]>,
   ) =>
