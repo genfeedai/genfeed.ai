@@ -216,13 +216,118 @@ describe('mapConnectedResearchItem', () => {
   );
 });
 
+describe('mapConnectedResearchItem explanation', () => {
+  const insights = {
+    clicks: 40,
+    cpc: 2.25,
+    cpm: 75,
+    ctr: 3.33,
+    dateStart: '2026-12-01',
+    dateStop: '2026-12-31',
+    impressions: 1200,
+    spend: 90,
+  };
+  const zeros = {
+    ...insights,
+    clicks: 0,
+    cpc: 0,
+    cpm: 0,
+    ctr: 0,
+    impressions: 0,
+    spend: 0,
+  };
+  const platforms = Object.values(AdsPlatform);
+  const explain = (
+    overrides: Partial<Parameters<typeof mapConnectedResearchItem>[0]>,
+  ) =>
+    mapConnectedResearchItem({ ...connectedInput, ...overrides }).explanation;
+  const ad = (status: string, platform: AdsPlatform = AdsPlatform.META) => ({
+    adSetId: 'set-1',
+    id: 'ad-1',
+    name: 'Ad',
+    platform,
+    status,
+  });
+
+  it.each(platforms)(
+    'claims no performance on %s without results',
+    (platform) => {
+      for (const topInsights of [undefined, zeros]) {
+        const text = explain({ metricValue: 0, platform, topInsights });
+        expect(text).toContain('no reported results');
+        expect(text).not.toContain('performing well');
+      }
+    },
+  );
+
+  it.each(platforms)(
+    'claims performance on %s when it paid back',
+    (platform) => {
+      expect(
+        explain({
+          ad: ad('ACTIVE', platform),
+          platform,
+          topInsights: { ...insights, roas: 2.4 },
+        }),
+      ).toMatch(
+        /^This ad is performing well in .*returned 2\.40x its ad spend\./,
+      );
+    },
+  );
+
+  it('says a paused Google campaign with no results is paused', () => {
+    const item = mapConnectedResearchItem({
+      ...connectedInput,
+      metricValue: 0,
+      platform: AdsPlatform.GOOGLE,
+      status: 'PAUSED',
+      topInsights: zeros,
+    });
+
+    expect(item.status).toBe('PAUSED');
+    expect(item.explanation).toBe(
+      'This campaign is paused in your connected Google Ads account. It has no reported results, so there is nothing to judge its performance on yet.',
+    );
+  });
+
+  it.each([
+    ['PAUSED', 'is paused'],
+    ['DISABLE', 'is paused'],
+    ['ARCHIVED', 'is no longer running'],
+    ['REMOVED', 'is no longer running'],
+  ])('never says a %s ad performs well now', (status, expected) => {
+    const text = explain({
+      ad: ad(status),
+      topInsights: { ...insights, roas: 2.4 },
+    });
+
+    expect(text).toContain(expected);
+    expect(text).toContain('returned 2.40x its ad spend');
+    expect(text).not.toContain('performing well');
+  });
+
+  it.each([undefined, 0, 0.5, 1])(
+    'shows delivery without a verdict when ROAS is %s',
+    (roas) => {
+      const text = explain({
+        ad: ad('ACTIVE'),
+        topInsights: { ...insights, roas },
+      });
+
+      expect(text).toContain('1,200 impressions and 40 clicks');
+      expect(text).toContain('do not show that it performs well');
+      expect(text).not.toContain('performing well');
+    },
+  );
+});
+
 describe('buildAdsResearchAdPack', () => {
   it('keeps fallback copy and a review-required campaign recipe', () => {
     const pack = buildAdsResearchAdPack({ ad: detail() });
 
     expect(pack.cta).toBe('Learn more');
     expect(pack.headlines).toEqual([
-      'your brand: Winning angle',
+      'your brand: Main angle',
       'Why your niche buyers switch to your brand',
       'your brand without the usual your niche friction',
     ]);
@@ -318,7 +423,7 @@ describe('buildAdsResearchExplanation', () => {
         roas: 2.345,
       }),
     ).toBe(
-      'This Meta Ads ad is outperforming peers in the fitness niche with a 1.24% CTR signal and 2.35x ROAS . The strongest reusable patterns here are Proof, Offer.',
+      'This Meta Ads ad in the fitness niche reports a 1.24% CTR and 2.35x ROAS. Patterns to reuse from similar ads: Proof, Offer.',
     );
   });
 
@@ -332,7 +437,7 @@ describe('buildAdsResearchExplanation', () => {
           platform: AdsPlatform.X,
           roas: signal,
         }),
-      ).toBe('This X Ads ad is outperforming peers.');
+      ).toBe('This X Ads ad has no reported CTR or ROAS.');
     },
   );
 });

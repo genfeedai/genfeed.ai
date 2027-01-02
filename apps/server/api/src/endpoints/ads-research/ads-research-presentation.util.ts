@@ -15,11 +15,16 @@ import type {
 } from '@genfeedai/contracts/interfaces/integrations/ads-research.interface';
 import { resolvePaidCreativeLongevity } from '@genfeedai/integrations/ads';
 
+const PAUSED_STATUSES = new Set(['PAUSED', 'DISABLE']);
+const ENDED_STATUSES = new Set(['ARCHIVED', 'DELETED', 'REMOVED']);
+
 interface ConnectedItemParams {
   platform: AdsResearchPlatform;
   sourceId: string;
   name?: string;
   ad?: UnifiedAd;
+  /** Status of the ranked entity when it is a campaign and not one of `ad`. */
+  status?: string;
   topInsights?: {
     spend: number;
     impressions: number;
@@ -42,6 +47,59 @@ interface ConnectedItemParams {
   channel?: AdsChannel;
 }
 
+/**
+ * Says only what the account reported. An ad "performs well" when it returned
+ * more than it cost; every other number is shown without a verdict.
+ */
+function buildConnectedExplanation(
+  params: ConnectedItemParams,
+  status: string | undefined,
+): string {
+  // Google and TikTok rank campaigns, which never match an entry of the ad list.
+  const isCampaign =
+    !params.ad &&
+    (params.platform === AdsPlatform.GOOGLE ||
+      params.platform === AdsPlatform.TIKTOK);
+  const subject = isCampaign ? 'This campaign' : 'This ad';
+  const account = `your connected ${toPlatformLabel(params.platform)} account`;
+  const normalizedStatus = status?.toUpperCase() ?? '';
+  const isPaused = PAUSED_STATUSES.has(normalizedStatus);
+  const isStopped = isPaused || ENDED_STATUSES.has(normalizedStatus);
+  const stoppedIntro = `${subject} is ${
+    isPaused ? 'paused' : 'no longer running'
+  } in ${account}.`;
+
+  const {
+    clicks = 0,
+    impressions = 0,
+    roas = 0,
+    spend = 0,
+  } = params.topInsights ?? {};
+
+  if (!(impressions > 0 || clicks > 0 || spend > 0)) {
+    const noResults = 'there is nothing to judge its performance on yet.';
+    return isStopped
+      ? `${stoppedIntro} It has no reported results, so ${noResults}`
+      : `${subject} has no reported results in ${account}, so ${noResults}`;
+  }
+
+  if (spend > 0 && roas > 1) {
+    const returned = `returned ${roas.toFixed(2)}x its ad spend`;
+    const advice =
+      'Keep the core angle, tighten the promise, and adapt the proof for your brand before launch.';
+    return isStopped
+      ? `${stoppedIntro} It ${returned} in the reported period. ${advice}`
+      : `${subject} is performing well in ${account}: it ${returned}. ${advice}`;
+  }
+
+  const results = `${impressions.toLocaleString('en-US')} impressions and ${clicks.toLocaleString('en-US')} clicks`;
+  const caution =
+    'These numbers alone do not show that it performs well, so check its results before you reuse the angle.';
+  return isStopped
+    ? `${stoppedIntro} It had ${results} in the reported period. ${caution}`
+    : `${subject} had ${results} in ${account}. ${caution}`;
+}
+
 export function mapConnectedResearchItem(
   params: ConnectedItemParams,
 ): AdsResearchItem {
@@ -58,6 +116,7 @@ export function mapConnectedResearchItem(
           ? AdsChannel.YOUTUBE
           : AdsChannel.SEARCH
       : AdsChannel.ALL;
+  const status = params.ad?.status ?? params.status;
 
   return {
     accountId: params.adAccountId,
@@ -67,9 +126,7 @@ export function mapConnectedResearchItem(
     channel,
     credentialId: params.credentialId,
     cta: creative?.callToAction,
-    explanation: `This ad is performing well in your connected ${toPlatformLabel(
-      params.platform,
-    )} account. Keep the core angle, tighten the promise, and adapt the proof for your brand before launch.`,
+    explanation: buildConnectedExplanation(params, status),
     headline: creative?.title,
     id: `connected:${params.platform}:${params.sourceId}`,
     imageUrls: creative?.imageUrl ? [creative.imageUrl] : [],
@@ -95,7 +152,7 @@ export function mapConnectedResearchItem(
     source: 'my_accounts',
     sourceId: params.sourceId,
     sourceLabel: 'Connected account',
-    status: params.ad?.status,
+    status,
     title: params.name || params.ad?.name || 'Connected ad',
     videoUrls: videoUrl ? [videoUrl] : [],
   };
@@ -114,7 +171,7 @@ export function buildAdsResearchAdPack(params: {
   const objective =
     params.objective || params.ad.campaignObjective || 'Conversions';
   const channel = params.channel || params.ad.channel || AdsChannel.ALL;
-  const sourceHeadline = params.ad.headline?.trim() || 'Winning angle';
+  const sourceHeadline = params.ad.headline?.trim() || 'Main angle';
   const sourceBody = params.ad.body?.trim() || 'Strong proof-based ad copy';
   const sourceCta = params.ad.cta?.trim() || 'Learn more';
   const niche = params.industry || params.ad.industry || 'your niche';
@@ -125,7 +182,7 @@ export function buildAdsResearchAdPack(params: {
   return {
     assetCreativeBrief: `Build a ${toPlatformLabel(
       params.ad.platform,
-    )} creative for ${brandName} in ${niche}. Keep the winning angle from "${sourceHeadline}", make the promise clearer, add brand-specific proof, and leave space for a direct CTA.${harnessSuffix}`,
+    )} creative for ${brandName} in ${niche}. Keep the main angle from "${sourceHeadline}", make the promise clearer, add brand-specific proof, and leave space for a direct CTA.${harnessSuffix}`,
     campaignRecipe: {
       budgetStrategy:
         params.ad.platform === AdsPlatform.GOOGLE
@@ -163,31 +220,34 @@ export function buildAdsResearchExplanation(params: {
   roas?: number;
   patterns: Array<{ label: string }>;
 }): string {
-  const parts = [
-    `This ${toPlatformLabel(params.platform)} ad is outperforming peers`,
-  ];
-
-  if (params.industry) {
-    parts.push(`in the ${params.industry} niche`);
-  }
+  const subject = `This ${toPlatformLabel(params.platform)} ad${
+    params.industry ? ` in the ${params.industry} niche` : ''
+  }`;
+  const signals: string[] = [];
 
   if (typeof params.ctr === 'number' && params.ctr > 0) {
-    parts.push(`with a ${params.ctr.toFixed(2)}% CTR signal`);
+    signals.push(`a ${params.ctr.toFixed(2)}% CTR`);
   }
 
   if (typeof params.roas === 'number' && params.roas > 0) {
-    parts.push(`and ${params.roas.toFixed(2)}x ROAS`);
+    signals.push(`${params.roas.toFixed(2)}x ROAS`);
   }
 
+  const sentences = [
+    signals.length > 0
+      ? `${subject} reports ${signals.join(' and ')}.`
+      : `${subject} has no reported CTR or ROAS.`,
+  ];
+
   if (params.patterns.length > 0) {
-    parts.push(
-      `. The strongest reusable patterns here are ${params.patterns
+    sentences.push(
+      `Patterns to reuse from similar ads: ${params.patterns
         .map((pattern) => pattern.label)
-        .join(', ')}`,
+        .join(', ')}.`,
     );
   }
 
-  return `${parts.join(' ')}.`;
+  return sentences.join(' ');
 }
 
 export function normalizeAdsResearchPlatform(

@@ -605,6 +605,7 @@ export class AdsResearchService {
             insights: undefined,
             metric: undefined,
             name: ad.name,
+            status: ad.status,
             value: undefined,
           }));
     return ranked.map((performer) =>
@@ -619,6 +620,7 @@ export class AdsResearchService {
         name: performer.name,
         platform: filters.platform,
         sourceId: performer.id,
+        status: performer.status,
         topInsights: performer.insights,
       }),
     );
@@ -768,12 +770,12 @@ export class AdsResearchService {
       sourceId: String(
         item.externalAdId || item.externalCampaignId || item.id || '',
       ),
-      sourceLabel: 'Public niche winner',
+      sourceLabel: 'Public ad',
       status: item.campaignStatus as string | undefined,
       title:
         (item.campaignName as string | undefined) ||
         (item.headlineText as string | undefined) ||
-        'Top performing ad',
+        'Public ad',
       usagePolicy: 'remix_allowed',
       versionCount: resolveAdsItemVersionCount(item),
       videoUrls,

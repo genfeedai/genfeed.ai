@@ -410,6 +410,7 @@ export class GoogleAdsAdapter implements IAdsAdapter {
       id: string;
       name: string;
       metric: string;
+      status?: string;
       value: number;
       insights: UnifiedInsights;
     }>
@@ -444,6 +445,7 @@ export class GoogleAdsAdapter implements IAdsAdapter {
           insights,
           metric,
           name: campaign.name,
+          status: campaign.status,
           value,
         };
       }),
