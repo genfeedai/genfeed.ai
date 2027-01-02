@@ -23,11 +23,6 @@ run-name: Seed hosted SaaS | ${{ inputs.seed }} | ${{ inputs.live && 'live' || '
 #                        isHighlighted go false. The dry run lists each row it
 #                        would change and writes nothing; live applies it. A row
 #                        holding a category default is listed and left.
-#   workflow-audio-setting-repair
-#                        One-time (#15387): saves a corrected version of each
-#                        workflow whose video step holds `generateAudio`, which
-#                        its run refuses. The dry run only counts them. Live
-#                        stops above 50 and is idempotent.
 #   backfill-report      Read-only: prints the newest data_backfills rows (the
 #                        report each batched backfill migration writes).
 #   linkedin-credential-report
@@ -54,7 +49,6 @@ on:
           - articles
           - reference-data-sync
           - model-registry-retirement
-          - workflow-audio-setting-repair
           - backfill-report
           - linkedin-credential-report
       live:
@@ -282,20 +276,6 @@ jobs:
                 retire_args+=(--live)
               fi
               for arg in "${node_prefix[@]}" "${retire_args[@]}"; do
-                override+=("--command-arg=${arg}")
-              done
-              ;;
-            workflow-audio-setting-repair)
-              TASK_DEFINITION=$(tofu output -raw reference_data_sync_task_definition_arn)
-              CONTAINER=reference-data-sync
-              LOG_GROUP="/ecs/${PROJECT}-production/reference-data-sync"
-              # As above: --repair-workflow-audio alone is a dry run.
-              override=(--container-name "${CONTAINER}")
-              repair_args=(apps/server/dist/apps/api-reference-data-sync/main --repair-workflow-audio)
-              if [ "${LIVE}" = "true" ]; then
-                repair_args+=(--live)
-              fi
-              for arg in "${node_prefix[@]}" "${repair_args[@]}"; do
                 override+=("--command-arg=${arg}")
               done
               ;;
