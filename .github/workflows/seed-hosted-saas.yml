@@ -23,14 +23,16 @@ run-name: Seed hosted SaaS | ${{ inputs.seed }} | ${{ inputs.live && 'live' || '
 #                        isHighlighted go false. The dry run lists each row it
 #                        would change and writes nothing; live applies it. A row
 #                        holding a category default is listed and left.
+#   workflow-audio-setting-repair
+#                        One-time (#15387): saves a corrected version of each
+#                        workflow whose video step holds `generateAudio`, which
+#                        its run refuses. The dry run only counts them. Live
+#                        stops above 50 and is idempotent.
 #   backfill-report      Read-only: prints the newest data_backfills rows (the
 #                        report each batched backfill migration writes).
 #   linkedin-credential-report
 #                        Read-only: scoped trend credential counts per platform
 #                        and every live LinkedIn credential row (#9023).
-#   workflow-audio-setting-report
-#                        Read-only: counts saved workflows with a step that still
-#                        holds `generateAudio`, which its run refuses (#15387).
 #
 # The *-report entries run a fixed query from READ_ONLY_REPORT_SCRIPT in a READ
 # ONLY transaction in the migrate task; `live` is ignored and they never write.
@@ -52,9 +54,9 @@ on:
           - articles
           - reference-data-sync
           - model-registry-retirement
+          - workflow-audio-setting-repair
           - backfill-report
           - linkedin-credential-report
-          - workflow-audio-setting-report
       live:
         description: "apply the seed; unchecked is a dry run"
         required: false
@@ -192,7 +194,6 @@ jobs:
             const REPORTS = {
               'backfill-report': 'SELECT id, "completedAt", report FROM data_backfills ORDER BY "completedAt" DESC LIMIT 100',
               'linkedin-credential-report': `SELECT * FROM (SELECT 'summary' AS kind, c."platform"::text AS platform, NULL::text AS "organizationId", NULL::text AS "brandId", c."isConnected", c."isDeleted", (c."brandId" IS NOT NULL) AS "hasBrand", (c."organizationId" IS NOT NULL) AS "hasOrganization", NULL::boolean AS "brandDeleted", NULL::boolean AS "hasTrendPreferences", count(*)::int AS credentials, count(DISTINCT c."brandId")::int AS brands, max(left(c."updatedAt"::text, 10)) AS "lastUpdated" FROM credentials c WHERE c."platform" IN ('INSTAGRAM', 'LINKEDIN', 'PINTEREST', 'REDDIT', 'TIKTOK', 'TWITTER', 'YOUTUBE') GROUP BY c."platform", c."isConnected", c."isDeleted", (c."brandId" IS NOT NULL), (c."organizationId" IS NOT NULL) UNION ALL SELECT 'linkedin', 'LINKEDIN', c."organizationId", c."brandId", c."isConnected", c."isDeleted", (c."brandId" IS NOT NULL), (c."organizationId" IS NOT NULL), b."isDeleted", EXISTS (SELECT 1 FROM trend_preferences p WHERE p."brandId" = c."brandId" AND p."isDeleted" = false), 1, 1, left(c."updatedAt"::text, 10) FROM credentials c LEFT JOIN brands b ON b.id = c."brandId" WHERE c."platform" = 'LINKEDIN' AND c."isDeleted" = false) q ORDER BY kind DESC, platform, "isConnected" DESC, "organizationId", "brandId" LIMIT 200`,
-              'workflow-audio-setting-report': `SELECT (c->>'actionId' = 'videoGen') AS "isVideoStep", (c->'parameters' ? 'generate_audio') AS "hasBothNames", count(*)::int AS steps, count(DISTINCT w.id)::int AS workflows, count(DISTINCT w."organizationId")::int AS organizations FROM workflows w JOIN workflow_versions v ON v.id = w."currentVersionId" CROSS JOIN LATERAL jsonb_array_elements(CASE jsonb_typeof(v.graph->'nodes') WHEN 'array' THEN v.graph->'nodes' ELSE '[]'::jsonb END) n CROSS JOIN LATERAL (SELECT n->'data'->'config' AS c) s WHERE w."isDeleted" = false AND c->'parameters' ? 'generateAudio' GROUP BY 1, 2 ORDER BY 1, 2 LIMIT 10`,
             };
             const name = process.argv[1];
             if (!Object.hasOwn(REPORTS, name)) process.exit(1);
@@ -284,7 +285,21 @@ jobs:
                 override+=("--command-arg=${arg}")
               done
               ;;
-            backfill-report | linkedin-credential-report | workflow-audio-setting-report)
+            workflow-audio-setting-repair)
+              TASK_DEFINITION=$(tofu output -raw reference_data_sync_task_definition_arn)
+              CONTAINER=reference-data-sync
+              LOG_GROUP="/ecs/${PROJECT}-production/reference-data-sync"
+              # As above: --repair-workflow-audio alone is a dry run.
+              override=(--container-name "${CONTAINER}")
+              repair_args=(apps/server/dist/apps/api-reference-data-sync/main --repair-workflow-audio)
+              if [ "${LIVE}" = "true" ]; then
+                repair_args+=(--live)
+              fi
+              for arg in "${node_prefix[@]}" "${repair_args[@]}"; do
+                override+=("--command-arg=${arg}")
+              done
+              ;;
+            backfill-report | linkedin-credential-report)
               TASK_DEFINITION=$(tofu output -raw migrate_task_definition_arn)
               CONTAINER=migrate
               LOG_GROUP="/ecs/${PROJECT}-production/migrate"
