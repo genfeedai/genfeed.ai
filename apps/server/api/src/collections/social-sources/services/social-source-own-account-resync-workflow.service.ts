@@ -162,8 +162,9 @@ export class SocialSourceOwnAccountResyncWorkflowService
           },
           {
             // Deleting a login keeps its source. Reading it would spend the
-            // app's own quota on posts that can no longer be saved.
-            credential: { is: { isDeleted: false } },
+            // app's own quota on posts that can no longer be saved. A dated
+            // login lost its access, which a public read would go around.
+            credential: { is: { dataDeletionDueAt: null, isDeleted: false } },
             sourceType: SocialSourceType.OWN_ACCOUNT,
             OR: [
               { lastSyncedAt: null },
