@@ -252,11 +252,12 @@ describe('mapConnectedResearchItem explanation', () => {
   it.each(platforms)(
     'claims no performance on %s without results',
     (platform) => {
-      for (const topInsights of [undefined, zeros]) {
-        const text = explain({ metricValue: 0, platform, topInsights });
-        expect(text).toContain('no reported results');
-        expect(text).not.toContain('performing well');
-      }
+      const zero = explain({ metricValue: 0, platform, topInsights: zeros });
+      const missing = explain({ platform, topInsights: undefined });
+
+      expect(zero).toContain('no reported results');
+      expect(missing).toContain('results are not available here');
+      expect(`${zero} ${missing}`).not.toContain('performing well');
     },
   );
 

@@ -18,11 +18,18 @@ import { resolvePaidCreativeLongevity } from '@genfeedai/integrations/ads';
 const PAUSED_STATUSES = new Set(['PAUSED', 'DISABLE']);
 const ENDED_STATUSES = new Set(['ARCHIVED', 'DELETED', 'REMOVED']);
 
+/** Google and TikTok rank campaigns; every other platform ranks single ads. */
+export function ranksCampaigns(platform: AdsResearchPlatform): boolean {
+  return platform === AdsPlatform.GOOGLE || platform === AdsPlatform.TIKTOK;
+}
+
 interface ConnectedItemParams {
   platform: AdsResearchPlatform;
   sourceId: string;
   name?: string;
   ad?: UnifiedAd;
+  /** Creative shown for a campaign, which has none of its own. */
+  creative?: UnifiedAd['creative'];
   /** Status of the ranked entity when it is a campaign and not one of `ad`. */
   status?: string;
   topInsights?: {
@@ -55,11 +62,7 @@ function buildConnectedExplanation(
   params: ConnectedItemParams,
   status: string | undefined,
 ): string {
-  // Google and TikTok rank campaigns, which never match an entry of the ad list.
-  const isCampaign =
-    !params.ad &&
-    (params.platform === AdsPlatform.GOOGLE ||
-      params.platform === AdsPlatform.TIKTOK);
+  const isCampaign = !params.ad && ranksCampaigns(params.platform);
   const subject = isCampaign ? 'This campaign' : 'This ad';
   const account = `your connected ${toPlatformLabel(params.platform)} account`;
   const normalizedStatus = status?.toUpperCase() ?? '';
@@ -69,12 +72,20 @@ function buildConnectedExplanation(
     isPaused ? 'paused' : 'no longer running'
   } in ${account}.`;
 
+  if (!params.topInsights) {
+    const unknown =
+      'results are not available here, so how well it performs is unknown.';
+    return isStopped
+      ? `${stoppedIntro} Its ${unknown}`
+      : `${subject} is in ${account}. Its ${unknown}`;
+  }
+
   const {
     clicks = 0,
     impressions = 0,
     roas = 0,
     spend = 0,
-  } = params.topInsights ?? {};
+  } = params.topInsights;
 
   if (!(impressions > 0 || clicks > 0 || spend > 0)) {
     const noResults = 'there is nothing to judge its performance on yet.';
@@ -103,7 +114,7 @@ function buildConnectedExplanation(
 export function mapConnectedResearchItem(
   params: ConnectedItemParams,
 ): AdsResearchItem {
-  const creative = params.ad?.creative;
+  const creative = params.ad?.creative ?? params.creative;
   const videoUrl =
     params.platform === AdsPlatform.GOOGLE && creative?.videoId
       ? `https://www.youtube.com/watch?v=${creative.videoId}`
